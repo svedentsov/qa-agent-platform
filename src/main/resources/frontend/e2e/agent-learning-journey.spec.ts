@@ -24,7 +24,7 @@ const promotedEvent = {
   artifactStatus: 'ACTIVE',
   targetRef: 'skill-journey',
   gateVerdict: 'PASSED',
-  actor: 'svedentsov@gmail.com',
+  actor: 'demo-admin',
     reason: 'продвижение после успешного повторного запуска',
   summary: 'Патч навыка продвинут после успешного replay',
   evidenceRefs: ['trajectory:22222222-2222-2222-2222-222222222222', 'trace:safe-1'],
@@ -93,7 +93,7 @@ const baseDetails = {
     'Знание активно, потому что candidate имеет статус PROMOTED.',
     'Знание ограничено режимом выполнения AGENT_DEFAULT.',
     'Последняя оценка дала проверку PASSED.',
-    'Решение принял actor svedentsov@gmail.com.',
+    'Решение принял actor demo-admin.',
     'Артефакт уже использовался в среде выполнения: 7 раз.',
   ],
   events: [promotedEvent],
@@ -328,7 +328,7 @@ test.describe('Learning Journey UI', () => {
       await archiveDialog.getByLabel('Причина архивирования').fill('Знание устарело после изменения workflow');
       await archiveDialog.getByRole('button', { name: 'Архивировать' }).click();
       await expect.poll(() => state.archiveBody).toEqual({
-        actor: 'svedentsov@gmail.com',
+        actor: 'demo-admin',
         reason: 'Знание устарело после изменения workflow',
         title: '',
       });
@@ -341,7 +341,7 @@ test.describe('Learning Journey UI', () => {
       await rollbackDialog.getByLabel('Причина отката').fill('После продвижения выросли регрессионные падения');
       await rollbackDialog.getByRole('button', { name: 'Откатить' }).click();
       await expect.poll(() => state.rollbackBody).toEqual({
-        actor: 'svedentsov@gmail.com',
+        actor: 'demo-admin',
         reason: 'После продвижения выросли регрессионные падения',
         title: '',
       });
@@ -356,7 +356,7 @@ test.describe('Learning Journey UI', () => {
       await followUpDialog.getByLabel('Причина').fill('Нужно уточнить область перед следующим развертыванием');
       await followUpDialog.getByRole('button', { name: 'Создать связанную задачу' }).click();
       await expect.poll(() => state.followUpBody).toEqual({
-        actor: 'svedentsov@gmail.com',
+        actor: 'demo-admin',
         title: 'Уточнить разрешенные режимы выполнения для skill-journey',
         reason: 'Нужно уточнить область перед следующим развертыванием',
       });

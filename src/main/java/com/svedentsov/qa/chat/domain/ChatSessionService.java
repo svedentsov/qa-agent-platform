@@ -1,6 +1,7 @@
 package com.svedentsov.qa.chat.domain;
 
 import com.svedentsov.qa.chat.api.dto.ChatMessageDto;
+import com.svedentsov.qa.chat.api.dto.ChatSessionDto;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.ChatSession;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
@@ -168,6 +169,24 @@ public class ChatSessionService {
                                     return Mono.just(session);
                                 })
                                 .thenReturn(activeBranchId)));
+    }
+
+    @Transactional(readOnly = true)
+    public Flux<ChatSessionDto.BranchOption> getBranchOptions(UUID sessionId) {
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> findAndVerifyOwnership(sessionId).thenReturn(username))
+                .flatMapMany(username -> JdkFlowAdapter.flowPublisherToFlux(
+                                assistantConversation.listBranches(sessionId, username)
+                        )
+                        .map(option -> new ChatSessionDto.BranchOption(
+                                option.branchId(),
+                                option.parentBranchId(),
+                                option.forkPointTurnId(),
+                                option.forkPointInclusive(),
+                                option.active(),
+                                option.assistantMessageId(),
+                                option.createdAt()
+                        )));
     }
 
     /**

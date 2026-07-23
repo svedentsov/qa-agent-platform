@@ -1,5 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Filter, RotateCcw } from 'lucide-react';
+import {
+  Accordion,
+  AccordionHeader,
+  AccordionItem,
+  AccordionPanel,
+  Button,
+  Field,
+  Input,
+  MessageBar,
+  MessageBarBody,
+  Select,
+  Tab,
+  TabList,
+} from '@fluentui/react-components';
+import { ArrowReset20Regular, Filter20Regular } from '@fluentui/react-icons';
+import { AppFilterBar } from '../../../components/fluent';
 import type { AuditEventType } from '../api/auditApiTypes';
 import type { AuditUrlState, AuditView } from '../utils/auditFilterQuery';
 import { auditFilterValidators, EMPTY_AUDIT_URL_STATE } from '../utils/auditFilterQuery';
@@ -128,43 +143,48 @@ export const AuditFiltersBar = ({
   };
 
   return (
-    <section className={styles.filters} aria-label="Фильтры аудита">
+    <AppFilterBar
+      label="Фильтры аудита"
+      className={styles.filters}
+      actions={(
+        <>
+          <Button appearance="primary" onClick={apply}>Применить фильтры</Button>
+          <Button appearance="secondary" icon={<ArrowReset20Regular />} onClick={reset}>Сбросить</Button>
+        </>
+      )}
+    >
       <div className={styles.quickViews} role="group" aria-label="Быстрые представления">
-        {VIEW_OPTIONS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            className={draft.view === option.value ? styles.quickViewActive : styles.quickView}
-            aria-pressed={draft.view === option.value}
-            onClick={() => setView(option.value)}
-          >
-            {option.label}
-          </button>
-        ))}
+        <TabList
+          selectedValue={draft.view}
+          onTabSelect={(_, data) => setView(data.value as AuditView)}
+          aria-label="Быстрые представления аудита"
+        >
+          {VIEW_OPTIONS.map((option) => (
+            <Tab key={option.value} value={option.value}>{option.label}</Tab>
+          ))}
+        </TabList>
       </div>
 
       <div className={styles.periodPresets} role="group" aria-label="Период">
         <span className={styles.groupLabel}>Период:</span>
-        <button type="button" onClick={() => setPreset(15 * 60_000)}>15 минут</button>
-        <button type="button" onClick={() => setPreset(60 * 60_000)}>1 час</button>
-        <button type="button" onClick={() => setPreset(24 * 60 * 60_000)}>24 часа</button>
-        <button type="button" onClick={() => setPreset(7 * 24 * 60 * 60_000)}>7 дней</button>
+        <Button appearance="subtle" size="small" onClick={() => setPreset(15 * 60_000)}>15 минут</Button>
+        <Button appearance="subtle" size="small" onClick={() => setPreset(60 * 60_000)}>1 час</Button>
+        <Button appearance="subtle" size="small" onClick={() => setPreset(24 * 60 * 60_000)}>24 часа</Button>
+        <Button appearance="subtle" size="small" onClick={() => setPreset(7 * 24 * 60 * 60_000)}>7 дней</Button>
       </div>
 
       <div className={styles.primaryFilters}>
-        <label>
-          <span>Категория</span>
-          <select
+        <Field label="Категория">
+          <Select
             value={first(draft.categories)}
             onChange={(event) => applyPrimaryFilter('categories', event.target.value)}
           >
             <option value="">Все категории</option>
             {Object.entries(CATEGORY_LABELS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Тип события</span>
-          <select
+          </Select>
+        </Field>
+        <Field label="Тип события">
+          <Select
             value={first(draft.eventTypes)}
             onChange={(event) => applyPrimaryFilter('eventTypes', event.target.value)}
           >
@@ -172,50 +192,50 @@ export const AuditFiltersBar = ({
             {eventTypes.map((item) => (
               <option key={item.eventType} value={item.eventType}>{eventTypeLabel(item.eventType)}</option>
             ))}
-          </select>
-        </label>
-        <label>
-          <span>Результат</span>
-          <select
+          </Select>
+        </Field>
+        <Field label="Результат">
+          <Select
             value={first(draft.outcomes)}
             onChange={(event) => applyPrimaryFilter('outcomes', event.target.value)}
           >
             <option value="">Все результаты</option>
             {Object.entries(OUTCOME_LABELS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Важность</span>
-          <select
+          </Select>
+        </Field>
+        <Field label="Важность">
+          <Select
             value={first(draft.severities)}
             onChange={(event) => applyPrimaryFilter('severities', event.target.value)}
           >
             <option value="">Любая</option>
             {Object.entries(SEVERITY_LABELS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </select>
-        </label>
+          </Select>
+        </Field>
       </div>
 
-      <details className={styles.moreFilters}>
-        <summary><Filter size={15} aria-hidden="true" /> Точные фильтры и период</summary>
-        <div className={styles.advancedFilters}>
-          <label><span>От (локальное время)</span><input type="datetime-local" value={fromLocal} onInput={(event) => setFromLocal(event.currentTarget.value)} /></label>
-          <label><span>До (локальное время)</span><input type="datetime-local" value={toLocal} onInput={(event) => setToLocal(event.currentTarget.value)} /></label>
-          <label><span>ID проекта</span><input value={draft.projectId || ''} onChange={(event) => setDraft({ ...draft, projectId: event.target.value.trim() || undefined })} autoComplete="off" /></label>
-          <label><span>ID запуска</span><input value={draft.runId || ''} onChange={(event) => setDraft({ ...draft, runId: event.target.value.trim() || undefined })} autoComplete="off" /></label>
-          <label><span>Request ID</span><input value={draft.requestId || ''} onChange={(event) => setDraft({ ...draft, requestId: event.target.value.trim() || undefined })} autoComplete="off" /></label>
-          <label><span>Correlation ID</span><input value={draft.correlationId || ''} onChange={(event) => setDraft({ ...draft, correlationId: event.target.value.trim() || undefined })} autoComplete="off" /></label>
-          <label><span>Trace ID</span><input value={draft.traceId || ''} onChange={(event) => setDraft({ ...draft, traceId: event.target.value.trim() || undefined })} autoComplete="off" spellCheck={false} /></label>
-        </div>
-      </details>
+      <Accordion collapsible className={styles.moreFilters}>
+        <AccordionItem value="advanced">
+          <AccordionHeader icon={<Filter20Regular />}>Точные фильтры и период</AccordionHeader>
+          <AccordionPanel>
+            <div className={styles.advancedFilters}>
+              <Field label="От (локальное время)"><Input type="datetime-local" value={fromLocal} onChange={(event) => setFromLocal(event.currentTarget.value)} /></Field>
+              <Field label="До (локальное время)"><Input type="datetime-local" value={toLocal} onChange={(event) => setToLocal(event.currentTarget.value)} /></Field>
+              <Field label="ID проекта"><Input value={draft.projectId || ''} onChange={(event) => setDraft({ ...draft, projectId: event.target.value.trim() || undefined })} autoComplete="off" /></Field>
+              <Field label="ID запуска"><Input value={draft.runId || ''} onChange={(event) => setDraft({ ...draft, runId: event.target.value.trim() || undefined })} autoComplete="off" /></Field>
+              <Field label="Request ID"><Input value={draft.requestId || ''} onChange={(event) => setDraft({ ...draft, requestId: event.target.value.trim() || undefined })} autoComplete="off" /></Field>
+              <Field label="Correlation ID"><Input value={draft.correlationId || ''} onChange={(event) => setDraft({ ...draft, correlationId: event.target.value.trim() || undefined })} autoComplete="off" /></Field>
+              <Field label="Trace ID"><Input value={draft.traceId || ''} onChange={(event) => setDraft({ ...draft, traceId: event.target.value.trim() || undefined })} autoComplete="off" spellCheck={false} /></Field>
+            </div>
+          </AccordionPanel>
+        </AccordionItem>
+      </Accordion>
 
-      {error && <p className={styles.filterError} role="alert">{error}</p>}
-      <div className={styles.filterActions}>
-        <button type="button" className={styles.primaryButton} onClick={apply}>Применить фильтры</button>
-        <button type="button" className={styles.secondaryButton} onClick={reset}>
-          <RotateCcw size={15} aria-hidden="true" /> Сбросить
-        </button>
-      </div>
-    </section>
+      {error && (
+        <MessageBar intent="error" role="alert" className={styles.filterError}>
+          <MessageBarBody>{error}</MessageBarBody>
+        </MessageBar>
+      )}
+    </AppFilterBar>
   );
 };

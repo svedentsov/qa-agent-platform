@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Locale;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 @Component
@@ -31,6 +32,12 @@ public class FastRagConfidenceGate {
     }
 
     private boolean supportsRequestedAttributes(String query, String text, Set<String> requestedAttributes) {
+        return coveredRequestedAttributes(query, text).containsAll(requestedAttributes);
+    }
+
+    Set<String> coveredRequestedAttributes(String query, String text) {
+        Set<String> requestedAttributes = factAnswerBuilder.requestedFactAttributes(query);
+        Set<String> covered = new LinkedHashSet<>();
         String queryLower = query == null ? "" : query.toLowerCase(Locale.ROOT);
         String lower = text == null ? "" : text.toLowerCase(Locale.ROOT);
         for (String attribute : requestedAttributes) {
@@ -59,10 +66,10 @@ public class FastRagConfidenceGate {
                 case "checklist" -> lower.contains("checklist");
                 default -> lower.contains(attribute.replace('_', ' '));
             };
-            if (!supported) {
-                return false;
+            if (supported) {
+                covered.add(attribute);
             }
         }
-        return true;
+        return Set.copyOf(covered);
     }
 }

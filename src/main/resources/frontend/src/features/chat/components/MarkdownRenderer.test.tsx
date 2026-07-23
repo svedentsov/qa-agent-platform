@@ -107,4 +107,20 @@ describe('MarkdownRenderer', () => {
     expect(checkboxes[0].disabled).toBe(true);
     expect(checkboxes[1].checked).toBe(false);
   });
+
+  it('disables links containing invisible or bidi control characters', () => {
+    const { rerender } = render(
+      <MarkdownRenderer content={'[source](http://localhost/knowledge/abc\u200B-def)'} />,
+    );
+
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText(/небезопасная ссылка/)).toBeTruthy();
+
+    rerender(
+      <MarkdownRenderer content={'[source](http://localhost/knowledge/abc\u202E-def)'} />,
+    );
+
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText(/небезопасная ссылка/)).toBeTruthy();
+  });
 });

@@ -84,17 +84,15 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: clip;
-    transition: clip-path 0.2s ease-in-out;
+    transition: none;
     min-width: 0;
     flex: 1;
-    clip-path: inset(0 0 0 0);
 }
 
-/* Скрываем label в свёрнутом состоянии - текст "заезжает" под левый край */
+/* Скрываем label в свёрнутом состоянии без отдельной анимации текста. */
 :global(html.sidebar-collapsed) .label {
     flex: 0 0 0;
     width: 0;
-    clip-path: inset(0 100% 0 0);
     pointer-events: none;
 }
 
@@ -106,23 +104,4 @@
 :global(html.sidebar-collapsed) .icon {
     width: var(--sidebar-control-size, var(--button-height));
     justify-content: center;
-}
-
-@media (max-width: 640px) {
-    .button {
-        width: calc(100% + (var(--density-gap) * 2));
-        min-width: 0;
-        max-width: none;
-        margin: 0 0 0 calc(var(--density-gap) * -1);
-        padding: 0 var(--density-gap);
-        gap: 0;
-        justify-content: center !important;
-    }
-
-    .label {
-        flex: 0 0 0;
-        width: 0;
-        clip-path: inset(0 100% 0 0);
-        pointer-events: none;
-    }
 }

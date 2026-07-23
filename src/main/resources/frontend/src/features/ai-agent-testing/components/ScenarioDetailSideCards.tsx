@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button, Checkbox } from '@fluentui/react-components';
 import {
   Activity,
   BarChart3,
@@ -63,7 +64,7 @@ export const LatestRunCard: React.FC<{
           <div><dt>Время запуска</dt><dd>{formatDateTime(latestRun.startedAt)}</dd></div>
           <div><dt>Длительность</dt><dd>{formatDuration(latestRun.durationMs)}</dd></div>
           <div><dt>Среда</dt><dd>{toRussianLabel(latestRun.environment)}</dd></div>
-          <div><dt>Запуск</dt><dd><button type="button" className={styles.linkButton} onClick={() => onOpenRun(latestRun.runId)}>#{latestRun.runId.slice(0, 12)}</button></dd></div>
+          <div><dt>Запуск</dt><dd><Button type="button" className={styles.linkButton} onClick={() => onOpenRun(latestRun.runId)}>#{latestRun.runId.slice(0, 12)}</Button></dd></div>
           <div><dt>Инициатор</dt><dd>{latestRun.initiatedBy || '-'}</dd></div>
           <div><dt>Версия агента</dt><dd>{latestRun.agentVersion || '-'}</dd></div>
           <div><dt>Версия промпта</dt><dd>{latestRun.promptVersion || '-'}</dd></div>
@@ -107,9 +108,9 @@ export const LiveRunCard: React.FC<{
         </div>
         <strong>{liveRun.progress ?? 0}%</strong>
       </div>
-      <button type="button" className={styles.linkButton} onClick={() => onOpenRun(liveRun.runId)}>
+      <Button type="button" className={styles.linkButton} onClick={() => onOpenRun(liveRun.runId)}>
         Открыть прогон #{liveRun.runId.slice(0, 12)}
-      </button>
+      </Button>
       <div className={styles.stageList}>
         {liveRun.stages.map((stage) => (
           <div key={`${stage.code}-${stage.timestamp || stage.label}`} className={styles.stageRow}>
@@ -216,20 +217,19 @@ export const ChecklistCard: React.FC<{
     </div>
     <div className={styles.checklist}>
       {checklist.items.map((item) => (
-        <label key={item.code} className={styles.checkItem}>
-          <input
-            type="checkbox"
+        <Checkbox
+            key={item.code}
+            className={styles.checkItem}
             checked={item.checked}
             disabled={pendingCode === item.code}
-            onChange={(event) => onToggle(item.code, event.target.checked)}
-          />
-          <span>{item.label}</span>
-        </label>
+            onChange={(_, data) => onToggle(item.code, data.checked === true)}
+            label={item.label}
+        />
       ))}
     </div>
-    <button type="button" className={styles.approveButton} disabled={!checklist.canApprove}>
+    <Button type="button" className={styles.approveButton} disabled={!checklist.canApprove}>
       Утвердить сценарий
-    </button>
+    </Button>
   </aside>
 );
 
@@ -284,7 +284,7 @@ export const ActionsCard: React.FC<{
       <h2>Действия</h2>
       <div className={styles.actionsList}>
         {actions.map((action) => (
-          <button
+          <Button
             key={action.code}
             type="button"
             className={`${styles.actionRow} ${action.tone === 'danger' ? styles.dangerAction : ''}`}
@@ -301,7 +301,7 @@ export const ActionsCard: React.FC<{
           >
             {action.code === 'run' && running ? <RefreshCw size={15} className={styles.spinIcon} /> : iconFor(action.code)}
             <span>{action.code === 'run' && running ? 'Запускаем...' : action.label}</span>
-          </button>
+          </Button>
         ))}
       </div>
     </aside>
@@ -313,7 +313,7 @@ export const TagsCard: React.FC<{ tags: string[] }> = ({ tags }) => (
     <h2>Теги</h2>
     <div className={styles.tagList}>
       {tags.map((tag) => <span key={tag} className={styles.tagPill}>{toRussianLabel(tag)}</span>)}
-      <button type="button" className={styles.addTag}><Tag size={13} /> Добавить тег</button>
+      <Button type="button" className={styles.addTag}><Tag size={13} /> Добавить тег</Button>
     </div>
   </aside>
 );

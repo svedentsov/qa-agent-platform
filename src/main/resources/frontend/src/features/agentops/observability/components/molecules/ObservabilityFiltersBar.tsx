@@ -1,8 +1,8 @@
 import React from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { Field, Input, Select } from '@fluentui/react-components';
+import { MetricsFilterBar } from '../../../metrics/components';
 import { ObservabilityGranularity } from '../../types';
 import { buildRangeByPreset, CompareMode, isValidProjectId, PeriodPreset } from '../../hooks/useObservabilityFilters';
-import styles from '../../styles/ObservabilityDashboard.module.css';
 
 interface ObservabilityFiltersBarProps {
   periodPreset: PeriodPreset;
@@ -43,15 +43,12 @@ export const ObservabilityFiltersBar: React.FC<ObservabilityFiltersBarProps> = (
   onAgentGroupChange,
   onModelChange,
 }) => {
-  const [showAdvanced, setShowAdvanced] = React.useState(false);
   const isProjectIdValid = isValidProjectId(projectId);
-
   const formatRange = React.useCallback((start: Date, end: Date): string => {
     const startLabel = start.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
     const endLabel = end.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-    return `${startLabel} - ${endLabel}`;
+    return `${startLabel} — ${endLabel}`;
   }, []);
-
   const periodOptions: { value: PeriodPreset; label: string }[] = React.useMemo(() => {
     const last7d = buildRangeByPreset('last7d');
     const last30d = buildRangeByPreset('last30d');
@@ -64,107 +61,84 @@ export const ObservabilityFiltersBar: React.FC<ObservabilityFiltersBarProps> = (
     ];
   }, [formatRange, periodLabel]);
 
+  const advancedFilters = (
+    <>
+      <Field
+        label="UUID проекта"
+        validationState={isProjectIdValid ? 'none' : 'error'}
+        validationMessage={isProjectIdValid ? undefined : 'Введите корректный UUID проекта'}
+      >
+        <Input
+          value={projectId}
+          onChange={(_, data) => onProjectIdChange(data.value)}
+          placeholder="UUID проекта"
+          aria-invalid={!isProjectIdValid}
+        />
+      </Field>
+      <Field label="Группа агента">
+        <Input
+          value={agentGroup}
+          onChange={(_, data) => onAgentGroupChange(data.value)}
+          placeholder="Например, L4"
+        />
+      </Field>
+      <Field label="Модель">
+        <Input
+          value={model}
+          onChange={(_, data) => onModelChange(data.value)}
+          placeholder="Например, gpt-4o"
+        />
+      </Field>
+    </>
+  );
+
   return (
-    <div className={styles.stack}>
-      <div className={styles.filtersBar}>
-        <label className={styles.filterControl}>
-          <select
-            value={periodPreset}
-            onChange={(e) => onPeriodPresetChange(e.target.value as PeriodPreset)}
-            aria-label="Период"
-          >
-            {periodOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </label>
+    <MetricsFilterBar
+      label="Фильтры стоимости и производительности"
+      advancedFilters={advancedFilters}
+    >
+      <Field label="Период">
+        <Select
+          value={periodPreset}
+          onChange={(_, data) => onPeriodPresetChange(data.value as PeriodPreset)}
+        >
+          {periodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </Select>
+      </Field>
 
-        {periodPreset === 'custom' ? (
-          <div className={styles.dateRangeRow}>
-            <label className={styles.filterControl}>
-              <input
-                className={styles.inlineInput}
-                type="date"
-                value={customStartDate}
-                onChange={(event) => onCustomStartDateChange(event.target.value)}
-                aria-label="Дата начала"
-              />
-            </label>
-            <label className={styles.filterControl}>
-              <input
-                className={styles.inlineInput}
-                type="date"
-                value={customEndDate}
-                onChange={(event) => onCustomEndDateChange(event.target.value)}
-                aria-label="Дата окончания"
-              />
-            </label>
-          </div>
-        ) : null}
-
-        <label className={styles.filterControl}>
-          <select value={compareMode} onChange={(e) => onCompareModeChange(e.target.value as CompareMode)}>
-            <option value="prevPeriod">Пред. период</option>
-            <option value="none">Без сравнения</option>
-          </select>
-        </label>
-
-        <label className={styles.filterControl}>
-          <select value={granularity} onChange={(e) => onGranularityChange(e.target.value as ObservabilityGranularity)}>
-            <option value="hour">Час</option>
-            <option value="day">День</option>
-            <option value="week">Неделя</option>
-          </select>
-        </label>
-
-        <div className={styles.filtersActionWrap}>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            aria-label="Дополнительные фильтры"
-            onClick={() => setShowAdvanced((prev) => !prev)}
-          >
-            <SlidersHorizontal size={14} />
-            Фильтры
-          </button>
-        </div>
-      </div>
-
-      {showAdvanced ? (
-        <div className={styles.filtersBar}>
-          <label className={styles.filterControl}>
-            UUID проекта
-            <input
-              className={`${styles.inlineInput} ${isProjectIdValid ? '' : styles.inputInvalid}`}
-              value={projectId}
-              onChange={(event) => onProjectIdChange(event.target.value)}
-              placeholder="UUID проекта"
-              aria-invalid={!isProjectIdValid}
+      {periodPreset === 'custom' ? (
+        <>
+          <Field label="Дата начала">
+            <Input
+              type="date"
+              value={customStartDate}
+              onChange={(_, data) => onCustomStartDateChange(data.value)}
             />
-            {!isProjectIdValid ? <span className={styles.fieldHintError}>Введите корректный UUID проекта</span> : null}
-          </label>
-          <label className={styles.filterControl}>
-            Группа агента
-            <input
-              className={styles.inlineInput}
-              value={agentGroup}
-              onChange={(event) => onAgentGroupChange(event.target.value)}
-              placeholder="Например, L4"
+          </Field>
+          <Field label="Дата окончания">
+            <Input
+              type="date"
+              value={customEndDate}
+              onChange={(_, data) => onCustomEndDateChange(data.value)}
             />
-          </label>
-          <label className={styles.filterControl}>
-            Модель
-            <input
-              className={styles.inlineInput}
-              value={model}
-              onChange={(event) => onModelChange(event.target.value)}
-              placeholder="Например, gpt-4o"
-            />
-          </label>
-        </div>
+          </Field>
+        </>
       ) : null}
-    </div>
+
+      <Field label="Сравнение">
+        <Select value={compareMode} onChange={(_, data) => onCompareModeChange(data.value as CompareMode)}>
+          <option value="prevPeriod">Предыдущий период</option>
+          <option value="none">Без сравнения</option>
+        </Select>
+      </Field>
+
+      <Field label="Группировка">
+        <Select value={granularity} onChange={(_, data) => onGranularityChange(data.value as ObservabilityGranularity)}>
+          <option value="hour">Час</option>
+          <option value="day">День</option>
+          <option value="week">Неделя</option>
+        </Select>
+      </Field>
+    </MetricsFilterBar>
   );
 };

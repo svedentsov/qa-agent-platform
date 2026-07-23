@@ -1,17 +1,17 @@
 .page {
   min-height: 100%;
   overflow: auto;
-  background: #f7f8fb;
+  background: var(--page-background-color);
   color: #111827;
 }
 
 .content {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1440px;
+  max-width: none;
   min-height: 100%;
-  margin: 0 auto;
-  padding: var(--density-gap);
+  margin: 0;
+  padding: 20px 24px 24px;
 }
 
 .header {
@@ -142,7 +142,7 @@
   grid-template-columns: minmax(220px, 1.2fr) minmax(220px, 1fr) auto;
   gap: 10px;
   align-items: end;
-  margin-top: 16px;
+  margin-top: 12px;
   padding: 12px;
   border: 1px solid #d9e2ef;
   border-radius: 8px;
@@ -257,18 +257,10 @@
   font-weight: 760;
 }
 
-.policyControls select {
-  box-sizing: border-box;
+.policyControls :global(.fui-Select) {
   width: 100%;
-  min-height: 34px;
-  border: 1px solid #d9e2ef;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #111827;
-  font: inherit;
-  font-size: 13px;
-  letter-spacing: 0;
-  padding: 0 10px;
+  min-width: 0;
+  align-self: center;
 }
 
 .policyControls strong {
@@ -333,7 +325,6 @@
 }
 
 .toolbar input,
-.toolbar select,
 .panel input,
 .panel textarea {
   box-sizing: border-box;
@@ -349,9 +340,14 @@
 }
 
 .toolbar input,
-.toolbar select,
 .panel input {
   padding: 0 10px;
+}
+
+.toolbar :global(.fui-Select) {
+  width: 100%;
+  min-width: 0;
+  align-self: center;
 }
 
 .panel textarea {
@@ -447,7 +443,7 @@
 
 .table {
   width: 100%;
-  min-width: 980px;
+  min-width: 1320px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -455,9 +451,15 @@
 .table th,
 .table td {
   border-bottom: 1px solid #e5eaf2;
-  padding: 10px 8px;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
+  overflow: hidden;
+  padding: 0 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .table th {
@@ -477,29 +479,31 @@
 
 .table td:first-child strong,
 .table td:first-child span {
-  display: block;
+  display: inline;
 }
 
 .table td:first-child span {
-  margin-top: 3px;
+  margin-top: 0;
   color: #64748b;
   font-size: 12px;
 }
 
 .table pre {
-  max-height: 104px;
-  min-height: 40px;
+  max-height: 24px;
+  min-height: 0;
+  height: 24px;
   margin: 0;
   overflow: auto;
-  border: 1px solid #e5eaf2;
-  border-radius: 6px;
-  background: #f8fafc;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: #334155;
   font-size: 11px;
-  line-height: 16px;
-  white-space: pre-wrap;
-  word-break: break-word;
-  padding: 8px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  word-break: normal;
+  padding: 0;
 }
 
 .statusPill {

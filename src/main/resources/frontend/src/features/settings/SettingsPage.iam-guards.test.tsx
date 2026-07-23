@@ -7,13 +7,19 @@ const router = { pathname: '/users', search: '', navigate: vi.fn(), replace: vi.
 
 vi.mock('../../hooks/useRouter', () => ({ useRouter: () => router }));
 vi.mock('./layouts/SettingsShell', () => ({
-  SettingsShell: ({ navItems, hideSidebar, onTabChange, children }: {
+  SettingsShell: ({ navItems, hideSidebar, flushPageContent, pageContentAs, onTabChange, children }: {
     navItems: Array<{ id: string; label: string }>;
     hideSidebar?: boolean;
+    flushPageContent?: boolean;
+    pageContentAs?: 'main' | 'div';
     onTabChange: (id: string) => void;
     children: ReactNode;
   }) => (
-    <div>
+    <div
+      data-testid="settings-shell"
+      data-page-content-as={pageContentAs}
+      data-flush-page-content={String(Boolean(flushPageContent))}
+    >
       {!hideSidebar && (
         <nav>
           {navItems.map((item) => (
@@ -118,6 +124,8 @@ describe('settings IAM route guards', () => {
     expect(screen.queryByText('Пользователи')).toBeNull();
     expect(screen.queryByText('Права и роли')).toBeNull();
     expect(screen.queryByText('Общее')).toBeNull();
+    expect(screen.getByTestId('settings-shell').getAttribute('data-page-content-as')).toBe('div');
+    expect(screen.getByTestId('settings-shell').getAttribute('data-flush-page-content')).toBe('true');
   });
 
   it('renders the access route without the personal and system settings sidebar', () => {
@@ -136,6 +144,8 @@ describe('settings IAM route guards', () => {
     expect(screen.getByText('IAM ROLES SCREEN')).not.toBeNull();
     expect(screen.queryByText('Общее')).toBeNull();
     expect(screen.queryByText('Языковая модель')).toBeNull();
+    expect(screen.getByTestId('settings-shell').getAttribute('data-page-content-as')).toBe('div');
+    expect(screen.getByTestId('settings-shell').getAttribute('data-flush-page-content')).toBe('true');
   });
 
   it('renders user details at the root IAM route without a settings redirect', () => {
@@ -152,6 +162,7 @@ describe('settings IAM route guards', () => {
     render(<SettingsPage />);
 
     expect(screen.getByText('IAM USER DETAILS')).not.toBeNull();
+    expect(screen.getByTestId('settings-shell').getAttribute('data-flush-page-content')).toBe('true');
     expect(router.replace).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
   });

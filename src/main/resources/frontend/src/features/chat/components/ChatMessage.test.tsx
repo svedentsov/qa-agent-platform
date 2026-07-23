@@ -114,6 +114,48 @@ describe('ChatMessage', () => {
         vi.clearAllMocks();
     });
 
+    it('shows a terminal stream error before the persisted assistant message is refetched', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-source-error',
+            type: 'assistant',
+            text: '',
+            createdAt: '2026-07-19T10:00:00.000Z',
+            isStreaming: true,
+        };
+        useStreamingStore.setState({
+            activeStreams: new Map([['assistant-source-error', {
+                taskId: null,
+                sessionId: 'session-1',
+                statusText: null,
+                thinkingSteps: [],
+                startTime: Date.now(),
+                text: '',
+                workflowTrace: [],
+                error: 'The selected source is unavailable.',
+                assistantOutcome: 'FAILED',
+                errorCode: 'INTEGRITY_FAILURE',
+            }]]),
+        });
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByText(/The selected source is unavailable\./)).toBeTruthy();
+        expect(screen.getByRole('alert').getAttribute('aria-atomic')).toBe('true');
+    });
+
     it('does not render prompt usage details on sent user messages', () => {
         const queryClient = new QueryClient();
 
@@ -329,6 +371,62 @@ describe('ChatMessage', () => {
         expect(citation.getAttribute('data-content-hash')).toBe('a'.repeat(64));
         expect(citation.getAttribute('data-chunk-id')).toBe('source-text-1:c0');
         expect(screen.getByText(/Версия fb011c22/)).toBeTruthy();
+    });
+
+    it('does not expose transport-only citation coordinates before canonical refetch', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-unverified-source',
+            type: 'assistant',
+            text: '',
+            createdAt: '2026-07-20T23:59:00.000Z',
+            isStreaming: true,
+        };
+
+        act(() => {
+            useStreamingStore.getState().startStream(assistantMessage.id, 'session-1');
+            useStreamingStore.getState().updateStreamState(assistantMessage.id, {
+                statusText: null,
+                text: 'Transport answer [[tampered-chunk]]',
+                sources: [{
+                    sourceName: 'tampered-secret-source.txt',
+                    textSnippet: 'Tampered excerpt must not be trusted.',
+                    chunkId: 'tampered-chunk',
+                    metadata: {
+                        citationId: '11111111-1111-4111-8111-111111111111',
+                        evidenceId: '22222222-2222-4222-8222-222222222222',
+                        sourceId: '99999999-9999-4999-8999-999999999999',
+                        versionId: '88888888-8888-4888-8888-888888888888',
+                        contentHash: 'f'.repeat(64),
+                        transportValidationStatus: 'UNVERIFIED',
+                    },
+                }],
+            });
+        });
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        const citation = screen.getByTestId('chat-citation-0');
+        expect(citation.getAttribute('data-validation-status')).toBe('unverified');
+        expect(citation.getAttribute('data-source-id')).toBeNull();
+        expect(citation.getAttribute('data-version-id')).toBeNull();
+        expect(citation.getAttribute('data-evidence-id')).toBeNull();
+        expect(screen.getByText('Источник ожидает канонической проверки')).toBeTruthy();
+        expect(screen.queryByText('tampered-secret-source.txt')).toBeNull();
+        expect(screen.queryByText('Tampered excerpt must not be trusted.')).toBeNull();
+        expect(screen.getByLabelText('Citation ожидает канонической проверки')).toBeTruthy();
     });
 
     it('hides generation metrics when chat preference is disabled', () => {
@@ -1291,6 +1389,40 @@ describe('ChatMessage', () => {
         expect(row?.getAttribute('data-status')).toBe('TIMEOUT');
         expect(row?.getAttribute('data-iteration')).toBe('0');
         expect(screen.getAllByText('Тайм-аут').length).toBeGreaterThan(0);
+        expect(screen.getByRole('alert').getAttribute('aria-atomic')).toBe('true');
+    });
+
+    it('keeps a persisted cancelled partial answer visibly labelled while the trace is collapsed', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-cancelled-partial',
+            type: 'assistant',
+            text: 'Частичный ответ до остановки.',
+            createdAt: '2026-04-25T10:00:10.000Z',
+            interactionMode: 'CHAT',
+            runtimeStatus: 'CANCELLED',
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByText('Частичный ответ до остановки.')).toBeTruthy();
+        const status = screen.getByRole('status', { name: 'Статус ответа: Отменено' });
+        expect(status.textContent).toBe('Статус: Отменено');
+        expect(status.getAttribute('data-status')).toBe('CANCELLED');
+        expect(screen.getByRole('button', { name: 'Показать трассу агентского режима' })
+            .getAttribute('aria-expanded')).toBe('false');
     });
 
     it('renders an unknown trace event as info instead of success', () => {

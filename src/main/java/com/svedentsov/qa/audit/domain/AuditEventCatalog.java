@@ -15,7 +15,7 @@ public final class AuditEventCatalog {
     );
     private static final Set<String> ACCESS_METADATA = Set.of(
             "changedFields", "permissionCodes", "roleCodes", "sessionCount",
-            "recoveryMethod", "authorizationDecisionId", "policyCode"
+            "recoveryMethod", "authorizationDecisionId", "policyCode", "toolName"
     );
     private static final Set<String> AGENT_METADATA = Set.of(
             "agentVersion", "agentLevel", "modelProvider", "modelName", "toolName",
@@ -23,10 +23,10 @@ public final class AuditEventCatalog {
             "parentExecutionId"
     );
     private static final Set<String> ASSISTANT_FAILURE_METADATA = Set.of(
-            "component", "errorCode", "safeMessage", "journalSequence", "sourceProvenance",
+            "component", "errorCode", "failureCode", "safeMessage", "journalSequence", "sourceProvenance",
             "diagnosticAvailable", "captureStatus", "retryable", "interactionMode",
             "failureType", "rootCauseType", "failureMessage", "rootCauseMessage",
-            "failureOrigin", "stackFrames", "causeChain"
+            "failureOrigin", "sourceReference", "stackFrames", "causeChain"
     );
     private static final Set<String> SYSTEM_METADATA = Set.of(
             "jobType", "configurationKeys", "failureCode"

@@ -4,6 +4,7 @@ import { CostAnomalyDto } from '../../types';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface CostAnomaliesCardProps {
   anomalies: CostAnomalyDto[];
@@ -46,9 +47,9 @@ export const CostAnomaliesCard: React.FC<CostAnomaliesCardProps> = ({
         <div className={styles.errorState}>
           <div>Ошибка загрузки аномалий: {errorMessage}</div>
           {onRetry && (
-            <button type="button" className={styles.secondaryButton} onClick={onRetry}>
+            <Button type="button" className={styles.secondaryButton} onClick={onRetry}>
               Повторить
-            </button>
+            </Button>
           )}
         </div>
       </Panel>
@@ -59,21 +60,21 @@ export const CostAnomaliesCard: React.FC<CostAnomaliesCardProps> = ({
     <Panel
       title="Аномалии стоимости"
       action={
-        <button
+        <Button
           type="button"
           className={styles.linkButton}
           aria-label={showAllAnomalies ? 'Свернуть аномалии стоимости' : 'Смотреть все аномалии стоимости'}
           onClick={() => setShowAllAnomalies((prev) => !prev)}
         >
           {showAllAnomalies ? 'Свернуть' : `Смотреть все (${anomalies.length})`}
-        </button>
+        </Button>
       }
     >
       <ul className={styles.insightList}>
         {anomalies.length === 0 && <li className={styles.emptyHint}>Аномалии за выбранный период не обнаружены.</li>}
         {visibleAnomalies.map((anomaly) => (
           <li key={`${anomaly.title}-${anomaly.metricName}`} className={styles.insightItem}>
-            <button
+            <Button
               type="button"
               className={styles.insightButton}
               onClick={() => onDrillDown?.(anomaly)}
@@ -90,7 +91,7 @@ export const CostAnomaliesCard: React.FC<CostAnomaliesCardProps> = ({
                   <strong>{anomaly.currentValue ? formatCurrency(anomaly.currentValue) : '—'}</strong>
                 </div>
               </div>
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

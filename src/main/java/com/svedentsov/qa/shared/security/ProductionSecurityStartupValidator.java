@@ -34,7 +34,8 @@ public final class ProductionSecurityStartupValidator implements InitializingBea
     );
     private static final List<String> PLACEHOLDER_MARKERS = List.of(
             "replace-with", "change-me", "changeme", "example.invalid", "example.com",
-            "<secret", "<password", "${", "todo", "initial.admin"
+            "<secret", "<password", "${", "todo", "initial.admin",
+            "local-development", "demo-only"
     );
 
     private final Environment environment;
@@ -72,6 +73,7 @@ public final class ProductionSecurityStartupValidator implements InitializingBea
 
         validateCors(violations);
         validateDatabaseIdentities(violations);
+        validateLoginThrottle(violations);
         validateLocalStateTopology(violations);
         validateForwardedHeaderTrustBoundary(violations);
         validateBootstrapAndRecovery(violations);
@@ -114,10 +116,22 @@ public final class ProductionSecurityStartupValidator implements InitializingBea
         String configured = value("app.security.deployment.expected-replicas");
         try {
             if (Integer.parseInt(configured) != 1) {
-                violations.add("process-local sessions and login throttles require exactly one replica");
+                violations.add("process-local sessions require exactly one replica");
             }
         } catch (NumberFormatException error) {
             violations.add("expected replica count must be the integer 1");
+        }
+    }
+
+    private void validateLoginThrottle(List<String> violations) {
+        requireTrue("app.security.auth.login-throttle.enabled", violations,
+                "login throttling must be enabled");
+        String hmacSecret = value("app.security.auth.login-throttle.hmac-secret");
+        if (hmacSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 32
+                || isPlaceholder(hmacSecret)) {
+            violations.add(
+                    "Login throttle HMAC secret must be non-placeholder and at least 32 bytes"
+            );
         }
     }
 

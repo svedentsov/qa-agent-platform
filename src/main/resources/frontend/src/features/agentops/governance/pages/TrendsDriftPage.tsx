@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { tokens } from '@fluentui/react-components';
 import {
   Activity,
   AlertTriangle,
@@ -34,12 +35,21 @@ import { useTrendsDriftDashboard } from '../hooks/useAgentOpsGovernanceQueries';
 import { TrendsDriftDashboardQuery, TrendsDriftDashboardResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Input, Label, Select } from '@fluentui/react-components';
 
 type HeatmapCell = TrendsDriftDashboardResponse['driftHeatmap']['rows'][number]['cells'][number];
 type TrendSeries = TrendsDriftDashboardResponse['metricTrends'][number];
 type RegressionRow = TrendsDriftDashboardResponse['regressions'][number];
 
-const TREND_COLORS = ['#2563eb', '#16a34a', '#dc2626', '#7c3aed', '#f97316', '#0891b2', '#b91c1c'];
+const TREND_COLORS = [
+  tokens.colorBrandForeground1,
+  tokens.colorPaletteGreenForeground1,
+  tokens.colorPaletteRedForeground1,
+  tokens.colorPalettePurpleForeground2,
+  tokens.colorPaletteMarigoldForeground2,
+  tokens.colorPaletteTealForeground2,
+  tokens.colorBrandForeground2,
+];
 const KPI_ORDER = [
   'success_rate',
   'reliability',
@@ -562,33 +572,33 @@ export const TrendsDriftPage: React.FC = () => {
 
   const toolbar = (
     <div className={styles.trendsHeaderControls}>
-      <label className={styles.trendsCompactControl}>
+      <Label className={styles.trendsCompactControl}>
         <Search size={14} />
-        <input value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Все агенты" />
-      </label>
-      <select className={styles.trendsCompactSelect} value={interval} onChange={(event) => setInterval(event.target.value as 'day' | 'hour')}>
+        <Input value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Все агенты" />
+      </Label>
+      <Select className={styles.fluentCompactSelect} value={interval} onChange={(event) => setInterval(event.target.value as 'day' | 'hour')}>
         <option value="day">7 дн.</option>
         <option value="hour">Час</option>
-      </select>
-      <label className={styles.trendsDateControl}>
+      </Select>
+      <Label className={styles.trendsDateControl}>
         <CalendarDays size={14} />
-        <input className={!dateRangeValid ? styles.inputInvalid : ''} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+        <Input className={!dateRangeValid ? styles.inputInvalid : ''} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
         <span>-</span>
-        <input className={!dateRangeValid ? styles.inputInvalid : ''} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
-      </label>
+        <Input className={!dateRangeValid ? styles.inputInvalid : ''} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+      </Label>
       <div className={styles.trendsComparePill}>
         Сравнить с: {formatPeriod(comparison.compareStart, comparison.compareEnd)}
       </div>
-      <select className={styles.trendsCompactSelect} value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
+      <Select className={styles.fluentCompactSelect} value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
         <option value="all">Все уровни</option>
         {availableLevels.map((level) => (
           <option key={level} value={level}>{level}</option>
         ))}
-      </select>
+      </Select>
       <span className={styles.trendsFreshness}>{isFetching ? 'Обновление...' : `Обновлено: ${statusLabel(data?.headerMeta?.dataFreshness)}`}</span>
-      <button type="button" className={styles.iconButton} onClick={() => void refetch()} aria-label="Обновить">
+      <Button type="button" className={styles.iconButton} onClick={() => void refetch()} aria-label="Обновить">
         <RefreshCw size={16} />
-      </button>
+      </Button>
     </div>
   );
 
@@ -605,7 +615,7 @@ export const TrendsDriftPage: React.FC = () => {
           <div className={styles.emptyState}>
             <AlertTriangle size={20} />
             <span>{error instanceof Error ? error.message : 'Панель временно недоступна.'}</span>
-            <button type="button" className={styles.secondaryButton} onClick={() => void refetch()}>Повторить</button>
+            <Button type="button" className={styles.secondaryButton} onClick={() => void refetch()}>Повторить</Button>
           </div>
         </SectionPanel>
       ) : null}
@@ -614,7 +624,7 @@ export const TrendsDriftPage: React.FC = () => {
         <div className={styles.mainColumn}>
           <div className={`${styles.kpiGrid} ${styles.trendsKpiGrid}`}>
             {orderedKpis.map((kpi) => (
-              <button
+              <Button
                 key={kpi.key}
                 type="button"
                 className={`${styles.kpiTile} ${styles.kpiTileInteractive} ${selectedMetricCode === kpi.key ? styles.kpiTileActive : ''}`}
@@ -639,7 +649,7 @@ export const TrendsDriftPage: React.FC = () => {
                   <span>{severityLabel(kpi.severity)}</span>
                   <span>n={readLabel(kpi.currentSampleCount)}/{readLabel(kpi.baselineSampleCount)}</span>
                 </div>
-              </button>
+              </Button>
             ))}
             {isLoading && !data ? Array.from({ length: 10 }).map((_, index) => (
               <div key={index} className={`${styles.kpiTile} ${styles.skeletonBlock}`}>
@@ -656,7 +666,7 @@ export const TrendsDriftPage: React.FC = () => {
                   const latestPoint = latestTrendPoints.get(metricCode);
                   const active = selectedMetricCode === metricCode;
                   return (
-                    <button
+                    <Button
                       key={metricCode}
                       type="button"
                       data-button-height="auto"
@@ -668,18 +678,18 @@ export const TrendsDriftPage: React.FC = () => {
                       <i style={{ background: TREND_COLORS[index % TREND_COLORS.length] }} />
                       <span>{metricLabel(metricCode, data)}</span>
                       <strong>{readLabel(latestPoint?.formattedValue)}</strong>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
-              <label className={styles.metricSearchControl}>
+              <Label className={styles.metricSearchControl}>
                 <Search size={14} />
-                <input value={metricSearch} onChange={(event) => setMetricSearch(event.target.value)} placeholder="Найти метрику" />
-              </label>
+                <Input value={metricSearch} onChange={(event) => setMetricSearch(event.target.value)} placeholder="Найти метрику" />
+              </Label>
             </div>
             <div className={styles.metricOptionRail}>
               {visibleMetricOptions.map((metricCode) => (
-                <button
+                <Button
                   key={metricCode}
                   type="button"
                   className={`${styles.metricOptionButton} ${metricCodes.includes(metricCode) ? styles.metricOptionButtonActive : ''}`}
@@ -687,10 +697,14 @@ export const TrendsDriftPage: React.FC = () => {
                   title={metricCode}
                 >
                   <span className={styles.tabButtonLabel}>{metricLabel(metricCode, data)}</span>
-                </button>
+                </Button>
               ))}
             </div>
-            <div className={styles.trendChart}>
+            <div
+              className={styles.trendChart}
+              role={trendRows.length ? 'img' : undefined}
+              aria-label={trendRows.length ? `Тренды метрик: ${data?.metricTrends?.length ?? 0} рядов, ${trendRows.length} периодов.` : undefined}
+            >
               {trendRows.length ? (
                 <ResponsiveContainer width="100%" height={260} minWidth={1} initialDimension={{ width: 760, height: 260 }}>
                   <LineChart data={trendRows} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
@@ -723,6 +737,25 @@ export const TrendsDriftPage: React.FC = () => {
                 </div>
               )}
             </div>
+            {trendRows.length ? (
+              <table className={styles.visuallyHidden}>
+                <caption>Данные трендов метрик</caption>
+                <thead>
+                  <tr>
+                    <th>Период</th>
+                    {(data?.metricTrends ?? []).map((trend) => <th key={trend.metricCode}>{metricLabel(trend.metricCode, data)}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {trendRows.map((row, index) => (
+                    <tr key={`${String(row.timestamp)}-${index}`}>
+                      <th scope="row">{readLabel(row.label)}</th>
+                      {(data?.metricTrends ?? []).map((trend) => <td key={trend.metricCode}>{readLabel(row[trend.metricCode] as number | null)}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
           </SectionPanel>
 
           <SectionPanel title="Дрейф по агентам и группам метрик">
@@ -772,7 +805,7 @@ export const TrendsDriftPage: React.FC = () => {
                           const selected = selectedDrift?.metricCode === cell.metricCode && selectedDrift?.agentName === cell.agentName;
                           return (
                             <td key={`${row.agentName}-${cell.metricCode}`}>
-                              <button
+                              <Button
                                 type="button"
                                 className={`${styles.heatmapCell} ${severityClass(cell.severity)} ${selected ? styles.heatmapCellSelected : ''}`}
                                 onClick={() => selectHeatmapCell(cell)}
@@ -781,7 +814,7 @@ export const TrendsDriftPage: React.FC = () => {
                               >
                                 <strong>{readLabel(cell.formattedDelta)}</strong>
                                 <span>{severityLabel(cell.severity)}</span>
-                              </button>
+                              </Button>
                             </td>
                           );
                         })}
@@ -809,7 +842,7 @@ export const TrendsDriftPage: React.FC = () => {
           <SectionPanel title="Регрессии и аномалии">
             <div className={styles.regressionToolbar}>
               {(['all', 'regressions', 'anomalies'] as const).map((tab) => (
-                <button
+                <Button
                   key={tab}
                   type="button"
                   className={`${styles.tabButton} ${regressionTab === tab ? styles.tabButtonActive : ''}`}
@@ -818,21 +851,21 @@ export const TrendsDriftPage: React.FC = () => {
                   <span className={styles.tabButtonLabel}>
                     {tab === 'all' ? 'Все' : tab === 'regressions' ? 'Регрессии' : 'Аномалии'}
                   </span>
-                </button>
+                </Button>
               ))}
-              <select className={styles.trendsCompactSelect} value={severity} onChange={(event) => setSeverity(event.target.value)}>
+              <Select className={styles.fluentCompactSelect} value={severity} onChange={(event) => setSeverity(event.target.value)}>
                 <option value="all">Все уровни</option>
                 <option value="critical">Критический</option>
                 <option value="high">Высокий</option>
                 <option value="medium">Средний</option>
                 <option value="low">Низкий</option>
-              </select>
-              <select className={styles.trendsCompactSelect} value={status} onChange={(event) => setStatus(event.target.value)}>
+              </Select>
+              <Select className={styles.fluentCompactSelect} value={status} onChange={(event) => setStatus(event.target.value)}>
                 <option value="all">Все статусы</option>
                 <option value="active">Активен</option>
                 <option value="watching">Наблюдение</option>
                 <option value="resolved">Закрыт</option>
-              </select>
+              </Select>
             </div>
             {visibleRegressions.length ? (
               <div className={styles.tableWrap}>
@@ -902,10 +935,10 @@ export const TrendsDriftPage: React.FC = () => {
 
         <aside className={`${styles.sideColumn} ${styles.selectedDriftRail}`}>
           {railCollapsed ? (
-            <button type="button" className={styles.collapsedRailButton} onClick={() => setRailCollapsed(false)}>
+            <Button type="button" className={styles.collapsedRailButton} onClick={() => setRailCollapsed(false)}>
               <ShieldAlert size={16} />
               {selectedDrift ? `${metricLabel(selectedDrift.metricCode, data)}: ${readLabel(selectedDrift.formattedDelta)}` : 'Дрейф не выбран'}
-            </button>
+            </Button>
           ) : (
             <SectionPanel title="Обнаружен дрейф">
               {selectedDrift ? (
@@ -919,9 +952,9 @@ export const TrendsDriftPage: React.FC = () => {
                       <span>{readLabel(selectedDrift.agentName)}</span>
                     </div>
                     <StatusPill value={selectedDrift.severity ?? 'none'} />
-                    <button type="button" className={styles.ghostIconButton} onClick={() => setRailCollapsed(true)} aria-label="Свернуть панель">
+                    <Button type="button" className={styles.ghostIconButton} onClick={() => setRailCollapsed(true)} aria-label="Свернуть панель">
                       <X size={16} />
-                    </button>
+                    </Button>
                   </div>
 
                   <div className={styles.driftDeltaGrid}>
@@ -953,9 +986,9 @@ export const TrendsDriftPage: React.FC = () => {
                   <div className={styles.sideList}>
                     <h3>Объяснение дрейфа</h3>
                     <p className={styles.panelSubtitle}>{selectedDrift.severityReason ?? selectedDrift.explanation}</p>
-                    <button type="button" className={styles.linkButton} onClick={openPrimaryAnalysis}>
+                    <Button type="button" className={styles.linkButton} onClick={openPrimaryAnalysis}>
                       Подробнее в анализе дрейфа <ArrowRight size={14} />
-                    </button>
+                    </Button>
                   </div>
 
                   {(selectedDrift.recentChanges ?? []).length ? (
@@ -1031,9 +1064,9 @@ export const TrendsDriftPage: React.FC = () => {
                     )}
                   </div>
 
-                  <button type="button" className={styles.primaryButton} onClick={openPrimaryAnalysis}>
+                  <Button type="button" className={styles.primaryButton} onClick={openPrimaryAnalysis}>
                     Открыть анализ дрейфа <ArrowRight size={16} />
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <div className={styles.emptyState}>

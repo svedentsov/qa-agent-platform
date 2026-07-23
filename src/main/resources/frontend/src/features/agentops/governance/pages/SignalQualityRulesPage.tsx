@@ -1,7 +1,18 @@
 ﻿import React, { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Edit3, Play, Plus, Search, ShieldAlert, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Edit3, Play, Plus, ShieldAlert } from 'lucide-react';
+import {
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  SearchBox,
+  Select,
+  Tab,
+  TabList,
+  Textarea,
+} from '@fluentui/react-components';
 import { FilterBar } from '../components/molecules/FilterBar';
 import { SectionPanel } from '../components/molecules/SectionPanel';
 import { StatusPill } from '../components/atoms/StatusPill';
@@ -31,6 +42,8 @@ import {
   type MetricDomainOption,
 } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { AppDialog } from '../../../../components/fluent/AppDialog';
+import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
 
 type RulesTab = 'rules' | 'groups' | 'profiles' | 'history';
 type RuleModalMode = 'create' | 'edit' | null;
@@ -334,6 +347,7 @@ export const SignalQualityRulesPage: React.FC = () => {
   const [latestCheck, setLatestCheck] = useState<SignalQualityCheckResponse | null>(null);
   const [modalMode, setModalMode] = useState<RuleModalMode>(null);
   const [editingRule, setEditingRule] = useState<SignalQualityRuleResponse | null>(null);
+  const [pendingCriticalToggle, setPendingCriticalToggle] = useState<SignalQualityRuleResponse | null>(null);
   const [form, setForm] = useState<RuleFormState>(defaultFormState);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -497,10 +511,8 @@ export const SignalQualityRulesPage: React.FC = () => {
 
   const handleToggle = (rule: SignalQualityRuleResponse, nextEnabled: boolean) => {
     if (!nextEnabled && rule.enabled && rule.severity === 'critical') {
-      const confirmed = window.confirm('Критическое правило будет выключено. Продолжить?');
-      if (!confirmed) {
-        return;
-      }
+      setPendingCriticalToggle(rule);
+      return;
     }
     toggleMutation.mutate({ rule, enabled: nextEnabled });
   };
@@ -510,113 +522,76 @@ export const SignalQualityRulesPage: React.FC = () => {
       title="Правила качества сигналов"
       subtitle="Проверка полноты и корректности сигналов времени выполнения перед расчётом метрик."
       toolbar={(
-        <button type="button" className={styles.primaryButton} onClick={openCreateModal}>
-          <Plus size={16} />
+        <Button appearance="primary" icon={<Plus size={16} />} onClick={openCreateModal}>
           Создать правило
-        </button>
+        </Button>
       )}
     >
-      <div className={styles.ruleSectionNav} role="tablist" aria-label="Разделы правил качества сигналов">
+      <TabList
+        className={styles.ruleSectionNav}
+        aria-label="Разделы правил качества сигналов"
+        selectedValue={activeTab}
+        onTabSelect={(_, data) => setActiveTab(data.value as RulesTab)}
+      >
         {([
           ['rules', 'Правила'],
           ['groups', 'Группы правил'],
           ['profiles', 'Профили качества'],
           ['history', 'История проверок'],
         ] as Array<[RulesTab, string]>).map(([tab, label]) => (
-          <div
+          <Tab
             key={tab}
-            role="tab"
-            tabIndex={0}
-            aria-selected={activeTab === tab}
-            className={`${styles.ruleSectionItem} ${activeTab === tab ? styles.ruleSectionItemActive : ''}`}
-            style={{
-              minWidth: 'fit-content',
-              height: 38,
-              minHeight: 38,
-              padding: '0 12px',
-              color: activeTab === tab ? '#1d4ed8' : '#334155',
-              backgroundColor: activeTab === tab ? '#eff6ff' : '#ffffff',
-              border: `1px solid ${activeTab === tab ? '#2563eb' : '#dbe3f5'}`,
-            }}
-            onClick={() => setActiveTab(tab)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                setActiveTab(tab);
-              }
-            }}
+            value={tab}
           >
-            <span
-              className={styles.tabButtonLabel}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                color: 'inherit',
-                fontSize: 13,
-                fontWeight: 600,
-                lineHeight: '16px',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {label}
-            </span>
-          </div>
+            {label}
+          </Tab>
         ))}
-      </div>
+      </TabList>
 
       <FilterBar isRefreshing={rulesQuery.isFetching} onRefresh={() => void rulesQuery.refetch()}>
-        <label className={styles.filterControl}>
-          Поиск
-          <span className={styles.inputWithIcon}>
-            <Search size={15} />
-            <input
-              className={styles.input}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Правило, сигнал, домен"
-            />
-          </span>
-        </label>
-        <label className={styles.filterControl}>
-          Домен
-          <select className={styles.select} value={domain} onChange={(event) => setDomain(event.target.value)}>
+        <Field label="Поиск" className={styles.filterControl}>
+          <SearchBox
+            value={query}
+            onChange={(_, data) => setQuery(data.value)}
+            placeholder="Правило, сигнал, домен"
+          />
+        </Field>
+        <Field label="Домен" className={styles.filterControl}>
+          <Select value={domain} onChange={(_, data) => setDomain(data.value)}>
             <option value="all">Все домены</option>
             {domainOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}{option.count === undefined ? '' : ` (${option.count})`}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
-          Критичность
-          <select className={styles.select} value={severity} onChange={(event) => setSeverity(event.target.value)}>
+          </Select>
+        </Field>
+        <Field label="Критичность" className={styles.filterControl}>
+          <Select value={severity} onChange={(_, data) => setSeverity(data.value)}>
             <option value="all">Все уровни</option>
             <option value="critical">Критический</option>
             <option value="medium">Средний</option>
             <option value="low">Низкий</option>
-          </select>
-        </label>
-        <label className={styles.filterControl}>
-          Действие
-          <select className={styles.select} value={action} onChange={(event) => setAction(event.target.value)}>
+          </Select>
+        </Field>
+        <Field label="Действие" className={styles.filterControl}>
+          <Select value={action} onChange={(_, data) => setAction(data.value)}>
             <option value="all">Все действия</option>
             <option value="block_metric_calculation">Блокировать расчёт метрик</option>
             <option value="reduce_confidence">Снизить уверенность</option>
-          </select>
-        </label>
-        <label className={styles.filterControl}>
-          Статус
-          <select className={styles.select} value={enabled} onChange={(event) => setEnabled(event.target.value)}>
+          </Select>
+        </Field>
+        <Field label="Статус" className={styles.filterControl}>
+          <Select value={enabled} onChange={(_, data) => setEnabled(data.value)}>
             <option value="all">Все</option>
             <option value="enabled">Включены</option>
             <option value="disabled">Выключены</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
       </FilterBar>
 
       <div className={styles.layout}>
-        <main className={styles.mainColumn}>
+        <div className={styles.mainColumn}>
           {activeTab === 'rules' ? (
             <RulesTable
               rules={rules}
@@ -634,26 +609,22 @@ export const SignalQualityRulesPage: React.FC = () => {
             <ProfilesPanel profiles={profiles} isLoading={referencesQuery.isLoading} ruleNameByCode={ruleNameByCode} />
           ) : null}
           {activeTab === 'history' ? <HistoryPanel history={history} isLoading={historyQuery.isLoading} /> : null}
-        </main>
+        </div>
 
         <aside className={styles.sideColumn}>
           <SectionPanel title="Проверка качества сигнала" subtitle="Запуск проверки для конкретного запуска">
             <div className={styles.stack}>
-              <label className={styles.filterControl}>
-                ID запуска
-                <input
-                  className={styles.input}
+              <Field label="ID запуска" className={styles.filterControl}>
+                <Input
                   value={runId}
-                  onChange={(event) => setRunId(event.target.value)}
+                  onChange={(_, data) => setRunId(data.value)}
                   placeholder="UUID запуска"
                 />
-              </label>
-              <label className={styles.filterControl}>
-                Профиль
-                <select
-                  className={styles.select}
+              </Field>
+              <Field label="Профиль" className={styles.filterControl}>
+                <Select
                   value={profileCode}
-                  onChange={(event) => setProfileCode(event.target.value)}
+                  onChange={(_, data) => setProfileCode(data.value)}
                 >
                   <option value="">Профиль по умолчанию</option>
                   {profiles.map((profile) => (
@@ -661,17 +632,16 @@ export const SignalQualityRulesPage: React.FC = () => {
                       {localizedProfileName(profile.code, profile.name)}
                     </option>
                   ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                className={styles.primaryButton}
+                </Select>
+              </Field>
+              <Button
+                appearance="primary"
+                icon={<Play size={16} />}
                 disabled={!runId.trim() || runCheckMutation.isPending}
                 onClick={() => runCheckMutation.mutate()}
               >
-                <Play size={16} />
-                Запустить проверку
-              </button>
+                {runCheckMutation.isPending ? 'Проверяем…' : 'Запустить проверку'}
+              </Button>
             </div>
           </SectionPanel>
 
@@ -693,6 +663,31 @@ export const SignalQualityRulesPage: React.FC = () => {
           onSave={handleSaveRule}
         />
       ) : null}
+      <AppDialog
+        open={Boolean(pendingCriticalToggle)}
+        onOpenChange={(open) => !open && setPendingCriticalToggle(null)}
+        title="Выключить критическое правило?"
+        actions={(
+          <>
+            <Button autoFocus appearance="secondary" onClick={() => setPendingCriticalToggle(null)}>
+              Отмена
+            </Button>
+            <Button
+              appearance="primary"
+              disabled={toggleMutation.isPending}
+              onClick={() => {
+                if (!pendingCriticalToggle) return;
+                toggleMutation.mutate({ rule: pendingCriticalToggle, enabled: false });
+                setPendingCriticalToggle(null);
+              }}
+            >
+              Выключить правило
+            </Button>
+          </>
+        )}
+      >
+        Критическое правило перестанет блокировать расчёт метрик. Проверьте влияние на связанные профили перед продолжением.
+      </AppDialog>
     </AgentOpsGovernanceTemplate>
   );
 };
@@ -717,68 +712,110 @@ const RulesTable: React.FC<RulesTableProps> = ({
   domainLabel,
   onEdit,
   onToggle,
-}) => (
-  <SectionPanel title="Правила" subtitle={`Показано ${rules.length} из ${total}`}>
-    {isLoading ? <div className={styles.loadingState}>Загрузка правил...</div> : null}
-    {isError ? <div className={styles.errorState}>Не удалось загрузить правила</div> : null}
-    {!isLoading && !isError && rules.length === 0 ? <div className={styles.emptyState}>Правила не найдены</div> : null}
-    {!isLoading && !isError && rules.length > 0 ? (
-      <div className={styles.tableWrap}>
-        <table className={styles.dataTable}>
-          <thead>
-            <tr>
-              <th>Правило</th>
-              <th>Сигнал</th>
-              <th>Условие</th>
-              <th>Критичность</th>
-              <th>Действие</th>
-              <th>Домен</th>
-              <th>Метрики</th>
-              <th>Включено</th>
-              <th>Последнее срабатывание</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rules.map((rule) => (
-              <tr key={rule.id}>
-                <td>
-                  <div className={styles.metricNameCell}>
-                    <strong className={styles.metricName}>{localizedRuleName(rule.code, rule.name)}</strong>
-                    <span className={styles.metricCode}>{rule.code}</span>
-                  </div>
-                </td>
-                <td>{rule.signalCode}</td>
-                <td>{conditionLabel(rule.conditionType)}</td>
-                <td><StatusPill value={rule.severity} /></td>
-                <td>{actionLabel(rule.action)}</td>
-                <td>{domainLabel(rule.domain)}</td>
-                <td>{rule.metricCodes.length ? rule.metricCodes.join(', ') : 'Все метрики'}</td>
-                <td>
-                  <label className={styles.toggleLabel}>
-                    <input
-                      type="checkbox"
-                      checked={rule.enabled}
-                      disabled={togglePending}
-                      onChange={(event) => onToggle(rule, event.target.checked)}
-                    />
-                    <span className={styles.toggleText}>{rule.enabled ? 'Да' : 'Нет'}</span>
-                  </label>
-                </td>
-                <td>{formatDateTime(rule.lastTriggeredAt)}</td>
-                <td>
-                  <button type="button" className={styles.iconButton} title="Редактировать" onClick={() => onEdit(rule)}>
-                    <Edit3 size={15} />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    ) : null}
-  </SectionPanel>
-);
+}) => {
+  const columns: AppDataGridColumn<SignalQualityRuleResponse>[] = [
+    {
+      columnId: 'rule',
+      label: 'Правило',
+      minWidth: 200,
+      compare: (a, b) => localizedRuleName(a.code, a.name).localeCompare(localizedRuleName(b.code, b.name), 'ru'),
+      renderCell: (rule) => (
+        <div className={styles.metricNameCell}>
+          <strong className={styles.metricName}>{localizedRuleName(rule.code, rule.name)}</strong>
+          <span className={styles.metricCode}>{rule.code}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'condition',
+      label: 'Сигнал и условие',
+      minWidth: 180,
+      renderCell: (rule) => (
+        <div className={styles.metricNameCell}>
+          <strong>{rule.signalCode}</strong>
+          <span>{conditionLabel(rule.conditionType)}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'impact',
+      label: 'Критичность и действие',
+      minWidth: 200,
+      renderCell: (rule) => (
+        <div className={styles.metricNameCell}>
+          <StatusPill value={rule.severity} />
+          <span>{actionLabel(rule.action)}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'scope',
+      label: 'Область применения',
+      minWidth: 190,
+      renderCell: (rule) => (
+        <div className={styles.metricNameCell}>
+          <strong>{domainLabel(rule.domain)}</strong>
+          <span>{rule.metricCodes.length ? rule.metricCodes.join(', ') : 'Все метрики'}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'enabled',
+      label: 'Статус',
+      minWidth: 140,
+      renderCell: (rule) => (
+        <Checkbox
+          checked={rule.enabled}
+          disabled={togglePending}
+          label={rule.enabled ? 'Включено' : 'Выключено'}
+          onChange={(_, data) => onToggle(rule, data.checked === true)}
+        />
+      ),
+    },
+    {
+      columnId: 'lastTriggered',
+      label: 'Срабатывание',
+      minWidth: 150,
+      compare: (a, b) => (a.lastTriggeredAt ?? '').localeCompare(b.lastTriggeredAt ?? ''),
+      renderCell: (rule) => formatDateTime(rule.lastTriggeredAt),
+    },
+    {
+      columnId: 'actions',
+      label: 'Действия',
+      minWidth: 120,
+      renderCell: (rule) => (
+        <Button
+          appearance="subtle"
+          icon={<Edit3 size={15} />}
+          aria-label={`Редактировать правило ${localizedRuleName(rule.code, rule.name)}`}
+          onClick={() => onEdit(rule)}
+        >
+          Изменить
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <SectionPanel title="Правила" subtitle={`Показано ${rules.length} из ${total}`}>
+      {isError ? <div className={styles.errorState} role="alert">Не удалось загрузить правила</div> : null}
+      {!isError ? (
+        <AppDataGrid
+          items={rules}
+          columns={columns}
+          getRowId={(rule) => rule.id}
+          getRowLabel={(rule) => `${localizedRuleName(rule.code, rule.name)}, ${rule.enabled ? 'включено' : 'выключено'}`}
+          ariaLabel="Правила качества сигналов"
+          loading={isLoading}
+          emptyTitle="Правила не найдены"
+          emptyDescription="Измените фильтры или создайте новое правило качества."
+          pageSize={25}
+          responsiveCards
+        />
+      ) : null}
+    </SectionPanel>
+  );
+};
 
 const GroupsPanel: React.FC<{ groups: SignalQualityRuleGroupDto[]; isLoading: boolean }> = ({ groups, isLoading }) => (
   <SectionPanel title="Группы правил">
@@ -1019,131 +1056,85 @@ const RuleModal: React.FC<RuleModalProps> = ({
   onClose,
   onSave,
 }) => (
-  <div className={styles.modalBackdrop} role="presentation">
-    <section className={styles.metricFormModal} role="dialog" aria-modal="true" aria-label="Правило качества сигнала">
-      <header className={styles.modalHeader}>
-        <div>
-          <h2>{mode === 'create' ? 'Создать правило' : 'Редактировать правило'}</h2>
-          <p>Условия применяются перед расчётом метрик.</p>
-        </div>
-        <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть">
-          <X size={16} />
-        </button>
-      </header>
-
-      <div className={styles.metricFormGrid}>
-        <label>
-          Код
-          <input className={styles.input} value={form.code} onChange={(event) => onChange('code', event.target.value)} />
-        </label>
-        <label>
-          Название
-          <input className={styles.input} value={form.name} onChange={(event) => onChange('name', event.target.value)} />
-        </label>
-        <label>
-          Сигнал
-          <input
-            className={styles.input}
-            value={form.signalCode}
-            onChange={(event) => onChange('signalCode', event.target.value)}
-            placeholder="например, latency_ms"
-          />
-        </label>
-        <label>
-          Условие
-          <select className={styles.select} value={form.conditionType} onChange={(event) => onChange('conditionType', event.target.value)}>
-            <option value="must_be_present">Должен присутствовать</option>
-            <option value="gte">Не меньше порога</option>
-            <option value="lte_signal">Не больше другого сигнала</option>
-            <option value="matches_model_pricing">Соответствует тарифам модели</option>
-            <option value="conditional_present">Обязателен по условию</option>
-            <option value="equals">Равен ожидаемому значению</option>
-          </select>
-        </label>
-        <label>
-          Критичность
-          <select className={styles.select} value={form.severity} onChange={(event) => onChange('severity', event.target.value)}>
-            <option value="critical">Критический</option>
-            <option value="medium">Средний</option>
-            <option value="low">Низкий</option>
-          </select>
-        </label>
-        <label>
-          Действие
-          <select className={styles.select} value={form.action} onChange={(event) => onChange('action', event.target.value)}>
-            <option value="block_metric_calculation">Блокировать расчёт метрик</option>
-            <option value="reduce_confidence">Снизить уверенность</option>
-          </select>
-        </label>
-        <label>
-          Домен
-          <select
-            className={styles.select}
-            value={canonicalDomainCode(form.domain)}
-            onChange={(event) => onChange('domain', event.target.value)}
-          >
-            {domainOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Группа
-          <select className={styles.select} value={form.groupId} onChange={(event) => onChange('groupId', event.target.value)}>
-            <option value="">Без группы</option>
-            {groups.map((group) => (
-              <option key={group.id} value={group.id}>
-                {localizedGroupName(group.code, group.name)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.formWide}>
-          Метрики
-          <input
-            className={styles.input}
-            value={form.metricCodes}
-            onChange={(event) => onChange('metricCodes', event.target.value)}
-            placeholder="например, accuracy, cost_per_run"
-          />
-        </label>
-        <label className={styles.formWide}>
-          Описание
-          <textarea
-            className={styles.input}
-            rows={3}
-            value={form.description}
-            onChange={(event) => onChange('description', event.target.value)}
-          />
-        </label>
-        <label className={styles.formWide}>
-          JSON конфигурации условия
-          <textarea
-            className={styles.input}
-            rows={5}
-            value={form.conditionConfig}
-            onChange={(event) => onChange('conditionConfig', event.target.value)}
-          />
-        </label>
-        <label className={styles.checkboxLine}>
-          <input type="checkbox" checked={form.enabled} onChange={(event) => onChange('enabled', event.target.checked)} />
-          <span>Правило включено</span>
-        </label>
-      </div>
-
-      {error ? <div className={styles.fieldHintError} role="alert">{error}</div> : null}
-
-      <footer className={styles.modalFooter}>
-        <button type="button" className={styles.secondaryButton} onClick={onClose}>
-          Отмена
-        </button>
-        <button type="button" className={styles.primaryButton} disabled={isSaving} onClick={onSave}>
-          {isSaving ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
-          Сохранить
-        </button>
-      </footer>
-    </section>
-  </div>
+  <AppDialog
+    open
+    onOpenChange={(open) => !open && onClose()}
+    title={mode === 'create' ? 'Создать правило' : 'Редактировать правило'}
+    width={860}
+    actions={(
+      <>
+        <Button appearance="secondary" onClick={onClose} disabled={isSaving}>Отмена</Button>
+        <Button
+          appearance="primary"
+          icon={isSaving ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
+          disabled={isSaving}
+          onClick={onSave}
+        >
+          {isSaving ? 'Сохраняем…' : 'Сохранить'}
+        </Button>
+      </>
+    )}
+  >
+    <p>Условия применяются перед расчётом метрик.</p>
+    <div className={styles.metricFormGrid}>
+      <Field label="Код" required>
+        <Input value={form.code} onChange={(_, data) => onChange('code', data.value)} />
+      </Field>
+      <Field label="Название" required>
+        <Input value={form.name} onChange={(_, data) => onChange('name', data.value)} />
+      </Field>
+      <Field label="Сигнал" required>
+        <Input value={form.signalCode} onChange={(_, data) => onChange('signalCode', data.value)} placeholder="например, latency_ms" />
+      </Field>
+      <Field label="Условие">
+        <Select value={form.conditionType} onChange={(_, data) => onChange('conditionType', data.value)}>
+          <option value="must_be_present">Должен присутствовать</option>
+          <option value="gte">Не меньше порога</option>
+          <option value="lte_signal">Не больше другого сигнала</option>
+          <option value="matches_model_pricing">Соответствует тарифам модели</option>
+          <option value="conditional_present">Обязателен по условию</option>
+          <option value="equals">Равен ожидаемому значению</option>
+        </Select>
+      </Field>
+      <Field label="Критичность">
+        <Select value={form.severity} onChange={(_, data) => onChange('severity', data.value)}>
+          <option value="critical">Критический</option>
+          <option value="medium">Средний</option>
+          <option value="low">Низкий</option>
+        </Select>
+      </Field>
+      <Field label="Действие">
+        <Select value={form.action} onChange={(_, data) => onChange('action', data.value)}>
+          <option value="block_metric_calculation">Блокировать расчёт метрик</option>
+          <option value="reduce_confidence">Снизить уверенность</option>
+        </Select>
+      </Field>
+      <Field label="Домен">
+        <Select value={canonicalDomainCode(form.domain)} onChange={(_, data) => onChange('domain', data.value)}>
+          {domainOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </Select>
+      </Field>
+      <Field label="Группа">
+        <Select value={form.groupId} onChange={(_, data) => onChange('groupId', data.value)}>
+          <option value="">Без группы</option>
+          {groups.map((group) => <option key={group.id} value={group.id}>{localizedGroupName(group.code, group.name)}</option>)}
+        </Select>
+      </Field>
+      <Field label="Метрики" className={styles.formWide} hint="Перечислите коды через запятую">
+        <Input value={form.metricCodes} onChange={(_, data) => onChange('metricCodes', data.value)} placeholder="например, accuracy, cost_per_run" />
+      </Field>
+      <Field label="Описание" className={styles.formWide}>
+        <Textarea resize="vertical" value={form.description} onChange={(_, data) => onChange('description', data.value)} />
+      </Field>
+      <Field label="JSON конфигурации условия" className={styles.formWide} validationMessage={error ?? undefined} validationState={error ? 'error' : 'none'}>
+        <Textarea resize="vertical" rows={5} value={form.conditionConfig} onChange={(_, data) => onChange('conditionConfig', data.value)} />
+      </Field>
+      <Checkbox
+        className={styles.formWide}
+        checked={form.enabled}
+        onChange={(_, data) => onChange('enabled', data.checked === true)}
+        label="Правило включено"
+      />
+    </div>
+  </AppDialog>
 );

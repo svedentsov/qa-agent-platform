@@ -12,6 +12,7 @@ import com.svedentsov.qa.shared.security.EncryptionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -21,6 +22,11 @@ import java.time.OffsetDateTime;
 
 @Slf4j
 @Component
+@ConditionalOnProperty(
+        name = "app.integrations.config-migration.enabled",
+        havingValue = "true",
+        matchIfMissing = true
+)
 @RequiredArgsConstructor
 public class IntegrationMigrationService {
 

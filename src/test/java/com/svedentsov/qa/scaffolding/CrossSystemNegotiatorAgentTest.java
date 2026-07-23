@@ -65,7 +65,7 @@ class CrossSystemNegotiatorAgentTest {
                 .contains("source=local-outbox")
                 .contains("messageId=local-slack-test");
         assertThat(result.details())
-                .containsEntry("authorEmail", "qa@example.com")
+                .containsEntry("recipient", "commit-author")
                 .containsEntry("commitHash", "0123456")
                 .containsEntry("blameRef", "HEAD");
         verify(gitApiClient).blameFile(eq("src/main/java/Example.java"), eq("HEAD"));

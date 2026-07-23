@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  BookOpen,
-  RefreshCw,
-  TriangleAlert,
-} from 'lucide-react';
+import { Button, MessageBar, MessageBarActions, MessageBarBody } from '@fluentui/react-components';
+import { ArrowClockwise20Regular, BookOpen20Regular } from '@fluentui/react-icons';
+import { AppPageHeader } from '../../components/fluent';
 import { useRouter } from '../../hooks/useRouter';
 import { getAIAgentTestingOverview } from './api';
 import type { AIAgentTestingRun } from './types';
@@ -31,8 +29,10 @@ import {
 } from './components/overviewPageState';
 
 export const AIAgentTestingPage: React.FC = () => {
-  const { navigate } = useRouter();
-  const [selectedAgentName, setSelectedAgentName] = useState(getStoredAgentName);
+  const { search, navigate, replace } = useRouter();
+  const [selectedAgentName, setSelectedAgentName] = useState(() => (
+    new URLSearchParams(window.location.search).get('agent') ?? getStoredAgentName()
+  ));
 
   const overviewQuery = useQuery({
     queryKey: ['ai-agent-testing-overview'],
@@ -65,6 +65,19 @@ export const AIAgentTestingPage: React.FC = () => {
       window.localStorage.removeItem(SELECTED_AGENT_STORAGE_KEY);
     }
   }, [selectedAgentName]);
+
+  useEffect(() => {
+    const requested = new URLSearchParams(search).get('agent') ?? '';
+    if (requested && requested !== selectedAgentName) setSelectedAgentName(requested);
+  }, [search, selectedAgentName]);
+
+  const selectAgent = (agentName: string) => {
+    setSelectedAgentName(agentName);
+    const params = new URLSearchParams(search);
+    if (agentName) params.set('agent', agentName);
+    else params.delete('agent');
+    replace(`/ai-agent-testing${params.toString() ? `?${params.toString()}` : ''}`);
+  };
 
   const selectedAgent = useMemo(
     () => agents.find((agent) => agent.name === selectedAgentName) ?? null,
@@ -106,75 +119,78 @@ export const AIAgentTestingPage: React.FC = () => {
   };
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page} data-agent-testing-page="overview">
       <div className={styles.content}>
-        <header className={styles.header}>
-          <div className={styles.titleBlock}>
-            <span className={styles.eyebrow}>Тестирование ИИ-агентов</span>
-            <h1>Тестирование ИИ-агентов</h1>
-            <p>Единый маршрут от выбора агента до результата прогона и решения по эталону.</p>
-          </div>
-          <div className={styles.headerActions}>
-            <button type="button" className={styles.secondaryButton} onClick={() => overviewQuery.refetch()} disabled={overviewQuery.isFetching}>
-              <RefreshCw size={16} className={overviewQuery.isFetching ? styles.spinIcon : undefined} />
-              Обновить
-            </button>
-            <button type="button" className={styles.secondaryButton} onClick={openDocumentation}>
-              <BookOpen size={16} />
-              Документация
-            </button>
-          </div>
-        </header>
+        <AppPageHeader
+          title="Тестирование ИИ-агентов"
+          description="Единый маршрут от выбора агента до результата прогона и решения по эталону."
+          actions={(
+            <>
+              <Button
+                appearance="secondary"
+                icon={<ArrowClockwise20Regular className={overviewQuery.isFetching ? styles.spinIcon : undefined} />}
+                onClick={() => overviewQuery.refetch()}
+                disabled={overviewQuery.isFetching}
+              >
+                Обновить
+              </Button>
+              <Button appearance="secondary" icon={<BookOpen20Regular />} onClick={openDocumentation}>
+                Документация
+              </Button>
+            </>
+          )}
+        />
 
-        {overviewQuery.isError && (
-          <div className={styles.errorBanner}>
-            <TriangleAlert size={18} />
-            <span>Данные раздела временно недоступны.</span>
-            <button type="button" onClick={() => overviewQuery.refetch()}>
-              Повторить
-            </button>
-          </div>
-        )}
+        <div className={styles.pageBody} data-agent-testing-body>
+          {overviewQuery.isError && (
+            <MessageBar intent="error">
+              <MessageBarBody>Данные раздела временно недоступны.</MessageBarBody>
+              <MessageBarActions>
+                <Button appearance="transparent" onClick={() => overviewQuery.refetch()}>Повторить</Button>
+              </MessageBarActions>
+            </MessageBar>
+          )}
 
-        <KpiStrip analytics={analytics} trend={trend} />
+          <KpiStrip analytics={analytics} trend={trend} />
 
-        <section className={styles.workspace}>
-          <div className={styles.leftColumn}>
-            <AgentSelector
-              agents={agents}
-              selectedAgentName={selectedAgentName}
-              isLoading={isLoading}
-              onSelect={setSelectedAgentName}
-              onOpenCatalog={openAgentCatalog}
-            />
-          </div>
-          <div className={styles.centerColumn}>
-            <WorkflowPanel
+          <section className={styles.workspace}>
+            <div className={styles.leftColumn}>
+              <AgentSelector
+                agents={agents}
+                selectedAgentName={selectedAgentName}
+                isLoading={isLoading}
+                onSelect={selectAgent}
+                onOpenCatalog={openAgentCatalog}
+              />
+            </div>
+            <div className={styles.centerColumn}>
+              <WorkflowPanel
+                agent={selectedAgent}
+                latestRun={latestRun}
+                onOpenScenarios={openScenarios}
+                onCreateScenario={openCreateScenario}
+                onOpenResult={openLatestRun}
+              />
+            </div>
+            <DecisionRail
               agent={selectedAgent}
               latestRun={latestRun}
               onOpenScenarios={openScenarios}
-              onCreateScenario={openCreateScenario}
               onOpenResult={openLatestRun}
+              onOpenDiagnostics={openDiagnostics}
+              onOpenCompare={openBaseline}
+              onNavigatePath={navigate}
             />
-          </div>
-          <DecisionRail
-            agent={selectedAgent}
-            latestRun={latestRun}
-            onOpenScenarios={openScenarios}
-            onOpenResult={openLatestRun}
-            onOpenDiagnostics={openDiagnostics}
-            onOpenCompare={openBaseline}
-            onNavigatePath={navigate}
-          />
-        </section>
+          </section>
 
-        <RecentRunsPanel
-          runs={recentRuns}
-          selectedAgentName={selectedAgentName}
-          onOpenRun={openRun}
-          onOpenHistory={openHistory}
-        />
+          <RecentRunsPanel
+            runs={recentRuns}
+            selectedAgentName={selectedAgentName}
+            onOpenRun={openRun}
+            onOpenHistory={openHistory}
+          />
+        </div>
       </div>
-    </main>
+    </div>
   );
 };

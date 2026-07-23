@@ -67,6 +67,11 @@
     animation: contentEnter 160ms ease-out;
 }
 
+.pageContentWrapperFlush {
+    max-width: none;
+    padding: 0;
+}
+
 .backdrop {
     position: fixed;
     inset: 0;

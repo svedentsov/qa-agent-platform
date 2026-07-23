@@ -53,9 +53,7 @@ describe('AgentRunsTable', () => {
     const rowsInitially = screen.getAllByRole('row');
     expect(rowsInitially[1].textContent ?? '').toContain('Beta Agent');
 
-    const sortableHeaders = screen.getAllByRole('button');
-    await user.click(sortableHeaders[1]);
-    await user.click(sortableHeaders[1]);
+    await user.click(screen.getByRole('columnheader', { name: /Агент/ }));
 
     const rowsAfterSortAsc = screen.getAllByRole('row');
     expect(rowsAfterSortAsc[1].textContent ?? '').toContain('Alpha Agent');
@@ -96,9 +94,8 @@ describe('AgentRunsTable', () => {
     expect(rows).toHaveLength(2);
     expect(rows[1].textContent ?? '').toContain('Alpha Agent');
 
-    const resetButton = document.querySelector('button[class*="secondaryButton"]') as HTMLButtonElement | null;
-    expect(resetButton).not.toBeNull();
-    await user.click(resetButton!);
+    const resetButton = screen.getByRole('button', { name: 'Сбросить' });
+    await user.click(resetButton);
     expect(onClearFilter).toHaveBeenCalledTimes(1);
   });
 
@@ -128,11 +125,10 @@ describe('AgentRunsTable', () => {
       />
     );
 
-    const modelHeaderButton = screen.getAllByRole('button')[3];
-    await user.click(modelHeaderButton);
+    await user.click(screen.getByRole('columnheader', { name: /Модель/ }));
 
-    const modelHeader = screen.getAllByRole('columnheader')[3];
-    expect(modelHeader.getAttribute('aria-sort')).toBe('descending');
+    const modelHeader = screen.getByRole('columnheader', { name: /Модель/ });
+    expect(modelHeader.getAttribute('aria-sort')).toBe('ascending');
   });
 
   it('shows placeholders for missing group and model values', () => {
@@ -151,8 +147,8 @@ describe('AgentRunsTable', () => {
       />
     );
 
-    const cells = screen.getAllByRole('row')[1].querySelectorAll('td');
-    expect(cells[2].textContent).toBe('-');
-    expect(cells[3].textContent).toBe('-');
+    const row = screen.getAllByRole('row')[1];
+    expect(row.textContent).toContain('Группа не указана');
+    expect(screen.getAllByRole('gridcell')[2].textContent).toBe('-');
   });
 });

@@ -5,6 +5,7 @@ import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRecoverableException;
 import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import com.svedentsov.qa.shared.exception.PromptInjectionException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 
@@ -32,6 +33,12 @@ public final class OrchestrationErrorFactory {
             return assistantOf(
                 AssistantErrorCode.POLICY_DENIED,
                 "Запрос отклонён политикой безопасности."
+            );
+        }
+        if (find(error, AccessDeniedException.class) != null) {
+            return assistantOf(
+                AssistantErrorCode.AUTHORIZATION,
+                "Доступ к операции отозван. Войдите в систему снова."
             );
         }
         SourceResolutionException sourceFailure = find(error, SourceResolutionException.class);

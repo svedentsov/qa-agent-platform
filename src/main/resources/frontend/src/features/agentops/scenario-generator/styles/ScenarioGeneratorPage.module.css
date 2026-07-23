@@ -4,7 +4,7 @@
   overflow: auto;
   box-sizing: border-box;
   padding: var(--density-gap);
-  background: #f6f8fc;
+  background: var(--page-background-color);
   color: #172033;
 }
 

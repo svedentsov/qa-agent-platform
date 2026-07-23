@@ -1,4 +1,4 @@
-import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatController } from './useChatController';
 
@@ -257,7 +257,7 @@ describe('useChatController', () => {
         expect(result.current.state.error).toBeNull();
     });
 
-    it('redirects to chat root when a 404 history response belongs to an unknown loaded session', async () => {
+    it('keeps an unknown valid deep link as a draft session when history returns 404', () => {
         const notFoundError = Object.assign(new Error('Not found'), { status: 404 });
         mocks.useChatSessions.mockReturnValue({
             sessions: [{ sessionId: 'session-2', activeBranches: {} }],
@@ -273,10 +273,9 @@ describe('useChatController', () => {
             deleteMessage: vi.fn(),
         });
 
-        renderHook(() => useChatController({ sessionId: 'session-1' }));
+        const { result } = renderHook(() => useChatController({ sessionId: 'session-1' }));
 
-        await waitFor(() => {
-            expect(mocks.navigate).toHaveBeenCalledWith('/chat');
-        });
+        expect(mocks.navigate).not.toHaveBeenCalled();
+        expect(result.current.state.error).toBeNull();
     });
 });

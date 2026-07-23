@@ -244,7 +244,7 @@ describe('SecurityCompliancePage', () => {
 
   it('открывает только внутренние ссылки детализации AgentOps', () => {
     const { navigate } = renderPage();
-    const policyCard = screen.getByText('Процент прохождения политик').closest('button');
+    const policyCard = screen.getByRole('button', { name: /Процент прохождения политик/ });
 
     expect(policyCard).toBeTruthy();
     fireEvent.click(policyCard as HTMLButtonElement);

@@ -379,8 +379,9 @@ export const AgentsPage: FC = () => {
 
   return (
     <div className={containerClass}>
-      <div className={sharedStyles.layout}>
+      <div className={`${sharedStyles.layout} ${styles.pageLayout}`}>
         <FilterSidebar
+          className={styles.filterSidebar}
           title="Категории"
           items={sidebarItems}
           activeId={categoryFilter}
@@ -389,11 +390,17 @@ export const AgentsPage: FC = () => {
 
         <div className={sharedStyles.content}>
           <SectionHeader
+            className={styles.pageHeader}
             isPageHeader
             title={<Heading level={2}>Каталог агентов</Heading>}
             actions={
               <>
-                <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Найти агента..." />
+                <SearchInput
+                  wrapperClassName={styles.searchFilter}
+                  value={searchTerm}
+                  onChange={setSearchTerm}
+                  placeholder="Найти агента..."
+                />
                 <ToggleGroup
                   options={LEVEL_OPTIONS}
                   activeOption={levelFilter}

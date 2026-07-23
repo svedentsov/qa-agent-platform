@@ -9,6 +9,7 @@ import com.svedentsov.qa.iam.infrastructure.IamIdentityRepository;
 import com.svedentsov.qa.iam.security.IamUserPrincipal;
 import com.svedentsov.qa.iam.security.LocalAuthorizationRevocationBus;
 import com.svedentsov.qa.shared.security.auth.InvalidCredentialsException;
+import com.svedentsov.qa.shared.security.auth.LoginAttemptLimiter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.HttpStatus;
@@ -32,6 +33,7 @@ public class IamSelfService {
     private final TransactionalOperator transactions;
     private final LocalAuthorizationRevocationBus revocations;
     private final IamCanonicalAuditProducer canonicalAudit;
+    private LoginAttemptLimiter loginAttemptLimiter;
 
     @Autowired
     public IamSelfService(
@@ -67,6 +69,11 @@ public class IamSelfService {
                 transactionManager, new LocalAuthorizationRevocationBus(),
                 IamCanonicalAuditProducer.failClosedUnconfigured()
         );
+    }
+
+    @Autowired(required = false)
+    void setLoginAttemptLimiter(LoginAttemptLimiter loginAttemptLimiter) {
+        this.loginAttemptLimiter = loginAttemptLimiter;
     }
 
     public IamSelfService(
@@ -167,11 +174,20 @@ public class IamSelfService {
                                                                 legacyEvent.occurredAt()
                                                         ));
                                             }))
+                                            .then(resetLoginThrottle(
+                                                    user.username(), "password_change"
+                                            ))
                                             .as(transactions::transactional)
                             );
                         }))
                 .then()
                 .doOnSuccess(ignored -> revocations.revokeUser(principal.userId()));
+    }
+
+    private Mono<Void> resetLoginThrottle(String username, String trigger) {
+        return loginAttemptLimiter == null
+                ? Mono.empty()
+                : loginAttemptLimiter.resetFailures(username, trigger).then();
     }
 
     private Mono<Boolean> matches(String raw, String encoded) {

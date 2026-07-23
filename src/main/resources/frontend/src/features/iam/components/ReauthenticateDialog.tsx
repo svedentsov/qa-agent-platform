@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Modal } from '../../../components/Modal';
+import { Button, Field, Input } from '@fluentui/react-components';
+import { AppDialog } from '../../../components/fluent/AppDialog';
 import { authApi, AuthApiError } from '../../auth/authApi';
 import { useAuthStore } from '../../../state/useUserStore';
 import styles from '../IamManagement.module.css';
@@ -47,19 +48,27 @@ export const ReauthenticateDialog = ({ open, actionLabel, onClose, onAuthenticat
   };
 
   return (
-    <Modal
-      isOpen={open}
-      onClose={onClose}
+    <AppDialog
+      open={open}
+      onOpenChange={(nextOpen) => !nextOpen && !submitting && onClose()}
       title="Подтвердите действие"
-      maxWidth="460px"
+      width={460}
+      actions={(
+        <>
+          <Button appearance="secondary" onClick={onClose} disabled={submitting}>Отмена</Button>
+          <Button appearance="primary" type="submit" form="reauthenticate-form" disabled={submitting || !password}>
+            {submitting ? 'Проверяем…' : 'Подтвердить'}
+          </Button>
+        </>
+      )}
     >
-      <form className={styles.modalForm} onSubmit={submit}>
+      <form id="reauthenticate-form" className={styles.modalForm} onSubmit={submit}>
         <p>
           Для действия «{actionLabel}» требуется свежая аутентификация. Введите свой текущий пароль.
         </p>
-        <label className={styles.field}>
-          Текущий пароль
-          <input
+        <Field label="Текущий пароль" required>
+          <Input
+            aria-label="Текущий пароль"
             type="password"
             autoComplete="current-password"
             value={password}
@@ -67,15 +76,9 @@ export const ReauthenticateDialog = ({ open, actionLabel, onClose, onAuthenticat
             required
             disabled={submitting}
           />
-        </label>
+        </Field>
         <div className={styles.errorText} role="alert" aria-live="assertive">{error}</div>
-        <div className={styles.modalActions}>
-          <button type="button" className={styles.secondaryButton} onClick={onClose} disabled={submitting}>Отмена</button>
-          <button type="submit" className={styles.primaryButton} disabled={submitting || !password}>
-            {submitting ? 'Проверяем…' : 'Подтвердить'}
-          </button>
-        </div>
       </form>
-    </Modal>
+    </AppDialog>
   );
 };

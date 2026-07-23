@@ -11,9 +11,9 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -34,20 +34,48 @@ public class GraphContextExpanderService {
                 .map(relatedDocs -> {
                     List<Document> combined = new ArrayList<>(initialDocs);
                     combined.addAll(relatedDocs);
-                    List<Document> distinct = combined.stream()
-                            .filter(doc -> doc.getMetadata().get("chunkId") != null)
-                            .collect(Collectors.toMap(
-                                    doc -> doc.getMetadata().get("chunkId").toString(),
-                                    doc -> doc,
-                                    (doc1, doc2) -> doc1))
-                            .values().stream().toList();
+                    Map<String, Document> distinctByIdentity = new LinkedHashMap<>();
+                    combined.stream()
+                            .filter(java.util.Objects::nonNull)
+                            .forEach(document -> distinctByIdentity.putIfAbsent(documentIdentity(document), document));
+                    List<Document> distinct = List.copyOf(distinctByIdentity.values());
                     log.info("Граф знаний расширил контекст с {} до {} документов.", initialDocs.size(), distinct.size());
                     return distinct;
                 });
     }
 
+    private String documentIdentity(Document document) {
+        Map<String, Object> metadata = document.getMetadata();
+        String chunkId = metadataValue(metadata, "chunkId", "chunk_id");
+        if (chunkId != null) {
+            return "chunk:" + chunkId;
+        }
+        if (document.getId() != null && !document.getId().isBlank()) {
+            return "id:" + document.getId();
+        }
+        String documentId = metadataValue(metadata, "documentId", "document_id");
+        if (documentId != null) {
+            return "document:" + documentId;
+        }
+        String source = metadataValue(metadata, "source");
+        return "content:" + (source == null ? "" : source) + "\u0000" + String.valueOf(document.getText());
+    }
+
+    private String metadataValue(Map<String, Object> metadata, String... keys) {
+        if (metadata == null) {
+            return null;
+        }
+        for (String key : keys) {
+            Object value = metadata.get(key);
+            if (value != null && !String.valueOf(value).isBlank()) {
+                return String.valueOf(value);
+            }
+        }
+        return null;
+    }
+
     private Flux<Document> findRelatedNodes(Document doc) {
-        String entityId = (String) doc.getMetadata().get("documentId");
+        String entityId = metadataValue(doc.getMetadata(), "documentId", "document_id");
         if (entityId == null) {
             return Flux.empty();
         }

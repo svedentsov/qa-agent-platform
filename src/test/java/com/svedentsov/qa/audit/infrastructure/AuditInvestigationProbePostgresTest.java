@@ -24,7 +24,7 @@ class AuditInvestigationProbePostgresTest {
             .withUsername("qa")
             .withPassword("qa")
             .withCopyFileToContainer(MountableFile.forHostPath(Path.of(
-                    "docker/postgres/maintenance/report-audit-investigations.sql"
+                    "scripts/postgres/maintenance/report-audit-investigations.sql"
             ).toAbsolutePath()), CONTAINER_SCRIPT);
 
     @BeforeAll

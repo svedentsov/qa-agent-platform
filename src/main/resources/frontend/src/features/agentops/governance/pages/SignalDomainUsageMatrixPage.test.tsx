@@ -258,7 +258,7 @@ describe('Страница матрицы использования сигна�
 
     render(<SignalDomainUsageMatrixPage />);
 
-    await user.click(screen.getByRole('button', { name: /Переопределен переопределение/ }));
+    await user.click(screen.getByRole('button', { name: /Обоснованность ответа, Безопасность: Переопределен, переопределение/ }));
     await user.selectOptions(screen.getAllByLabelText('Статус').at(-1) as HTMLElement, 'REQUIRED');
     await user.clear(screen.getByLabelText('Причина переопределения'));
     await user.type(screen.getByLabelText('Причина переопределения'), 'Повышено до релизного шлюза');

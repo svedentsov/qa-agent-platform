@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { tokens } from '@fluentui/react-components';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -35,8 +36,14 @@ import {
 } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Input, Label, Select } from '@fluentui/react-components';
 
-const SERIES_COLORS = ['#2563eb', '#16a34a', '#7c3aed', '#dc2626'];
+const SERIES_COLORS = [
+  tokens.colorBrandForeground1,
+  tokens.colorPaletteGreenForeground1,
+  tokens.colorPalettePurpleForeground2,
+  tokens.colorPaletteRedForeground1,
+];
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
@@ -212,7 +219,12 @@ const TrendPanel: React.FC<{ series: SecurityComplianceTrendSeries[] }> = ({ ser
   return (
     <SectionPanel title="Тренд соответствия">
       {chartRows.length ? (
-        <div className={styles.complianceTrendChart}>
+        <>
+        <div
+          className={styles.complianceTrendChart}
+          role="img"
+          aria-label={`Тренд соответствия: ${series.length} показателей, ${chartRows.length} периодов.`}
+        >
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartRows} margin={{ top: 8, right: 18, bottom: 4, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" />
@@ -230,11 +242,27 @@ const TrendPanel: React.FC<{ series: SecurityComplianceTrendSeries[] }> = ({ ser
                   strokeWidth={2}
                   dot={false}
                   connectNulls
+                  isAnimationActive={false}
                 />
               ))}
             </LineChart>
           </ResponsiveContainer>
         </div>
+        <table className={styles.visuallyHidden}>
+          <caption>Данные тренда соответствия</caption>
+          <thead>
+            <tr><th>Период</th>{series.map((item) => <th key={item.key}>{item.title}</th>)}</tr>
+          </thead>
+          <tbody>
+            {chartRows.map((row, index) => (
+              <tr key={`${String(row.timestamp)}-${index}`}>
+                <th scope="row">{String(row.label)}</th>
+                {series.map((item) => <td key={item.key}>{formatChartValue(row[item.key] as number | null)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </>
       ) : (
         <div className={styles.emptyState}>Нет точек тренда за выбранный период</div>
       )}
@@ -300,6 +328,7 @@ const PolicyMatrix: React.FC<{ data: SecurityComplianceDashboardResponse; onOpen
           <thead>
             <tr>
               <th>Политика</th>
+              <th>Код</th>
               <th>Применимость</th>
               {data.policyMatrix.agentTypes.map((agentType) => (
                 <th key={agentType.code}>{agentTypeLabel(agentType.code)}</th>
@@ -309,19 +338,15 @@ const PolicyMatrix: React.FC<{ data: SecurityComplianceDashboardResponse; onOpen
           <tbody>
             {data.policyMatrix.rows.map((row) => (
               <tr key={row.controlCode}>
-                <td>
-                  <div className={styles.metricNameCell}>
-                    <span className={styles.metricName}>{row.policyName}</span>
-                    <span className={styles.metricCode}>{row.frameworkCode ?? row.controlCode}</span>
-                  </div>
-                </td>
+                <td>{row.policyName}</td>
+                <td>{row.frameworkCode ?? row.controlCode}</td>
                 <td>{applicabilityLabel(row.applicability)}</td>
                 {data.policyMatrix.agentTypes.map((agentType) => {
                   const cell = row.cells.find((item) => item.agentTypeCode === agentType.code);
                   const path = internalPath(cell?.drillDownPath);
                   return (
                     <td key={`${row.controlCode}-${agentType.code}`}>
-                      <button
+                      <Button
                         type="button"
                         className={`${styles.complianceMatrixCell} ${complianceCellClass(cell?.status)}`}
                         onClick={path ? () => onOpen(path) : undefined}
@@ -330,7 +355,7 @@ const PolicyMatrix: React.FC<{ data: SecurityComplianceDashboardResponse; onOpen
                       >
                         {cellIcon(cell?.status)}
                         <span>{statusLabel(cell?.status)}</span>
-                      </button>
+                      </Button>
                     </td>
                   );
                 })}
@@ -380,10 +405,10 @@ const BlockersPanel: React.FC<{ blockers: SecurityComplianceBlocker[]; onOpen: (
               <p>{readLabel(blocker.description)}</p>
               <small>{readLabel(blocker.agentName ?? blocker.controlCode ?? blocker.metricCode)} · {readLabel(blocker.ageLabel)}</small>
               {path ? (
-                <button className={styles.ghostButton} type="button" onClick={() => onOpen(path)}>
+                <Button className={styles.ghostButton} type="button" onClick={() => onOpen(path)}>
                   <ArrowUpRight size={15} />
                   Открыть
-                </button>
+                </Button>
               ) : null}
             </article>
           );
@@ -405,7 +430,7 @@ const FailedControlsPanel: React.FC<{ controls: SecurityComplianceFailedControl[
         {controls.map((control) => {
           const path = internalPath(control.drillDownPath);
           return (
-            <button
+            <Button
               key={control.controlCode}
               type="button"
               onClick={path ? () => onOpen(path) : undefined}
@@ -419,7 +444,7 @@ const FailedControlsPanel: React.FC<{ controls: SecurityComplianceFailedControl[
                 <strong>{readLabel(control.formattedScore)}</strong>
                 {control.severity ? <StatusPill value={control.severity} /> : null}
               </span>
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -479,10 +504,10 @@ const RecommendationsPanel: React.FC<{ recommendations: SecurityComplianceRecomm
               <p>{readLabel(recommendation.description)}</p>
               <small>{readLabel(recommendation.agentName ?? recommendation.metricCode ?? recommendation.controlCode)}</small>
               {path ? (
-                <button className={styles.ghostButton} type="button" onClick={() => onOpen(path)}>
+                <Button className={styles.ghostButton} type="button" onClick={() => onOpen(path)}>
                   <ArrowUpRight size={15} />
                   Перейти
-                </button>
+                </Button>
               ) : null}
             </article>
           );
@@ -530,9 +555,9 @@ const AuditEvidenceTable: React.FC<{ evidence: SecurityComplianceAuditEvidence[]
                   <td>{row.status ? <StatusPill value={row.status} /> : '-'}</td>
                   <td>
                     {path ? (
-                      <button className={styles.iconButton} type="button" onClick={() => onOpen(path)} title="Открыть доказательство">
+                      <Button className={styles.iconButton} type="button" onClick={() => onOpen(path)} title="Открыть доказательство">
                         <ArrowUpRight size={16} />
-                      </button>
+                      </Button>
                     ) : null}
                   </td>
                 </tr>
@@ -594,19 +619,19 @@ export const SecurityCompliancePage: React.FC = () => {
       subtitle="Операционный контроль политик, рисков, доказательств и проверок ИИ-агентов."
     >
       <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Начало
-          <input
+          <Input
             className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
             type="date"
             value={startDate}
             onChange={(event) => setStartDate(event.target.value)}
             aria-invalid={!dateRangeValid}
           />
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl}>
           Окончание
-          <input
+          <Input
             className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
             type="date"
             value={endDate}
@@ -614,36 +639,36 @@ export const SecurityCompliancePage: React.FC = () => {
             aria-invalid={!dateRangeValid}
           />
           {!dateRangeValid ? <span className={styles.fieldHintError}>{errorMessage}</span> : null}
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl}>
           Окружение
-          <input
+          <Input
             className={styles.input}
             value={environment}
             onChange={(event) => setEnvironment(event.target.value)}
             placeholder="любое"
           />
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl}>
           Уровень агента
-          <select className={styles.select} value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
+          <Select value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
             <option value="all">Все уровни</option>
             <option value="L6">L6</option>
             <option value="L5">L5</option>
             <option value="L4">L4</option>
             <option value="L3">L3</option>
             <option value="L2">L2</option>
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Агент
-          <input
+          <Input
             className={styles.input}
             value={agentName}
             onChange={(event) => setAgentName(event.target.value)}
             placeholder="support-agent"
           />
-        </label>
+        </Label>
       </FilterBar>
 
       {errorMessage ? <div className={styles.errorState}>{errorMessage}</div> : null}
@@ -658,14 +683,14 @@ export const SecurityCompliancePage: React.FC = () => {
           <DataQualityPanel data={data} />
 
           <div className={styles.complianceDashboardLayout}>
-            <main className={styles.complianceMainColumn}>
+            <div className={styles.complianceMainColumn}>
               <div className={styles.complianceTopGrid}>
                 <TrendPanel series={data.trendSeries} />
                 <FrameworkScores data={data} />
               </div>
               <PolicyMatrix data={data} onOpen={openInternal} />
               <AuditEvidenceTable evidence={data.auditEvidence} onOpen={openInternal} />
-            </main>
+            </div>
 
             <aside className={styles.complianceSideColumn}>
               <SectionPanel title="Сводка периода">

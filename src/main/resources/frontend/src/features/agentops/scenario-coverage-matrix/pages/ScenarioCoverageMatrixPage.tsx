@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { Checkbox, Field, Radio, RadioGroup, Select } from '@fluentui/react-components';
 import {
   AlertTriangle,
   BarChart3,
@@ -23,6 +24,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { useRouter } from '../../../../hooks/useRouter';
+import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
 import {
   useCreateScenarioCoverageRecommendation,
   useDeleteScenarioCoverageMatrixView,
@@ -198,15 +200,14 @@ const FilterSelect: React.FC<{
   allLabel: string;
   onChange: (value: string) => void;
 }> = ({ label, value, options, allLabel, onChange }) => (
-  <label className={styles.filterControl}>
-    <span>{label}</span>
-    <select value={value} onChange={(event) => onChange(event.target.value)}>
+  <Field className={styles.filterControl} label={label}>
+    <Select value={value} aria-label={label} onChange={(_, data) => onChange(data.value)}>
       <option value="all">{allLabel}</option>
       {options.map((option) => (
         <option key={option} value={option}>{option}</option>
       ))}
-    </select>
-  </label>
+    </Select>
+  </Field>
 );
 
 const KpiStrip: React.FC<{ data: ReturnType<typeof useScenarioCoverageMatrix>['data'] }> = ({ data }) => (
@@ -560,70 +561,56 @@ const SettingsPanel: React.FC<{
   onColorModeChange: (colorMode: MatrixColorMode) => void;
   onClose: () => void;
 }> = ({ columns, visibleDimensions, density, colorMode, onChange, onDensityChange, onColorModeChange, onClose }) => (
-  <div className={styles.settingsPanel} role="dialog" aria-label="Настройка матрицы">
-    <header>
-      <h2>Настроить матрицу</h2>
-      <button type="button" onClick={onClose}>Закрыть</button>
-    </header>
-    <section className={styles.densityPicker} aria-label="Плотность строк">
+  <AppDetailsDrawer
+    open
+    onOpenChange={(open) => !open && onClose()}
+    title="Настроить матрицу"
+    ariaLabel="Настройка матрицы"
+    size="small"
+  >
+    <section className={styles.densityPicker}>
       <span>Плотность строк</span>
-      <div>
-        <button
-          type="button"
-          className={density === 'comfortable' ? styles.densityButtonActive : ''}
-          onClick={() => onDensityChange('comfortable')}
-        >
-          Обычная
-        </button>
-        <button
-          type="button"
-          className={density === 'compact' ? styles.densityButtonActive : ''}
-          onClick={() => onDensityChange('compact')}
-        >
-          Компактная
-        </button>
-      </div>
+      <RadioGroup
+        value={density}
+        layout="horizontal"
+        aria-label="Плотность строк"
+        onChange={(_, data) => onDensityChange(data.value as MatrixDensity)}
+      >
+        <Radio value="comfortable" label="Обычная" />
+        <Radio value="compact" label="Компактная" />
+      </RadioGroup>
     </section>
-    <section className={styles.densityPicker} aria-label="Палитра риска">
+    <section className={styles.densityPicker}>
       <span>Палитра риска</span>
-      <div>
-        <button
-          type="button"
-          className={colorMode === 'default' ? styles.densityButtonActive : ''}
-          onClick={() => onColorModeChange('default')}
-        >
-          Обычная
-        </button>
-        <button
-          type="button"
-          className={colorMode === 'accessible' ? styles.densityButtonActive : ''}
-          onClick={() => onColorModeChange('accessible')}
-        >
-          Доступная
-        </button>
-      </div>
+      <RadioGroup
+        value={colorMode}
+        layout="horizontal"
+        aria-label="Палитра риска"
+        onChange={(_, data) => onColorModeChange(data.value as MatrixColorMode)}
+      >
+        <Radio value="default" label="Обычная" />
+        <Radio value="accessible" label="Доступная" />
+      </RadioGroup>
     </section>
     <div className={styles.dimensionChecklist}>
       {columns.map((column) => (
-        <label key={column.key}>
-          <input
-            type="checkbox"
+        <Checkbox
+            key={column.key}
             checked={visibleDimensions.includes(column.key)}
-            onChange={(event) => {
-              const next = event.target.checked
+            onChange={(_, data) => {
+              const next = data.checked === true
                 ? [...visibleDimensions, column.key]
                 : visibleDimensions.filter((key) => key !== column.key);
               onChange(next.length ? next : [column.key]);
             }}
-          />
-          <span>
+            label={<span>
             <strong>{column.label}</strong>
             <small>{column.description}</small>
-          </span>
-        </label>
+          </span>}
+        />
       ))}
     </div>
-  </div>
+  </AppDetailsDrawer>
 );
 
 const SavedViewsBar: React.FC<{
@@ -868,7 +855,7 @@ export const ScenarioCoverageMatrixPage: React.FC = () => {
   const selectedCell = data?.selectedCell;
 
   return (
-    <main className={`${styles.page} ${density === 'compact' ? styles.pageCompact : ''} ${colorMode === 'accessible' ? styles.pageAccessiblePalette : ''}`}>
+    <div className={`${styles.page} ${density === 'compact' ? styles.pageCompact : ''} ${colorMode === 'accessible' ? styles.pageAccessiblePalette : ''}`}>
       <header className={styles.pageHeader}>
         <div>
           <nav className={styles.breadcrumb}>Тестирование ИИ-агентов <ChevronRight size={12} /> Матрица покрытия сценариев</nav>
@@ -1036,6 +1023,6 @@ export const ScenarioCoverageMatrixPage: React.FC = () => {
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}
-    </main>
+    </div>
   );
 };

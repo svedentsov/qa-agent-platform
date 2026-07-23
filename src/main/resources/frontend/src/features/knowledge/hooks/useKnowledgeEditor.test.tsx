@@ -107,4 +107,18 @@ describe('useKnowledgeEditor', () => {
       spaceId: null,
     });
   });
+
+  it('reports a fail-closed load state when an existing page is unavailable', async () => {
+    apiMocks.getKnowledgePageById.mockRejectedValue(new Error('not found'));
+
+    const { result } = renderHook(
+      () => useKnowledgeEditor({ pageId: 'private-page' }),
+      { wrapper: createWrapper() }
+    );
+
+    await waitFor(() => {
+      expect(result.current.hasLoadFailure).toBe(true);
+      expect(result.current.page).toBeNull();
+    });
+  });
 });

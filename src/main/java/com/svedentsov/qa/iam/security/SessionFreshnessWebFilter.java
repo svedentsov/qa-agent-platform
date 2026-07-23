@@ -141,10 +141,37 @@ public class SessionFreshnessWebFilter implements WebFilter {
     }
 
     private Mono<Void> revokeLongLived(ServerWebExchange exchange) {
-        return securityContextRepository.save(exchange, null)
-                .then(csrfTokenRepository.saveToken(exchange, null))
-                .then(exchange.getSession().flatMap(WebSession::invalidate))
-                .then(Mono.error(new SessionAuthorizationRevokedException()));
+        return exchange.getSession()
+                .flatMap(session -> clearAuthenticationStateUnlessCommitted(exchange)
+                        .onErrorResume(cleanupFailure -> session.invalidate()
+                                .then(Mono.error(cleanupFailure)))
+                        .then(session.invalidate()))
+                .then(Mono.defer(() -> exchange.getResponse().isCommitted()
+                        ? Mono.empty()
+                        : Mono.error(new SessionAuthorizationRevokedException())));
+    }
+
+    private Mono<Void> clearAuthenticationStateUnlessCommitted(ServerWebExchange exchange) {
+        return Mono.defer(() -> {
+            if (exchange.getResponse().isCommitted()) {
+                return Mono.empty();
+            }
+            return securityContextRepository.save(exchange, null)
+                    .then(clearCsrfTokenUnlessCommitted(exchange));
+        });
+    }
+
+    private Mono<Void> clearCsrfTokenUnlessCommitted(ServerWebExchange exchange) {
+        return Mono.defer(() -> {
+            if (exchange.getResponse().isCommitted()) {
+                return Mono.empty();
+            }
+            return csrfTokenRepository.saveToken(exchange, null)
+                    .onErrorResume(IllegalStateException.class, failure ->
+                            exchange.getResponse().isCommitted()
+                                    ? Mono.empty()
+                                    : Mono.error(failure));
+        });
     }
 
     private boolean isLongLived(ServerWebExchange exchange) {

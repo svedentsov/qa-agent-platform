@@ -1,10 +1,12 @@
 package com.svedentsov.qa.orchestration.stream;
 
 import com.svedentsov.qa.assistant.contract.AssistantErrorCode;
+import com.svedentsov.qa.assistant.contract.AssistantError;
 import com.svedentsov.qa.assistant.contract.AssistantEventPayload;
 import com.svedentsov.qa.assistant.contract.AssistantTurnOutcome;
 import com.svedentsov.qa.orchestration.conversation.AcceptedUserTurn;
 import com.svedentsov.qa.orchestration.conversation.AssistantPayload;
+import com.svedentsov.qa.orchestration.conversation.AssistantFailureDetails;
 import com.svedentsov.qa.orchestration.conversation.ModelUsage;
 import com.svedentsov.qa.orchestration.conversation.SaveTurnCommand;
 import com.svedentsov.qa.orchestration.conversation.TurnWriteResult;
@@ -77,6 +79,50 @@ class AssistantTurnStreamProjectionTest {
     }
 
     @Test
+    void longAssistantContentUsesDurableResumeSizedChunksWithoutSplittingSurrogatePairs() {
+        AssistantEventJournalRepository repository = repository();
+        String answer = "a".repeat(79) + "🙂" + "b".repeat(95);
+        SaveTurnCommand command = conversation(answer);
+
+        StepVerifier.create(new AssistantTurnStreamProjection(repository).committed(
+                        command,
+                        TurnWriteResult.from(command, UUID.randomUUID())
+                ))
+                .verifyComplete();
+
+        List<String> content = capturedPayloads(repository).stream()
+                .filter(AssistantEventPayload.Content.class::isInstance)
+                .map(AssistantEventPayload.Content.class::cast)
+                .map(AssistantEventPayload.Content::text)
+                .toList();
+        assertThat(content).hasSizeGreaterThan(1);
+        assertThat(content).allMatch(chunk -> chunk.length() <= 80);
+        assertThat(String.join("", content)).isEqualTo(answer);
+        assertThat(content).noneMatch(chunk -> chunk.endsWith("\uD83D"));
+    }
+
+    @Test
+    void veryLargeAssistantContentCapsDurableChunkAmplification() {
+        AssistantEventJournalRepository repository = repository();
+        String answer = "large-answer-".repeat(4_000);
+        SaveTurnCommand command = conversation(answer);
+
+        StepVerifier.create(new AssistantTurnStreamProjection(repository).committed(
+                        command,
+                        TurnWriteResult.from(command, UUID.randomUUID())
+                ))
+                .verifyComplete();
+
+        List<String> content = capturedPayloads(repository).stream()
+                .filter(AssistantEventPayload.Content.class::isInstance)
+                .map(AssistantEventPayload.Content.class::cast)
+                .map(AssistantEventPayload.Content::text)
+                .toList();
+        assertThat(content).hasSizeLessThanOrEqualTo(256);
+        assertThat(String.join("", content)).isEqualTo(answer);
+    }
+
+    @Test
     void pendingApprovalPublishesAResumableBoundaryWithoutClosingTheStream() {
         AssistantEventJournalRepository repository = repository();
         SaveTurnCommand command = pendingApproval();
@@ -133,6 +179,62 @@ class AssistantTurnStreamProjectionTest {
                 .containsExactly(AssistantTurnOutcome.PARTIAL, AssistantTurnOutcome.BLOCKED);
     }
 
+    @Test
+    void failedConversationAtomicallyProjectsPublicErrorAndRestrictedDiagnostics() {
+        AssistantEventJournalRepository repository = repository();
+        Map<String, Object> diagnostics = Map.of(
+                "errorCode", "INTEGRITY_FAILURE",
+                "failureCode", "SOURCE_FORBIDDEN",
+                "diagnosticAvailable", true
+        );
+        AssistantFailureDetails failure = new AssistantFailureDetails(
+                new AssistantError(
+                        AssistantErrorCode.INTEGRITY_FAILURE,
+                        "The selected source is unavailable.",
+                        "assistant-source-test"
+                ),
+                diagnostics
+        );
+        SaveTurnCommand command = SaveTurnCommand.conversation(
+                turn(),
+                UUID.randomUUID(),
+                new AssistantPayload(
+                        "The selected source is unavailable.",
+                        null,
+                        ModelUsage.empty(),
+                        List.of(),
+                        failure
+                ),
+                List.of(),
+                TurnOutcome.FAILED
+        );
+
+        StepVerifier.create(new AssistantTurnStreamProjection(repository).committed(
+                        command,
+                        TurnWriteResult.from(command, UUID.randomUUID())
+                ))
+                .verifyComplete();
+
+        ArgumentCaptor<AssistantEventPayload> payload = ArgumentCaptor.forClass(AssistantEventPayload.class);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> capturedDiagnostics = ArgumentCaptor.forClass(Map.class);
+        verify(repository).append(
+                any(), any(), anyString(), anyString(), payload.capture(),
+                org.mockito.ArgumentMatchers.eq(true),
+                org.mockito.ArgumentMatchers.eq(AssistantTurnOutcome.FAILED),
+                capturedDiagnostics.capture()
+        );
+        assertThat(payload.getValue()).isInstanceOfSatisfying(
+                AssistantEventPayload.Failed.class,
+                failed -> {
+                    assertThat(failed.error().code()).isEqualTo(AssistantErrorCode.INTEGRITY_FAILURE);
+                    assertThat(failed.error().safeMessage()).isEqualTo("The selected source is unavailable.");
+                    assertThat(failed.toString()).doesNotContain("SOURCE_FORBIDDEN");
+                }
+        );
+        assertThat(capturedDiagnostics.getValue()).containsEntry("failureCode", "SOURCE_FORBIDDEN");
+    }
+
     private AssistantEventJournalRepository repository() {
         AssistantEventJournalRepository repository = mock(AssistantEventJournalRepository.class);
         UUID journalId = turn().commandId();
@@ -153,6 +255,18 @@ class AssistantTurnStreamProjectionTest {
                 "{}",
                 invocation.getArgument(5)
         )));
+        when(repository.append(
+                any(AssistantStreamCursor.class), any(UUID.class), anyString(), anyString(),
+                any(AssistantEventPayload.class), any(Boolean.class), any(AssistantTurnOutcome.class),
+                org.mockito.ArgumentMatchers.<Map<String, Object>>any()
+        )).thenAnswer(invocation -> Mono.just(new AssistantJournalEvent(
+                UUID.randomUUID(),
+                ((AssistantStreamCursor) invocation.getArgument(0)).streamId(),
+                0,
+                invocation.getArgument(3),
+                "{}",
+                invocation.getArgument(5)
+        )));
         return repository;
     }
 
@@ -165,11 +279,15 @@ class AssistantTurnStreamProjectionTest {
     }
 
     private SaveTurnCommand conversation() {
+        return conversation("durable answer");
+    }
+
+    private SaveTurnCommand conversation(String answer) {
         return SaveTurnCommand.conversation(
                 turn(),
                 UUID.randomUUID(),
                 new AssistantPayload(
-                        "durable answer",
+                        answer,
                         "final prompt",
                         new ModelUsage("gpt-test", null, null, 12, 100L),
                         List.of(Map.of("event", "quality_gate"))

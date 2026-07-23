@@ -83,6 +83,10 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
               validationReport: activeStream.validationReport ?? message.validationReport,
               generationStats: activeStream.generationStats ?? message.generationStats,
               workflowTrace: activeStream.workflowTrace,
+              error: activeStream.error ?? message.error,
+              assistantOutcome: activeStream.assistantOutcome ?? message.assistantOutcome,
+              errorCode: activeStream.errorCode ?? message.errorCode,
+              errorDiagnosticReference: activeStream.errorDiagnosticReference ?? message.errorDiagnosticReference,
               isStreaming: true
           };
       }
@@ -97,6 +101,10 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
       activeStream?.validationReport,
       activeStream?.generationStats,
       activeStream?.workflowTrace,
+      activeStream?.error,
+      activeStream?.assistantOutcome,
+      activeStream?.errorCode,
+      activeStream?.errorDiagnosticReference,
       !!activeStream
   ]);
   const messageTimeLabel = formatChatMessageMetaDate(effectiveMessage.createdAt);

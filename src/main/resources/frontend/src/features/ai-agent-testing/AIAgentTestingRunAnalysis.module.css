@@ -1,7 +1,7 @@
 .page {
   min-height: 100%;
   overflow: auto;
-  background: linear-gradient(180deg, hsl(var(--background)), hsl(var(--muted) / 0.18));
+  background: var(--page-background-color);
   color: hsl(var(--foreground));
 }
 
@@ -856,6 +856,111 @@
   gap: 10px;
 }
 
+.page[data-agent-testing-page] {
+  width: 100%;
+  min-width: 0;
+}
+
+.page[data-agent-testing-page] .content {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.page[data-agent-testing-page] .content > :global([data-app-page-header]) {
+  padding: 20px 24px 12px;
+  border-bottom: 0;
+}
+
+.pageBody {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 12px 24px 24px;
+}
+
+.page[data-agent-testing-page='run-detail'] .pageBody {
+  background: var(--page-background-color);
+}
+
+.page[data-agent-testing-page='run-detail'] .pageBody > * {
+  margin-top: 0;
+}
+
+.pageBody :global([data-agent-testing-filter]) > :global([data-app-filter-bar]) {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.pageBody :global([data-agent-testing-filter]) :global(.fui-Field),
+.pageBody :global([data-agent-testing-filter]) :global(.fui-Input),
+.pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox) {
+  box-sizing: border-box;
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+  flex: 0 0 150px;
+}
+
+.pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox__contentAfter) {
+  width: auto;
+  height: auto;
+  max-width: 32px;
+  padding-left: 12px;
+  overflow: visible;
+}
+
+.pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox) {
+  padding-right: 8px;
+}
+
+.pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox__input) {
+  padding-right: 0;
+}
+
+.pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox__input:placeholder-shown) ~ :global(.fui-SearchBox__contentAfter) {
+  visibility: hidden;
+}
+
+@media (min-width: 761px) {
+  .pageBody :global([data-agent-testing-table]) :global([role='row']),
+  .pageBody :global([data-agent-testing-table]) :global([role='columnheader']),
+  .pageBody :global([data-agent-testing-table]) :global([role='gridcell']) {
+    box-sizing: border-box;
+    height: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
+  }
+
+  .pageBody :global([data-agent-testing-table]) :global([role='columnheader']),
+  .pageBody :global([data-agent-testing-table]) :global([role='gridcell']) {
+    min-width: 0;
+    overflow: hidden;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pageBody :global([data-agent-testing-table]) :global([role='columnheader']) > *,
+  .pageBody :global([data-agent-testing-table]) :global([role='gridcell']) > * {
+    min-width: 0;
+    max-height: 30px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pageBody :global([data-agent-testing-table]) .scenarioActions {
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-top: 0;
+  }
+}
+
 @keyframes shimmer {
   from {
     background-position: 100% 0;
@@ -902,6 +1007,24 @@
 }
 
 @media (max-width: 760px) {
+  .page[data-agent-testing-page] .content > :global([data-app-page-header]) {
+    padding: 16px 16px 8px;
+  }
+
+  .pageBody {
+    gap: 16px;
+    padding: 8px 16px 16px;
+  }
+
+  .pageBody :global([data-agent-testing-filter]) :global(.fui-Field),
+  .pageBody :global([data-agent-testing-filter]) :global(.fui-Input),
+  .pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox) {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex-basis: 100%;
+  }
+
   .content {
     width: calc(100vw - var(--sidebar-width));
     max-width: calc(100vw - var(--sidebar-width));

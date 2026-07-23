@@ -63,13 +63,13 @@ class IamDatabaseRolePrivilegesPostgresTest {
         POSTGRES.start();
         POSTGRES.copyFileToContainer(
                 MountableFile.forHostPath(Path.of(
-                        "docker/postgres/init/001-create-application-roles.sh"
+                        "scripts/postgres/init/001-create-application-roles.sh"
                 ).toAbsolutePath()),
                 BOOTSTRAP_SCRIPT
         );
         POSTGRES.copyFileToContainer(
                 MountableFile.forHostPath(Path.of(
-                        "docker/postgres/maintenance/purge-iam-audit.sql"
+                        "scripts/postgres/maintenance/purge-iam-audit.sql"
                 ).toAbsolutePath()),
                 PURGE_SCRIPT
         );
@@ -87,12 +87,12 @@ class IamDatabaseRolePrivilegesPostgresTest {
         Container.ExecResult result = bootstrap(
                 RUNTIME_PASSWORD,
                 RETENTION_OPERATOR_PASSWORD,
-                "QA_DB_AUDIT_QUERY_PASSWORD"
+                "APP_DB_AUDIT_QUERY_PASSWORD"
         );
 
         assertThat(result.getExitCode()).isNotZero();
         assertThat(result.getStderr())
-                .contains("QA_DB_AUDIT_QUERY_PASSWORD")
+                .contains("APP_DB_AUDIT_QUERY_PASSWORD")
                 .contains("is required")
                 .doesNotContain(MIGRATION_PASSWORD, RUNTIME_PASSWORD, RETENTION_OPERATOR_PASSWORD);
         try (Connection admin = adminConnection(); Statement statement = admin.createStatement()) {
@@ -398,10 +398,10 @@ class IamDatabaseRolePrivilegesPostgresTest {
         command.add("env");
         addEnvironment(command, "POSTGRES_DB", POSTGRES.getDatabaseName(), omittedEnvironment);
         addEnvironment(command, "POSTGRES_USER", POSTGRES.getUsername(), omittedEnvironment);
-        addEnvironment(command, "QA_DB_MIGRATION_PASSWORD", MIGRATION_PASSWORD, omittedEnvironment);
-        addEnvironment(command, "QA_DB_RUNTIME_PASSWORD", runtimePassword, omittedEnvironment);
-        addEnvironment(command, "QA_DB_AUDIT_QUERY_PASSWORD", AUDIT_QUERY_PASSWORD, omittedEnvironment);
-        addEnvironment(command, "QA_DB_AUDIT_RETENTION_PASSWORD", retentionPassword, omittedEnvironment);
+        addEnvironment(command, "APP_DB_MIGRATION_PASSWORD", MIGRATION_PASSWORD, omittedEnvironment);
+        addEnvironment(command, "APP_DB_RUNTIME_PASSWORD", runtimePassword, omittedEnvironment);
+        addEnvironment(command, "APP_DB_AUDIT_QUERY_PASSWORD", AUDIT_QUERY_PASSWORD, omittedEnvironment);
+        addEnvironment(command, "APP_DB_AUDIT_RETENTION_PASSWORD", retentionPassword, omittedEnvironment);
         command.add("bash");
         command.add(BOOTSTRAP_SCRIPT);
         return POSTGRES.execInContainer(command.toArray(String[]::new));

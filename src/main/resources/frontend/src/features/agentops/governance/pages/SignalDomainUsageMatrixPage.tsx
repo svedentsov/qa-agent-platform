@@ -15,6 +15,7 @@ import {
 import { withChangedBy } from '../utils/currentActor';
 import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
 
 const STATUS_OPTIONS: SignalDomainUsageStatus[] = [
   'REQUIRED',
@@ -167,52 +168,52 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
       title="Использование сигналов по доменам"
       subtitle="Матрица сигнал x домен с источниками жестких шлюзов, наследованием, переопределениями и несоответствиями"
       toolbar={
-        <button className={styles.secondaryButton} type="button" onClick={() => void matrix.refetch()} disabled={matrix.isFetching}>
+        <Button className={styles.secondaryButton} type="button" onClick={() => void matrix.refetch()} disabled={matrix.isFetching}>
           <RefreshCw size={16} />
           Обновить
-        </button>
+        </Button>
       }
     >
       <SectionPanel title="Фильтры">
         <div className={styles.filterBar}>
-          <label className={styles.filterControl}>
+          <Label className={styles.filterControl}>
             Поиск
             <span className={styles.domainUsageSearch}>
               <Search size={16} />
-              <input className={styles.input} value={queryText} onChange={(event) => setQueryText(event.target.value)} placeholder="policy_violation_flag" />
+              <Input className={styles.input} value={queryText} onChange={(event) => setQueryText(event.target.value)} placeholder="policy_violation_flag" />
             </span>
-          </label>
-          <label className={styles.filterControl}>
+          </Label>
+          <Label className={styles.filterControl}>
             Тип сигнала
-            <select className={styles.select} value={signalType} onChange={(event) => setSignalType(event.target.value)}>
+            <Select value={signalType} onChange={(event) => setSignalType(event.target.value)}>
               <option value="all">Все типы</option>
               {(matrix.data?.filters?.signalTypes ?? []).map((item) => <option key={item} value={item}>{signalTypeLabel(item)}</option>)}
-            </select>
-          </label>
-          <label className={styles.filterControl}>
+            </Select>
+          </Label>
+          <Label className={styles.filterControl}>
             Статус
-            <select className={styles.select} value={status} onChange={(event) => setStatus(event.target.value)}>
+            <Select value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="all">Все статусы</option>
               {(matrix.data?.filters?.statuses ?? STATUS_OPTIONS).map((item) => <option key={item} value={item}>{statusLabel(item)}</option>)}
-            </select>
-          </label>
-          <label className={styles.filterControl}>
+            </Select>
+          </Label>
+          <Label className={styles.filterControl}>
             Источник
-            <select className={styles.select} value={source} onChange={(event) => setSource(event.target.value)}>
+            <Select value={source} onChange={(event) => setSource(event.target.value)}>
               <option value="all">Все источники</option>
               {(matrix.data?.filters?.sources ?? []).map((item) => <option key={item} value={item}>{sourceLabel(item)}</option>)}
-            </select>
-          </label>
-          <label className={styles.filterControl}>
+            </Select>
+          </Label>
+          <Label className={styles.filterControl}>
             Домен
-            <select className={styles.select} value={domain} onChange={(event) => setDomain(event.target.value)}>
+            <Select value={domain} onChange={(event) => setDomain(event.target.value)}>
               {domains.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
-            </select>
-          </label>
-          <label className={styles.toggleLabel}>
-            <input type="checkbox" checked={differencesOnly} onChange={(event) => setDifferencesOnly(event.target.checked)} />
+            </Select>
+          </Label>
+          <Label className={styles.toggleLabel}>
+            <Checkbox  checked={differencesOnly} onChange={(event) => setDifferencesOnly(event.target.checked)} />
             Только различия
-          </label>
+          </Label>
         </div>
       </SectionPanel>
 
@@ -232,16 +233,17 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
             {rows.length ? (
               <div className={styles.signalCoverageTableWrap}>
                 <table className={styles.domainUsageMatrix}>
+                  <caption className={styles.visuallyHidden}>Использование сигналов по доменам метрик</caption>
                   <thead>
                     <tr>
-                      <th>Сигнал</th>
-                      {domains.map((item) => <th key={item.code}>{item.name}</th>)}
+                      <th scope="col">Сигнал</th>
+                      {domains.map((item) => <th scope="col" key={item.code}>{item.name}</th>)}
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((row) => (
                       <tr key={row.signalCode}>
-                        <th>
+                        <th scope="row">
                           <span className={styles.domainUsageSignal}>
                             <strong>{row.displayName}</strong>
                             <small>{row.signalCode} · {signalTypeLabel(row.signalType)} · {row.metricCodes.length} метрик</small>
@@ -255,11 +257,18 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
                           const selected = selectedCell?.signalCode === cell.signalCode && canonicalDomainCode(selectedCell.domainCode) === cell.domainCode;
                           return (
                             <td key={item.code}>
-                              <button type="button" data-button-height="auto" className={cellClassName(cell, selected)} onClick={() => chooseCell(cell)}>
+                              <Button
+                                type="button"
+                                data-button-height="auto"
+                                className={cellClassName(cell, selected)}
+                                aria-label={`${row.displayName}, ${item.name}: ${statusLabel(cell.usageStatus)}, ${cellOriginLabel(cell)}`}
+                                aria-pressed={selected}
+                                onClick={() => chooseCell(cell)}
+                              >
                                 <strong>{statusLabel(cell.usageStatus)}</strong>
                                 <span>{cellOriginLabel(cell)}</span>
                                 {cell.inconsistencyCodes.length ? <AlertTriangle size={14} /> : null}
-                              </button>
+                              </Button>
                             </td>
                           );
                         })}
@@ -289,20 +298,20 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
                   <strong>{selectedCell.signalCode}</strong>
                   <small>{selectedDomainName} · вычислено: {statusLabel(selectedCell.computedStatus)}</small>
                 </div>
-                <label className={styles.filterControl}>
+                <Label className={styles.filterControl}>
                   Статус
-                  <select className={styles.select} value={draftStatus} onChange={(event) => setDraftStatus(event.target.value)}>
+                  <Select value={draftStatus} onChange={(event) => setDraftStatus(event.target.value)}>
                     {STATUS_OPTIONS.map((item) => <option key={item} value={item}>{statusLabel(item)}</option>)}
-                  </select>
-                </label>
-                <label className={styles.filterControl}>
+                  </Select>
+                </Label>
+                <Label className={styles.filterControl}>
                   Причина переопределения
-                  <textarea className={styles.textarea} rows={3} value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} />
-                </label>
-                <button className={styles.primaryButton} type="button" onClick={saveCell} disabled={mutation.isPending}>
+                  <Textarea className={styles.textarea} rows={3} value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} />
+                </Label>
+                <Button className={styles.primaryButton} type="button" onClick={saveCell} disabled={mutation.isPending}>
                   <Save size={16} />
                   Сохранить
-                </button>
+                </Button>
               </div>
             ) : (
               <div className={styles.emptyState}>Выберите ячейку матрицы для изменения статуса.</div>
@@ -312,13 +321,13 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
           <SectionPanel title="Критические сигналы">
             <div className={styles.metricRiskSignalList}>
               {(panel?.criticalSignals ?? []).slice(0, 12).map((signal) => (
-                <button key={`${signal.signalCode}-${signal.usageStatus}`} type="button">
+                <Button key={`${signal.signalCode}-${signal.usageStatus}`} type="button">
                   <span>
                     <strong>{signal.displayName}</strong>
                     <small>{signal.signalCode} · {signal.metricCodes.join(', ') || 'без метрик'}</small>
                   </span>
                     <StatusPill value={statusTone(signal.usageStatus)} />
-                </button>
+                </Button>
               ))}
               {!panel?.criticalSignals?.length ? <div className={styles.emptyState}>Критические сигналы не найдены</div> : null}
             </div>

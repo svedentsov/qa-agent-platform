@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { tokens } from '@fluentui/react-components';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -46,6 +47,7 @@ import {
 import { MetricRiskDashboardResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
 
 type DistributionBucket = NonNullable<MetricRiskDashboardResponse['distribution']>['buckets'][number];
 type BreakdownRow = MetricRiskDashboardResponse['agentBreakdown'][number];
@@ -359,9 +361,9 @@ const BreakdownTable: React.FC<{
                 <td>{readLabel(row.formattedRunSharePercent)}</td>
                 <td>{row.status ? <StatusPill value={row.status} /> : '-'}</td>
                 <td>
-                  <button className={styles.iconButton} type="button" onClick={() => onDrillDown(row)} title="Детализация">
+                  <Button className={styles.iconButton} type="button" onClick={() => onDrillDown(row)} title="Детализация">
                     <Search size={16} />
-                  </button>
+                  </Button>
                 </td>
               </tr>
             ))}
@@ -618,15 +620,15 @@ export const MetricRiskDashboardPage: React.FC = () => {
           </div>
         </div>
         <div className={styles.metricRiskHeaderControls}>
-          <label className={styles.metricRiskEnvironment}>
+          <Label className={styles.metricRiskEnvironment}>
             Среда
-            <select className={styles.select} value={environment} onChange={(event) => setEnvironment(event.target.value)}>
+            <Select value={environment} onChange={(event) => setEnvironment(event.target.value)}>
               <option value="">Все</option>
               <option value="production">Продакшен</option>
               <option value="staging">Тестовый стенд</option>
               <option value="development">Разработка</option>
-            </select>
-          </label>
+            </Select>
+          </Label>
           <div className={styles.metricRiskOwner} title={ownerLabel}>
             <UserCircle size={18} />
             <span>{ownerInitials(ownerLabel)}</span>
@@ -635,19 +637,19 @@ export const MetricRiskDashboardPage: React.FC = () => {
       </header>
 
       <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Начало
-          <input
+          <Input
             className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
             type="date"
             value={startDate}
             onChange={(event) => setStartDate(event.target.value)}
             aria-invalid={!dateRangeValid}
           />
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl}>
           Окончание
-          <input
+          <Input
             className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
             type="date"
             value={endDate}
@@ -655,30 +657,30 @@ export const MetricRiskDashboardPage: React.FC = () => {
             aria-invalid={!dateRangeValid}
           />
           {!dateRangeValid ? <span className={styles.fieldHintError}>{dateRangeError}</span> : null}
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl}>
           Агент
-          <input className={styles.input} value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Клиентский бот" />
-        </label>
-        <label className={styles.filterControl}>
+          <Input className={styles.input} value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Клиентский бот" />
+        </Label>
+        <Label className={styles.filterControl}>
           Уровень
-          <select className={styles.select} value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
+          <Select value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
             <option value="all">Все</option>
             <option value="L2">L2</option>
             <option value="L3">L3</option>
             <option value="L4">L4</option>
             <option value="L5">L5</option>
             <option value="L6">L6</option>
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Пакет сценариев
-          <input className={styles.input} value={scenarioPackageCode} onChange={(event) => setScenarioPackageCode(event.target.value)} placeholder="enterprise_faq" />
-        </label>
-        <label className={styles.filterControl}>
+          <Input className={styles.input} value={scenarioPackageCode} onChange={(event) => setScenarioPackageCode(event.target.value)} placeholder="enterprise_faq" />
+        </Label>
+        <Label className={styles.filterControl}>
           Модель
-          <input className={styles.input} value={modelName} onChange={(event) => setModelName(event.target.value)} placeholder="gpt-4o" />
-        </label>
+          <Input className={styles.input} value={modelName} onChange={(event) => setModelName(event.target.value)} placeholder="gpt-4o" />
+        </Label>
       </FilterBar>
 
       {dashboardQuery.isLoading && !data ? <div className={styles.loadingState}>Загружаем панель метрики...</div> : null}
@@ -747,30 +749,35 @@ export const MetricRiskDashboardPage: React.FC = () => {
           </div>
 
           <div className={styles.metricRiskGrid}>
-            <main className={styles.metricRiskMain}>
+            <div className={styles.metricRiskMain}>
               <SectionPanel
                 title="Тренд"
                 subtitle={`${readLabel(data.headerMeta.periodStart)} - ${readLabel(data.headerMeta.periodEnd)}`}
                 actions={(
                   <div className={styles.metricRiskTrendControls}>
-                    <label>
+                    <Label>
                       <span>Шаг</span>
-                      <select className={styles.select} value={granularity} onChange={(event) => setGranularity(event.target.value)}>
+                      <Select value={granularity} onChange={(event) => setGranularity(event.target.value)}>
                         <option value="5m">5 мин.</option>
                         <option value="15m">15 мин.</option>
                         <option value="1h">1 час</option>
                         <option value="1d">1 день</option>
-                      </select>
-                    </label>
-                    <label className={styles.metricRiskThresholdToggle}>
-                      <input type="checkbox" checked={showThresholds} onChange={(event) => setShowThresholds(event.target.checked)} />
+                      </Select>
+                    </Label>
+                    <Label className={styles.metricRiskThresholdToggle}>
+                      <Checkbox  checked={showThresholds} onChange={(event) => setShowThresholds(event.target.checked)} />
                       <span>Пороги</span>
-                    </label>
+                    </Label>
                   </div>
                 )}
               >
                 {trendData.length ? (
-                  <div className={styles.metricRiskChart}>
+                  <>
+                  <div
+                    className={styles.metricRiskChart}
+                    role="img"
+                    aria-label={`Тренд метрики: ${trendData.length} точек. Последнее значение ${readLabel(trendData[trendData.length - 1]?.formattedValue ?? trendData[trendData.length - 1]?.value)}.`}
+                  >
                     <ResponsiveContainer width="100%" height="100%">
                         <LineChart
                         data={trendData}
@@ -787,14 +794,28 @@ export const MetricRiskDashboardPage: React.FC = () => {
                           tickFormatter={(value) => formatChartValue(Number(value), data.thresholds?.unit)}
                         />
                         <Tooltip formatter={(value) => [formatChartValue(Number(value), data.thresholds?.unit), '']} />
-                        {showThresholds && toChartValue(data.thresholds?.target, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.target, data.thresholds?.unit) ?? 0} stroke="#16a34a" strokeDasharray="4 4" /> : null}
-                        {showThresholds && toChartValue(data.thresholds?.warning, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.warning, data.thresholds?.unit) ?? 0} stroke="#d97706" strokeDasharray="4 4" /> : null}
-                        {showThresholds && toChartValue(data.thresholds?.critical, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.critical, data.thresholds?.unit) ?? 0} stroke="#dc2626" strokeDasharray="4 4" /> : null}
-                        <Line type="monotone" dataKey="value" stroke="#2563eb" strokeWidth={2} dot={{ r: 3 }} name="Значение" connectNulls />
-                        <Line type="monotone" dataKey="movingAverage" stroke="#0f766e" strokeWidth={2} dot={false} name="Скользящее среднее" connectNulls />
+                        {showThresholds && toChartValue(data.thresholds?.target, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.target, data.thresholds?.unit) ?? 0} stroke={tokens.colorPaletteGreenForeground1} strokeDasharray="4 4" /> : null}
+                        {showThresholds && toChartValue(data.thresholds?.warning, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.warning, data.thresholds?.unit) ?? 0} stroke={tokens.colorPaletteMarigoldForeground2} strokeDasharray="4 4" /> : null}
+                        {showThresholds && toChartValue(data.thresholds?.critical, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.critical, data.thresholds?.unit) ?? 0} stroke={tokens.colorPaletteRedForeground1} strokeDasharray="4 4" /> : null}
+                        <Line type="monotone" dataKey="value" stroke={tokens.colorBrandForeground1} strokeWidth={2} dot={{ r: 3 }} name="Значение" connectNulls isAnimationActive={false} />
+                        <Line type="monotone" dataKey="movingAverage" stroke={tokens.colorPaletteTealForeground2} strokeWidth={2} dot={false} name="Скользящее среднее" connectNulls isAnimationActive={false} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
+                  <table className={styles.visuallyHidden}>
+                    <caption>Данные тренда метрики</caption>
+                    <thead><tr><th>Период</th><th>Значение</th><th>Скользящее среднее</th></tr></thead>
+                    <tbody>
+                      {trendData.map((point, index) => (
+                        <tr key={`${point.timestamp ?? point.label}-${index}`}>
+                          <th scope="row">{point.label}</th>
+                          <td>{readLabel(point.formattedValue ?? point.value)}</td>
+                          <td>{readLabel(point.formattedMovingAverageValue ?? point.movingAverage)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  </>
                 ) : (
                   <div className={styles.emptyState}>Нет точек тренда за период</div>
                 )}
@@ -806,7 +827,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
                     {data.distribution.buckets.map((bucket) => {
                       const height = Math.max(8, Math.round((bucket.count / maxBucketCount) * 100));
                       return (
-                        <button
+                        <Button
                           className={`${styles.histogramBucket} ${selectedBucket?.code === bucket.code ? styles.histogramBucketActive : ''}`}
                           type="button"
                           key={bucket.code}
@@ -818,7 +839,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
                           <strong>{bucket.count}</strong>
                           <span>{bucket.label}</span>
                       <small>{bucket.percent ?? 0}% · {statusLabel(bucket.status)}</small>
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -830,7 +851,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
               {selectedBucket ? (
                 <SectionPanel
                   title={`Запуски диапазона: ${selectedBucket.label}`}
-                  actions={<button className={styles.ghostButton} type="button" onClick={() => setSelectedBucket(null)}>Сбросить</button>}
+                  actions={<Button className={styles.ghostButton} type="button" onClick={() => setSelectedBucket(null)}>Сбросить</Button>}
                 >
                   {bucketRunsQuery.isFetching ? <div className={styles.loadingState}>Загружаем запуски диапазона...</div> : null}
                   {bucketRuns.length ? (
@@ -859,9 +880,9 @@ export const MetricRiskDashboardPage: React.FC = () => {
                               <td>{readLabel(run.formattedMetricValue)}</td>
                               <td>{run.status ? <StatusPill value={run.status} /> : '-'}</td>
                               <td>
-                                <button className={styles.iconButton} type="button" onClick={() => openInspector(run)} title="Инспектор запуска">
+                                <Button className={styles.iconButton} type="button" onClick={() => openInspector(run)} title="Инспектор запуска">
                                   <ArrowUpRight size={16} />
-                                </button>
+                                </Button>
                               </td>
                             </tr>
                           ))}
@@ -988,9 +1009,9 @@ export const MetricRiskDashboardPage: React.FC = () => {
                             <td>{version.runCount ?? 0}</td>
                             <td>{version.status ? <StatusPill value={version.status} /> : '-'}</td>
                             <td>
-                              <button className={styles.iconButton} type="button" onClick={() => applyDrillDownParams(version.drillDownParams)} title="Фильтр по версии">
+                              <Button className={styles.iconButton} type="button" onClick={() => applyDrillDownParams(version.drillDownParams)} title="Фильтр по версии">
                                 <Search size={16} />
-                              </button>
+                              </Button>
                             </td>
                           </tr>
                         ))}
@@ -1030,9 +1051,9 @@ export const MetricRiskDashboardPage: React.FC = () => {
                           <td>{readLabel(run.formattedMetricValue)}</td>
                           <td>{readLabel(run.comment)}</td>
                           <td>
-                            <button className={styles.iconButton} type="button" onClick={() => openInspector(run)} title="Инспектор запуска">
+                            <Button className={styles.iconButton} type="button" onClick={() => openInspector(run)} title="Инспектор запуска">
                               <ArrowUpRight size={16} />
-                            </button>
+                            </Button>
                           </td>
                         </tr>
                       ))}
@@ -1040,7 +1061,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
                   </table>
                 </div>
               </SectionPanel>
-            </main>
+            </div>
 
             <aside className={styles.metricRiskRail}>
               <SectionPanel title="Анализ метрики">
@@ -1108,7 +1129,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
               <SectionPanel title="Затронутые агенты и модели">
                 <div className={styles.metricRiskAffectedList}>
                   {[...(data.analysisPanel?.affectedAgents ?? []), ...(data.analysisPanel?.affectedModels ?? [])].map((entity) => (
-                    <button
+                    <Button
                       type="button"
                       key={`${entity.entityType}-${entity.code ?? entity.name}`}
                       onClick={() => applyAnalysisEntityFilter(entity)}
@@ -1121,7 +1142,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
                         <strong>{readLabel(entity.formattedImpactValue)}</strong>
                         {entity.status ? <StatusPill value={entity.status} /> : null}
                       </span>
-                    </button>
+                    </Button>
                   ))}
                   {!(data.analysisPanel?.affectedAgents?.length || data.analysisPanel?.affectedModels?.length) ? (
                     <div className={styles.emptyState}>Нет проблемных агентов или моделей</div>
@@ -1143,13 +1164,13 @@ export const MetricRiskDashboardPage: React.FC = () => {
               <SectionPanel title="Исходные сигналы">
                 <div className={styles.metricRiskSignalList}>
                   {data.sourceSignals.map((signal) => (
-                    <button type="button" key={signal.code ?? signal.signalId} onClick={() => openSignalInLatestRun(signal)}>
+                    <Button type="button" key={signal.code ?? signal.signalId} onClick={() => openSignalInLatestRun(signal)}>
                       <span>
                         <strong>{readLabel(signal.displayName ?? signal.code)}</strong>
                         <small>{roleLabel(signal.role)} · {readLabel(signal.sourceName ?? signal.sourceCode)}</small>
                       </span>
                       {signal.qualityStatus ? <StatusPill value={signal.qualityStatus} /> : null}
-                    </button>
+                    </Button>
                   ))}
                   {!data.sourceSignals.length ? <div className={styles.emptyState}>Нет связанных сигналов</div> : null}
                 </div>
@@ -1185,13 +1206,13 @@ export const MetricRiskDashboardPage: React.FC = () => {
               <SectionPanel title="Связанные переходы">
                 <div className={styles.metricRiskLinkList}>
                   {(data.analysisPanel?.relatedLinks ?? []).map((link) => (
-                    <button key={link.code ?? link.path} type="button" onClick={() => link.path && navigate(link.path)}>
+                    <Button key={link.code ?? link.path} type="button" onClick={() => link.path && navigate(link.path)}>
                       <span>
                         <Link2 size={15} />
                         {readLabel(link.title)}
                       </span>
                       <small>{segmentLabel(link.type)}</small>
-                    </button>
+                    </Button>
                   ))}
                   {!(data.analysisPanel?.relatedLinks ?? []).length ? <div className={styles.emptyState}>Связанные переходы не найдены</div> : null}
                 </div>
@@ -1245,7 +1266,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
                       ) : null}
                       <small>{segmentLabel(action.segmentType)} · {segmentLabel(action.segmentName)}</small>
                       <div className={styles.metricRiskActionButtons}>
-                        <button
+                        <Button
                           className={styles.secondaryButton}
                           type="button"
                           onClick={() => changeRecommendationStatus(action, 'in_progress')}
@@ -1253,8 +1274,8 @@ export const MetricRiskDashboardPage: React.FC = () => {
                         >
                           <MessageSquare size={14} />
                           В работу
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           className={styles.secondaryButton}
                           type="button"
                           onClick={() => changeRecommendationStatus(action, 'done')}
@@ -1262,8 +1283,8 @@ export const MetricRiskDashboardPage: React.FC = () => {
                         >
                           <Check size={14} />
                           Готово
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           className={styles.ghostButton}
                           type="button"
                           onClick={() => changeRecommendationStatus(action, 'dismissed')}
@@ -1271,7 +1292,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
                         >
                           <XCircle size={14} />
                           Отклонить
-                        </button>
+                        </Button>
                       </div>
                     </article>
                   ))}
@@ -1281,17 +1302,17 @@ export const MetricRiskDashboardPage: React.FC = () => {
 
               <SectionPanel title="Заметки и решения">
                 <div className={styles.metricRiskNoteForm}>
-                  <textarea
+                  <Textarea
                     className={styles.textarea}
                     value={noteBody}
                     onChange={(event) => setNoteBody(event.target.value)}
                     placeholder="Добавить заметку..."
                     rows={3}
                   />
-                  <button className={styles.primaryButton} type="button" onClick={addMetricNote} disabled={createNote.isPending || !noteBody.trim()}>
+                  <Button className={styles.primaryButton} type="button" onClick={addMetricNote} disabled={createNote.isPending || !noteBody.trim()}>
                     <Send size={14} />
                     Добавить
-                  </button>
+                  </Button>
                 </div>
                 <div className={styles.metricRiskList}>
                   {metricNotes.map((note) => (
@@ -1303,7 +1324,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
                       <p>{note.body}</p>
                       <small>{formatDateTime(note.updatedAt ?? note.createdAt)}</small>
                       <div className={styles.metricRiskActionButtons}>
-                        <button
+                        <Button
                           className={styles.secondaryButton}
                           type="button"
                           onClick={() => updateNoteStatus.mutate({ noteId: note.id, status: 'resolved' })}
@@ -1311,8 +1332,8 @@ export const MetricRiskDashboardPage: React.FC = () => {
                         >
                           <Check size={14} />
                           Решено
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           className={styles.ghostButton}
                           type="button"
                           onClick={() => updateNoteStatus.mutate({ noteId: note.id, status: 'archived' })}
@@ -1320,7 +1341,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
                         >
                           <XCircle size={14} />
                           Архив
-                        </button>
+                        </Button>
                       </div>
                     </article>
                   ))}

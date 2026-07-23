@@ -12,4 +12,13 @@ public interface AssistantSourceRegistryPort {
     );
 
     Flow.Publisher<AssistantFileSourceReceipt> register(AssistantFileSourceRegistration registration);
+
+    /**
+     * Durably retires the logical source behind a deleted file while preserving its origin
+     * mapping so old file/page references resolve to SOURCE_GONE instead of becoming ambiguous.
+     */
+    Flow.Publisher<Void> retireFile(
+            UUID fileId,
+            AssistantSourceAccessContext accessContext
+    );
 }

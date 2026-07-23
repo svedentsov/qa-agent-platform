@@ -19,6 +19,7 @@ import { useRecordReviewerInput, useRunReviewDetails } from '../hooks/useAgentOp
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { RunReviewDetailsResponse } from '../types';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Input, Label, Select, Textarea } from '@fluentui/react-components';
 
 type TabCode = 'metrics' | 'trace' | 'tool_calls' | 'output' | 'evidence' | 'reviewer_notes';
 
@@ -273,13 +274,13 @@ export const RunReviewDetailsPage: React.FC = () => {
         </section>
 
         <div className={styles.runReviewLayout}>
-          <main className={styles.runReviewMain}>
+          <div className={styles.runReviewMain}>
             <nav className={styles.runReviewTabs} aria-label="Вкладки аудита прогона">
               {(Object.keys(tabLabels) as TabCode[]).map((tab) => (
-                <button key={tab} type="button" className={activeTab === tab ? styles.runReviewTabActive : ''} onClick={() => openTab(tab)}>
+                <Button key={tab} type="button" className={activeTab === tab ? styles.runReviewTabActive : ''} onClick={() => openTab(tab)}>
                   {tabLabels[tab]}
                   <span>{tabCount(tab, data)}</span>
-                </button>
+                </Button>
               ))}
             </nav>
 
@@ -303,28 +304,28 @@ export const RunReviewDetailsPage: React.FC = () => {
                 onSubmit={submitReview}
               />
             ) : null}
-          </main>
+          </div>
 
           <aside className={styles.runReviewRail}>
             <ScorePanel data={data} />
             <section className={styles.runReviewPanel}>
               <h2>Связанный контекст</h2>
-              <button type="button" onClick={() => openLinked(data.linkedContext.inspectorPath)}>
+              <Button type="button" onClick={() => openLinked(data.linkedContext.inspectorPath)}>
                 <BarChart3 size={15} />
                 Инспектор
-              </button>
-              <button type="button" onClick={() => openLinked(data.linkedContext.lineagePath)}>
+              </Button>
+              <Button type="button" onClick={() => openLinked(data.linkedContext.lineagePath)}>
                 <GitBranch size={15} />
                 Трассировка
-              </button>
-              <button type="button" onClick={() => openLinked(`/agentops/evidence-trace${buildSearch({ ...query, runId })}`)}>
+              </Button>
+              <Button type="button" onClick={() => openLinked(`/agentops/evidence-trace${buildSearch({ ...query, runId })}`)}>
                 <FileText size={15} />
                 Доказательства
-              </button>
-              <button type="button" onClick={() => openLinked(data.linkedContext.evaluationPanelPath)}>
+              </Button>
+              <Button type="button" onClick={() => openLinked(data.linkedContext.evaluationPanelPath)}>
                 <Activity size={15} />
                 Панель оценки
-              </button>
+              </Button>
             </section>
           </aside>
         </div>
@@ -352,10 +353,10 @@ const RunReviewHeader: React.FC<{ data: RunReviewDetailsResponse; refreshing: bo
     <div className={styles.runReviewHeaderActions}>
       <span className={`${styles.statusPill} ${statusTone(data.header.verdict ?? data.header.status)}`}>{labelForValue(data.header.verdict ?? data.header.status)}</span>
       <strong>{formatPercent(data.header.score)}</strong>
-      <button type="button" onClick={onRefresh} disabled={refreshing}>
+      <Button type="button" onClick={onRefresh} disabled={refreshing}>
         <RefreshCw size={15} />
         {refreshing ? 'Обновляем' : 'Обновить'}
-      </button>
+      </Button>
     </div>
   </header>
 );
@@ -416,10 +417,10 @@ const MetricsTab: React.FC<{ data: RunReviewDetailsResponse; onSelectMetric: (me
           {data.metrics.map((metric) => (
             <tr key={metric.metricResultId ?? metric.metricCode} onClick={() => onSelectMetric(metric.metricCode)}>
               <td>
-                <button type="button" className={styles.runReviewMetricButton}>
+                <Button type="button" className={styles.runReviewMetricButton}>
                   <ChevronRight size={14} />
                   <span><strong>{display(metric.metricName)}</strong><small>{display(metric.metricCode)}</small></span>
-                </button>
+                </Button>
               </td>
               <td>{formatNumber(metric.rawValue, 3)}</td>
               <td>{formatPercent(metric.normalizedScorePercent ?? metric.normalizedScore)}</td>
@@ -531,27 +532,27 @@ const ReviewerTab: React.FC<{
         </div>
       </article>
       <form onSubmit={(event) => { event.preventDefault(); void onSubmit(); }}>
-        <label>Решение
-          <select value={decision} onChange={(event) => onDecision(event.target.value as typeof decision)}>
+        <Label>Решение
+          <Select value={decision} onChange={(event) => onDecision(event.target.value as typeof decision)}>
             <option value="accepted">Принято</option>
             <option value="rejected">Отклонено</option>
             <option value="needs_changes">Нужны правки</option>
             <option value="overridden">Переопределено</option>
-          </select>
-        </label>
-        <label>Ревьюер
-          <input value={reviewerId} onChange={(event) => onReviewerId(event.target.value)} placeholder="qa-user" />
-        </label>
-        <label>Оценка
-          <input value={score} onChange={(event) => onScore(event.target.value)} inputMode="decimal" placeholder="0.93" />
-        </label>
-        <label>Комментарий
-          <textarea value={comment} onChange={(event) => onComment(event.target.value)} rows={4} />
-        </label>
-        <button type="submit" disabled={saving}>
+          </Select>
+        </Label>
+        <Label>Ревьюер
+          <Input value={reviewerId} onChange={(event) => onReviewerId(event.target.value)} placeholder="qa-user" />
+        </Label>
+        <Label>Оценка
+          <Input value={score} onChange={(event) => onScore(event.target.value)} inputMode="decimal" placeholder="0.93" />
+        </Label>
+        <Label>Комментарий
+          <Textarea value={comment} onChange={(event) => onComment(event.target.value)} rows={4} />
+        </Label>
+        <Button type="submit" disabled={saving}>
           <Save size={15} />
           {saving ? 'Сохраняем' : 'Сохранить решение'}
-        </button>
+        </Button>
       </form>
     </div>
   </section>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '@fluentui/react-components';
 import { AgentRunRowDto, RunsDrillDownFilter } from '../../types';
 import { Panel } from '../molecules/Panel';
 import { AgentRunsTable } from '../tables/AgentRunsTable';
@@ -30,14 +31,13 @@ export const RunsTableSection: React.FC<RunsTableSectionProps> = ({
     <Panel
       title="Запуски агентов"
       action={
-        <button
-          type="button"
-          className={styles.linkButton}
+        <Button
+          appearance="subtle"
           aria-label={showAllRuns ? 'Скрыть запуски' : 'Смотреть все запуски'}
           onClick={() => setShowAllRuns((prev) => !prev)}
         >
           {showAllRuns ? 'Скрыть' : 'Смотреть все запуски'}
-        </button>
+        </Button>
       }
     >
       <div className={styles.tableWrap} id="runs-table">

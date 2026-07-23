@@ -17,6 +17,7 @@ import {
   NormalizationWorkbenchResponse,
   NormalizationWorkbenchSimulationResponse,
 } from '../../types';
+import { Button, Input, Label, Select, Slider } from '@fluentui/react-components';
 
 interface NormalizationWorkbenchProps {
   workbench?: NormalizationWorkbenchResponse | null;
@@ -275,8 +276,7 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
           <strong>{workbench.modelVersion}</strong>
         </div>
         <div className={styles.normalizationActions}>
-          <select
-            className={styles.select}
+          <Select
             value={workbench.modelVersionId}
             onChange={(event) => onVersionChange(event.target.value)}
             aria-label="Версия модели"
@@ -286,19 +286,19 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                 {version.version} {version.status ? `(${versionStatusLabel(version.status)})` : ''}
               </option>
             ))}
-          </select>
-          <button type="button" className={styles.secondaryButton} onClick={onRecalculate} disabled={isRecalculating}>
+          </Select>
+          <Button type="button" className={styles.secondaryButton} onClick={onRecalculate} disabled={isRecalculating}>
             <SlidersHorizontal size={16} />
             Пересчитать
-          </button>
-          <button type="button" className={styles.secondaryButton} onClick={onReset} disabled={!isDirty}>
+          </Button>
+          <Button type="button" className={styles.secondaryButton} onClick={onReset} disabled={!isDirty}>
             <RotateCcw size={16} />
             Сбросить
-          </button>
-          <button type="button" className={styles.primaryButton} onClick={onSave} disabled={isSaving || !isConfigDirty}>
+          </Button>
+          <Button type="button" className={styles.primaryButton} onClick={onSave} disabled={isSaving || !isConfigDirty}>
             <Save size={16} />
             {isSaving ? 'Сохранение...' : 'Сохранить'}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -334,7 +334,7 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
       </section>
 
       <div className={styles.normalizationGrid}>
-        <main className={styles.normalizationMain}>
+        <div className={styles.normalizationMain}>
           <section className={styles.normalizationTablePanel}>
             <div className={styles.normalizationTableWrap}>
               <table className={styles.normalizationTable}>
@@ -377,7 +377,7 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                         <td>
                           <strong>{row.normalizationLabel}</strong>
                           <span>{normalizationCodeLabel(row.normalization)}</span>
-                          <input
+                          <Input
                             className={styles.normalizationRuleInput}
                             value={ruleInputValue(row, ruleInputs, 'normalizationOverride', row.normalization)}
                             onChange={(event) => onRuleInputChange(ruleKey(row), 'normalizationOverride', event.target.value)}
@@ -388,7 +388,7 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                           <code>{row.displayFormula}</code>
                         </td>
                         <td>
-                          <input
+                          <Input
                             className={styles.normalizationRuleInput}
                             type="number"
                             value={ruleInputValue(row, ruleInputs, 'minValue', row.minBound)}
@@ -397,7 +397,7 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                           />
                         </td>
                         <td>
-                          <input
+                          <Input
                             className={styles.normalizationRuleInput}
                             type="number"
                             value={ruleInputValue(row, ruleInputs, 'targetValue', row.targetValue)}
@@ -406,7 +406,7 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                           />
                         </td>
                         <td>
-                          <input
+                          <Input
                             className={styles.normalizationRuleInput}
                             type="number"
                             value={ruleInputValue(row, ruleInputs, 'failThreshold', row.failThreshold ?? row.maxBound)}
@@ -417,7 +417,7 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                         <td>{row.clampEnabled ? '✓' : '-'}</td>
                         <td>{row.invertEnabled ? '✓' : '-'}</td>
                         <td>
-                          <input
+                          <Input
                             className={styles.normalizationRuleInput}
                             type="number"
                             value={ruleInputValue(row, ruleInputs, 'weightPercent', row.weightPercent)}
@@ -480,7 +480,7 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
               </div>
             </article>
           </section>
-        </main>
+        </div>
 
         <aside className={styles.normalizationInspector}>
           <section className={styles.normalizationInspectorCard}>
@@ -495,21 +495,21 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                 const value = valueForRow(row, metricInputs);
                 const score = normalizedScoreForRow(row, simulation);
                 return (
-                  <label key={code}>
+                  <Label key={code}>
                     <span>
                       <strong>{row.metricName ?? code}</strong>
                       <small>{row.directionLabel}</small>
                     </span>
                     <div>
-                      <input
-                        type="range"
+                      <Slider
                         min={range?.min ?? 0}
                         max={range?.max ?? 1}
                         step={range?.step ?? 0.01}
-                        value={value}
-                        onChange={(event) => onMetricInputChange(code, event.target.value)}
+                        value={Number(value) || 0}
+                        aria-label={`${row.metricName ?? code}: значение`}
+                        onChange={(_, data) => onMetricInputChange(code, String(data.value))}
                       />
-                      <input
+                      <Input
                         type="number"
                         min={range?.min ?? undefined}
                         max={range?.max ?? undefined}
@@ -519,7 +519,7 @@ export const NormalizationWorkbench: React.FC<NormalizationWorkbenchProps> = ({
                       />
                       <b className={scoreClass(score)}>{formatNumber(score, 0)}</b>
                     </div>
-                  </label>
+                  </Label>
                 );
               })}
             </div>

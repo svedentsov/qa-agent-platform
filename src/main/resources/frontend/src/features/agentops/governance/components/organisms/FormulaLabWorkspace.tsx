@@ -21,6 +21,7 @@ import {
   WhatIfScenarioResponse,
 } from '../../types';
 import styles from '../../styles/AgentOpsGovernance.module.css';
+import { Button, Input, Label, Select, Slider } from '@fluentui/react-components';
 
 interface FormulaLabWorkspaceProps {
   models: EvaluationModelSummaryResponse[];
@@ -219,10 +220,9 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
   return (
     <div className={styles.formulaLabShell}>
       <div className={styles.formulaLabTopbar}>
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Рабочий сценарий
-          <select
-            className={styles.select}
+          <Select
             value={selectedModel?.id ?? ''}
             onChange={(event) => onSelectModel(event.target.value)}
           >
@@ -231,12 +231,11 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
                 {model.name}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Версия модели
-          <select
-            className={styles.select}
+          <Select
             value={selectedVersion?.id ?? ''}
             onChange={(event) => onSelectVersion(event.target.value)}
           >
@@ -245,19 +244,19 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
                 {version.version} · {version.status}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Label>
         <div className={styles.formulaLabSavedState}>
           {isRecalculating ? <RefreshCw size={16} className={styles.formulaLabSpin} /> : <CheckCircle2 size={16} />}
           <span>{isRecalculating ? 'Пересчет...' : 'Автообновление'}</span>
         </div>
-        <button type="button" className={styles.formulaLabIconButton} onClick={onReset} title="Сбросить к базовому сценарию">
+        <Button type="button" className={styles.formulaLabIconButton} onClick={onReset} title="Сбросить к базовому сценарию">
           <RotateCcw size={16} />
-        </button>
-        <button type="button" className={styles.formulaLabIconButton} onClick={onRecalculate} title="Пересчитать">
+        </Button>
+        <Button type="button" className={styles.formulaLabIconButton} onClick={onRecalculate} title="Пересчитать">
           <RefreshCw size={16} />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className={styles.formulaLabPrimaryButton}
           onClick={onSaveScenario}
@@ -265,7 +264,7 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
         >
           <Save size={16} />
           Сохранить сценарий
-        </button>
+        </Button>
       </div>
 
       {errorMessage ? (
@@ -303,18 +302,18 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
                   <div className={styles.formulaLabMetricBody}>
                     <div className={styles.formulaLabMetricTitle}>{rule.metricName ?? metricCode}</div>
                     <div className={styles.formulaLabMetricHint}>{rule.metricDescription ?? rule.groupName ?? rule.groupCode ?? '—'}</div>
-                    <input
+                    <Slider
                       className={styles.formulaLabSlider}
-                      type="range"
                       min={bounds.min}
                       max={bounds.max}
                       step={bounds.step}
                       value={sliderValue}
-                      onChange={(event) => onMetricInputChange(metricCode, event.target.value)}
+                      aria-label={`${rule.metricName ?? metricCode}: значение`}
+                      onChange={(_, data) => onMetricInputChange(metricCode, String(data.value))}
                     />
                   </div>
                   <div className={styles.formulaLabMetricControls}>
-                    <input
+                    <Input
                       className={styles.input}
                       type="number"
                       min={bounds.min}
@@ -328,15 +327,15 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
               );
             })}
           </div>
-          <label className={styles.formulaLabScenarioName}>
+          <Label className={styles.formulaLabScenarioName}>
             Имя сценария
-            <input
+            <Input
               className={styles.input}
               value={scenarioName}
               onChange={(event) => onScenarioNameChange(event.target.value)}
               placeholder="Например: базовый сценарий Q2"
             />
-          </label>
+          </Label>
         </section>
 
         <section className={styles.formulaLabPanel}>
@@ -456,14 +455,14 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
           {sourceRunId ? (
             <div className={styles.formulaLabRunLinks}>
               <span>ID запуска: {sourceRunId}</span>
-              <button type="button" onClick={() => onOpenRunInspector(sourceRunId)}>
+              <Button type="button" onClick={() => onOpenRunInspector(sourceRunId)}>
                 <Activity size={15} />
                 Инспектор запуска
-              </button>
-              <button type="button" onClick={() => onOpenRunLineage(sourceRunId)}>
+              </Button>
+              <Button type="button" onClick={() => onOpenRunLineage(sourceRunId)}>
                 <GitBranch size={15} />
                 Связи запуска
-              </button>
+              </Button>
             </div>
           ) : null}
 

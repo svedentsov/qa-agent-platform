@@ -342,7 +342,7 @@ describe('AgentLearningPage', () => {
 
     await waitFor(() => {
       expect(apiMock.promoteAgentLearningCandidate).toHaveBeenCalledWith('candidate-1', {
-        actor: DEFAULT_USER_PROFILE.email,
+        actor: DEFAULT_USER_PROFILE.username,
         reason: 'promote after replay pass',
         promotionMode: 'PROMOTE',
       });
@@ -374,7 +374,7 @@ describe('AgentLearningPage', () => {
 
     await waitFor(() => {
       expect(apiMock.rejectAgentLearningCandidate).toHaveBeenCalledWith('candidate-1', {
-        actor: DEFAULT_USER_PROFILE.email,
+        actor: DEFAULT_USER_PROFILE.username,
         reason: 'reject after review',
       });
     });

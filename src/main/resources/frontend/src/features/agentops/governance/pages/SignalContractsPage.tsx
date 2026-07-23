@@ -26,6 +26,7 @@ import {
 } from '../hooks/useAgentOpsGovernanceQueries';
 import { formatDateTime } from '../utils';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
 
 type InspectorTab = 'schema' | 'json' | 'checks' | 'consumers' | 'impact';
 
@@ -187,45 +188,45 @@ export const SignalContractsPage: React.FC = () => {
       title="Схемы и контракты сигналов"
       subtitle="Версии событий, поля JSON Schema, проверки качества, потребители и влияние изменений."
       toolbar={
-        <button type="button" className={styles.signalContractIconButton} onClick={() => void registryQuery.refetch()} aria-label="Обновить">
+        <Button type="button" className={styles.signalContractIconButton} onClick={() => void registryQuery.refetch()} aria-label="Обновить">
           <RefreshCw size={16} />
-        </button>
+        </Button>
       }
     >
       <section className={styles.signalContractsShell}>
         <div className={styles.signalContractsToolbar}>
-          <label className={styles.signalContractSearch}>
+          <Label className={styles.signalContractSearch}>
             <Search size={16} />
-            <input
+            <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Фильтр по названию..."
             />
-          </label>
-          <select value={sourceId} onChange={(event) => setSourceId(event.target.value)} className={styles.signalContractSelect}>
+          </Label>
+          <Select value={sourceId} onChange={(event) => setSourceId(event.target.value)} className={styles.fluentSignalContractSelect}>
             <option value="">Все источники</option>
             {(registryQuery.data?.sources ?? []).map((source) => (
               <option key={source.id} value={source.id}>
                 {source.name ?? source.code}
               </option>
             ))}
-          </select>
-          <select value={status} onChange={(event) => setStatus(event.target.value)} className={styles.signalContractSelect}>
+          </Select>
+          <Select value={status} onChange={(event) => setStatus(event.target.value)} className={styles.fluentSignalContractSelect}>
             <option value="">Статус: все</option>
             <option value="active">Текущие</option>
             <option value="draft">Черновики</option>
             <option value="deprecated">Устаревшие</option>
-          </select>
-          <select value={validationStatus} onChange={(event) => setValidationStatus(event.target.value)} className={styles.signalContractSelect}>
+          </Select>
+          <Select value={validationStatus} onChange={(event) => setValidationStatus(event.target.value)} className={styles.fluentSignalContractSelect}>
             <option value="">Проверки: все</option>
             <option value="valid">Валидно</option>
             <option value="warning">Предупреждения</option>
             <option value="error">Ошибки</option>
-          </select>
-          <label className={styles.signalContractToggle}>
-            <input type="checkbox" checked={showDeprecated} onChange={(event) => setShowDeprecated(event.target.checked)} />
+          </Select>
+          <Label className={styles.signalContractToggle}>
+            <Checkbox  checked={showDeprecated} onChange={(event) => setShowDeprecated(event.target.checked)} />
             <span>Показывать устаревшие</span>
-          </label>
+          </Label>
         </div>
 
         <div className={styles.signalContractsWorkspace}>
@@ -284,14 +285,14 @@ export const SignalContractsPage: React.FC = () => {
                 </div>
                 <div className={styles.signalContractTabs}>
                   {(Object.keys(TAB_LABELS) as InspectorTab[]).map((tab) => (
-                    <button
+                    <Button
                       key={tab}
                       type="button"
                       className={activeTab === tab ? styles.signalContractTabActive : styles.signalContractTab}
                       onClick={() => setActiveTab(tab)}
                     >
                       {TAB_LABELS[tab]}
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 {activeTab === 'schema' ? <SchemaTab fields={detail.fields} /> : null}
@@ -352,7 +353,7 @@ const ContractTable: React.FC<ContractTableProps> = ({ contracts, selectedId, lo
     </div>
     <div className={styles.signalContractTableBody}>
       {contracts.map((contract) => (
-        <button
+        <Button
           key={contract.id}
           type="button"
           data-button-height="auto"
@@ -377,7 +378,7 @@ const ContractTable: React.FC<ContractTableProps> = ({ contracts, selectedId, lo
           </span>
           <span>{contract.owner ?? '—'}</span>
           <span>{formatDateTime(contract.updatedAt)}</span>
-        </button>
+        </Button>
       ))}
       {loading ? <div className={styles.signalContractEmptyState}>Загрузка контрактов...</div> : null}
       {!loading && contracts.length === 0 ? <div className={styles.signalContractEmptyState}>Контракты не найдены</div> : null}
@@ -421,25 +422,25 @@ interface ChecksTabProps {
 
 const ChecksTab: React.FC<ChecksTabProps> = ({ validation, running, onRunValidation, payloadText, onPayloadTextChange }) => (
   <div className={styles.signalContractChecks}>
-    <label className={styles.signalContractPayloadEditor}>
+    <Label className={styles.signalContractPayloadEditor}>
       <span>JSON события</span>
-      <textarea
+      <Textarea
         className={styles.textarea}
         rows={7}
         value={payloadText}
         onChange={(event) => onPayloadTextChange(event.target.value)}
       />
-    </label>
+    </Label>
     <div className={styles.signalContractValidationSummary}>
       <span className={`${styles.signalContractBadge} ${statusTone(validation?.status)}`}>
         {statusLabel(validation?.status)}
       </span>
       <span>{validation?.errorCount ?? 0} ошибок</span>
       <span>{validation?.warningCount ?? 0} предупреждений</span>
-      <button type="button" className={styles.signalContractMiniButton} onClick={onRunValidation} disabled={running}>
+      <Button type="button" className={styles.signalContractMiniButton} onClick={onRunValidation} disabled={running}>
         <ShieldCheck size={14} />
         Проверить событие
-      </button>
+      </Button>
     </div>
     <div className={styles.signalContractValidationList}>
       {(validation?.results ?? []).slice(0, 5).map((result) => (

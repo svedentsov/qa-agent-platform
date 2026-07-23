@@ -16,6 +16,10 @@ final class SourceAclEvaluator {
                 || samePrincipal(source.ownerId(), identity.username())) {
             return true;
         }
+        if (identity.userId() != null
+                && source.readerIds().stream().anyMatch(value -> samePrincipal(value, identity.userId()))) {
+            return true;
+        }
 
         return switch (source.accessScope()) {
             case OWNER -> false;

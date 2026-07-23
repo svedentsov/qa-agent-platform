@@ -23,9 +23,15 @@ import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
 import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
 import com.svedentsov.qa.orchestration.handlers.AssistantIntentHandler;
 import com.svedentsov.qa.orchestration.runtime.*;
+import com.svedentsov.qa.orchestration.runtime.evidence.DirectRagEvidenceCommitService;
 import com.svedentsov.qa.orchestration.runtime.source.AcceptedTurnSourceContext;
 import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
 import com.svedentsov.qa.orchestration.runtime.transcript.AgentRuntimeTranscriptService;
+import com.svedentsov.qa.rag.domain.model.RagAnswer;
+import com.svedentsov.qa.rag.domain.model.SourceCitation;
+import com.svedentsov.qa.rag.api.dto.RagQueryResponse;
+import com.svedentsov.qa.rag.fast.FastRagFileInventoryIntent;
+import com.svedentsov.qa.rag.fast.FastRagSourceScopeExtractor;
 import com.svedentsov.qa.shared.task.TaskLifecycleService;
 import com.svedentsov.qa.shared.task.TaskStatus;
 import lombok.extern.slf4j.Slf4j;
@@ -74,6 +80,9 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
     private final TaskLifecycleService taskLifecycleService;
     private final TurnTerminalStateCoordinator terminalStateCoordinator;
     private final OrchestrationBackgroundProcessSupervisor backgroundSupervisor;
+    private final RagProvenanceFollowUpService provenanceFollowUpService;
+    private final RagApplicationService ragApplicationService;
+    private final DirectRagEvidenceCommitService directRagEvidenceCommitService;
     @Nullable
     private final AgentRuntimeTranscriptService transcriptService;
     private final AgentWorkflowTraceSupport traceSupport;
@@ -95,6 +104,9 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
         OrchestrationIdSource idSource,
         TaskLifecycleService taskLifecycleService,
         OrchestrationBackgroundProcessSupervisor backgroundSupervisor,
+        RagProvenanceFollowUpService provenanceFollowUpService,
+        RagApplicationService ragApplicationService,
+        DirectRagEvidenceCommitService directRagEvidenceCommitService,
         @Nullable AgentRuntimeTranscriptService transcriptService
     ) {
         this.orchestratorService = orchestratorService;
@@ -111,6 +123,18 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
         this.backgroundSupervisor = Objects.requireNonNull(
             backgroundSupervisor,
             "backgroundSupervisor"
+        );
+        this.provenanceFollowUpService = Objects.requireNonNull(
+            provenanceFollowUpService,
+            "provenanceFollowUpService"
+        );
+        this.ragApplicationService = Objects.requireNonNull(
+            ragApplicationService,
+            "ragApplicationService"
+        );
+        this.directRagEvidenceCommitService = Objects.requireNonNull(
+            directRagEvidenceCommitService,
+            "directRagEvidenceCommitService"
         );
         this.transcriptService = transcriptService;
         this.traceSupport = new AgentWorkflowTraceSupport(this.workflowProperties, taskLifecycleService);
@@ -148,38 +172,24 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
             .flatMap(session -> turnAcceptanceService.accept(acceptCommand(session.getSessionId(), request))
                 .flatMap(acceptedTurn -> {
                     acceptedTurnRef.set(acceptedTurn);
-                    AgentRuntimeDeadline deadline = workflowDeadline();
                     UniversalRequest effectiveRequest = acceptedTurn.effectiveRequest(request);
                     AgentRuntimeCorrelationIds correlationIds = newRuntimeCorrelation(acceptedTurn, taskId);
                     correlationRef.set(correlationIds);
-                    SourceResolutionException readinessFailure = acceptedTurn
-                        .sourceContext()
-                        .runtimeReadinessFailure();
-                    if (readinessFailure != null) {
-                        return persistWorkflowSyncError(
-                            effectiveRequest,
-                            taskId,
-                            readinessFailure,
-                            acceptedTurn,
-                            correlationIds
-                        );
-                    }
-                    return deadline.enforce(
-                            turnContextBuilder.build(effectiveRequest),
-                            "runtime-context-build",
-                            timeSource
-                        )
-                        .map(context -> deadline.attach(withRuntimeCorrelation(
-                            context,
-                            correlationIds,
-                            acceptedTurn.sourceContext()
-                        )))
-                        .flatMap(context -> runRuntimeSync(
-                            acceptedTurn,
-                            effectiveRequest,
-                            context,
-                            taskId
-                        ))
+                    return provenanceFollowUpService.answer(acceptedTurn)
+                        .flatMap(answer -> persistProvenanceSync(acceptedTurn, taskId, answer))
+                        .switchIfEmpty(Mono.defer(() -> requiresGroundedRagHandoff(acceptedTurn)
+                            ? ragApplicationService.processAcceptedTurnAsync(
+                                    acceptedTurn,
+                                    UniversalAssistantContractMapper.toAssistantTurnRequest(effectiveRequest),
+                                    taskId
+                                )
+                                .map(this::groundedRagSyncResponse)
+                            : continueRuntimeSync(
+                                acceptedTurn,
+                                effectiveRequest,
+                                taskId,
+                                correlationIds
+                            )))
                         .onErrorResume(
                             error -> persistWorkflowSyncError(
                                 effectiveRequest,
@@ -218,54 +228,32 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
                 .flatMapMany(session -> turnAcceptanceService.accept(acceptCommand(session.getSessionId(), request))
                     .flatMapMany(acceptedTurn -> {
                         acceptedTurnRef.set(acceptedTurn);
-                        AgentRuntimeDeadline deadline = workflowDeadline();
                         UniversalRequest effectiveRequest = acceptedTurn.effectiveRequest(request);
                         AgentRuntimeCorrelationIds correlationIds = newRuntimeCorrelation(
                             acceptedTurn,
                             taskId
                         );
                         correlationRef.set(correlationIds);
-                        SourceResolutionException readinessFailure = acceptedTurn
-                            .sourceContext()
-                            .runtimeReadinessFailure();
-                        if (readinessFailure != null) {
-                            terminalErrorTaskIds.add(taskId);
-                            return persistWorkflowError(
-                                effectiveRequest,
-                                taskId,
-                                readinessFailure,
-                                routeTrace,
+                        return provenanceFollowUpService.answer(acceptedTurn)
+                            .flatMapMany(answer -> persistProvenanceStream(
                                 acceptedTurn,
-                                correlationIds
-                            );
-                        }
-                        return Flux.concat(
-                            Flux.just(new UniversalResponse.StatusUpdate(WORKFLOW_STATUS_PREPARING)),
-                            deadline.enforce(
-                                    turnContextBuilder.build(effectiveRequest),
-                                    "runtime-context-build",
-                                    timeSource
-                                )
-                                .map(context -> deadline.attach(withRuntimeCorrelation(
-                                    context,
+                                taskId,
+                                answer
+                            ))
+                            .switchIfEmpty(Flux.defer(() -> requiresGroundedRagHandoff(acceptedTurn)
+                                ? ragApplicationService.processAcceptedTurnStream(
+                                        acceptedTurn,
+                                        UniversalAssistantContractMapper.toAssistantTurnRequest(effectiveRequest),
+                                        taskId
+                                    )
+                                    .map(UniversalAssistantContractMapper::toUniversalResponse)
+                                : continueRuntimeStream(
+                                    acceptedTurn,
+                                    effectiveRequest,
+                                    taskId,
                                     correlationIds,
-                                    acceptedTurn.sourceContext()
-                                )))
-                                .flatMapMany(context -> {
-                                    UniversalResponse.Sources sources = knowledgeSourcesBuilder.fromContext(context);
-                                    return Flux.concat(
-                                        Flux.just(new UniversalResponse.StatusUpdate(WORKFLOW_STATUS_RUNNING)),
-                                        runRuntimeStream(
-                                            acceptedTurn,
-                                            effectiveRequest,
-                                            context,
-                                            taskId,
-                                            sources,
-                                            routeTrace
-                                        )
-                                    );
-                                })
-                        );
+                                    routeTrace
+                                )));
                     }))
                 .onErrorResume(error -> {
                     if (taskId != null) {
@@ -314,6 +302,228 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
                     }
                 });
         });
+    }
+
+    private Mono<UniversalSyncResponse> continueRuntimeSync(
+        AcceptedUserTurn acceptedTurn,
+        UniversalRequest effectiveRequest,
+        UUID taskId,
+        AgentRuntimeCorrelationIds correlationIds
+    ) {
+        SourceResolutionException readinessFailure = acceptedTurn
+            .sourceContext()
+            .runtimeReadinessFailure();
+        if (readinessFailure != null) {
+            return persistWorkflowSyncError(
+                effectiveRequest,
+                taskId,
+                readinessFailure,
+                acceptedTurn,
+                correlationIds
+            );
+        }
+        AgentRuntimeDeadline deadline = workflowDeadline();
+        return deadline.enforce(
+                turnContextBuilder.build(effectiveRequest),
+                "runtime-context-build",
+                timeSource
+            )
+            .map(context -> deadline.attach(withRuntimeCorrelation(
+                context,
+                correlationIds,
+                acceptedTurn.sourceContext()
+            )))
+            .flatMap(context -> runRuntimeSync(
+                acceptedTurn,
+                effectiveRequest,
+                context,
+                taskId
+            ));
+    }
+
+    private boolean requiresGroundedRagHandoff(AcceptedUserTurn acceptedTurn) {
+        if (FastRagFileInventoryIntent.matches(acceptedTurn.userContent())) {
+            return true;
+        }
+        if (!FastRagSourceScopeExtractor.sourceNames(acceptedTurn.userContent()).isEmpty()) {
+            return true;
+        }
+        AcceptedTurnSourceContext sourceContext = acceptedTurn.sourceContext();
+        return sourceContext.registryApplied()
+            && sourceContext.groundingRequired()
+            && sourceContext.runtimeReadinessFailure() == null;
+    }
+
+    private UniversalSyncResponse groundedRagSyncResponse(RagQueryResponse response) {
+        return new UniversalSyncResponse(
+            response.answer(),
+            null,
+            null,
+            response.sourceCitations(),
+            response.queryFormationHistory(),
+            response.finalPrompt(),
+            response.sessionId(),
+            QueryIntent.AGENT_WORKFLOW,
+            null,
+            response.totalTokens(),
+            response.durationMs(),
+            response.modelName(),
+            AgentRuntimeStatus.COMPLETED
+        );
+    }
+
+    private Flux<UniversalResponse> continueRuntimeStream(
+        AcceptedUserTurn acceptedTurn,
+        UniversalRequest effectiveRequest,
+        UUID taskId,
+        AgentRuntimeCorrelationIds correlationIds,
+        List<Map<String, Object>> routeTrace
+    ) {
+        SourceResolutionException readinessFailure = acceptedTurn
+            .sourceContext()
+            .runtimeReadinessFailure();
+        if (readinessFailure != null) {
+            terminalErrorTaskIds.add(taskId);
+            return persistWorkflowError(
+                effectiveRequest,
+                taskId,
+                readinessFailure,
+                routeTrace,
+                acceptedTurn,
+                correlationIds
+            );
+        }
+        AgentRuntimeDeadline deadline = workflowDeadline();
+        return Flux.concat(
+            Flux.just(new UniversalResponse.StatusUpdate(WORKFLOW_STATUS_PREPARING)),
+            deadline.enforce(
+                    turnContextBuilder.build(effectiveRequest),
+                    "runtime-context-build",
+                    timeSource
+                )
+                .map(context -> deadline.attach(withRuntimeCorrelation(
+                    context,
+                    correlationIds,
+                    acceptedTurn.sourceContext()
+                )))
+                .flatMapMany(context -> {
+                    UniversalResponse.Sources sources = knowledgeSourcesBuilder.fromContext(context);
+                    return Flux.concat(
+                        Flux.just(new UniversalResponse.StatusUpdate(WORKFLOW_STATUS_RUNNING)),
+                        runRuntimeStream(
+                            acceptedTurn,
+                            effectiveRequest,
+                            context,
+                            taskId,
+                            sources,
+                            routeTrace
+                        )
+                    );
+                })
+        );
+    }
+
+    private Mono<UniversalSyncResponse> persistProvenanceSync(
+        AcceptedUserTurn acceptedTurn,
+        UUID taskId,
+        RagAnswer answer
+    ) {
+        UniversalResponse.Sources contextSources = provenanceSources(answer);
+        return saveProvenanceTurn(acceptedTurn, taskId, answer)
+            .flatMap(saved -> markTaskForRuntimeStatus(
+                    taskId,
+                    AgentRuntimeStatus.COMPLETED,
+                    List.of()
+                )
+                .thenReturn(syncResponse(
+                    answer.answer(),
+                    acceptedTurn.sessionId(),
+                    durableSources(saved, contextSources),
+                    AgentRuntimeStatus.COMPLETED
+                )));
+    }
+
+    private Flux<UniversalResponse> persistProvenanceStream(
+        AcceptedUserTurn acceptedTurn,
+        UUID taskId,
+        RagAnswer answer
+    ) {
+        UniversalResponse.Sources contextSources = provenanceSources(answer);
+        Flux<UniversalResponse> saveAndRespond = saveProvenanceTurn(acceptedTurn, taskId, answer)
+            .flatMapMany(saved -> markTaskForRuntimeStatus(
+                    taskId,
+                    AgentRuntimeStatus.COMPLETED,
+                    List.of()
+                )
+                .thenMany(Flux.concat(
+                    durableSourceEvents(saved, contextSources),
+                    streamAnswerThenDone(
+                        answer.answer(),
+                        "Ответ о происхождении источников сохранен.",
+                        AgentRuntimeStatus.COMPLETED
+                    )
+                )));
+        return Flux.concat(
+            Flux.just(new UniversalResponse.StatusUpdate(WORKFLOW_STATUS_SAVING)),
+            saveAndRespond
+        );
+    }
+
+    private Mono<TurnWriteResult> saveProvenanceTurn(
+        AcceptedUserTurn acceptedTurn,
+        UUID taskId,
+        RagAnswer answer
+    ) {
+        List<SourceCitation> citations = List.copyOf(
+            answer.sourceCitations() == null ? List.of() : answer.sourceCitations()
+        );
+        AssistantPayload assistant = new AssistantPayload(
+            answer.answer(),
+            answer.finalPrompt(),
+            new ModelUsage(
+                answer.modelName(),
+                null,
+                null,
+                answer.totalTokens(),
+                answer.durationMs()
+            ),
+            List.of()
+        );
+        if (citations.isEmpty()) {
+            return turnWriter.save(SaveTurnCommand.conversation(
+                acceptedTurn,
+                taskId,
+                assistant,
+                List.of(),
+                TurnOutcome.SUCCEEDED
+            ));
+        }
+        if (!DirectRagEvidenceCommitService.supportsFollowUp(acceptedTurn, citations)) {
+            return Mono.error(new IllegalStateException(
+                "Provenance follow-up citations are not eligible for an evidence commit"
+            ));
+        }
+        return directRagEvidenceCommitService.prepareFollowUp(acceptedTurn, taskId, citations)
+            .switchIfEmpty(Mono.error(new IllegalStateException(
+                "Eligible provenance follow-up did not produce an evidence manifest"
+            )))
+            .flatMap(prepared -> turnWriter.save(SaveTurnCommand.runtime(
+                acceptedTurn,
+                taskId,
+                assistant,
+                prepared.correlation(),
+                prepared.evidenceIds(),
+                AgentRuntimeStatus.COMPLETED,
+                false
+            )));
+    }
+
+    private UniversalResponse.Sources provenanceSources(RagAnswer answer) {
+        return new UniversalResponse.Sources(
+            answer.sourceCitations(),
+            answer.queryFormationHistory(),
+            answer.finalPrompt()
+        );
     }
 
     private Mono<UniversalSyncResponse> runRuntimeSync(
@@ -426,11 +636,16 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
                 result.usedEvidenceIds(),
                 modelUsage
             )
-            .flatMapMany(saved -> Flux.concat(
-                    traceSupport.workflowTraceEvents(persistedRuntimeTrace),
-                    durableSourceEvents(saved, contextSources),
-                    streamAnswerThenDone(answer, runtimeDoneMessage(result.status()), result.status())
-                ));
+            .flatMapMany(saved -> markTaskForRuntimeStatus(
+                    taskId,
+                    result.status(),
+                    result.trace()
+                )
+                .thenMany(Flux.concat(
+                        traceSupport.workflowTraceEvents(persistedRuntimeTrace),
+                        durableSourceEvents(saved, contextSources),
+                        streamAnswerThenDone(answer, runtimeDoneMessage(result.status()), result.status())
+                    )));
         return Flux.concat(
             Flux.just(new UniversalResponse.StatusUpdate(WORKFLOW_STATUS_SAVING)),
             saveAndRespond
@@ -850,8 +1065,8 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
                 || status == TaskStatus.CANCELLATION_REQUESTED
                 || status == TaskStatus.CANCELLED)
             .flatMap(status -> (status == TaskStatus.RUNNING
-                ? orchestratorService.cancelExecution(taskId)
-                : Mono.<Void>empty())
+                    ? orchestratorService.cancelExecution(taskId)
+                    : Mono.<Void>empty())
                 .then(Mono.defer(() -> {
                     List<Map<String, Object>> taskTrace = traceSupport.taskLifecycleWorkflowTrace(taskId);
                     List<Map<String, Object>> baseTrace = traceSupport.mergeTrace(
@@ -881,11 +1096,11 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
                         ).then());
                     }
                     return nativeTranscriptCancel;
-                })))
-            // Cancellation is a two-phase task transition. The transport/control path moves the
-            // task to CANCELLATION_REQUESTED; the workflow owner must acknowledge it after the
-            // canonical cancellation turn has been durably committed.
-            .then(terminalStateCoordinator.terminalize(taskId, TurnOutcome.CANCELLED, null))
+                }))
+                // Cancellation is a two-phase task transition. The transport/control path moves
+                // the task to CANCELLATION_REQUESTED; the workflow owner acknowledges it only
+                // after the canonical cancellation turn has been durably committed.
+                .then(terminalStateCoordinator.terminalize(taskId, TurnOutcome.CANCELLED, null)))
             .then();
         backgroundSupervisor.launch(
                 "agent-workflow-cancel-and-persist:" + taskId,

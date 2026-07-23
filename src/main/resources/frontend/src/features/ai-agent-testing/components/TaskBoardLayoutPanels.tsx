@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button, Field, Input, Select, Textarea } from '@fluentui/react-components';
 import {
   Activity,
   ArrowLeft,
@@ -26,24 +27,17 @@ export const TaskBoardHeader: React.FC<{
   selectedBoardId: string;
   generatedAt?: string | null;
   busy: boolean;
-  onBackToTesting: () => void;
   onBackToChat: () => void;
   onRefresh: () => void;
 }> = ({
   selectedBoardId,
   generatedAt,
   busy,
-  onBackToTesting,
   onBackToChat,
   onRefresh,
 }) => (
-  <header className={styles.header}>
+  <header className={styles.header} data-agent-testing-header="true">
     <div>
-      <nav className={styles.breadcrumbs} aria-label="Навигация">
-        <button type="button" onClick={onBackToTesting}>Тестирование ИИ-агентов</button>
-        <span>/</span>
-        <span aria-current="page">Доска задач агентского режима</span>
-      </nav>
       <h1>Сохраняемая доска задач</h1>
       <div className={styles.headerMeta}>
         <span>{selectedBoardId ? compactId(selectedBoardId) : 'Доска не выбрана'}</span>
@@ -51,13 +45,13 @@ export const TaskBoardHeader: React.FC<{
       </div>
     </div>
     <div className={styles.headerActions}>
-      <button className={styles.secondaryButton} type="button" onClick={onBackToChat}>
+      <Button className={styles.secondaryButton} type="button" onClick={onBackToChat}>
         <ArrowLeft size={16} />
         Чат
-      </button>
-      <button className={styles.iconButton} type="button" aria-label="Обновить доску задач" onClick={onRefresh} disabled={busy}>
+      </Button>
+      <Button className={styles.iconButton} type="button" aria-label="Обновить доску задач" onClick={onRefresh} disabled={busy}>
         <RefreshCw size={16} />
-      </button>
+      </Button>
     </div>
   </header>
 );
@@ -79,10 +73,9 @@ export const TaskBoardToolbar: React.FC<{
   onBoardNameChange,
   onCreateBoard,
 }) => (
-  <section className={styles.toolbar}>
-    <label>
-      <span>Доска</span>
-      <select
+  <section className={styles.toolbar} data-agent-testing-filter="true">
+    <Field label="Доска" data-agent-testing-filter-control="true">
+      <Select
         value={selectedBoardId}
         onChange={(event) => onSelectedBoardChange(event.target.value)}
         aria-label="Выбрать доску задач"
@@ -91,16 +84,15 @@ export const TaskBoardToolbar: React.FC<{
         {boards.map((board) => (
           <option key={board.id} value={board.id}>{board.name} - {compactId(board.id)}</option>
         ))}
-      </select>
-    </label>
-    <label>
-      <span>Название</span>
-      <input aria-label="Название доски" value={boardName} onChange={(event) => onBoardNameChange(event.target.value)} />
-    </label>
-    <button className={styles.primaryButton} type="button" onClick={onCreateBoard} disabled={busy}>
+      </Select>
+    </Field>
+    <Field label="Название">
+      <Input aria-label="Название доски" value={boardName} onChange={(event) => onBoardNameChange(event.target.value)} />
+    </Field>
+    <Button className={styles.primaryButton} type="button" onClick={onCreateBoard} disabled={busy}>
       <Plus size={16} />
       Создать
-    </button>
+    </Button>
   </section>
 );
 
@@ -164,18 +156,16 @@ export const TaskCreationPanel: React.FC<{
       <h2>Очередь</h2>
       <ListPlus size={18} />
     </div>
-    <label>
-      <span>Промпт задачи</span>
-      <textarea aria-label="Промпт задачи" value={taskPrompt} onChange={(event) => onTaskPromptChange(event.target.value)} rows={4} />
-    </label>
-    <label>
-      <span>Назначенный агент</span>
-      <input aria-label="Назначенный агент" value={assignedAgent} onChange={(event) => onAssignedAgentChange(event.target.value)} />
-    </label>
-    <button className={styles.primaryButton} type="submit" disabled={!selectedBoardId || busy}>
+    <Field label="Промпт задачи">
+      <Textarea aria-label="Промпт задачи" value={taskPrompt} onChange={(event) => onTaskPromptChange(event.target.value)} rows={4} />
+    </Field>
+    <Field label="Назначенный агент">
+      <Input aria-label="Назначенный агент" value={assignedAgent} onChange={(event) => onAssignedAgentChange(event.target.value)} />
+    </Field>
+    <Button className={styles.primaryButton} type="submit" disabled={!selectedBoardId || busy}>
       <ListPlus size={16} />
       Поставить задачу
-    </button>
+    </Button>
   </form>
 );
 
@@ -205,34 +195,32 @@ export const TaskWorkerPanel: React.FC<{
       <h2>Исполнитель</h2>
       <Activity size={18} />
     </div>
-    <label>
-      <span>ID исполнителя</span>
-      <input aria-label="ID исполнителя" value={workerId} onChange={(event) => onWorkerIdChange(event.target.value)} />
-    </label>
-    <label>
-      <span>Срок аренды, сек.</span>
-      <input
+    <Field label="ID исполнителя">
+      <Input aria-label="ID исполнителя" value={workerId} onChange={(event) => onWorkerIdChange(event.target.value)} />
+    </Field>
+    <Field label="Срок аренды, сек.">
+      <Input
         aria-label="Срок аренды, сек."
         type="number"
         min={1}
         max={86400}
-        value={leaseTtlSeconds}
+        value={String(leaseTtlSeconds)}
         onChange={(event) => onLeaseTtlSecondsChange(Math.max(1, Number(event.target.value) || 1))}
       />
-    </label>
+    </Field>
     <div className={styles.actionRow}>
-      <button className={styles.secondaryButton} type="button" onClick={onClaim} disabled={!selectedBoardId || busy}>
+      <Button className={styles.secondaryButton} type="button" onClick={onClaim} disabled={!selectedBoardId || busy}>
         <UserCheck size={16} />
         Забрать следующую
-      </button>
-      <button className={styles.secondaryButton} type="button" onClick={onReclaim} disabled={!selectedBoardId || busy}>
+      </Button>
+      <Button className={styles.secondaryButton} type="button" onClick={onReclaim} disabled={!selectedBoardId || busy}>
         <RotateCcw size={16} />
         Вернуть просроченные
-      </button>
+      </Button>
     </div>
-    <button className={styles.secondaryButton} type="button" onClick={onRunNext} disabled={!selectedBoardId || busy}>
+    <Button className={styles.secondaryButton} type="button" onClick={onRunNext} disabled={!selectedBoardId || busy}>
       <PlayCircle size={16} />
       Запустить диспетчер
-    </button>
+    </Button>
   </section>
 );

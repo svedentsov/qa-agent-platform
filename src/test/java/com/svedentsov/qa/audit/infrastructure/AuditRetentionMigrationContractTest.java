@@ -16,7 +16,7 @@ class AuditRetentionMigrationContractTest {
                 "src/main/resources/db/migration/V418__Harden_audit_retention_operations.sql"
         ), StandardCharsets.UTF_8).toLowerCase();
         String roleBootstrap = Files.readString(Path.of(
-                "docker/postgres/init/001-create-application-roles.sh"
+                "scripts/postgres/init/001-create-application-roles.sh"
         ), StandardCharsets.UTF_8).toLowerCase();
         String compose = Files.readString(Path.of("docker-compose.yml"), StandardCharsets.UTF_8)
                 .toLowerCase();
@@ -45,11 +45,11 @@ class AuditRetentionMigrationContractTest {
                 "('system_operation', interval '90 days', false"
         );
         assertThat(roleBootstrap).contains(
-                "qa_db_audit_retention_password",
+                "app_db_audit_retention_password",
                 "qa_audit_retention_operator login password",
                 "nobypassrls"
         );
-        assertThat(compose).contains("qa_db_audit_retention_password");
+        assertThat(compose).contains("app_db_audit_retention_password");
         assertThat(migration).doesNotContain(
                 "grant delete on table audit_events to qa_audit_retention_operator",
                 "grant select on table audit_events to qa_audit_retention_operator"

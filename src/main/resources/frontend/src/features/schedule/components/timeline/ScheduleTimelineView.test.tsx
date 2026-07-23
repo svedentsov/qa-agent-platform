@@ -164,7 +164,7 @@ const renderTimeline = () => {
     const onToggleJob = vi.fn();
     const onOpenDetails = vi.fn();
 
-    render(
+    const { container } = render(
         <ScheduleTimelineView
             onRunJob={onRunJob}
             onCancelJob={onCancelJob}
@@ -173,7 +173,7 @@ const renderTimeline = () => {
         />
     );
 
-    return { onRunJob, onCancelJob, onToggleJob, onOpenDetails };
+    return { container, onRunJob, onCancelJob, onToggleJob, onOpenDetails };
 };
 
 describe('Лента расписания', () => {
@@ -196,23 +196,30 @@ describe('Лента расписания', () => {
         renderTimeline();
 
         expect(screen.getByText('GATED_AGENT')).toBeTruthy();
-        expect(screen.getByText('Mode: GATED_AGENT')).toBeTruthy();
+        expect(screen.getAllByText('Mode: GATED_AGENT').length).toBeGreaterThan(0);
 
         expect(screen.getAllByText('Агенты').length).toBeGreaterThan(0);
         expect(screen.getAllByText('Агент: Риск поставщика').length).toBeGreaterThan(0);
         expect(screen.getAllByText('ИНТ: Экспорт S3').length).toBeGreaterThan(0);
-        expect(screen.getByText('Пересекаются обработчики')).toBeTruthy();
-        expect(screen.getByText('Пул обработчиков')).toBeTruthy();
+        expect(screen.getAllByText('Пересекаются обработчики').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Пул обработчиков').length).toBeGreaterThan(0);
     });
 
     it('passes filters to the timeline hook and saves the view', () => {
-        renderTimeline();
+        const { container } = renderTimeline();
 
-        fireEvent.change(screen.getByPlaceholderText('Поиск...'), {
+        const search = screen.getByPlaceholderText('Задача или обработчик');
+        fireEvent.change(search, {
             target: { value: 'supplier' },
         });
-        fireEvent.click(screen.getByText('Сохранить вид'));
+        fireEvent.blur(search);
+        fireEvent.click(screen.getByRole('button', { name: 'Представления' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Сохранить текущий вид' }));
 
+        expect(container.querySelector('[data-schedule-view="timeline"]')).toBeTruthy();
+        expect(search.closest('[data-schedule-filter="timeline"]')).toBeTruthy();
+        expect(container.querySelector('[data-app-filter-result-count]')).toBeNull();
+        expect(container.querySelector('.fui-SearchBox__contentAfter')).toBeTruthy();
         expect(vi.mocked(useScheduleTimeline)).toHaveBeenLastCalledWith(expect.objectContaining({
             query: 'supplier',
             timeZone: 'Europe/Moscow',
@@ -225,9 +232,10 @@ describe('Лента расписания', () => {
     it('requests daily buckets for week mode', () => {
         renderTimeline();
 
-        const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
-        fireEvent.change(dateInput, { target: { value: '2026-05-13' } });
-        fireEvent.click(screen.getByText('Неделя'));
+        const dateInput = screen.getByRole('combobox', { name: 'Дата периода' });
+        fireEvent.change(dateInput, { target: { value: '13.05.2026' } });
+        fireEvent.blur(dateInput);
+        fireEvent.click(screen.getByRole('tab', { name: 'Неделя' }));
 
         expect(vi.mocked(useScheduleTimeline)).toHaveBeenLastCalledWith(expect.objectContaining({
             bucketMinutes: 1_440,
@@ -237,9 +245,10 @@ describe('Лента расписания', () => {
     it('renders a calendar grid for month mode', () => {
         renderTimeline();
 
-        const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
-        fireEvent.change(dateInput, { target: { value: '2026-05-13' } });
-        fireEvent.click(screen.getByText('Месяц'));
+        const dateInput = screen.getByRole('combobox', { name: 'Дата периода' });
+        fireEvent.change(dateInput, { target: { value: '13.05.2026' } });
+        fireEvent.blur(dateInput);
+        fireEvent.click(screen.getByRole('tab', { name: 'Месяц' }));
 
         expect(vi.mocked(useScheduleTimeline)).toHaveBeenLastCalledWith(expect.objectContaining({
             bucketMinutes: 1_440,
@@ -253,9 +262,9 @@ describe('Лента расписания', () => {
     it('routes selected item actions to page handlers', () => {
         const handlers = renderTimeline();
 
-        fireEvent.click(screen.getByText('Запустить'));
-        fireEvent.click(screen.getByText('Выключить'));
-        fireEvent.click(screen.getByText('Детали'));
+        fireEvent.click(screen.getAllByText('Запустить')[0]);
+        fireEvent.click(screen.getAllByText('Выключить')[0]);
+        fireEvent.click(screen.getAllByText('Детали')[0]);
 
         expect(handlers.onRunJob).toHaveBeenCalledWith(1);
         expect(handlers.onToggleJob).toHaveBeenCalledWith(1, true);

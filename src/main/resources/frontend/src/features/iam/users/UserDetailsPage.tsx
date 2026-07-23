@@ -1,17 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
-  CheckCircle2,
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  MessageBar,
+  MessageBarActions,
+  MessageBarBody,
+  Select,
+  Tab,
+  TabList,
+} from '@fluentui/react-components';
+import {
+  ArrowLeft20Regular,
+  ArrowSync20Regular,
+  Save20Regular,
+} from '@fluentui/react-icons';
+import {
   KeyRound,
   LockKeyhole,
-  RefreshCw,
-  Save,
   Shield,
   ShieldAlert,
   UserRound,
 } from 'lucide-react';
-import { Modal } from '../../../components/Modal';
+import { AppDialog } from '../../../components/fluent/AppDialog';
+import { AppPageState } from '../../../components/fluent/AppPageState';
+import { AppStatusBadge } from '../../../components/fluent/AppStatusBadge';
 import { useRouter } from '../../../hooks/useRouter';
 import { queryClient } from '../../../queryClient';
 import { useAuthStore } from '../../../state/useUserStore';
@@ -85,6 +100,7 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
   const [temporaryCredential, setTemporaryCredential] = useState<TemporaryPasswordResult | null>(null);
   const [resetReason, setResetReason] = useState('');
   const [revokeReason, setRevokeReason] = useState('');
+  const [loginThrottleReason, setLoginThrottleReason] = useState('');
 
   const user = userQuery.data;
   const isSelf = Boolean(user && currentUser?.id === user.id);
@@ -202,14 +218,28 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
     });
   };
 
-  if (userQuery.isLoading) return <div className={styles.loadingState} role="status">Загружаем карточку пользователя…</div>;
+  const resetLoginThrottle = async () => {
+    if (!user || !loginThrottleReason.trim()) {
+      setError('Укажите причину сброса защиты входа.');
+      return;
+    }
+    await runVersioned('сброс защиты входа пользователя', async () => {
+      await iamApi.resetLoginThrottle(user.username, loginThrottleReason.trim());
+      setLoginThrottleReason('');
+      setMessage('Операция выполнена. Наличие предыдущей блокировки не раскрывается.');
+    });
+  };
+
+  if (userQuery.isLoading) return <AppPageState kind="loading" title="Загружаем карточку пользователя…" />;
   if (userQuery.isError || !user) {
     return (
-      <div className={styles.errorPanel} role="alert">
-        <strong>Карточка пользователя недоступна</strong>
-        <span>{errorMessage(userQuery.error)}</span>
-        <button type="button" className={styles.secondaryButton} onClick={() => navigate('/users')}>К списку</button>
-      </div>
+      <AppPageState
+        kind="error"
+        title="Карточка пользователя недоступна"
+        description={errorMessage(userQuery.error)}
+        actionLabel="К списку пользователей"
+        onAction={() => navigate('/users')}
+      />
     );
   }
 
@@ -220,49 +250,68 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
     || !sameSet(directPermissions, user.directPermissions);
 
   return (
-    <div className={styles.page}>
-      <button type="button" className={styles.backButton} onClick={() => navigate('/users')}>
-        <ArrowLeft size={17} /> Пользователи
-      </button>
+    <div className={`${styles.page} ${styles.userDetailsPage}`}>
+      <Button appearance="transparent" className={styles.backButton} icon={<ArrowLeft20Regular />} onClick={() => navigate('/users')}>
+        Пользователи
+      </Button>
       <header className={styles.detailHeader}>
         <span className={styles.largeAvatar} aria-hidden="true">{user.displayName.slice(0, 2).toUpperCase()}</span>
         <div>
           <div className={styles.titleLine}>
             <h1>{user.displayName}</h1>
-            <span className={`${styles.statusBadge} ${styles[`status${user.status}`]}`}>{STATUS_LABELS[user.status]}</span>
-            {isSelf && <span className={styles.selfBadge}>Это вы</span>}
+            <AppStatusBadge tone={user.status === 'ACTIVE' ? 'success' : user.status === 'LOCKED' ? 'danger' : 'warning'}>
+              {STATUS_LABELS[user.status]}
+            </AppStatusBadge>
+            {isSelf && <AppStatusBadge tone="brand">Это вы</AppStatusBadge>}
           </div>
           <p>{user.username}{user.email ? ` · ${user.email}` : ''}</p>
         </div>
       </header>
 
       <nav className={styles.tabs} aria-label="Разделы карточки пользователя">
-        <button type="button" className={tab === 'profile' ? styles.activeTab : ''} onClick={() => setTab('profile')}><UserRound size={17} /> Профиль</button>
-        <button type="button" className={tab === 'access' ? styles.activeTab : ''} onClick={() => setTab('access')}><Shield size={17} /> Доступ</button>
-        <button type="button" className={tab === 'security' ? styles.activeTab : ''} onClick={() => setTab('security')}><LockKeyhole size={17} /> Безопасность</button>
+        <TabList
+          selectedValue={tab}
+          onTabSelect={(_, data) => setTab(data.value as DetailTab)}
+          aria-label="Разделы карточки пользователя"
+        >
+          <Tab value="profile" icon={<UserRound size={17} />}>Профиль</Tab>
+          <Tab value="access" icon={<Shield size={17} />}>Доступ</Tab>
+          <Tab value="security" icon={<LockKeyhole size={17} />}>Безопасность</Tab>
+        </TabList>
       </nav>
 
       <div className={styles.liveRegion} aria-live="polite">{message}</div>
       {error && (
-        <div className={styles.inlineError} role="alert">
-          <span>{error}</span>
-          {error.includes('другом окне') && <button type="button" onClick={() => userQuery.refetch()}><RefreshCw size={15} /> Перезагрузить</button>}
-        </div>
+        <MessageBar intent="error">
+          <MessageBarBody>{error}</MessageBarBody>
+          {error.includes('другом окне') && (
+            <MessageBarActions>
+              <Button appearance="transparent" icon={<ArrowSync20Regular />} onClick={() => userQuery.refetch()}>
+                Перезагрузить
+              </Button>
+            </MessageBarActions>
+          )}
+        </MessageBar>
       )}
 
       {tab === 'profile' && (
         <section className={styles.panel} aria-labelledby="profile-heading">
           <div className={styles.panelHeading}><div><h2 id="profile-heading">Профиль</h2><p>Основные данные и состояние учетной записи.</p></div></div>
           <div className={styles.formGrid}>
-            <label className={styles.field}>Имя<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} disabled={!canManage} maxLength={200} /></label>
-            <label className={styles.field}>Логин<input value={user.username} disabled aria-describedby="immutable-login" /><small id="immutable-login">Логин нельзя изменить.</small></label>
-            <label className={styles.field}>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={!canManage} maxLength={320} /></label>
-            <label className={styles.field}>Статус
-              <select value={status} onChange={(event) => setStatus(event.target.value as IamUserStatus)} disabled={!canManage || isSelf}>
+            <Field className={styles.field} label="Имя">
+              <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} disabled={!canManage} maxLength={200} />
+            </Field>
+            <Field className={styles.field} label="Логин" hint="Логин нельзя изменить.">
+              <Input value={user.username} disabled />
+            </Field>
+            <Field className={styles.field} label="Email">
+              <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={!canManage} maxLength={320} />
+            </Field>
+            <Field className={styles.field} label="Статус" hint={isSelf ? 'Собственную учетную запись нельзя отключить.' : undefined}>
+              <Select value={status} onChange={(event) => setStatus(event.target.value as IamUserStatus)} disabled={!canManage || isSelf}>
                 <option value="ACTIVE">Активен</option><option value="DISABLED">Отключён</option><option value="LOCKED">Заблокирован</option>
-              </select>
-              {isSelf && <small>Собственную учетную запись нельзя отключить.</small>}
-            </label>
+              </Select>
+            </Field>
           </div>
           <dl className={styles.metadataGrid}>
             <div><dt>Последний вход</dt><dd>{dateTime(user.lastLoginAt)}</dd></div>
@@ -272,13 +321,20 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
           </dl>
           {canManage && profileDirty && (
             <div className={styles.saveBar}>
-              <label className={styles.reasonField}>Причина изменения<input value={profileReason} onChange={(event) => setProfileReason(event.target.value)} maxLength={500} /></label>
-              <button type="button" className={styles.secondaryButton} onClick={() => {
+              <Field className={styles.reasonField} label="Причина изменения">
+                <Input value={profileReason} onChange={(event) => setProfileReason(event.target.value)} maxLength={500} />
+              </Field>
+              <Button appearance="secondary" onClick={() => {
                 setDisplayName(user.displayName); setEmail(user.email ?? ''); setStatus(user.status); setProfileReason('');
-              }}>Отменить</button>
-              <button type="button" className={status !== 'ACTIVE' && user.status === 'ACTIVE' ? styles.dangerButton : styles.primaryButton} disabled={submitting} onClick={() => status !== 'ACTIVE' && user.status === 'ACTIVE' ? setDeactivationOpen(true) : void saveProfile()}>
-                <Save size={16} /> Сохранить
-              </button>
+              }}>Отменить</Button>
+              <Button
+                appearance="primary"
+                icon={<Save20Regular />}
+                disabled={submitting}
+                onClick={() => status !== 'ACTIVE' && user.status === 'ACTIVE' ? setDeactivationOpen(true) : void saveProfile()}
+              >
+                Сохранить
+              </Button>
             </div>
           )}
         </section>
@@ -316,34 +372,90 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
             <article>
               <KeyRound size={22} />
               <div><h3>Новый временный пароль</h3><p>Предыдущий пароль и все сессии будут отозваны. Пароль показывается один раз.</p></div>
-              <label className={styles.field}>Причина<input value={resetReason} onChange={(event) => setResetReason(event.target.value)} disabled={!canManage || isSelf} maxLength={500} /></label>
-              <button type="button" className={styles.secondaryButton} onClick={() => void resetPassword()} disabled={!canManage || isSelf || submitting || !resetReason.trim()}>Сгенерировать</button>
+              <Field className={styles.field} label="Причина">
+                <Input value={resetReason} onChange={(event) => setResetReason(event.target.value)} disabled={!canManage || isSelf} maxLength={500} />
+              </Field>
+              <Button appearance="secondary" onClick={() => void resetPassword()} disabled={!canManage || isSelf || submitting || !resetReason.trim()}>Сгенерировать</Button>
               {isSelf && <small>Для себя используйте смену пароля в личных настройках.</small>}
             </article>
             <article>
               <LockKeyhole size={22} />
               <div><h3>Завершить все сессии</h3><p>REST, SSE и WebSocket соединения прекратятся в пределах authorization lease.</p></div>
-              <label className={styles.field}>Причина<input value={revokeReason} onChange={(event) => setRevokeReason(event.target.value)} disabled={!canManage} maxLength={500} /></label>
-              <button type="button" className={styles.dangerButton} onClick={() => void revokeSessions()} disabled={!canManage || submitting || !revokeReason.trim()}>Завершить сессии</button>
+              <Field className={styles.field} label="Причина">
+                <Input value={revokeReason} onChange={(event) => setRevokeReason(event.target.value)} disabled={!canManage} maxLength={500} />
+              </Field>
+              <Button appearance="primary" onClick={() => void revokeSessions()} disabled={!canManage || submitting || !revokeReason.trim()}>Завершить сессии</Button>
+            </article>
+            <article>
+              <ShieldAlert size={22} />
+              <div><h3>Сбросить защиту входа</h3><p>Снимает временную блокировку и очищает накопленные ошибки логина. Состояние и количество попыток не отображаются.</p></div>
+              <Field className={styles.field} label="Причина" required>
+                <Input
+                  value={loginThrottleReason}
+                  onChange={(event) => setLoginThrottleReason(event.target.value)}
+                  disabled={!canManage}
+                  maxLength={500}
+                  required
+                />
+              </Field>
+              <Button
+                appearance="secondary"
+                onClick={() => void resetLoginThrottle()}
+                disabled={!canManage || submitting || !loginThrottleReason.trim()}
+              >
+                Сбросить блокировку
+              </Button>
             </article>
           </div>
         </section>
       )}
 
-      <Modal isOpen={deactivationOpen} onClose={() => setDeactivationOpen(false)} title={`Отключить ${user.displayName}?`} maxWidth="520px">
+      {deactivationOpen ? (
+      <AppDialog
+        open
+        onOpenChange={(open) => !open && !submitting && setDeactivationOpen(false)}
+        title={`Отключить ${user.displayName}?`}
+        width={520}
+        modalType="alert"
+        actions={(
+          <>
+            <Button appearance="secondary" onClick={() => setDeactivationOpen(false)} disabled={submitting}>Отмена</Button>
+            <Button appearance="primary" disabled={!profileReason.trim() || submitting} onClick={() => void saveProfile()}>
+              {submitting ? 'Отключаем…' : 'Отключить'}
+            </Button>
+          </>
+        )}
+      >
         <div className={styles.modalForm}>
           <div className={styles.warningBox}><ShieldAlert size={20} /><div><strong>Доступ будет отозван немедленно</strong><p>Все сессии завершатся, но история и авторство сохранятся. Учетную запись можно активировать позже.</p></div></div>
-          <label className={styles.field}>Причина<input value={profileReason} onChange={(event) => setProfileReason(event.target.value)} maxLength={500} required /></label>
-          <div className={styles.modalActions}><button type="button" className={styles.secondaryButton} onClick={() => setDeactivationOpen(false)}>Отмена</button><button type="button" className={styles.dangerButton} disabled={!profileReason.trim() || submitting} onClick={() => void saveProfile()}>Отключить</button></div>
+          <Field label="Причина" required>
+            <Input value={profileReason} onChange={(event) => setProfileReason(event.target.value)} maxLength={500} required />
+          </Field>
         </div>
-      </Modal>
+      </AppDialog>
+      ) : null}
 
-      <Modal isOpen={adminConfirmationOpen} onClose={() => setAdminConfirmationOpen(false)} title="Изменить роль ADMIN?" maxWidth="540px">
+      {adminConfirmationOpen ? (
+      <AppDialog
+        open
+        onOpenChange={(open) => !open && !submitting && setAdminConfirmationOpen(false)}
+        title="Изменить роль ADMIN?"
+        width={540}
+        modalType="alert"
+        actions={(
+          <>
+            <Button appearance="secondary" onClick={() => setAdminConfirmationOpen(false)} disabled={submitting}>Отмена</Button>
+            <Button appearance="primary" onClick={() => void saveAccess(true)} disabled={submitting}>
+              {submitting ? 'Применяем…' : 'Подтвердить изменение'}
+            </Button>
+          </>
+        )}
+      >
         <div className={styles.modalForm}>
           <div className={styles.warningBox}><ShieldAlert size={20} /><div><strong>Критичное изменение доступа</strong><p>Роль ADMIN даёт полный human-доступ и управление IAM. Текущие сессии пользователя будут завершены.</p></div></div>
-          <div className={styles.modalActions}><button type="button" className={styles.secondaryButton} onClick={() => setAdminConfirmationOpen(false)}>Отмена</button><button type="button" className={styles.dangerButton} onClick={() => void saveAccess(true)}>Подтвердить изменение</button></div>
         </div>
-      </Modal>
+      </AppDialog>
+      ) : null}
 
       <ReauthenticateDialog
         open={Boolean(reauthAction)}
@@ -424,15 +536,20 @@ const AccessPanel = ({
             const checked = selectedRoleIds.has(role.id);
             const selfAdminRemoval = isSelf && role.code === 'ADMIN' && checked;
             return (
-              <label key={role.id} className={`${styles.choiceCard} ${checked ? styles.choiceChecked : ''}`}>
-                <input type="checkbox" checked={checked} disabled={!canManage || selfAdminRemoval} onChange={(event) => {
+              <div key={role.id} className={`${styles.choiceCard} ${checked ? styles.choiceChecked : ''}`}>
+                <Checkbox
+                  checked={checked}
+                  disabled={!canManage || selfAdminRemoval}
+                  aria-label={`Роль ${role.name} ${role.code}`}
+                  onChange={(_, data) => {
                   const next = new Set(selectedRoleIds);
-                  if (event.target.checked) next.add(role.id); else next.delete(role.id);
+                  if (data.checked === true) next.add(role.id); else next.delete(role.id);
                   onRolesChange(next);
-                }} />
-                <span><strong>{role.name}</strong><code>{role.code}</code><small>{role.description}</small></span>
+                  }}
+                />
+                <span className={styles.choiceBody}><strong>{role.name}</strong><code>{role.code}</code><small>{role.description}</small></span>
                 {role.system && <span className={styles.systemBadge}>Системная</span>}
-              </label>
+              </div>
             );
           })}
         </div>
@@ -452,12 +569,12 @@ const AccessPanel = ({
                 const inherited = inheritedSources.length > 0;
                 const direct = directPermissions.has(permission.code);
                 return (
-                  <label key={permission.code} className={styles.permissionRow}>
-                    <input
-                      type="checkbox"
+                  <div key={permission.code} className={styles.permissionRow}>
+                    <Checkbox
                       checked={direct || inherited}
                       disabled={!canManage || inherited}
-                      onChange={(event) => toggleDirect(permission, event.target.checked)}
+                      aria-label={`Индивидуальное право ${permission.name} ${permission.code}`}
+                      onChange={(_, data) => toggleDirect(permission, data.checked === true)}
                     />
                     <span className={styles.permissionBody}>
                       <span className={styles.permissionTitle}><strong>{permission.name}</strong><code>{permission.code}</code><span className={`${styles.riskBadge} ${styles[`risk${permission.riskLevel}`]}`}>{permission.riskLevel}</span></span>
@@ -466,7 +583,7 @@ const AccessPanel = ({
                       {inherited && <span className={styles.sourceChips}>Через {inheritedSources.map((source) => source.sourceCode || source.source).join(', ')}</span>}
                       {direct && !inherited && <span className={styles.directChip}>Индивидуально</span>}
                     </span>
-                  </label>
+                  </div>
                 );
               })}
             </fieldset>
@@ -485,9 +602,11 @@ const AccessPanel = ({
 
       {canManage && dirty && (
         <div className={styles.saveBar}>
-          <label className={styles.reasonField}>Причина изменения<input value={reason} onChange={(event) => onReasonChange(event.target.value)} maxLength={500} required /></label>
-          <button type="button" className={styles.secondaryButton} onClick={onReset}>Отменить</button>
-          <button type="button" className={styles.primaryButton} disabled={submitting || !reason.trim()} onClick={onSave}><Save size={16} /> Сохранить доступ</button>
+          <Field className={styles.reasonField} label="Причина изменения" required>
+            <Input value={reason} onChange={(event) => onReasonChange(event.target.value)} maxLength={500} required />
+          </Field>
+          <Button appearance="secondary" onClick={onReset}>Отменить</Button>
+          <Button appearance="primary" icon={<Save20Regular />} disabled={submitting || !reason.trim()} onClick={onSave}>Сохранить доступ</Button>
         </div>
       )}
     </section>

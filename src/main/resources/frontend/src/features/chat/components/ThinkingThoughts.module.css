@@ -115,6 +115,32 @@
     padding-top: 0.5rem;
 }
 
+.runtimeStatusBanner {
+    padding: 0.35rem 0.75rem;
+    border-top: 1px solid hsl(var(--border-subtle));
+    background-color: hsl(var(--muted) / 0.35);
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-weight: 650;
+}
+
+.runtimeStatusBanner[data-status="CANCELLED"],
+.runtimeStatusBanner[data-status="FAILED"],
+.runtimeStatusBanner[data-status="PROVIDER_ERROR"],
+.runtimeStatusBanner[data-status="TIMEOUT"] {
+    border-top-color: hsl(var(--destructive) / 0.3);
+    background-color: hsl(var(--destructive) / 0.08);
+    color: hsl(var(--destructive));
+}
+
+.runtimeStatusBanner[data-status="PENDING_APPROVAL"],
+.runtimeStatusBanner[data-status="CONTROLLED_STOP"],
+.runtimeStatusBanner[data-status="BUDGET_EXHAUSTED"] {
+    border-top-color: hsl(var(--warning) / 0.35);
+    background-color: hsl(var(--warning) / 0.1);
+    color: hsl(var(--warning));
+}
+
 .step {
     display: flex;
     align-items: center;

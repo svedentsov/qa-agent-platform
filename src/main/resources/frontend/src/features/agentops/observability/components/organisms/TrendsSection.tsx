@@ -1,4 +1,5 @@
 import React from 'react';
+import { Select } from '@fluentui/react-components';
 import { TrendPointDto } from '../../types';
 import { Panel } from '../molecules/Panel';
 import { CostTrendChart } from '../charts/CostTrendChart';
@@ -25,16 +26,15 @@ export const TrendsSection: React.FC<TrendsSectionProps> = ({
   onRetry,
 }) => {
   const buildGranularityAction = () => (
-    <select
-      className={styles.inlineSelect}
+    <Select
       value={granularity}
-      onChange={(event) => onGranularityChange(event.target.value as 'hour' | 'day' | 'week')}
+      onChange={(_, data) => onGranularityChange(data.value as 'hour' | 'day' | 'week')}
       aria-label="Группировка трендов"
     >
       <option value="hour">По часам</option>
       <option value="day">По дням</option>
       <option value="week">По неделям</option>
-    </select>
+    </Select>
   );
 
   return (

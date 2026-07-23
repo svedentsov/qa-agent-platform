@@ -1,17 +1,30 @@
 .page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
   min-height: 100%;
   overflow: auto;
-  background: #f7f8fb;
+  background: var(--page-background-color);
   color: #111827;
 }
 
 .content {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1440px;
+  max-width: none;
   min-height: 100%;
-  margin: 0 auto;
-  padding: var(--density-gap);
+  margin: 0;
+  padding: 0;
+}
+
+.pageBody {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 24px;
+  padding: 12px 24px 24px;
 }
 
 .header {
@@ -205,6 +218,61 @@
   line-height: 24px;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+.recordCell,
+.drawerContent {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.recordCell > :first-child {
+  justify-self: start;
+  max-width: 100%;
+}
+
+.traceSequence {
+  margin-top: 12px;
+}
+
+.traceSequence h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.traceSequence ol {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding-left: 28px;
+}
+
+.traceSequence li {
+  min-width: 0;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground2);
+  padding: 8px 10px;
+}
+
+.traceSequence li:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.traceSequence li strong,
+.traceSequence li span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.traceSequence li span {
+  margin-top: 4px;
+  color: var(--colorNeutralForeground2);
+  font-size: 12px;
+  white-space: pre-wrap;
 }
 
 .splitLayout {
@@ -631,5 +699,72 @@
 
   .relationItem {
     grid-template-columns: 1fr;
+  }
+}
+
+.content > :global([data-app-page-header]) {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 20px 24px 12px;
+  border-bottom: 0;
+}
+
+.pageBody > * {
+  min-width: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+:global([data-agent-testing-filter]) {
+  min-width: 0;
+}
+
+:global([data-agent-testing-filter]) :global([data-app-filter-bar]) {
+  padding: 0;
+  border-bottom: 0;
+}
+
+:global([data-agent-testing-table]) {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  :global([data-agent-testing-table]) :global([role='row']),
+  :global([data-agent-testing-table]) :global([role='columnheader']),
+  :global([data-agent-testing-table]) :global([role='gridcell']) {
+    box-sizing: border-box;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
+  }
+
+  :global([data-agent-testing-table]) :global([role='columnheader']),
+  :global([data-agent-testing-table]) :global([role='gridcell']) {
+    min-width: 0;
+    overflow: hidden;
+    padding-block: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global([data-agent-testing-table]) :global([role='columnheader']) > *,
+  :global([data-agent-testing-table]) :global([role='gridcell']) > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 767px) {
+  .content > :global([data-app-page-header]) {
+    padding: 16px 16px 8px;
+  }
+
+  .pageBody {
+    gap: 16px;
+    padding: 8px 16px 20px;
   }
 }

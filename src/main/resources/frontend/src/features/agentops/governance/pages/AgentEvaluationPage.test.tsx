@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_USER_PROFILE, useUserStore } from '../../../../state/useUserStore';
 import { useAgentMetricsDashboard, useEvaluationModels, useSupportQuality, useStartAgentMetricsEvaluationRuns } from '../hooks/useAgentOpsGovernanceQueries';
+import styles from '../styles/AgentOpsGovernance.module.css';
 import { AgentEvaluationPage } from './AgentEvaluationPage';
 
 vi.mock('../hooks/useAgentOpsGovernanceQueries', () => ({
@@ -171,6 +172,21 @@ describe('Пользовательские сценарии страницы м�
         limit: 50,
       })
     );
+  });
+
+  it('не накладывает legacy-рамку поверх Fluent Select', () => {
+    setupHooks();
+
+    render(<AgentEvaluationPage />);
+
+    for (const name of ['Модель', 'Пакет сценариев', 'Вердикт', 'Уровень', 'Сортировка', 'Направление']) {
+      const select = screen.getByLabelText(name);
+      const fluentRoot = select.closest('.fui-Select');
+
+      expect(select.classList.contains('fui-Select__select')).toBe(true);
+      expect(fluentRoot).not.toBeNull();
+      expect(fluentRoot?.classList.contains(styles.select)).toBe(false);
+    }
   });
 
   it('передает изменения фильтров в запрос dashboard и сбрасывает пагинацию', async () => {

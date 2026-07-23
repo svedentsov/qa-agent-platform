@@ -10,6 +10,7 @@ import { useDomainProfilesWorkspace, useSourceHealth } from '../hooks/useAgentOp
 import { formatDomainLabel, formatEnvironmentLabel, formatRiskLabel, formatSourceLabel } from '../sourceHealthLabels';
 import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Checkbox, Input, Label, Select } from '@fluentui/react-components';
 
 const MIN_LIMIT = 1;
 const MAX_LIMIT = 100;
@@ -97,7 +98,7 @@ export const SourceHealthPage: React.FC = () => {
       subtitle="Качество сигналов, свежесть, полнота и события, влияющие на достоверность оценок."
       toolbar={
         <div className={styles.toolbar}>
-          <button
+          <Button
             type="button"
             className={styles.secondaryButton}
             onClick={() => recalculateMutation.mutate()}
@@ -105,83 +106,83 @@ export const SourceHealthPage: React.FC = () => {
           >
             <RotateCw size={16} />
             Пересчитать
-          </button>
+          </Button>
         </div>
       }
     >
       <FilterBar isRefreshing={sourceHealthQuery.isFetching} onRefresh={() => void sourceHealthQuery.refetch()}>
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Окружение
-          <select className={styles.select} value={environment} onChange={(event) => setEnvironment(event.target.value)}>
+          <Select value={environment} onChange={(event) => setEnvironment(event.target.value)}>
             {(filters?.environments?.length ? filters.environments : ['all']).map((item) => (
               <option key={item} value={item}>
                 {formatEnvironmentLabel(item)}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Источник
-          <select className={styles.select} value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
+          <Select value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
             <option value="">Все источники</option>
             {(filters?.sources ?? []).map((source) => (
               <option key={source.sourceId} value={source.sourceId}>
                 {formatSourceLabel(source.code, source.name)}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Домен
-          <select className={styles.select} value={domain} onChange={(event) => setDomain(event.target.value)}>
+          <Select value={domain} onChange={(event) => setDomain(event.target.value)}>
             <option value="all">Все домены</option>
             {domainOptions.map((item) => (
               <option key={item.code} value={item.code}>
                 {item.label}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Риск
-          <select className={styles.select} value={riskLevel} onChange={(event) => setRiskLevel(event.target.value)}>
+          <Select value={riskLevel} onChange={(event) => setRiskLevel(event.target.value)}>
             {(filters?.riskLevels?.length ? filters.riskLevels : ['all']).map((item) => (
               <option key={item} value={item}>
                 {formatRiskLabel(item)}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Начало периода
-          <input className={styles.input} type="datetime-local" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} />
-        </label>
-        <label className={styles.filterControl}>
+          <Input className={styles.input} type="datetime-local" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} />
+        </Label>
+        <Label className={styles.filterControl}>
           Конец периода
-          <input className={styles.input} type="datetime-local" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} />
-        </label>
-        <label className={styles.filterControl}>
+          <Input className={styles.input} type="datetime-local" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} />
+        </Label>
+        <Label className={styles.filterControl}>
           События
-          <select className={styles.select} value={openOnly ? 'open' : 'all'} onChange={(event) => setOpenOnly(event.target.value === 'open')}>
+          <Select value={openOnly ? 'open' : 'all'} onChange={(event) => setOpenOnly(event.target.value === 'open')}>
             <option value="open">Только открытые</option>
             <option value="all">Все события</option>
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Лимит
-          <input
+          <Input
             className={styles.input}
             type="number"
             min={MIN_LIMIT}
             max={MAX_LIMIT}
-            value={limit}
+            value={String(limit)}
             onChange={(event) => setLimit(Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, Number(event.target.value) || MIN_LIMIT)))}
           />
-        </label>
-        <label className={styles.toggleLabel}>
-          <input type="checkbox" checked={problemOnly} onChange={(event) => setProblemOnly(event.target.checked)} />
+        </Label>
+        <Label className={styles.toggleLabel}>
+          <Checkbox  checked={problemOnly} onChange={(event) => setProblemOnly(event.target.checked)} />
           Только с проблемами
-        </label>
+        </Label>
       </FilterBar>
 
       <SourceHealthWorkspace

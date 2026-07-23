@@ -1,6 +1,6 @@
 import React, { FC } from 'react';
 import { SourceCitation } from '../../../types';
-import { sourceCitationIdentity } from './sourceCitationIdentity';
+import { sourceCitationIdentity, sourceCitationTransportStatus } from './sourceCitationIdentity';
 import { TextHighlighter } from '../../../components/TextHighlighter';
 import type { MarkdownRendererOptions } from './markdownRendererTypes';
 import {
@@ -64,6 +64,19 @@ const CitationBadge: FC<{
 
   if (!source) {
     return <span className={`${styles.citationBadge} ${styles.citationBadgeUnknown}`} title={`Источник ${citationId} не найден`}>?</span>;
+  }
+
+  if (sourceCitationTransportStatus(source) === 'UNVERIFIED') {
+    return (
+      <span
+        className={`${styles.citationBadge} ${styles.citationBadgeUnknown}`}
+        role="status"
+        aria-label="Citation ожидает канонической проверки"
+        data-validation-status="unverified"
+      >
+        ?
+      </span>
+    );
   }
 
   const handleClick = (event: React.MouseEvent) => {

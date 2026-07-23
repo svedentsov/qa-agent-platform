@@ -7,8 +7,10 @@ COPY init-models.sh /init-models.sh
 # 1. Временно переключаемся на пользователя root, чтобы иметь права на chmod
 USER root
 
-# 2. Делаем скрипт исполняемым
-RUN chmod +x /init-models.sh
+# 2. Устанавливаем JSON-парсер, нормализуем Windows CRLF и делаем скрипт исполняемым.
+RUN apk add --no-cache jq \
+    && sed -i 's/\r$//' /init-models.sh \
+    && chmod +x /init-models.sh
 
 # 3. Возвращаемся к пользователю по умолчанию для безопасного выполнения
 USER curl_user

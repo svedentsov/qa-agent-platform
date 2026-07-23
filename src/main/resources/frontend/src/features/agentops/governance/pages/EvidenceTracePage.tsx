@@ -33,6 +33,7 @@ import {
 } from '../types';
 import { metricNameLabel, translateMetricRelationText } from '../metricRelationLabels';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Input, Label, Select, Textarea } from '@fluentui/react-components';
 
 const relationOptions = [
   { value: 'all', label: 'Все связи' },
@@ -495,7 +496,7 @@ const ObjectTraceabilityGraph: React.FC<{
                 ));
                 const inPath = pathNodeIds.has(node.id);
                 return (
-                  <button
+                  <Button
                     type="button"
                     key={node.id}
                     className={`${styles.evidenceTraceObjectGraphNode} ${selected ? styles.evidenceTraceObjectGraphNodeSelected : ''} ${inPath ? styles.evidenceTraceObjectGraphNodePath : ''}`}
@@ -527,7 +528,7 @@ const ObjectTraceabilityGraph: React.FC<{
                       <small>{formatPercent(node.coveragePercent, 0)} · уверенность {formatPercent(node.confidence, 0)}</small>
                     </span>
                     {edge ? <em>{translateKnownText(edge.label ?? edge.relationType)}</em> : null}
-                  </button>
+                  </Button>
                 );
               })}
               {columnNodes.length > maxVisible ? (
@@ -541,7 +542,7 @@ const ObjectTraceabilityGraph: React.FC<{
         {edges.length === 0 ? (
           <span>Связи не попали в текущий режим графа</span>
         ) : edges.slice(0, 18).map((edge) => (
-          <button
+          <Button
             type="button"
             key={edge.id}
             className={`${styles.evidenceTraceEdgeChip} ${pathEdgeIds.has(edge.id) ? styles.evidenceTraceEdgeChipPath : ''}`}
@@ -550,7 +551,7 @@ const ObjectTraceabilityGraph: React.FC<{
             <span className={`${styles.evidenceTraceEdgeLine} ${coverageClass(edge.relationStatus)}`} />
             <strong>{translateKnownText(edge.label ?? edge.relationType)}</strong>
             <small>{displayStatus(edge.relationStatus)} · {formatPercent(edge.coveragePercent, 0)}</small>
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -751,9 +752,9 @@ export const EvidenceTracePage: React.FC = () => {
           <Database size={28} />
           <h2>Укажите ID запуска</h2>
           <p>Экран открывается для конкретного запуска оценки.</p>
-          <button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
+          <Button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
             Открыть результаты запусков
-          </button>
+          </Button>
         </div>
       </AgentOpsGovernanceTemplate>
     );
@@ -788,10 +789,10 @@ export const EvidenceTracePage: React.FC = () => {
             <p>{details.reason}</p>
             <p>{details.hint}</p>
           </div>
-          <button type="button" className={styles.evidenceTraceButton} onClick={() => void evidenceTraceQuery.refetch()}>
+          <Button type="button" className={styles.evidenceTraceButton} onClick={() => void evidenceTraceQuery.refetch()}>
             <RefreshCw size={16} />
             Повторить
-          </button>
+          </Button>
         </div>
       </AgentOpsGovernanceTemplate>
     );
@@ -828,22 +829,22 @@ export const EvidenceTracePage: React.FC = () => {
               </div>
             </div>
             <div className={styles.evidenceTraceHeaderActions}>
-              <button type="button" className={styles.evidenceTraceButton} onClick={sharePage}>
+              <Button type="button" className={styles.evidenceTraceButton} onClick={sharePage}>
                 <MessageSquareText size={16} />
                 Поделиться
-              </button>
-              <button type="button" className={styles.evidenceTraceButton} onClick={() => void evidenceTraceQuery.refetch()}>
+              </Button>
+              <Button type="button" className={styles.evidenceTraceButton} onClick={() => void evidenceTraceQuery.refetch()}>
                 <RefreshCw size={16} className={evidenceTraceQuery.isFetching ? styles.spin : undefined} />
                 Обновить
-              </button>
-              <button type="button" className={styles.evidenceTraceIconButton} onClick={() => navigate(runScopedPath('/agentops/run-inspector'))} title="Инспектор">
+              </Button>
+              <Button type="button" className={styles.evidenceTraceIconButton} onClick={() => navigate(runScopedPath('/agentops/run-inspector'))} title="Инспектор">
                 <Wrench size={16} />
-              </button>
+              </Button>
             </div>
           </div>
           <nav className={styles.evidenceTraceTabs}>
             {data.tabs.map((tab) => (
-              <button
+              <Button
                 type="button"
                 key={tab.code}
                 className={tab.active ? styles.evidenceTraceTabActive : undefined}
@@ -855,7 +856,7 @@ export const EvidenceTracePage: React.FC = () => {
                 }).replace('/agentops/evidence-trace', tabPathByCode[tab.code] ?? '/agentops/evidence-trace'))}
               >
                 {tab.label}
-              </button>
+              </Button>
             ))}
           </nav>
         </header>
@@ -868,22 +869,22 @@ export const EvidenceTracePage: React.FC = () => {
                 <div className={styles.evidenceTraceGraphControls}>
                   <div className={styles.evidenceTraceGraphModeControl} aria-label="Режим графа">
                     {graphModeOptions.map((option) => (
-                      <button
+                      <Button
                         type="button"
                         key={option.value}
                         className={graphMode === option.value ? styles.evidenceTraceTabActive : undefined}
                         onClick={() => updateQuery({ graphMode: option.value }, false)}
                       >
                         {option.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
-                  <label>
+                  <Label>
                     <span>Уровень детализации</span>
-                    <select value={data.graph.detailLevel ?? 'standard'} onChange={() => undefined}>
+                    <Select className={styles.fluentEvidenceGraphSelect} value={data.graph.detailLevel ?? 'standard'} onChange={() => undefined}>
                       <option value="standard">Стандартный</option>
-                    </select>
-                  </label>
+                    </Select>
+                  </Label>
                   <span className={styles.evidenceTraceSwitchLabel}>
                     <span className={styles.evidenceTraceSwitch} />
                     Только связанные
@@ -893,7 +894,7 @@ export const EvidenceTracePage: React.FC = () => {
               <div className={styles.evidenceTraceStageGrid}>
                 {data.graph.stages.map((stage, index) => (
                   <React.Fragment key={stage.code}>
-                    <button
+                    <Button
                       type="button"
                       className={`${styles.evidenceTraceStageCard} ${stageToneClass(stage.tone)}`}
                       title={stage.description ?? stage.label}
@@ -905,7 +906,7 @@ export const EvidenceTracePage: React.FC = () => {
                     >
                       <strong>{translateKnownText(stage.label)}</strong>
                       <span>{stage.count}</span>
-                    </button>
+                    </Button>
                     {index < data.graph.stages.length - 1 ? <span className={styles.evidenceTraceConnector}>→</span> : null}
                   </React.Fragment>
                 ))}
@@ -964,29 +965,29 @@ export const EvidenceTracePage: React.FC = () => {
               <div className={styles.evidenceTraceTableToolbar}>
                 <h2>Связанные объекты ({data.pageMeta.total})</h2>
                 <div className={styles.evidenceTraceTableControls}>
-                  <select value={objectType} onChange={(event) => updateQuery({ objectType: event.target.value })}>
+                  <Select className={styles.fluentEvidenceObjectTypeSelect} value={objectType} onChange={(event) => updateQuery({ objectType: event.target.value })}>
                     {typeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select>
-                  <select value={relationStatus} onChange={(event) => updateQuery({ relationStatus: event.target.value })}>
+                  </Select>
+                  <Select className={styles.fluentEvidenceTableSelect} value={relationStatus} onChange={(event) => updateQuery({ relationStatus: event.target.value })}>
                     {relationOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select>
-                  <label className={styles.evidenceTraceSearch}>
+                  </Select>
+                  <Label className={styles.evidenceTraceSearch}>
                     <Search size={15} />
-                    <input
+                    <Input
                       value={query.query ?? ''}
                       placeholder="Поиск по таблице..."
                       onChange={(event) => updateQuery({ query: event.target.value })}
                     />
-                  </label>
-                  <button
+                  </Label>
+                  <Button
                     type="button"
                     className={styles.evidenceTraceButton}
                     onClick={() => updateQuery({ relationStatus: data.pageMeta.missingCount > 0 ? 'missing' : 'ambiguous' })}
                   >
                     <SlidersHorizontal size={16} />
                     Проблемы
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     className={styles.evidenceTraceButton}
                     onClick={() => bulkReviewProblems('supports', true)}
@@ -994,7 +995,7 @@ export const EvidenceTracePage: React.FC = () => {
                   >
                     <CheckCircle2 size={16} />
                     Проверить проблемы
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -1005,12 +1006,12 @@ export const EvidenceTracePage: React.FC = () => {
                     Будут обновлены видимые проблемные связи: <strong>{pendingBulkReview.linkIds.length}</strong>.
                     Статус станет {displayStatus(pendingBulkReview.relationStatus)}.
                   </span>
-                  <button type="button" className={styles.evidenceTraceButton} onClick={confirmBulkReview} disabled={bulkUpdateEvidenceLinks.isPending}>
+                  <Button type="button" className={styles.evidenceTraceButton} onClick={confirmBulkReview} disabled={bulkUpdateEvidenceLinks.isPending}>
                     Подтвердить массовое ревью
-                  </button>
-                  <button type="button" className={styles.evidenceTraceIconButton} onClick={() => setPendingBulkReview(null)} title="Отменить массовое действие">
+                  </Button>
+                  <Button type="button" className={styles.evidenceTraceIconButton} onClick={() => setPendingBulkReview(null)} title="Отменить массовое действие">
                     <XCircle size={16} />
-                  </button>
+                  </Button>
                 </div>
               ) : null}
 
@@ -1018,9 +1019,9 @@ export const EvidenceTracePage: React.FC = () => {
                 <div className={styles.evidenceTraceEmptyState}>
                   <FileText size={24} />
                   <h2>Доказательства для выбранной метрики не найдены</h2>
-                  <button type="button" className={styles.evidenceTraceButton} onClick={() => navigate(runScopedPath('/agentops/run-inspector'))}>
+                  <Button type="button" className={styles.evidenceTraceButton} onClick={() => navigate(runScopedPath('/agentops/run-inspector'))}>
                     Открыть инспектор
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <>
@@ -1074,7 +1075,7 @@ export const EvidenceTracePage: React.FC = () => {
                               </div>
                             </td>
                             <td>
-                              <button
+                              <Button
                                 type="button"
                                 className={styles.evidenceTraceMetricLink}
                                 onClick={(event) => {
@@ -1083,7 +1084,7 @@ export const EvidenceTracePage: React.FC = () => {
                                 }}
                               >
                                 {displayMetricName(item.metricCode, item.metricName)}
-                              </button>
+                              </Button>
                             </td>
                             <td>
                               <div className={styles.evidenceTraceCoverageCell}>
@@ -1119,7 +1120,7 @@ export const EvidenceTracePage: React.FC = () => {
                   </div>
                   <div className={styles.evidenceTraceCards}>
                     {data.relatedObjects.map((item) => (
-                      <button
+                      <Button
                         type="button"
                         key={`${item.linkId ?? item.objectId}-card`}
                         className={`${styles.evidenceTraceObjectCard} ${isSelected(item, selectedEvidenceId) ? styles.evidenceTraceObjectCardSelected : ''}`}
@@ -1133,7 +1134,7 @@ export const EvidenceTracePage: React.FC = () => {
                         <span className={`${styles.evidenceTraceBadge} ${relationBadgeClass(item.relationStatus)}`}>
                           {item.relationLabel ?? display(item.relationStatus)}
                         </span>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </>
@@ -1142,17 +1143,17 @@ export const EvidenceTracePage: React.FC = () => {
               <footer className={styles.evidenceTracePagination}>
                 <span>{pageStart}-{pageEnd} из {data.pageMeta.total}</span>
                 <div>
-                  <button type="button" className={styles.evidenceTraceIconButton} disabled={!canGoPrevious} onClick={() => updateQuery({ offset: Math.max(0, offset - limit) }, false)}>
+                  <Button type="button" className={styles.evidenceTraceIconButton} disabled={!canGoPrevious} onClick={() => updateQuery({ offset: Math.max(0, offset - limit) }, false)}>
                     <ChevronLeft size={16} />
-                  </button>
-                  <button type="button" className={styles.evidenceTraceIconButton} disabled={!canGoNext} onClick={() => updateQuery({ offset: offset + limit }, false)}>
+                  </Button>
+                  <Button type="button" className={styles.evidenceTraceIconButton} disabled={!canGoNext} onClick={() => updateQuery({ offset: offset + limit }, false)}>
                     <ChevronRight size={16} />
-                  </button>
-                  <select value={limit} onChange={(event) => updateQuery({ limit: Number(event.target.value) })}>
+                  </Button>
+                  <Select value={limit} onChange={(event) => updateQuery({ limit: Number(event.target.value) })}>
                     <option value={10}>10 / стр.</option>
                     <option value={25}>25 / стр.</option>
                     <option value={50}>50 / стр.</option>
-                  </select>
+                  </Select>
                 </div>
               </footer>
             </section>
@@ -1164,9 +1165,9 @@ export const EvidenceTracePage: React.FC = () => {
                 <span className={styles.evidenceTraceEyebrow}>Выбрана метрика</span>
                 <h2>{displayMetricName(metric?.metricCode, metric?.metricName)}</h2>
               </div>
-              <button type="button" className={styles.evidenceTraceIconButton} onClick={() => updateQuery({ selectedEvidenceId: undefined }, false)} title="Закрыть выбор">
+              <Button type="button" className={styles.evidenceTraceIconButton} onClick={() => updateQuery({ selectedEvidenceId: undefined }, false)} title="Закрыть выбор">
                 <XCircle size={16} />
-              </button>
+              </Button>
             </div>
 
             <div className={styles.evidenceTraceMetricScore}>
@@ -1225,7 +1226,7 @@ export const EvidenceTracePage: React.FC = () => {
                 <div className={styles.evidenceTraceTinyEmpty}>Критичных разрывов не найдено</div>
               ) : (
                 (metric?.problemLinks ?? []).slice(0, 6).map((item) => (
-                  <button
+                  <Button
                     type="button"
                     key={`${item.linkId ?? item.targetRef}-${item.relationStatus}`}
                     className={styles.evidenceTraceProblemLink}
@@ -1239,7 +1240,7 @@ export const EvidenceTracePage: React.FC = () => {
                       <small>{translateKnownText(item.sourceRef)} · {displayReviewerReason(item.reason) !== '-' ? displayReviewerReason(item.reason) : translateKnownText(item.reason)}</small>
                       <small>{display(item.suggestedAction)}</small>
                     </span>
-                  </button>
+                  </Button>
                 ))
               )}
             </section>
@@ -1264,9 +1265,9 @@ export const EvidenceTracePage: React.FC = () => {
             </section>
 
             <div className={styles.evidenceTraceInspectorTabs}>
-              <button type="button" className={styles.evidenceTraceTabActive}>Обзор</button>
-              <button type="button">Доказательства ({metric?.supportedCount ?? 0})</button>
-              <button type="button">Проблемы ({(metric?.missingCount ?? 0) + (metric?.ambiguousCount ?? 0)})</button>
+              <Button type="button" className={styles.evidenceTraceTabActive}>Обзор</Button>
+              <Button type="button">Доказательства ({metric?.supportedCount ?? 0})</Button>
+              <Button type="button">Проблемы ({(metric?.missingCount ?? 0) + (metric?.ambiguousCount ?? 0)})</Button>
             </div>
 
             <SummaryList title="Доказательства" items={metric?.supportedEvidence ?? []} />
@@ -1341,15 +1342,15 @@ export const EvidenceTracePage: React.FC = () => {
                       <small>{typeLabel(selectedRow.objectType)} · {translateKnownText(selectedRow.source)}</small>
                     </div>
                   </div>
-                  <textarea
+                  <Textarea
                     value={reviewNote}
                     onChange={(event) => setReviewNote(event.target.value)}
                     placeholder="Комментарий ревьюера"
                   />
-                  <select
+                  <Select
                     value={reviewReason}
                     onChange={(event) => setReviewReason(event.target.value)}
-                    className={styles.evidenceTraceReviewSelect}
+                    className={styles.fluentEvidenceReviewSelect}
                     aria-label="Причина ревью"
                   >
                     <option value="">Причина не указана</option>
@@ -1358,8 +1359,8 @@ export const EvidenceTracePage: React.FC = () => {
                     <option value="outdated_document">Устаревший документ</option>
                     <option value="missing_source">Не хватает источника</option>
                     <option value="irrelevant_evidence">Нерелевантное доказательство</option>
-                  </select>
-                  <input
+                  </Select>
+                  <Input
                     value={reviewOwner}
                     onChange={(event) => setReviewOwner(event.target.value)}
                     className={styles.evidenceTraceReviewInput}
@@ -1367,10 +1368,10 @@ export const EvidenceTracePage: React.FC = () => {
                     aria-label="Владелец связи"
                   />
                   <div className={styles.evidenceTraceReviewActions}>
-                    <button type="button" onClick={() => submitReview('supports', true)} disabled={!selectedRow.linkId || updateEvidenceLink.isPending}>Проверено</button>
-                    <button type="button" onClick={() => submitReview('ambiguous', false)} disabled={!selectedRow.linkId || updateEvidenceLink.isPending}>Нечетко</button>
-                    <button type="button" onClick={() => submitReview('missing', false)} disabled={!selectedRow.linkId || updateEvidenceLink.isPending}>Нет доказательства</button>
-                    <button type="button" onClick={() => submitReview('irrelevant', false)} disabled={!selectedRow.linkId || updateEvidenceLink.isPending}>Исключить</button>
+                    <Button type="button" onClick={() => submitReview('supports', true)} disabled={!selectedRow.linkId || updateEvidenceLink.isPending}>Проверено</Button>
+                    <Button type="button" onClick={() => submitReview('ambiguous', false)} disabled={!selectedRow.linkId || updateEvidenceLink.isPending}>Нечетко</Button>
+                    <Button type="button" onClick={() => submitReview('missing', false)} disabled={!selectedRow.linkId || updateEvidenceLink.isPending}>Нет доказательства</Button>
+                    <Button type="button" onClick={() => submitReview('irrelevant', false)} disabled={!selectedRow.linkId || updateEvidenceLink.isPending}>Исключить</Button>
                   </div>
                 </>
               ) : (
@@ -1387,7 +1388,7 @@ export const EvidenceTracePage: React.FC = () => {
                 {data.deepLinks.map((link: EvidenceTraceDeepLink) => {
                   const path = openPath(link.path);
                   return (
-                    <button
+                    <Button
                       type="button"
                       key={link.code}
                       onClick={() => path && navigate(path)}
@@ -1398,7 +1399,7 @@ export const EvidenceTracePage: React.FC = () => {
                         <strong>{link.label}</strong>
                         <small>{translateKnownText(link.description)}</small>
                       </span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -1438,9 +1439,9 @@ export const EvidenceTracePage: React.FC = () => {
                 <span>Ревьюер: {display(data.auditStatus.reviewerName ?? data.auditStatus.reviewerId)}</span>
                 <span>Покрытие ревью: {formatPercent(data.auditStatus.reviewCoveragePercent ?? quality?.reviewCoveragePercent, 0)}</span>
               </div>
-              <button type="button" className={styles.evidenceTraceButton} onClick={() => navigate(`/agentops/runs/${encodeURIComponent(runId)}/review`)}>
+              <Button type="button" className={styles.evidenceTraceButton} onClick={() => navigate(`/agentops/runs/${encodeURIComponent(runId)}/review`)}>
                 Открыть ревью
-              </button>
+              </Button>
             </section>
           </aside>
         </div>

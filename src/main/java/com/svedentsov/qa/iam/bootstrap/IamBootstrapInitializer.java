@@ -8,11 +8,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @ConditionalOnProperty(
         name = {"app.security.identity.jwt.enabled", "app.security.iam.recovery.enabled"},
         havingValue = "false",
@@ -68,7 +71,6 @@ public class IamBootstrapInitializer implements ApplicationRunner {
             log.warn("IAM bootstrap did not create a user because initialization already completed concurrently");
             return;
         }
-        log.info("Initial IAM administrator created for username={}; remove all bootstrap secrets now",
-                bootstrap.getUsername());
+        log.info("Initial IAM administrator created; remove all bootstrap secrets now");
     }
 }

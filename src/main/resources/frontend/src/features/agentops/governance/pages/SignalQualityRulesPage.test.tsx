@@ -142,7 +142,7 @@ describe('SignalQualityRulesPage', () => {
     expect(screen.queryByRole('option', { name: 'legacy-scope (2)' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Создать правило' }));
-    const dialog = screen.getByRole('dialog', { name: 'Правило качества сигнала' });
+    const dialog = screen.getByRole('dialog', { name: 'Создать правило' });
     expect(within(dialog).getByRole('option', { name: 'Compliance' })).toBeTruthy();
 
     expect(screen.getByText('Обязательный сигнал')).toBeTruthy();

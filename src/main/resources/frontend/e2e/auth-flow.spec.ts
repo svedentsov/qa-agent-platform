@@ -327,13 +327,13 @@ test.describe('Authentication UI contract', () => {
     }]);
     expect(state.authenticated).toBe(false);
 
-    await fillCredentials(page, 'svedentsov@gmail.com', 'Permanent passphrase 2026!');
+    await fillCredentials(page, 'demo-admin', 'Permanent passphrase 2026!');
     await page.getByRole('button', { name: 'Войти' }).click();
 
     await expect(page).toHaveURL(/\/welcome$/);
     await expect(page.locator('#root-layout')).toBeVisible();
     expect(state.loginRequests.at(-1)?.body).toEqual({
-      username: 'svedentsov@gmail.com',
+      username: 'demo-admin',
       password: 'Permanent passphrase 2026!',
     });
   });

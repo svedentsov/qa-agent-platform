@@ -1,10 +1,8 @@
-import React, { FC, useRef, useEffect } from 'react';
+import React, { FC, useEffect } from 'react';
+import { Field, SearchBox, Select, Tab, TabList } from '@fluentui/react-components';
 import type { AgentCategory, AgentLevel } from '../types';
 import { useAgentsPageStore, useFilteredAgents } from '../useAgentsPageStore';
-import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
-import { SearchInput } from '../../../components/SearchInput';
 import { ScrollOverlay } from '../../../components/scroll/organisms/ScrollOverlay';
-import { ChevronDown } from 'lucide-react';
 import styles from './AgentsPageToolbar.module.css';
 
 const LEVELS: (AgentLevel | 'ALL')[] = ['ALL', 'L2', 'L3', 'L4', 'L5', 'L6'];
@@ -22,9 +20,6 @@ export const AgentsPageToolbar: FC = () => {
 
     const { totalCount, filteredCount, isAnyFilterActive } = useFilteredAgents();
 
-    const filterGroupRef = useRef<HTMLDivElement>(null);
-    const highlightStyle = useSlidingHighlight(filterGroupRef, levelFilter, { direction: 'horizontal' });
-
     useEffect(() => {
         fetchCategories();
     }, []);
@@ -40,38 +35,38 @@ export const AgentsPageToolbar: FC = () => {
             <div className={styles.filtersRow}>
               {/* Search Input */}
               <div className={styles.searchWrapper}>
-                  <SearchInput
+                  <SearchBox
                       value={searchTerm}
-                      onChange={setSearchTerm}
+                      onChange={(_, data) => setSearchTerm(data.value)}
                       placeholder="Найти агента..."
+                      aria-label="Поиск агентов"
                   />
               </div>
 
               {/* Level Filter */}
-              <div ref={filterGroupRef} className={styles.filterGroup} role="radiogroup" aria-label="Фильтр по уровню">
-                  <div className={styles.highlight} style={highlightStyle} aria-hidden="true" />
+              <TabList
+                  className={styles.filterGroup}
+                  selectedValue={levelFilter}
+                  aria-label="Фильтр по уровню"
+                  onTabSelect={(_, data) => setLevelFilter(data.value as AgentLevel | 'ALL')}
+              >
                   {LEVELS.map(level => (
-                      <button
+                      <Tab
                           key={level}
-                          type="button"
-                          role="radio"
-                          aria-checked={levelFilter === level}
-                          data-highlight-id={level}
-                          onClick={() => setLevelFilter(level)}
+                          value={level}
                           className={`${styles.filterButton} ${levelFilter === level ? styles.active : ''}`}
                       >
                           {level === 'ALL' ? 'Все уровни' : level}
-                      </button>
+                      </Tab>
                   ))}
-              </div>
+              </TabList>
 
               {/* Category Filter */}
-              <div className={styles.categoryFilter}>
-                  <select
+              <Field label="Категория" className={styles.categoryFilter}>
+                  <Select
                       value={categoryFilter}
                       onChange={(e) => setCategoryFilter(e.target.value as AgentCategory | 'ALL')}
                       className={styles.categorySelect}
-                      aria-label="Фильтр по категории"
                   >
                       <option value="ALL">Все категории</option>
                       {categories.map(cat => (
@@ -79,9 +74,8 @@ export const AgentsPageToolbar: FC = () => {
                               {cat.displayName} ({cat.agentCount})
                           </option>
                       ))}
-                  </select>
-                  <ChevronDown size={16} className={styles.selectIcon} />
-              </div>
+                  </Select>
+              </Field>
             </div>
           </ScrollOverlay>
       </div>

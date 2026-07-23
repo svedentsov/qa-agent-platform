@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { X } from 'lucide-react';
+import { Button, Checkbox, Field, Input, Select } from '@fluentui/react-components';
+import { AppDialog } from '../../../../components/fluent/AppDialog';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import { MetricLibraryWorkspace } from '../components/organisms/MetricLibraryWorkspace';
 import { useMetricLibraryTemplates } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { MetricLibraryTemplateComparisonResponse, MetricLibraryTemplateResponse } from '../types';
 import { withCreatedBy } from '../utils/currentActor';
-import styles from '../styles/AgentOpsGovernance.module.css';
 
 type LibraryDialogMode = 'apply' | 'clone' | 'compare' | null;
 
@@ -176,114 +176,92 @@ export const MetricLibraryPage: React.FC = () => {
       />
 
       {dialogMode === 'apply' && dialogTemplate ? (
-        <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeDialog()}>
-          <form className={styles.metricFormModal} onSubmit={handleApplySubmit}>
-            <div className={styles.modalHeader}>
-              <div>
-                <h2>Применить шаблон</h2>
-                <p>{dialogTemplate.name}</p>
-              </div>
-              <button type="button" className={styles.iconButton} onClick={closeDialog} aria-label="Закрыть окно" disabled={isDialogBusy}>
-                <X size={16} />
-              </button>
-            </div>
-            <div className={styles.metricFormGrid}>
-              <label className={styles.formWide}>
-                Название модели
-                <input
-                  className={styles.input}
+        <AppDialog
+          open
+          onOpenChange={(open) => !open && !isDialogBusy && closeDialog()}
+          title="Применить шаблон"
+          actions={(
+            <>
+              <Button appearance="secondary" onClick={closeDialog} disabled={isDialogBusy}>Отмена</Button>
+              <Button appearance="primary" type="submit" form="metric-library-apply-form" disabled={isDialogBusy || !applyForm.modelName.trim() || !isProjectIdValid}>Применить</Button>
+            </>
+          )}
+        >
+          <form id="metric-library-apply-form" onSubmit={handleApplySubmit}>
+            <p>{dialogTemplate.name}</p>
+            <Field label="Название модели" required>
+                <Input
                   value={applyForm.modelName}
-                  onChange={(event) => setApplyForm((form) => ({ ...form, modelName: event.target.value }))}
+                  onChange={(_, data) => setApplyForm((form) => ({ ...form, modelName: data.value }))}
                   autoFocus
                   required
                 />
-              </label>
-              <label className={styles.formWide}>
-                UUID проекта
-                <input
-                  className={`${styles.input} ${isProjectIdValid ? '' : styles.inputInvalid}`}
+            </Field>
+            <Field
+              label="UUID проекта"
+              validationState={isProjectIdValid ? 'none' : 'error'}
+              validationMessage={isProjectIdValid ? undefined : 'Введите корректный UUID проекта'}
+            >
+                <Input
                   placeholder="Можно оставить пустым"
                   value={applyForm.projectId}
-                  onChange={(event) => setApplyForm((form) => ({ ...form, projectId: event.target.value }))}
+                  aria-invalid={!isProjectIdValid}
+                  onChange={(_, data) => setApplyForm((form) => ({ ...form, projectId: data.value }))}
                 />
-                {!isProjectIdValid ? <span className={styles.fieldHintError}>Введите корректный UUID проекта</span> : null}
-              </label>
-              <label className={styles.checkboxLine}>
-                <input
-                  type="checkbox"
-                  checked={applyForm.publish}
-                  onChange={(event) => setApplyForm((form) => ({ ...form, publish: event.target.checked }))}
-                />
-                <span>Опубликовать модель сразу после применения</span>
-              </label>
-            </div>
-            <div className={styles.modalFooter}>
-              <button type="button" className={styles.secondaryButton} onClick={closeDialog} disabled={isDialogBusy}>
-                Отмена
-              </button>
-              <button type="submit" className={styles.primaryButton} disabled={isDialogBusy || !applyForm.modelName.trim() || !isProjectIdValid}>
-                Применить
-              </button>
-            </div>
+            </Field>
+            <Checkbox
+              checked={applyForm.publish}
+              onChange={(_, data) => setApplyForm((form) => ({ ...form, publish: data.checked === true }))}
+              label="Опубликовать модель сразу после применения"
+            />
           </form>
-        </div>
+        </AppDialog>
       ) : null}
 
       {dialogMode === 'clone' && dialogTemplate ? (
-        <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeDialog()}>
-          <form className={styles.metricFormModal} onSubmit={handleCloneSubmit}>
-            <div className={styles.modalHeader}>
-              <div>
-                <h2>Клонировать шаблон</h2>
-                <p>{dialogTemplate.name}</p>
-              </div>
-              <button type="button" className={styles.iconButton} onClick={closeDialog} aria-label="Закрыть окно" disabled={isDialogBusy}>
-                <X size={16} />
-              </button>
-            </div>
-            <div className={styles.metricFormGrid}>
-              <label className={styles.formWide}>
-                Название копии
-                <input
-                  className={styles.input}
+        <AppDialog
+          open
+          onOpenChange={(open) => !open && !isDialogBusy && closeDialog()}
+          title="Клонировать шаблон"
+          actions={(
+            <>
+              <Button appearance="secondary" onClick={closeDialog} disabled={isDialogBusy}>Отмена</Button>
+              <Button appearance="primary" type="submit" form="metric-library-clone-form" disabled={isDialogBusy || !cloneName.trim()}>Клонировать</Button>
+            </>
+          )}
+        >
+          <form id="metric-library-clone-form" onSubmit={handleCloneSubmit}>
+            <p>{dialogTemplate.name}</p>
+            <Field label="Название копии" required>
+                <Input
                   value={cloneName}
-                  onChange={(event) => setCloneName(event.target.value)}
+                  onChange={(_, data) => setCloneName(data.value)}
                   autoFocus
                   required
                 />
-              </label>
-            </div>
-            <div className={styles.modalFooter}>
-              <button type="button" className={styles.secondaryButton} onClick={closeDialog} disabled={isDialogBusy}>
-                Отмена
-              </button>
-              <button type="submit" className={styles.primaryButton} disabled={isDialogBusy || !cloneName.trim()}>
-                Клонировать
-              </button>
-            </div>
+            </Field>
           </form>
-        </div>
+        </AppDialog>
       ) : null}
 
       {dialogMode === 'compare' && dialogTemplate ? (
-        <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeDialog()}>
-          <form className={styles.metricFormModal} onSubmit={handleCompareSubmit}>
-            <div className={styles.modalHeader}>
-              <div>
-                <h2>Сравнить шаблоны</h2>
-                <p>{dialogTemplate.name}</p>
-              </div>
-              <button type="button" className={styles.iconButton} onClick={closeDialog} aria-label="Закрыть окно" disabled={isDialogBusy}>
-                <X size={16} />
-              </button>
-            </div>
-            <div className={styles.metricFormGrid}>
-              <label className={styles.formWide}>
-                Второй шаблон
-                <select
-                  className={styles.select}
+        <AppDialog
+          open
+          onOpenChange={(open) => !open && !isDialogBusy && closeDialog()}
+          title="Сравнить шаблоны"
+          actions={(
+            <>
+              <Button appearance="secondary" onClick={closeDialog} disabled={isDialogBusy}>Отмена</Button>
+              <Button appearance="primary" type="submit" form="metric-library-compare-form" disabled={isDialogBusy || !comparisonTemplateId}>Сравнить</Button>
+            </>
+          )}
+        >
+          <form id="metric-library-compare-form" onSubmit={handleCompareSubmit}>
+            <p>{dialogTemplate.name}</p>
+            <Field label="Второй шаблон" required>
+                <Select
                   value={comparisonTemplateId}
-                  onChange={(event) => setComparisonTemplateId(event.target.value)}
+                  onChange={(_, data) => setComparisonTemplateId(data.value)}
                   autoFocus
                   required
                 >
@@ -292,19 +270,10 @@ export const MetricLibraryPage: React.FC = () => {
                       {template.name} v{template.version}
                     </option>
                   ))}
-                </select>
-              </label>
-            </div>
-            <div className={styles.modalFooter}>
-              <button type="button" className={styles.secondaryButton} onClick={closeDialog} disabled={isDialogBusy}>
-                Отмена
-              </button>
-              <button type="submit" className={styles.primaryButton} disabled={isDialogBusy || !comparisonTemplateId}>
-                Сравнить
-              </button>
-            </div>
+                </Select>
+            </Field>
           </form>
-        </div>
+        </AppDialog>
       ) : null}
     </AgentOpsGovernanceTemplate>
   );

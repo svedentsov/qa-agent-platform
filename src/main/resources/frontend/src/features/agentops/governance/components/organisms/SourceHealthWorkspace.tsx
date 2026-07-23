@@ -17,6 +17,7 @@ import {
 } from '../../sourceHealthLabels';
 import { canonicalDomainCode, canonicalDomainCodes } from '../../utils/metricDomains';
 import styles from '../../styles/AgentOpsGovernance.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface SourceHealthWorkspaceProps {
   data?: SourceHealthResponse;
@@ -187,9 +188,9 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
           {activeProblemType ? (
             <div className={styles.signalList}>
               <span className={styles.signalPill}>Фильтр: {formatProblemType(activeProblemType)}</span>
-              <button type="button" className={styles.ghostButton} onClick={() => setActiveProblemType(null)}>
+              <Button type="button" className={styles.ghostButton} onClick={() => setActiveProblemType(null)}>
                 Сбросить
-              </button>
+              </Button>
             </div>
           ) : null}
           <div className={styles.tableWrap}>
@@ -197,6 +198,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
               <thead>
                 <tr>
                   <th>Источник</th>
+                  <th>Код / версия</th>
                   <th>Тип</th>
                   <th>Здоровье</th>
                   <th>Сигналы</th>
@@ -206,6 +208,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
                   <th>Свежесть p95</th>
                   <th>Доля ошибок</th>
                   <th>Проблемы</th>
+                  <th>Типы проблем</th>
                   <th>Риск</th>
                   <th>Последняя синхр.</th>
                 </tr>
@@ -213,7 +216,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
               <tbody>
                 {filteredSources.length === 0 ? (
                   <tr>
-                    <td colSpan={12}>
+                    <td colSpan={14}>
                       <div className={styles.emptyState}>По текущим фильтрам источники не найдены.</div>
                     </td>
                   </tr>
@@ -224,12 +227,8 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
                       className={activeSourceId === source.sourceId ? styles.selectedTableRow : undefined}
                       onClick={() => onSelectSource?.(source.sourceId)}
                     >
-                      <td>
-                        <div className={styles.metricNameCell}>
-                          <span className={styles.metricName}>{formatSourceLabel(source.code, source.name)}</span>
-                          <span className={styles.metricCode}>{source.code || '-'} / {source.schemaVersion ?? '-'}</span>
-                        </div>
-                      </td>
+                      <td>{formatSourceLabel(source.code, source.name)}</td>
+                      <td>{source.code || '-'} / {source.schemaVersion ?? '-'}</td>
                       <td>{formatSourceTypeLabel(source.sourceType)}</td>
                       <td>
                         <div className={styles.stack}>
@@ -243,12 +242,8 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
                       <td>{formatPercent(source.completenessPercent, 1)}</td>
                       <td>{formatSeconds(source.freshnessP95Seconds)}</td>
                       <td>{formatPercent(source.errorRatePercent, 2)}</td>
-                      <td>
-                        <div className={styles.stack}>
-                          <span>{formatCompactNumber(source.problemCount)}</span>
-                          <span className={styles.smallText}>{topText(source.problemTypes, 2, formatProblemType)}</span>
-                        </div>
-                      </td>
+                      <td>{formatCompactNumber(source.problemCount)}</td>
+                      <td>{topText(source.problemTypes, 2, formatProblemType)}</td>
                       <td>
                         <StatusPill value={source.riskLevel} />
                       </td>

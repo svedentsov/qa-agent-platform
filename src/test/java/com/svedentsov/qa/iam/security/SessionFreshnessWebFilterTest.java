@@ -25,6 +25,7 @@ import org.springframework.security.web.server.context.ServerSecurityContextRepo
 import org.springframework.security.web.server.csrf.ServerCsrfTokenRepository;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilterChain;
+import org.springframework.web.server.WebSession;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -203,6 +204,113 @@ class SessionFreshnessWebFilterTest {
                 .verify(Duration.ofSeconds(1));
 
         verify(contexts).save(any(), isNull());
+    }
+
+    @Test
+    void committedLongLivedResponseRevocationCompletesQuietlyAndInvalidatesServerSession() {
+        IamUserPrincipal principal = principal(false, "stamp", Instant.now());
+        when(identities.findById(principal.userId())).thenReturn(Mono.just(user(principal.userId())));
+        when(identities.loadEffectiveAccess(any(IamUserRecord.class)))
+                .thenReturn(Mono.just(access("stamp")));
+        when(identities.recordActivity(any(), any(), any())).thenReturn(Mono.empty());
+        ServerWebExchange exchange = exchange(HttpMethod.GET, "/api/v1/events/stream", principal);
+        WebSession session = exchange.getSession().block();
+        assertThat(session).isNotNull();
+        session.start();
+        session.getAttributes().put("sentinel", "value");
+        exchange.getResponse().setComplete().block();
+        assertThat(exchange.getResponse().isCommitted()).isTrue();
+
+        StepVerifier.create(filter.filter(exchange, ignored -> Mono.never()))
+                .then(() -> revocations.revokeUser(principal.userId()))
+                .verifyComplete();
+
+        assertThat(session.isStarted()).isFalse();
+        assertThat(session.getAttributes()).isEmpty();
+        verify(contexts, never()).save(any(), isNull());
+        verify(csrf, never()).saveToken(any(), isNull());
+    }
+
+    @Test
+    void responseCommitAfterSecurityContextCleanupSkipsCsrfMutation() {
+        IamUserPrincipal principal = principal(false, "stamp", Instant.now());
+        when(identities.findById(principal.userId())).thenReturn(Mono.just(user(principal.userId())));
+        when(identities.loadEffectiveAccess(any(IamUserRecord.class)))
+                .thenReturn(Mono.just(access("stamp")));
+        when(identities.recordActivity(any(), any(), any())).thenReturn(Mono.empty());
+        ServerWebExchange exchange = exchange(HttpMethod.GET, "/api/v1/events/stream", principal);
+        WebSession session = exchange.getSession().block();
+        assertThat(session).isNotNull();
+        session.start();
+        session.getAttributes().put("sentinel", "value");
+        when(contexts.save(any(), isNull())).thenReturn(Mono.defer(() ->
+                exchange.getResponse().setComplete()
+        ));
+
+        StepVerifier.create(filter.filter(exchange, ignored -> Mono.never()))
+                .then(() -> revocations.revokeUser(principal.userId()))
+                .verifyComplete();
+
+        assertThat(exchange.getResponse().isCommitted()).isTrue();
+        assertThat(session.isStarted()).isFalse();
+        assertThat(session.getAttributes()).isEmpty();
+        verify(contexts).save(any(), isNull());
+        verify(csrf, never()).saveToken(any(), isNull());
+    }
+
+    @Test
+    void responseCommitRaceDuringCredentialCleanupDoesNotMaskRevocationSignal() {
+        IamUserPrincipal principal = principal(false, "stamp", Instant.now());
+        when(identities.findById(principal.userId())).thenReturn(Mono.just(user(principal.userId())));
+        when(identities.loadEffectiveAccess(any(IamUserRecord.class)))
+                .thenReturn(Mono.just(access("stamp")));
+        when(identities.recordActivity(any(), any(), any())).thenReturn(Mono.empty());
+        ServerWebExchange exchange = exchange(HttpMethod.GET, "/api/v1/events/stream", principal);
+        WebSession session = exchange.getSession().block();
+        assertThat(session).isNotNull();
+        session.start();
+        session.getAttributes().put("sentinel", "value");
+        when(csrf.saveToken(any(), isNull())).thenReturn(Mono.defer(() ->
+                exchange.getResponse().setComplete()
+                        .then(Mono.error(new IllegalStateException("response already committed")))
+        ));
+
+        StepVerifier.create(filter.filter(exchange, ignored -> Mono.never()))
+                .then(() -> revocations.revokeUser(principal.userId()))
+                .verifyComplete();
+
+        assertThat(exchange.getResponse().isCommitted()).isTrue();
+        assertThat(session.isStarted()).isFalse();
+        assertThat(session.getAttributes()).isEmpty();
+        verify(contexts).save(any(), isNull());
+        verify(csrf).saveToken(any(), isNull());
+    }
+
+    @Test
+    void uncommittedCleanupFailureStillInvalidatesServerSession() {
+        IamUserPrincipal principal = principal(false, "stamp", Instant.now());
+        when(identities.findById(principal.userId())).thenReturn(Mono.just(user(principal.userId())));
+        when(identities.loadEffectiveAccess(any(IamUserRecord.class)))
+                .thenReturn(Mono.just(access("stamp")));
+        when(identities.recordActivity(any(), any(), any())).thenReturn(Mono.empty());
+        ServerWebExchange exchange = exchange(HttpMethod.GET, "/api/v1/events/stream", principal);
+        WebSession session = exchange.getSession().block();
+        assertThat(session).isNotNull();
+        session.start();
+        session.getAttributes().put("sentinel", "value");
+        IllegalStateException cleanupFailure = new IllegalStateException("context cleanup failed");
+        when(contexts.save(any(), isNull())).thenReturn(Mono.error(cleanupFailure));
+
+        StepVerifier.create(filter.filter(exchange, ignored -> Mono.never()))
+                .then(() -> revocations.revokeUser(principal.userId()))
+                .expectErrorSatisfies(error -> assertThat(error).isSameAs(cleanupFailure))
+                .verify(Duration.ofSeconds(1));
+
+        assertThat(exchange.getResponse().isCommitted()).isFalse();
+        assertThat(session.isStarted()).isFalse();
+        assertThat(session.getAttributes()).isEmpty();
+        verify(contexts).save(any(), isNull());
+        verify(csrf, never()).saveToken(any(), isNull());
     }
 
     @Test

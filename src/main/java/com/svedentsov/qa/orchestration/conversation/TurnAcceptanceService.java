@@ -8,6 +8,7 @@ import com.svedentsov.qa.chat.mappers.ChatHistoryMapper;
 import com.svedentsov.qa.orchestration.runtime.branch.AgentChatBranchService;
 import com.svedentsov.qa.orchestration.runtime.source.AcceptedTurnSourceBindingService;
 import com.svedentsov.qa.orchestration.runtime.source.AcceptedTurnSourceContext;
+import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,23 +60,67 @@ public class TurnAcceptanceService {
     public Mono<AcceptedUserTurn> accept(AcceptTurnCommand command) {
         Objects.requireNonNull(command, "command");
         return sessionService.findOrCreateSession(command.sessionId())
-                .flatMap(session -> attachmentResolver.resolve(
-                                command.fileIds(),
-                                command.knowledgePageIds()
-                        )
-                        .flatMap(attachments -> command.parentMessageId() == null
-                                ? acceptNewTurn(session, command, attachments)
-                                : acceptRegeneration(session, command, attachments))
-                        .flatMap(turn -> sourceBindingService.bindAcceptedTurn(
-                                        turn.sessionId(),
-                                        turn.branchId(),
-                                        turn.turnId(),
-                                        command.fileIds(),
-                                        command.knowledgePageIds()
-                                )
-                                .map(turn::withSourceContext))
+                .flatMap(session -> resolveAttachments(command)
+                        .flatMap(resolution -> acceptResolvedTurn(session, command, resolution))
                         .flatMap(turn -> conversationJournal.accepted(turn, session.getUserName())
                                 .thenReturn(turn)));
+    }
+
+    private Mono<AttachmentResolution> resolveAttachments(AcceptTurnCommand command) {
+        return attachmentResolver.resolve(command.fileIds(), command.knowledgePageIds())
+                .map(AttachmentResolution::authorized)
+                .onErrorResume(
+                        SourceResolutionException.class,
+                        failure -> Mono.just(AttachmentResolution.rejected(failure))
+                );
+    }
+
+    private Mono<AcceptedUserTurn> acceptResolvedTurn(
+            ChatSession session,
+            AcceptTurnCommand command,
+            AttachmentResolution resolution
+    ) {
+        if (resolution.failure() != null) {
+            if (command.parentMessageId() != null) {
+                return Mono.error(resolution.failure());
+            }
+            // Persist the user's request without an unauthorized attachment projection. Resolve
+            // the same ids through Source Registry after the USER row exists: its tombstone,
+            // stale-version and ACL classifications are canonical. Legacy failure remains the
+            // fallback only while registry rollout is disabled.
+            return acceptNewTurn(session, command, List.of())
+                    .flatMap(turn -> sourceBindingService.bindAcceptedTurn(
+                                    turn.sessionId(),
+                                    turn.branchId(),
+                                    turn.turnId(),
+                                    command.fileIds(),
+                                    command.knowledgePageIds(),
+                                    command.userContent(),
+                                    command.interactionMode()
+                            )
+                            .map(registryContext -> turn.withSourceContext(
+                                    registryContext.registryApplied()
+                                            ? registryContext
+                                            : AcceptedTurnSourceContext.rejected(
+                                                    command.fileIds(),
+                                                    command.knowledgePageIds(),
+                                                    resolution.failure()
+                                            )
+                            )));
+        }
+        Mono<AcceptedUserTurn> accepted = command.parentMessageId() == null
+                ? acceptNewTurn(session, command, resolution.attachments())
+                : acceptRegeneration(session, command, resolution.attachments());
+        return accepted.flatMap(turn -> sourceBindingService.bindAcceptedTurn(
+                        turn.sessionId(),
+                        turn.branchId(),
+                        turn.turnId(),
+                        command.fileIds(),
+                        command.knowledgePageIds(),
+                        command.userContent(),
+                        command.interactionMode()
+                )
+                .map(turn::withSourceContext));
     }
 
     private Mono<AcceptedUserTurn> acceptNewTurn(
@@ -99,7 +144,15 @@ public class TurnAcceptanceService {
                         "Regeneration USER turn was not found"
                 )))
                 .flatMap(parent -> {
-                    validateFingerprint(parent, session, parent.getBranchId(), command, attachments);
+                    if (!matchesFingerprint(
+                            parent,
+                            session,
+                            parent.getBranchId(),
+                            command,
+                            attachments
+                    )) {
+                        return acceptEditedTurn(session, parent, command, attachments);
+                    }
                     return branchService.forkForRegeneration(
                                     session.getSessionId(),
                                     parentId,
@@ -116,6 +169,44 @@ public class TurnAcceptanceService {
                                     AcceptedTurnSourceContext.empty(false)
                             ));
                 });
+    }
+
+    /**
+     * A changed prompt/source fingerprint is a replacement branch, never an in-place mutation of
+     * the accepted parent turn. Exact command retries recover the replacement USER row; otherwise
+     * the server creates an exclusive fork and persists a new immutable USER turn.
+     */
+    private Mono<AcceptedUserTurn> acceptEditedTurn(
+            ChatSession session,
+            ChatMessage editedParent,
+            AcceptTurnCommand command,
+            List<Map<String, String>> attachments
+    ) {
+        Mono<AcceptedUserTurn> existing = messageRepository.findById(command.clientTurnId())
+                .map(message -> {
+                    validateFingerprint(
+                            message,
+                            session,
+                            message.getBranchId(),
+                            command,
+                            attachments
+                    );
+                    return accepted(message, command.clientTurnId());
+                });
+
+        Mono<AcceptedUserTurn> inserted = Mono.defer(() -> branchService.forkForEditedTurn(
+                        session.getSessionId(),
+                        editedParent.getId(),
+                        session.getUserName()
+                )
+                .flatMap(forkBranchId -> insertOrLoadExact(
+                                session,
+                                forkBranchId,
+                                command,
+                                attachments
+                        )
+                        .map(result -> accepted(result.message(), command.clientTurnId()))));
+        return existing.switchIfEmpty(inserted);
     }
 
     private Mono<AcceptedMessage> insertOrLoadExact(
@@ -173,18 +264,28 @@ public class TurnAcceptanceService {
             AcceptTurnCommand command,
             List<Map<String, String>> attachments
     ) {
-        if (message.getRole() != MessageRole.USER
-                || !Objects.equals(message.getSessionId(), session.getSessionId())
-                || !Objects.equals(message.getBranchId(), branchId)
-                || !Objects.equals(message.getTurnId(), message.getId())
-                || !Objects.equals(message.getContent(), command.userContent())
-                || !Objects.equals(normalize(message.getAttachments()), normalize(attachments))
-                || !Objects.equals(normalize(message.getPromptUsages()), normalize(command.promptUsages()))
-                || !Objects.equals(message.getInteractionMode(), command.interactionMode())) {
+        if (!matchesFingerprint(message, session, branchId, command, attachments)) {
             throw new IllegalStateException(
                     "Turn identifier is already bound to a different accepted USER fingerprint"
             );
         }
+    }
+
+    private boolean matchesFingerprint(
+            ChatMessage message,
+            ChatSession session,
+            UUID branchId,
+            AcceptTurnCommand command,
+            List<Map<String, String>> attachments
+    ) {
+        return message.getRole() == MessageRole.USER
+                && Objects.equals(message.getSessionId(), session.getSessionId())
+                && Objects.equals(message.getBranchId(), branchId)
+                && Objects.equals(message.getTurnId(), message.getId())
+                && Objects.equals(message.getContent(), command.userContent())
+                && Objects.equals(normalize(message.getAttachments()), normalize(attachments))
+                && Objects.equals(normalize(message.getPromptUsages()), normalize(command.promptUsages()))
+                && Objects.equals(message.getInteractionMode(), command.interactionMode());
     }
 
     private static <T> List<T> normalize(List<T> values) {
@@ -207,6 +308,23 @@ public class TurnAcceptanceService {
     private record AcceptedMessage(ChatMessage message) {
         private AcceptedMessage {
             Objects.requireNonNull(message, "message");
+        }
+    }
+
+    private record AttachmentResolution(
+            List<Map<String, String>> attachments,
+            SourceResolutionException failure
+    ) {
+        private AttachmentResolution {
+            attachments = List.copyOf(attachments == null ? List.of() : attachments);
+        }
+
+        private static AttachmentResolution authorized(List<Map<String, String>> attachments) {
+            return new AttachmentResolution(attachments, null);
+        }
+
+        private static AttachmentResolution rejected(SourceResolutionException failure) {
+            return new AttachmentResolution(List.of(), Objects.requireNonNull(failure, "failure"));
         }
     }
 }

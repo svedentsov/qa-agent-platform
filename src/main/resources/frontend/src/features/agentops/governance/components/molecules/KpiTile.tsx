@@ -1,5 +1,5 @@
 import React from 'react';
-import styles from '../../styles/AgentOpsGovernance.module.css';
+import { MetricCard } from '../../../metrics/components';
 
 interface KpiTileProps {
   title: string;
@@ -12,41 +12,15 @@ interface KpiTileProps {
 }
 
 export const KpiTile: React.FC<KpiTileProps> = ({ title, value, meta, active = false, history = [], ariaLabel, onClick }) => {
-  const className = [
-    styles.kpiTile,
-    onClick ? styles.kpiTileInteractive : '',
-    active ? styles.kpiTileActive : '',
-  ].filter(Boolean).join(' ');
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (!onClick || (event.key !== 'Enter' && event.key !== ' ')) {
-      return;
-    }
-    event.preventDefault();
-    onClick();
-  };
-
   return (
-    <article
-      className={className}
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      aria-label={onClick ? ariaLabel ?? title : undefined}
-      aria-pressed={onClick ? active : undefined}
+    <MetricCard
+      title={title}
+      value={value}
+      meta={meta}
+      active={active}
+      ariaLabel={ariaLabel}
       onClick={onClick}
-      onKeyDown={handleKeyDown}
-    >
-      <h3 className={styles.kpiTitle}>{title}</h3>
-      <div className={styles.kpiValue}>{value}</div>
-      {history.length > 1 ? (
-        <div className={styles.kpiSparkline} aria-hidden="true">
-          {history.slice(-12).map((point, index, points) => {
-            const max = Math.max(...points, 1);
-            const height = Math.max(15, Math.round((point / max) * 100));
-            return <span key={`${index}-${point}`} style={{ height: `${height}%` }} />;
-          })}
-        </div>
-      ) : null}
-      {meta ? <div className={styles.kpiMeta}>{meta}</div> : null}
-    </article>
+      definition={history.length > 1 ? `История содержит ${history.length} значений` : undefined}
+    />
   );
 };

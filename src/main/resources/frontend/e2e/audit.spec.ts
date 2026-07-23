@@ -2,7 +2,12 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const expectNoBlockingAxeViolations = async (page: Page) => {
-  const result = await new AxeBuilder({ page }).analyze();
+  // Fluent UI uses Tabster focus sentinels for roving-tabindex and focus trapping.
+  // They are intentionally hidden from the accessibility tree while remaining
+  // keyboard-focusable, which is reported by axe as aria-hidden-focus.
+  const result = await new AxeBuilder({ page })
+    .exclude('[data-tabster-dummy]')
+    .analyze();
   const blocking = result.violations.filter((violation) => violation.impact === 'critical' || violation.impact === 'serious');
   expect(blocking, blocking.map((violation) => `${violation.id}: ${violation.help}`).join('\n')).toEqual([]);
 };
@@ -534,13 +539,13 @@ test('ADMIN расследует snapshot, related и sensitive event без у�
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Аудит' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Подтвердить и создать экспорт' })).toHaveCount(0);
   await expect(page.getByText('Полнота данных не подтверждена')).toBeVisible();
-  const eventTable = page.getByRole('table');
-  await expect(eventTable.getByText('Вход выполнен', { exact: true })).toBeVisible();
-  await expect(eventTable.getByText('Неудачная попытка входа', { exact: true })).toHaveCount(0);
+  const eventGrid = page.getByRole('grid');
+  await expect(eventGrid.getByText('Вход выполнен', { exact: true })).toBeVisible();
+  await expect(eventGrid.getByText('Неудачная попытка входа', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/После текущего snapshot появились новые события/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Показать новые события' }).click();
-  await expect(eventTable.getByText('Неудачная попытка входа', { exact: true })).toBeVisible();
+  await expect(eventGrid.getByText('Неудачная попытка входа', { exact: true })).toBeVisible();
   expect(state.listRequests).toBe(2);
 
   const opener = page.getByRole('button', { name: 'Открыть событие: Вход выполнен' });
@@ -581,7 +586,7 @@ test('E2E-002: rollout оставляет ADMIN nav discoverable, а USER permis
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Недостаточно прав' })).toBeVisible();
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Аудит' })).toHaveCount(0);
-  await expect(page.getByRole('table')).toHaveCount(0);
+  await expect(page.getByRole('grid')).toHaveCount(0);
   await expect(page.getByText('Вход выполнен', { exact: true })).toHaveCount(0);
 
   const directApiResult = await page.evaluate(async () => {
@@ -643,8 +648,8 @@ test('E2E-006: browser refresh восстанавливает URL filters и о�
 test('CUI-026 regression: обратный локальный период остаётся в форме и не меняет выдачу', async ({ page }) => {
   const state = await installAuditMocks(page, 'admin');
   await page.goto('/audit');
-  const table = page.getByRole('table');
-  await expect(table.getByText('Вход выполнен', { exact: true })).toBeVisible();
+  const grid = page.getByRole('grid');
+  await expect(grid.getByText('Вход выполнен', { exact: true })).toBeVisible();
 
   await page.getByText('Точные фильтры и период', { exact: true }).click();
   await page.getByLabel('От (локальное время)').fill('2026-07-17T12:00');
@@ -654,7 +659,7 @@ test('CUI-026 regression: обратный локальный период ос�
   await expect(page.getByRole('alert')).toContainText('Период должен быть положительным и не длиннее 31 дней.');
   await expect(page.getByLabel('От (локальное время)')).toHaveValue('2026-07-17T12:00');
   await expect(page.getByLabel('До (локальное время)')).toHaveValue('2026-07-17T11:00');
-  await expect(table.getByText('Вход выполнен', { exact: true })).toBeVisible();
+  await expect(grid.getByText('Вход выполнен', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/audit$/);
   expect(state.listRequests).toBe(1);
 });
@@ -663,9 +668,12 @@ test('E2E-007: source degradation явно предупреждает о неп�
   await installAuditMocks(page, 'admin', true, false, true, 'DEGRADED');
   await page.goto('/audit');
 
-  const warning = page.getByRole('status').filter({ hasText: 'Результаты могут быть неполными' });
+  const warning = page.getByText('Результаты могут быть неполными', { exact: false }).first();
   await expect(warning).toBeVisible();
-  await expect(warning).toContainText('producer-runtime-completeness: degraded (37 с)');
+  await page.getByRole('button', { name: 'Подробнее' }).click();
+  const sourceDrawer = page.getByRole('dialog', { name: 'Технические сведения об источниках аудита' });
+  await expect(sourceDrawer).toContainText('producer-runtime-completeness');
+  await expect(sourceDrawer).toContainText('Задержка 37 с');
 });
 
 test('drawer удерживает focus, закрывается Escape и работает как mobile full-screen dialog', async ({ page }) => {
@@ -709,7 +717,7 @@ test('UI-013: axe не находит critical/serious violations в обяза�
     await installAuditMocks(page, 'admin');
     await page.goto('/audit');
     await expect(page.getByRole('heading', { name: 'Аудит', exact: true })).toBeVisible();
-    await expect(page.getByRole('table')).toBeVisible();
+    await expect(page.getByRole('grid')).toBeVisible();
     await expectNoBlockingAxeViolations(page);
   });
 
@@ -739,7 +747,7 @@ test('UI-013: axe не находит critical/serious violations в обяза�
     await page.unrouteAll({ behavior: 'wait' });
     await installAuditMocks(page, 'admin', true, false, true, 'DEGRADED');
     await page.goto('/audit');
-    await expect(page.getByRole('status').filter({ hasText: 'Результаты могут быть неполными' })).toBeVisible();
+    await expect(page.getByText('Результаты могут быть неполными', { exact: false }).first()).toBeVisible();
     await expectNoBlockingAxeViolations(page);
   });
 
@@ -747,11 +755,14 @@ test('UI-013: axe не находит critical/serious violations в обяза�
     await page.unrouteAll({ behavior: 'wait' });
     await installAuditMocks(page, 'admin', true, true);
     await page.goto('/audit');
+    await page.getByRole('button', { name: /Экспорт текущей выборки/ }).click();
     await page.getByRole('button', { name: 'Подтвердить и создать экспорт' }).click();
     const confirmation = page.getByRole('dialog', { name: 'Подтвердите действие' });
     await expect(confirmation).toBeVisible();
     await confirmation.evaluate(async (element) => {
-      await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
+      // Fluent can cancel an outgoing motion while the confirmation dialog is
+      // entering. A cancelled animation is already settled for axe purposes.
+      await Promise.allSettled(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
     });
     await expectNoBlockingAxeViolations(page);
   });
@@ -761,11 +772,12 @@ test('E2E-EXP-001: export применяет server filters, reauth, polling и 
   const state = await installAuditMocks(page, 'admin', true, true);
   await page.goto('/audit?from=2026-07-15T10%3A00%3A00.000Z&to=2026-07-16T10%3A00%3A00.000Z&category=SECURITY_ACCESS');
 
+  await page.getByRole('button', { name: /Экспорт текущей выборки/ }).click();
   await page.getByRole('button', { name: 'Подтвердить и создать экспорт' }).click();
   await page.getByLabel('Текущий пароль').fill('Export-Current-Password!42');
   await page.getByRole('button', { name: 'Подтвердить', exact: true }).click();
-  const exportPanel = page.getByRole('region', { name: 'Экспорт текущей выборки' });
-  await expect(exportPanel.getByText('Готов к скачиванию')).toBeVisible();
+  const exportPanel = page.getByRole('region', { name: 'Экспорт аудита' });
+  await expect(exportPanel.getByText('Готов к скачиванию', { exact: true })).toBeVisible();
   await expect(exportPanel).toContainText('1');
 
   expect(state.exportCreateCsrf).toBe('audit-e2e-csrf');
@@ -792,7 +804,7 @@ test('E2E-EXP-001: export применяет server filters, reauth, polling и 
   expect(downloadedCsv).toContain(`${newestId},auth.login.succeeded`);
   expect(downloadedCsv).not.toContain(relatedId);
 
-  await expect(exportPanel.getByText('Скачан и отозван')).toBeVisible();
+  await expect(exportPanel.getByText('Скачан и отозван', { exact: true })).toBeVisible();
   expect(state.reauthenticationCount).toBe(2);
   expect(state.exportDownloadToken).toBe(exportToken);
   expect(state.exportDownloadUrl).not.toContain(exportToken);
@@ -804,10 +816,10 @@ test('E2E-EXP-001: export применяет server filters, reauth, polling и 
   }), exportToken)).toEqual({ url: false, local: false, session: false, dom: false });
 
   await page.getByRole('button', { name: 'Обновить выдачу' }).click();
-  const table = page.getByRole('table');
-  await expect(table.getByText('Экспорт аудита запрошен', { exact: true })).toBeVisible();
-  await expect(table.getByText('Экспорт аудита завершён', { exact: true })).toBeVisible();
-  await expect(table.getByText('Экспорт аудита скачан', { exact: true })).toBeVisible();
+  const grid = page.getByRole('grid');
+  await expect(grid.getByText('Экспорт аудита запрошен', { exact: true })).toBeVisible();
+  await expect(grid.getByText('Экспорт аудита завершён', { exact: true })).toBeVisible();
+  await expect(grid.getByText('Экспорт аудита скачан', { exact: true })).toBeVisible();
 });
 
 test('E2E-EXP-002: export без sensitive permission не раскрывает restricted fields', async ({ page }) => {
@@ -830,11 +842,12 @@ test('E2E-EXP-002: export без sensitive permission не раскрывает 
   await expect(drawer).not.toContainText(restrictedCredential);
   await page.keyboard.press('Escape');
 
+  await page.getByRole('button', { name: /Экспорт текущей выборки/ }).click();
   await page.getByRole('button', { name: 'Подтвердить и создать экспорт' }).click();
   await page.getByLabel('Текущий пароль').fill('Export-Without-Sensitive!42');
   await page.getByRole('button', { name: 'Подтвердить', exact: true }).click();
-  const exportPanel = page.getByRole('region', { name: 'Экспорт текущей выборки' });
-  await expect(exportPanel.getByText('Готов к скачиванию')).toBeVisible();
+  const exportPanel = page.getByRole('region', { name: 'Экспорт аудита' });
+  await expect(exportPanel.getByText('Готов к скачиванию', { exact: true })).toBeVisible();
   await exportPanel.getByRole('button', { name: 'Скачать один раз' }).click();
   await page.getByLabel('Текущий пароль').fill('Export-Without-Sensitive!42');
   const downloadPromise = page.waitForEvent('download');
@@ -857,11 +870,12 @@ test('E2E-EXP-003: revoked export permission блокирует готовый a
   page.on('download', () => { downloadStarted = true; });
   await page.goto('/audit');
 
+  await page.getByRole('button', { name: /Экспорт текущей выборки/ }).click();
   await page.getByRole('button', { name: 'Подтвердить и создать экспорт' }).click();
   await page.getByLabel('Текущий пароль').fill('Export-Before-Revoke!42');
   await page.getByRole('button', { name: 'Подтвердить', exact: true }).click();
-  const exportPanel = page.getByRole('region', { name: 'Экспорт текущей выборки' });
-  await expect(exportPanel.getByText('Готов к скачиванию')).toBeVisible();
+  const exportPanel = page.getByRole('region', { name: 'Экспорт аудита' });
+  await expect(exportPanel.getByText('Готов к скачиванию', { exact: true })).toBeVisible();
   state.exportRevoked = true;
 
   await exportPanel.getByRole('button', { name: 'Скачать один раз' }).click();

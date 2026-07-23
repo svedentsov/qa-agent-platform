@@ -88,7 +88,7 @@ public class CrossSystemNegotiatorAgent implements ToolAgent {
 
                     String authorEmail = commit.getAuthorIdent().getEmailAddress();
                     String commitHash = commit.getId().getName().substring(0, 7);
-                    log.info("Regression culprit commit resolved: {}, author: {}", commitHash, authorEmail);
+                    log.info("Regression culprit commit resolved: {}", commitHash);
 
                     AgentContext slackContext = new AgentContext(Map.of(
                             SlackNotifierAgent.USER_ID_KEY, authorEmail,
@@ -98,7 +98,7 @@ public class CrossSystemNegotiatorAgent implements ToolAgent {
 
                     return slackNotifierProvider.getObject().execute(slackContext)
                             .map(slackResult -> Map.entry(slackResult, Map.of(
-                                    "authorEmail", authorEmail,
+                                    "recipient", "commit-author",
                                     "commitHash", commitHash
                             )));
                 })
@@ -131,15 +131,15 @@ public class CrossSystemNegotiatorAgent implements ToolAgent {
         details.put("blameRef", blameRef);
         details.put("culpritFile", culpritFile);
         details.put("culpritLine", culpritLine);
-        details.put("authorEmail", blameDetails.get("authorEmail"));
+        details.put("recipient", blameDetails.get("recipient"));
         details.put("commitHash", blameDetails.get("commitHash"));
 
         String summary = String.format(
-                "Regression owner notification delivered: blameRef=%s, culpritFile=%s, culpritLine=%d, authorEmail=%s, commitHash=%s, source=%s, messageId=%s",
+                "Regression owner notification delivered: blameRef=%s, culpritFile=%s, culpritLine=%d, recipient=%s, commitHash=%s, source=%s, messageId=%s",
                 blameRef,
                 culpritFile,
                 culpritLine,
-                blameDetails.get("authorEmail"),
+                blameDetails.get("recipient"),
                 blameDetails.get("commitHash"),
                 details.getOrDefault("source", ""),
                 details.getOrDefault("messageId", "")

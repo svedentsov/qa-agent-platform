@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -118,6 +119,47 @@ class AgentChatBranchServiceTest {
         order.verify(repository).copyActiveBindings(
                 sessionId, parent.branchId(), activeFork.branchId(), turnId, "alice"
         );
+    }
+
+    @Test
+    void editedPromptForkIsExclusiveAndDoesNotCopyParentSourceBindings() {
+        UUID sessionId = ownedSession();
+        UUID turnId = UUID.randomUUID();
+        AgentChatBranch parent = branch(sessionId, UUID.randomUUID(), true, 3);
+        AgentChatBranch insertedFork = new AgentChatBranch(
+                UUID.randomUUID(), sessionId, "FORK", parent.branchId(), turnId, false, 0
+        );
+        AgentChatBranch activeFork = new AgentChatBranch(
+                insertedFork.branchId(), sessionId, "FORK", parent.branchId(), turnId, true, 1
+        );
+        when(repository.lockSession(sessionId)).thenReturn(Mono.empty());
+        when(repository.ensureDefaultBranch(sessionId, "alice")).thenReturn(Mono.empty());
+        when(repository.lockUserTurn(sessionId, turnId)).thenReturn(Mono.just(true));
+        when(repository.lockActiveBranch(sessionId)).thenReturn(Mono.just(parent));
+        when(repository.insertEditedFork(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(sessionId),
+                org.mockito.ArgumentMatchers.eq(parent.branchId()),
+                org.mockito.ArgumentMatchers.eq(turnId),
+                org.mockito.ArgumentMatchers.eq("alice")
+        )).thenReturn(Mono.just(insertedFork));
+        when(repository.deactivate(parent)).thenReturn(Mono.just(new AgentChatBranch(
+                parent.branchId(), sessionId, "DEFAULT", null, null, false, 4
+        )));
+        when(repository.activate(insertedFork)).thenReturn(Mono.just(activeFork));
+
+        StepVerifier.create(service.forkForEditedTurn(sessionId, turnId, "alice"))
+                .expectNext(activeFork.branchId())
+                .verifyComplete();
+
+        verify(repository).insertEditedFork(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(sessionId),
+                org.mockito.ArgumentMatchers.eq(parent.branchId()),
+                org.mockito.ArgumentMatchers.eq(turnId),
+                org.mockito.ArgumentMatchers.eq("alice")
+        );
+        verify(repository, never()).copyActiveBindings(any(), any(), any(), any(), any());
     }
 
     @Test

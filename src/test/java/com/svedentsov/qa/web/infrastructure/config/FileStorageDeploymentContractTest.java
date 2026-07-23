@@ -11,17 +11,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FileStorageDeploymentContractTest {
 
     @Test
-    void imageCreatesAndOwnsPersistentUploadDirectoryBeforeDroppingPrivileges() throws IOException {
+    void imageCreatesAndOwnsConsolidatedPersistentStateBeforeDroppingPrivileges() throws IOException {
         String dockerfile = Files.readString(Path.of("Dockerfile"));
 
         assertThat(dockerfile).contains(
-                "mkdir -p /app/uploads",
-                "chown -R appuser:appgroup /app/uploads",
+                "mkdir -p /app/state/uploads",
+                "/app/state/runtime-artifacts",
+                "/app/state/audit-exports",
+                "/app/state/logs",
+                "ln -s /app/state/uploads /app/uploads",
+                "ln -s /app/state/runtime-artifacts /app/runtime-artifacts",
+                "ln -s /app/state/audit-exports /app/audit-exports",
+                "ln -s /app/state/logs /app/logs",
+                "chown -R appuser:appgroup /app/state",
                 "USER appuser"
         );
-        assertThat(dockerfile.indexOf("mkdir -p /app/uploads"))
+        assertThat(dockerfile.indexOf("mkdir -p /app/state/uploads"))
                 .isLessThan(dockerfile.indexOf("USER appuser"));
-        assertThat(dockerfile.indexOf("chown -R appuser:appgroup /app/uploads"))
+        assertThat(dockerfile.indexOf("chown -R appuser:appgroup /app/state"))
                 .isLessThan(dockerfile.indexOf("USER appuser"));
     }
 
@@ -32,13 +39,32 @@ class FileStorageDeploymentContractTest {
 
         assertThat(compose).contains(
                 "APP_FILE_STORAGE_UPLOAD_DIR=/app/uploads",
-                "APP_FILE_STORAGE_MAX_FILE_SIZE_MB=${APP_FILE_STORAGE_MAX_FILE_SIZE_MB:-10}",
-                "upload-data:/app/uploads",
-                "upload-data:"
+                "APP_FILE_STORAGE_MAX_FILE_SIZE_MB=${APP_FILE_STORAGE_MAX_FILE_SIZE_MB:-25}",
+                "app-data:/app/state",
+                "app-data:"
+        ).doesNotContain(
+                "upload-data:",
+                "runtime-artifact-data:",
+                "audit-export-data:",
+                "log-data:"
         );
         assertThat(application).contains(
                 "upload-dir: \"${APP_FILE_STORAGE_UPLOAD_DIR:uploads}\"",
                 "max-file-size-mb: ${APP_FILE_STORAGE_MAX_FILE_SIZE_MB:10}"
+        );
+    }
+
+    @Test
+    void composePersistsAnIndependentLoginThrottleSecretInApplicationState() throws IOException {
+        String compose = Files.readString(Path.of("docker-compose.yml"));
+
+        assertThat(compose).contains(
+                "secret_file=$$secrets_dir/login-throttle-hmac-secret",
+                "head -c 48 /dev/urandom",
+                "APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET=${APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET:-}",
+                "app-data:/app/state"
+        ).doesNotContain(
+                "APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET=${APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET:?"
         );
     }
 }

@@ -61,6 +61,9 @@ export const ThinkingThoughts: FC<ThinkingThoughtsProps> = ({ message, sessionId
     const hasDetails = !!taskState?.statusText || hasThinkingSteps || hasWorkflowTrace;
     const showStandaloneThinkingSteps = hasThinkingSteps && !hasWorkflowTrace;
     const isAgentWorkflow = message.interactionMode === 'AGENT' || hasWorkflowTrace;
+    const visibleTerminalStatus = !isStreaming && message.runtimeStatus && message.runtimeStatus !== 'COMPLETED'
+        ? statusLabel(message.runtimeStatus)
+        : null;
     const summaryTitle = isAgentWorkflow
         ? (isStreaming ? 'Выполнение агентского сценария...' : 'Процесс выполнения агентского сценария')
         : hasThinkingSteps
@@ -106,6 +109,17 @@ export const ThinkingThoughts: FC<ThinkingThoughtsProps> = ({ message, sessionId
                     )}
                 </div>
             </button>
+
+            {visibleTerminalStatus && (
+                <div
+                    className={styles.runtimeStatusBanner}
+                    data-status={message.runtimeStatus}
+                    role="status"
+                    aria-label={`Статус ответа: ${visibleTerminalStatus}`}
+                >
+                    Статус: {visibleTerminalStatus}
+                </div>
+            )}
 
             {isOpen && hasDetails && (
                 <div className={styles.content}>

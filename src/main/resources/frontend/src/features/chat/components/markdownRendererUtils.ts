@@ -151,6 +151,8 @@ const hasInlineMarkdown = (text: string): boolean => {
 
 export const shouldRenderNestedMarkdown = (text: string): boolean => hasBlockMarkdown(text) || hasInlineMarkdown(text);
 
+const UNSAFE_URL_CODE_POINTS = /[\u0000-\u001F\u007F-\u009F\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/u;
+
 export const sanitizeUrl = (value?: string | null): string | undefined => {
   if (!value) {
     return undefined;
@@ -162,6 +164,17 @@ export const sanitizeUrl = (value?: string | null): string | undefined => {
   }
 
   if (/^(?:javascript|vbscript|data:text\/html)/i.test(trimmed)) {
+    return undefined;
+  }
+
+  let decoded: string;
+  try {
+    decoded = decodeURI(trimmed);
+  } catch {
+    return undefined;
+  }
+
+  if (UNSAFE_URL_CODE_POINTS.test(trimmed) || UNSAFE_URL_CODE_POINTS.test(decoded)) {
     return undefined;
   }
 

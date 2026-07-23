@@ -127,7 +127,7 @@ function Read-RestrictedCheckpoint {
 
 $psql = Get-Command psql -ErrorAction Stop
 $sqlFile = [System.IO.Path]::GetFullPath((
-    Join-Path $PSScriptRoot '..\..\docker\postgres\maintenance\report-audit-backfill-reconciliation.sql'
+    Join-Path $PSScriptRoot '..\postgres\maintenance\report-audit-backfill-reconciliation.sql'
 ))
 $reportValidator = Join-Path $PSScriptRoot 'Test-AuditIamBackfillRunReport.ps1'
 $evidenceValidator = Join-Path $PSScriptRoot 'Test-AuditBackfillReconciliationEvidence.ps1'
@@ -221,10 +221,10 @@ $temporaryOutput = Join-Path $outputDirectory (
 $previousPassword = $env:PGPASSWORD
 try {
     if ([string]::IsNullOrWhiteSpace($env:PGPASSWORD)) {
-        if ([string]::IsNullOrWhiteSpace($env:QA_DB_RUNTIME_PASSWORD)) {
-            throw 'Set PGPASSWORD or QA_DB_RUNTIME_PASSWORD from the secret manager.'
+        if ([string]::IsNullOrWhiteSpace($env:APP_DB_RUNTIME_PASSWORD)) {
+            throw 'Set PGPASSWORD or APP_DB_RUNTIME_PASSWORD from the secret manager.'
         }
-        $env:PGPASSWORD = $env:QA_DB_RUNTIME_PASSWORD
+        $env:PGPASSWORD = $env:APP_DB_RUNTIME_PASSWORD
     }
     $arguments = @(
         '--no-psqlrc', '--quiet', '--tuples-only', '--no-align',

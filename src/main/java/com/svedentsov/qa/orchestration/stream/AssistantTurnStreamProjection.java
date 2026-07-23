@@ -7,6 +7,7 @@ import com.svedentsov.qa.assistant.contract.AssistantQueryStep;
 import com.svedentsov.qa.assistant.contract.AssistantSourceCitation;
 import com.svedentsov.qa.assistant.contract.AssistantTurnOutcome;
 import com.svedentsov.qa.orchestration.conversation.AssistantPayload;
+import com.svedentsov.qa.orchestration.conversation.AssistantFailureDetails;
 import com.svedentsov.qa.orchestration.conversation.ConversationStreamProjection;
 import com.svedentsov.qa.orchestration.conversation.ModelUsage;
 import com.svedentsov.qa.orchestration.conversation.SaveTurnCommand;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,6 +30,9 @@ import java.util.Objects;
  */
 @Component
 class AssistantTurnStreamProjection implements ConversationStreamProjection {
+
+    private static final int CONTENT_CHUNK_CHARACTERS = 80;
+    private static final int MAX_CONTENT_CHUNKS = 256;
 
     private final AssistantEventJournalRepository repository;
 
@@ -73,32 +78,79 @@ class AssistantTurnStreamProjection implements ConversationStreamProjection {
                         false,
                         AssistantTurnOutcome.PARTIAL
                 ))
-                .then(Mono.defer(() -> append(
-                        cursor,
-                        command,
-                        terminalPayload(command, result),
-                        result.outcome().terminal(),
-                        contractOutcome(result.outcome())
-                )))
+                .then(Mono.defer(() -> appendTerminal(cursor, command, result)))
                 .then();
+    }
+
+    private Mono<AssistantJournalEvent> appendTerminal(
+            AssistantStreamCursor cursor,
+            SaveTurnCommand command,
+            TurnWriteResult result
+    ) {
+        AssistantEventPayload payload = terminalPayload(command, result);
+        AssistantFailureDetails failure = command.assistant().failureDetails();
+        if (payload instanceof AssistantEventPayload.Failed && failure != null) {
+            return repository.append(
+                    cursor,
+                    command.acceptedTurn().sessionId(),
+                    "TURN_JOURNAL",
+                    eventType(payload),
+                    payload,
+                    result.outcome().terminal(),
+                    contractOutcome(result.outcome()),
+                    failure.technicalDiagnostics()
+            );
+        }
+        return append(
+                cursor,
+                command,
+                payload,
+                result.outcome().terminal(),
+                contractOutcome(result.outcome())
+        );
     }
 
     private Flux<AssistantEventPayload> content(
             AssistantStreamCursor cursor,
             AssistantPayload assistant,
-            boolean resumedAfterBoundary
+        boolean resumedAfterBoundary
     ) {
         if (resumedAfterBoundary) {
-            return Flux.just(new AssistantEventPayload.Content(
-                    AgentRuntimeRedactor.redactText(assistant.content())
-            ));
+            return contentPayloads(assistant.content());
         }
         return repository.hasEventType(cursor.streamId(), "content")
                 .flatMapMany(exists -> exists
                         ? Flux.empty()
-                        : Flux.just(new AssistantEventPayload.Content(
-                                AgentRuntimeRedactor.redactText(assistant.content())
-                        )));
+                        : contentPayloads(assistant.content()));
+    }
+
+    /**
+     * Persist transport-sized content envelopes rather than one monolithic payload. Every chunk
+     * gets its own durable sequence/event id, so a disconnected SSE client can resume after the
+     * last content it actually received without duplicating or skipping the remainder.
+     */
+    private Flux<AssistantEventPayload> contentPayloads(String content) {
+        String redacted = AgentRuntimeRedactor.redactText(content);
+        if (redacted.isEmpty()) {
+            return Flux.just(new AssistantEventPayload.Content(""));
+        }
+        int chunkCharacters = Math.max(
+                CONTENT_CHUNK_CHARACTERS,
+                (redacted.length() + MAX_CONTENT_CHUNKS - 1) / MAX_CONTENT_CHUNKS
+        );
+        List<AssistantEventPayload> chunks = new ArrayList<>();
+        int start = 0;
+        while (start < redacted.length()) {
+            int end = Math.min(redacted.length(), start + chunkCharacters);
+            if (end < redacted.length()
+                    && Character.isHighSurrogate(redacted.charAt(end - 1))
+                    && Character.isLowSurrogate(redacted.charAt(end))) {
+                end--;
+            }
+            chunks.add(new AssistantEventPayload.Content(redacted.substring(start, end)));
+            start = end;
+        }
+        return Flux.fromIterable(chunks);
     }
 
     private Flux<AssistantEventPayload> trace(
@@ -186,6 +238,10 @@ class AssistantTurnStreamProjection implements ConversationStreamProjection {
     ) {
         TurnOutcome outcome = result.outcome();
         AssistantTurnOutcome contract = contractOutcome(outcome);
+        AssistantFailureDetails failure = command.assistant().failureDetails();
+        if (failure != null) {
+            return new AssistantEventPayload.Failed(failure.publicError(), contract);
+        }
         return switch (outcome) {
             case FAILED -> failed(AssistantErrorCode.INTERNAL_FAILURE, "Assistant execution failed.", contract, command);
             case BLOCKED -> failed(

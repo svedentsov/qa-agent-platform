@@ -214,6 +214,33 @@ class TaskLifecycleAdmissionTest {
     }
 
     @Test
+    void repeatedCompletionAfterFenceReleaseIsIdempotent() {
+        UUID sessionId = UUID.randomUUID();
+        RuntimeAdmissionLease lease = lease(sessionId);
+        AsyncTask task = stubAdmissionAndInsert(sessionId, lease);
+        when(repository.compareAndSetStatus(eq(task.getId()), eq(TaskStatus.COMPLETED), any()))
+                .thenAnswer(invocation -> {
+                    task.setStatus(TaskStatus.COMPLETED);
+                    return Mono.just(task);
+                });
+        when(admission.releaseThen(eq(lease), any())).thenAnswer(invocation -> {
+            Supplier<Mono<Object>> mutation = invocation.getArgument(1);
+            return mutation.get();
+        });
+        when(repository.findById(task.getId())).thenReturn(Mono.just(task));
+
+        UUID taskId = withIdentity(service.registerStreamTask(sessionId)).block();
+
+        StepVerifier.create(service.completeTask(taskId)
+                        .then(service.completeTask(taskId)))
+                .verifyComplete();
+
+        assertThat(task.getStatus()).isEqualTo(TaskStatus.COMPLETED);
+        verify(admission).releaseThen(eq(lease), any());
+        verify(repository).findById(taskId);
+    }
+
+    @Test
     void remoteCancellationIsRequestedBeforeOwnerAcknowledgesCancelled() {
         UUID sessionId = UUID.randomUUID();
         RuntimeAdmissionLease lease = lease(sessionId);

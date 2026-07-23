@@ -1,4 +1,5 @@
 import React, { FC, useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { Button } from '@fluentui/react-components';
 import { X, Bot, ExternalLink, FileText } from 'lucide-react';
 import type { AgentExecutionHistoryDto } from './types';
 import { useAgentHistoryStore } from './useAgentHistoryStore';
@@ -15,6 +16,7 @@ import {
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './AgentHistoryPage.module.css';
 import tableStyles from '../../components/table/styles/Table.module.css';
+import { AppDetailsDrawer } from '../../components/fluent/AppDetailsDrawer';
 
 const COLUMNS: ColumnDef<AgentExecutionHistoryDto>[] = [
   { key: 'agentName', label: 'Агент', width: 'minmax(180px, 1fr)', sortable: true, visible: true, order: 1 },
@@ -54,16 +56,14 @@ const ExecutionDetailPanel: FC<{
   onClose: () => void;
 }> = ({ execution, onClose }) => {
   return (
-    <div className={styles.detailPanelContainer}>
-      <div className={styles.detailHeader}>
-        <h3 className={styles.detailTitle}>
-          <Bot size={18} style={{ marginRight: '0.5rem' }} />
-          {execution.agentName}
-        </h3>
-        <button className={styles.closeButton} onClick={onClose}>
-          <X size={20} />
-        </button>
-      </div>
+    <AppDetailsDrawer
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={<span className={styles.detailTitle}><Bot size={18} aria-hidden="true" /> {execution.agentName}</span>}
+      ariaLabel={`Детали запуска агента ${execution.agentName}`}
+      closeLabel="Закрыть детали запуска"
+      size="large"
+    >
       <div className={styles.detailBody}>
         <div className={styles.detailSection}>
           <div className={styles.sectionTitle}>Основная информация</div>
@@ -121,7 +121,7 @@ const ExecutionDetailPanel: FC<{
           </div>
         )}
       </div>
-    </div>
+    </AppDetailsDrawer>
   );
 };
 
@@ -300,14 +300,15 @@ export const AgentHistoryPage: FC = () => {
             actions={
               <>
                 {testCaseIdParam && (
-                  <button
+                  <Button
+                    appearance="secondary"
                     className={styles.clearFilterButton}
                     onClick={clearTestCaseFilter}
                     title="Сбросить фильтр"
+                    icon={<X size={14} />}
                   >
-                    <X size={14} />
                     Сбросить фильтр
-                  </button>
+                  </Button>
                 )}
                 <div style={{ width: '240px', marginLeft: 'auto' }}>
                   <SearchInput
@@ -327,14 +328,15 @@ export const AgentHistoryPage: FC = () => {
                   <FileText size={16} />
                   <span>Фильтр по тест-кейсу: </span>
                   <code>{testCaseIdParam}</code>
-                  <button
+                  <Button
+                    appearance="secondary"
                     className={styles.goToTestCaseButton}
                     onClick={() => goToTestCase(testCaseIdParam)}
                     title="Перейти к тест-кейсу"
+                    icon={<ExternalLink size={14} />}
                   >
-                    <ExternalLink size={14} />
                     Перейти
-                  </button>
+                  </Button>
                 </div>
               )}
 
@@ -376,11 +378,7 @@ export const AgentHistoryPage: FC = () => {
               </div>
             </div>
 
-            {selectedExecution && (
-              <div className={styles.detailPanelWrapper}>
-                <ExecutionDetailPanel execution={selectedExecution} onClose={() => setSelectedExecution(null)} />
-              </div>
-            )}
+            {selectedExecution && <ExecutionDetailPanel execution={selectedExecution} onClose={() => setSelectedExecution(null)} />}
           </div>
         </div>
       </div>

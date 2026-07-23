@@ -76,6 +76,17 @@ public record ChatSessionDto(
     ) {
     }
 
+    public record BranchOption(
+            @NotNull UUID branchId,
+            UUID parentBranchId,
+            UUID forkPointTurnId,
+            boolean forkPointInclusive,
+            boolean active,
+            @NotNull UUID assistantMessageId,
+            @NotNull OffsetDateTime createdAt
+    ) {
+    }
+
     @Schema(description = "DTO для закрепления чата")
     public record PinRequest(
             @NotNull Boolean pinned

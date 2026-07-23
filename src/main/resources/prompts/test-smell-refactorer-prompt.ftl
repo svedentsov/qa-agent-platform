@@ -30,11 +30,11 @@
   @Test
   void test1() {
     UserService userService = new UserService(new MockUserRepository());
-    User user = new User("test@test.com", "12345");
+    User user = new User("user@example.test", "12345");
     userService.register(user);
-    User found = userService.findByEmail("test@test.com");
+    User found = userService.findByEmail("user@example.test");
     assertNotNull(found);
-    assertEquals("test@test.com", found.getEmail());
+    assertEquals("user@example.test", found.getEmail());
   }
   ```
 - Результат:
@@ -46,7 +46,7 @@
       "Brittle Assertions: Используются ассерты JUnit 4 вместо AssertJ."
     ],
     "justification": "Рефакторинг разделяет тест на два атомарных, сфокусированных теста с ясными BDD-именами. Использование `@BeforeEach` и `@Mock` упрощает подготовку данных и соответствует лучшим практикам Mockito. Ассерты AssertJ (`assertThat`) предоставляют более читаемые и информативные сообщения об ошибках.",
-    "refactoredCode": "```java\n@ExtendWith(MockitoExtension.class)\nclass UserServiceTest {\n\n    @Mock\n    private UserRepository userRepository;\n\n    @InjectMocks\n    private UserService userService;\n\n    @Test\n    void should_RegisterNewUser_when_ValidDataIsProvided() {\n        // given\n        User newUser = new User(\"test@test.com\", \"12345\");\n        when(userRepository.save(any(User.class))).thenReturn(newUser);\n\n        // when\n        User registeredUser = userService.register(newUser);\n\n        // then\n        assertThat(registeredUser).isNotNull();\n        verify(userRepository).save(newUser);\n    }\n}\n```"
+    "refactoredCode": "```java\n@ExtendWith(MockitoExtension.class)\nclass UserServiceTest {\n\n    @Mock\n    private UserRepository userRepository;\n\n    @InjectMocks\n    private UserService userService;\n\n    @Test\n    void should_RegisterNewUser_when_ValidDataIsProvided() {\n        // given\n        User newUser = new User(\"user@example.test\", \"12345\");\n        when(userRepository.save(any(User.class))).thenReturn(newUser);\n\n        // when\n        User registeredUser = userService.register(newUser);\n\n        // then\n        assertThat(registeredUser).isNotNull();\n        verify(userRepository).save(newUser);\n    }\n}\n```"
   }
   ```
 

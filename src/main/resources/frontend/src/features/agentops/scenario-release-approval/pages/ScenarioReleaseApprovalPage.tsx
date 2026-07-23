@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Button as FluentButton } from '@fluentui/react-components';
 import toast from 'react-hot-toast';
 import {
   AlertTriangle,
@@ -45,6 +46,7 @@ import type {
   ReviewerDto,
   ScenarioPackageReleaseReadinessResponse,
 } from '../types';
+import { AppDialog } from '../../../../components/fluent/AppDialog';
 import styles from '../styles/ScenarioReleaseApprovalPage.module.css';
 
 const statusLabel = (value?: string | null) => {
@@ -183,6 +185,7 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
   const [checkFilter, setCheckFilter] = useState<CheckFilter>('all');
   const [expandedChecks, setExpandedChecks] = useState<Set<string>>(() => new Set());
   const [compactMode, setCompactMode] = useState(false);
+  const [publishRiskDialogOpen, setPublishRiskDialogOpen] = useState(false);
 
   const data = approvalQuery.data;
   const visibleChecks = useMemo(() => {
@@ -210,8 +213,10 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
     try {
       await action();
       toast.success(label);
+      return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Действие не выполнено');
+      return false;
     }
   };
 
@@ -246,21 +251,29 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
     });
   };
 
-  const publishPackage = () => {
-    if (!data.actions.canPublish) {
-      toast.error(data.actions.disabledReasons[0] ?? 'Публикация пока недоступна');
-      return;
-    }
-    if (data.readiness.criticalRiskCount > 0 && !window.confirm('В пакете остаются критические риски. Опубликовать пакет?')) {
-      return;
-    }
-    void runMutation('Пакет опубликован', () => publish.mutateAsync({
+  const performPublish = async () => {
+    const succeeded = await runMutation('Пакет опубликован', () => publish.mutateAsync({
       targetEnvironment: data.publicationOptions.targetEnvironment,
       strategy: data.publicationOptions.strategy,
       comment: 'Публикация из экрана согласования',
       expectedVersion: data.header.version,
       idempotencyKey: data.actions.idempotencyKey ?? data.header.versionFingerprint ?? undefined,
     }));
+    if (succeeded) {
+      setPublishRiskDialogOpen(false);
+    }
+  };
+
+  const publishPackage = () => {
+    if (!data.actions.canPublish) {
+      toast.error(data.actions.disabledReasons[0] ?? 'Публикация пока недоступна');
+      return;
+    }
+    if (data.readiness.criticalRiskCount > 0) {
+      setPublishRiskDialogOpen(true);
+      return;
+    }
+    void performPublish();
   };
 
   const schedulePublication = () => {
@@ -306,7 +319,7 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
   return (
     <div className={styles.page}>
       <div className={styles.contentGrid}>
-        <main className={styles.mainColumn}>
+        <div className={styles.mainColumn}>
           <PackageHeader data={data} busy={busy} compactMode={compactMode} onCompactToggle={() => setCompactMode((value) => !value)} onBack={() => navigate('/ai-agent-testing/scenario-library')} />
           <MetaStrip data={data} />
           <Tabs data={data} />
@@ -340,7 +353,7 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
               onRollback={() => void runMutation('Тест отката выполнен', () => rollback.mutateAsync())}
             />
           </section>
-        </main>
+        </div>
         <ReadinessRail
           data={data}
           busy={busy}
@@ -350,6 +363,38 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
           onNavigate={navigate}
         />
       </div>
+      {publishRiskDialogOpen && (
+        <AppDialog
+          open
+          modalType="alert"
+          title="Опубликовать пакет с критическими рисками?"
+          onOpenChange={setPublishRiskDialogOpen}
+          actions={(
+            <>
+              <FluentButton
+                appearance="secondary"
+                disabled={publish.isPending}
+                onClick={() => setPublishRiskDialogOpen(false)}
+              >
+                Отмена
+              </FluentButton>
+              <FluentButton
+                appearance="primary"
+                disabled={publish.isPending}
+                onClick={() => void performPublish()}
+              >
+                {publish.isPending ? 'Публикуем…' : 'Опубликовать несмотря на риски'}
+              </FluentButton>
+            </>
+          )}
+        >
+          <p>
+            В пакете осталось критических рисков: <strong>{data.readiness.criticalRiskCount}</strong>.
+            Пакет будет опубликован в окружение «{data.publicationOptions.targetEnvironment}».
+          </p>
+          <p>Это может привести к сбоям в пользовательских сценариях. Действие будет записано в аудит.</p>
+        </AppDialog>
+      )}
     </div>
   );
 };

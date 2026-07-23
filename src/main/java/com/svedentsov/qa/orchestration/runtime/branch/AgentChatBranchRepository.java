@@ -3,8 +3,10 @@ package com.svedentsov.qa.orchestration.runtime.branch;
 import io.r2dbc.spi.Row;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -83,6 +85,7 @@ class AgentChatBranchRepository {
                 branch_kind,
                 parent_branch_id,
                 fork_point_turn_id,
+                fork_point_inclusive,
                 active,
                 created_by,
                 created_at,
@@ -94,6 +97,7 @@ class AgentChatBranchRepository {
                 'FORK',
                 :parentBranchId,
                 :forkPointTurnId,
+                :forkPointInclusive,
                 FALSE,
                 :createdBy,
                 clock_timestamp(),
@@ -107,6 +111,28 @@ class AgentChatBranchRepository {
                       fork_point_turn_id,
                       active,
                       optimistic_version
+            """;
+
+    static final String LIST_BRANCH_OPTIONS_SQL = """
+            SELECT branch.branch_id,
+                   branch.parent_branch_id,
+                   branch.fork_point_turn_id,
+                   branch.fork_point_inclusive,
+                   branch.active,
+                   branch.created_at,
+                   representative.id AS assistant_message_id
+              FROM agent_chat_branches branch
+              JOIN LATERAL (
+                    SELECT message.id
+                      FROM chat_messages message
+                     WHERE message.session_id = branch.session_id
+                       AND message.branch_id = branch.branch_id
+                       AND message.role = 'ASSISTANT'
+                     ORDER BY message.created_at DESC, message.id DESC
+                     LIMIT 1
+              ) representative ON TRUE
+             WHERE branch.session_id = :sessionId
+             ORDER BY branch.created_at, branch.branch_id
             """;
 
     static final String DEACTIVATE_BRANCH_SQL = """
@@ -307,9 +333,43 @@ class AgentChatBranchRepository {
                 .bind("sessionId", sessionId)
                 .bind("parentBranchId", parentBranchId)
                 .bind("forkPointTurnId", forkPointTurnId)
+                .bind("forkPointInclusive", true)
                 .bind("createdBy", createdBy)
                 .map((row, metadata) -> mapBranch(row))
                 .one();
+    }
+
+    Mono<AgentChatBranch> insertEditedFork(
+            UUID branchId,
+            UUID sessionId,
+            UUID parentBranchId,
+            UUID forkPointTurnId,
+            String createdBy
+    ) {
+        return databaseClient.sql(INSERT_FORK_SQL)
+                .bind("branchId", branchId)
+                .bind("sessionId", sessionId)
+                .bind("parentBranchId", parentBranchId)
+                .bind("forkPointTurnId", forkPointTurnId)
+                .bind("forkPointInclusive", false)
+                .bind("createdBy", createdBy)
+                .map((row, metadata) -> mapBranch(row))
+                .one();
+    }
+
+    Flux<AgentChatBranchOption> listBranchOptions(UUID sessionId) {
+        return databaseClient.sql(LIST_BRANCH_OPTIONS_SQL)
+                .bind("sessionId", sessionId)
+                .map((row, metadata) -> new AgentChatBranchOption(
+                        row.get("branch_id", UUID.class),
+                        row.get("parent_branch_id", UUID.class),
+                        row.get("fork_point_turn_id", UUID.class),
+                        Boolean.TRUE.equals(row.get("fork_point_inclusive", Boolean.class)),
+                        Boolean.TRUE.equals(row.get("active", Boolean.class)),
+                        row.get("assistant_message_id", UUID.class),
+                        row.get("created_at", OffsetDateTime.class)
+                ))
+                .all();
     }
 
     Mono<AgentChatBranch> deactivate(AgentChatBranch branch) {

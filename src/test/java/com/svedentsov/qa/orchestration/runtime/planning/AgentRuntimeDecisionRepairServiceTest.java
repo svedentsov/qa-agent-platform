@@ -287,6 +287,61 @@ class AgentRuntimeDecisionRepairServiceTest {
     }
 
     @Test
+    void acceptsEvidenceBackedAsciiScalarWhenCyrillicQueryRequestsExactValue() {
+        String query = "E2E-KB-025 ACL-retest — какой service tier указан в том же источнике? "
+                + "Ответь точным значением.";
+        AgentRuntimeObservation evidence = new AgentRuntimeObservation(
+                "source_search",
+                AgentRuntimeObservation.Status.SUCCESS,
+                "Found source content and committed citation-ready evidence.",
+                Map.of("sourceCount", 1)
+        );
+
+        AgentRuntimeDecision decision = service.parseDecision(
+                """
+                {"type":"FINAL_ANSWER","arguments":{"answer":"aurora-read"},"rationale":"exact extraction"}
+                """,
+                state(query, catalog(), List.of(evidence))
+        );
+
+        assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.FINAL_ANSWER);
+        assertThat(AgentRuntimeFinalAnswerArguments.answerOrEmptyFrom(decision)).isEqualTo("aurora-read");
+    }
+
+    @Test
+    void rejectsUnsourcedAsciiScalarForCyrillicExactValueQuery() {
+        assertThatThrownBy(() -> service.parseDecision(
+                """
+                {"type":"FINAL_ANSWER","arguments":{"answer":"aurora-read"},"rationale":"guess"}
+                """,
+                state("Какое значение указано в источнике? Ответь точным значением.", catalog())
+        ))
+                .isInstanceOfSatisfying(AgentRuntimePlannerRepairException.class, repair ->
+                        assertThat(repair.observation().details())
+                                .containsEntry("answerIssue", "LANGUAGE_MISMATCH"));
+    }
+
+    @Test
+    void rejectsAsciiProseEvenWhenExactValueQueryHasSourceEvidence() {
+        AgentRuntimeObservation evidence = new AgentRuntimeObservation(
+                "source_search",
+                AgentRuntimeObservation.Status.SUCCESS,
+                "evidence",
+                Map.of("sourceCount", 1)
+        );
+
+        assertThatThrownBy(() -> service.parseDecision(
+                """
+                {"type":"FINAL_ANSWER","arguments":{"answer":"The configured tier is aurora-read"},"rationale":"prose"}
+                """,
+                state("Какой service tier указан? Ответь точным значением.", catalog(), List.of(evidence))
+        ))
+                .isInstanceOfSatisfying(AgentRuntimePlannerRepairException.class, repair ->
+                        assertThat(repair.observation().details())
+                                .containsEntry("answerIssue", "LANGUAGE_MISMATCH"));
+    }
+
+    @Test
     void rejectsFinalAnswerForReferencedSourceWhenEvidenceWasNotObserved() {
         String answer = "This page contains API guidance and general testing advice.";
         String testCaseId = "114830ce-6bb5-43db-811a-01d9cc0c4db0";

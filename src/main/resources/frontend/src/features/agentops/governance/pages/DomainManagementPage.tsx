@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { Button } from '@fluentui/react-components';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,7 +12,6 @@ import {
   Search,
   Settings2,
   ShieldCheck,
-  X,
 } from 'lucide-react';
 import {
   useCreateDomainManagementDomain,
@@ -37,7 +37,9 @@ import {
   MetricRuleRequest,
 } from '../types';
 import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
+import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
 
 interface MetricGroupRuleDraft extends MetricGroupRuleRequest {
   ruleId?: string | null;
@@ -525,65 +527,78 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
   };
 
   return (
-    <div className={styles.domainManagementDrawerBackdrop} role="presentation">
-      <form className={styles.domainManagementDrawer} onSubmit={submit}>
-        <div className={styles.domainManagementDrawerHeader}>
-          <div>
-            <h2>{mode === 'create' ? 'Создать домен' : 'Редактировать домен'}</h2>
-            <p>{mode === 'create' ? 'Добавьте домен оценивания.' : 'Обновите параметры и группы метрик.'}</p>
-          </div>
-          <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть">
-            <X size={17} />
-          </button>
-        </div>
+    <AppDetailsDrawer
+      open
+      onOpenChange={(open) => !open && !isSaving && onClose()}
+      title={mode === 'create' ? 'Создать домен' : 'Редактировать домен'}
+      ariaLabel={mode === 'create' ? 'Создание домена' : 'Редактирование домена'}
+      size="large"
+      actions={(
+        <>
+          <Button appearance="secondary" onClick={onClose} disabled={isSaving}>Отмена</Button>
+          <Button
+            appearance="primary"
+            icon={<Save size={16} />}
+            type="submit"
+            form="domain-management-editor-form"
+            data-testid="domain-management-save"
+            disabled={isSubmitDisabled}
+          >
+            {isSaving ? 'Сохраняем…' : 'Сохранить'}
+          </Button>
+        </>
+      )}
+    >
+      <p>{mode === 'create' ? 'Добавьте домен оценивания.' : 'Обновите параметры и группы метрик.'}</p>
+      <form id="domain-management-editor-form" className={styles.domainManagementEditorForm} onSubmit={submit}>
 
         <div className={styles.domainManagementFormGrid}>
-          <label>
+          <Label>
             <span>Код</span>
-            <input className={styles.input} value={code} disabled={mode === 'edit'} onChange={(event) => setCode(event.target.value)} />
-          </label>
-          <label>
+            <Input className={styles.input} value={code} disabled={mode === 'edit'} onChange={(event) => setCode(event.target.value)} />
+          </Label>
+          <Label>
             <span>Название</span>
-            <input className={styles.input} value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label className={styles.domainManagementWideField}>
+            <Input className={styles.input} value={name} onChange={(event) => setName(event.target.value)} />
+          </Label>
+          <Label className={styles.domainManagementWideField}>
             <span>Описание</span>
-            <textarea value={description} onChange={(event) => setDescription(event.target.value)} />
-          </label>
-          <label>
+            <Textarea value={description} onChange={(event) => setDescription(event.target.value)} />
+          </Label>
+          <Label>
             <span>Порядок</span>
-            <input className={styles.input} type="number" value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} />
-          </label>
-          <label>
+            <Input className={styles.input} type="number" value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} />
+          </Label>
+          <Label>
             <span>Статус</span>
-            <select className={styles.select} value={domainStatus} onChange={(event) => setDomainStatus(event.target.value)}>
+            <Select value={domainStatus} onChange={(event) => setDomainStatus(event.target.value)}>
               <option value="active">Активен</option>
               <option value="inactive">Неактивен</option>
-            </select>
-          </label>
+            </Select>
+          </Label>
         </div>
 
         {mode === 'create' ? (
           <section className={styles.domainManagementEditorSection}>
-            <label className={styles.domainManagementInlineCheck}>
-              <input type="checkbox" checked={createProfile} onChange={(event) => setCreateProfile(event.target.checked)} />
+            <Label className={styles.domainManagementInlineCheck}>
+              <Checkbox  checked={createProfile} onChange={(event) => setCreateProfile(event.target.checked)} />
               <span>Создать доменный профиль</span>
-            </label>
+            </Label>
             {createProfile ? (
               <div className={styles.domainManagementFormGrid}>
-                <label>
+                <Label>
                   <span>Код профиля</span>
-                  <input className={styles.input} value={profileCode} onChange={(event) => setProfileCode(event.target.value)} />
-                </label>
-                <label>
+                  <Input className={styles.input} value={profileCode} onChange={(event) => setProfileCode(event.target.value)} />
+                </Label>
+                <Label>
                   <span>Название профиля</span>
-                  <input
+                  <Input
                     className={styles.input}
                     value={profileName}
                     placeholder={name ? `${name} — качество` : ''}
                     onChange={(event) => setProfileName(event.target.value)}
                   />
-                </label>
+                </Label>
               </div>
             ) : null}
           </section>
@@ -603,9 +618,9 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
               <span>{canEditProfileSettings ? 'Параметры итогового вердикта сохраняются в выбранной версии модели.' : 'Настройки опубликованного профиля защищены от изменения.'}</span>
             </div>
             <div className={styles.domainManagementFormGrid}>
-              <label className={styles.domainManagementWideField}>
+              <Label className={styles.domainManagementWideField}>
                 <span>Формула</span>
-                <input
+                <Input
                   className={styles.input}
                   aria-label="Формула итогового балла"
                   value={formulaExpression}
@@ -613,10 +628,10 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                   disabled={!canEditProfileSettings}
                   onChange={(event) => setFormulaExpression(event.target.value)}
                 />
-              </label>
-              <label>
+              </Label>
+              <Label>
                 <span>Отказ</span>
-                <input
+                <Input
                   className={styles.input}
                   aria-label="Порог отказа вердикта"
                   type="number"
@@ -627,10 +642,10 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                   disabled={!canEditProfileSettings}
                   onChange={(event) => setFailThreshold(event.target.value)}
                 />
-              </label>
-              <label>
+              </Label>
+              <Label>
                 <span>Предупреждение</span>
-                <input
+                <Input
                   className={styles.input}
                   aria-label="Порог предупреждения вердикта"
                   type="number"
@@ -641,10 +656,10 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                   disabled={!canEditProfileSettings}
                   onChange={(event) => setWarnThreshold(event.target.value)}
                 />
-              </label>
-              <label>
+              </Label>
+              <Label>
                 <span>Проходной</span>
-                <input
+                <Input
                   className={styles.input}
                   aria-label="Проходной порог вердикта"
                   type="number"
@@ -655,10 +670,10 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                   disabled={!canEditProfileSettings}
                   onChange={(event) => setPassThreshold(event.target.value)}
                 />
-              </label>
-              <label>
+              </Label>
+              <Label>
                 <span>Цель</span>
-                <input
+                <Input
                   className={styles.input}
                   aria-label="Целевой порог вердикта"
                   type="number"
@@ -669,10 +684,10 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                   disabled={!canEditProfileSettings}
                   onChange={(event) => setTargetThreshold(event.target.value)}
                 />
-              </label>
-              <label>
+              </Label>
+              <Label>
                 <span>Отлично</span>
-                <input
+                <Input
                   className={styles.input}
                   aria-label="Порог отличного вердикта"
                   type="number"
@@ -683,7 +698,7 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                   disabled={!canEditProfileSettings}
                   onChange={(event) => setExcellentThreshold(event.target.value)}
                 />
-              </label>
+              </Label>
             </div>
           </section>
 
@@ -712,9 +727,9 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                     data-testid={`domain-management-rule-group-${rule.ruleId ?? rule.groupId}`}
                     tabIndex={-1}
                   >
-                    <label className={styles.domainManagementRuleToggle}>
-                      <input
-                        type="checkbox"
+                    <Label className={styles.domainManagementRuleToggle}>
+                      <Checkbox
+
                         checked={rule.included}
                         disabled={!canEditProfileSettings}
                         onChange={(event) => patchRule(rule.groupId, { included: event.target.checked })}
@@ -723,66 +738,65 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                         <strong>{ruleLabel(rule)}</strong>
                         <small>{rule.groupCode ?? rule.groupId}</small>
                       </span>
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Вес</span>
-                      <input
+                      <Input
                         className={styles.input}
                         aria-label={`Вес группы ${ruleLabel(rule)}`}
                         type="number"
-                        value={rule.weightPercent}
+                        value={String(rule.weightPercent)}
                         min={0}
                         max={100}
                         step={0.1}
                         disabled={!canEditProfileSettings}
                         onChange={(event) => patchRule(rule.groupId, { weightPercent: Number(event.target.value) || 0 })}
                       />
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Отказ</span>
-                      <input
+                      <Input
                         className={styles.input}
                         aria-label={`Порог отказа группы ${ruleLabel(rule)}`}
                         type="number"
-                        value={rule.failThreshold}
+                        value={String(rule.failThreshold)}
                         min={0}
                         max={1}
                         step={0.01}
                         disabled={!canEditProfileSettings}
                         onChange={(event) => patchRule(rule.groupId, { failThreshold: Number(event.target.value) || 0 })}
                       />
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Предупреждение</span>
-                      <input
+                      <Input
                         className={styles.input}
                         aria-label={`Порог предупреждения группы ${ruleLabel(rule)}`}
                         type="number"
-                        value={rule.warnThreshold}
+                        value={String(rule.warnThreshold)}
                         min={0}
                         max={1}
                         step={0.01}
                         disabled={!canEditProfileSettings}
                         onChange={(event) => patchRule(rule.groupId, { warnThreshold: Number(event.target.value) || 0 })}
                       />
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Цель</span>
-                      <input
+                      <Input
                         className={styles.input}
                         aria-label={`Целевое значение группы ${ruleLabel(rule)}`}
                         type="number"
-                        value={rule.targetValue}
+                        value={String(rule.targetValue)}
                         min={0}
                         step={0.01}
                         disabled={!canEditProfileSettings}
                         onChange={(event) => patchRule(rule.groupId, { targetValue: Number(event.target.value) || 0 })}
                       />
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Режим</span>
-                      <select
-                        className={styles.select}
+                      <Select
                         aria-label={`Режим гейта ${ruleLabel(rule)}`}
                         value={rule.gateMode ?? 'blocking'}
                         disabled={!canEditProfileSettings}
@@ -791,12 +805,11 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                         <option value="blocking">Блокирующий</option>
                         <option value="conditional">Условный</option>
                         <option value="warning">Предупреждение</option>
-                      </select>
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                      </Select>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Действие</span>
-                      <select
-                        className={styles.select}
+                      <Select
                         aria-label={`Действие жесткого условия ${ruleLabel(rule)}`}
                         value={rule.hardGateAction ?? 'block'}
                         disabled={!canEditProfileSettings}
@@ -806,12 +819,11 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                         <option value="review">На проверку</option>
                         <option value="fail">Отклонить</option>
                         <option value="escalate">Эскалировать</option>
-                      </select>
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                      </Select>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Критичность</span>
-                      <select
-                        className={styles.select}
+                      <Select
                         aria-label={`Критичность ${ruleLabel(rule)}`}
                         value={rule.severity ?? 'medium'}
                         disabled={!canEditProfileSettings}
@@ -821,17 +833,17 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                         <option value="high">Высокая</option>
                         <option value="medium">Средняя</option>
                         <option value="low">Низкая</option>
-                      </select>
-                    </label>
-                    <label className={styles.domainManagementInlineCheck}>
-                      <input
-                        type="checkbox"
+                      </Select>
+                    </Label>
+                    <Label className={styles.domainManagementInlineCheck}>
+                      <Checkbox
+
                         checked={rule.hardGate}
                         disabled={!canEditProfileSettings}
                         onChange={(event) => patchRule(rule.groupId, { hardGate: event.target.checked })}
                       />
                       <span>Жесткое условие</span>
-                    </label>
+                    </Label>
                   </div>
                 ))}
               </div>
@@ -861,9 +873,9 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                     data-testid={`domain-management-rule-metric-${rule.ruleId ?? rule.metricId}`}
                     tabIndex={-1}
                   >
-                    <label className={styles.domainManagementRuleToggle}>
-                      <input
-                        type="checkbox"
+                    <Label className={styles.domainManagementRuleToggle}>
+                      <Checkbox
+
                         checked={rule.included}
                         disabled={!canEditProfileSettings}
                         onChange={(event) => patchMetricRule(rule.metricId, { included: event.target.checked })}
@@ -872,53 +884,52 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                         <strong>{metricLabel(rule)}</strong>
                         <small>{rule.groupName ?? rule.groupCode ?? rule.groupId}</small>
                       </span>
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Вес</span>
-                      <input
+                      <Input
                         className={styles.input}
                         aria-label={`Вес метрики ${metricLabel(rule)}`}
                         type="number"
-                        value={rule.weightPercent}
+                        value={String(rule.weightPercent)}
                         min={0}
                         max={100}
                         step={0.1}
                         disabled={!canEditProfileSettings}
                         onChange={(event) => patchMetricRule(rule.metricId, { weightPercent: Number(event.target.value) || 0 })}
                       />
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Отказ</span>
-                      <input
+                      <Input
                         className={styles.input}
                         aria-label={`Порог отказа метрики ${metricLabel(rule)}`}
                         type="number"
-                        value={rule.failThreshold}
+                        value={String(rule.failThreshold)}
                         min={0}
                         max={1}
                         step={0.01}
                         disabled={!canEditProfileSettings}
                         onChange={(event) => patchMetricRule(rule.metricId, { failThreshold: Number(event.target.value) || 0 })}
                       />
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Предупреждение</span>
-                      <input
+                      <Input
                         className={styles.input}
                         aria-label={`Порог предупреждения метрики ${metricLabel(rule)}`}
                         type="number"
-                        value={rule.warnThreshold}
+                        value={String(rule.warnThreshold)}
                         min={0}
                         max={1}
                         step={0.01}
                         disabled={!canEditProfileSettings}
                         onChange={(event) => patchMetricRule(rule.metricId, { warnThreshold: Number(event.target.value) || 0 })}
                       />
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Режим</span>
-                      <select
-                        className={styles.select}
+                      <Select
                         aria-label={`Режим гейта метрики ${metricLabel(rule)}`}
                         value={rule.gateMode ?? 'blocking'}
                         disabled={!canEditProfileSettings}
@@ -927,12 +938,11 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                         <option value="blocking">Блокирующий</option>
                         <option value="conditional">Условный</option>
                         <option value="warning">Предупреждение</option>
-                      </select>
-                    </label>
-                    <label className={styles.domainManagementRuleField}>
+                      </Select>
+                    </Label>
+                    <Label className={styles.domainManagementRuleField}>
                       <span>Действие</span>
-                      <select
-                        className={styles.select}
+                      <Select
                         aria-label={`Действие жесткого условия метрики ${metricLabel(rule)}`}
                         value={rule.hardGateAction ?? 'block'}
                         disabled={!canEditProfileSettings}
@@ -942,17 +952,17 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                         <option value="review">На проверку</option>
                         <option value="fail">Отклонить</option>
                         <option value="escalate">Эскалировать</option>
-                      </select>
-                    </label>
-                    <label className={styles.domainManagementInlineCheck}>
-                      <input
-                        type="checkbox"
+                      </Select>
+                    </Label>
+                    <Label className={styles.domainManagementInlineCheck}>
+                      <Checkbox
+
                         checked={rule.hardGate}
                         disabled={!canEditProfileSettings}
                         onChange={(event) => patchMetricRule(rule.metricId, { hardGate: event.target.checked })}
                       />
                       <span>Жесткое условие</span>
-                    </label>
+                    </Label>
                   </div>
                 ))}
               </div>
@@ -968,9 +978,9 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
             </div>
             <div className={styles.domainManagementRuleList}>
               {(matrix?.inspector?.supportedAgentTypes ?? []).map((agent) => (
-                <label key={agent.name} className={styles.domainManagementRuleToggle}>
-                  <input
-                    type="checkbox"
+                <Label key={agent.name} className={styles.domainManagementRuleToggle}>
+                  <Checkbox
+
                     checked={agentTypes.includes(agent.name)}
                     disabled={!canEditProfileSettings}
                     onChange={(event) => toggleAgentType(agent.name, event.target.checked)}
@@ -979,7 +989,7 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
                     <strong>{agent.name}</strong>
                     <small>{agent.level ?? agent.category ?? '—'}</small>
                   </span>
-                </label>
+                </Label>
               ))}
             </div>
           </section>
@@ -990,77 +1000,68 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
               <span>Необязательное переопределение одного правила для окружения.</span>
             </div>
             <div className={styles.domainManagementFormGrid}>
-              <label>
+              <Label>
                 <span>Правило</span>
-                <select className={styles.select} value={overrideRuleId} disabled={!canEditProfileSettings} onChange={(event) => setOverrideRuleId(event.target.value)}>
+                <Select value={overrideRuleId} disabled={!canEditProfileSettings} onChange={(event) => setOverrideRuleId(event.target.value)}>
                   <option value="">Не менять</option>
                   {overrideOptions.map((option) => (
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
-                </select>
-              </label>
-              <label>
+                </Select>
+              </Label>
+              <Label>
                 <span>Окружение</span>
-                <input className={styles.input} value={overrideEnvironment} disabled={!canEditProfileSettings} onChange={(event) => setOverrideEnvironment(event.target.value)} />
-              </label>
-              <label>
+                <Input className={styles.input} value={overrideEnvironment} disabled={!canEditProfileSettings} onChange={(event) => setOverrideEnvironment(event.target.value)} />
+              </Label>
+              <Label>
                 <span>Вес</span>
-                <input className={styles.input} type="number" value={overrideWeight} disabled={!canEditProfileSettings} onChange={(event) => setOverrideWeight(event.target.value)} />
-              </label>
-              <label>
+                <Input className={styles.input} type="number" value={overrideWeight} disabled={!canEditProfileSettings} onChange={(event) => setOverrideWeight(event.target.value)} />
+              </Label>
+              <Label>
                 <span>Предупреждение</span>
-                <input className={styles.input} type="number" step={0.01} value={overrideWarn} disabled={!canEditProfileSettings} onChange={(event) => setOverrideWarn(event.target.value)} />
-              </label>
-              <label>
+                <Input className={styles.input} type="number" step={0.01} value={overrideWarn} disabled={!canEditProfileSettings} onChange={(event) => setOverrideWarn(event.target.value)} />
+              </Label>
+              <Label>
                 <span>Отказ</span>
-                <input className={styles.input} type="number" step={0.01} value={overrideFail} disabled={!canEditProfileSettings} onChange={(event) => setOverrideFail(event.target.value)} />
-              </label>
-              <label>
+                <Input className={styles.input} type="number" step={0.01} value={overrideFail} disabled={!canEditProfileSettings} onChange={(event) => setOverrideFail(event.target.value)} />
+              </Label>
+              <Label>
                 <span>Режим</span>
-                <select className={styles.select} value={overrideGateMode} disabled={!canEditProfileSettings} onChange={(event) => setOverrideGateMode(event.target.value)}>
+                <Select value={overrideGateMode} disabled={!canEditProfileSettings} onChange={(event) => setOverrideGateMode(event.target.value)}>
                   <option value="blocking">Блокирующий</option>
                   <option value="conditional">Условный</option>
                   <option value="warning">Предупреждение</option>
-                </select>
-              </label>
-              <label>
+                </Select>
+              </Label>
+              <Label>
                 <span>Действие</span>
-                <select className={styles.select} value={overrideAction} disabled={!canEditProfileSettings} onChange={(event) => setOverrideAction(event.target.value)}>
+                <Select value={overrideAction} disabled={!canEditProfileSettings} onChange={(event) => setOverrideAction(event.target.value)}>
                   <option value="block">Блокировать</option>
                   <option value="review">На проверку</option>
                   <option value="fail">Отклонить</option>
                   <option value="escalate">Эскалировать</option>
-                </select>
-              </label>
-              <label>
+                </Select>
+              </Label>
+              <Label>
                 <span>Критичность</span>
-                <select className={styles.select} value={overrideSeverity} disabled={!canEditProfileSettings} onChange={(event) => setOverrideSeverity(event.target.value)}>
+                <Select value={overrideSeverity} disabled={!canEditProfileSettings} onChange={(event) => setOverrideSeverity(event.target.value)}>
                   <option value="critical">Критическая</option>
                   <option value="high">Высокая</option>
                   <option value="medium">Средняя</option>
                   <option value="low">Низкая</option>
-                </select>
-              </label>
+                </Select>
+              </Label>
             </div>
-            <label className={styles.domainManagementInlineCheck}>
-              <input type="checkbox" checked={overrideHardGate} disabled={!canEditProfileSettings} onChange={(event) => setOverrideHardGate(event.target.checked)} />
+            <Label className={styles.domainManagementInlineCheck}>
+              <Checkbox  checked={overrideHardGate} disabled={!canEditProfileSettings} onChange={(event) => setOverrideHardGate(event.target.checked)} />
               <span>Переопределить жесткое условие</span>
-            </label>
+            </Label>
           </section>
           </>
         ) : null}
 
-        <div className={styles.domainManagementDrawerFooter}>
-          <button type="button" className={styles.secondaryButton} onClick={onClose} disabled={isSaving}>
-            Отмена
-          </button>
-          <button type="submit" className={styles.primaryButton} data-testid="domain-management-save" disabled={isSubmitDisabled}>
-            <Save size={16} />
-            {isSaving ? 'Сохранение...' : 'Сохранить'}
-          </button>
-        </div>
       </form>
-    </div>
+    </AppDetailsDrawer>
   );
 };
 
@@ -1303,11 +1304,11 @@ export const DomainManagementPage: React.FC = () => {
       subtitle="Определите, какие группы метрик используются в каждом домене, и настройте модель расчета итогового балла."
       toolbar={
         <>
-          <button type="button" className={styles.secondaryButton} onClick={() => { void matrixQuery.refetch(); }}>
+          <Button type="button" className={styles.secondaryButton} onClick={() => { void matrixQuery.refetch(); }}>
             <RefreshCw size={16} />
             Обновить
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             className={styles.primaryButton}
             data-testid="domain-management-create"
@@ -1315,36 +1316,35 @@ export const DomainManagementPage: React.FC = () => {
           >
             <Plus size={16} />
             Создать домен
-          </button>
+          </Button>
         </>
       }
     >
       <div className={styles.domainManagementLayout}>
-        <main className={styles.domainManagementMain}>
+        <div className={styles.domainManagementMain}>
           <div className={styles.tabs}>
-            <button type="button" className={`${styles.tabButton} ${styles.tabButtonActive}`}>
+            <Button type="button" className={`${styles.tabButton} ${styles.tabButtonActive}`}>
               <span className={styles.tabButtonLabel}>Матрица доменов</span>
-            </button>
-            <button type="button" className={styles.tabButton} onClick={() => { window.location.href = '/agentops/metric-library'; }}>
+            </Button>
+            <Button type="button" className={styles.tabButton} onClick={() => { window.location.href = '/agentops/metric-library'; }}>
               <span className={styles.tabButtonLabel}>Библиотека метрик</span>
-            </button>
+            </Button>
           </div>
 
           <section className={styles.domainManagementToolbar}>
-            <label className={styles.domainManagementSearch}>
+            <Label className={styles.domainManagementSearch}>
               <Search size={16} />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск доменов..." />
-            </label>
-            <select className={styles.select} value={status} onChange={(event) => setStatus(event.target.value)}>
+              <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск доменов..." />
+            </Label>
+            <Select value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="">Все статусы</option>
               <option value="assigned">Назначено</option>
               <option value="partial">Частично</option>
               <option value="not_assigned">Не назначено</option>
               <option value="conflict">Конфликт</option>
-            </select>
+            </Select>
             {availableEnvironments.length > 0 ? (
-              <select
-                className={styles.select}
+              <Select
                 data-testid="domain-management-environment"
                 value={environment}
                 onChange={(event) => setEnvironment(event.target.value)}
@@ -1353,12 +1353,12 @@ export const DomainManagementPage: React.FC = () => {
                 {availableEnvironments.map((item) => (
                   <option key={item} value={item}>{item}</option>
                 ))}
-              </select>
+              </Select>
             ) : null}
-            <label className={styles.domainManagementCheck}>
-              <input type="checkbox" checked={conflictsOnly} onChange={(event) => setConflictsOnly(event.target.checked)} />
+            <Label className={styles.domainManagementCheck}>
+              <Checkbox  checked={conflictsOnly} onChange={(event) => setConflictsOnly(event.target.checked)} />
               <span>Только конфликты</span>
-            </label>
+            </Label>
             <div className={styles.domainManagementLegend}>
               {Object.entries(STATUS_LABELS).map(([key, label]) => (
                 <span key={key} className={statusClass(key)}>
@@ -1374,10 +1374,10 @@ export const DomainManagementPage: React.FC = () => {
           ) : matrixQuery.error ? (
             <div className={styles.errorState}>
               <span>Не удалось загрузить матрицу доменов.</span>
-              <button type="button" className={styles.secondaryButton} onClick={() => { void matrixQuery.refetch(); }}>
+              <Button type="button" className={styles.secondaryButton} onClick={() => { void matrixQuery.refetch(); }}>
                 <RefreshCw size={16} />
                 Повторить
-              </button>
+              </Button>
             </div>
           ) : matrix && matrix.domains.length > 0 ? (
             <section className={styles.domainManagementTableWrap} style={matrixColumnStyle}>
@@ -1435,7 +1435,7 @@ export const DomainManagementPage: React.FC = () => {
           ) : (
             <div className={styles.emptyState}>Домены не найдены.</div>
           )}
-        </main>
+        </div>
 
         <aside className={styles.domainManagementInspector}>
           <div className={styles.domainManagementInspectorHeader}>
@@ -1449,7 +1449,7 @@ export const DomainManagementPage: React.FC = () => {
                 </span>
               ) : null}
             </div>
-            <button
+            <Button
               type="button"
               className={styles.iconButton}
               data-testid="domain-management-edit"
@@ -1458,7 +1458,7 @@ export const DomainManagementPage: React.FC = () => {
               title="Редактировать домен"
             >
               <Settings2 size={17} />
-            </button>
+            </Button>
           </div>
 
           {!selectedProfile ? (
@@ -1596,14 +1596,14 @@ export const DomainManagementPage: React.FC = () => {
                         {conflict.suggestedFix ? <small>{conflict.suggestedFix}</small> : null}
                       </span>
                       {target ? (
-                        <button
+                        <Button
                           type="button"
                           className={styles.domainManagementConflictAction}
                           onClick={() => openEditorForConflict(conflict)}
                           aria-label={`Открыть правило ${conflict.title ?? conflict.code}`}
                         >
                           Открыть правило
-                        </button>
+                        </Button>
                       ) : null}
                     </div>
                   );
@@ -1632,13 +1632,13 @@ export const DomainManagementPage: React.FC = () => {
               <p className={styles.domainManagementMuted}>Нет оцененных агентов для выбранной версии профиля.</p>
             )}
             {affectedAgents.length > 6 ? (
-              <button
+              <Button
                 type="button"
                 className={styles.domainManagementTextButton}
                 onClick={() => setShowAllAgents((current) => !current)}
               >
                 {showAllAgents ? 'Свернуть' : `Показать все (${affectedAgents.length})`}
-              </button>
+              </Button>
             ) : null}
           </section>
         </aside>

@@ -22,6 +22,7 @@ import com.svedentsov.qa.iam.infrastructure.IamAuditRepository;
 import com.svedentsov.qa.iam.infrastructure.IamIdentityRepository;
 import com.svedentsov.qa.iam.security.IamUserPrincipal;
 import com.svedentsov.qa.iam.security.LocalAuthorizationRevocationBus;
+import com.svedentsov.qa.shared.security.auth.LoginAttemptLimiter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -57,6 +58,7 @@ public class IamAdminService {
     private final TransactionalOperator transactions;
     private final LocalAuthorizationRevocationBus revocations;
     private final IamCanonicalAuditProducer canonicalAudit;
+    private LoginAttemptLimiter loginAttemptLimiter;
 
     @Autowired
     public IamAdminService(
@@ -102,6 +104,11 @@ public class IamAdminService {
                 new LocalAuthorizationRevocationBus(),
                 IamCanonicalAuditProducer.failClosedUnconfigured()
         );
+    }
+
+    @Autowired(required = false)
+    void setLoginAttemptLimiter(LoginAttemptLimiter loginAttemptLimiter) {
+        this.loginAttemptLimiter = loginAttemptLimiter;
     }
 
     public IamAdminService(
@@ -365,10 +372,17 @@ public class IamAdminService {
                                                     legacyAuditId, userId, legacyEvent.occurredAt()
                                             ));
                                 }))
+                                .then(resetLoginThrottle(user.username(), "password_reset"))
                                 .as(transactions::transactional)
                 ))
                 .thenReturn(new IamAdminDtos.TemporaryPassword(credential, expiresAt))
                 .doOnSuccess(ignored -> revocations.revokeUser(userId));
+    }
+
+    private Mono<Void> resetLoginThrottle(String username, String trigger) {
+        return loginAttemptLimiter == null
+                ? Mono.empty()
+                : loginAttemptLimiter.resetFailures(username, trigger).then();
     }
 
     public Mono<Void> revokeSessions(UUID userId, String reason, Actor actor) {

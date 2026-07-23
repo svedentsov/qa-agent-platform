@@ -14,9 +14,10 @@ describe('MetricsHubPage', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    window.history.replaceState({}, '', '/agentops/metrics-hub');
   });
 
-  it('marks invalid date range and does not send it to the dashboard query', async () => {
+  it('marks invalid draft range, disables apply and keeps the last applied query', async () => {
     const user = userEvent.setup();
     vi.mocked(useEvaluationModels).mockReturnValue({ data: [] } as ReturnType<typeof useEvaluationModels>);
     vi.mocked(useMetricsHub).mockReturnValue({
@@ -32,6 +33,7 @@ describe('MetricsHubPage', () => {
         <MetricsHubPage />
       </RouterProvider>
     );
+    const initialQuery = vi.mocked(useMetricsHub).mock.calls.at(-1)?.[0];
     const dateInputs = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="date"]'));
 
     await user.clear(dateInputs[0]);
@@ -42,16 +44,75 @@ describe('MetricsHubPage', () => {
     expect(dateInputs[0].getAttribute('aria-invalid')).toBe('true');
     expect(dateInputs[1].getAttribute('aria-invalid')).toBe('true');
     expect(screen.getAllByText('Дата окончания должна быть не раньше даты начала').length).toBeGreaterThan(0);
+    expect((screen.getByRole('button', { name: 'Применить' }) as HTMLButtonElement).disabled).toBe(true);
 
     await waitFor(() => {
-      expect(vi.mocked(useMetricsHub).mock.calls.at(-1)?.[0]).toEqual(
-        expect.objectContaining({
-          start: undefined,
-          end: undefined,
-          compareStart: undefined,
-          compareEnd: undefined,
-        })
-      );
+      expect(vi.mocked(useMetricsHub).mock.calls.at(-1)?.[0]).toEqual(initialQuery);
     });
+  });
+
+  it('applies filters to the query and URL only after confirmation', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useEvaluationModels).mockReturnValue({ data: [] } as ReturnType<typeof useEvaluationModels>);
+    vi.mocked(useMetricsHub).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useMetricsHub>);
+
+    render(
+      <RouterProvider>
+        <MetricsHubPage />
+      </RouterProvider>
+    );
+
+    await user.type(screen.getByRole('searchbox', { name: 'Агент' }), 'support-agent');
+    expect(vi.mocked(useMetricsHub).mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ agentName: '' }));
+
+    await user.click(screen.getByRole('button', { name: 'Применить' }));
+
+    await waitFor(() => {
+      expect(vi.mocked(useMetricsHub).mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ agentName: 'support-agent' }));
+      expect(window.location.search).toContain('agent=support-agent');
+    });
+  });
+
+  it('uses the same Fluent Select control as Users for finite model choices', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useEvaluationModels).mockReturnValue({
+      data: [{
+        id: 'model-1',
+        name: 'Основная модель',
+        publishedVersionId: 'version-1',
+        draftVersionId: null,
+      }],
+    } as unknown as ReturnType<typeof useEvaluationModels>);
+    vi.mocked(useMetricsHub).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useMetricsHub>);
+
+    render(
+      <RouterProvider>
+        <MetricsHubPage />
+      </RouterProvider>
+    );
+
+    const modelSelect = screen.getByRole('combobox', { name: 'Модель' });
+    expect(modelSelect.tagName).toBe('SELECT');
+    expect(screen.getByRole('option', { name: 'Основная модель' })).toBeTruthy();
+
+    await user.selectOptions(modelSelect, 'version-1');
+    expect((modelSelect as HTMLSelectElement).value).toBe('version-1');
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Сравнение' }), 'model');
+    await user.click(screen.getByRole('button', { name: 'Дополнительные фильтры' }));
+    const baselineSelect = await screen.findByRole('combobox', { name: 'Базовая версия модели' });
+    expect(baselineSelect.tagName).toBe('SELECT');
   });
 });

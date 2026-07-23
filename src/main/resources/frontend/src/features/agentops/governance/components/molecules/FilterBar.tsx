@@ -1,6 +1,5 @@
 import React from 'react';
-import { RefreshCw } from 'lucide-react';
-import styles from '../../styles/AgentOpsGovernance.module.css';
+import { MetricsFilterBar } from '../../../metrics/components';
 
 interface FilterBarProps {
   children: React.ReactNode;
@@ -9,13 +8,12 @@ interface FilterBarProps {
 }
 
 export const FilterBar: React.FC<FilterBarProps> = ({ children, isRefreshing = false, onRefresh }) => (
-  <div className={`${styles.panel} ${styles.filterBar}`}>
+  <MetricsFilterBar
+    isRefreshing={isRefreshing}
+    onRefresh={onRefresh}
+    label="Фильтры метрик"
+  >
     {children}
-    {onRefresh ? (
-      <button type="button" className={styles.iconButton} onClick={onRefresh} title="Обновить">
-        <RefreshCw size={16} className={isRefreshing ? styles.spin : undefined} />
-      </button>
-    ) : null}
-  </div>
+  </MetricsFilterBar>
 );
 

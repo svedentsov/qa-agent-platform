@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Button } from '@fluentui/react-components';
 import { Check, Copy, KeyRound, TriangleAlert } from 'lucide-react';
-import { Modal } from '../../../components/Modal';
+import { AppDialog } from '../../../components/fluent/AppDialog';
 import styles from '../IamManagement.module.css';
 
 interface OneTimeCredentialDialogProps {
@@ -27,7 +28,13 @@ export const OneTimeCredentialDialog = ({
   };
 
   return (
-    <Modal isOpen={open} onClose={onClose} title="Временный пароль создан" maxWidth="560px">
+    <AppDialog
+      open={open}
+      onOpenChange={(nextOpen) => !nextOpen && onClose()}
+      title="Временный пароль создан"
+      width={560}
+      actions={<Button appearance="primary" onClick={onClose}>Я сохранил пароль</Button>}
+    >
       <div className={styles.secretDialog}>
         <div className={styles.warningBox} role="status">
           <TriangleAlert size={20} />
@@ -43,12 +50,11 @@ export const OneTimeCredentialDialog = ({
         <div className={styles.secretValue}>
           <KeyRound size={18} aria-hidden="true" />
           <code>{temporaryPassword}</code>
-          <button type="button" onClick={copy} aria-label="Скопировать временный пароль">
+          <Button appearance="subtle" onClick={copy} aria-label="Скопировать временный пароль">
             {copied ? <Check size={18} /> : <Copy size={18} />}
-          </button>
+          </Button>
         </div>
-        <button type="button" className={styles.primaryButton} onClick={onClose}>Я сохранил пароль</button>
       </div>
-    </Modal>
+    </AppDialog>
   );
 };

@@ -538,7 +538,7 @@
 }
 
 .noSteps {
-  color: hsl(var(--muted-foreground, 215.4 16.3% 46.9%));
+  color: hsl(var(--muted-foreground, 215.4 16.3% 43%));
   font-size: 0.875rem;
   text-align: center;
   padding: 2rem;

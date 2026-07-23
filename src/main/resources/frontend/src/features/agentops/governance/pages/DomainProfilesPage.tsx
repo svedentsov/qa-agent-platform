@@ -1,4 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Button,
+  Checkbox,
+  Popover,
+  PopoverSurface,
+  PopoverTrigger,
+} from '@fluentui/react-components';
 import toast from 'react-hot-toast';
 import {
   AlertTriangle,
@@ -25,6 +32,7 @@ import {
 } from '../types';
 import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Select } from '@fluentui/react-components';
 
 const formatNumber = (value?: number | null, digits = 2): string => {
   if (value === undefined || value === null || Number.isNaN(Number(value))) {
@@ -367,8 +375,7 @@ export const DomainProfilesPage: React.FC = () => {
       subtitle="Матрица профилей оценки, наследования, конфликтов и поддерживаемых типов агентов."
       toolbar={(
         <div className={styles.domainProfilesToolbar}>
-          <select
-            className={styles.select}
+          <Select
             value={environment}
             onChange={(event) => setEnvironment(event.target.value)}
             aria-label="Среда"
@@ -377,19 +384,19 @@ export const DomainProfilesPage: React.FC = () => {
             {(workspace?.environments ?? []).filter(isConcreteEnvironment).map((item) => (
               <option key={item} value={item}>{environmentLabel(item)}</option>
             ))}
-          </select>
-          <button className={styles.secondaryButton} type="button" onClick={() => setCompareOpen((value) => !value)}>
+          </Select>
+          <Button className={styles.secondaryButton} type="button" onClick={() => setCompareOpen((value) => !value)}>
             <GitCompare size={16} />
             Сравнить
-          </button>
-          <button className={styles.secondaryButton} type="button" onClick={() => workspaceQuery.refetch()} disabled={workspaceQuery.isFetching}>
+          </Button>
+          <Button className={styles.secondaryButton} type="button" onClick={() => workspaceQuery.refetch()} disabled={workspaceQuery.isFetching}>
             <RefreshCw size={16} />
             Обновить
-          </button>
-          <button className={styles.primaryButton} type="button" onClick={createProfile} disabled={isBusy}>
+          </Button>
+          <Button className={styles.primaryButton} type="button" onClick={createProfile} disabled={isBusy}>
             <Plus size={16} />
             Создать профиль
-          </button>
+          </Button>
         </div>
       )}
     >
@@ -411,7 +418,7 @@ export const DomainProfilesPage: React.FC = () => {
             {(workspace?.domains ?? []).map((domain) => {
               const code = canonicalDomainCode(domain.code);
               return (
-              <button
+              <Button
                 key={domain.code}
                 type="button"
                 className={`${styles.domainProfilesDomainButton} ${domainCode === code || canonicalDomainCode(workspace?.selectedDomainCode) === code ? styles.domainProfilesDomainButtonActive : ''}`}
@@ -424,16 +431,16 @@ export const DomainProfilesPage: React.FC = () => {
                 <span className={domain.conflictCount ? styles.domainProfilesCounterDanger : styles.domainProfilesCounter}>
                   {domain.profileCount}
                 </span>
-              </button>
+              </Button>
             );
             })}
           </div>
         </aside>
 
-        <main className={styles.domainProfilesMain}>
+        <div className={styles.domainProfilesMain}>
           <section className={styles.domainProfilesCards}>
             {(workspace?.profiles ?? []).map((profile) => (
-              <button
+              <Button
                 key={profile.id}
                 type="button"
                 className={`${styles.domainProfileCard} ${profile.id === selectedProfile?.id ? styles.domainProfileCardActive : ''}`}
@@ -453,7 +460,7 @@ export const DomainProfilesPage: React.FC = () => {
                     {profile.overrideCount} {pluralRu(profile.overrideCount, 'переопределение', 'переопределения', 'переопределений')}
                   </span>
                 </span>
-              </button>
+              </Button>
             ))}
           </section>
 
@@ -490,39 +497,40 @@ export const DomainProfilesPage: React.FC = () => {
                 <span><AlertTriangle size={14} /> Конфликт</span>
               </div>
               <div className={styles.domainProfilesColumnSettings}>
-                <button
-                  className={styles.secondaryButton}
-                  type="button"
-                  aria-expanded={columnSettingsOpen}
-                  aria-controls="domain-profile-column-settings"
-                  onClick={() => setColumnSettingsOpen((value) => !value)}
+                <Popover
+                  open={columnSettingsOpen}
+                  onOpenChange={(_, data) => setColumnSettingsOpen(data.open)}
+                  positioning="below-end"
                 >
-                  <SlidersHorizontal size={15} />
-                  Настроить столбцы
-                </button>
-                {columnSettingsOpen ? (
-                  <div
+                  <PopoverTrigger disableButtonEnhancement>
+                    <Button
+                      appearance="secondary"
+                      icon={<SlidersHorizontal size={15} />}
+                      aria-expanded={columnSettingsOpen}
+                    >
+                      Настроить столбцы
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverSurface
                     id="domain-profile-column-settings"
                     className={styles.domainProfilesColumnPopover}
-                    role="dialog"
                     aria-label="Настройки столбцов матрицы"
                   >
                     <strong>Столбцы матрицы</strong>
                     {MATRIX_COLUMNS.map((column) => (
-                      <label key={column.id} className={styles.domainProfilesColumnOption}>
-                        <input
-                          type="checkbox"
+                      <Checkbox
+                          key={column.id}
+                          className={styles.domainProfilesColumnOption}
                           checked={visibleColumns[column.id]}
                           onChange={() => toggleColumn(column.id)}
-                        />
-                        <span>{column.label}</span>
-                      </label>
+                          label={column.label}
+                      />
                     ))}
-                    <button className={styles.textButton} type="button" onClick={resetColumns}>
+                    <Button appearance="subtle" onClick={resetColumns}>
                       Сбросить столбцы
-                    </button>
-                  </div>
-                ) : null}
+                    </Button>
+                  </PopoverSurface>
+                </Popover>
               </div>
             </div>
 
@@ -574,9 +582,9 @@ export const DomainProfilesPage: React.FC = () => {
                       {visibleColumns.scenarios ? <td>{scenarioLabels(row.metric.rule.scenarioTypes)}</td> : null}
                       {visibleColumns.escalation ? <td>{row.metric.environmentOverride?.escalationTarget ?? row.metric.escalationTarget ?? '—'}</td> : null}
                       <td>
-                        <button className={styles.iconButton} type="button" title="Переопределить для среды" onClick={() => quickOverride(row.metric)}>
+                        <Button className={styles.iconButton} type="button" title="Переопределить для среды" onClick={() => quickOverride(row.metric)}>
                           <SlidersHorizontal size={15} />
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -589,7 +597,7 @@ export const DomainProfilesPage: React.FC = () => {
               </table>
             </div>
           </section>
-        </main>
+        </div>
 
         <aside className={styles.domainProfilesInspector}>
           <section className={styles.domainProfilesInspectorSection}>
@@ -606,7 +614,7 @@ export const DomainProfilesPage: React.FC = () => {
             <h3>Поддерживаемые типы агентов</h3>
             <div className={styles.domainProfilesAgentList}>
               {(workspace?.inspector.supportedAgentTypes ?? []).slice(0, 12).map((agent) => (
-                <button
+                <Button
                   key={agent.name}
                   type="button"
                   className={`${styles.domainProfilesAgentButton} ${agent.supported ? styles.domainProfilesAgentButtonActive : ''}`}
@@ -614,7 +622,7 @@ export const DomainProfilesPage: React.FC = () => {
                 >
                   <span><UserCheck size={14} /> {agent.name}</span>
                   <span>{agent.supported ? 'Да' : 'Нет'}</span>
-                </button>
+                </Button>
               ))}
             </div>
           </section>

@@ -5,6 +5,8 @@ import com.svedentsov.qa.assistant.contract.AssistantErrorCode;
 import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
 import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
 import com.svedentsov.qa.assistant.contract.AssistantTurnRequest;
+import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
+import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -66,6 +68,36 @@ class AssistantFailureDiagnosticCaptureTest {
                 .containsEntry("captureStatus", "STREAM_ENDED_WITHOUT_TERMINAL")
                 .containsEntry("interactionMode", "AGENT")
                 .doesNotContainKeys("failureType", "stackFrames", "causeChain");
+    }
+
+    @Test
+    void capturesProtectedSourceCodeWithoutChangingThePublicClassification() {
+        UUID foreignSourceId = UUID.fromString("00000000-0000-4000-8000-000000000099");
+        SourceResolutionException failure = new SourceResolutionException(
+                SourceFailureCode.SOURCE_FORBIDDEN,
+                foreignSourceId
+        );
+        AssistantStreamEvent.Error publicError = new AssistantStreamEvent.Error(
+                SourceFailureCode.SOURCE_NOT_FOUND.publicMessage(),
+                AssistantErrorCode.INTEGRITY_FAILURE,
+                false,
+                "assistant-source-test"
+        );
+
+        Map<String, Object> captured = AssistantFailureDiagnosticCapture.captured(
+                failure,
+                AssistantInteractionMode.AGENT,
+                publicError
+        );
+
+        assertThat(captured)
+                .containsEntry("errorCode", "INTEGRITY_FAILURE")
+                .containsEntry("failureCode", "SOURCE_FORBIDDEN")
+                .containsEntry("sourceReference", "00000000-…000099")
+                .containsEntry("safeMessage", SourceFailureCode.SOURCE_NOT_FOUND.publicMessage())
+                .containsEntry("interactionMode", "AGENT");
+        assertThat(String.valueOf(captured))
+                .doesNotContain(foreignSourceId.toString(), "SOURCE_NOT_FOUND public lookup");
     }
 
     private AssistantTurnRequest request(String query) {

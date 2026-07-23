@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button, Field, Input, SearchBox, Select, Tab, TabList } from '@fluentui/react-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
@@ -20,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { useRouter } from '../../../hooks/useRouter';
+import { AppDialog } from '../../../components/fluent/AppDialog';
 import {
   approveTestbenchBaseline,
   compareTestbenchRuns,
@@ -248,13 +250,9 @@ function CodeBlock({
       <header className={styles.codeHeader}>
         <strong>{title}</strong>
         <div className={styles.codeActions}>
-          {formatButton ? <button type="button">Форматировать</button> : null}
-          <button type="button" aria-label={`Копировать: ${title}`} onClick={() => copyText(text)}>
-            <Copy size={14} />
-          </button>
-          <button type="button" aria-label={`Развернуть: ${title}`}>
-            <Maximize2 size={14} />
-          </button>
+          {formatButton ? <Button type="button" appearance="transparent" size="small">Форматировать</Button> : null}
+          <Button type="button" appearance="subtle" size="small" aria-label={`Копировать: ${title}`} onClick={() => copyText(text)} icon={<Copy size={14} />} />
+          <Button type="button" appearance="subtle" size="small" aria-label={`Развернуть: ${title}`} icon={<Maximize2 size={14} />} />
         </div>
       </header>
       <div className={`${styles.codePanel} ${dark ? styles.codePanelDark : styles.codePanelLight}`}>
@@ -285,10 +283,8 @@ function AgentCatalogSidebar({
         <strong>Платформа ИИ-агентов</strong>
       </div>
       <div className={styles.catalogSearch}>
-        <input placeholder="Поиск агентов..." />
-        <button type="button" aria-label="Фильтр агентов">
-          <Filter size={15} />
-        </button>
+        <SearchBox placeholder="Поиск агентов..." aria-label="Поиск агентов" />
+        <Button type="button" appearance="subtle" aria-label="Фильтр агентов" icon={<Filter size={15} />} />
       </div>
       <div className={styles.catalogScroll}>
         {groups.map((group) => (
@@ -298,8 +294,9 @@ function AgentCatalogSidebar({
               <small>{group.count} агентов</small>
             </header>
             {group.agents.map((agent) => (
-              <button
+              <Button
                 type="button"
+                appearance="subtle"
                 className={`${styles.agentRow} ${agent.name === agentName ? styles.agentRowActive : ''}`}
                 key={agent.name}
                 aria-current={agent.name === agentName ? 'page' : undefined}
@@ -308,7 +305,7 @@ function AgentCatalogSidebar({
                 <span className={styles.agentGlyph}>◇</span>
                 <span>{agent.name}</span>
                 <i />
-              </button>
+              </Button>
             ))}
           </section>
         ))}
@@ -347,14 +344,20 @@ function BaselineDialog({
   pending: boolean;
 }) {
   return (
-    <div className={styles.modalBackdrop} role="dialog" aria-modal="true" aria-label="Утвердить базовую версию">
-      <div className={styles.modal}>
-        <header>
-          <strong>Утвердить базовую версию?</strong>
-          <button type="button" aria-label="Закрыть" onClick={onClose}>
-            <X size={18} />
-          </button>
-        </header>
+    <AppDialog
+      open
+      modalType="alert"
+      title="Утвердить базовую версию?"
+      onOpenChange={(open) => !open && onClose()}
+      actions={(
+        <>
+          <Button appearance="secondary" onClick={onClose} disabled={pending}>Отмена</Button>
+          <Button appearance="primary" onClick={onApprove} disabled={pending} icon={<BadgeCheck size={15} />}>
+            {pending ? 'Утверждаем…' : 'Утвердить базовую версию'}
+          </Button>
+        </>
+      )}
+    >
         <dl>
           <dt>Агент</dt>
           <dd>{run.agentName}</dd>
@@ -364,15 +367,7 @@ function BaselineDialog({
           <dd>{verdictLabels[run.verdict || ''] || run.verdict}</dd>
         </dl>
         <p>Текущая активная базовая версия сценария будет заменена этим прогоном.</p>
-        <footer>
-          <button type="button" className={styles.secondaryButton} onClick={onClose}>Отмена</button>
-          <button type="button" className={styles.primaryButton} onClick={onApprove} disabled={pending}>
-            <BadgeCheck size={15} />
-            Утвердить базовую версию
-          </button>
-        </footer>
-      </div>
-    </div>
+    </AppDialog>
   );
 }
 
@@ -419,67 +414,68 @@ function ScenarioPanel({
     <aside className={styles.scenarioPanel}>
       <section>
         <h2>Сценарий</h2>
-        <label>Пакет сценариев</label>
-        <select value={packageId} onChange={(event) => onPackageChange(event.target.value)}>
+        <Field label="Пакет сценариев">
+        <Select value={packageId} onChange={(event) => onPackageChange(event.target.value)}>
           {packages.map((item) => (
             <option value={item.id} key={item.id}>
               {translateValue(item.title, packageTitleLabels)} {item.version}
             </option>
           ))}
-        </select>
+        </Select>
+        </Field>
 
-        <label>Сценарий</label>
-        <select value={scenarioId} onChange={(event) => onScenarioChange(event.target.value)}>
+        <Field label="Сценарий">
+        <Select value={scenarioId} onChange={(event) => onScenarioChange(event.target.value)}>
           {scenarios.map((item) => <option value={item.id} key={item.id}>{item.code}: {translateValue(item.title, scenarioTitleLabels)}</option>)}
-        </select>
+        </Select>
+        </Field>
 
-        <label>Версия</label>
-        <select value={versionId} onChange={(event) => onVersionChange(event.target.value)}>
+        <Field label="Версия">
+        <Select value={versionId} onChange={(event) => onVersionChange(event.target.value)}>
           {versions.map((item) => <option value={item.id} key={item.id}>{item.version}{item.active ? ' (активная)' : ''}</option>)}
-        </select>
-        <button type="button" className={styles.linkButton}>Просмотр сценария</button>
+        </Select>
+        </Field>
+        <Button type="button" appearance="transparent" className={styles.linkButton}>Просмотр сценария</Button>
       </section>
 
       <section>
         <header className={styles.panelHeader}>
           <h3>Входные данные (JSON)</h3>
-          <button type="button" aria-label="Копировать входные данные" onClick={() => copyText(stringifyJson(activeVersion?.inputPayload))}>
-            <Copy size={14} />
-          </button>
+          <Button type="button" appearance="subtle" size="small" aria-label="Копировать входные данные" onClick={() => copyText(stringifyJson(activeVersion?.inputPayload))} icon={<Copy size={14} />} />
         </header>
         <pre className={styles.payloadPreview}>{stringifyJson(activeVersion?.inputPayload)}</pre>
       </section>
 
       <section>
         <h3>Конфигурация запуска</h3>
-        <label>Модель</label>
-        <select value={model} onChange={(event) => onModelChange(event.target.value)}>
+        <Field label="Модель">
+        <Select value={model} onChange={(event) => onModelChange(event.target.value)}>
           <option value={model}>{model}</option>
           <option value="gpt-4o-2024-05-13">gpt-4o-2024-05-13</option>
           <option value="local-ollama-qwen2.5">local-ollama-qwen2.5</option>
-        </select>
+        </Select>
+        </Field>
 
-        <label>Окружение</label>
-        <select value={environment} onChange={(event) => onEnvironmentChange(event.target.value)}>
+        <Field label="Окружение">
+        <Select value={environment} onChange={(event) => onEnvironmentChange(event.target.value)}>
           <option value="prod-like (eu-central-1)">{environmentLabels['prod-like (eu-central-1)']}</option>
           <option value="stage-local">{environmentLabels['stage-local']}</option>
-        </select>
+        </Select>
+        </Field>
 
-        <label>Доступ к инструментам</label>
+        <strong>Доступ к инструментам</strong>
         <div className={styles.toolAccess}>
           <span>Разрешенные инструменты (6)</span>
-          <button type="button">Настроить</button>
+          <Button type="button" appearance="transparent">Настроить</Button>
         </div>
 
         <div className={styles.dualFields}>
-          <label>
-            <span>Порог уверенности</span>
-            <input type="number" min={0} max={1} step={0.01} value={confidence} onChange={(event) => onConfidenceChange(Number(event.target.value))} />
-          </label>
-          <label>
-            <span>Бюджет токенов</span>
-            <input type="number" min={100} max={20000} value={tokenBudget} onChange={(event) => onTokenBudgetChange(Number(event.target.value))} />
-          </label>
+          <Field label="Порог уверенности">
+            <Input type="number" min={0} max={1} step={0.01} value={String(confidence)} onChange={(event) => onConfidenceChange(Number(event.target.value))} />
+          </Field>
+          <Field label="Бюджет токенов">
+            <Input type="number" min={100} max={20000} value={String(tokenBudget)} onChange={(event) => onTokenBudgetChange(Number(event.target.value))} />
+          </Field>
         </div>
         <details className={styles.disclosure}>
           <summary>Дополнительные параметры</summary>
@@ -510,20 +506,22 @@ function CenterPanel({
   const testCases = getTestCases(parsedOutput);
   return (
     <section className={styles.centerPanel}>
-      <div className={styles.tabs} role="tablist">
+      <TabList
+        className={styles.tabs}
+        selectedValue={activeTab}
+        onTabSelect={(_, data) => onTabChange(data.value as MainTab)}
+        aria-label="Данные прогона"
+      >
         {tabs.map((tab) => (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
+          <Tab
+            value={tab.id}
             className={activeTab === tab.id ? styles.tabActive : undefined}
-            onClick={() => onTabChange(tab.id)}
             key={tab.id}
           >
             {tab.label}
-          </button>
+          </Tab>
         ))}
-      </div>
+      </TabList>
 
       <div className={styles.centerContent}>
         {activeTab === 'input' ? (
@@ -586,13 +584,13 @@ function CenterPanel({
         {activeTab === 'artifacts' ? (
           <div className={styles.artifactList}>
             {(run?.artifacts ?? []).map((artifact) => (
-              <button type="button" key={artifact.id} onClick={() => copyText(artifact.internalUri)}>
+              <Button appearance="subtle" type="button" key={artifact.id} onClick={() => copyText(artifact.internalUri)}>
                 <FileText size={16} />
                 <span>
                   <strong>{artifact.title}</strong>
                   <small>{artifact.internalUri}</small>
                 </span>
-              </button>
+              </Button>
             ))}
             {(run?.artifacts ?? []).length === 0 ? <div className={styles.emptyState}>Внутренние артефакты появятся после прогона.</div> : null}
           </div>
@@ -711,12 +709,7 @@ export function AgentTestbenchPage({ agentName = DEFAULT_AGENT }: { agentName?: 
   const metrics = activeRun?.metrics ?? {};
 
   const createRunMutation = useMutation({
-    mutationFn: () => createTestbenchRun({
-      agentName,
-      scenarioVersionId: selectedVersionId,
-      inputPayloadOverride: null,
-      modelConfig: { model, environment, confidenceThreshold: confidence, tokenBudget },
-    }),
+    mutationFn: createTestbenchRun,
     onSuccess: (run) => {
       setActiveRunId(run.runId);
       setActiveTab('trace');
@@ -727,11 +720,7 @@ export function AgentTestbenchPage({ agentName = DEFAULT_AGENT }: { agentName?: 
   });
 
   const createRunSetMutation = useMutation({
-    mutationFn: () => createTestbenchRunSet({
-      agentName,
-      packageId: selectedPackageId,
-      modelConfig: { model, environment, confidenceThreshold: confidence, tokenBudget },
-    }),
+    mutationFn: createTestbenchRunSet,
     onSuccess: (response) => {
       setActiveRunId(response.runs[0]?.runId ?? null);
       setActiveTab('trace');
@@ -771,10 +760,10 @@ export function AgentTestbenchPage({ agentName = DEFAULT_AGENT }: { agentName?: 
             <span>Универсальный</span>
           </div>
           <nav className={styles.topNav}>
-            <button type="button"><Bell size={15} />Уведомления</button>
-            <button type="button"><FileText size={15} />Документация</button>
-            <button type="button"><Settings size={15} />Настройки</button>
-            <button type="button" className={styles.avatar}><UserCircle size={20} />AD<ChevronDown size={13} /></button>
+            <Button type="button" appearance="transparent" icon={<Bell size={15} />}>Уведомления</Button>
+            <Button type="button" appearance="transparent" icon={<FileText size={15} />}>Документация</Button>
+            <Button type="button" appearance="transparent" icon={<Settings size={15} />}>Настройки</Button>
+            <Button type="button" appearance="transparent" className={styles.avatar} icon={<UserCircle size={20} />}>AD<ChevronDown size={13} /></Button>
           </nav>
         </header>
 
@@ -784,26 +773,45 @@ export function AgentTestbenchPage({ agentName = DEFAULT_AGENT }: { agentName?: 
             <span className={styles.readyPill}>Готов к запуску</span>
           </div>
           <div className={styles.actionButtons}>
-            <button type="button" className={styles.primaryButton} disabled={!readyToRun} onClick={() => createRunMutation.mutate()}>
-              <Play size={15} />
+            <Button
+              type="button"
+              appearance="primary"
+              className={styles.primaryButton}
+              disabled={!readyToRun}
+              onClick={() => createRunMutation.mutate({
+                agentName,
+                scenarioVersionId: selectedVersionId,
+                inputPayloadOverride: null,
+                modelConfig: { model, environment, confidenceThreshold: confidence, tokenBudget },
+              })}
+              icon={<Play size={15} />}
+            >
               Запустить тест
-            </button>
-            <button type="button" className={styles.secondaryButton} disabled={!selectedPackageId || createRunSetMutation.isPending} onClick={() => createRunSetMutation.mutate()}>
-              <ClipboardCheck size={15} />
+            </Button>
+            <Button
+              type="button"
+              appearance="secondary"
+              className={styles.secondaryButton}
+              disabled={!selectedPackageId || createRunSetMutation.isPending}
+              onClick={() => createRunSetMutation.mutate({
+                agentName,
+                packageId: selectedPackageId,
+                modelConfig: { model, environment, confidenceThreshold: confidence, tokenBudget },
+              })}
+              icon={<ClipboardCheck size={15} />}
+            >
               Запустить набор
-            </button>
-            <button type="button" className={styles.secondaryButton} disabled={historyRuns.length < 2 || compareMutation.isPending} onClick={() => compareMutation.mutate()}>
-              <GitCompareArrows size={15} />
+            </Button>
+            <Button type="button" appearance="secondary" className={styles.secondaryButton} disabled={historyRuns.length < 2 || compareMutation.isPending} onClick={() => compareMutation.mutate()} icon={<GitCompareArrows size={15} />}>
               Сравнить прогоны
-            </button>
-            <button type="button" className={styles.primaryButton} disabled={!canApproveBaseline(activeRun)} onClick={() => setBaselineDialogOpen(true)}>
-              <BadgeCheck size={15} />
+            </Button>
+            <Button type="button" appearance="primary" className={styles.primaryButton} disabled={!canApproveBaseline(activeRun)} onClick={() => setBaselineDialogOpen(true)} icon={<BadgeCheck size={15} />}>
               Утвердить базовую версию
-            </button>
+            </Button>
           </div>
         </div>
 
-        <main className={styles.workArea}>
+        <div className={styles.workArea}>
           <ScenarioPanel
             packages={packages}
             scenarios={scenarios}
@@ -890,11 +898,11 @@ export function AgentTestbenchPage({ agentName = DEFAULT_AGENT }: { agentName?: 
                 <span>См. все</span>
               </header>
               {historyRuns.map((run) => (
-                <button type="button" className={run.runId === activeRunId ? styles.historyActive : undefined} key={run.runId} onClick={() => setActiveRunId(run.runId)}>
+                <Button appearance="subtle" type="button" className={run.runId === activeRunId ? styles.historyActive : undefined} key={run.runId} onClick={() => setActiveRunId(run.runId)}>
                   <span>{formatDateTime(run.startedAt)}</span>
                   <strong>{run.runId.slice(0, 8)}</strong>
                   <em className={verdictClass(run.verdict)}>{verdictLabels[run.verdict || ''] || statusLabels[run.status] || run.status}</em>
-                </button>
+                </Button>
               ))}
             </section>
 
@@ -904,14 +912,14 @@ export function AgentTestbenchPage({ agentName = DEFAULT_AGENT }: { agentName?: 
               <ChevronRight size={16} />
             </section>
           </aside>
-        </main>
+        </div>
       </div>
 
       {compareMutation.data ? (
         <div className={styles.compareDock}>
           <header>
             <strong>Сравнение прогонов</strong>
-            <button type="button" aria-label="Закрыть сравнение" onClick={() => compareMutation.reset()}><X size={16} /></button>
+            <Button type="button" appearance="subtle" aria-label="Закрыть сравнение" onClick={() => compareMutation.reset()} icon={<X size={16} />} />
           </header>
           <pre>{stringifyJson(compareMutation.data.differences)}</pre>
         </div>

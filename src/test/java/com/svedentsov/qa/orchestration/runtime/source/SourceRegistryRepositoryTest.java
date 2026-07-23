@@ -35,6 +35,7 @@ class SourceRegistryRepositoryTest {
         assertThat(SourceRegistryRepository.ACTIVE_SESSION_SOURCES_SQL)
                 .contains("binding.session_id = :sessionId", "binding.active = TRUE")
                 .contains("active_branch.active = TRUE")
+                .contains("agent_source_effective_reader_ids(source.source_id)")
                 .doesNotContain("binding.owner_id =", "binding.tenant_id =", "binding.project_id =");
         assertThat(SourceRegistryRepository.ACTIVE_SESSION_VERSIONS_SQL)
                 .contains("binding.session_id = :sessionId", "binding.active = TRUE")
@@ -53,7 +54,8 @@ class SourceRegistryRepositoryTest {
                         "binding.session_id = :sessionId",
                         "binding.branch_id = :branchId",
                         "binding.turn_id = :turnId",
-                        "registered_branch.branch_id = binding.branch_id"
+                        "registered_branch.branch_id = binding.branch_id",
+                        "agent_source_effective_reader_ids(source.source_id)"
                 )
                 .doesNotContain("registered_branch.active = TRUE", "binding.active = TRUE");
         assertThat(SourceRegistryRepository.ACCEPTED_TURN_VERSIONS_SQL)

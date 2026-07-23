@@ -58,4 +58,24 @@ class AcceptedTurnSourceContextTest {
         assertThat(new AcceptedTurnSourceContext(List.of(), List.of(), List.of(ready), true)
                 .runtimeReadinessFailure()).isNull();
     }
+
+    @Test
+    void rejectedResolutionPreservesExactTypedFailureForPostAcceptancePersistence() {
+        UUID pageId = UUID.randomUUID();
+        SourceResolutionException failure = new SourceResolutionException(
+                SourceFailureCode.SOURCE_NOT_FOUND,
+                pageId
+        );
+
+        AcceptedTurnSourceContext context = AcceptedTurnSourceContext.rejected(
+                List.of(),
+                List.of(pageId),
+                failure
+        );
+
+        assertThat(context.registryApplied()).isTrue();
+        assertThat(context.knowledgePageIds()).containsExactly(pageId);
+        assertThat(context.sourceHandles()).isEmpty();
+        assertThat(context.runtimeReadinessFailure()).isSameAs(failure);
+    }
 }

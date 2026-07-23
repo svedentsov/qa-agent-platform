@@ -1,5 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.source;
 
+import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
 import com.svedentsov.qa.chat.domain.ChatSessionService;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
@@ -44,6 +45,7 @@ public class AcceptedTurnSourceBindingService {
     private final OrchestrationTimeSource timeSource;
     private final OrchestrationIdSource idSource;
     private final SourceAclEvaluator aclEvaluator = new SourceAclEvaluator();
+    private final SourceContinuationPolicy continuationPolicy = new SourceContinuationPolicy();
 
     public AcceptedTurnSourceBindingService(
             SourceRegistryRepository repository,
@@ -77,6 +79,28 @@ public class AcceptedTurnSourceBindingService {
             UUID turnId,
             List<UUID> fileIds,
             List<UUID> knowledgePageIds
+    ) {
+        return bindAcceptedTurn(
+                sessionId,
+                branchId,
+                turnId,
+                fileIds,
+                knowledgePageIds,
+                "?",
+                AssistantInteractionMode.AGENT
+        );
+    }
+
+    /** Participates in TurnAcceptanceService's transaction and applies continuation semantics. */
+    @Transactional
+    public Mono<AcceptedTurnSourceContext> bindAcceptedTurn(
+            UUID sessionId,
+            UUID branchId,
+            UUID turnId,
+            List<UUID> fileIds,
+            List<UUID> knowledgePageIds,
+            String userContent,
+            AssistantInteractionMode interactionMode
     ) {
         return Mono.defer(() -> {
             validateExplicitIds(fileIds, knowledgePageIds);
@@ -124,7 +148,9 @@ public class AcceptedTurnSourceBindingService {
                                     turnId,
                                     bindings.active(),
                                     bindings.existingTurn(),
-                                    identity
+                                    identity,
+                                    userContent,
+                                    interactionMode
                             )));
         });
     }
@@ -139,7 +165,26 @@ public class AcceptedTurnSourceBindingService {
             RequestIdentity identity
     ) {
         return resolveExplicitTargets(fileIds, knowledgePageIds, identity)
-                .flatMap(explicitTargets -> authorizeUniqueBindings(existingTurnBindings, identity)
+                .map(ExplicitTargetResolution::resolved)
+                .onErrorResume(
+                        SourceResolutionException.class,
+                        failure -> Mono.just(ExplicitTargetResolution.rejected(failure))
+                )
+                .flatMap(resolution -> {
+                    if (resolution.failure() != null) {
+                        return repository.deactivateActiveBranchBindings(
+                                        sessionId,
+                                        branchId,
+                                        timeSource.now()
+                                )
+                                .thenReturn(AcceptedTurnSourceContext.rejected(
+                                        fileIds,
+                                        knowledgePageIds,
+                                        resolution.failure()
+                                ));
+                    }
+                    List<AuthorizedTarget> explicitTargets = resolution.targets();
+                    return authorizeUniqueBindings(existingTurnBindings, identity)
                         .flatMap(existingTurnTargets -> {
                             if (!existingTurnTargets.isEmpty()) {
                                 if (!keys(existingTurnTargets).equals(keys(explicitTargets))) {
@@ -164,7 +209,8 @@ public class AcceptedTurnSourceBindingService {
                                             )))
                                     .collectList()
                                     .flatMap(targets -> context(targets, true));
-                        }));
+                        });
+                });
     }
 
     private Mono<AcceptedTurnSourceContext> inherit(
@@ -173,17 +219,36 @@ public class AcceptedTurnSourceBindingService {
             UUID turnId,
             List<AgentSourceBindingRecord> active,
             List<AgentSourceBindingRecord> existingTurnBindings,
-            RequestIdentity identity
+            RequestIdentity identity,
+            String userContent,
+            AssistantInteractionMode interactionMode
     ) {
         return authorizeUniqueBindings(existingTurnBindings, identity)
                 .flatMap(existing -> {
                     if (!existing.isEmpty()) {
                         return context(existing, true);
                     }
+                    if (!continuationPolicy.shouldInherit(userContent, interactionMode)) {
+                        return breakContext(sessionId, branchId);
+                    }
                     return authorizeUniqueBindings(active, identity)
                             .flatMap(targets -> {
                                 if (targets.isEmpty()) {
                                     return Mono.just(AcceptedTurnSourceContext.empty(true));
+                                }
+                                String mentionedName = continuationPolicy.mentionedSourceName(userContent);
+                                if (mentionedName != null && targets.stream().noneMatch(
+                                        target -> continuationPolicy.matches(mentionedName, target.source()))) {
+                                    return repository.deactivateActiveBranchBindings(
+                                                    sessionId,
+                                                    branchId,
+                                                    timeSource.now()
+                                            )
+                                            .thenReturn(AcceptedTurnSourceContext.rejected(
+                                                    List.of(),
+                                                    List.of(),
+                                                    failure(SourceFailureCode.SOURCE_NOT_FOUND, null)
+                                            ));
                                 }
                                 Instant now = timeSource.now();
                                 return Flux.fromIterable(targets)
@@ -198,9 +263,53 @@ public class AcceptedTurnSourceBindingService {
                                                 now
                                         ))
                                         .collectList()
-                                        .flatMap(saved -> context(saved, true));
+                                        .flatMap(this::inheritedContext);
                             });
-                });
+                })
+                // A follow-up is already an accepted user action. If the previously selected
+                // source was revoked, deleted or otherwise became unreadable, preserve that turn
+                // and carry the typed failure into runtime persistence. Propagating the lookup
+                // error from this transactional boundary rolls the USER row back and leaves the
+                // browser with a terminal task that can never be reconstructed from chat history.
+                .onErrorResume(
+                        SourceResolutionException.class,
+                        failure -> Mono.just(AcceptedTurnSourceContext.rejected(
+                                List.of(),
+                                List.of(),
+                                failure
+                        ))
+                );
+    }
+
+    private Mono<AcceptedTurnSourceContext> breakContext(UUID sessionId, UUID branchId) {
+        return repository.deactivateActiveBranchBindings(sessionId, branchId, timeSource.now())
+                .thenReturn(AcceptedTurnSourceContext.empty(true));
+    }
+
+    /**
+     * Keep the immutable version pinned for lineage, but fail the new turn when the source has
+     * moved on. Rebinding silently to the current version would destroy reproducibility, while
+     * reading the old chunk would violate the stale-version fail-closed contract.
+     */
+    private Mono<AcceptedTurnSourceContext> inheritedContext(List<AuthorizedTarget> targets) {
+        SourceResolutionException stale = targets.stream()
+                .filter(target -> target.source().currentVersionId() != null)
+                .filter(target -> !target.source().currentVersionId().equals(target.version().versionId()))
+                .findFirst()
+                .map(target -> failure(
+                        SourceFailureCode.STALE_SOURCE_VERSION,
+                        target.source().sourceId()
+                ))
+                .orElse(null);
+        return context(targets, true).map(context -> stale == null
+                ? context
+                : new AcceptedTurnSourceContext(
+                        context.fileIds(),
+                        context.knowledgePageIds(),
+                        context.sourceHandles(),
+                        true,
+                        stale
+                ));
     }
 
     private Mono<List<AuthorizedTarget>> resolveExplicitTargets(
@@ -441,6 +550,26 @@ public class AcceptedTurnSourceBindingService {
             List<AgentSourceBindingRecord> active,
             List<AgentSourceBindingRecord> existingTurn
     ) {
+    }
+
+    private record ExplicitTargetResolution(
+            List<AuthorizedTarget> targets,
+            SourceResolutionException failure
+    ) {
+        private ExplicitTargetResolution {
+            targets = List.copyOf(targets == null ? List.of() : targets);
+        }
+
+        private static ExplicitTargetResolution resolved(List<AuthorizedTarget> targets) {
+            return new ExplicitTargetResolution(targets, null);
+        }
+
+        private static ExplicitTargetResolution rejected(SourceResolutionException failure) {
+            return new ExplicitTargetResolution(
+                    List.of(),
+                    Objects.requireNonNull(failure, "failure")
+            );
+        }
     }
 
     private record AuthorizedTarget(

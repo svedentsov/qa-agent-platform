@@ -253,7 +253,12 @@ export function useStreamManager() {
       text: descriptor.assistantDraft?.text ?? '',
       createdAt: descriptor.assistantDraft?.createdAt ?? new Date().toISOString(),
       isStreaming: false,
-      parentId: parentMessageId ? parentMessageId : (historyForContext.length > 0 ? historyForContext[historyForContext.length - 1].id : undefined),
+      // The transport parent identifies the turn being regenerated/edited. The optimistic
+      // assistant belongs to the last USER in the submitted history, which is a distinct USER id
+      // for edited-prompt forks and the same id for ordinary regeneration.
+      parentId: historyForContext.length > 0
+        ? historyForContext[historyForContext.length - 1].id
+        : parentMessageId,
       interactionMode,
     };
 
@@ -434,6 +439,12 @@ export function useStreamManager() {
                 finalMessage.assistantOutcome = event.outcome;
                 finalMessage.errorCode = event.errorCode;
                 finalMessage.errorDiagnosticReference = event.diagnosticReference;
+                updateStreamState(assistantMessageId, {
+                    error: event.message,
+                    assistantOutcome: event.outcome,
+                    errorCode: event.errorCode,
+                    errorDiagnosticReference: event.diagnosticReference,
+                });
                 break;
         }
       }
@@ -486,6 +497,7 @@ export function useStreamManager() {
         // replace it; never synthesize a new turn or overwrite the refetched state here.
         void queryClient.invalidateQueries({ queryKey: ['messages', sessionId] });
         void queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
+        void queryClient.invalidateQueries({ queryKey: ['chatBranches', sessionId] });
         return;
       }
       const finalizedSteps = collectedThinkingSteps.map(step => ({
@@ -498,11 +510,12 @@ export function useStreamManager() {
       );
       queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) => {
           if (!oldSessions) return [];
+          const previewContent = cleanLlmResponse(finalMessage.text) || finalMessage.error || '';
           const updatedSessions = oldSessions.map(session => {
               if (session.sessionId === sessionId) {
                   return {
                       ...session,
-                      lastMessageContent: cleanLlmResponse(finalMessage.text),
+                      lastMessageContent: previewContent,
                       lastMessageTimestamp: new Date().toISOString()
                   };
               }
@@ -519,6 +532,7 @@ export function useStreamManager() {
         setTimeout(() => {
             queryClient.invalidateQueries({ queryKey: ['messages', sessionId] });
             queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
+            queryClient.invalidateQueries({ queryKey: ['chatBranches', sessionId] });
         }, 500);
       }
     }
@@ -588,12 +602,14 @@ export function useStreamManager() {
           // with an already-committed result instead of leaving an optimistic local state behind.
           void queryClient.invalidateQueries({ queryKey: ['messages', streamDescriptor.sessionId] });
           void queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
+          void queryClient.invalidateQueries({ queryKey: ['chatBranches', streamDescriptor.sessionId] });
         })
         .catch(error => {
           console.warn('Не удалось подтвердить остановку серверного выполнения:', error);
           toast.error('Не удалось подтвердить остановку на сервере. Состояние чата будет обновлено.');
           void queryClient.invalidateQueries({ queryKey: ['messages', streamDescriptor.sessionId] });
           void queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
+          void queryClient.invalidateQueries({ queryKey: ['chatBranches', streamDescriptor.sessionId] });
         });
     }
   }, [getAbortController, stopStreamInStore, removeAbortController, removeStreamDescriptor, queryClient]);

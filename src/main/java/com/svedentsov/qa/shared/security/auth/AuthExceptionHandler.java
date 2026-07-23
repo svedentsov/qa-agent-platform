@@ -39,4 +39,18 @@ public class AuthExceptionHandler {
                         retryAfterSeconds
                 ));
     }
+
+    @ExceptionHandler(LoginThrottleUnavailableException.class)
+    ResponseEntity<AuthError> loginThrottleUnavailable(
+            LoginThrottleUnavailableException exception
+    ) {
+        long retryAfterSeconds = exception.retryAfterSeconds();
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds))
+                .body(new AuthError(
+                        "AUTH_PROTECTION_UNAVAILABLE",
+                        "Sign-in protection is temporarily unavailable. Try again later.",
+                        retryAfterSeconds
+                ));
+    }
 }

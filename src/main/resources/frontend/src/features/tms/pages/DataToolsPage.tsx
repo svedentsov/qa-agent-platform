@@ -4,11 +4,12 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Copy,
-  Database,
   FileJson,
   History,
   Sparkles,
 } from 'lucide-react';
+import { Button } from '@fluentui/react-components';
+import { AppPageHeader } from '../../../components/fluent';
 import { usePageTitleStore } from '../../../state/usePageTitleStore';
 import { RagTestDataGenerator } from '../components/RagTestDataGenerator';
 import { PiiAnonymizer } from '../components/PiiAnonymizer';
@@ -205,25 +206,20 @@ export const DataToolsPage: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      <header className={styles.pageHeader}>
-        <div className={styles.titleBlock}>
-          <div className={styles.eyebrow}>
-            <Database size={16} />
-            Центр инструментов данных
-          </div>
-          <h1 className={styles.pageTitle}>Инструменты работы с данными</h1>
-          <p className={styles.pageSubtitle}>
-            Генерация RAG-сценариев, обезличивание PII и подготовка датасетов в одном рабочем пространстве.
-          </p>
-        </div>
-
-        <div className={styles.headerActions}>
-          <button className={styles.secondaryButton} type="button" onClick={copySummary}>
-            {isSummaryCopied ? <CheckCircle2 size={16} /> : <Copy size={16} />}
+      <AppPageHeader
+        className={styles.pageHeader}
+        title="Инструменты работы с данными"
+        description="Генерация RAG-сценариев, обезличивание PII и подготовка датасетов в одном рабочем пространстве."
+        actions={(
+          <Button
+            appearance="secondary"
+            icon={isSummaryCopied ? <CheckCircle2 size={16} /> : <Copy size={16} />}
+            onClick={copySummary}
+          >
             {isSummaryCopied ? 'Сводка скопирована' : 'Скопировать сводку'}
-          </button>
-        </div>
-      </header>
+          </Button>
+        )}
+      />
 
       <div className={styles.layout}>
         <section className={styles.workspace} aria-label={activeTool.title}>

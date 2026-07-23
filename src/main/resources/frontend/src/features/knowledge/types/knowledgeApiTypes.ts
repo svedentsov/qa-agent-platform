@@ -11,6 +11,22 @@ export interface KnowledgePage {
     spaceId?: string | null;
     createdAt?: string;
     updatedAt?: string;
+    editable?: boolean;
+    shareManageable?: boolean;
+}
+
+export interface KnowledgeSourceGrant {
+    granteeUserId: string;
+    username: string;
+    displayName: string;
+    grantedAt: string;
+}
+
+export interface KnowledgeOwnershipTransfer {
+    ownerUserId: string;
+    username: string;
+    displayName: string;
+    transferredAt: string;
 }
 
 export type KnowledgePageTreeItemType = 'PAGE' | 'FILE' | 'FOLDER';

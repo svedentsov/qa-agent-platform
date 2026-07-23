@@ -21,6 +21,7 @@ import { StatusPill } from '../components/atoms/StatusPill';
 import { useSupportQuality } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Input, Label, Select } from '@fluentui/react-components';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
@@ -267,7 +268,7 @@ export const SupportQualityPage: React.FC = () => {
       subtitle="Оценка агентов поддержки по пакетам сценариев, формулам метрик, превью прогона и вкладу метрик в итоговый балл."
       toolbar={
         <>
-          <button
+          <Button
             type="button"
             className={styles.secondaryButton}
             onClick={() => void supportQualityQuery.refetch()}
@@ -275,8 +276,8 @@ export const SupportQualityPage: React.FC = () => {
           >
             <RefreshCw size={16} className={supportQualityQuery.isFetching ? styles.spin : undefined} />
             Обновить
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             className={styles.primaryButton}
             onClick={() => startRunMutation.mutate()}
@@ -284,59 +285,59 @@ export const SupportQualityPage: React.FC = () => {
           >
             <Play size={16} />
             Запустить оценку
-          </button>
+          </Button>
         </>
       }
     >
-      <div className={styles.supportFilterBar}>
-        <label className={styles.filterControl}>
+      <div className={styles.supportFilterBar} data-agent-testing-filter="true">
+        <Label className={styles.filterControl}>
           Окружение
-          <input
+          <Input
             className={styles.input}
             value={environment}
             placeholder={supportQualityQuery.data?.headerMeta.environment ?? 'любое'}
             onChange={(event) => setEnvironment(event.target.value)}
           />
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl}>
           Начало периода
-          <input className={styles.input} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-        </label>
-        <label className={styles.filterControl}>
+          <Input className={styles.input} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+        </Label>
+        <Label className={styles.filterControl}>
           Конец периода
-          <input className={styles.input} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
-        </label>
-        <label className={styles.filterControl}>
+          <Input className={styles.input} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+        </Label>
+        <Label className={styles.filterControl}>
           Агент
-          <input
+          <Input
             className={styles.input}
             value={agentName}
             placeholder="Имя агента или модели"
             onChange={(event) => setAgentName(event.target.value)}
           />
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl} data-agent-testing-filter-control="true">
           Группа
-          <select className={styles.select} value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
+          <Select value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
             <option value="all">Все группы</option>
             {groupOptions.map(([code, name]) => (
               <option key={code} value={code ?? ''}>
                 {name}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl} data-agent-testing-filter-control="true">
           Источник
-          <select className={styles.select} value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}>
+          <Select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}>
             <option value="all">Все источники</option>
             {sourceOptions.map((source) => (
               <option key={source} value={source}>
                 {localizeSignalSource(source)}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Label>
       </div>
 
       {supportQualityQuery.isLoading ? (
@@ -355,7 +356,7 @@ export const SupportQualityPage: React.FC = () => {
               </div>
               <div className={styles.scenarioPackageGrid}>
                 {(supportQualityQuery.data?.scenarioPackages ?? []).map((scenarioPackage) => (
-                  <button
+                  <Button
                     type="button"
                     key={scenarioPackage.code}
                     className={`${styles.scenarioPackageCard} ${scenarioPackage.active ? styles.scenarioPackageCardActive : ''}`}
@@ -368,7 +369,7 @@ export const SupportQualityPage: React.FC = () => {
                       <strong>{localizePackage(scenarioPackage.code, scenarioPackage.name)}</strong>
                       <small>{formatScenarioCount(scenarioPackage.scenarioCount)}</small>
                     </span>
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -384,39 +385,40 @@ export const SupportQualityPage: React.FC = () => {
                 </div>
               </div>
               <div className={styles.tabs}>
-                <button
+                <Button
                   type="button"
                   className={`${styles.tabButton} ${activeTab === 'all' ? styles.tabButtonActive : ''}`}
                   onClick={() => setActiveTab('all')}
                 >
                   <TableProperties size={15} />
                   Все метрики
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   className={`${styles.tabButton} ${activeTab === 'groups' ? styles.tabButtonActive : ''}`}
                   onClick={() => setActiveTab('groups')}
                 >
                   <BarChart3 size={15} />
                   По группам
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   className={`${styles.tabButton} ${activeTab === 'weights' ? styles.tabButtonActive : ''}`}
                   onClick={() => setActiveTab('weights')}
                 >
                   <SlidersHorizontal size={15} />
                   Таблица весов
-                </button>
+                </Button>
               </div>
 
               {activeTab === 'all' ? (
                 <div className={styles.tableWrap}>
-                  <table className={`${styles.dataTable} ${styles.supportMetricTable}`}>
+                  <table className={`${styles.dataTable} ${styles.supportMetricTable}`} data-agent-testing-table="true">
                     <thead>
                       <tr>
                         <th>#</th>
                         <th>Метрика</th>
+                        <th>Код</th>
                         <th>Описание</th>
                         <th>Формула</th>
                         <th>Источник сигналов</th>
@@ -433,9 +435,9 @@ export const SupportQualityPage: React.FC = () => {
                           <td>
                             <div className={styles.metricNameCell}>
                               <span className={styles.metricName}>{localizeMetricName(metric.metricCode, metric.metricName)}</span>
-                              <span className={styles.metricCode}>{metric.metricCode}</span>
                             </div>
                           </td>
+                          <td className={styles.metricCode}>{metric.metricCode}</td>
                           <td className={styles.supportWrapCell}>{localizeMetricDescription(metric.metricCode, metric.description)}</td>
                           <td className={styles.catalogFormulaCell}>{metric.formula ?? '-'}</td>
                           <td className={styles.supportWrapCell}>{localizeSignalSource(metric.signalSource)}</td>
@@ -444,7 +446,7 @@ export const SupportQualityPage: React.FC = () => {
                           </td>
                           <td>{formatNumber(metric.weightPercent, 2)}%</td>
                           <td>
-                            <input
+                            <Input
                               className={styles.metricValueInput}
                               type="number"
                               step="any"
@@ -485,10 +487,11 @@ export const SupportQualityPage: React.FC = () => {
 
               {activeTab === 'weights' ? (
                 <div className={styles.tableWrap}>
-                  <table className={`${styles.dataTable} ${styles.supportWeightsTable}`}>
+                  <table className={`${styles.dataTable} ${styles.supportWeightsTable}`} data-agent-testing-table="true">
                     <thead>
                       <tr>
                         <th>Метрика</th>
+                        <th>Код</th>
                         <th>Группа</th>
                         <th>Вес</th>
                         <th>Балл</th>
@@ -502,9 +505,9 @@ export const SupportQualityPage: React.FC = () => {
                           <td>
                             <div className={styles.metricNameCell}>
                               <span className={styles.metricName}>{localizeMetricName(metric.metricCode, metric.metricName)}</span>
-                              <span className={styles.metricCode}>{metric.metricCode}</span>
                             </div>
                           </td>
+                          <td className={styles.metricCode}>{metric.metricCode}</td>
                           <td>
                             <span className={styles.groupPill}>{metric.groupName ?? metric.groupCode}</span>
                           </td>

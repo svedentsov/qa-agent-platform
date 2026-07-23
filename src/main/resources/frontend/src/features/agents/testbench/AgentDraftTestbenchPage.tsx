@@ -1,4 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  SearchBox,
+  Select,
+  Spinner,
+  Tab,
+  TabList,
+  Textarea,
+  ToggleButton,
+} from '@fluentui/react-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
@@ -355,15 +368,17 @@ function DraftsTable({
                 <td className={styles.monoCell}>{draft.testCaseId || draft.id}</td>
                 <td>
                   {draft.testCaseId && (
-                    <button
+                    <Button
+                      appearance="subtle"
+                      size="small"
                       className={styles.iconButton}
                       onClick={() => onOpenDraft(draft.testCaseId as string)}
                       disabled={openingDraftId === draft.testCaseId}
                       title="Открыть черновик"
                       type="button"
-                    >
-                      {openingDraftId === draft.testCaseId ? <Loader2 size={15} className={styles.spinner} /> : <ExternalLink size={15} />}
-                    </button>
+                      aria-label={`Открыть черновик ${draft.title || draft.testCaseId}`}
+                      icon={openingDraftId === draft.testCaseId ? <Spinner size="tiny" /> : <ExternalLink size={15} />}
+                    />
                   )}
                 </td>
               </tr>
@@ -372,9 +387,9 @@ function DraftsTable({
         </table>
       </div>
       {hiddenCount > 0 && (
-        <button className={styles.linkButton} type="button" onClick={onShowMore}>
+        <Button appearance="transparent" className={styles.linkButton} type="button" onClick={onShowMore}>
           Показать еще {hiddenCount} из {drafts.length}
-        </button>
+        </Button>
       )}
     </>
   );
@@ -736,17 +751,13 @@ export const AgentDraftTestbenchPage: React.FC = () => {
           <strong>Стенд</strong>
         </nav>
         <div className={styles.topActions}>
-          <button className={styles.iconButton} title="Справка" type="button">
-            <HelpCircle size={17} />
-          </button>
-          <button className={styles.iconButton} title="Уведомления" type="button">
-            <Bell size={17} />
-          </button>
+          <Button appearance="subtle" className={styles.iconButton} title="Справка" aria-label="Справка" type="button" icon={<HelpCircle size={17} />} />
+          <Button appearance="subtle" className={styles.iconButton} title="Уведомления" aria-label="Уведомления" type="button" icon={<Bell size={17} />} />
           <div className={styles.avatar}><UserCircle size={18} /></div>
         </div>
       </header>
 
-      <main className={styles.workspace}>
+      <div className={styles.workspace}>
         <aside className={styles.leftPanel}>
           <section className={styles.panelSection}>
             <div className={styles.sectionHeader}>
@@ -754,8 +765,8 @@ export const AgentDraftTestbenchPage: React.FC = () => {
               <span>{selectedRequirementIds.length} выбрано</span>
             </div>
 
-            <label className={styles.fieldLabel}>Проект</label>
-            <select
+            <Field className={styles.fieldLabel} label="Проект">
+            <Select
               className={styles.select}
               value={selectedProjectId || ''}
               onChange={(event) => setSelectedProjectId(event.target.value || null)}
@@ -764,47 +775,51 @@ export const AgentDraftTestbenchPage: React.FC = () => {
               {activeProjects.map((project) => (
                 <option value={project.id} key={project.id}>{project.name}</option>
               ))}
-            </select>
+            </Select>
+            </Field>
 
-            <label className={styles.searchBox}>
-              <Search size={16} />
-              <input
-                value={requirementSearch}
-                onChange={(event) => setRequirementSearch(event.target.value)}
-                placeholder="Поиск требований..."
-              />
-            </label>
+            <SearchBox
+              className={styles.searchBox}
+              value={requirementSearch}
+              onChange={(_, data) => setRequirementSearch(data.value)}
+              placeholder="Поиск требований..."
+              aria-label="Поиск требований"
+            />
 
-            <button className={styles.linkButton} onClick={toggleAllVisibleRequirements} disabled={visibleRequirements.length === 0} type="button">
+            <Button appearance="transparent" className={styles.linkButton} onClick={toggleAllVisibleRequirements} disabled={visibleRequirements.length === 0} type="button">
               {visibleRequirements.every((requirement) => selectedRequirementIds.includes(requirement.id))
                 ? 'Снять выбор'
                 : 'Выбрать видимые'}
-            </button>
+            </Button>
 
             <div className={styles.requirementList}>
               {requirementsQuery.isLoading && <EmptyState text="Загрузка требований..." />}
               {!requirementsQuery.isLoading && filteredRequirements.length === 0 && <EmptyState text="Требования не найдены." />}
               {visibleRequirements.map((requirement, index) => (
-                <label className={styles.requirementRow} key={requirement.id}>
-                  <input
-                    type="checkbox"
-                    checked={selectedRequirementIds.includes(requirement.id)}
-                    onChange={() => toggleRequirement(requirement.id)}
-                  />
-                  <span className={styles.requirementCode}>{requirementCode(index)}</span>
-                  <span className={styles.requirementTitle}>{requirement.title}</span>
-                  <PriorityBadge priority={requirement.priority} />
-                </label>
+                <Checkbox
+                  className={styles.requirementRow}
+                  key={requirement.id}
+                  checked={selectedRequirementIds.includes(requirement.id)}
+                  onChange={() => toggleRequirement(requirement.id)}
+                  label={(
+                    <>
+                      <span className={styles.requirementCode}>{requirementCode(index)}</span>
+                      <span className={styles.requirementTitle}>{requirement.title}</span>
+                      <PriorityBadge priority={requirement.priority} />
+                    </>
+                  )}
+                />
               ))}
             </div>
             {hiddenRequirements > 0 && (
-              <button
+              <Button
+                appearance="transparent"
                 className={styles.linkButton}
                 type="button"
                 onClick={() => setVisibleRequirementCount((count) => Math.min(filteredRequirements.length, count + INITIAL_REQUIREMENTS_LIMIT))}
               >
                 Показать больше требований ({hiddenRequirements})
-              </button>
+              </Button>
             )}
           </section>
 
@@ -818,7 +833,8 @@ export const AgentDraftTestbenchPage: React.FC = () => {
 
           <section className={styles.panelSection}>
             <h3>Дополнительный контекст</h3>
-            <textarea
+            <Textarea
+              aria-label="Дополнительный контекст"
               className={styles.contextArea}
               maxLength={1000}
               value={additionalContext}
@@ -830,72 +846,76 @@ export const AgentDraftTestbenchPage: React.FC = () => {
 
           <section className={styles.panelSection}>
             <h3>Настройки генерации</h3>
-            <label className={styles.fieldLabel}>Типы тестов</label>
+            <span className={styles.fieldLabel}>Типы тестов</span>
             <div className={styles.chipGroup}>
               {TEST_TYPES.map((type) => (
-                <button
+                <ToggleButton
                   key={type}
+                  checked={testTypes.includes(type)}
                   className={`${styles.chip} ${testTypes.includes(type) ? styles.chipActive : ''}`}
                   onClick={() => toggleTestType(type)}
-                  type="button"
                 >
                   {typeLabels[type] || type}
-                </button>
+                </ToggleButton>
               ))}
             </div>
 
-            <label className={styles.fieldLabel}>Максимальное количество</label>
-            <input
+            <Field className={styles.fieldLabel} label="Максимальное количество">
+            <Input
               className={styles.numberInput}
               type="number"
               min={1}
               max={50}
-              value={maxCount}
+              value={String(maxCount)}
               onChange={(event) => setMaxCount(Math.max(1, Math.min(50, Number(event.target.value) || 1)))}
             />
+            </Field>
 
-            <label className={styles.fieldLabel}>Приоритет</label>
+            <span className={styles.fieldLabel}>Приоритет</span>
             <div className={styles.segmented}>
               {PRIORITIES.map((item) => (
-                <button
+                <ToggleButton
                   key={item}
+                  checked={priority === item}
                   className={priority === item ? styles.segmentActive : undefined}
                   onClick={() => setPriority(item)}
-                  type="button"
                 >
                   {priorityLabels[item] || item}
-                </button>
+                </ToggleButton>
               ))}
             </div>
 
             <div className={styles.actionRow}>
-              <button
+              <Button
+                appearance="primary"
                 className={styles.primaryButton}
                 disabled={!canRun || createRunMutation.isPending}
                 onClick={() => createRunMutation.mutate()}
                 type="button"
+                icon={createRunMutation.isPending ? <Spinner size="tiny" /> : <Play size={15} />}
               >
-                {createRunMutation.isPending ? <Loader2 className={styles.spin} size={15} /> : <Play size={15} />}
                 Запустить
-              </button>
-              <button
+              </Button>
+              <Button
+                appearance="secondary"
                 className={styles.secondaryButton}
                 disabled={!activeRunId || retryMutation.isPending}
                 onClick={() => activeRunId && retryMutation.mutate(activeRunId)}
                 type="button"
+                icon={<RefreshCw size={15} />}
               >
-                <RefreshCw size={15} />
                 Повторить
-              </button>
-              <button
+              </Button>
+              <Button
+                appearance="secondary"
                 className={styles.secondaryButton}
                 disabled={!canCompare}
                 onClick={() => compareMutation.mutate()}
                 type="button"
+                icon={<GitCompare size={15} />}
               >
-                <GitCompare size={15} />
                 Сравнить
-              </button>
+              </Button>
             </div>
           </section>
         </aside>
@@ -921,29 +941,30 @@ export const AgentDraftTestbenchPage: React.FC = () => {
             <div className={styles.progressFill} style={{ width: `${progress}%` }} />
           </div>
 
-          <div className={styles.tabs}>
-            <button className={activeTab === 'raw' ? styles.tabActive : undefined} onClick={() => setActiveTab('raw')} type="button">
-              <FileText size={14} />
+          <TabList
+            className={styles.tabs}
+            selectedValue={activeTab}
+            onTabSelect={(_, data) => setActiveTab(data.value as 'raw' | 'json' | 'drafts')}
+            aria-label="Результаты генерации"
+          >
+            <Tab value="raw" className={activeTab === 'raw' ? styles.tabActive : undefined} icon={<FileText size={14} />}>
               Сырой ответ модели
-            </button>
-            <button className={activeTab === 'json' ? styles.tabActive : undefined} onClick={() => setActiveTab('json')} type="button">
-              <Braces size={14} />
+            </Tab>
+            <Tab value="json" className={activeTab === 'json' ? styles.tabActive : undefined} icon={<Braces size={14} />}>
               Извлеченный JSON
-            </button>
-            <button className={activeTab === 'drafts' ? styles.tabActive : undefined} onClick={() => setActiveTab('drafts')} type="button">
-              <FileText size={14} />
+            </Tab>
+            <Tab value="drafts" className={activeTab === 'drafts' ? styles.tabActive : undefined} icon={<FileText size={14} />}>
               Черновики
-            </button>
-          </div>
+            </Tab>
+          </TabList>
 
           <div className={styles.resultArea}>
             <div className={styles.resultToolbar}>
               <span>{activeTab === 'raw' ? 'Сырой ответ модели' : activeTab === 'json' ? 'Извлеченный JSON' : 'Черновики'}</span>
               {activeTab === 'json' && (
-                <button className={styles.smallButton} type="button" onClick={() => copyText(extractedJson, 'JSON')}>
-                  <Copy size={14} />
+                <Button appearance="secondary" className={styles.smallButton} type="button" onClick={() => copyText(extractedJson, 'JSON')} icon={<Copy size={14} />}>
                   Копировать
-                </button>
+                </Button>
               )}
             </div>
             {runError && (
@@ -994,14 +1015,15 @@ export const AgentDraftTestbenchPage: React.FC = () => {
           <section className={styles.panelSection}>
             <div className={styles.sectionHeader}>
               <h3>История прогонов</h3>
-              <button
+              <Button
+                appearance="secondary"
                 className={styles.smallButton}
                 disabled={!canCompare}
                 onClick={() => compareMutation.mutate()}
                 type="button"
               >
                 Сравнить
-              </button>
+              </Button>
             </div>
             <HistoryTable runs={historyRuns} activeRunId={activeRunId} onSelectRun={setActiveRunId} />
             {compareMutation.data && (
@@ -1025,7 +1047,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
             <ShieldCheck size={44} />
           </section>
         </aside>
-      </main>
+      </div>
     </div>
   );
 };

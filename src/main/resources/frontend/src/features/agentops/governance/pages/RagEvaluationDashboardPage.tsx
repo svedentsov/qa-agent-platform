@@ -17,6 +17,7 @@ import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTempl
 import type { RagEvaluationDashboardResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from './RagEvaluationDashboardPage.module.css';
+import { Button, Input, Label, Select } from '@fluentui/react-components';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
@@ -219,16 +220,16 @@ export const RagEvaluationDashboardPage: React.FC = () => {
             </p>
           </div>
           <div className={styles.periodControls}>
-            <input className={styles.dateInput} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} aria-label="Начало периода" />
-            <input className={styles.dateInput} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} aria-label="Конец периода" />
-            <input
+            <Input className={styles.dateInput} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} aria-label="Начало периода" />
+            <Input className={styles.dateInput} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} aria-label="Конец периода" />
+            <Input
               className={styles.dateInput}
               type="date"
               value={compareStartDate}
               onChange={(event) => setCompareStartDate(event.target.value)}
               aria-label="Начало периода сравнения"
             />
-            <input
+            <Input
               className={styles.dateInput}
               type="date"
               value={compareEndDate}
@@ -239,9 +240,9 @@ export const RagEvaluationDashboardPage: React.FC = () => {
         </header>
 
         <section className={styles.filterBar} aria-label="Фильтры RAG оценки">
-          <label className={styles.field}>
+          <Label className={styles.field}>
             <span className={styles.fieldLabel}>Агент</span>
-            <input
+            <Input
               className={styles.input}
               list="rag-agent-options"
               value={agentName}
@@ -255,48 +256,48 @@ export const RagEvaluationDashboardPage: React.FC = () => {
                 </option>
               ))}
             </datalist>
-          </label>
-          <label className={styles.field}>
+          </Label>
+          <Label className={styles.field}>
             <span className={styles.fieldLabel}>Версия</span>
-            <select className={styles.select} disabled>
+            <Select className={styles.select} disabled>
               <option>{data?.filters.selected.modelVersionId ?? 'Авто'}</option>
-            </select>
-          </label>
-          <label className={styles.field}>
+            </Select>
+          </Label>
+          <Label className={styles.field}>
             <span className={styles.fieldLabel}>Датасет / Сценарный пак</span>
-            <select className={styles.select} value={scenarioPackageCode} onChange={(event) => setScenarioPackageCode(event.target.value)}>
+            <Select className={styles.select} value={scenarioPackageCode} onChange={(event) => setScenarioPackageCode(event.target.value)}>
               {packageOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Label>
           {showSegmentFilter ? (
-            <label className={styles.field}>
+            <Label className={styles.field}>
               <span className={styles.fieldLabel}>Сегмент запросов</span>
-              <select className={styles.select} value={segment} onChange={(event) => setSegment(event.target.value)}>
+              <Select className={styles.select} value={segment} onChange={(event) => setSegment(event.target.value)}>
                 {segmentOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Label>
           ) : null}
-          <label className={styles.field}>
+          <Label className={styles.field}>
             <span className={styles.fieldLabel}>Окружение</span>
-            <select className={styles.select} value={environment} onChange={(event) => setEnvironment(event.target.value)}>
+            <Select className={styles.select} value={environment} onChange={(event) => setEnvironment(event.target.value)}>
               {environmentOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
-            </select>
-          </label>
-          <button className={styles.iconButton} type="button" title="Настройки фильтров" aria-label="Настройки фильтров">
+            </Select>
+          </Label>
+          <Button className={styles.iconButton} type="button" title="Настройки фильтров" aria-label="Настройки фильтров">
             <SlidersHorizontal size={16} />
-          </button>
+          </Button>
         </section>
 
         {dashboardQuery.isLoading ? (
@@ -336,14 +337,14 @@ export const RagEvaluationDashboardPage: React.FC = () => {
               <div className={styles.panel}>
                 <div className={styles.tabs}>
                   {metricTabs.map((tab) => (
-                    <button
+                    <Button
                       key={tab.code}
                       className={`${styles.tabButton} ${activeMetricTab === tab.code ? styles.tabButtonActive : ''}`}
                       type="button"
                       onClick={() => setActiveMetricTab(tab.code)}
                     >
                       {tab.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 {activeMetricTab === 'metrics' ? (
@@ -382,9 +383,9 @@ export const RagEvaluationDashboardPage: React.FC = () => {
                                   </td>
                                 ) : null}
                                 <td>
-                                  <button className={styles.metricNameButton} type="button" onClick={() => setSelectedMetricCode(row.metricCode)}>
+                                  <Button className={styles.metricNameButton} type="button" onClick={() => setSelectedMetricCode(row.metricCode)}>
                                     {row.metricName}
-                                  </button>
+                                  </Button>
                                 </td>
                                 <td className={styles.ellipsis} title={row.formulaLabel ?? undefined}>{row.formulaLabel}</td>
                                 <td className={styles.ellipsis} title={row.sourceLabel ?? undefined}>{row.sourceLabel}</td>
@@ -432,14 +433,14 @@ export const RagEvaluationDashboardPage: React.FC = () => {
                               <span className={styles.runDetails}>{run.details ?? '—'}</span>
                               <span className={styles.runActions}>
                                 {run.inspectorPath ? (
-                                  <button type="button" className={styles.iconButton} onClick={() => navigate(run.inspectorPath ?? '')} title="Инспектор">
+                                  <Button type="button" className={styles.iconButton} onClick={() => navigate(run.inspectorPath ?? '')} title="Инспектор">
                                     <ArrowUpRight size={14} />
-                                  </button>
+                                  </Button>
                                 ) : null}
                                 {run.evidenceTracePath ? (
-                                  <button type="button" className={styles.iconButton} onClick={() => navigate(run.evidenceTracePath ?? '')} title="Доказательства">
+                                  <Button type="button" className={styles.iconButton} onClick={() => navigate(run.evidenceTracePath ?? '')} title="Доказательства">
                                     <FileSearch size={14} />
-                                  </button>
+                                  </Button>
                                 ) : null}
                               </span>
                             </article>
@@ -516,14 +517,14 @@ export const RagEvaluationDashboardPage: React.FC = () => {
               <aside className={styles.rightRail}>
                 <div className={styles.tabs}>
                   {(data?.answerPanel.tabs ?? []).map((tab) => (
-                    <button
+                    <Button
                       key={tab.code}
                       className={`${styles.tabButton} ${activeRailTab === tab.code ? styles.tabButtonActive : ''}`}
                       type="button"
                       onClick={() => setActiveRailTab(tab.code)}
                     >
                       {tab.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 <div className={styles.rightBody}>
@@ -544,14 +545,14 @@ export const RagEvaluationDashboardPage: React.FC = () => {
                           <span>{data.answerPanel.evidenceSummary.evidenceLinkCount ?? 0} связей</span>
                           <span>{data.answerPanel.evidenceSummary.traceEventCount ?? 0} событий</span>
                           {data.answerPanel.evidenceSummary.inspectorPath ? (
-                            <button type="button" className={styles.iconButton} onClick={() => navigate(data.answerPanel.evidenceSummary?.inspectorPath ?? '')} title="Инспектор">
+                            <Button type="button" className={styles.iconButton} onClick={() => navigate(data.answerPanel.evidenceSummary?.inspectorPath ?? '')} title="Инспектор">
                               <ArrowUpRight size={14} />
-                            </button>
+                            </Button>
                           ) : null}
                           {data.answerPanel.evidenceSummary.evidenceTracePath ? (
-                            <button type="button" className={styles.iconButton} onClick={() => navigate(data.answerPanel.evidenceSummary?.evidenceTracePath ?? '')} title="Доказательства">
+                            <Button type="button" className={styles.iconButton} onClick={() => navigate(data.answerPanel.evidenceSummary?.evidenceTracePath ?? '')} title="Доказательства">
                               <FileSearch size={14} />
-                            </button>
+                            </Button>
                           ) : null}
                         </div>
                       ) : null}

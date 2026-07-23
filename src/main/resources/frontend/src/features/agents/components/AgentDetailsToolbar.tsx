@@ -1,5 +1,6 @@
 import React, { FC } from 'react';
-import { ArrowLeft, Bot, Play, Hammer, Save, RotateCcw, Loader2 } from 'lucide-react';
+import { Button, Spinner, Tab, TabList } from '@fluentui/react-components';
+import { ArrowLeft, Bot, Play, Hammer, Save, RotateCcw } from 'lucide-react';
 import type { AgentDefinition } from '../types';
 import styles from './AgentDetailsToolbar.module.css';
 
@@ -29,9 +30,7 @@ export const AgentDetailsToolbar: FC<AgentDetailsToolbarProps> = ({
     return (
         <div className={styles.toolbarContainer}>
             <div className={styles.leftSection}>
-                <button className={styles.backButton} onClick={onBack} title="Назад">
-                    <ArrowLeft size={18} />
-                </button>
+                <Button appearance="subtle" className={styles.backButton} onClick={onBack} title="Назад" aria-label="Вернуться к каталогу агентов" icon={<ArrowLeft size={18} />} />
                 <div className={styles.agentInfo}>
                     <div className={styles.agentAvatar}><Bot size={20} /></div>
                     <div className={styles.textInfo}>
@@ -42,39 +41,48 @@ export const AgentDetailsToolbar: FC<AgentDetailsToolbarProps> = ({
             </div>
 
             <div className={styles.rightSection}>
-                <div className={styles.toggleGroup}>
-                    <button
+                <TabList
+                    className={styles.toggleGroup}
+                    selectedValue={viewMode}
+                    onTabSelect={(_, data) => setViewMode(data.value as 'run' | 'build')}
+                    aria-label="Режим работы с агентом"
+                >
+                    <Tab
+                        value="run"
                         className={`${styles.toggleButton} ${viewMode === 'run' ? styles.active : ''}`}
-                        onClick={() => setViewMode('run')}
+                        icon={<Play size={14} />}
                     >
-                        <Play size={14} /> Запуск
-                    </button>
-                    <button
+                        Запуск
+                    </Tab>
+                    <Tab
+                        value="build"
                         className={`${styles.toggleButton} ${viewMode === 'build' ? styles.active : ''}`}
-                        onClick={() => setViewMode('build')}
+                        icon={<Hammer size={14} />}
                     >
-                        <Hammer size={14} /> Сборка
-                    </button>
-                </div>
+                        Сборка
+                    </Tab>
+                </TabList>
 
                 {viewMode === 'build' && activeTab === 'prompt' && (
                     <>
-                        <button
+                        <Button
+                            appearance="secondary"
                             className={styles.secondaryButton}
                             onClick={onReset}
                             title="Сбросить к дефолту"
+                            icon={<RotateCcw size={16} />}
                         >
-                            <RotateCcw size={16} />
-                            <span>Сбросить</span>
-                        </button>
-                        <button
+                            Сбросить
+                        </Button>
+                        <Button
+                            appearance="primary"
                             className={styles.saveButton}
                             onClick={onSave}
                             disabled={!isDirty || isSaving}
+                            icon={isSaving ? <Spinner size="tiny" /> : <Save size={16} />}
                         >
-                            {isSaving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-                            <span>Сохранить</span>
-                        </button>
+                            Сохранить
+                        </Button>
                     </>
                 )}
             </div>

@@ -11,6 +11,7 @@ import com.svedentsov.qa.orchestration.runtime.AssistantTurnAuthorizationLeaseRe
 import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
+import com.svedentsov.qa.iam.security.AuthorizationDeniedCanonicalAuditProducer;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ class AssistantEventStreamIdempotencyTest {
     private AssistantEventJournalRepository repository;
     private OrchestrationBackgroundProcessSupervisor supervisor;
     private BackgroundAuthorizationService backgroundAuthorizationService;
+    private AuthorizationDeniedCanonicalAuditProducer authorizationDeniedAudit;
     private AssistantTurnAuthorizationLeaseRegistry authorizationLeaseRegistry;
     private AssistantEventStreamService service;
     private UUID proposedStreamId;
@@ -54,12 +56,16 @@ class AssistantEventStreamIdempotencyTest {
         backgroundAuthorizationService = mock(BackgroundAuthorizationService.class);
         when(backgroundAuthorizationService.captureLease(any(), any()))
                 .thenReturn(Mono.just(mock(BackgroundAuthorizationLease.class)));
+        authorizationDeniedAudit = mock(AuthorizationDeniedCanonicalAuditProducer.class);
+        when(authorizationDeniedAudit.authorizationDenied(any(), any(), anyString()))
+                .thenReturn(Mono.empty());
         proposedStreamId = UUID.randomUUID();
         authorizationLeaseRegistry = new AssistantTurnAuthorizationLeaseRegistry();
         when(assistantTurnPort.stream(any(AssistantTurnRequest.class)))
                 .thenReturn(JdkFlowAdapter.publisherToFlowPublisher(Flux.empty()));
         when(repository.isTerminal(any())).thenReturn(Mono.just(false));
         when(repository.isCancelled(any())).thenReturn(Mono.just(false));
+        when(repository.isSessionOwnedBy(any(), anyString())).thenReturn(Mono.just(true));
         service = new AssistantEventStreamService(
                 assistantTurnPort,
                 repository,
@@ -69,7 +75,9 @@ class AssistantEventStreamIdempotencyTest {
                 namespace -> proposedStreamId,
                 OrchestrationTelemetry.noop(),
                 backgroundAuthorizationService,
-                authorizationLeaseRegistry
+                authorizationDeniedAudit,
+                authorizationLeaseRegistry,
+                mock(com.svedentsov.qa.shared.task.TaskLifecycleService.class)
         );
     }
 
@@ -149,6 +157,30 @@ class AssistantEventStreamIdempotencyTest {
 
         verify(repository, never()).createOrLoad(any(), any(), any(), anyString(), anyString());
         verify(assistantTurnPort, never()).stream(any());
+    }
+
+    @Test
+    void missingAndForeignSessionsShareOneFailClosedAdmissionOutcome() {
+        UUID clientTurnId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        AssistantTurnRequest request = request(sessionId, clientTurnId, "forged session");
+        when(repository.isSessionOwnedBy(sessionId, "qa")).thenReturn(Mono.just(false));
+
+        StepVerifier.create(service.start(request, identity()))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isInstanceOf(com.svedentsov.qa.shared.exception.AccessDeniedException.class);
+                    assertThat(error.getMessage()).isEqualTo("Assistant session is unavailable.");
+                })
+                .verify();
+
+        verify(repository, never()).createOrLoad(any(), any(), any(), anyString(), anyString());
+        verify(backgroundAuthorizationService, never()).captureLease(any(), any());
+        verify(authorizationDeniedAudit).authorizationDenied(
+                org.mockito.ArgumentMatchers.eq(clientTurnId),
+                any(),
+                org.mockito.ArgumentMatchers.eq(IamPermissionCatalog.ORCHESTRATION_EXECUTE)
+        );
+        verify(supervisor, never()).launch(anyString(), any(Mono.class), any());
     }
 
     @Test

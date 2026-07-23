@@ -378,6 +378,9 @@ describe('AIAgentTestingRuntimeDiagnosticsPage', () => {
     fireEvent.click(detailButton);
     expect(await screen.findByText('ID трассы')).toBeTruthy();
     expect(await screen.findByText(/Чувствительные поля скрыты/i)).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Закрыть панель' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Детали события' })).toBeNull());
+    await waitFor(() => expect(document.querySelector('body > div[aria-hidden="true"]')).toBeNull(), { timeout: 5_000 });
 
     fireEvent.click(await screen.findByRole('button', { name: /Ошибки/i }));
     await waitFor(() => expect(api.getRuntimeDiagnostics).toHaveBeenLastCalledWith('run-1', expect.objectContaining({

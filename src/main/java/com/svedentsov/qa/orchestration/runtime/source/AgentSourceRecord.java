@@ -16,6 +16,7 @@ record AgentSourceRecord(
         String displayName,
         String normalizedName,
         List<String> aliases,
+        List<String> readerIds,
         UUID currentVersionId,
         Instant createdAt,
         Instant updatedAt,
@@ -31,6 +32,10 @@ record AgentSourceRecord(
         normalizedName = requireNonBlank(normalizedName, "normalizedName");
         aliases = List.copyOf(aliases == null ? List.of() : aliases.stream()
                 .map(alias -> requireNonBlank(alias, "alias"))
+                .distinct()
+                .toList());
+        readerIds = List.copyOf(readerIds == null ? List.of() : readerIds.stream()
+                .map(readerId -> requireNonBlank(readerId, "readerId"))
                 .distinct()
                 .toList());
         createdAt = Objects.requireNonNull(createdAt, "createdAt");

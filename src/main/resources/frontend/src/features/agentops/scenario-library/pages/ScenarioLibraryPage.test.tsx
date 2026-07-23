@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -307,9 +307,10 @@ describe('ScenarioLibraryPage', () => {
 
     expect(screen.getByRole('heading', { name: 'Пакеты сценариев' })).toBeTruthy();
     expect(screen.getAllByText('Базовый банкинг').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Базовый банкинг' }));
     expect(screen.getByText('Запуск пакета')).toBeTruthy();
-    expect(screen.getByText('Прогон')).toBeTruthy();
-    expect(screen.getByText('Здоровье')).toBeTruthy();
+    expect(screen.getAllByText('Последний прогон').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Здоровье').length).toBeGreaterThan(0);
     expect(screen.getByText('Governance-сигналы')).toBeTruthy();
     expect(screen.getByText('Свежесть прогонов')).toBeTruthy();
     expect(screen.getByText('Переутверждение')).toBeTruthy();
@@ -327,7 +328,7 @@ describe('ScenarioLibraryPage', () => {
 
     navigateMock.mockClear();
 
-    await user.click(screen.getByRole('button', { name: 'Сортировать по: Оценка' }));
+    await user.selectOptions(screen.getByLabelText('Сортировка пакетов'), 'score');
 
     await waitFor(() => {
       const lastPath = String(navigateMock.mock.calls.at(-1)?.[0] ?? '');
@@ -356,6 +357,7 @@ describe('ScenarioLibraryPage', () => {
     const user = userEvent.setup();
     renderPage();
 
+    await user.click(screen.getByRole('button', { name: 'Базовый банкинг' }));
     await user.click(screen.getByRole('button', { name: /Запустить прогон сейчас/ }));
 
     expect(runMutateMock).toHaveBeenCalledWith(
@@ -378,6 +380,7 @@ describe('ScenarioLibraryPage', () => {
       .mockReturnValueOnce('core-banking-copy');
     renderPage();
 
+    await user.click(screen.getByRole('button', { name: 'Базовый банкинг' }));
     await user.click(screen.getByRole('button', { name: /Создать копию пакета/ }));
 
     expect(promptSpy).toHaveBeenCalledTimes(2);
@@ -400,6 +403,7 @@ describe('ScenarioLibraryPage', () => {
     const promptSpy = vi.spyOn(window, 'prompt').mockReturnValueOnce('Готово к ревью');
     renderPage();
 
+    await user.click(screen.getByRole('button', { name: 'Базовый банкинг' }));
     await user.click(screen.getByRole('button', { name: /Запросить новое утверждение/ }));
 
     expect(promptSpy).toHaveBeenCalledTimes(1);
@@ -433,6 +437,7 @@ describe('ScenarioLibraryPage', () => {
     } as never);
     renderPage();
 
+    await user.click(screen.getByRole('button', { name: 'Базовый банкинг' }));
     await user.click(screen.getByRole('button', { name: /Утвердить пакет/ }));
 
     expect(mutationMock.mutate).toHaveBeenCalledWith(

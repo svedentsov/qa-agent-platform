@@ -38,8 +38,12 @@ export const MessageContent: FC<MessageContentProps> = React.memo(({
     : `${styles.assistantBubble} ${chatViewStyles.assistantBubble}`;
   const errorClass = message.error ? styles.isError : '';
   const bubbleClassName = `${styles.bubble} ${chatViewStyles.bubble} ${contentBubbleClass} ${errorClass}`;
-
-  return (
+  const terminalFailure = !isUser && (
+    Boolean(message.error)
+    || ['FAILED', 'TIMEOUT', 'PROVIDER_ERROR', 'BUDGET_EXHAUSTED', 'BLOCKED']
+      .includes((message.runtimeStatus ?? '').toUpperCase())
+  );
+  const content = (
     <MarkdownRenderer
       className={bubbleClassName}
       content={displayContent}
@@ -49,9 +53,20 @@ export const MessageContent: FC<MessageContentProps> = React.memo(({
       onViewSource={onViewSource}
     />
   );
+  return terminalFailure ? (
+    <div
+      role="alert"
+      aria-live="assertive"
+      aria-atomic="true"
+      data-assistant-terminal-alert="true"
+    >
+      {content}
+    </div>
+  ) : content;
 }, (prevProps, nextProps) => (
   prevProps.message.text === nextProps.message.text
   && prevProps.message.error === nextProps.message.error
+  && prevProps.message.runtimeStatus === nextProps.message.runtimeStatus
   && prevProps.isEditing === nextProps.isEditing
   && prevProps.highlightTerm === nextProps.highlightTerm
   && prevProps.message.sources === nextProps.message.sources

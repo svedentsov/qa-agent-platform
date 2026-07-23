@@ -39,6 +39,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.SignalType;
+import reactor.util.context.ContextView;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -65,6 +66,7 @@ public class ChatApplicationService implements AssistantIntentHandler {
     private final LlmRouterService llmRouterService;
     private final SkillRuntimeService skillRuntimeService;
     private final SkillPromptRenderer skillPromptRenderer;
+    private final TurnTerminalStateCoordinator terminalStateCoordinator;
 
     @Override
     public com.svedentsov.qa.agent.routing.QueryIntent intent() {
@@ -253,7 +255,7 @@ public class ChatApplicationService implements AssistantIntentHandler {
                 return Mono.just((AssistantStreamEvent) new AssistantStreamEvent.Content(delta));
             });
 
-        return Flux.concat(
+        return Flux.deferContextual(contextView -> Flux.concat(
             Flux.just((AssistantStreamEvent) new AssistantStreamEvent.StatusUpdate(startStatusText)),
             modelStream,
             Mono.fromSupplier(() -> {
@@ -278,46 +280,47 @@ public class ChatApplicationService implements AssistantIntentHandler {
             })
         ).doFinally(signalType -> {
             if (signalType == SignalType.CANCEL && responseSaveStarted.compareAndSet(false, true)) {
-                savePartialStreamResponse(
+                saveCancelledStreamResponse(
                     acceptedTurn,
                     taskId,
                     finalPromptContent,
                     resolvedModelName,
                     usageRef.get(),
                     fullResponseBuilder.toString(),
-                    startTime
+                    startTime,
+                    contextView
                 );
             }
-        });
+        }));
     }
 
-    private void savePartialStreamResponse(
+    private void saveCancelledStreamResponse(
         AcceptedUserTurn acceptedTurn,
         UUID taskId,
         String finalPromptContent,
         String resolvedModelName,
         Usage usage,
         String partialResponse,
-        long startTime
+        long startTime,
+        ContextView contextView
     ) {
-        if (partialResponse == null || partialResponse.isBlank()) {
-            return;
-        }
-
         long durationMs = System.currentTimeMillis() - startTime;
-        int tokens = totalTokens(usage, partialResponse);
+        String cancelledResponse = partialResponse == null || partialResponse.isBlank()
+            ? "Generation stopped by the user."
+            : partialResponse;
+        int tokens = totalTokens(usage, cancelledResponse);
         Mono<Void> persistence = saveConversation(
                 acceptedTurn,
                 taskId,
-                partialResponse,
+                cancelledResponse,
                 finalPromptContent,
                 resolvedModelName,
                 tokens,
                 durationMs,
-                TurnOutcome.PARTIAL
+                TurnOutcome.CANCELLED
             )
-            .then();
-        backgroundSupervisor.launch("chat-partial-response:" + taskId, persistence);
+            .then(terminalStateCoordinator.terminalize(taskId, TurnOutcome.CANCELLED, null));
+        backgroundSupervisor.launch("chat-cancelled-response:" + taskId, persistence, contextView);
     }
 
     private Mono<Void> saveConversation(

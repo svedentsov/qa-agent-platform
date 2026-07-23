@@ -1,19 +1,34 @@
-import React, { useMemo, useState } from 'react';
-import { FilterBar } from '../components/molecules/FilterBar';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Field,
+  Input,
+  SearchBox,
+  Select,
+  Text,
+} from '@fluentui/react-components';
+import { MetricsFilterBar } from '../../metrics/components';
 import { MetricsHubDashboard } from '../components/organisms/MetricsHubDashboard';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { useEvaluationModels, useMetricsHub } from '../hooks/useAgentOpsGovernanceQueries';
 import { useRouter } from '../../../../hooks/useRouter';
-import styles from '../styles/AgentOpsGovernance.module.css';
+
+type CompareMode = 'period' | 'model' | 'none';
+
+interface MetricsHubFilters {
+  agentName: string;
+  modelVersionId: string;
+  compareMode: CompareMode;
+  compareModelVersionId: string;
+  startDate: string;
+  endDate: string;
+}
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
 const endOfDayIso = (value: string): string | undefined => (value ? `${value}T23:59:59.999Z` : undefined);
 const isDateRangeValid = (startDate: string, endDate: string): boolean => !startDate || !endDate || startDate <= endDate;
 const previousRange = (startDate: string, endDate: string): { compareStart?: string; compareEnd?: string } => {
-  if (!startDate || !endDate || !isDateRangeValid(startDate, endDate)) {
-    return {};
-  }
+  if (!startDate || !endDate || !isDateRangeValid(startDate, endDate)) return {};
   const start = new Date(`${startDate}T00:00:00.000Z`);
   const end = new Date(`${endDate}T23:59:59.999Z`);
   const rangeMs = Math.max(24 * 60 * 60 * 1000, end.getTime() - start.getTime());
@@ -22,122 +37,191 @@ const previousRange = (startDate: string, endDate: string): { compareStart?: str
   return { compareStart: compareStart.toISOString(), compareEnd: compareEnd.toISOString() };
 };
 
-export const MetricsHubPage: React.FC = () => {
-  const { navigate } = useRouter();
-  const [agentName, setAgentName] = useState('');
-  const [modelVersionId, setModelVersionId] = useState('');
-  const [compareMode, setCompareMode] = useState<'period' | 'model' | 'none'>('period');
-  const [compareModelVersionId, setCompareModelVersionId] = useState('');
-  const [startDate, setStartDate] = useState(() => {
-    const date = new Date();
-    date.setDate(date.getDate() - 7);
-    return toDateInput(date);
-  });
-  const [endDate, setEndDate] = useState(() => toDateInput(new Date()));
-  const dateRangeValid = isDateRangeValid(startDate, endDate);
+const defaultFilters = (): MetricsHubFilters => {
+  const start = new Date();
+  start.setDate(start.getDate() - 7);
+  return {
+    agentName: '',
+    modelVersionId: '',
+    compareMode: 'period',
+    compareModelVersionId: '',
+    startDate: toDateInput(start),
+    endDate: toDateInput(new Date()),
+  };
+};
 
-  const query = useMemo(
-    () => {
-      const periodCompare = compareMode === 'period' && dateRangeValid ? previousRange(startDate, endDate) : {};
-      return {
-        agentName,
-        modelVersionId,
-        start: dateRangeValid ? startOfDayIso(startDate) : undefined,
-        end: dateRangeValid ? endOfDayIso(endDate) : undefined,
-        compareStart: periodCompare.compareStart,
-        compareEnd: periodCompare.compareEnd,
-        compareModelVersionId: compareMode === 'model' ? compareModelVersionId : undefined,
-        useCache: true,
-      };
-    },
-    [agentName, compareMode, compareModelVersionId, dateRangeValid, modelVersionId, startDate, endDate]
-  );
+const parseFilters = (search: string): MetricsHubFilters => {
+  const fallback = defaultFilters();
+  const params = new URLSearchParams(search);
+  const compare = params.get('compare');
+  return {
+    agentName: params.get('agent') ?? fallback.agentName,
+    modelVersionId: params.get('model') ?? fallback.modelVersionId,
+    compareMode: compare === 'model' || compare === 'none' || compare === 'period' ? compare : fallback.compareMode,
+    compareModelVersionId: params.get('baseline') ?? fallback.compareModelVersionId,
+    startDate: params.get('start') ?? fallback.startDate,
+    endDate: params.get('end') ?? fallback.endDate,
+  };
+};
+
+const filtersToSearch = (filters: MetricsHubFilters): string => {
+  const params = new URLSearchParams();
+  if (filters.agentName) params.set('agent', filters.agentName);
+  if (filters.modelVersionId) params.set('model', filters.modelVersionId);
+  if (filters.startDate) params.set('start', filters.startDate);
+  if (filters.endDate) params.set('end', filters.endDate);
+  if (filters.compareMode !== 'period') params.set('compare', filters.compareMode);
+  if (filters.compareMode === 'model' && filters.compareModelVersionId) params.set('baseline', filters.compareModelVersionId);
+  const query = params.toString();
+  return query ? `?${query}` : '';
+};
+
+export const MetricsHubPage: React.FC = () => {
+  const { pathname, search, navigate } = useRouter();
+  const [draftFilters, setDraftFilters] = useState<MetricsHubFilters>(() => parseFilters(search));
+  const [appliedFilters, setAppliedFilters] = useState<MetricsHubFilters>(() => parseFilters(search));
+
+  useEffect(() => {
+    const filters = parseFilters(search);
+    setDraftFilters(filters);
+    setAppliedFilters(filters);
+  }, [search]);
+
+  const draftDateRangeValid = isDateRangeValid(draftFilters.startDate, draftFilters.endDate);
+  const query = useMemo(() => {
+    const periodCompare = appliedFilters.compareMode === 'period'
+      ? previousRange(appliedFilters.startDate, appliedFilters.endDate)
+      : {};
+    return {
+      agentName: appliedFilters.agentName,
+      modelVersionId: appliedFilters.modelVersionId,
+      start: startOfDayIso(appliedFilters.startDate),
+      end: endOfDayIso(appliedFilters.endDate),
+      compareStart: periodCompare.compareStart,
+      compareEnd: periodCompare.compareEnd,
+      compareModelVersionId: appliedFilters.compareMode === 'model' ? appliedFilters.compareModelVersionId : undefined,
+      useCache: true,
+    };
+  }, [appliedFilters]);
 
   const modelsQuery = useEvaluationModels();
   const dashboardQuery = useMetricsHub(query);
+  const modelOptions = useMemo(
+    () => (modelsQuery.data ?? [])
+      .filter((model) => model.publishedVersionId || model.draftVersionId)
+      .map((model) => ({
+        value: model.publishedVersionId ?? model.draftVersionId ?? '',
+        label: model.name,
+      })),
+    [modelsQuery.data],
+  );
+  const applyFilters = () => {
+    if (!draftDateRangeValid) return;
+    setAppliedFilters(draftFilters);
+    navigate(`${pathname}${filtersToSearch(draftFilters)}`);
+  };
+  const resetFilters = () => {
+    const reset = defaultFilters();
+    setDraftFilters(reset);
+    setAppliedFilters(reset);
+    navigate(pathname);
+  };
+
+  const dateValidationMessage = draftDateRangeValid
+    ? undefined
+    : 'Дата окончания должна быть не раньше даты начала';
+  const periodLabel = `${appliedFilters.startDate || 'без начала'} — ${appliedFilters.endDate || 'без конца'}`;
 
   return (
     <AgentOpsGovernanceTemplate
       title="Центр метрик"
-      subtitle="Единый центр метрик оценки, жестких правил, вкладов и рекомендаций по ИИ-агентам."
+      subtitle="Оценка качества агентов: KPI, жесткие правила, вклады и рекомендации в одном рабочем пространстве."
     >
-      <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
-        <label className={styles.filterControl}>
-          Модель
-          <select className={styles.select} value={modelVersionId} onChange={(event) => setModelVersionId(event.target.value)}>
+      <MetricsFilterBar
+        isRefreshing={dashboardQuery.isFetching}
+        applyDisabled={!draftDateRangeValid}
+        onApply={applyFilters}
+        onReset={resetFilters}
+        onRefresh={() => void dashboardQuery.refetch()}
+        appliedFilters={<Text size={200}>Применённый период: {periodLabel}</Text>}
+        advancedFilters={draftFilters.compareMode === 'model' ? (
+          <Field label="Базовая версия модели">
+            <Select
+              value={draftFilters.compareModelVersionId}
+              onChange={(event) => setDraftFilters((current) => ({
+                ...current,
+                compareModelVersionId: event.target.value,
+              }))}
+            >
+              <option value="">Выберите версию</option>
+              {modelOptions.map((model) => <option key={model.value} value={model.value}>{model.label}</option>)}
+            </Select>
+          </Field>
+        ) : undefined}
+      >
+        <Field label="Модель">
+          <Select
+            value={draftFilters.modelVersionId}
+            onChange={(event) => setDraftFilters((current) => ({
+              ...current,
+              modelVersionId: event.target.value,
+            }))}
+          >
             <option value="">Авто / опубликованная</option>
-            {(modelsQuery.data ?? [])
-              .filter((model) => model.publishedVersionId || model.draftVersionId)
-              .map((model) => (
-                <option key={model.id} value={model.publishedVersionId ?? model.draftVersionId ?? ''}>
-                  {model.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
-          Агент
-          <input
-            className={styles.input}
-            value={agentName}
-            onChange={(event) => setAgentName(event.target.value)}
-            placeholder="support-agent"
+            {modelOptions.map((model) => <option key={model.value} value={model.value}>{model.label}</option>)}
+          </Select>
+        </Field>
+        <Field label="Агент">
+          <SearchBox
+            value={draftFilters.agentName}
+            placeholder="Например, support-agent"
+            onChange={(_, data) => setDraftFilters((current) => ({ ...current, agentName: data.value }))}
           />
-        </label>
-        <label className={styles.filterControl}>
-          Начало
-          <input
-            className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
+        </Field>
+        <Field
+          label="Начало периода"
+          validationState={draftDateRangeValid ? 'none' : 'error'}
+        >
+          <Input
             type="date"
-            value={startDate}
-            onChange={(event) => setStartDate(event.target.value)}
-            aria-invalid={!dateRangeValid}
+            value={draftFilters.startDate}
+            aria-invalid={!draftDateRangeValid}
+            onChange={(_, data) => setDraftFilters((current) => ({ ...current, startDate: data.value }))}
           />
-        </label>
-        <label className={styles.filterControl}>
-          Конец
-          <input
-            className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
+        </Field>
+        <Field
+          label="Конец периода"
+          validationState={draftDateRangeValid ? 'none' : 'error'}
+          validationMessage={dateValidationMessage}
+        >
+          <Input
             type="date"
-            value={endDate}
-            onChange={(event) => setEndDate(event.target.value)}
-            aria-invalid={!dateRangeValid}
+            value={draftFilters.endDate}
+            aria-invalid={!draftDateRangeValid}
+            onChange={(_, data) => setDraftFilters((current) => ({ ...current, endDate: data.value }))}
           />
-          {!dateRangeValid ? <span className={styles.fieldHintError}>Дата окончания должна быть не раньше даты начала</span> : null}
-        </label>
-        <label className={styles.filterControl}>
-          Сравнение
-          <select className={styles.select} value={compareMode} onChange={(event) => setCompareMode(event.target.value as typeof compareMode)}>
+        </Field>
+        <Field label="Сравнение">
+          <Select
+            value={draftFilters.compareMode}
+            onChange={(event) => setDraftFilters((current) => ({
+              ...current,
+              compareMode: event.target.value as CompareMode,
+              compareModelVersionId: event.target.value === 'model' ? current.compareModelVersionId : '',
+            }))}
+          >
             <option value="period">Предыдущий период</option>
             <option value="model">Версия модели</option>
             <option value="none">Без сравнения</option>
-          </select>
-        </label>
-        {compareMode === 'model' ? (
-          <label className={styles.filterControl}>
-            Бейзлайн
-            <select
-              className={styles.select}
-              value={compareModelVersionId}
-              onChange={(event) => setCompareModelVersionId(event.target.value)}
-            >
-              <option value="">Выберите версию</option>
-              {(modelsQuery.data ?? [])
-                .filter((model) => model.publishedVersionId || model.draftVersionId)
-                .map((model) => (
-                  <option key={model.id} value={model.publishedVersionId ?? model.draftVersionId ?? ''}>
-                    {model.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-        ) : null}
-      </FilterBar>
+          </Select>
+        </Field>
+      </MetricsFilterBar>
 
       <MetricsHubDashboard
         dashboard={dashboardQuery.data}
         isLoading={dashboardQuery.isLoading}
-        errorMessage={!dateRangeValid ? 'Дата окончания должна быть не раньше даты начала' : dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null}
+        errorMessage={dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null}
+        onRetry={() => void dashboardQuery.refetch()}
         onOpenMetricRiskDashboard={(metricCode) => navigate(`/agentops/metrics/${encodeURIComponent(metricCode)}/risk-dashboard`)}
       />
     </AgentOpsGovernanceTemplate>

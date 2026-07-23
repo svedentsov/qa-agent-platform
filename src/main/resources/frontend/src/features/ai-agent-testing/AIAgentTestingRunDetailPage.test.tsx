@@ -172,7 +172,9 @@ describe('AIAgentTestingRunDetailPage', () => {
       progress: 0,
     });
 
-    renderPage();
+    const { container } = renderPage();
+
+    expect(container.querySelector('[data-agent-testing-page="run-detail"]')).toBeTruthy();
 
     expect(await screen.findByText('Детали прогона: Проверка политики возврата')).toBeTruthy();
     expect(await screen.findByText('Результат готов к сравнению')).toBeTruthy();
@@ -231,5 +233,17 @@ describe('AIAgentTestingRunDetailPage', () => {
 
     fireEvent.click(baselineButton);
     expect(api.approveAIAgentTestingBaseline).not.toHaveBeenCalled();
+  });
+
+  it('keeps a page-level heading when run data cannot be loaded', async () => {
+    vi.mocked(api.getAIAgentTestingRunDetail).mockRejectedValue(new Error('not found'));
+
+    const { container } = renderPage();
+
+    expect(await screen.findByRole('heading', {
+      level: 1,
+      name: 'Данные прогона недоступны',
+    })).toBeTruthy();
+    expect(container.querySelector('[data-agent-testing-page="run-detail"]')).toBeTruthy();
   });
 });

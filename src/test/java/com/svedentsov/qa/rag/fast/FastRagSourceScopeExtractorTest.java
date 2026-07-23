@@ -29,4 +29,14 @@ class FastRagSourceScopeExtractorTest {
                 "Выведи только UNIQUE_TOKEN из выбранного источника."
         )).isEmpty();
     }
+
+    @Test
+    void recognizesAFileNameAsTheWholeUserRequest() {
+        assertThat(FastRagSourceScopeExtractor.isStandaloneSourceName(
+                "scale-028-очень-длинное-unicode-имя-ёж-über-проверка.txt"
+        )).isTrue();
+        assertThat(FastRagSourceScopeExtractor.isStandaloneSourceName(
+                "сравни scale-028.txt и scale-029.txt"
+        )).isFalse();
+    }
 }

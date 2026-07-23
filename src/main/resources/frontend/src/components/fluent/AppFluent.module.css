@@ -1,0 +1,238 @@
+.pageHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground1);
+}
+
+.pageHeading {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.eyebrow {
+  color: var(--colorNeutralForeground2);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  color: var(--colorNeutralForeground1);
+  line-height: var(--lineHeightBase600);
+}
+
+.description {
+  max-width: 72ch;
+  color: var(--colorNeutralForeground2);
+}
+
+.pageActions,
+.filterActions,
+.dialogActions,
+.drawerActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filterBar {
+  --app-filter-control-width: 150px;
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground1);
+}
+
+.filterBar :global(.fui-SearchBox) {
+  width: var(--app-filter-control-width);
+  min-width: var(--app-filter-control-width);
+  max-width: var(--app-filter-control-width);
+  flex: 0 0 var(--app-filter-control-width);
+}
+
+.filterContent {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 520px;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.filterMeta {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 8px;
+  color: var(--colorNeutralForeground2);
+}
+
+.pageState {
+  display: flex;
+  min-height: 220px;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 24px;
+  text-align: center;
+  color: var(--colorNeutralForeground2);
+}
+
+.pageStateText {
+  display: flex;
+  max-width: 56ch;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.messageBar {
+  width: min(720px, 100%);
+  text-align: left;
+}
+
+.dataGridShell {
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+}
+
+.dataGrid {
+  min-width: 720px;
+}
+
+.dataGridHeader {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: var(--colorNeutralBackground2);
+}
+
+.dataGridRowInteractive {
+  cursor: pointer;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 4px 0;
+}
+
+.dialogSurface {
+  width: min(var(--app-dialog-width, 640px), calc(100vw - 32px));
+  max-width: none;
+}
+
+.drawerBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (max-width: 767px) {
+  .pageHeader {
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .pageActions,
+  .filterActions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .filterBar {
+    align-items: stretch;
+    padding: 12px 16px;
+  }
+
+  .filterContent {
+    flex-basis: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .filterBar :global(.fui-SearchBox) {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex-basis: auto;
+  }
+
+  .dataGrid {
+    min-width: 680px;
+  }
+
+  .dataGridResponsiveCards {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .dataGridResponsiveCards .dataGrid {
+    min-width: 0;
+  }
+
+  .dataGridResponsiveCards .dataGridHeader {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+  }
+
+  .dataGridResponsiveCards :global([role="rowgroup"]:not(:first-child)) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .dataGridResponsiveCards :global([role="row"]:not([aria-rowindex="1"])) {
+    position: relative;
+    display: block;
+    padding: 10px 46px 10px 10px;
+    border: 1px solid var(--colorNeutralStroke2);
+    border-radius: var(--borderRadiusMedium);
+    background: var(--colorNeutralBackground1);
+  }
+
+  .dataGridResponsiveCards :global([role="gridcell"]) {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 8px;
+    padding: 5px 0;
+  }
+
+  .dataGridResponsiveCards :global([role="gridcell"][data-label]::before) {
+    content: attr(data-label);
+    color: var(--colorNeutralForeground3);
+    font-size: var(--fontSizeBase100);
+  }
+
+  .dataGridResponsiveCards :global([role="gridcell"]:not([data-label])) {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: block;
+    width: auto;
+    padding: 0;
+  }
+}

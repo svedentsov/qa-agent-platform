@@ -2,7 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RouterProvider } from '../hooks/useRouter';
-import { useSidebarStore } from '../state/useSidebarStore';
+import {
+  ROOT_SIDEBAR_DEFAULT_WIDTH,
+  useSidebarStore,
+} from '../state/useSidebarStore';
 import { useUserStore } from '../state/useUserStore';
 import { RootSidebar } from './RootSidebar';
 
@@ -27,7 +30,11 @@ describe('Клавиатурная навигация RootSidebar', () => {
 
   beforeEach(() => {
     window.localStorage.clear();
-    useSidebarStore.setState({ isCollapsed: false, openGroupIds: [] });
+    useSidebarStore.setState({
+      isCollapsed: false,
+      expandedWidth: ROOT_SIDEBAR_DEFAULT_WIDTH,
+      openGroupIds: [],
+    });
     useUserStore.setState({
       user: {
         id: 'qa-lead',
@@ -51,6 +58,18 @@ describe('Клавиатурная навигация RootSidebar', () => {
     HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
   });
 
+  it('использует мишень как главный знак системного меню', () => {
+    const { container } = render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    const platformMark = container.querySelector('[data-platform-mark="true"]');
+    expect(platformMark?.querySelector('circle[data-ring="outer"][data-segments="5"]')).toBeTruthy();
+    expect(platformMark?.querySelector('circle[data-ring="inner"][data-segments="3"]')).toBeTruthy();
+  });
+
   it('сохраняет фокус в основном боковом меню после клика и перемещает его вертикальными стрелками', async () => {
     const user = userEvent.setup();
 
@@ -61,19 +80,19 @@ describe('Клавиатурная навигация RootSidebar', () => {
     );
 
     const nav = screen.getByRole('navigation');
-    const navButtons = within(nav).getAllByRole('button');
+    const navControls = Array.from(nav.querySelectorAll<HTMLElement>('[data-sidebar-nav-item="true"]'));
 
-    await user.click(navButtons[0]);
+    await user.click(navControls[0]);
 
     await waitFor(() => {
-      expect(document.activeElement).toBe(navButtons[0]);
+      expect(document.activeElement).toBe(navControls[0]);
     });
 
     await user.keyboard('{ArrowDown}');
-    expect(document.activeElement).toBe(navButtons[1]);
+    expect(document.activeElement).toBe(navControls[1]);
 
     await user.keyboard('{ArrowUp}');
-    expect(document.activeElement).toBe(navButtons[0]);
+    expect(document.activeElement).toBe(navControls[0]);
   });
 
   it('показывает серверный профиль пользователя в нижней части бокового меню', () => {
@@ -97,30 +116,17 @@ describe('Клавиатурная навигация RootSidebar', () => {
     expect(screen.queryByRole('button', { name: 'QA-помощник' })).toBeNull();
   });
 
-  it('открывает группу основного меню уже на pointerdown', () => {
-    vi.useFakeTimers();
+  it('открывает группу основного меню по стандартному click', () => {
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
 
-    try {
-      render(
-        <RouterProvider>
-          <RootSidebar />
-        </RouterProvider>
-      );
+    const metricsButton = screen.getByRole('button', { name: 'Метрики' });
+    fireEvent.click(metricsButton);
 
-      const metricsButton = screen.getByRole('button', { name: 'Метрики' });
-
-      fireEvent.pointerDown(metricsButton, { pointerType: 'mouse', button: 0 });
-
-      expect(document.getElementById('metrics-items')).not.toBeNull();
-
-      vi.advanceTimersByTime(1500);
-      fireEvent.pointerUp(metricsButton, { pointerType: 'mouse', button: 0 });
-      fireEvent.click(metricsButton);
-
-      expect(document.getElementById('metrics-items')).not.toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(document.getElementById('metrics-items')).not.toBeNull();
   });
 
   it('не сворачивает панель обратно после долгого зажатия кнопки логотипа', () => {

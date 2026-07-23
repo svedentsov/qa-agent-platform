@@ -11,6 +11,8 @@ import {
 import { ObservabilityGranularity, TrendPointDto } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 import styles from '../../styles/ObservabilityDashboard.module.css';
+import metricStyles from '../../../metrics/components/MetricsFluent.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface CostTrendChartProps {
   points: TrendPointDto[];
@@ -73,9 +75,9 @@ export const CostTrendChart: React.FC<CostTrendChartProps> = ({
       <div className={styles.errorState}>
         <div>Не удалось загрузить график стоимости: {errorMessage}</div>
         {onRetry && (
-          <button type="button" className={styles.secondaryButton} onClick={onRetry}>
+          <Button type="button" className={styles.secondaryButton} onClick={onRetry}>
             Повторить
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -85,6 +87,12 @@ export const CostTrendChart: React.FC<CostTrendChartProps> = ({
   if (data.length === 0) {
     return <div className={styles.emptyState}>Нет данных по стоимости за выбранный период.</div>;
   }
+
+  const currentValues = data.map((point) => point.value).filter(Number.isFinite);
+  const firstValue = currentValues[0] ?? 0;
+  const lastValue = currentValues[currentValues.length - 1] ?? 0;
+  const direction = lastValue > firstValue ? 'выросла' : lastValue < firstValue ? 'снизилась' : 'не изменилась';
+  const summary = `Стоимость ${direction}: с ${formatCurrency(firstValue)} до ${formatCurrency(lastValue)}. Минимум ${formatCurrency(Math.min(...currentValues))}, максимум ${formatCurrency(Math.max(...currentValues))}.`;
 
   return (
     <>
@@ -98,19 +106,19 @@ export const CostTrendChart: React.FC<CostTrendChartProps> = ({
           <span className={styles.legendLabel}>Стоимость (пред. 7 дней)</span>
         </span>
       </div>
-      <div className={styles.chartCanvas}>
+      <div className={styles.chartCanvas} role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={180} initialDimension={{ width: 320, height: 180 }}>
           <LineChart
             key={`${granularity}:${data[0]?.date ?? ''}:${data[data.length - 1]?.date ?? ''}:${data.length}`}
             data={data}
             margin={{ top: 4, right: 10, left: 0, bottom: 2 }}
           >
-            <CartesianGrid stroke="#e2e8f0" vertical={false} />
-            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} tickMargin={8} />
+            <CartesianGrid stroke="var(--colorNeutralStroke2)" vertical={false} />
+            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }} tickMargin={8} />
             <YAxis
               axisLine={false}
               tickLine={false}
-              tick={{ fontSize: 11, fill: '#64748b' }}
+              tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
               tickFormatter={formatCurrencyTick}
               tickMargin={8}
               width={48}
@@ -119,19 +127,19 @@ export const CostTrendChart: React.FC<CostTrendChartProps> = ({
             <Line
               type="linear"
               dataKey="value"
-              stroke="#2563eb"
+              stroke="var(--colorBrandStroke1)"
               strokeWidth={2}
-              dot={{ r: 3, fill: '#2563eb', strokeWidth: 0 }}
+              dot={{ r: 3, fill: 'var(--colorBrandBackground)', strokeWidth: 0 }}
               activeDot={{ r: 4 }}
               isAnimationActive={false}
             />
             <Line
               type="linear"
               dataKey="compareValue"
-              stroke="#3b82f6"
+              stroke="var(--colorBrandStroke2)"
               strokeWidth={2}
               strokeDasharray="4 4"
-              dot={{ r: 2.5, fill: '#ffffff', stroke: '#3b82f6', strokeWidth: 1.5 }}
+              dot={{ r: 2.5, fill: 'var(--colorNeutralBackground1)', stroke: 'var(--colorBrandStroke2)', strokeWidth: 1.5 }}
               activeDot={{ r: 4 }}
               connectNulls
               isAnimationActive={false}
@@ -139,6 +147,20 @@ export const CostTrendChart: React.FC<CostTrendChartProps> = ({
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <p className={metricStyles.chartSummary}>{summary}</p>
+      <table className={metricStyles.visuallyHidden}>
+        <caption>Табличные данные графика стоимости</caption>
+        <thead><tr><th>Период</th><th>Стоимость</th><th>Сравниваемая стоимость</th></tr></thead>
+        <tbody>
+          {data.map((point) => (
+            <tr key={point.date}>
+              <th>{point.date}</th>
+              <td>{formatCurrency(point.value)}</td>
+              <td>{point.compareValue == null ? 'Нет данных' : formatCurrency(point.compareValue)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </>
   );
 };

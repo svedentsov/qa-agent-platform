@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
@@ -284,9 +284,10 @@ describe('MetricCatalogPage', () => {
       })
     );
     await user.click(screen.getByRole('button', { name: /Новая метрика/ }));
-    await user.type(screen.getByLabelText('Код'), 'clarity');
-    await user.type(screen.getByLabelText('Название'), 'Clarity');
-    await user.click(screen.getByRole('button', { name: 'Сохранить' }));
+    const createDialog = await screen.findByRole('dialog', { name: 'Новая метрика' });
+    await user.type(within(createDialog).getByRole('textbox', { name: /^Код$/ }), 'clarity');
+    await user.type(within(createDialog).getByRole('textbox', { name: /^Название/ }), 'Clarity');
+    await user.click(within(createDialog).getByRole('button', { name: 'Сохранить' }));
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.createMetricDefinition).toHaveBeenCalledWith(
@@ -449,13 +450,14 @@ describe('MetricCatalogPage', () => {
     renderPage();
 
     expect((await screen.findAllByText('Accuracy')).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole('button', { name: 'Примеры' }));
+    await user.click(screen.getByRole('row', { name: /Accuracy, active/ }));
+    await user.click(await screen.findByRole('tab', { name: 'Примеры' }));
     expect(await screen.findByText('Capital example')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Пороги' }));
+    await user.click(screen.getByRole('tab', { name: 'Пороги' }));
     expect(await screen.findByText('default')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Использование' }));
+    await user.click(screen.getByRole('tab', { name: 'Использование' }));
     expect(await screen.findByText('Support Agent')).toBeTruthy();
 
     expect(screen.queryByText(/Import/i)).toBeNull();
@@ -477,7 +479,7 @@ describe('MetricCatalogPage', () => {
     renderPage();
 
     expect((await screen.findAllByText('Accuracy')).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole('button', { name: 'Открыть дашборд риска' }));
+    await user.click(screen.getByRole('button', { name: /Открыть дашборд риска для Accuracy/ }));
 
     expect(window.location.pathname).toBe('/agentops/metrics/accuracy/risk-dashboard');
   });
@@ -569,11 +571,14 @@ describe('MetricCatalogPage', () => {
     renderPage();
 
     expect((await screen.findAllByText('Accuracy')).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('row', { name: /Accuracy, active/ }));
     await user.click(screen.getByRole('button', { name: 'Редактировать метрику' }));
-    const nameInput = screen.getByLabelText('Название');
+    const editDialog = await screen.findByRole('dialog', { name: 'Редактировать метрику' }, { timeout: 3_000 });
+    await waitFor(() => expect(editDialog.getAttribute('aria-hidden')).not.toBe('true'));
+    const nameInput = within(editDialog).getByRole('textbox', { name: /^Название/ });
     await user.clear(nameInput);
     await user.type(nameInput, 'Accuracy Updated');
-    await user.click(screen.getByRole('button', { name: 'Сохранить' }));
+    await user.click(within(editDialog).getByRole('button', { name: 'Сохранить' }));
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.updateMetricDetail).toHaveBeenCalledWith(

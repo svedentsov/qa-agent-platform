@@ -1,71 +1,97 @@
-import React from 'react';
-import { AlertCircle, ArrowUpRight, CheckCircle2, ShieldAlert } from 'lucide-react';
-import { MetricsHubResponse } from '../../types';
+import React, { useState } from 'react';
+import {
+  Button,
+  ProgressBar,
+  Tab,
+  TabList,
+  Text,
+  type SelectTabData,
+  type SelectTabEvent,
+} from '@fluentui/react-components';
+import {
+  ArrowRight20Regular,
+  CheckmarkCircle20Regular,
+  DismissCircle20Regular,
+} from '@fluentui/react-icons';
+import { AppDataGrid, type AppDataGridColumn } from '../../../../../components/fluent/AppDataGrid';
+import { AppPageState } from '../../../../../components/fluent/AppPageState';
+import {
+  DataFreshness,
+  MetricCard,
+  MetricDelta,
+  MetricStatusBadge,
+  normalizeMetricStatus,
+} from '../../../metrics/components';
+import { MetricsHubResponse, MetricScoreDto } from '../../types';
 import { formatDateTime, formatPercent, formatScore } from '../../utils';
-import { ProgressLine } from '../atoms/ProgressLine';
-import { ScoreBadge } from '../atoms/ScoreBadge';
-import { StatusPill } from '../atoms/StatusPill';
 import { InsightList } from '../molecules/InsightList';
-import { KpiTile } from '../molecules/KpiTile';
 import { MetricContributionRow } from '../molecules/MetricContributionRow';
 import { SectionPanel } from '../molecules/SectionPanel';
 import styles from '../../styles/AgentOpsGovernance.module.css';
+import metricStyles from '../../../metrics/components/MetricsFluent.module.css';
 
 interface MetricsHubDashboardProps {
   dashboard?: MetricsHubResponse;
   isLoading?: boolean;
   errorMessage?: string | null;
+  onRetry?: () => void;
   onOpenMetricRiskDashboard?: (metricCode: string) => void;
 }
 
-const verdictLabel = (value?: string | null): string => {
-  const raw = (value ?? '').trim();
-  const normalized = raw.toLowerCase();
-  const labels: Record<string, string> = {
-    pass: 'Пройдено',
-    passed: 'Пройдено',
-    warn: 'Предупреждение',
-    warning: 'Предупреждение',
-    critical: 'Критично',
-    fail: 'Провалено',
-    failed: 'Провалено',
-    no_data: 'Нет данных',
-  };
-  return normalized ? labels[normalized] ?? raw : '-';
-};
+type SummaryTab = 'verdict' | 'rules' | 'contributions' | 'recommendations';
 
 const compareModeLabel = (value?: string | null): string => {
   const raw = (value ?? '').trim();
-  const normalized = raw.toLowerCase();
   const labels: Record<string, string> = {
-    period: 'Период',
+    period: 'Предыдущий период',
     model: 'Версия модели',
     none: 'Без сравнения',
     current_vs_baseline: 'Текущий период к базовой линии',
     current_vs_previous: 'Текущий период к предыдущему',
   };
-  return normalized ? labels[normalized] ?? raw : '-';
+  return raw ? labels[raw.toLowerCase()] ?? raw : 'Сравнение не задано';
 };
 
-export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({ dashboard, isLoading = false, errorMessage, onOpenMetricRiskDashboard }) => {
+export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
+  dashboard,
+  isLoading = false,
+  errorMessage,
+  onRetry,
+  onOpenMetricRiskDashboard,
+}) => {
+  const [summaryTab, setSummaryTab] = useState<SummaryTab>('verdict');
+
   if (isLoading && !dashboard) {
-    return <div className={styles.loadingState}>Загружаем метрики и итоговые оценки...</div>;
+    return <AppPageState kind="loading" title="Загружаем метрики и итоговые оценки…" />;
   }
-
   if (errorMessage) {
-    return <div className={styles.errorState}>Не удалось загрузить центр метрик: {errorMessage}</div>;
+    return (
+      <AppPageState
+        kind="error"
+        title="Не удалось загрузить центр метрик"
+        description={errorMessage}
+        actionLabel={onRetry ? 'Повторить' : undefined}
+        onAction={onRetry}
+      />
+    );
   }
-
   if (!dashboard) {
-    return <div className={styles.emptyState}>Нет данных для выбранного периода.</div>;
+    return (
+      <AppPageState
+        kind="empty"
+        title="Нет данных за выбранный период"
+        description="Измените период, модель или агента и примените фильтры. Нулевые значения будут показаны отдельно от отсутствующих данных."
+      />
+    );
   }
 
   const metrics = dashboard.metrics ?? [];
   const hardGateResults = dashboard.hardGateResults ?? [];
   const topContributors = dashboard.topContributors ?? [];
   const recommendations = dashboard.recommendations ?? [];
-  const totalScore = dashboard.scoreSummary?.totalScore ?? 0;
   const verdict = dashboard.scoreSummary?.verdict ?? 'no_data';
+  const noScoreData = normalizeMetricStatus(verdict) === 'no_data';
+  const totalScore = dashboard.scoreSummary?.totalScore;
   const persistedScorecard = Boolean(dashboard.scoreSummary?.persistedScorecard);
   const generatedAt = dashboard.headerMeta?.generatedAt;
   const dataFreshness = dashboard.headerMeta?.dataFreshness;
@@ -74,164 +100,216 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({ dashbo
   const failedHardGates = hardGateResults.length - passedHardGates;
   const compareDelta = compareSummary?.scoreDelta;
 
-  return (
-    <div className={styles.layout}>
-      <div className={styles.mainColumn}>
-        <div className={styles.kpiGrid}>
-          <KpiTile
-            title="Итоговый балл"
-            value={`${formatScore(totalScore, 1)} /100`}
-            meta={persistedScorecard ? 'Оценка сохранена' : 'Расчет онлайн'}
+  const columns: AppDataGridColumn<MetricScoreDto>[] = [
+    {
+      columnId: 'metric',
+      label: 'Метрика',
+      minWidth: 190,
+      idealWidth: 250,
+      compare: (left, right) => left.metricName.localeCompare(right.metricName, 'ru'),
+      renderCell: (metric) => <Text weight="semibold">{metric.metricName}</Text>,
+    },
+    {
+      columnId: 'metricCode',
+      label: 'Код',
+      minWidth: 120,
+      idealWidth: 160,
+      compare: (left, right) => left.metricCode.localeCompare(right.metricCode, 'ru'),
+      renderCell: (metric) => <Text size={200} className={metricStyles.metricCode}>{metric.metricCode}</Text>,
+    },
+    {
+      columnId: 'group',
+      label: 'Группа',
+      minWidth: 130,
+      compare: (left, right) => left.groupName.localeCompare(right.groupName, 'ru'),
+      renderCell: (metric) => <MetricStatusBadge status={metric.groupCode} label={metric.groupName} showRawStatusInTitle={false} />,
+    },
+    {
+      columnId: 'raw',
+      label: 'Значение',
+      minWidth: 105,
+      compare: (left, right) => (left.rawValue ?? Number.NEGATIVE_INFINITY) - (right.rawValue ?? Number.NEGATIVE_INFINITY),
+      renderCell: (metric) => metric.rawValue == null ? <MetricStatusBadge status="no_data" /> : formatScore(metric.rawValue, 2),
+    },
+    {
+      columnId: 'score',
+      label: 'Норм. балл',
+      minWidth: 150,
+      compare: (left, right) => left.normalizedScore - right.normalizedScore,
+      renderCell: (metric) => (
+        <div className={metricStyles.scoreCell}>
+          <ProgressBar
+            value={Math.max(0, Math.min(1, metric.normalizedScore / 100))}
+            color={metric.status.toLowerCase().includes('pass') ? 'success' : 'warning'}
+            aria-label={`Нормализованный балл ${metric.metricName}: ${formatScore(metric.normalizedScore, 1)} из 100`}
           />
-          <KpiTile
-            title="Вердикт"
-            value={verdictLabel(verdict)}
-            meta={generatedAt ? `Обновлено ${formatDateTime(generatedAt)}` : 'Дата обновления недоступна'}
-          />
-          <KpiTile
-            title="Жесткие правила"
-            value={`${passedHardGates}/${hardGateResults.length}`}
-            meta={failedHardGates ? `${failedHardGates} требуют внимания` : 'Все пройдены'}
-          />
-          <KpiTile
-            title="Метрик в модели"
-            value={String(metrics.length)}
-            meta={compareSummary?.baselineFound ? `Δ ${formatScore(compareDelta, 1)}` : dataFreshness ?? 'Данные актуальны'}
-          />
+          <Text size={200}>{formatScore(metric.normalizedScore, 1)}</Text>
         </div>
+      ),
+    },
+    {
+      columnId: 'weight',
+      label: 'Вес',
+      minWidth: 80,
+      compare: (left, right) => left.weightPercent - right.weightPercent,
+      renderCell: (metric) => formatPercent(metric.weightPercent, 0),
+    },
+    {
+      columnId: 'contribution',
+      label: 'Вклад',
+      minWidth: 90,
+      compare: (left, right) => left.contribution - right.contribution,
+      renderCell: (metric) => formatScore(metric.contribution, 2),
+    },
+    {
+      columnId: 'delta',
+      label: 'Изменение',
+      minWidth: 130,
+      compare: (left, right) => (left.scoreDelta ?? 0) - (right.scoreDelta ?? 0),
+      renderCell: (metric) => (
+        <MetricDelta
+          value={metric.scoreDelta}
+          formattedValue={metric.scoreDelta == null ? undefined : formatScore(metric.scoreDelta, 1)}
+          betterWhen="up"
+        />
+      ),
+    },
+    {
+      columnId: 'status',
+      label: 'Статус',
+      minWidth: 130,
+      renderCell: (metric) => <MetricStatusBadge status={metric.status} />,
+    },
+    {
+      columnId: 'action',
+      label: 'Детали',
+      minWidth: 84,
+      renderCell: (metric) => onOpenMetricRiskDashboard ? (
+        <Button
+          appearance="subtle"
+          icon={<ArrowRight20Regular />}
+          aria-label={`Открыть панель риска для ${metric.metricName}`}
+          onClick={() => onOpenMetricRiskDashboard(metric.metricCode)}
+        />
+      ) : null,
+    },
+  ];
 
-        {compareSummary ? (
-          <SectionPanel title="Сравнение" subtitle={compareModeLabel(compareSummary.mode)}>
-            <div className={styles.cardMeta}>
-              <span className={styles.groupPill}>Текущий: {formatScore(compareSummary.currentScore, 1)}</span>
-              <span className={styles.groupPill}>
-                Базовая линия: {compareSummary.baselineFound ? formatScore(compareSummary.baselineScore, 1) : 'нет данных'}
-              </span>
-              <span className={compareDelta && compareDelta < 0 ? styles.priorityPill : styles.groupPill}>
-                Δ {formatScore(compareDelta, 1)}
-              </span>
+  const handleSummaryTab = (_: SelectTabEvent, data: SelectTabData) => setSummaryTab(data.value as SummaryTab);
+
+  return (
+    <div className={styles.mainColumn}>
+      <section className={styles.kpiGrid} aria-label="Ключевые показатели">
+        <MetricCard
+          title="Итоговый балл"
+          value={noScoreData ? null : formatScore(totalScore, 1)}
+          unit="из 100"
+          state={noScoreData ? 'no-data' : totalScore === 0 ? 'zero' : 'value'}
+          status={verdict}
+          meta={persistedScorecard ? 'Скоркард сохранён' : 'Расчёт онлайн'}
+          delta={compareSummary?.baselineFound ? compareDelta : undefined}
+          deltaFormattedValue={compareDelta == null ? undefined : formatScore(compareDelta, 1)}
+          betterWhen="up"
+          definition="Итоговый взвешенный балл по метрикам выбранной модели оценки."
+        />
+        <MetricCard
+          title="Жесткие правила"
+          value={hardGateResults.length ? `${passedHardGates} из ${hardGateResults.length}` : null}
+          state={hardGateResults.length ? (passedHardGates === 0 ? 'zero' : 'value') : 'not-calculated'}
+          status={failedHardGates ? 'warning' : hardGateResults.length ? 'pass' : 'not_calculated'}
+          meta={failedHardGates ? `${failedHardGates} требуют внимания` : hardGateResults.length ? 'Все пройдены' : undefined}
+          definition="Обязательные пороги, нарушение которых влияет на итоговый вердикт."
+        />
+        <MetricCard
+          title="Метрики в модели"
+          value={metrics.length}
+          state={noScoreData && metrics.length === 0 ? 'no-data' : metrics.length === 0 ? 'zero' : 'value'}
+          meta={<DataFreshness label={dataFreshness} />}
+          definition="Количество метрик, участвующих в текущем расчёте."
+        />
+        <MetricCard
+          title="Последнее обновление"
+          value={generatedAt ? formatDateTime(generatedAt) : null}
+          state={generatedAt ? 'value' : 'no-data'}
+          meta={<DataFreshness label={dataFreshness} />}
+          definition="Время формирования текущего среза и оценка свежести его источников."
+        />
+      </section>
+
+      {compareSummary ? (
+        <SectionPanel title="Сравнение" subtitle={compareModeLabel(compareSummary.mode)}>
+          <div className={styles.cardMeta}>
+            <Text>Текущий балл: <strong>{formatScore(compareSummary.currentScore, 1)}</strong></Text>
+            <Text>Базовая линия: <strong>{compareSummary.baselineFound ? formatScore(compareSummary.baselineScore, 1) : 'нет данных'}</strong></Text>
+            <MetricDelta
+              value={compareSummary.baselineFound ? compareDelta : null}
+              formattedValue={compareDelta == null ? undefined : formatScore(compareDelta, 1)}
+              context={compareModeLabel(compareSummary.mode)}
+              betterWhen="up"
+            />
+          </div>
+        </SectionPanel>
+      ) : null}
+
+      <SectionPanel
+        title="Метрики оценки"
+        subtitle="Значения, нормализация, вес, вклад и статус каждой метрики."
+      >
+        <AppDataGrid
+          items={metrics}
+          columns={columns}
+          getRowId={(metric) => metric.metricCode}
+          getRowLabel={(metric) => `${metric.metricName}, ${metric.status}`}
+          ariaLabel="Метрики оценки"
+          emptyTitle="Метрики не рассчитаны"
+          emptyDescription="Для выбранных фильтров нет рассчитанных метрик. Это состояние не считается нулевым значением."
+          pageSize={25}
+          responsiveCards
+        />
+      </SectionPanel>
+
+      <SectionPanel title="Разбор результата" subtitle="Вердикт, обязательные правила, ключевые вклады и рекомендации разделены по вкладкам.">
+        <TabList selectedValue={summaryTab} onTabSelect={handleSummaryTab} className={metricStyles.summaryTabs} aria-label="Разбор результата">
+          <Tab value="verdict">Вердикт</Tab>
+          <Tab value="rules">Правила ({hardGateResults.length})</Tab>
+          <Tab value="contributions">Вклады ({topContributors.length})</Tab>
+          <Tab value="recommendations">Рекомендации ({recommendations.length})</Tab>
+        </TabList>
+        <div role="tabpanel" aria-label={summaryTab === 'verdict' ? 'Вердикт' : summaryTab === 'rules' ? 'Жесткие правила' : summaryTab === 'contributions' ? 'Топ вкладов' : 'Рекомендации'}>
+          {summaryTab === 'verdict' ? (
+            <div className={styles.scoreHero}>
+              <div>
+                <Text size={800} weight="semibold">{noScoreData ? 'Нет данных' : formatScore(totalScore, 1)}</Text>
+                {!noScoreData ? <Text size={300}> из 100</Text> : null}
+              </div>
+              <MetricStatusBadge status={verdict} />
             </div>
-          </SectionPanel>
-        ) : null}
-
-        <SectionPanel
-          title="Метрики оценки"
-          subtitle="Вклад каждой метрики в итоговый балл, нормализация и статус жесткого правила."
-        >
-          <div className={styles.tableWrap}>
-            <table className={styles.dataTable}>
-              <thead>
-                <tr>
-                  <th>Метрика</th>
-                  <th>Группа</th>
-                  <th>Сырое значение</th>
-                  <th>Норм.</th>
-                  <th>Вес</th>
-                  <th>Вклад</th>
-                  <th>Δ</th>
-                  <th>Статус</th>
-                  <th>Правило</th>
-                  <th>Детали</th>
-                </tr>
-              </thead>
-              <tbody>
-                {metrics.length === 0 ? (
-                  <tr>
-                    <td colSpan={10}>
-                      <div className={styles.emptyState}>Нет метрик для выбранных фильтров.</div>
-                    </td>
-                  </tr>
-                ) : null}
-                {metrics.map((metric) => (
-                  <tr key={metric.metricCode}>
-                    <td>
-                      <div className={styles.metricNameCell}>
-                        <span className={styles.metricName}>{metric.metricName}</span>
-                        <span className={styles.metricCode}>{metric.metricCode}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <span className={styles.groupPill}>{metric.groupName}</span>
-                    </td>
-                    <td>{formatScore(metric.rawValue, 2)}</td>
-                    <td>
-                      <div className={styles.stack}>
-                        <ProgressLine value={metric.normalizedScore} tone={metric.status === 'PASS' ? 'success' : 'warning'} />
-                        <span className={styles.smallText}>{formatScore(metric.normalizedScore, 1)}</span>
-                      </div>
-                    </td>
-                    <td>{formatPercent(metric.weightPercent, 0)}</td>
-                    <td>{formatScore(metric.contribution, 2)}</td>
-                    <td>{metric.scoreDelta == null ? '-' : formatScore(metric.scoreDelta, 1)}</td>
-                    <td>
-                      <StatusPill value={metric.status} />
-                    </td>
-                    <td>{metric.hardGate ? <ShieldAlert size={16} color="#f59e0b" /> : '-'}</td>
-                    <td>
-                      {onOpenMetricRiskDashboard ? (
-                        <button
-                          className={styles.iconButton}
-                          type="button"
-                          title={`Открыть панель риска для ${metric.metricCode}`}
-                          onClick={() => onOpenMetricRiskDashboard(metric.metricCode)}
-                        >
-                          <ArrowUpRight size={16} />
-                        </button>
-                      ) : '-'}
-                    </td>
-                  </tr>
+          ) : null}
+          {summaryTab === 'rules' ? (
+            hardGateResults.length ? (
+              <ul className={metricStyles.summaryList}>
+                {hardGateResults.map((gate) => (
+                  <li className={metricStyles.summaryItem} key={gate.metricCode}>
+                    {gate.passed
+                      ? <CheckmarkCircle20Regular aria-label="Пройдено" />
+                      : <DismissCircle20Regular aria-label="Не пройдено" />}
+                    <div className={metricStyles.summaryItemText}>
+                      <Text weight="semibold">{gate.metricName}</Text>
+                      <Text size={200}>{gate.reason ?? 'Порог проверен'}</Text>
+                    </div>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </SectionPanel>
-      </div>
-
-      <aside className={styles.sideColumn}>
-        <SectionPanel title="Итоговый вердикт">
-          <div className={styles.scoreHero}>
-            <div>
-              <span className={styles.scoreNumber}>{formatScore(totalScore, 1)}</span>
-              <span className={styles.scoreDenominator}> /100</span>
-            </div>
-            <ScoreBadge value={verdict} />
-          </div>
-        </SectionPanel>
-
-        <SectionPanel title="Жесткие правила">
-          {hardGateResults.length ? (
-            <ul className={styles.insightList}>
-              {hardGateResults.map((gate) => (
-                <li className={styles.insightItem} key={gate.metricCode}>
-                  <span className={styles.insightIcon}>
-                    {gate.passed ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-                  </span>
-                  <div>
-                    <div className={styles.insightTitle}>{gate.metricName}</div>
-                    <div className={styles.insightDescription}>{gate.reason ?? 'Порог проверен'}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className={styles.emptyState}>Нет сработавших жестких правил.</div>
-          )}
-        </SectionPanel>
-
-        <SectionPanel title="Топ вкладов">
-          {topContributors.length ? (
-            topContributors.map((item) => (
-              <MetricContributionRow key={item.metricCode} name={item.metricName} contribution={item.contribution} />
-            ))
-          ) : (
-            <div className={styles.emptyState}>Нет данных о вкладах.</div>
-          )}
-        </SectionPanel>
-
-        <SectionPanel title="Рекомендации">
-          <InsightList recommendations={recommendations} />
-        </SectionPanel>
-      </aside>
+              </ul>
+            ) : <AppPageState kind="empty" title="Правила не рассчитаны" description="Нет результатов обязательных порогов для текущего среза." />
+          ) : null}
+          {summaryTab === 'contributions' ? (
+            topContributors.length
+              ? topContributors.map((item) => <MetricContributionRow key={item.metricCode} name={item.metricName} contribution={item.contribution} />)
+              : <AppPageState kind="empty" title="Вклады не рассчитаны" description="Нет данных о влиянии отдельных метрик." />
+          ) : null}
+          {summaryTab === 'recommendations' ? <InsightList recommendations={recommendations} /> : null}
+        </div>
+      </SectionPanel>
     </div>
   );
 };

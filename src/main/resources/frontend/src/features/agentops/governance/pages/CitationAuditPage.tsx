@@ -18,6 +18,7 @@ import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTempl
 import { useCitationAudit, useReviewCitationClaim } from '../hooks/useAgentOpsGovernanceQueries';
 import type { CitationAuditClaimRow, CitationAuditQuery } from '../types';
 import styles from './CitationAuditPage.module.css';
+import { Button, Input, Label, Select, Textarea } from '@fluentui/react-components';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
@@ -212,7 +213,7 @@ export const CitationAuditPage: React.FC = () => {
 
   return (
     <AgentOpsGovernanceTemplate title="Аудит цитирований" subtitle="" hideHeader>
-      <main className={styles.page}>
+      <div className={styles.page}>
         <header className={styles.header}>
           <div className={styles.headingBlock}>
             <h1>{data?.header.title ?? 'Аудит цитирований и обоснованности'}</h1>
@@ -227,7 +228,7 @@ export const CitationAuditPage: React.FC = () => {
 
         <section className={styles.tabs} aria-label="Сценарии аудита">
           {(data?.scenarioTabs ?? []).map((tab) => (
-            <button
+            <Button
               type="button"
               key={tab.code}
               className={`${styles.tab} ${tab.active ? styles.tabActive : ''}`}
@@ -241,59 +242,59 @@ export const CitationAuditPage: React.FC = () => {
                 <strong>{tab.label}</strong>
                 <small>{tab.claimCount || tab.answerCount} ответов</small>
               </span>
-            </button>
+            </Button>
           ))}
         </section>
 
         <section className={styles.filters} aria-label="Фильтры аудита">
-          <label className={styles.searchField}>
+          <Label className={styles.searchField}>
             <Search size={16} />
-            <input value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setOffset(0); }} placeholder="Поиск по утверждению, источнику или цитате" />
-          </label>
-          <label>
+            <Input value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setOffset(0); }} placeholder="Поиск по утверждению, источнику или цитате" />
+          </Label>
+          <Label>
             <span>Статус</span>
-            <select value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); }}>
+            <Select value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); }}>
               {(data?.filters.statusOptions ?? [{ value: 'all', label: 'Все', count: 0 }]).map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
-            </select>
-          </label>
-          <label>
+            </Select>
+          </Label>
+          <Label>
             <span>Ревьюер</span>
-            <select value={reviewerId} onChange={(event) => { setReviewerId(event.target.value); setOffset(0); }}>
+            <Select value={reviewerId} onChange={(event) => { setReviewerId(event.target.value); setOffset(0); }}>
               {(data?.filters.reviewerOptions ?? [{ value: 'all', label: 'Все', count: 0 }]).map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
-            </select>
-          </label>
-          <label>
+            </Select>
+          </Label>
+          <Label>
             <span>Окружение</span>
-            <select value={environment} onChange={(event) => { setEnvironment(event.target.value); setOffset(0); }}>
+            <Select value={environment} onChange={(event) => { setEnvironment(event.target.value); setOffset(0); }}>
               {(data?.filters.environmentOptions ?? [{ value: 'all', label: 'Все', count: 0 }]).map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
-            </select>
-          </label>
-          <label>
+            </Select>
+          </Label>
+          <Label>
             <span>Агент</span>
-            <input value={agentName} onChange={(event) => { setAgentName(event.target.value); setOffset(0); }} placeholder="Все агенты" />
-          </label>
-          <label>
+            <Input value={agentName} onChange={(event) => { setAgentName(event.target.value); setOffset(0); }} placeholder="Все агенты" />
+          </Label>
+          <Label>
             <span>Начало</span>
-            <input type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); setOffset(0); }} />
-          </label>
-          <label>
+            <Input type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); setOffset(0); }} />
+          </Label>
+          <Label>
             <span>Конец</span>
-            <input type="date" value={endDate} onChange={(event) => { setEndDate(event.target.value); setOffset(0); }} />
-          </label>
-          <button type="button" className={styles.problemButton} onClick={() => { setStatus('problem'); setOffset(0); }}>
+            <Input type="date" value={endDate} onChange={(event) => { setEndDate(event.target.value); setOffset(0); }} />
+          </Label>
+          <Button type="button" className={styles.problemButton} onClick={() => { setStatus('problem'); setOffset(0); }}>
             <Target size={15} />
             Проблемные
-          </button>
-          <button type="button" className={styles.resetButton} onClick={resetFilters}>
+          </Button>
+          <Button type="button" className={styles.resetButton} onClick={resetFilters}>
             <RotateCcw size={15} />
             Сбросить
-          </button>
+          </Button>
         </section>
 
         <section className={styles.kpis} aria-label="Показатели аудита">
@@ -368,7 +369,7 @@ export const CitationAuditPage: React.FC = () => {
                       <td><strong>{row.conflictRisk}</strong><small>{row.decisionReason}</small></td>
                       <td>{row.freshnessLabel}</td>
                       <td onClick={(event) => event.stopPropagation()}>
-                        <select
+                        <Select
                           className={styles.decisionSelect}
                           value={row.tone ?? 'unverified'}
                           onChange={(event) => reviewClaim(row, event.target.value)}
@@ -379,7 +380,7 @@ export const CitationAuditPage: React.FC = () => {
                           <option value="unsupported">Не поддержано</option>
                           <option value="contradicted">Противоречит</option>
                           <option value="unverified">Не проверено</option>
-                        </select>
+                        </Select>
                       </td>
                     </tr>
                   ))}
@@ -387,13 +388,13 @@ export const CitationAuditPage: React.FC = () => {
               </table>
             </div>
             <div className={styles.pagination}>
-              <button type="button" onClick={() => setOffset(Math.max(0, offset - limit))} disabled={offset <= 0}>
+              <Button type="button" onClick={() => setOffset(Math.max(0, offset - limit))} disabled={offset <= 0}>
                 <ChevronLeft size={16} />
-              </button>
+              </Button>
               <span>{Math.floor(offset / limit) + 1}</span>
-              <button type="button" onClick={() => setOffset(offset + limit)} disabled={!pagination?.hasMore}>
+              <Button type="button" onClick={() => setOffset(offset + limit)} disabled={!pagination?.hasMore}>
                 <ChevronRight size={16} />
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -450,25 +451,25 @@ export const CitationAuditPage: React.FC = () => {
                   <h3>Решение ревьюера</h3>
                   <div className={styles.quickActions}>
                     {(data?.selectedClaim?.quickActions ?? []).map((action) => (
-                      <button
+                      <Button
                         key={action.code}
                         type="button"
                         onClick={() => reviewClaim(selectedClaim, action.code, reviewNote, reviewReason || action.reasonTemplate || undefined)}
                         disabled={reviewMutation.isPending}
                       >
                         {action.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
-                  <label className={styles.reviewField}>
+                  <Label className={styles.reviewField}>
                     <span>Комментарий</span>
-                    <textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} rows={3} />
-                  </label>
-                  <label className={styles.reviewField}>
+                    <Textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} rows={3} />
+                  </Label>
+                  <Label className={styles.reviewField}>
                     <span>Причина решения</span>
-                    <textarea value={reviewReason} onChange={(event) => setReviewReason(event.target.value)} rows={3} />
-                  </label>
-                  <button
+                    <Textarea value={reviewReason} onChange={(event) => setReviewReason(event.target.value)} rows={3} />
+                  </Label>
+                  <Button
                     type="button"
                     className={styles.saveReviewButton}
                     onClick={() => reviewClaim(selectedClaim, selectedClaim.tone ?? 'unverified', reviewNote, reviewReason)}
@@ -476,7 +477,7 @@ export const CitationAuditPage: React.FC = () => {
                   >
                     <MessageSquareText size={15} />
                     Сохранить комментарий
-                  </button>
+                  </Button>
                   {(data?.selectedClaim?.reviewer?.history ?? []).length ? (
                     <div className={styles.historyList}>
                       {(data?.selectedClaim?.reviewer?.history ?? []).map((item, index) => (
@@ -527,7 +528,7 @@ export const CitationAuditPage: React.FC = () => {
             )}
           </aside>
         </section>
-      </main>
+      </div>
     </AgentOpsGovernanceTemplate>
   );
 };

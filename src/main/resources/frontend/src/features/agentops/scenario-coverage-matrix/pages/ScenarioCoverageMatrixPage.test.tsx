@@ -350,7 +350,7 @@ describe('ScenarioCoverageMatrixPage', () => {
     const dialog = screen.getByRole('dialog', { name: 'Настройка матрицы' });
 
     await user.click(within(dialog).getByLabelText(/Безопасность/i));
-    await user.click(within(dialog).getByRole('button', { name: 'Компактная' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Компактная' }));
 
     expect(window.localStorage.getItem('ai-agent-testing.scenario-coverage-matrix.view')).toContain('functional');
     expect(window.localStorage.getItem('ai-agent-testing.scenario-coverage-matrix.view')).toContain('"density":"compact"');

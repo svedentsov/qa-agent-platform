@@ -161,7 +161,7 @@ describe('MessageActions', () => {
         expect(screen.queryByRole('button', { name: 'Остановить генерацию' })).toBeNull();
     });
 
-    it('keeps copy, edit, and delete as the first actions for assistant messages', () => {
+    it('does not offer in-place editing for immutable assistant messages', () => {
         renderActions({
             id: 'message-3',
             type: 'assistant',
@@ -177,12 +177,12 @@ describe('MessageActions', () => {
 
         expect(actionNames.slice(0, 3)).toEqual([
             'Скопировать',
-            'Редактировать',
             'Удалить',
+            'Хороший ответ',
         ]);
+        expect(actionNames).not.toContain('Редактировать');
         expect(actionNames).toEqual([
             'Скопировать',
-            'Редактировать',
             'Удалить',
             'Хороший ответ',
             'Плохой ответ',

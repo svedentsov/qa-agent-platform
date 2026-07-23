@@ -8,7 +8,6 @@ import { useScrollManager } from '../../../hooks/useScrollManager';
 import { useScrollPositionStore } from '../../../state/useScrollPositionStore';
 import { useVisibleMessages } from '../../../hooks/useVisibleMessages';
 import { useChatDragAndDrop } from './useChatDragAndDrop';
-import { useRouter } from '../../../hooks/useRouter';
 
 interface ChatControllerProps {
     sessionId: string;
@@ -27,9 +26,13 @@ const httpStatus = (error: unknown): number | undefined => {
 };
 
 export const useChatController = ({ sessionId }: ChatControllerProps) => {
-    const { navigate } = useRouter();
-    const { sessions, isLoading: sessionsLoading, isFetching: sessionsFetching, setActiveBranch } = useChatSessions();
-    const { messages, isLoading: messagesLoading, error: historyError, updateMessage, deleteMessage } = useChatMessages(sessionId);
+    const {
+        sessions,
+        branchOptions = [],
+        isLoading: sessionsLoading,
+        setActiveBranch,
+    } = useChatSessions();
+    const { messages, isLoading: messagesLoading, error: historyError, deleteMessage } = useChatMessages(sessionId);
     const { mutate: sendFeedback, isPending: feedbackSending } = useFeedback();
     const interaction = useChatInteraction(sessionId, messages);
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -54,26 +57,10 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
     const prevSessionIdRef = useRef<string>(sessionId);
 
     const isHistoryNotFound = httpStatus(historyError) === 404;
-    const isKnownSession = Boolean(currentSession);
-    const hasConversationState = messages.length > 0 || interaction.isStreaming;
-    const lastConfirmedSessionIdRef = useRef<string | null>(null);
-    const isConfirmedSession = isKnownSession || hasConversationState;
-    const wasKnownSession = isConfirmedSession || lastConfirmedSessionIdRef.current === sessionId;
-    const shouldSuppressHistoryNotFound = isHistoryNotFound
-        && (sessionsLoading || sessionsFetching || wasKnownSession);
-    const visibleHistoryError = shouldSuppressHistoryNotFound ? null : historyError;
-
-    useLayoutEffect(() => {
-        if (isConfirmedSession) {
-            lastConfirmedSessionIdRef.current = sessionId;
-        }
-    }, [isConfirmedSession, sessionId]);
-
-    useEffect(() => {
-        if (isHistoryNotFound && !sessionsLoading && !sessionsFetching && !wasKnownSession) {
-            navigate('/chat');
-        }
-    }, [isHistoryNotFound, navigate, sessionsFetching, sessionsLoading, wasKnownSession]);
+    // A valid UUID deep link is also a supported draft-session address. The first assistant
+    // request creates that session server-side, so a history 404 must not redirect the user to an
+    // unrelated existing chat.
+    const visibleHistoryError = isHistoryNotFound ? null : historyError;
 
     useLayoutEffect(() => {
         const container = containerRef.current;
@@ -104,18 +91,26 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
     }, [sessionId, containerRef, setScrollPosition]);
 
     const handleUpdate = useCallback((id: string, content: string) => {
-        updateMessage({ messageId: id, newContent: content });
+        const message = messages.find(candidate => candidate.id === id);
+        if (message) {
+            interaction.handleEditMessage(message, content);
+        }
         setEditingMessageId(null);
-    }, [updateMessage]);
+    }, [interaction, messages]);
 
     const handleSelectBranch = useCallback((parentId: string, childId: string) => {
         setActiveBranch({ sessionId, parentId, childId });
+    }, [sessionId, setActiveBranch]);
+
+    const handleSelectBranchOption = useCallback((assistantMessageId: string) => {
+        setActiveBranch({ sessionId, childId: assistantMessageId });
     }, [sessionId, setActiveBranch]);
 
     return {
         state: {
             messages: visibleMessages,
             messageBranchInfo,
+            branchOptions,
             isLoading: messagesLoading || sessionsLoading,
             isStreaming: interaction.isStreaming,
             isUploading: interaction.isUploading,
@@ -144,6 +139,7 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
             updateMessage: handleUpdate,
             deleteMessage,
             selectBranch: handleSelectBranch,
+            selectBranchOption: handleSelectBranchOption,
             sendFeedback,
             toggleFileSelection: (fileId: string) => toggleSelection(sessionId, fileId),
             clearFileSelection: () => clearSelection(sessionId),

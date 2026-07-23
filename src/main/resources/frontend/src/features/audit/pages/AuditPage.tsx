@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Clock3, RefreshCw, ScrollText, ShieldX } from 'lucide-react';
+import {
+  Button,
+  MessageBar,
+  MessageBarActions,
+  MessageBarBody,
+  MessageBarTitle,
+} from '@fluentui/react-components';
+import { ArrowClockwise20Regular } from '@fluentui/react-icons';
+import { AppPageHeader, AppPageState, AppStatusBadge } from '../../../components/fluent';
 import { useRouter } from '../../../hooks/useRouter';
 import { useAuthStore } from '../../../state/useUserStore';
 import { useSettingsDialogStore } from '../../../state/useSettingsDialogStore';
@@ -32,21 +40,33 @@ const queryErrorMessage = (error: unknown): string => {
 };
 
 const ErrorState = ({ error, onRetry }: { error: unknown; onRetry: () => void }) => (
-  <section className={styles.stateCard} role="alert">
-    <AlertCircle size={36} aria-hidden="true" />
-    <h2>Не удалось загрузить аудит</h2>
-    <p>{queryErrorMessage(error)}</p>
-    {error instanceof AuditApiError && error.diagnosticReference && (
-      <p>Диагностическая ссылка: <code>{error.diagnosticReference}</code></p>
+  <AppPageState
+    kind="error"
+    title="Не удалось загрузить аудит"
+    description={(
+      <span>
+        {queryErrorMessage(error)}
+        {error instanceof AuditApiError && error.diagnosticReference && (
+          <> Диагностическая ссылка: <code>{error.diagnosticReference}</code>.</>
+        )}
+      </span>
     )}
-    <button type="button" className={styles.secondaryButton} onClick={onRetry}>Повторить</button>
-  </section>
+    actionLabel="Повторить"
+    onAction={onRetry}
+  />
 );
 
-const LoadingTable = () => (
-  <div className={styles.tableSkeleton} role="status" aria-label="Загружаем события аудита">
-    {Array.from({ length: 8 }, (_, index) => <span key={index} />)}
-  </div>
+const AuditHeader = ({ scope }: { scope?: string }) => (
+  <AppPageHeader
+    className={styles.headerWithoutDivider}
+    title="Аудит"
+    description="Хронология действий пользователей, агентов, интеграций и системных процессов."
+    actions={scope ? (
+      <AppStatusBadge tone="informative" title="Область серверной авторизации аудита">
+        Область: {scope}
+      </AppStatusBadge>
+    ) : undefined}
+  />
 );
 
 let auditDrawerOriginEventId: string | undefined;
@@ -130,23 +150,36 @@ export const AuditPage = () => {
   if (queries.capabilities.isPending) {
     return (
       <section className={styles.page}>
-        <div className={styles.stateCard} role="status"><Clock3 size={34} /><h1>Проверяем доступ к аудиту…</h1></div>
+        <AuditHeader />
+        <div className={styles.content}>
+          <AppPageState kind="loading" title="Проверяем доступ к аудиту…" />
+        </div>
       </section>
     );
   }
 
   if (queries.capabilities.isError) {
-    return <section className={styles.page}><ErrorState error={queries.capabilities.error} onRetry={() => void queries.capabilities.refetch()} /></section>;
+    return (
+      <section className={styles.page}>
+        <AuditHeader />
+        <div className={styles.content}>
+          <ErrorState error={queries.capabilities.error} onRetry={() => void queries.capabilities.refetch()} />
+        </div>
+      </section>
+    );
   }
 
   if (!queries.capabilities.data?.uiEnabled) {
     return (
       <section className={styles.page}>
-        <section className={styles.stateCard} role="status">
-          <ScrollText size={38} aria-hidden="true" />
-          <h1>Раздел аудита отключён</h1>
-          <p>Интерфейс находится за серверным rollout-флагом. Backend authorization остаётся обязательной после включения.</p>
-        </section>
+        <AuditHeader />
+        <div className={styles.content}>
+          <AppPageState
+            kind="empty"
+            title="Раздел аудита отключён"
+            description="Интерфейс находится за серверным rollout-флагом. Серверная авторизация останется обязательной после включения."
+          />
+        </div>
       </section>
     );
   }
@@ -154,12 +187,16 @@ export const AuditPage = () => {
   if (!queries.capabilities.data?.view) {
     return (
       <section className={styles.page}>
-        <section className={styles.stateCard} role="alert">
-          <ShieldX size={38} aria-hidden="true" />
-          <h1>Недостаточно прав</h1>
-          <p>Для раздела требуется право <code>AUDIT_VIEW</code> и роль администратора.</p>
-          <button type="button" className={styles.secondaryButton} onClick={openSettings}>Вернуться к личным настройкам</button>
-        </section>
+        <AuditHeader />
+        <div className={styles.content}>
+          <AppPageState
+            kind="error"
+            title="Недостаточно прав"
+            description={<>Для раздела требуется право <code>AUDIT_VIEW</code> и роль администратора.</>}
+            actionLabel="Вернуться к личным настройкам"
+            onAction={openSettings}
+          />
+        </div>
       </section>
     );
   }
@@ -174,16 +211,7 @@ export const AuditPage = () => {
 
   return (
     <section className={styles.page}>
-      <header className={styles.pageHeader}>
-        <div>
-          <p className={styles.eyebrow}><ScrollText size={15} aria-hidden="true" /> Контроль и расследование</p>
-          <h1>Аудит</h1>
-          <p>Хронология действий пользователей, агентов, интеграций и системных процессов.</p>
-        </div>
-        <div className={styles.scopeBadge} title="MVP использует серверную instance-level область администратора">
-          Область: {queries.capabilities.data.instanceScopeOnly ? 'вся система' : 'разрешённые проекты'}
-        </div>
-      </header>
+      <AuditHeader scope={queries.capabilities.data.instanceScopeOnly ? 'вся система' : 'разрешённые проекты'} />
 
       <AuditFiltersBar
         value={state}
@@ -192,65 +220,72 @@ export const AuditPage = () => {
         onApply={applyState}
       />
 
-      {queries.capabilities.data.export && <AuditExportPanel filters={filters} />}
+      <div className={styles.content}>
+        {queries.capabilities.data.export && <AuditExportPanel filters={filters} />}
 
       {queries.eventTypes.isError && (
-        <div className={styles.staleBanner} role="status">
-          <AlertCircle size={18} aria-hidden="true" />
-          <div><strong>Каталог типов временно недоступен</strong><p>Список событий остаётся доступен, но фильтр по типу ограничен.</p></div>
-        </div>
+        <MessageBar intent="warning">
+          <MessageBarBody>
+            <MessageBarTitle>Каталог типов временно недоступен</MessageBarTitle>
+            Список событий остаётся доступен, но фильтр по типу ограничен.
+          </MessageBarBody>
+        </MessageBar>
       )}
 
       {firstPage && <AuditSourceHealth sources={firstPage.sourceHealth || []} />}
 
       {firstPage && (
-        <div className={styles.snapshotBar} role="status">
-          <span>
+        <MessageBar intent="info">
+          <MessageBarBody>
             Snapshot зафиксирован {formatLocalTime(firstPage.snapshotAt)}
             <span className={styles.srOnly}>; UTC {formatUtcTime(firstPage.snapshotAt)}</span>.
             Новые события не меняют уже открытую выдачу.
-          </span>
-          <button type="button" className={styles.linkButton} onClick={refreshSnapshot}>
-            <RefreshCw size={15} aria-hidden="true" /> Обновить выдачу
-          </button>
-        </div>
+          </MessageBarBody>
+          <MessageBarActions>
+            <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={refreshSnapshot}>
+              Обновить выдачу
+            </Button>
+          </MessageBarActions>
+        </MessageBar>
       )}
 
       {queries.newEvents.data?.hasNewEvents && (
-        <div className={styles.newEventsBanner} role="status" aria-live="polite">
-          <span>После текущего snapshot появились новые события. Открытая выдача не изменена.</span>
-          <button type="button" className={styles.primaryButton} onClick={refreshSnapshot}>
-            Показать новые события
-          </button>
-        </div>
+        <MessageBar intent="info" aria-live="polite">
+          <MessageBarBody>После текущего snapshot появились новые события. Открытая выдача не изменена.</MessageBarBody>
+          <MessageBarActions>
+            <Button appearance="primary" onClick={refreshSnapshot}>Показать новые события</Button>
+          </MessageBarActions>
+        </MessageBar>
       )}
 
       {queries.newEvents.isError && firstPage && (
-        <div className={styles.probeWarning} role="status">
-          Не удалось проверить наличие новых событий. Текущий snapshot остаётся доступен.
-        </div>
+        <MessageBar intent="warning">
+          <MessageBarBody>Не удалось проверить наличие новых событий. Текущий snapshot остаётся доступен.</MessageBarBody>
+        </MessageBar>
       )}
 
       {cursorError && events.length > 0 && (
-        <div className={styles.staleBanner} role="alert">
-          <Clock3 size={18} aria-hidden="true" />
-          <div>
-            <strong>Snapshot устарел</strong>
-            <p>Продолжить эту выдачу нельзя. Обновите её, чтобы не смешивать старые и новые строки.</p>
-            <button type="button" className={styles.linkButton} onClick={refreshSnapshot}>Начать с нового snapshot</button>
-          </div>
-        </div>
+        <MessageBar intent="warning">
+          <MessageBarBody>
+            <MessageBarTitle>Snapshot устарел</MessageBarTitle>
+            Продолжить эту выдачу нельзя. Обновите её, чтобы не смешивать старые и новые строки.
+          </MessageBarBody>
+          <MessageBarActions>
+            <Button appearance="subtle" onClick={refreshSnapshot}>Начать с нового snapshot</Button>
+          </MessageBarActions>
+        </MessageBar>
       )}
 
-      {queries.events.isPending && <LoadingTable />}
+      {queries.events.isPending && <AppPageState kind="loading" title="Загружаем события аудита…" />}
       {queries.events.isError && events.length === 0 && <ErrorState error={queries.events.error} onRetry={refreshSnapshot} />}
       {!queries.events.isPending && !queries.events.isError && events.length === 0 && (
-        <section className={styles.emptyState}>
-          <ScrollText size={34} aria-hidden="true" />
-          <h2>{filtered ? 'По фильтрам событий не найдено' : 'Событий за последние 24 часа нет'}</h2>
-          <p>{filtered ? 'Измените период или снимите часть фильтров.' : 'Новые события появятся после действий в системе.'}</p>
-          {filtered && <button type="button" className={styles.secondaryButton} onClick={() => applyState({ ...EMPTY_AUDIT_URL_STATE })}>Сбросить фильтры</button>}
-        </section>
+        <AppPageState
+          kind={filtered ? 'no-results' : 'empty'}
+          title={filtered ? 'По фильтрам событий не найдено' : 'Событий за последние 24 часа нет'}
+          description={filtered ? 'Измените период или снимите часть фильтров.' : 'Новые события появятся после действий в системе.'}
+          actionLabel={filtered ? 'Сбросить фильтры' : undefined}
+          onAction={filtered ? () => applyState({ ...EMPTY_AUDIT_URL_STATE }) : undefined}
+        />
       )}
       {events.length > 0 && (
         <AuditEventsTable
@@ -261,12 +296,15 @@ export const AuditPage = () => {
           loadingMore={queries.events.isFetchingNextPage}
         />
       )}
-      {queries.events.isFetchNextPageError && !cursorError && (
-        <div className={styles.inlineError} role="alert">
-          Не удалось загрузить следующую страницу. Текущие строки сохранены.
-          <button type="button" className={styles.linkButton} onClick={() => void queries.events.fetchNextPage()}>Повторить</button>
-        </div>
-      )}
+        {queries.events.isFetchNextPageError && !cursorError && (
+          <MessageBar intent="error">
+            <MessageBarBody>Не удалось загрузить следующую страницу. Текущие строки сохранены.</MessageBarBody>
+            <MessageBarActions>
+              <Button appearance="subtle" onClick={() => void queries.events.fetchNextPage()}>Повторить</Button>
+            </MessageBarActions>
+          </MessageBar>
+        )}
+      </div>
 
       {state.eventId && (
         <AuditEventDetailPanel

@@ -21,7 +21,7 @@ class PiiAnonymizerControllerTest {
         webTestClient.post()
                 .uri("/api/agents/pii-anonymizer")
                 .bodyValue(Map.of(
-                        "text", "Contact Ivan at ivan.petrov@example.com or +7 999 123-45-67.",
+                        "text", "Contact Ivan at ivan.petrov@example.com or +7 000 000-00-00.",
                         "method", "REPLACE",
                         "locale", "ru"))
                 .exchange()
@@ -33,7 +33,7 @@ class PiiAnonymizerControllerTest {
                         .contains("[EMAIL]")
                         .contains("[PHONE_RU]")
                         .doesNotContain("ivan.petrov@example.com")
-                        .doesNotContain("+7 999 123-45-67"))
+                        .doesNotContain("+7 000 000-00-00"))
                 .jsonPath("$.detectionsCount").value(value -> assertThat((Integer) value).isGreaterThanOrEqualTo(2))
                 .jsonPath("$.detections[0].type").exists();
     }

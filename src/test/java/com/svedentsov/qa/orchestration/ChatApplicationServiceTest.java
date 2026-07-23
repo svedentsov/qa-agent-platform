@@ -75,6 +75,9 @@ class ChatApplicationServiceTest {
     @Mock
     private SkillRuntimeService skillRuntimeService;
 
+    @Mock
+    private TurnTerminalStateCoordinator terminalStateCoordinator;
+
     private final OrchestrationBackgroundProcessSupervisor backgroundSupervisor =
             new OrchestrationBackgroundProcessSupervisor();
 
@@ -134,7 +137,7 @@ class ChatApplicationServiceTest {
     }
 
     @Test
-    void streamingChatSavesPartialTurnWhenClientCancels() throws InterruptedException {
+    void streamingChatSavesCancelledPartialTurnWhenClientCancels() throws InterruptedException {
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
@@ -153,14 +156,23 @@ class ChatApplicationServiceTest {
                         Flux.never()
                 ));
         when(turnWriter.save(any(SaveTurnCommand.class))).thenAnswer(invocation ->
-                Mono.fromSupplier(() -> {
+                Mono.deferContextual(context -> {
+                    if (!context.hasKey(RequestIdentity.CONTEXT_KEY)) {
+                        return Mono.error(new IllegalStateException("missing request identity"));
+                    }
                     SaveTurnCommand command = invocation.getArgument(0);
                     savedCommand.set(command);
                     saveLatch.countDown();
-                    return TurnWriteResult.from(command, UUID.randomUUID());
+                    return Mono.just(TurnWriteResult.from(command, UUID.randomUUID()));
                 }));
+        when(terminalStateCoordinator.terminalize(taskId, TurnOutcome.CANCELLED, null))
+                .thenReturn(Mono.empty());
 
-        StepVerifier.create(service().processChatRequestStream(request, taskId))
+        StepVerifier.create(service().processChatRequestStream(request, taskId)
+                        .contextWrite(context -> context.put(
+                                RequestIdentity.CONTEXT_KEY,
+                                new RequestIdentity("igor", "igor", List.of(), List.of())
+                        )))
                 .expectNextMatches(UniversalResponse.StatusUpdate.class::isInstance)
                 .expectNextMatches(event -> event instanceof UniversalResponse.Content content
                         && content.text().equals("partial answer"))
@@ -171,14 +183,60 @@ class ChatApplicationServiceTest {
         assertConversationSave(
                 savedCommand.get(), acceptedTurn, taskId, "partial answer", "test-model"
         );
-        assertThat(savedCommand.get().outcome()).isEqualTo(TurnOutcome.PARTIAL);
+        assertThat(savedCommand.get().outcome()).isEqualTo(TurnOutcome.CANCELLED);
+        verify(terminalStateCoordinator).terminalize(taskId, TurnOutcome.CANCELLED, null);
         assertThat(backgroundSupervisor.snapshot().values())
                 .singleElement()
                 .satisfies(process -> {
-                    assertThat(process.operation()).isEqualTo("chat-partial-response:" + taskId);
+                    assertThat(process.operation()).isEqualTo("chat-cancelled-response:" + taskId);
                     assertThat(process.status())
                             .isEqualTo(OrchestrationBackgroundProcessSupervisor.ProcessStatus.SUCCEEDED);
                 });
+    }
+
+    @Test
+    void streamingChatPersistsExplicitCancellationBeforeTheFirstContentToken() throws InterruptedException {
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        ChatRequest request = new ChatRequest(
+                "question", sessionId, null, null, null, null, null, UUID.randomUUID());
+        CountDownLatch saveLatch = new CountDownLatch(1);
+        AtomicReference<SaveTurnCommand> savedCommand = new AtomicReference<>();
+        stubAcceptedTurn(session, request);
+
+        when(llmRouterService.getModelFor(eq(ModelCapability.BALANCED), isNull()))
+                .thenReturn(Mono.just("test-model"));
+        when(chatHistoryService.getFullLastNMessages(sessionId, 20)).thenReturn(Mono.just(List.of()));
+        when(chatService.processChatRequestStreamFullResponse(any(Prompt.class), eq("test-model")))
+                .thenReturn(Flux.never());
+        when(turnWriter.save(any(SaveTurnCommand.class))).thenAnswer(invocation ->
+                Mono.deferContextual(context -> {
+                    if (!context.hasKey(RequestIdentity.CONTEXT_KEY)) {
+                        return Mono.error(new IllegalStateException("missing request identity"));
+                    }
+                    SaveTurnCommand command = invocation.getArgument(0);
+                    savedCommand.set(command);
+                    saveLatch.countDown();
+                    return Mono.just(TurnWriteResult.from(command, UUID.randomUUID()));
+                }));
+        when(terminalStateCoordinator.terminalize(taskId, TurnOutcome.CANCELLED, null))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service().processChatRequestStream(request, taskId)
+                        .contextWrite(context -> context.put(
+                                RequestIdentity.CONTEXT_KEY,
+                                new RequestIdentity("igor", "igor", List.of(), List.of())
+                        )))
+                .expectNextMatches(UniversalResponse.StatusUpdate.class::isInstance)
+                .thenCancel()
+                .verify();
+
+        assertThat(saveLatch.await(2, TimeUnit.SECONDS)).isTrue();
+        assertThat(savedCommand.get().assistant().content())
+                .isEqualTo("Generation stopped by the user.");
+        assertThat(savedCommand.get().outcome()).isEqualTo(TurnOutcome.CANCELLED);
+        verify(terminalStateCoordinator).terminalize(taskId, TurnOutcome.CANCELLED, null);
     }
 
     @Test
@@ -385,7 +443,8 @@ class ChatApplicationServiceTest {
                 new ChatHistoryFormatter(),
                 llmRouterService,
                 skillRuntimeService,
-                new SkillPromptRenderer()
+                new SkillPromptRenderer(),
+                terminalStateCoordinator
         );
     }
 

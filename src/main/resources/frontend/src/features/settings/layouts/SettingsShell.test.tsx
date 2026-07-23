@@ -15,6 +15,25 @@ afterEach(() => {
 });
 
 describe('SettingsShell dialog', () => {
+  it('can reuse the existing application main landmark on IAM pages', () => {
+    render(
+      <main>
+        <SettingsShell
+          navItems={NAV_ITEMS}
+          activeTabId="general"
+          onTabChange={vi.fn()}
+          pageTitle=""
+          pageContentAs="div"
+        >
+          <h1>Пользователи</h1>
+        </SettingsShell>
+      </main>,
+    );
+
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Пользователи' })).not.toBeNull();
+  });
+
   it('renders an accessible modal, selects a tab and isolates the page underneath', () => {
     const rootLayout = document.createElement('div');
     rootLayout.id = 'root-layout';

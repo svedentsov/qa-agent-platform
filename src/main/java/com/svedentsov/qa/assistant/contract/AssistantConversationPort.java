@@ -21,5 +21,7 @@ public interface AssistantConversationPort {
 
     Flow.Publisher<UUID> findActiveBranchId(UUID sessionId);
 
+    Flow.Publisher<AssistantBranchOption> listBranches(UUID sessionId, String actorId);
+
     Flow.Publisher<AssistantEvidenceCitation> citationsForMessages(List<UUID> assistantMessageIds);
 }

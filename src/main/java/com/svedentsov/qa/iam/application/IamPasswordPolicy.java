@@ -57,6 +57,18 @@ public class IamPasswordPolicy {
         }
     }
 
+    public void validateBootstrap(
+            String password,
+            String username,
+            String email,
+            boolean allowInsecureLocalDefault
+    ) {
+        if (allowInsecureLocalDefault && "admin".equals(username) && "admin".equals(password)) {
+            return;
+        }
+        validate(password, username, email);
+    }
+
     private boolean codePointsAllEqual(int[] codePoints) {
         int first = codePoints[0];
         for (int index = 1; index < codePoints.length; index++) {

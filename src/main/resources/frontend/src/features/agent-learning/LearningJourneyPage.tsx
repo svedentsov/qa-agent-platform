@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button, Checkbox, Field, Input, Select, Textarea } from '@fluentui/react-components';
 import toast from 'react-hot-toast';
 import {
   Archive,
@@ -13,6 +14,8 @@ import {
   Undo2,
 } from 'lucide-react';
 import { api } from '../../api';
+import { SearchInput } from '../../components/SearchInput';
+import { AppDialog, AppPageHeader } from '../../components/fluent';
 import { useRouter } from '../../hooks/useRouter';
 import { useUserStore, userAuditActor } from '../../state/useUserStore';
 import type {
@@ -22,6 +25,7 @@ import type {
   LearningJourneyQuery,
 } from './agentLearningApiTypes';
 import styles from './LearningJourneyPage.module.css';
+import sectionStyles from '../agents/AgentSectionPage.module.css';
 
 type JourneyAction = 'ARCHIVE' | 'ROLLBACK' | 'CREATE_FOLLOW_UP';
 
@@ -254,54 +258,56 @@ const ActionModal = ({
     : action === 'ROLLBACK'
       ? 'Будет вызван существующий путь отката. Активное поведение агента может измениться.'
       : 'Будет создана задача в доске агентского режима для уточнения или исправления знания.';
-  const modalTitleId = `learning-journey-action-${action.toLowerCase()}-title`;
+  const formId = `learning-journey-action-${action.toLowerCase()}-form`;
 
   return (
-    <div className={styles.modalBackdrop} role="presentation">
+    <AppDialog
+      open
+      onOpenChange={(open) => !open && !busy && onClose()}
+      title={actionModalTitles[action]}
+      width={640}
+      actions={(
+        <>
+          <Button appearance="secondary" onClick={onClose} disabled={busy}>Отмена</Button>
+          <Button appearance="primary" type="submit" form={formId} disabled={busy}>{actionLabels[action]}</Button>
+        </>
+      )}
+    >
       <form
-        className={styles.modal}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={modalTitleId}
+        id={formId}
         onSubmit={submit}
       >
-        <div className={styles.modalHeader}>
-          <h2 id={modalTitleId}>{actionModalTitles[action]}</h2>
-          <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть окно" aria-label="Закрыть окно">×</button>
-        </div>
         <p className={styles.modalText}>{body}</p>
         <code className={styles.artifactCode}>{artifactRef}</code>
         {needsTitle && (
-          <label className={styles.formField}>
-            <span>Заголовок задачи</span>
-            <input
+          <Field label="Заголовок задачи" className={styles.formField}>
+            <Input
               value={title}
-              onChange={(event) => {
-                setTitle(event.target.value);
+              onChange={(_, data) => {
+                setTitle(data.value);
                 setError('');
               }}
               placeholder="Уточнить разрешенные режимы выполнения"
             />
-          </label>
+          </Field>
         )}
-        <label className={styles.formField}>
-          <span>{action === 'ARCHIVE' ? 'Причина архивирования' : action === 'ROLLBACK' ? 'Причина отката' : 'Причина'}</span>
-          <textarea
+        <Field
+          className={styles.formField}
+          label={action === 'ARCHIVE' ? 'Причина архивирования' : action === 'ROLLBACK' ? 'Причина отката' : 'Причина'}
+        >
+          <Textarea
             rows={4}
             value={reason}
-            onChange={(event) => {
-              setReason(event.target.value);
+            onChange={(_, data) => {
+              setReason(data.value);
               setError('');
             }}
+            resize="vertical"
           />
-        </label>
+        </Field>
         {error && <p className={styles.validationError} role="alert">{error}</p>}
-        <div className={styles.modalActions}>
-          <button type="submit" className={styles.primaryButton} disabled={busy}>{actionLabels[action]}</button>
-          <button type="button" className={styles.secondaryButton} onClick={onClose} disabled={busy}>Отмена</button>
-        </div>
       </form>
-    </div>
+    </AppDialog>
   );
 };
 
@@ -354,41 +360,41 @@ const DetailsPanel = ({
         >
           <ExternalLink size={16} /> Открыть доказательства
         </a>
-        <button
-          type="button"
+        <Button
+          appearance="secondary"
           className={styles.secondaryButton}
           onClick={onDiff}
           disabled={!canDiff}
           title={canDiff ? 'Показывает безопасные изменения без секретов и сырого вывода инструментов.' : 'Для этого артефакта нет изменений.'}
         >
           <FileDiff size={16} /> Показать изменения
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          appearance="secondary"
           className={styles.secondaryButton}
           onClick={() => onAction('CREATE_FOLLOW_UP')}
           title="Создает задачу в доске агентского режима для уточнения знания."
         >
           <HelpCircle size={16} /> Создать задачу
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          appearance="secondary"
           className={styles.secondaryButton}
           onClick={() => onAction('ARCHIVE')}
           disabled={!canArchive}
           title="Архивирует артефакт через существующий сервис и сохраняет аудит."
         >
           <Archive size={16} /> Архивировать
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          appearance="secondary"
           className={styles.dangerButton}
           onClick={() => onAction('ROLLBACK')}
           disabled={!canRollback}
           title="Откатывает знание через существующий путь отката. Требуется причина."
         >
           <Undo2 size={16} /> Откатить
-        </button>
+        </Button>
       </div>
 
       <section className={styles.detailSection}>
@@ -551,35 +557,35 @@ export const LearningJourneyPage: React.FC = () => {
   }, [diagnosticsQuery.data, items]);
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <p className={styles.kicker}>Контур обучения</p>
-          <h1>Путь обучения</h1>
-          <p>История того, чему агент научился, с доказательствами, одобрениями и откатом.</p>
-        </div>
-        <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={() => {
-              void eventsQuery.refetch();
-              void diagnosticsQuery.refetch();
-            }}
-            title="Обновить ленту, детали и события использования"
-          >
-            <RefreshCw size={16} /> Обновить
-          </button>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={resetFilters}
-            title="Сбросить все фильтры и показать полный путь обучения"
-          >
-            <RotateCcw size={16} /> Сбросить фильтры
-          </button>
-        </div>
-      </header>
+    <div className={`${styles.page} ${sectionStyles.page}`}>
+      <AppPageHeader
+        className={`${styles.header} ${sectionStyles.header}`}
+        title="Путь обучения"
+        description="История того, чему агент научился, с доказательствами, одобрениями и откатом."
+        actions={(
+          <>
+            <Button
+              appearance="secondary"
+              className={styles.secondaryButton}
+              onClick={() => {
+                void eventsQuery.refetch();
+                void diagnosticsQuery.refetch();
+              }}
+              title="Обновить ленту, детали и события использования"
+            >
+              <RefreshCw size={16} /> Обновить
+            </Button>
+            <Button
+              appearance="secondary"
+              className={styles.secondaryButton}
+              onClick={resetFilters}
+              title="Сбросить все фильтры и показать полный путь обучения"
+            >
+              <RotateCcw size={16} /> Сбросить фильтры
+            </Button>
+          </>
+        )}
+      />
 
       <section className={styles.metrics} aria-label="Сводка пути обучения">
         <div><span>{counters.total}</span><p>Событий</p></div>
@@ -589,76 +595,66 @@ export const LearningJourneyPage: React.FC = () => {
       </section>
 
       <section className={styles.filters} aria-label="Фильтры пути обучения">
-        <label title="Фильтр по нижней границе периода события">
-          <span>С</span>
-          <input type="datetime-local" value={filters.from} onChange={(event) => updateFilter({ from: event.target.value })} />
-        </label>
-        <label title="Фильтр по верхней границе периода события">
-          <span>По</span>
-          <input type="datetime-local" value={filters.to} onChange={(event) => updateFilter({ to: event.target.value })} />
-        </label>
-        <label title="Оставьте пустым, чтобы видеть все режимы выполнения">
-          <span>Режим</span>
-          <input value={filters.runtimeModeId} onChange={(event) => updateFilter({ runtimeModeId: event.target.value })} placeholder="AGENT_DEFAULT" />
-        </label>
-        <label title="Тип артефакта: память, скилл, промпт, политика или матрица тестов">
-          <span>Тип</span>
-          <select value={filters.artifactType} onChange={(event) => updateFilter({ artifactType: event.target.value })}>
+        <Field label="С" title="Фильтр по нижней границе периода события">
+          <Input type="datetime-local" value={filters.from} onChange={(event) => updateFilter({ from: event.target.value })} />
+        </Field>
+        <Field label="По" title="Фильтр по верхней границе периода события">
+          <Input type="datetime-local" value={filters.to} onChange={(event) => updateFilter({ to: event.target.value })} />
+        </Field>
+        <Field label="Режим" title="Оставьте пустым, чтобы видеть все режимы выполнения">
+          <Input value={filters.runtimeModeId} onChange={(event) => updateFilter({ runtimeModeId: event.target.value })} placeholder="AGENT_DEFAULT" />
+        </Field>
+        <Field label="Тип" title="Тип артефакта: память, скилл, промпт, политика или матрица тестов">
+          <Select value={filters.artifactType} onChange={(event) => updateFilter({ artifactType: event.target.value })}>
             {artifactTypeOptions.map((option) => <option key={option.label} value={option.value}>{option.label}</option>)}
-          </select>
-        </label>
-        <label title="Статус артефакта в пути обучения">
-          <span>Статус</span>
-          <select value={filters.artifactStatus} onChange={(event) => updateFilter({ artifactStatus: event.target.value })}>
+          </Select>
+        </Field>
+        <Field label="Статус" title="Статус артефакта в пути обучения">
+          <Select value={filters.artifactStatus} onChange={(event) => updateFilter({ artifactStatus: event.target.value })}>
             {artifactStatusOptions.map((option) => <option key={option.label} value={option.value}>{option.label}</option>)}
-          </select>
-        </label>
-        <label title="Вердикт проверки из оценки или пути продвижения">
-          <span>Вердикт</span>
-          <select value={filters.gateVerdict} onChange={(event) => updateFilter({ gateVerdict: event.target.value })}>
+          </Select>
+        </Field>
+        <Field label="Вердикт" title="Вердикт проверки из оценки или пути продвижения">
+          <Select value={filters.gateVerdict} onChange={(event) => updateFilter({ gateVerdict: event.target.value })}>
             {gateOptions.map((option) => <option key={option.label} value={option.value}>{option.label}</option>)}
-          </select>
-        </label>
-        <label title="Поиск по targetRef или artifactRef">
-          <span>Цель</span>
-          <input value={filters.targetRef} onChange={(event) => updateFilter({ targetRef: event.target.value })} placeholder="skill:..." />
-        </label>
-        <label title="Поиск по описанию, причине, targetRef, artifactRef и ссылкам на доказательства">
-          <span>Поиск</span>
-          <input value={filters.q} onChange={(event) => updateFilter({ q: event.target.value })} placeholder="траектория, причина..." />
-        </label>
-        <label title="Фильтр по агенту-источнику, который создал или использовал знание">
-          <span>Агент</span>
-          <input value={filters.sourceAgent} onChange={(event) => updateFilter({ sourceAgent: event.target.value })} placeholder="agent-learning" />
-        </label>
-        <label title="Фильтр по автору из события аудита или одобрения">
-          <span>Автор</span>
-          <input value={filters.actor} onChange={(event) => updateFilter({ actor: event.target.value })} placeholder="qa-owner" />
-        </label>
-        <label title="Фильтр по projectId из области знания">
-          <span>Проект</span>
-          <input value={filters.projectId} onChange={(event) => updateFilter({ projectId: event.target.value })} placeholder="UUID" />
-        </label>
-        <label title="Фильтр по workspaceId из области знания">
-          <span>Рабочая область</span>
-          <input value={filters.workspaceId} onChange={(event) => updateFilter({ workspaceId: event.target.value })} placeholder="workspace" />
-        </label>
-        <label title="Показать только события с предупреждениями гигиены или риска">
-          <span>Только риски</span>
-          <input
-            type="checkbox"
+          </Select>
+        </Field>
+        <Field label="Цель" title="Поиск по targetRef или artifactRef">
+          <Input value={filters.targetRef} onChange={(event) => updateFilter({ targetRef: event.target.value })} placeholder="skill:..." />
+        </Field>
+        <Field label="Поиск" title="Поиск по описанию, причине, targetRef, artifactRef и ссылкам на доказательства">
+          <SearchInput
+            wrapperClassName={styles.searchControl}
+            value={filters.q}
+            onChange={(value) => updateFilter({ q: value })}
+            placeholder="траектория, причина..."
+            aria-label="Поиск"
+          />
+        </Field>
+        <Field label="Агент" title="Фильтр по агенту-источнику, который создал или использовал знание">
+          <Input value={filters.sourceAgent} onChange={(event) => updateFilter({ sourceAgent: event.target.value })} placeholder="agent-learning" />
+        </Field>
+        <Field label="Автор" title="Фильтр по автору из события аудита или одобрения">
+          <Input value={filters.actor} onChange={(event) => updateFilter({ actor: event.target.value })} placeholder="qa-owner" />
+        </Field>
+        <Field label="Проект" title="Фильтр по projectId из области знания">
+          <Input value={filters.projectId} onChange={(event) => updateFilter({ projectId: event.target.value })} placeholder="UUID" />
+        </Field>
+        <Field label="Рабочая область" title="Фильтр по workspaceId из области знания">
+          <Input value={filters.workspaceId} onChange={(event) => updateFilter({ workspaceId: event.target.value })} placeholder="workspace" />
+        </Field>
+        <Checkbox
+            title="Показать только события с предупреждениями гигиены или риска"
             checked={filters.hasWarnings}
-            onChange={(event) => updateFilter({ hasWarnings: event.target.checked })}
+            onChange={(_, data) => updateFilter({ hasWarnings: data.checked === true })}
+            label="Только риски"
           />
-        </label>
-        <label title="Показать только артефакты со ссылкой, действием или историей отката">
-          <span>С откатом</span>
-          <input
-            type="checkbox"
+        <Checkbox
+            title="Показать только артефакты со ссылкой, действием или историей отката"
             checked={filters.hasRollback}
-            onChange={(event) => updateFilter({ hasRollback: event.target.checked })}
+            onChange={(_, data) => updateFilter({ hasRollback: data.checked === true })}
+            label="С откатом"
           />
-        </label>
       </section>
 
       <div className={styles.layout}>
@@ -674,9 +670,9 @@ export const LearningJourneyPage: React.FC = () => {
           )}
           <div className={styles.timelineList}>
             {items.map((item) => (
-              <button
+              <Button
+                appearance="subtle"
                 key={item.id}
-                type="button"
                 className={`${styles.timelineItem} ${selectedItem?.id === item.id ? styles.timelineItemActive : ''}`}
                 onClick={() => setSelectedId(item.id)}
                 aria-label={`Открыть событие ${eventTypeLabels[item.eventType] ?? item.eventType}`}
@@ -697,7 +693,7 @@ export const LearningJourneyPage: React.FC = () => {
                   </span>
                   <code>{item.artifactRef}</code>
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
         </section>
@@ -715,20 +711,20 @@ export const LearningJourneyPage: React.FC = () => {
       </div>
 
       {diffOpen && (
-        <div className={styles.modalBackdrop} role="presentation">
-          <div className={`${styles.modal} ${styles.diffModal}`} role="dialog" aria-modal="true" aria-labelledby="learning-journey-diff-title">
-            <div className={styles.modalHeader}>
-              <h2 id="learning-journey-diff-title">Безопасные изменения</h2>
-              <button type="button" className={styles.iconButton} onClick={() => setDiffOpen(false)} title="Закрыть изменения" aria-label="Закрыть изменения">×</button>
-            </div>
+        <AppDialog
+          open
+          onOpenChange={(open) => !open && setDiffOpen(false)}
+          title="Безопасные изменения"
+          width={860}
+          actions={<Button appearance="secondary" onClick={() => setDiffOpen(false)}>Закрыть</Button>}
+        >
             {diffQuery.isLoading && <p className={styles.modalText}>Загружаем изменения...</p>}
             {diffQuery.isError && <p className={styles.validationError}>Не удалось загрузить изменения.</p>}
             {diffQuery.data?.warnings?.length ? (
               <div className={styles.warningList}>{diffQuery.data.warnings.map((warning) => <span key={warning}>{warning}</span>)}</div>
             ) : null}
             <pre className={styles.diffBlock}>{diffQuery.data?.diff || 'Для этого артефакта нет изменений.'}</pre>
-          </div>
-        </div>
+        </AppDialog>
       )}
 
       {action && selectedArtifactRef && (

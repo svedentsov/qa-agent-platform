@@ -54,6 +54,9 @@ public class AuthSecurityProperties {
 
         private boolean enabled = true;
 
+        @NotBlank
+        private String hmacSecret = "local-development-only-login-throttle-hmac-key";
+
         @Min(1)
         private long userIpCapacity = 5;
 
@@ -79,12 +82,36 @@ public class AuthSecurityProperties {
         @NotNull
         private Duration entryTtl = Duration.ofHours(1);
 
+        @NotNull
+        private Duration initialLockout = Duration.ofSeconds(30);
+
+        @NotNull
+        private Duration maxLockout = Duration.ofMinutes(15);
+
+        @Min(10)
+        @Max(10_000)
+        private int cleanupBatchSize = 500;
+
+        @NotNull
+        private Duration cleanupInterval = Duration.ofMinutes(10);
+
+        @NotNull
+        private Duration backendRetryAfter = Duration.ofSeconds(5);
+
         public boolean isEnabled() {
             return enabled;
         }
 
         public void setEnabled(boolean enabled) {
             this.enabled = enabled;
+        }
+
+        public String getHmacSecret() {
+            return hmacSecret;
+        }
+
+        public void setHmacSecret(String hmacSecret) {
+            this.hmacSecret = hmacSecret;
         }
 
         public long getUserIpCapacity() {
@@ -149,6 +176,46 @@ public class AuthSecurityProperties {
 
         public void setEntryTtl(Duration entryTtl) {
             this.entryTtl = entryTtl;
+        }
+
+        public Duration getInitialLockout() {
+            return initialLockout;
+        }
+
+        public void setInitialLockout(Duration initialLockout) {
+            this.initialLockout = initialLockout;
+        }
+
+        public Duration getMaxLockout() {
+            return maxLockout;
+        }
+
+        public void setMaxLockout(Duration maxLockout) {
+            this.maxLockout = maxLockout;
+        }
+
+        public int getCleanupBatchSize() {
+            return cleanupBatchSize;
+        }
+
+        public void setCleanupBatchSize(int cleanupBatchSize) {
+            this.cleanupBatchSize = cleanupBatchSize;
+        }
+
+        public Duration getCleanupInterval() {
+            return cleanupInterval;
+        }
+
+        public void setCleanupInterval(Duration cleanupInterval) {
+            this.cleanupInterval = cleanupInterval;
+        }
+
+        public Duration getBackendRetryAfter() {
+            return backendRetryAfter;
+        }
+
+        public void setBackendRetryAfter(Duration backendRetryAfter) {
+            this.backendRetryAfter = backendRetryAfter;
         }
     }
 

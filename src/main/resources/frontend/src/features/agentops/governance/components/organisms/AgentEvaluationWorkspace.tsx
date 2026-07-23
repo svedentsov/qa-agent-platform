@@ -6,6 +6,7 @@ import { ScoreBadge } from '../atoms/ScoreBadge';
 import { KpiTile } from '../molecules/KpiTile';
 import { SectionPanel } from '../molecules/SectionPanel';
 import styles from '../../styles/AgentOpsGovernance.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface AgentEvaluationWorkspaceProps {
   dashboard?: AgentMetricsDashboardResponse;
@@ -277,6 +278,8 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
               <thead>
                 <tr>
                   <th>Агент</th>
+                  <th>Модель</th>
+                  <th>Жесткое ограничение</th>
                   <th>Уровень</th>
                   <th>Балл</th>
                   <th>Вердикт</th>
@@ -293,12 +296,10 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
                   dashboard.agents.map((agent) => (
                     <tr key={agent.scorecardId ?? agent.lastRunId ?? `${agent.agentName}-${agent.agentLevel ?? ''}`}>
                       <td>
-                        <div className={styles.metricNameCell}>
-                          <span className={styles.metricName}>{agent.agentName}</span>
-                          {agent.modelName ? <span className={styles.smallText}>{agent.modelName}</span> : null}
-                          {agent.hardGateViolation ? <span className={styles.priorityPill}>Жесткое ограничение</span> : null}
-                        </div>
+                        <span className={styles.metricName}>{agent.agentName}</span>
                       </td>
+                      <td>{agent.modelName ?? '-'}</td>
+                      <td>{agent.hardGateViolation ? <span className={styles.priorityPill}>Да</span> : 'Нет'}</td>
                       <td>{agent.agentLevel ?? '-'}</td>
                       <td><strong>{formatScore(agent.score, 1)}</strong></td>
                       <td><ScoreBadge value={agent.verdict ?? 'no_data'} /></td>
@@ -320,7 +321,7 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={10}><div className={styles.emptyInline}>Нет агентов для выбранных фильтров.</div></td>
+                    <td colSpan={12}><div className={styles.emptyInline}>Нет агентов для выбранных фильтров.</div></td>
                   </tr>
                 )}
               </tbody>
@@ -328,13 +329,13 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
           </div>
           {pageMeta ? (
             <div className={styles.cardMeta}>
-              <button type="button" className={styles.secondaryButton} disabled={pageMeta.offset <= 0} onClick={() => onPageChange?.(Math.max(0, pageMeta.offset - pageMeta.limit))}>
+              <Button type="button" className={styles.secondaryButton} disabled={pageMeta.offset <= 0} onClick={() => onPageChange?.(Math.max(0, pageMeta.offset - pageMeta.limit))}>
                 Назад
-              </button>
+              </Button>
               <span className={styles.groupPill}>{pageFrom}-{pageTo} из {pageMeta.total}</span>
-              <button type="button" className={styles.secondaryButton} disabled={!pageMeta.hasMore} onClick={() => onPageChange?.(pageMeta.offset + pageMeta.limit)}>
+              <Button type="button" className={styles.secondaryButton} disabled={!pageMeta.hasMore} onClick={() => onPageChange?.(pageMeta.offset + pageMeta.limit)}>
                 Вперед
-              </button>
+              </Button>
             </div>
           ) : null}
       </SectionPanel>

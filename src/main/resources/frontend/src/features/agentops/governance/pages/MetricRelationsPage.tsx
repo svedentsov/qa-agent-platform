@@ -4,6 +4,7 @@ import { MetricRelationsDashboard } from '../components/organisms/MetricRelation
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { useEvaluationModels, useMetricRelations } from '../hooks/useAgentOpsGovernanceQueries';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Checkbox, Input, Label, Select } from '@fluentui/react-components';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
@@ -84,9 +85,9 @@ export const MetricRelationsPage: React.FC = () => {
       subtitle="Граф зависимостей метрик, матрица связей, сигналы конфликтов и рекомендации по правилам."
     >
       <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Модель
-          <select className={styles.select} value={modelVersionId} onChange={(event) => setModelVersionId(event.target.value)}>
+          <Select value={modelVersionId} onChange={(event) => setModelVersionId(event.target.value)}>
             <option value="">Авто / опубликованная</option>
             {(modelsQuery.data ?? [])
               .filter((model) => model.publishedVersionId || model.draftVersionId)
@@ -95,31 +96,31 @@ export const MetricRelationsPage: React.FC = () => {
                   {model.name}
                 </option>
               ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Агент
-          <input
+          <Input
             className={styles.input}
             value={agentName}
             onChange={(event) => setAgentName(event.target.value)}
             placeholder="support-agent"
           />
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl}>
           Уровень
-          <select className={styles.select} value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
+          <Select value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
             <option value="all">Все</option>
             <option value="L2">L2 Инструменты</option>
             <option value="L3">L3 Специалисты</option>
             <option value="L4">L4 Оркестраторы</option>
             <option value="L5">L5 Губернаторы</option>
             <option value="L6">L6 Ядро</option>
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Домен
-          <select className={styles.select} value={domain} onChange={(event) => setDomain(event.target.value)}>
+          <Select value={domain} onChange={(event) => setDomain(event.target.value)}>
             <option value="all">Все</option>
             <option value="answer_quality">Качество ответа</option>
             <option value="rag-quality">Качество RAG</option>
@@ -127,38 +128,38 @@ export const MetricRelationsPage: React.FC = () => {
             <option value="compliance">Комплаенс</option>
             <option value="reliability">Надежность</option>
             <option value="performance">Производительность</option>
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Тип связи
-          <select className={styles.select} value={relationType} onChange={(event) => setRelationType(event.target.value)}>
+          <Select value={relationType} onChange={(event) => setRelationType(event.target.value)}>
             <option value="all">Все</option>
             <option value="positive">Положительная</option>
             <option value="negative">Отрицательная</option>
             <option value="neutral">Нейтральная</option>
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Влияние
-          <select className={styles.select} value={influenceType} onChange={(event) => setInfluenceType(event.target.value)}>
+          <Select value={influenceType} onChange={(event) => setInfluenceType(event.target.value)}>
             <option value="all">Все</option>
             <option value="direct">Прямое</option>
             <option value="indirect">Косвенное</option>
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Начало
-          <input
+          <Input
             className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
             type="date"
             value={startDate}
             onChange={(event) => setStartDate(event.target.value)}
             aria-invalid={!dateRangeValid}
           />
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl}>
           Окончание
-          <input
+          <Input
             className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
             type="date"
             value={endDate}
@@ -166,15 +167,15 @@ export const MetricRelationsPage: React.FC = () => {
             aria-invalid={!dateRangeValid}
           />
           {!dateRangeValid ? <span className={styles.fieldHintError}>{dateRangeError}</span> : null}
-        </label>
-        <label className={`${styles.switchLabel} ${styles.metricRelationsToggle}`}>
-          <input
-            type="checkbox"
+        </Label>
+        <Label className={`${styles.switchLabel} ${styles.metricRelationsToggle}`}>
+          <Checkbox
+
             checked={criticalOnly}
             onChange={(event) => setCriticalOnly(event.target.checked)}
           />
           Только критичные
-        </label>
+        </Label>
       </FilterBar>
 
       <MetricRelationsDashboard

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Button } from '@fluentui/react-components';
 import {
   Activity,
   Bot,
@@ -177,14 +178,14 @@ export const ResponsePanel: React.FC<{ detail: AIAgentTestingRunDetail }> = ({ d
       action={(
         <div className={styles.tabs} role="tablist" aria-label="Разделы ответа">
           {tabs.map((tab) => (
-            <button
+            <Button
               key={tab.id}
               type="button"
               className={`${styles.tabButton} ${activeTab === tab.id ? styles.tabActive : ''}`}
               onClick={() => setActiveTab(tab.id)}
             >
               {tab.label}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -231,9 +232,9 @@ export const ScorecardPanel: React.FC<{
     title="Детализация критериев"
     icon={<ClipboardCheck size={16} />}
     action={(
-      <button type="button" className={styles.inlineButton} onClick={onToggleWeights}>
+      <Button type="button" className={styles.inlineButton} onClick={onToggleWeights}>
         {showWeights ? 'Скрыть веса' : 'Показать веса'}
-      </button>
+      </Button>
     )}
   >
     <div className={styles.criterionList}>
@@ -306,13 +307,13 @@ export const ChecksPanel: React.FC<{
             </div>
             {needsDiagnostics ? (
               <div className={styles.checkActions}>
-                <button type="button" className={styles.inlineButton} onClick={() => onNavigate(getRunDiagnosticsPath(runId))}>
+                <Button type="button" className={styles.inlineButton} onClick={() => onNavigate(getRunDiagnosticsPath(runId))}>
                   Диагностика
-                </button>
+                </Button>
                 {check.blocking ? (
-                  <button type="button" className={styles.inlineButton} onClick={() => onNavigate(getFailureDiagnosticsPath(runId))}>
+                  <Button type="button" className={styles.inlineButton} onClick={() => onNavigate(getFailureDiagnosticsPath(runId))}>
                     Причина падения
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             ) : null}
@@ -369,7 +370,7 @@ export const LoadingState: React.FC = () => (
   <div className={styles.loadingState}>
     <div className={styles.stateCard}>
       <Activity size={22} />
-      <h2>Загружаем прогон</h2>
+      <h1>Загружаем прогон</h1>
       <p>Собираем входные данные, оценочную карту, проверки и трассу выполнения.</p>
       <div className={`${styles.skeleton} ${styles.skeletonLine}`} />
       <div className={`${styles.skeleton} ${styles.skeletonLine}`} />
@@ -382,11 +383,11 @@ export const ErrorState: React.FC<{ onBack: () => void; onRetry: () => void }> =
   <div className={styles.errorState}>
     <div className={styles.stateCard}>
       <TriangleAlert size={22} />
-      <h2>Данные прогона недоступны</h2>
+      <h1>Данные прогона недоступны</h1>
       <p>Повторите запрос или вернитесь к истории запусков.</p>
       <div className={styles.headerActions} style={{ marginTop: 16, justifyContent: 'center' }}>
-        <button type="button" className={styles.actionButton} onClick={onBack}>Открыть обзор</button>
-        <button type="button" className={styles.primaryButton} onClick={onRetry}>Повторить</button>
+        <Button type="button" className={styles.actionButton} onClick={onBack}>Открыть обзор</Button>
+        <Button type="button" className={styles.primaryButton} onClick={onRetry}>Повторить</Button>
       </div>
     </div>
   </div>

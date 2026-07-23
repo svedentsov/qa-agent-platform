@@ -56,6 +56,7 @@ const dashboard: AgentMetricsDashboardResponse = {
       scorecardId: 'score-1',
       projectId: 'project-1',
       agentName: 'support-agent',
+      modelName: 'gpt-4o',
       agentLevel: 'L3',
       score: 91.2,
       verdict: 'PASS',
@@ -145,6 +146,9 @@ describe('AgentEvaluationWorkspace', () => {
 
     expect(screen.getByText('82.4')).toBeTruthy();
     expect(screen.getByText('support-agent')).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Модель' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Жесткое ограничение' })).toBeTruthy();
+    expect(screen.getByText('gpt-4o')).toBeTruthy();
     expect(screen.getAllByText('L3').length).toBeGreaterThan(0);
     expect(screen.getByText('Рост p95 задержки для уровня L3')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Жесткие ограничения' })).toBeTruthy();

@@ -373,7 +373,7 @@ test.describe('IAM settings journeys', () => {
 
     await expect(page.getByText('Это вы')).toBeVisible();
     await expect(page.getByLabel('Статус')).toBeDisabled();
-    await page.getByRole('button', { name: 'Доступ' }).click();
+    await page.getByRole('tab', { name: 'Доступ' }).click();
     await expect(page.getByRole('checkbox', { name: /Администратор ADMIN/ })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: /Администратор ADMIN/ })).toBeDisabled();
     await expect(page.getByText('Собственную роль ADMIN снять нельзя.')).toBeVisible();
@@ -386,7 +386,7 @@ test.describe('IAM settings journeys', () => {
     await page.getByLabel('Статус').selectOption('DISABLED');
     await page.getByLabel('Причина изменения').fill('User left the project');
     await page.getByRole('button', { name: 'Сохранить' }).click();
-    const deactivation = page.getByRole('dialog', { name: 'Отключить Regular User?' });
+    const deactivation = page.getByRole('alertdialog', { name: 'Отключить Regular User?' });
     await deactivation.getByRole('button', { name: 'Отключить' }).click();
     await expect(page.getByText('Профиль пользователя обновлён.')).toBeVisible();
     expect(state.profileRequests).toEqual([{
@@ -400,7 +400,7 @@ test.describe('IAM settings journeys', () => {
       csrfHeader: 'iam-e2e-csrf',
     }]);
 
-    await page.getByRole('button', { name: 'Безопасность' }).click();
+    await page.getByRole('tab', { name: 'Безопасность' }).click();
     const revokeCard = page.locator('article').filter({ hasText: 'Завершить все сессии' });
     await revokeCard.getByLabel('Причина').fill('Terminate every remaining session');
     await revokeCard.getByRole('button', { name: 'Завершить сессии' }).click();
@@ -444,7 +444,7 @@ test.describe('IAM settings journeys', () => {
     await page.getByRole('checkbox', { name: /Администратор ADMIN/ }).check();
     await page.getByLabel('Причина изменения').fill('Promote incident commander');
     await page.getByRole('button', { name: 'Сохранить доступ' }).click();
-    const confirmation = page.getByRole('dialog', { name: 'Изменить роль ADMIN?' });
+    const confirmation = page.getByRole('alertdialog', { name: 'Изменить роль ADMIN?' });
     await confirmation.getByRole('button', { name: 'Подтвердить изменение' }).click();
 
     const reauthentication = page.getByRole('dialog', { name: 'Подтвердите действие' });

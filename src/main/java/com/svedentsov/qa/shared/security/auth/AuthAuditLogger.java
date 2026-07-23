@@ -5,9 +5,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import java.security.GeneralSecurityException;
 import java.util.HexFormat;
 
 @Slf4j
@@ -20,9 +21,12 @@ import java.util.HexFormat;
 class AuthAuditLogger {
 
     private final IamSecurityMetrics metrics;
+    private final byte[] hmacKey;
 
-    AuthAuditLogger(IamSecurityMetrics metrics) {
+    AuthAuditLogger(IamSecurityMetrics metrics, AuthSecurityProperties properties) {
         this.metrics = metrics;
+        this.hmacKey = properties.getLoginThrottle().getHmacSecret()
+                .getBytes(StandardCharsets.UTF_8);
     }
 
     void loginSucceeded(String authenticatedUsername, String remoteAddress, boolean administrator) {
@@ -73,11 +77,14 @@ class AuthAuditLogger {
 
     private String fingerprint(String namespace, String value) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest((namespace + ':' + safe(value)).getBytes(StandardCharsets.UTF_8));
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(hmacKey, "HmacSHA256"));
+            byte[] digest = mac.doFinal(
+                    (namespace + '\0' + safe(value)).getBytes(StandardCharsets.UTF_8)
+            );
             return HexFormat.of().formatHex(digest, 0, 8);
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException("SHA-256 is unavailable", impossible);
+        } catch (GeneralSecurityException impossible) {
+            throw new IllegalStateException("HmacSHA256 is unavailable", impossible);
         }
     }
 

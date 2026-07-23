@@ -618,16 +618,33 @@ public class TaskLifecycleService {
                     status,
                     errorMessage,
                     allowedSources);
-            return runFencedMutation(
-                    taskId,
-                    contextView,
-                    mutation,
-                    transition -> transition.ifPresent(task -> handleSuccessfulTransition(
+            java.util.function.Consumer<Optional<AsyncTask>> sideEffects = transition ->
+                    transition.ifPresent(task -> handleSuccessfulTransition(
                             task,
                             status,
                             errorMessage,
                             recoverableFailure,
-                            interruptRunningStreamOnFailure)));
+                            interruptRunningStreamOnFailure));
+            if (admissionService != null && runningTasks.get(taskId) == null) {
+                return Objects.requireNonNull(
+                                taskRepository.findById(taskId),
+                                "task lookup"
+                        )
+                        .flatMap(task -> isTerminal(task.getStatus())
+                                ? Mono.empty()
+                                : runFencedMutation(
+                                        taskId,
+                                        contextView,
+                                        mutation,
+                                        sideEffects
+                                ))
+                        .then();
+            }
+            return runFencedMutation(
+                    taskId,
+                    contextView,
+                    mutation,
+                    sideEffects);
         });
     }
 

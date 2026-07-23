@@ -121,7 +121,7 @@ public class IntegrationService {
                 .toBodilessEntity()
                 .map(response -> !response.getStatusCode().isError())
                 .onErrorResume(e -> {
-                    log.warn("Connection check failed for {}: {}", dto.baseUrl(), e.getMessage());
+                    log.warn("Integration connection check failed; type={}", dto.type());
                     return Mono.just(false);
                 });
     }

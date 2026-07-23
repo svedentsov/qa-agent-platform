@@ -27,6 +27,7 @@ export const AgentRuntimeTrajectoriesPage: React.FC = () => {
   const [assistantMessageIdInput, setAssistantMessageIdInput] = useState(assistantMessageId);
   const [limit, setLimit] = useState(Number.isFinite(initialLimit) ? initialLimit : 50);
   const [selectedTrajectoryId, setSelectedTrajectoryId] = useState('');
+  const [detailsOpen, setDetailsOpen] = useState(Boolean(assistantMessageId || executionId));
   const [artifactTab, setArtifactTab] = useState<ArtifactTab>('trace');
   const [lastReplayResult, setLastReplayResult] = useState<AgentRuntimeReplayEvaluation | null>(null);
 
@@ -34,12 +35,14 @@ export const AgentRuntimeTrajectoriesPage: React.FC = () => {
     queryKey: [...TRAJECTORIES_QUERY_KEY, runtimeSessionId, limit],
     queryFn: () => api.listAgentRuntimeTrajectories({ sessionId: runtimeSessionId, limit }),
     enabled: Boolean(runtimeSessionId),
+    placeholderData: (previousData) => previousData,
   });
 
   const byMessageQuery = useQuery({
     queryKey: [...TRAJECTORIES_QUERY_KEY, 'by-message', assistantMessageId],
     queryFn: () => api.getAgentRuntimeTrajectoryByMessage(assistantMessageId),
     enabled: Boolean(assistantMessageId),
+    placeholderData: (previousData) => previousData,
   });
 
   const trajectories = useMemo(
@@ -75,6 +78,7 @@ export const AgentRuntimeTrajectoriesPage: React.FC = () => {
     setSessionIdInput(runtimeSessionId);
     setAssistantMessageIdInput(assistantMessageId);
     setSelectedTrajectoryId('');
+    setDetailsOpen(Boolean(assistantMessageId || executionId));
   }, [assistantMessageId, executionId, runtimeSessionId]);
 
   const refresh = () => {
@@ -127,6 +131,7 @@ export const AgentRuntimeTrajectoriesPage: React.FC = () => {
     setSelectedTrajectoryId(trajectoryId);
     setArtifactTab('trace');
     setLastReplayResult(null);
+    setDetailsOpen(true);
   };
 
   return (
@@ -138,10 +143,11 @@ export const AgentRuntimeTrajectoriesPage: React.FC = () => {
       limit={limit}
       trajectories={trajectories}
       selectedTrajectory={selectedTrajectory}
+      detailsOpen={detailsOpen}
       artifactTab={artifactTab}
       artifactValue={artifactValue}
       busy={busy}
-      replayPending={replayEvalMutation.isPending}
+      replayPending={replayEvalMutation.isPending || listQuery.isPlaceholderData || byMessageQuery.isPlaceholderData}
       failedCount={failedCount}
       evidenceView={evidenceView}
       lastReplayResult={lastReplayResult}
@@ -153,6 +159,7 @@ export const AgentRuntimeTrajectoriesPage: React.FC = () => {
       onAssistantMessageIdInputChange={setAssistantMessageIdInput}
       onLimitChange={setLimit}
       onSelectTrajectory={selectTrajectory}
+      onDetailsOpenChange={setDetailsOpen}
       onArtifactTabChange={setArtifactTab}
       onReplayEval={(trajectoryId) => replayEvalMutation.mutate(trajectoryId)}
     />

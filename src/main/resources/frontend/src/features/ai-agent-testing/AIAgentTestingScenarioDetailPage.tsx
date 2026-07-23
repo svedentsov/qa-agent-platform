@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@fluentui/react-components';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft,
@@ -158,51 +159,51 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
 
   if (detailQuery.isError || !detail) {
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <div className={styles.content}>
           <section className={styles.errorState}>
             <TriangleAlert size={24} />
             <h1>Сценарий недоступен</h1>
             <p>Повторите запрос или вернитесь к списку сценариев.</p>
             <div className={styles.errorActions}>
-              <button type="button" className={styles.secondaryButton} onClick={() => detailQuery.refetch()}>Повторить</button>
-              <button type="button" className={styles.primaryButton} onClick={() => navigate('/ai-agent-testing/scenarios')}>К списку сценариев</button>
+              <Button type="button" className={styles.secondaryButton} onClick={() => detailQuery.refetch()}>Повторить</Button>
+              <Button type="button" className={styles.primaryButton} onClick={() => navigate('/ai-agent-testing/scenarios')}>К списку сценариев</Button>
             </div>
           </section>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.content}>
         <nav className={styles.breadcrumbs}>
-          <button type="button" onClick={() => navigate('/ai-agent-testing')}>Тестирование ИИ-агентов</button>
+          <Button type="button" onClick={() => navigate('/ai-agent-testing')}>Тестирование ИИ-агентов</Button>
           <span>/</span>
-          <button type="button" onClick={() => navigate('/ai-agent-testing/scenarios')}>Сценарии</button>
+          <Button type="button" onClick={() => navigate('/ai-agent-testing/scenarios')}>Сценарии</Button>
           <span>/</span>
           <strong>{detail.header.title}</strong>
         </nav>
 
         <header className={styles.header}>
           <div className={styles.titleBlock}>
-            <button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing/scenarios')}>
+            <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing/scenarios')}>
               <ArrowLeft size={16} />
               Сценарии
-            </button>
+            </Button>
             <div className={styles.titleRow}>
               <h1>Сценарий: {detail.header.title}</h1>
-              <button type="button" className={styles.favoriteButton} aria-label="Добавить в избранное">
+              <Button type="button" className={styles.favoriteButton} aria-label="Добавить в избранное">
                 <Star size={17} />
-              </button>
+              </Button>
             </div>
           </div>
           <div className={styles.headerActions}>
-            <button type="button" className={styles.iconButtonLarge} aria-label="Дополнительные действия">
+            <Button type="button" className={styles.iconButtonLarge} aria-label="Дополнительные действия">
               <MoreHorizontal size={17} />
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className={styles.secondaryButton}
               disabled={!comparePath}
@@ -210,8 +211,8 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
             >
               <BarChart3 size={16} />
               Сравнить с базовым
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className={styles.primaryButton}
               disabled={launchMutation.isPending}
@@ -219,10 +220,10 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
             >
               {launchMutation.isPending ? <RefreshCw size={16} className={styles.spinIcon} /> : <Play size={16} />}
               {launchMutation.isPending ? 'Запускаем...' : 'Запустить сценарий'}
-            </button>
-            <button type="button" className={styles.primarySplit} aria-label="Профили запуска">
+            </Button>
+            <Button type="button" className={styles.primarySplit} aria-label="Профили запуска">
               <ChevronDown size={16} />
-            </button>
+            </Button>
           </div>
         </header>
 
@@ -241,7 +242,7 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
             <div className={styles.metaCell}>
               <span>Версия</span>
               <strong>{detail.header.version || '-'}</strong>
-              <button type="button">История версий</button>
+              <Button type="button">История версий</Button>
             </div>
             <div className={styles.metaCell}>
               <span>Агент</span>
@@ -251,7 +252,7 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
             <div className={styles.metaCell}>
               <span>Версия промпта</span>
               <strong>{detail.header.promptVersion || '-'}</strong>
-              <button type="button">Сравнить</button>
+              <Button type="button">Сравнить</Button>
             </div>
             <div className={styles.metaCell}>
               <span>Модель</span>
@@ -280,14 +281,14 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
 
         <div className={styles.tabs} role="tablist" aria-label="Разделы сценария">
           {scenarioDetailTabs.map((tab) => (
-            <button
+            <Button
               key={tab}
               type="button"
               className={tab === activeTab ? styles.activeTab : ''}
               onClick={() => setActiveTab(tab)}
             >
               {tab}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -319,6 +320,6 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
           </section>
         </div>
       </div>
-    </main>
+    </div>
   );
 };

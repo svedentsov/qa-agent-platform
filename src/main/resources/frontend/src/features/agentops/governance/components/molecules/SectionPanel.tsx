@@ -1,5 +1,6 @@
 import React from 'react';
-import styles from '../../styles/AgentOpsGovernance.module.css';
+import { Card, Text } from '@fluentui/react-components';
+import metricStyles from '../../../metrics/components/MetricsFluent.module.css';
 
 interface SectionPanelProps {
   title: string;
@@ -9,15 +10,17 @@ interface SectionPanelProps {
 }
 
 export const SectionPanel: React.FC<SectionPanelProps> = ({ title, subtitle, actions, children }) => (
-  <section className={styles.panel}>
-    <div className={styles.panelHeader}>
-      <div>
-        <h2 className={styles.panelTitle}>{title}</h2>
-        {subtitle ? <p className={styles.panelSubtitle}>{subtitle}</p> : null}
+  <section>
+    <Card className={metricStyles.sectionCard}>
+      <div className={metricStyles.sectionHeader}>
+        <div className={metricStyles.sectionHeading}>
+          <Text as="h2" size={400} weight="semibold">{title}</Text>
+          {subtitle ? <Text size={200} className={metricStyles.sectionSubtitle}>{subtitle}</Text> : null}
+        </div>
+        {actions}
       </div>
-      {actions}
-    </div>
-    {children}
+      {children}
+    </Card>
   </section>
 );
 

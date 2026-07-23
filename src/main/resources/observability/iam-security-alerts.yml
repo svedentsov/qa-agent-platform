@@ -17,6 +17,22 @@ groups:
         annotations:
           summary: IAM login throttling is repeatedly rejecting requests.
           runbook: docs/user-access-management/09-operations-runbook.md
+      - alert: IamLoginThrottleStoreFailure
+        expr: sum(increase(iam_login_throttle_decisions_total{scope="store",outcome=~"backend_error|capacity_exhausted"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Shared login protection is unavailable or its bounded state is full.
+          runbook: docs/security/login-throttling.md
+      - alert: IamLoginThrottleCleanupFailure
+        expr: sum(increase(iam_login_throttle_cleanup_errors_total[15m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Expired login throttle state could not be removed.
+          runbook: docs/security/login-throttling.md
       - alert: IamAuthorizationDenyRatioHigh
         expr: (sum(rate(iam_authorization_decisions_total{decision="denied"}[10m])) / clamp_min(sum(rate(iam_authorization_decisions_total[10m])), 0.001) > 0.25) and sum(increase(iam_authorization_decisions_total[10m])) > 100
         for: 10m

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '@fluentui/react-components';
 import {
   ExternalLink,
   GitCompare,
@@ -45,9 +46,9 @@ const InsightCard: React.FC<{
       <span>{[insight.source, insight.confidence].filter(Boolean).join(' · ')}</span>
     </div>
     {insight.actionPath ? (
-      <button type="button" className={styles.iconButton} onClick={() => onOpenPath(insight.actionPath)} aria-label={`Открыть ${insight.title}`}>
+      <Button type="button" className={styles.iconButton} onClick={() => onOpenPath(insight.actionPath)} aria-label={`Открыть ${insight.title}`}>
         <ExternalLink size={15} />
-      </button>
+      </Button>
     ) : null}
   </article>
 );
@@ -67,14 +68,14 @@ const RecommendationRow: React.FC<{
     </div>
     <div className={styles.rowActions}>
       {hasEventFilter(recommendation.eventFilter) ? (
-        <button type="button" className={styles.iconButton} onClick={() => onApplyFilter(recommendation.eventFilter)} aria-label="Показать связанные события">
+        <Button type="button" className={styles.iconButton} onClick={() => onApplyFilter(recommendation.eventFilter)} aria-label="Показать связанные события">
           <Search size={15} />
-        </button>
+        </Button>
       ) : null}
       {recommendation.actionPath ? (
-        <button type="button" className={styles.iconButton} onClick={() => onOpenPath(recommendation.actionPath)} aria-label="Открыть контекст рекомендации">
+        <Button type="button" className={styles.iconButton} onClick={() => onOpenPath(recommendation.actionPath)} aria-label="Открыть контекст рекомендации">
           <ExternalLink size={15} />
-        </button>
+        </Button>
       ) : null}
     </div>
   </article>
@@ -176,7 +177,7 @@ export const RightRail: React.FC<{
       </section>
       <section className={styles.actionStack}>
         {rail.primaryActions.map((action) => (
-          <button
+          <Button
             key={action.key}
             type="button"
             className={action.tone === 'primary' ? styles.primaryButton : styles.secondaryButton}
@@ -186,7 +187,7 @@ export const RightRail: React.FC<{
           >
             {action.key === 'compareBaseline' ? <GitCompare size={16} /> : action.key === 'retryRun' ? <RotateCcw size={16} /> : <ExternalLink size={16} />}
             {action.label}
-          </button>
+          </Button>
         ))}
       </section>
     </aside>

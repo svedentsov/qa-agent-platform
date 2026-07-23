@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Clipboard, ExternalLink, LoaderCircle, ShieldAlert, X } from 'lucide-react';
+import { LoaderCircle, ShieldAlert } from 'lucide-react';
+import { Button, Link } from '@fluentui/react-components';
+import { Copy20Regular, Open20Regular } from '@fluentui/react-icons';
+import { AppDetailsDrawer } from '../../../components/fluent';
 import type { AuditEventDetail, AuditEventListItem, AuditRelatedEvents } from '../api/auditApiTypes';
 import { auditApi, AuditApiError } from '../api/auditApi';
 import { ReauthenticateDialog } from '../../iam/components/ReauthenticateDialog';
@@ -18,11 +20,6 @@ import {
   targetLabel,
 } from '../utils/auditPresentation';
 import styles from '../pages/AuditPage.module.css';
-
-const focusableSelector = [
-  'button:not([disabled])', 'a[href]', 'input:not([disabled])',
-  'select:not([disabled])', 'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])',
-].join(',');
 
 const displayValue = (value: unknown): string => {
   if (value === null || value === undefined) return '—';
@@ -117,6 +114,7 @@ const codexDiagnosticPackage = (
     failureType: metadata.failureType,
     rootCauseType: metadata.rootCauseType,
     failureOrigin: metadata.failureOrigin,
+    sourceReference: metadata.sourceReference,
     safeMessage: metadata.safeMessage,
     failureMessage: metadata.failureMessage,
     rootCauseMessage: metadata.rootCauseMessage,
@@ -160,9 +158,9 @@ const AssistantFailureDiagnostic = ({
           <h3>Что конкретно пошло не так</h3>
           <p>Технический пакет не содержит текст сообщения пользователя или ответ модели.</p>
         </div>
-        <button type="button" className={styles.primaryButton} onClick={onCopy}>
-          <Clipboard size={15} aria-hidden="true" /> Копировать пакет для Codex
-        </button>
+        <Button appearance="primary" icon={<Copy20Regular />} onClick={onCopy}>
+          Копировать пакет для Codex
+        </Button>
       </div>
 
       {!diagnosticAvailable && (
@@ -186,6 +184,7 @@ const AssistantFailureDiagnostic = ({
           failureType: metadata.failureType,
           rootCauseType: metadata.rootCauseType,
           failureOrigin: metadata.failureOrigin,
+          sourceReference: metadata.sourceReference,
         }).filter(([, value]) => value !== null && value !== undefined && value !== '').map(([key, value]) => (
           <div key={key}><dt>{key}</dt><dd><code>{displayValue(value)}</code></dd></div>
         ))}
@@ -275,8 +274,6 @@ export const AuditEventDetailPanel = ({
   onOpenRelated: (eventId: string) => void;
   onRelated: (filter: Partial<AuditUrlState>) => void;
 }) => {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(opener || null);
   const [showJson, setShowJson] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
@@ -285,7 +282,8 @@ export const AuditEventDetailPanel = ({
   const [revealing, setRevealing] = useState(false);
   const [sensitiveError, setSensitiveError] = useState('');
   const [reauthOpen, setReauthOpen] = useState(false);
-  const reauthOpenRef = useRef(false);
+  const [drawerSuspended, setDrawerSuspended] = useState(false);
+  const reauthTimerRef = useRef<number>();
   const visibleData = revealedData || data;
   const safeJson = useMemo(() => visibleData ? JSON.stringify(visibleData, null, 2) : '', [visibleData]);
   const closePanel = useCallback(() => {
@@ -295,62 +293,27 @@ export const AuditEventDetailPanel = ({
   }, [onClose]);
 
   useEffect(() => {
+    if (reauthTimerRef.current !== undefined) {
+      window.clearTimeout(reauthTimerRef.current);
+      reauthTimerRef.current = undefined;
+    }
     setRevealedData(undefined);
     setSensitiveError('');
     setReauthOpen(false);
+    setDrawerSuspended(false);
     setShowJson(false);
     setDiagnosticCopyStatus('');
   }, [eventId]);
 
-  useEffect(() => {
-    reauthOpenRef.current = reauthOpen;
-  }, [reauthOpen]);
+  useEffect(() => () => {
+    if (reauthTimerRef.current !== undefined) {
+      window.clearTimeout(reauthTimerRef.current);
+    }
+  }, []);
 
   useEffect(() => {
     if (opener) restoreFocusRef.current = opener;
   }, [opener]);
-
-  useEffect(() => {
-    const activeBeforeOpen = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!restoreFocusRef.current && activeBeforeOpen && !panelRef.current?.contains(activeBeforeOpen)) {
-      restoreFocusRef.current = activeBeforeOpen;
-    }
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const focusFrame = window.requestAnimationFrame(() => closeRef.current?.focus());
-
-    const onKeyDown = (keyboardEvent: KeyboardEvent) => {
-      if (keyboardEvent.key === 'Escape') {
-        if (reauthOpenRef.current) return;
-        keyboardEvent.preventDefault();
-        closePanel();
-        return;
-      }
-      if (keyboardEvent.key !== 'Tab' || !panelRef.current) return;
-      const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(focusableSelector));
-      if (!focusable.length) {
-        keyboardEvent.preventDefault();
-        panelRef.current.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (keyboardEvent.shiftKey && document.activeElement === first) {
-        keyboardEvent.preventDefault();
-        last.focus();
-      } else if (!keyboardEvent.shiftKey && document.activeElement === last) {
-        keyboardEvent.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.cancelAnimationFrame(focusFrame);
-      document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = previousOverflow;
-      window.requestAnimationFrame(() => restoreFocusRef.current?.focus());
-    };
-  }, [closePanel, eventId]);
 
   const copyJson = async () => {
     if (!safeJson || !navigator.clipboard?.writeText) {
@@ -385,10 +348,25 @@ export const AuditEventDetailPanel = ({
     } catch (requestError) {
       if (requestError instanceof AuditApiError && requestError.code === 'RECENT_AUTH_REQUIRED') {
         setSensitiveError('');
-        setReauthOpen(true);
+        setDrawerSuspended(true);
+        // Give Fluent's drawer modalizer time to leave the accessibility
+        // tree before mounting the reauthentication dialog.
+        reauthTimerRef.current = window.setTimeout(() => {
+          reauthTimerRef.current = undefined;
+          setReauthOpen(true);
+        }, 50);
       }
     }
   }, [fetchSensitive]);
+
+  const closeReauthentication = useCallback(() => {
+    if (reauthTimerRef.current !== undefined) {
+      window.clearTimeout(reauthTimerRef.current);
+      reauthTimerRef.current = undefined;
+    }
+    setReauthOpen(false);
+    window.setTimeout(() => setDrawerSuspended(false), 0);
+  }, []);
 
   const event = visibleData?.event;
   const assistantFailure = event?.eventType === 'assistant.turn.failed';
@@ -415,30 +393,22 @@ export const AuditEventDetailPanel = ({
 
   return (
     <>
-    {createPortal(
-    <div className={styles.drawerBackdrop} onMouseDown={(mouseEvent) => {
-      if (mouseEvent.target === mouseEvent.currentTarget) closePanel();
-    }}>
-      <div
-        ref={panelRef}
-        className={styles.detailDrawer}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="audit-detail-title"
-        aria-describedby="audit-detail-description"
-        tabIndex={-1}
-      >
-        <header className={styles.drawerHeader}>
+      <AppDetailsDrawer
+        open={!drawerSuspended}
+        onOpenChange={(open) => {
+          if (!open && !drawerSuspended) closePanel();
+        }}
+        size="large"
+        closeLabel="Закрыть детали"
+        ariaLabel={event ? eventTypeLabel(event.eventType) : 'Детали события'}
+        title={(
           <div>
             <p className={styles.eyebrow}>Событие аудита</p>
             <h2 id="audit-detail-title">{event ? eventTypeLabel(event.eventType) : 'Детали события'}</h2>
             <p id="audit-detail-description"><code>{eventId}</code></p>
           </div>
-          <button ref={closeRef} type="button" className={styles.iconButton} aria-label="Закрыть детали" onClick={closePanel}>
-            <X size={20} aria-hidden="true" />
-          </button>
-        </header>
-
+        )}
+      >
         <div className={styles.drawerBody}>
           {loading && <div className={styles.detailLoading} role="status"><LoaderCircle className={styles.spinner} /> Загружаем детали…</div>}
           {error && <div className={styles.inlineError} role="alert">{errorText(error)}</div>}
@@ -469,9 +439,9 @@ export const AuditEventDetailPanel = ({
                       ? 'Тип исключения, корневая причина и стек доступны администратору после проверки доступа.'
                       : 'Сервер исключил restricted-данные согласно политике классификации.'}</p>
                     {canViewSensitive ? (
-                      <button type="button" className={styles.linkButton} disabled={revealing} onClick={() => void requestSensitive()}>
+                      <Button appearance="transparent" disabled={revealing} onClick={() => void requestSensitive()}>
                         {revealing ? 'Проверяем доступ…' : assistantFailure ? 'Раскрыть техническую диагностику' : 'Показать чувствительные поля'}
-                      </button>
+                      </Button>
                     ) : (
                       <p>Для раскрытия требуется право <code>AUDIT_VIEW_SENSITIVE</code>.</p>
                     )}
@@ -534,17 +504,23 @@ export const AuditEventDetailPanel = ({
                 {exactRelatedFilters.length > 0 && (
                   <div className={styles.relatedActions} aria-label="Связанные события">
                     {exactRelatedFilters.map((item) => (
-                      <button key={item.key} type="button" className={styles.linkButton} onClick={() => onRelated({ [item.key]: item.value })}>
-                        <ExternalLink size={14} aria-hidden="true" /> {item.label}
-                      </button>
+                      <Button
+                        key={item.key}
+                        appearance="transparent"
+                        size="small"
+                        icon={<Open20Regular />}
+                        onClick={() => onRelated({ [item.key]: item.value })}
+                      >
+                        {item.label}
+                      </Button>
                     ))}
                   </div>
                 )}
                 {targetLink && (
                   <div className={styles.relatedActions} aria-label="Переход к объекту">
-                    <a className={styles.linkButton} href={targetLink.href}>
-                      <ExternalLink size={14} aria-hidden="true" /> {targetLink.label}
-                    </a>
+                    <Link href={targetLink.href}>
+                      <Open20Regular aria-hidden="true" /> {targetLink.label}
+                    </Link>
                   </div>
                 )}
               </section>
@@ -560,10 +536,14 @@ export const AuditEventDetailPanel = ({
                   <ul className={styles.relatedList}>
                     {related?.items.map((item) => (
                       <li key={`${item.relation}-${item.event.eventId}`}>
-                        <button type="button" onClick={() => onOpenRelated(item.event.eventId)}>
+                        <Button
+                          appearance="transparent"
+                          className={styles.relatedEventButton}
+                          onClick={() => onOpenRelated(item.event.eventId)}
+                        >
                           <span>{eventTypeLabel(item.event.eventType)}</span>
                           <small>{RELATION_LABELS[item.relation] || item.relation} · {formatLocalTime(item.event.occurredAt)}</small>
-                        </button>
+                        </Button>
                       </li>
                     ))}
                   </ul>
@@ -591,12 +571,12 @@ export const AuditEventDetailPanel = ({
                 <div className={styles.jsonHeader}>
                   <h3>Безопасный JSON</h3>
                   <div>
-                    <button type="button" className={styles.linkButton} aria-expanded={showJson} onClick={() => setShowJson((current) => !current)}>
+                    <Button appearance="transparent" size="small" aria-expanded={showJson} onClick={() => setShowJson((current) => !current)}>
                       {showJson ? 'Скрыть' : 'Показать'}
-                    </button>
-                    <button type="button" className={styles.linkButton} onClick={copyJson}>
-                      <Clipboard size={14} aria-hidden="true" /> Копировать
-                    </button>
+                    </Button>
+                    <Button appearance="transparent" size="small" icon={<Copy20Regular />} onClick={copyJson}>
+                      Копировать
+                    </Button>
                   </div>
                 </div>
                 {showJson && <pre className={styles.safeJson}>{safeJson}</pre>}
@@ -606,16 +586,13 @@ export const AuditEventDetailPanel = ({
             </>
           )}
         </div>
-      </div>
-    </div>,
-    document.body,
-    )}
-    <ReauthenticateDialog
-      open={reauthOpen}
-      actionLabel={assistantFailure ? 'раскрытие технической диагностики ошибки' : 'просмотр чувствительных полей аудита'}
-      onClose={() => setReauthOpen(false)}
-      onAuthenticated={fetchSensitive}
-    />
+      </AppDetailsDrawer>
+      <ReauthenticateDialog
+        open={reauthOpen}
+        actionLabel={assistantFailure ? 'раскрытие технической диагностики ошибки' : 'просмотр чувствительных полей аудита'}
+        onClose={closeReauthentication}
+        onAuthenticated={fetchSensitive}
+      />
     </>
   );
 };

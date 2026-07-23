@@ -103,11 +103,7 @@
     gap: 2px;
     justify-content: center;
     min-width: 0;
-    /* При разворачивании: opacity сразу, clip-path с задержкой */
-    transition: opacity 0.15s ease-in-out 0s, 
-                width 0.2s ease-in-out 0s, 
-                clip-path 0.2s ease-in-out 0.05s;
-    clip-path: inset(0 0 0 0);
+    transition: none;
 }
 
 .projectName {
@@ -132,14 +128,10 @@
 }
 
 :global(html.sidebar-collapsed) .infoBox {
-    /* При сворачивании: только clip-path и width, opacity не анимируется */
-    transition: width 0.25s ease-in-out 0s, 
-                clip-path 0.25s ease-in-out 0s;
     opacity: 1;
     width: 0;
     flex-grow: 0;
     pointer-events: none;
-    clip-path: inset(0 100% 0 0);
 }
 
 :global(html.sidebar-collapsed) .headerButton {
@@ -163,27 +155,4 @@
     width: var(--sidebar-header-size);
     height: var(--sidebar-header-size);
     margin: 0;
-}
-
-@media (max-width: 640px) {
-    .headerButton {
-        gap: 0;
-        justify-content: flex-start;
-        width: 100%;
-        margin: 0;
-        padding: 0;
-    }
-
-    .headerButton::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        left: calc(var(--density-gap) * -1);
-        right: calc(var(--density-gap) * -1);
-    }
-
-    .logoBox {
-        margin: 0;
-    }
 }

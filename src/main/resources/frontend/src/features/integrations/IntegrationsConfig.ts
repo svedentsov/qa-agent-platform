@@ -33,7 +33,7 @@ export const INTEGRATIONS_CONFIG: IntegrationDef[] = [
         icon: MessageSquare,
         fields: [
             { id: 'url', label: 'URL базового сервиса', type: 'url', placeholder: 'https://your-domain.atlassian.net', dtoKey: 'baseUrl' },
-            { id: 'user', label: 'Имя пользователя (email)', type: 'text', placeholder: 'name@company.com', dtoKey: 'username' },
+            { id: 'user', label: 'Имя пользователя (email)', type: 'text', placeholder: 'name@example.invalid', dtoKey: 'username' },
             { id: 'token', label: 'API-токен', type: 'password', dtoKey: 'token' },
             {
                 id: 'spaceKey',

@@ -12,6 +12,7 @@ import {
 } from '../hooks/useAgentOpsGovernanceQueries';
 import { withCreatedBy } from '../utils/currentActor';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Input, Label, Select } from '@fluentui/react-components';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
@@ -148,9 +149,9 @@ export const AgentEvaluationPage: React.FC = () => {
       subtitle="Сводка производительности, качества, рисков и действий по ИИ-агентам."
     >
       <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Идентификатор проекта
-          <input
+          <Input
             className={`${styles.input} ${isProjectIdValid ? '' : styles.inputInvalid}`}
             value={projectId}
             onChange={(event) => {
@@ -160,12 +161,11 @@ export const AgentEvaluationPage: React.FC = () => {
             placeholder="опционально"
           />
           {!isProjectIdValid ? <span className={styles.fieldHintError}>Введите корректный идентификатор проекта</span> : null}
-        </label>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Модель
-          <select
-            className={styles.select}
+          <Select
             value={modelVersionId}
             onChange={(event) => {
               setModelVersionId(event.target.value);
@@ -180,12 +180,12 @@ export const AgentEvaluationPage: React.FC = () => {
                   {model.name}
                 </option>
               ))}
-          </select>
-        </label>
+          </Select>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Агент
-          <input
+          <Input
             className={styles.input}
             value={agentName}
             onChange={(event) => {
@@ -194,22 +194,21 @@ export const AgentEvaluationPage: React.FC = () => {
             }}
             placeholder="имя-агента"
           />
-        </label>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Модель агента
-          <input
+          <Input
             className={styles.input}
             value={evaluationModelName}
             onChange={(event) => setEvaluationModelName(event.target.value)}
             placeholder="например, gpt-4.1"
           />
-        </label>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Пакет сценариев
-          <select
-            className={styles.select}
+          <Select
             value={resolvedPackageCode}
             onChange={(event) => {
               setPackageCode(event.target.value);
@@ -223,12 +222,12 @@ export const AgentEvaluationPage: React.FC = () => {
                 {scenarioPackage.name}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Окружение
-          <input
+          <Input
             className={styles.input}
             value={environment}
             onChange={(event) => {
@@ -237,11 +236,11 @@ export const AgentEvaluationPage: React.FC = () => {
             }}
             placeholder={supportQualityQuery.data?.headerMeta.environment ?? 'любое'}
           />
-        </label>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Начало
-          <input
+          <Input
             className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
             type="date"
             value={startDate}
@@ -251,11 +250,11 @@ export const AgentEvaluationPage: React.FC = () => {
             }}
             aria-invalid={!dateRangeValid}
           />
-        </label>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Конец
-          <input
+          <Input
             className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
             type="date"
             value={endDate}
@@ -266,34 +265,34 @@ export const AgentEvaluationPage: React.FC = () => {
             aria-invalid={!dateRangeValid}
           />
           {!dateRangeValid ? <span className={styles.fieldHintError}>Дата окончания не может быть раньше начала</span> : null}
-        </label>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Вердикт
-          <select className={styles.select} value={verdict} onChange={(event) => { setVerdict(event.target.value); setOffset(0); }}>
+          <Select value={verdict} onChange={(event) => { setVerdict(event.target.value); setOffset(0); }}>
             <option value="">Все</option>
             <option value="pass">Пройдено</option>
             <option value="warn">Предупреждение</option>
             <option value="fail">Провалено</option>
             <option value="blocked">Заблокировано</option>
-          </select>
-        </label>
+          </Select>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Уровень
-          <select className={styles.select} value={agentLevel} onChange={(event) => { setAgentLevel(event.target.value); setOffset(0); }}>
+          <Select value={agentLevel} onChange={(event) => { setAgentLevel(event.target.value); setOffset(0); }}>
             <option value="">Все</option>
             <option value="L6">L6</option>
             <option value="L5">L5</option>
             <option value="L4">L4</option>
             <option value="L3">L3</option>
             <option value="L2">L2</option>
-          </select>
-        </label>
+          </Select>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Сортировка
-          <select className={styles.select} value={sortBy} onChange={(event) => { setSortBy(event.target.value); setOffset(0); }}>
+          <Select value={sortBy} onChange={(event) => { setSortBy(event.target.value); setOffset(0); }}>
             <option value="lastRunAt">Последний запуск</option>
             <option value="score">Итоговый балл</option>
             <option value="verdict">Вердикт</option>
@@ -301,34 +300,34 @@ export const AgentEvaluationPage: React.FC = () => {
             <option value="p95LatencySec">95-й перцентиль задержки</option>
             <option value="failures">Сбои</option>
             <option value="agentName">Агент</option>
-          </select>
-        </label>
+          </Select>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Направление
-          <select className={styles.select} value={sortDirection} onChange={(event) => { setSortDirection(event.target.value as 'asc' | 'desc'); setOffset(0); }}>
+          <Select value={sortDirection} onChange={(event) => { setSortDirection(event.target.value as 'asc' | 'desc'); setOffset(0); }}>
             <option value="desc">По убыванию</option>
             <option value="asc">По возрастанию</option>
-          </select>
-        </label>
+          </Select>
+        </Label>
 
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           На странице
-          <input
+          <Input
             className={styles.input}
             type="number"
             min={1}
             max={200}
-            value={limit}
+            value={String(limit)}
             onChange={(event) => {
               const nextLimit = Number(event.target.value);
               setLimit(Number.isFinite(nextLimit) ? Math.min(200, Math.max(1, nextLimit)) : 50);
               setOffset(0);
             }}
           />
-        </label>
+        </Label>
 
-        <button
+        <Button
           type="button"
           className={styles.primaryButton}
           onClick={handleStartEvaluation}
@@ -336,7 +335,7 @@ export const AgentEvaluationPage: React.FC = () => {
         >
           {startRunMutation.isPending ? <RefreshCw size={16} /> : <Play size={16} />}
           Запустить оценку
-        </button>
+        </Button>
       </FilterBar>
 
       <AgentEvaluationWorkspace

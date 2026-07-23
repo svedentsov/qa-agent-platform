@@ -29,7 +29,7 @@ class PlannerPromptSanitizerTest {
         when(piiRedactionService.isEnabled()).thenReturn(true);
         when(piiRedactionService.redact(anyString())).thenAnswer(invocation -> ((String) invocation.getArgument(0))
                 .replace("qa@example.test", "[REDACTED]")
-                .replace("+79991234567", "[REDACTED]"));
+                .replace("+70000000000", "[REDACTED]"));
     }
 
     @Test
@@ -37,7 +37,7 @@ class PlannerPromptSanitizerTest {
         PlannerPromptSanitizer.SanitizedPlannerInput result = sanitizer.sanitize(
                 "Build tests for qa@example.test",
                 Map.of(
-                        "query", "Use qa@example.test and +79991234567",
+                        "query", "Use qa@example.test and +70000000000",
                         "apiToken", "raw-token",
                         "requestIdentity", Map.of(
                                 "username", "qa-user",
@@ -48,7 +48,7 @@ class PlannerPromptSanitizerTest {
                                 "summary", "Document mentions qa@example.test",
                                 "snippets", List.of(Map.of(
                                         "source", "KB",
-                                        "text", "Call +79991234567"
+                                        "text", "Call +70000000000"
                                 ))
                         )
                 )
@@ -70,7 +70,7 @@ class PlannerPromptSanitizerTest {
         assertThat((String) result.context().get("query"))
                 .startsWith("[UNTRUSTED_USER_OR_REFERENCE_TEXT]")
                 .contains("[REDACTED]")
-                .doesNotContain("+79991234567");
+                .doesNotContain("+70000000000");
 
         @SuppressWarnings("unchecked")
         Map<String, Object> knowledgeContext = (Map<String, Object>) result.context().get("knowledgeContext");

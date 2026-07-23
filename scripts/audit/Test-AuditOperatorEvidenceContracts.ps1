@@ -281,7 +281,7 @@ try {
     & $investigationCollector -Environment STAGE -CommitId $commitId -BuildId $buildId `
         -From $from -To $to -OutputPath $investigationOutputPath
     $queryHash = (Get-FileHash -LiteralPath (
-        Join-Path $PSScriptRoot '..\..\docker\postgres\maintenance\report-audit-investigations.sql'
+        Join-Path $PSScriptRoot '..\postgres\maintenance\report-audit-investigations.sql'
     ) -Algorithm SHA256).Hash.ToLowerInvariant()
     & $investigationValidator -EvidencePath $investigationOutputPath -ExpectedEnvironment STAGE `
         -ExpectedCommitId $commitId -ExpectedBuildId $buildId -ExpectedFrom $from -ExpectedTo $to `
@@ -612,7 +612,7 @@ try {
         -QueryPlanEvidencePath $shadowPlansPath -QueryPlanSetSha256 $planQuerySetHash `
         -OutputPath $shadowOutputPath -RequirePass
     $shadowSqlHash = (Get-FileHash -LiteralPath (
-        Join-Path $PSScriptRoot '..\..\docker\postgres\maintenance\report-audit-shadow-readiness.sql'
+        Join-Path $PSScriptRoot '..\postgres\maintenance\report-audit-shadow-readiness.sql'
     ) -Algorithm SHA256).Hash.ToLowerInvariant()
     & $shadowValidator -EvidencePath $shadowOutputPath `
         -VolumeBaselinePath $collectorOutputPath -RuntimeTelemetryPath $shadowRuntimePath `
@@ -840,7 +840,7 @@ try {
         -SnapshotCheckpointPath $backfillCheckpointPath `
         -OutputPath $backfillOutputPath -RequirePass
     $backfillSqlHash = (Get-FileHash -LiteralPath (
-        Join-Path $PSScriptRoot '..\..\docker\postgres\maintenance\report-audit-backfill-reconciliation.sql'
+        Join-Path $PSScriptRoot '..\postgres\maintenance\report-audit-backfill-reconciliation.sql'
     ) -Algorithm SHA256).Hash.ToLowerInvariant()
     & $backfillValidator -EvidencePath $backfillOutputPath `
         -ExecutionReportPaths $backfillExecutionPath `
@@ -944,7 +944,7 @@ try {
         -OutputPath $rollbackAfterSnapshotPath
 
     $rollbackSqlHash = (Get-FileHash -LiteralPath (
-        Join-Path $PSScriptRoot '..\..\docker\postgres\maintenance\report-audit-rollback-replay.sql'
+        Join-Path $PSScriptRoot '..\postgres\maintenance\report-audit-rollback-replay.sql'
     ) -Algorithm SHA256).Hash.ToLowerInvariant()
     $targetBinding = (Get-Content -LiteralPath $rollbackBeforeSnapshotPath -Raw -Encoding UTF8 |
         ConvertFrom-Json).targetBindingSha256

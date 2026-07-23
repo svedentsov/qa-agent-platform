@@ -44,6 +44,7 @@ class AssistantTurnAuditEventMapperTest {
         assertThat(projection.draft().source().system()).isEqualTo("assistant-runtime");
         assertThat(projection.draft().source().recordType()).isEqualTo("assistant_turn_event_journal");
         assertThat(projection.trustedContext().correlation().sessionId()).isEqualTo(uuid(3));
+        assertThat(projection.trustedContext().correlation().turnId()).isEqualTo(uuid(2));
         assertThat(projection.trustedContext().correlation().runId()).isEqualTo(uuid(2));
         assertThat(projection.trustedContext().actor().id()).isEqualTo("assistant-orchestrator");
         assertThat(projection.trustedContext().initiator().id()).isEqualTo(uuid(4).toString());
@@ -73,6 +74,38 @@ class AssistantTurnAuditEventMapperTest {
                 .containsEntry("diagnosticAvailable", false)
                 .containsEntry("captureStatus", "SOURCE_VERSION_DID_NOT_CAPTURE_THROWABLE")
                 .containsEntry("errorCode", "INTERNAL_FAILURE");
+    }
+
+    @Test
+    void usesProtectedSourceFailureAsRestrictedReasonCode() {
+        AssistantTurnAuditEventMapper mapper = new AssistantTurnAuditEventMapper(
+                new AuditTrustedContextResolver(new SecurityContextAccessor(""))
+        );
+
+        AssistantTurnAuditProjection projection = mapper.map(row(Map.of(
+                "errorCode", "INTEGRITY_FAILURE",
+                "failureCode", "SOURCE_FORBIDDEN",
+                "sourceReference", "cca63cdb-…17d4ea",
+                "diagnosticAvailable", true,
+                "captureStatus", "CAPTURED"
+        )));
+
+        assertThat(projection.draft().reasonCode()).isEqualTo("SOURCE_FORBIDDEN");
+        assertThat(projection.draft().metadata())
+                .containsEntry("errorCode", "INTEGRITY_FAILURE")
+                .containsEntry("failureCode", "SOURCE_FORBIDDEN")
+                .containsEntry("sourceReference", "cca63cdb-…17d4ea");
+        assertThat(projection.trustedContext().correlation().turnId()).isEqualTo(uuid(2));
+
+        AuditEventFactory factory = new AuditEventFactory(
+                new ObjectMapper().findAndRegisterModules(),
+                "test",
+                Clock.fixed(NOW.plusSeconds(1), ZoneOffset.UTC),
+                () -> uuid(98)
+        );
+        var event = factory.materializeProjection(projection.draft(), projection.trustedContext());
+        assertThat(event.reasonCode()).isEqualTo("SOURCE_FORBIDDEN");
+        assertThat(event.correlation().turnId()).isEqualTo(uuid(2));
     }
 
     private AssistantTurnAuditProjectionRow row(Map<String, Object> diagnostics) {

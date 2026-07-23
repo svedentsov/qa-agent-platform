@@ -13,6 +13,9 @@ import com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry;
 import com.svedentsov.qa.orchestration.runtime.AssistantTurnAuthorizationLeaseRegistry;
 import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
 import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.shared.task.TaskLifecycleService;
+import com.svedentsov.qa.shared.task.TaskStatus;
+import com.svedentsov.qa.shared.task.model.AsyncTask;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
@@ -43,8 +46,17 @@ class AssistantEventStreamCancellationTest {
         AssistantEventJournalRepository repository = mock(AssistantEventJournalRepository.class);
         UUID commandId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
         AssistantStreamCursor cursor = new AssistantStreamCursor(commandId, commandId, 3, false);
+        TaskLifecycleService taskLifecycleService = mock(TaskLifecycleService.class);
+        AsyncTask activeTask = AsyncTask.builder()
+                .id(taskId)
+                .sessionId(sessionId)
+                .status(TaskStatus.RUNNING)
+                .build();
         when(repository.findOwnedByCommand(commandId, "owner-1", sessionId)).thenReturn(Mono.just(cursor));
+        when(taskLifecycleService.getActiveTaskForSession(sessionId)).thenReturn(Mono.just(activeTask));
+        when(taskLifecycleService.cancel(taskId)).thenReturn(Mono.empty());
         when(repository.append(
                 eq(cursor), eq(sessionId), eq("CONTROL"), eq("completed"),
                 any(AssistantEventPayload.class), eq(true), eq(AssistantTurnOutcome.CANCELLED)
@@ -52,7 +64,7 @@ class AssistantEventStreamCancellationTest {
                 UUID.randomUUID(), commandId, 4, "completed", "{}", true
         )));
 
-        StepVerifier.create(service(repository).cancel(commandId, sessionId, identity("owner-1")))
+        StepVerifier.create(service(repository, taskLifecycleService).cancel(commandId, sessionId, identity("owner-1")))
                 .verifyComplete();
 
         ArgumentCaptor<AssistantEventPayload> payload = ArgumentCaptor.forClass(AssistantEventPayload.class);
@@ -64,6 +76,7 @@ class AssistantEventStreamCancellationTest {
                 "Generation stopped by the user.",
                 AssistantTurnOutcome.CANCELLED
         ));
+        verify(taskLifecycleService).cancel(taskId);
     }
 
     @Test
@@ -112,6 +125,42 @@ class AssistantEventStreamCancellationTest {
     }
 
     @Test
+    void cancellationWaitsForTheLifecycleTaskThatIsStillRegistering() {
+        AssistantEventJournalRepository repository = mock(AssistantEventJournalRepository.class);
+        TaskLifecycleService taskLifecycleService = mock(TaskLifecycleService.class);
+        UUID commandId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        AssistantStreamCursor cursor = new AssistantStreamCursor(commandId, commandId, 0, false);
+        AsyncTask activeTask = AsyncTask.builder()
+                .id(taskId)
+                .sessionId(sessionId)
+                .status(TaskStatus.RUNNING)
+                .build();
+        AtomicInteger taskLookupSubscriptions = new AtomicInteger();
+        when(repository.findOwnedByCommand(commandId, "owner-1", sessionId)).thenReturn(Mono.just(cursor));
+        when(repository.append(
+                eq(cursor), eq(sessionId), eq("CONTROL"), eq("completed"),
+                any(AssistantEventPayload.class), eq(true), eq(AssistantTurnOutcome.CANCELLED)
+        )).thenReturn(Mono.just(new AssistantJournalEvent(
+                UUID.randomUUID(), commandId, 1, "completed", "{}", true
+        )));
+        when(taskLifecycleService.getActiveTaskForSession(sessionId))
+                .thenReturn(Mono.defer(() -> taskLookupSubscriptions.getAndIncrement() == 0
+                        ? Mono.empty()
+                        : Mono.just(activeTask)));
+        when(taskLifecycleService.cancel(taskId)).thenReturn(Mono.empty());
+
+        StepVerifier.create(service(repository, taskLifecycleService)
+                        .cancel(commandId, sessionId, identity("owner-1")))
+                .expectComplete()
+                .verify(Duration.ofSeconds(2));
+
+        assertThat(taskLookupSubscriptions).hasValue(2);
+        verify(taskLifecycleService).cancel(taskId);
+    }
+
+    @Test
     void alreadyTerminalTurnIsNotRewritten() {
         AssistantEventJournalRepository repository = mock(AssistantEventJournalRepository.class);
         UUID commandId = UUID.randomUUID();
@@ -143,6 +192,7 @@ class AssistantEventStreamCancellationTest {
         AtomicBoolean sourceCancelled = new AtomicBoolean(false);
         when(authorization.captureLease(any(), any()))
                 .thenReturn(Mono.just(mock(com.svedentsov.qa.iam.security.BackgroundAuthorizationLease.class)));
+        when(repository.isSessionOwnedBy(sessionId, "qa")).thenReturn(Mono.just(true));
         when(repository.createOrLoad(eq(commandId), eq(commandId), eq(sessionId), eq("owner-1"), any()))
                 .thenReturn(Mono.just(new AssistantStreamRegistration(cursor, true)));
         when(repository.isCancelled(commandId)).thenAnswer(ignored -> Mono.just(cancelled.get()));
@@ -159,7 +209,9 @@ class AssistantEventStreamCancellationTest {
                 namespace -> UUID.randomUUID(),
                 OrchestrationTelemetry.noop(),
                 authorization,
-                new AssistantTurnAuthorizationLeaseRegistry()
+                com.svedentsov.qa.iam.security.AuthorizationDeniedCanonicalAuditProducer.disabledForIsolatedTests(),
+                new AssistantTurnAuthorizationLeaseRegistry(),
+                mock(TaskLifecycleService.class)
         );
 
         StepVerifier.create(service.start(request, identity("owner-1")))
@@ -193,6 +245,7 @@ class AssistantEventStreamCancellationTest {
         AtomicBoolean cancelled = new AtomicBoolean(false);
         when(authorization.captureLease(any(), any()))
                 .thenReturn(Mono.just(mock(com.svedentsov.qa.iam.security.BackgroundAuthorizationLease.class)));
+        when(repository.isSessionOwnedBy(sessionId, "qa")).thenReturn(Mono.just(true));
         when(repository.createOrLoad(eq(commandId), eq(commandId), eq(sessionId), eq("owner-1"), any()))
                 .thenReturn(Mono.just(new AssistantStreamRegistration(cursor, true)));
         when(repository.isCancelled(commandId)).thenAnswer(ignored -> Mono.delay(Duration.ofSeconds(2))
@@ -210,7 +263,9 @@ class AssistantEventStreamCancellationTest {
                 namespace -> UUID.randomUUID(),
                 OrchestrationTelemetry.noop(),
                 authorization,
-                new AssistantTurnAuthorizationLeaseRegistry()
+                com.svedentsov.qa.iam.security.AuthorizationDeniedCanonicalAuditProducer.disabledForIsolatedTests(),
+                new AssistantTurnAuthorizationLeaseRegistry(),
+                mock(TaskLifecycleService.class)
         );
 
         StepVerifier.create(service.start(request, identity("owner-1")))
@@ -244,6 +299,7 @@ class AssistantEventStreamCancellationTest {
         AtomicBoolean sourceCancelled = new AtomicBoolean(false);
         when(authorization.captureLease(any(), any()))
                 .thenReturn(Mono.just(mock(com.svedentsov.qa.iam.security.BackgroundAuthorizationLease.class)));
+        when(repository.isSessionOwnedBy(sessionId, "qa")).thenReturn(Mono.just(true));
         when(repository.createOrLoad(eq(commandId), eq(commandId), eq(sessionId), eq("owner-1"), any()))
                 .thenReturn(Mono.just(new AssistantStreamRegistration(cursor, true)));
         when(repository.isCancelled(commandId)).thenReturn(Mono.just(false));
@@ -262,7 +318,9 @@ class AssistantEventStreamCancellationTest {
                 namespace -> UUID.randomUUID(),
                 OrchestrationTelemetry.noop(),
                 authorization,
-                new AssistantTurnAuthorizationLeaseRegistry()
+                com.svedentsov.qa.iam.security.AuthorizationDeniedCanonicalAuditProducer.disabledForIsolatedTests(),
+                new AssistantTurnAuthorizationLeaseRegistry(),
+                mock(TaskLifecycleService.class)
         );
 
         StepVerifier.create(service.start(request, identity("owner-1")))
@@ -279,6 +337,20 @@ class AssistantEventStreamCancellationTest {
     }
 
     private AssistantEventStreamService service(AssistantEventJournalRepository repository) {
+        TaskLifecycleService taskLifecycleService = mock(TaskLifecycleService.class);
+        AsyncTask activeTask = AsyncTask.builder()
+                .id(UUID.randomUUID())
+                .status(TaskStatus.RUNNING)
+                .build();
+        when(taskLifecycleService.getActiveTaskForSession(any())).thenReturn(Mono.just(activeTask));
+        when(taskLifecycleService.cancel(activeTask.getId())).thenReturn(Mono.empty());
+        return service(repository, taskLifecycleService);
+    }
+
+    private AssistantEventStreamService service(
+            AssistantEventJournalRepository repository,
+            TaskLifecycleService taskLifecycleService
+    ) {
         return new AssistantEventStreamService(
                 mock(AssistantTurnPort.class),
                 repository,
@@ -288,7 +360,9 @@ class AssistantEventStreamCancellationTest {
                 namespace -> UUID.randomUUID(),
                 OrchestrationTelemetry.noop(),
                 mock(BackgroundAuthorizationService.class),
-                new AssistantTurnAuthorizationLeaseRegistry()
+                com.svedentsov.qa.iam.security.AuthorizationDeniedCanonicalAuditProducer.disabledForIsolatedTests(),
+                new AssistantTurnAuthorizationLeaseRegistry(),
+                taskLifecycleService
         );
     }
 

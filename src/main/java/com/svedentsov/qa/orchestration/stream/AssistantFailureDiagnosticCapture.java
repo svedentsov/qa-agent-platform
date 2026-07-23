@@ -4,6 +4,7 @@ import com.svedentsov.qa.assistant.contract.AssistantError;
 import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
 import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
 import com.svedentsov.qa.assistant.contract.AssistantTurnRequest;
+import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
 import com.svedentsov.qa.shared.privacy.SensitiveValueRedactor;
 
 import java.util.ArrayList;
@@ -15,7 +16,7 @@ import java.util.Map;
  * Builds a bounded operator diagnostic without persisting prompts, answers,
  * request payloads or arbitrary exception objects.
  */
-final class AssistantFailureDiagnosticCapture {
+public final class AssistantFailureDiagnosticCapture {
 
     private static final int MAX_MESSAGE_LENGTH = 2_000;
     private static final int MAX_STACK_FRAMES = 48;
@@ -24,9 +25,17 @@ final class AssistantFailureDiagnosticCapture {
     private AssistantFailureDiagnosticCapture() {
     }
 
-    static Map<String, Object> captured(
+    public static Map<String, Object> captured(
             Throwable failure,
             AssistantTurnRequest request,
+            AssistantStreamEvent.Error publicError
+    ) {
+        return captured(failure, request == null ? null : request.mode(), publicError);
+    }
+
+    public static Map<String, Object> captured(
+            Throwable failure,
+            AssistantInteractionMode mode,
             AssistantStreamEvent.Error publicError
     ) {
         Throwable effective = failure == null ? new IllegalStateException("unknown assistant failure") : failure;
@@ -35,10 +44,17 @@ final class AssistantFailureDiagnosticCapture {
                 publicError == null ? null : publicError.code().name(),
                 publicError == null ? null : publicError.message(),
                 publicError != null && publicError.retryable(),
-                request == null ? null : request.mode(),
+                mode,
                 true,
                 "CAPTURED"
         );
+        SourceResolutionException sourceFailure = find(effective, SourceResolutionException.class);
+        if (sourceFailure != null) {
+            result.put("failureCode", sourceFailure.internalCode().name());
+            if (sourceFailure.sourceId() != null) {
+                result.put("sourceReference", maskedSourceReference(sourceFailure.sourceId().toString()));
+            }
+        }
         result.put("failureType", typeName(effective));
         result.put("rootCauseType", typeName(root));
         putText(result, "failureMessage", effective.getMessage());
@@ -52,7 +68,7 @@ final class AssistantFailureDiagnosticCapture {
         return Map.copyOf(result);
     }
 
-    static Map<String, Object> unavailable(
+    public static Map<String, Object> unavailable(
             AssistantError error,
             AssistantInteractionMode mode,
             String captureStatus
@@ -159,6 +175,21 @@ final class AssistantFailureDiagnosticCapture {
         return current;
     }
 
+    private static <T extends Throwable> T find(Throwable failure, Class<T> type) {
+        Throwable current = failure;
+        int depth = 0;
+        while (current != null && depth++ < MAX_CAUSE_DEPTH) {
+            if (type.isInstance(current)) {
+                return type.cast(current);
+            }
+            if (current.getCause() == current) {
+                break;
+            }
+            current = current.getCause();
+        }
+        return null;
+    }
+
     private static String typeName(Throwable failure) {
         return failure == null ? "java.lang.Throwable" : bounded(failure.getClass().getName(), 512);
     }
@@ -181,5 +212,13 @@ final class AssistantFailureDiagnosticCapture {
 
     private static String bounded(String value, int maximum) {
         return value.length() <= maximum ? value : value.substring(0, maximum);
+    }
+
+    private static String maskedSourceReference(String sourceId) {
+        String normalized = sourceId == null ? "" : sourceId.trim();
+        if (normalized.length() <= 14) {
+            return "[masked]";
+        }
+        return normalized.substring(0, 8) + "-…" + normalized.substring(normalized.length() - 6);
     }
 }

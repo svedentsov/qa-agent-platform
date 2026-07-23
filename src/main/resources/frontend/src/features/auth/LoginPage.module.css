@@ -1,5 +1,5 @@
 .page {
-  --artifact-bg: #f0f4fd;
+  --artifact-bg: var(--page-background-color);
   --artifact-white: #27324a;
   --artifact-dim: rgb(39 50 74 / 0.64);
   --artifact-orange: #ed7d9d;
@@ -9,15 +9,12 @@
   --artifact-border: rgb(75 94 128 / 0.18);
   --artifact-divider: rgb(75 94 128 / 0.11);
   --artifact-divider-strong: rgb(75 94 128 / 0.2);
-  --artifact-grid-line: rgb(117 139 180 / 0.055);
+  --artifact-grid-line: transparent;
   --artifact-surface: rgb(255 255 255 / 0.78);
   --artifact-muted: rgb(39 50 74 / 0.48);
   --artifact-faint: rgb(39 50 74 / 0.38);
   --auth-surface: #fff;
-  --auth-panel-background:
-    radial-gradient(circle at 100% 0, rgb(246 218 230 / 0.28), transparent 31%),
-    radial-gradient(circle at 0 100%, rgb(214 231 255 / 0.2), transparent 34%),
-    #fff;
+  --auth-panel-background: var(--page-background-color);
   --auth-text: #18181b;
   --auth-muted: #71717a;
   --auth-placeholder: #a1a1aa;

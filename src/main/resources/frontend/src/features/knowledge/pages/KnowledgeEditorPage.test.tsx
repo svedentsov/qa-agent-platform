@@ -6,9 +6,17 @@ import type React from 'react';
 import KnowledgeEditorPage from './KnowledgeEditorPage';
 
 const editorMockState = vi.hoisted(() => ({
-    page: null as null | { id: string; title: string; content: string; spaceId?: string | null },
+    page: null as null | {
+        id: string;
+        title: string;
+        content: string;
+        spaceId?: string | null;
+        editable?: boolean;
+        shareManageable?: boolean;
+    },
     title: '',
     content: '',
+    hasLoadFailure: false,
     renderCount: 0,
 }));
 
@@ -27,6 +35,17 @@ const routeTransitionMock = vi.hoisted(() => ({
 
 const routerMockState = vi.hoisted(() => ({
     search: '',
+}));
+
+const apiMock = vi.hoisted(() => ({
+    getKnowledgePageGrants: vi.fn().mockResolvedValue([]),
+    grantKnowledgePageRead: vi.fn(),
+    revokeKnowledgePageRead: vi.fn(),
+    transferKnowledgePageOwnership: vi.fn(),
+}));
+
+vi.mock('../../../api', () => ({
+    api: apiMock,
 }));
 
 vi.mock('../../../hooks/useRouter', () => ({
@@ -143,6 +162,7 @@ vi.mock('../hooks/useKnowledgeEditor', async () => {
                 isSaving: false,
                 isDirty: title !== '' || content !== '',
                 error: null,
+                hasLoadFailure: editorMockState.hasLoadFailure,
                 itemType,
                 setTitle,
                 setContent,
@@ -175,10 +195,15 @@ describe('KnowledgeEditorPage', () => {
         editorMockState.page = null;
         editorMockState.title = '';
         editorMockState.content = '';
+        editorMockState.hasLoadFailure = false;
         editorMockState.renderCount = 0;
         treeMockState.items = [];
         routerMockState.search = '';
         routeTransitionMock.navigateWithTransition.mockClear();
+        apiMock.getKnowledgePageGrants.mockReset().mockResolvedValue([]);
+        apiMock.grantKnowledgePageRead.mockReset();
+        apiMock.revokeKnowledgePageRead.mockReset();
+        apiMock.transferKnowledgePageOwnership.mockReset();
     });
 
     it('shows an editable document header title in edit mode', async () => {
@@ -218,6 +243,25 @@ describe('KnowledgeEditorPage', () => {
 
         const editor = screen.getByTestId('knowledge-editor') as HTMLTextAreaElement;
         expect(editor.value).toBe('');
+    });
+
+    it('fails closed without stale editor controls when an existing page cannot be loaded', () => {
+        editorMockState.page = {
+            id: 'private-page',
+            title: 'Stale private title',
+            content: 'STALE_PRIVATE_TOKEN',
+        };
+        editorMockState.title = 'Stale private title';
+        editorMockState.content = 'STALE_PRIVATE_TOKEN';
+        editorMockState.hasLoadFailure = true;
+
+        renderPage(<KnowledgeEditorPage pageId="private-page" readOnly />);
+
+        expect(screen.getByRole('alert').textContent).toContain('Страница недоступна');
+        expect(screen.queryByTestId('knowledge-editor')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Редактировать' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Сохранить' })).toBeNull();
+        expect(screen.queryByText('STALE_PRIVATE_TOKEN')).toBeNull();
     });
 
     it('opens a new page with empty content even if previous page state is still present', () => {
@@ -302,5 +346,40 @@ describe('KnowledgeEditorPage', () => {
         await user.click(backButton);
 
         expect(routeTransitionMock.navigateWithTransition).toHaveBeenCalledWith('/knowledge/page-1');
+    });
+
+    it('requires an explicit second confirmation before transferring ownership', async () => {
+        const user = userEvent.setup();
+        editorMockState.page = {
+            id: 'page-1',
+            title: 'Owned source',
+            content: 'Source content',
+            editable: true,
+            shareManageable: true,
+        };
+        editorMockState.title = 'Owned source';
+        apiMock.transferKnowledgePageOwnership.mockResolvedValue({
+            ownerUserId: 'target-id',
+            username: 'target@example.test',
+            displayName: 'Target',
+            transferredAt: '2026-07-20T12:45:00Z',
+        });
+
+        renderPage(<KnowledgeEditorPage pageId="page-1" readOnly />);
+
+        await user.click(screen.getByRole('button', { name: 'Поделиться' }));
+        const targetInput = screen.getByRole('textbox', { name: 'Новый владелец' });
+        await user.type(targetInput, 'target@example.test');
+        await user.click(screen.getByRole('button', { name: 'Продолжить' }));
+
+        expect(apiMock.transferKnowledgePageOwnership).not.toHaveBeenCalled();
+        expect(screen.getByRole('group', { name: 'Подтверждение передачи владения' }).textContent)
+            .toContain('target@example.test');
+
+        await user.click(screen.getByRole('button', { name: 'Подтвердить передачу' }));
+
+        expect(apiMock.transferKnowledgePageOwnership)
+            .toHaveBeenCalledWith('page-1', 'target@example.test');
+        expect(routeTransitionMock.navigateWithTransition).toHaveBeenCalledWith('/knowledge');
     });
 });

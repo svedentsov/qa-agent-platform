@@ -83,11 +83,8 @@
 .inputWrapper {
     --composer-background: hsl(var(--background));
     --composer-border-color: var(--openai-tile-border, #cdcdcd);
-    --composer-border-color-hover: var(--openai-tile-border-hover, #8f8f8f);
-    --composer-border-color-active: #5f5f5f;
     --composer-current-border-color: var(--composer-border-color);
     --composer-shadow: 0 8px 24px rgb(0 0 0 / 0.07), 0 1px 2px rgb(0 0 0 / 0.04);
-    --composer-shadow-hover: 0 10px 28px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.05);
     --composer-control-border: var(--composer-border-color);
     --composer-control-border-soft: rgb(209 217 224 / 0.7);
     --composer-control-foreground: #59636e;
@@ -112,31 +109,12 @@
     position: relative;
     overflow: visible;
     box-shadow: var(--composer-shadow);
-    transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.inputWrapper:hover {
-    --composer-current-border-color: var(--composer-border-color-hover);
-    background-color: var(--composer-background);
-    border-color: var(--composer-current-border-color);
-    box-shadow: var(--composer-shadow-hover);
-}
-
-.inputWrapper:active,
-.inputWrapper:focus-within {
-    --composer-current-border-color: var(--composer-border-color-active);
-    background-color: var(--composer-background);
-    border-color: var(--composer-current-border-color);
-    box-shadow: var(--composer-shadow);
 }
 
 :global(:root[data-color-mode="dark"]) .inputWrapper {
     --composer-background: hsl(var(--background));
     --composer-border-color: hsl(var(--border));
-    --composer-border-color-hover: hsl(var(--muted-foreground));
-    --composer-border-color-active: hsl(var(--foreground) / 0.45);
     --composer-shadow: 0 10px 28px rgb(0 0 0 / 0.28), 0 1px 2px rgb(0 0 0 / 0.2);
-    --composer-shadow-hover: 0 12px 32px rgb(0 0 0 / 0.32), 0 1px 3px rgb(0 0 0 / 0.24);
     --composer-control-border: hsl(var(--border));
     --composer-control-border-soft: hsl(var(--border-subtle));
     --composer-control-foreground: hsl(var(--muted-foreground));

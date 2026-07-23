@@ -2,6 +2,7 @@ package com.svedentsov.qa.orchestration.runtime;
 
 import com.svedentsov.qa.chat.domain.ChatMessageRepository;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
+import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
@@ -21,15 +22,7 @@ import java.util.regex.Pattern;
 public class AgentFollowUpContextResolver {
 
     private static final int HISTORY_SCAN_LIMIT = 20;
-    private static final String UUID_TOKEN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
-    private static final Pattern SOURCE_FILE_URL_PATTERN = Pattern.compile(
-        "(?:https?://[^\\s\"'<>/]+)?/(?:knowledge/files|api/v1/files)/(" + UUID_TOKEN + ")(?=$|[^0-9a-fA-F-])",
-        Pattern.CASE_INSENSITIVE
-    );
-    private static final Pattern KNOWLEDGE_PAGE_URL_PATTERN = Pattern.compile(
-        "(?:https?://[^\\s\"'<>/]+)?/knowledge/(?!files/)(" + UUID_TOKEN + ")(?=$|[^0-9a-fA-F-])",
-        Pattern.CASE_INSENSITIVE
-    );
+    private static final AgentSourceUrlParser SOURCE_URL_PARSER = new AgentSourceUrlParser();
     private static final Pattern SOURCE_NAME_PATTERN = Pattern.compile(
         "(?<![\\p{L}\\p{N}_-])[\\p{L}\\p{N}._-]+\\.(?:txt|md|pdf|csv|json|docx?|xlsx?|ya?ml)(?![\\p{L}\\p{N}_-])",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
@@ -69,7 +62,9 @@ public class AgentFollowUpContextResolver {
         if (sourceUrlContext != null) {
             return Mono.just(withContext(request, sourceUrlContext.fileIds(), sourceUrlContext.knowledgePageIds()));
         }
-        if (request.sessionId() == null || !looksLikeContextFollowUp(request.query())) {
+        boolean explicitContextFollowUp = looksLikeContextFollowUp(request.query());
+        boolean implicitContextFollowUp = looksLikeImplicitContextFollowUp(request.query());
+        if (request.sessionId() == null || (!explicitContextFollowUp && !implicitContextFollowUp)) {
             return Mono.just(request);
         }
         String mentionedSourceName = mentionedConcreteSourceName(request.query());
@@ -84,7 +79,9 @@ public class AgentFollowUpContextResolver {
         if (workflowProperties != null && workflowProperties.isSourceRegistryEnabled()) {
             return Mono.just(request);
         }
-        return inheritContextFromHistory(request);
+        return explicitContextFollowUp
+            ? inheritContextFromHistory(request)
+            : inheritContextFromLatestUserTurn(request);
     }
 
     private Mono<UniversalRequest> resolveNamedFileContext(UniversalRequest request, String fileName) {
@@ -107,6 +104,12 @@ public class AgentFollowUpContextResolver {
             .map(messages -> withInheritedContext(request, messages));
     }
 
+    private Mono<UniversalRequest> inheritContextFromLatestUserTurn(UniversalRequest request) {
+        return chatMessageRepository.findLatestBySessionId(request.sessionId(), HISTORY_SCAN_LIMIT)
+            .collectList()
+            .map(messages -> withLatestUserTurnContext(request, messages));
+    }
+
     private UniversalRequest withInheritedContext(UniversalRequest request, List<ChatMessage> messages) {
         ContextAttachment attachment = nearestContextAttachment(request.query(), messages);
         if (attachment == null) {
@@ -115,28 +118,27 @@ public class AgentFollowUpContextResolver {
         return withContext(request, attachment.fileIds(), attachment.knowledgePageIds());
     }
 
-    private SourceUrlContext explicitSourceUrlContext(String query) {
-        if (query == null || query.isBlank()) {
-            return null;
+    private UniversalRequest withLatestUserTurnContext(UniversalRequest request, List<ChatMessage> messages) {
+        if (messages == null) {
+            return request;
         }
-        List<UUID> fileIds = idsFromMatches(SOURCE_FILE_URL_PATTERN, query);
-        List<UUID> pageIds = idsFromMatches(KNOWLEDGE_PAGE_URL_PATTERN, query);
-        if (fileIds.isEmpty() && pageIds.isEmpty()) {
-            return null;
-        }
-        return new SourceUrlContext(fileIds, pageIds);
-    }
-
-    private List<UUID> idsFromMatches(Pattern pattern, String query) {
-        java.util.regex.Matcher matcher = pattern.matcher(query);
-        Set<UUID> ids = new LinkedHashSet<>();
-        while (matcher.find()) {
-            UUID id = parseUuid(matcher.group(1));
-            if (id != null) {
-                ids.add(id);
+        for (ChatMessage message : messages) {
+            if (message != null && message.getRole() == MessageRole.USER) {
+                ContextAttachment attachment = attachment(message);
+                return attachment == null
+                    ? request
+                    : withContext(request, attachment.fileIds(), attachment.knowledgePageIds());
             }
         }
-        return List.copyOf(ids);
+        return request;
+    }
+
+    private SourceUrlContext explicitSourceUrlContext(String query) {
+        AgentSourceUrlParser.ParsedSourceUrls parsed = SOURCE_URL_PARSER.parse(query);
+        if (parsed.emptyResult()) {
+            return null;
+        }
+        return new SourceUrlContext(parsed.fileIds(), parsed.knowledgePageIds());
     }
 
     private UniversalRequest withContext(UniversalRequest request, List<UUID> fileIds, List<UUID> knowledgePageIds) {
@@ -230,9 +232,21 @@ public class AgentFollowUpContextResolver {
             "страниц", "страница", "page", "file", "document", "source");
         boolean asksForContent = containsAny(normalized,
             "точн", "полност", "текст", "содерж", "вывед", "покаж", "напечат", "процит",
-            "повтор", "токен", "значен", "что в",
+            "повтор", "токен", "значен", "информац", "данн", "ответ", "что в",
+            "какой", "какая", "какие", "каков", "кто", "где", "когда", "сколько", "почему", "зачем", "как ",
             "what is in", "exact", "full text", "content", "show", "print", "quote", "repeat", "token", "value");
         return refersToContext && asksForContent;
+    }
+
+    private boolean looksLikeImplicitContextFollowUp(String query) {
+        String normalized = normalize(query);
+        if (normalized.isBlank()) {
+            return false;
+        }
+        return normalized.contains("?") || containsAny(normalized,
+            "какой", "какая", "какое", "какие", "каков", "кто ", "кто?", "где ", "где?",
+            "когда ", "когда?", "сколько", "почему", "зачем", "что ", "что?", "чем ", "чем?", "как ", "как?",
+            "what ", "which ", "who ", "where ", "when ", "how ", "why ");
     }
 
     private boolean mentionsAnyName(String normalizedQuery, List<String> names) {

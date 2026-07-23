@@ -124,6 +124,7 @@ class TurnJournalRepositoryPostgresTest {
             applyMigration(connection, "/db/migration/V346__Create_canonical_turn_journal.sql");
             applyMigration(connection, "/db/migration/V346__Create_canonical_turn_journal.sql");
             applyMigration(connection, "/db/migration/V381__Allow_chat_deletion_with_execution_history.sql");
+            applyMigration(connection, "/db/migration/V439__Allow_terminal_turn_message_deletion.sql");
             applyMigration(connection, "/db/migration/V382__Allow_canonical_journal_for_regenerated_chat_branch.sql");
             applyMigration(connection, "/db/migration/V383__Reuse_user_projection_for_regenerated_chat_branch.sql");
         }

@@ -6,6 +6,7 @@ import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import com.svedentsov.qa.assistant.contract.AssistantFileSourceRegistration;
+import com.svedentsov.qa.assistant.contract.AssistantSourceAccessContext;
 import com.svedentsov.qa.assistant.contract.AssistantSourceRegistryPort;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import com.svedentsov.qa.shared.exception.ProcessingException;
@@ -203,7 +204,19 @@ public class FileManagerService {
                     Mono<Void> deleteKnowledgePagesMono = Flux.fromIterable(fileIds)
                             .flatMap(this::deleteKnowledgePagesForFile)
                             .then();
-                    Mono<Void> deleteFromDbMono = deleteKnowledgePagesMono
+                    AssistantSourceAccessContext sourceAccess = new AssistantSourceAccessContext(
+                            username,
+                            username,
+                            List.of(),
+                            List.of()
+                    );
+                    Mono<Void> retireSourcesMono = Flux.fromIterable(fileIds)
+                            .concatMap(fileId -> JdkFlowAdapter.flowPublisherToFlux(
+                                            sourceRegistry.retireFile(fileId, sourceAccess))
+                                    .then())
+                            .then();
+                    Mono<Void> deleteFromDbMono = retireSourcesMono
+                            .then(deleteKnowledgePagesMono)
                             .then(fileMetadataRepository.deleteAllByIdIn(fileIds));
                     Mono<Void> deleteFromTreeMono = Flux.fromIterable(fileIds)
                             .flatMap(fileId -> treeNodeRepository.deleteByItemTypeAndItemId("FILE", fileId))

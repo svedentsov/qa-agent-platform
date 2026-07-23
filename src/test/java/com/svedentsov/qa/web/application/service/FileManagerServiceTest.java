@@ -7,6 +7,7 @@ import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import com.svedentsov.qa.assistant.contract.AssistantFileSourceReceipt;
 import com.svedentsov.qa.assistant.contract.AssistantFileSourceRegistration;
+import com.svedentsov.qa.assistant.contract.AssistantSourceAccessContext;
 import com.svedentsov.qa.assistant.contract.AssistantSourceRegistryPort;
 import com.svedentsov.qa.assistant.contract.AssistantSafePathPolicy;
 import com.svedentsov.qa.shared.exception.PayloadTooLargeException;
@@ -109,6 +110,8 @@ class FileManagerServiceTest {
         lenient().when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just(USERNAME));
         lenient().when(sourceRegistry.register(any(AssistantFileSourceRegistration.class)))
                 .thenReturn(JdkFlowAdapter.publisherToFlowPublisher(Mono.just(mock(AssistantFileSourceReceipt.class))));
+        lenient().when(sourceRegistry.retireFile(any(UUID.class), any(AssistantSourceAccessContext.class)))
+                .thenReturn(JdkFlowAdapter.publisherToFlowPublisher(Mono.empty()));
     }
 
     @Test
@@ -555,6 +558,11 @@ class FileManagerServiceTest {
         assertThat(Files.exists(existingPath)).isFalse();
         verify(knowledgeBaseService).deletePage(importedPageId);
         verify(knowledgeBaseService).deletePage(fragmentPageId);
+        ArgumentCaptor<AssistantSourceAccessContext> accessCaptor =
+                ArgumentCaptor.forClass(AssistantSourceAccessContext.class);
+        verify(sourceRegistry).retireFile(eq(fileId), accessCaptor.capture());
+        assertThat(accessCaptor.getValue().username()).isEqualTo(USERNAME);
+        assertThat(accessCaptor.getValue().userId()).isEqualTo(USERNAME);
     }
 
     private FilePart filePart(String filename) {

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MetricsHubResponse } from '../../types';
 import { MetricsHubDashboard } from './MetricsHubDashboard';
@@ -79,12 +79,16 @@ describe('MetricsHubDashboard', () => {
     const onOpenMetricRiskDashboard = vi.fn();
     render(<MetricsHubDashboard dashboard={dashboard} onOpenMetricRiskDashboard={onOpenMetricRiskDashboard} />);
 
-    expect(screen.getAllByText('82.4 /100')[0]).toBeTruthy();
+    const kpis = screen.getByRole('region', { name: 'Ключевые показатели' });
+    expect(within(kpis).getByText('82.4')).toBeTruthy();
+    expect(within(kpis).getByText('из 100')).toBeTruthy();
     expect(screen.getAllByText('Точность')[0]).toBeTruthy();
     expect(screen.getAllByText('Оценка дрейфа')[0]).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Рекомендации (1)' }));
     expect(screen.getByText('Снизить дрейф')).toBeTruthy();
 
-    fireEvent.click(screen.getByTitle('Открыть панель риска для accuracy'));
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть панель риска для Точность' }));
     expect(onOpenMetricRiskDashboard).toHaveBeenCalledWith('accuracy');
   });
 
@@ -109,8 +113,24 @@ describe('MetricsHubDashboard', () => {
 
     render(<MetricsHubDashboard dashboard={partialDashboard} />);
 
-    expect(screen.getByText('0.0 /100')).toBeTruthy();
-    expect(screen.getByText('Нет метрик для выбранных фильтров.')).toBeTruthy();
-    expect(screen.getByText('Нет данных о вкладах.')).toBeTruthy();
+    expect(screen.getAllByText('Нет данных').length).toBeGreaterThan(0);
+    expect(screen.getByText('Метрики не рассчитаны')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Вклады (0)' }));
+    expect(screen.getByText('Вклады не рассчитаны')).toBeTruthy();
+  });
+
+  it('не подменяет рассчитанный ноль отсутствием данных', () => {
+    const zeroDashboard: MetricsHubResponse = {
+      ...dashboard,
+      scoreSummary: { totalScore: 0, verdict: 'PASS', persistedScorecard: true },
+      metrics: [{ ...dashboard.metrics[0], rawValue: 0, normalizedScore: 0, contribution: 0 }],
+    };
+
+    render(<MetricsHubDashboard dashboard={zeroDashboard} />);
+
+    const kpis = screen.getByRole('region', { name: 'Ключевые показатели' });
+    expect(within(kpis).getByText('0.0')).toBeTruthy();
+    expect(within(kpis).queryByText('Нет данных')).toBeNull();
   });
 });

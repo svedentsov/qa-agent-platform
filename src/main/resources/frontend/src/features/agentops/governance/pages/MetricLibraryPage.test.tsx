@@ -83,9 +83,8 @@ describe('MetricLibraryPage', () => {
     renderPage();
 
     await user.click(screen.getByRole('button', { name: /Применить/ }));
-    const applyForm = (await screen.findByRole('heading', { name: 'Применить шаблон' })).closest('form');
-    expect(applyForm).toBeTruthy();
-    await user.click(within(applyForm as HTMLElement).getByRole('button', { name: 'Применить' }));
+    const applyDialog = await screen.findByRole('dialog', { name: 'Применить шаблон' });
+    await user.click(within(applyDialog).getByRole('button', { name: 'Применить' }));
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.applyMetricLibraryTemplate).toHaveBeenCalledWith(
@@ -119,10 +118,9 @@ describe('MetricLibraryPage', () => {
     renderPage();
 
     await user.click(screen.getByRole('button', { name: /Сравнить/ }));
-    const compareForm = (await screen.findByRole('heading', { name: 'Сравнить шаблоны' })).closest('form');
-    expect(compareForm).toBeTruthy();
-    expect(within(compareForm as HTMLElement).getByRole('combobox')).toBeTruthy();
-    await user.click(within(compareForm as HTMLElement).getByRole('button', { name: 'Сравнить' }));
+    const compareDialog = await screen.findByRole('dialog', { name: 'Сравнить шаблоны' });
+    expect(within(compareDialog).getByRole('combobox')).toBeTruthy();
+    await user.click(within(compareDialog).getByRole('button', { name: 'Сравнить' }));
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.compareMetricLibraryTemplates).toHaveBeenCalledWith('template-1', 'template-2');

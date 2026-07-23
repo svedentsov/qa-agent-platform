@@ -2,9 +2,25 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Activity, AlertTriangle, ArrowDownUp, ExternalLink, Info, RefreshCw, RotateCcw, Search } from 'lucide-react';
+import {
+  Button,
+  Field,
+  Input,
+  SearchBox,
+  Select,
+} from '@fluentui/react-components';
+import {
+  AppDataGrid,
+  AppDetailsDrawer,
+  AppDialog,
+  AppFilterBar,
+  AppPageHeader,
+  type AppDataGridColumn,
+} from '../../components/fluent';
 import { api } from '../../api';
 import { useRouter } from '../../hooks/useRouter';
 import type { AgentPostRunCandidateRef, AgentPostRunDiagnosticsSnapshot, AgentPostRunReview } from '../../types';
+import { RunStatusBadge } from './components/RunStatusBadge';
 import styles from './AgentPostRunReviewsPage.module.css';
 
 const QUERY_KEY = ['agent-runtime', 'post-run-reviews'] as const;
@@ -389,6 +405,8 @@ export const AgentPostRunReviewsPage: React.FC = () => {
   const [runtimeModeId, setRuntimeModeId] = useState(appliedRuntimeModeId);
   const [limit, setLimit] = useState(Number.isFinite(appliedLimit) ? appliedLimit : 100);
   const [selectedReviewId, setSelectedReviewId] = useState(appliedReviewId);
+  const [detailsOpen, setDetailsOpen] = useState(Boolean(appliedReviewId));
+  const [retryDialogOpen, setRetryDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortField, setSortField] = useState<SortField>('createdAt');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
@@ -402,6 +420,7 @@ export const AgentPostRunReviewsPage: React.FC = () => {
     setRuntimeModeId(appliedRuntimeModeId);
     setLimit(Number.isFinite(appliedLimit) ? appliedLimit : 100);
     setSelectedReviewId(appliedReviewId);
+    setDetailsOpen(Boolean(appliedReviewId));
   }, [appliedLimit, appliedOutcome, appliedReviewId, appliedRuntimeModeId, appliedSource, appliedStatus]);
 
   const listQueryKey = [...QUERY_KEY, appliedStatus, appliedOutcome, appliedSource, appliedRuntimeModeId, appliedLimit, fixtureMode] as const;
@@ -417,6 +436,7 @@ export const AgentPostRunReviewsPage: React.FC = () => {
       runtimeModeId: appliedRuntimeModeId || undefined,
       limit: Number.isFinite(appliedLimit) ? appliedLimit : 100,
     }),
+    placeholderData: (previousData) => previousData,
   });
 
   const detailQuery = useQuery({
@@ -528,6 +548,7 @@ export const AgentPostRunReviewsPage: React.FC = () => {
 
   const selectReview = (reviewId: string) => {
     setSelectedReviewId(reviewId);
+    setDetailsOpen(true);
     const params = new URLSearchParams(searchParams);
     params.set('reviewId', reviewId);
     navigate(`/ai-agent-testing/post-run-reviews?${params.toString()}`);
@@ -558,74 +579,118 @@ export const AgentPostRunReviewsPage: React.FC = () => {
     : '';
   const retrySelectedReview = () => {
     if (!selectedReview) return;
-    const confirmed = window.confirm(
-      'Повторить ревью?\n\nСистема заново обработает эту траекторию. Уже созданные кандидаты не должны дублироваться.'
-    );
-    if (!confirmed) return;
+    setRetryDialogOpen(true);
+  };
+  const confirmRetry = () => {
+    if (!selectedReview) return;
+    setRetryDialogOpen(false);
     retryMutation.mutate(selectedReview.id);
   };
 
-  return (
-    <main className={styles.page}>
-      <div className={styles.content}>
-        <header className={styles.header}>
-          <div>
-            <div className={styles.breadcrumbs}>
-              <button type="button" onClick={() => navigate('/ai-agent-testing')}>Агентское тестирование</button>
-              <span>/</span>
-              <span>Ревью после прогона</span>
-            </div>
-            <h1>Ревью после прогона</h1>
-            <div className={styles.headerMeta}>
-              <span title={REVIEW_HELP.evidence}>Самоулучшение после trajectory</span>
-              <span title={REVIEW_HELP.shadow}>Без автоприменения</span>
-              <span>{busy ? 'Обновление...' : `${counts.total} записей`}</span>
-            </div>
-          </div>
-          <div className={styles.headerActions}>
-            <button className={styles.iconButton} type="button" onClick={refresh} title="Обновить список ревью" aria-label="Обновить список ревью">
-              <RefreshCw size={17} />
-            </button>
-          </div>
-        </header>
+  const reviewColumns: AppDataGridColumn<AgentPostRunReview>[] = [
+    {
+      columnId: 'reviewId',
+      label: 'ID ревью',
+      minWidth: 140,
+      compare: (left, right) => left.id.localeCompare(right.id),
+      renderCell: (review) => (
+        <Button appearance="transparent" size="small" onClick={() => selectReview(review.id)}>
+          {shortId(review.id)}
+        </Button>
+      ),
+    },
+    {
+      columnId: 'trajectoryId',
+      label: 'ID траектории',
+      minWidth: 150,
+      compare: (left, right) => String(left.trajectoryId ?? '').localeCompare(String(right.trajectoryId ?? '')),
+      renderCell: (review) => shortId(review.trajectoryId),
+    },
+    {
+      columnId: 'status',
+      label: 'Статус',
+      minWidth: 170,
+      compare: (left, right) => String(left.status).localeCompare(String(right.status)),
+      renderCell: (review) => <RunStatusBadge status={review.status} label={reviewStatusLabel(review)} />,
+    },
+    {
+      columnId: 'outcome',
+      label: 'Итог',
+      minWidth: 180,
+      compare: (left, right) => String(left.outcome).localeCompare(String(right.outcome)),
+      renderCell: (review) => reviewOutcomeLabel(review),
+    },
+    {
+      columnId: 'source',
+      label: 'Источник',
+      minWidth: 150,
+      compare: (left, right) => String(left.source).localeCompare(String(right.source)),
+      renderCell: (review) => reviewSourceLabel(review),
+    },
+    {
+      columnId: 'mode',
+      label: 'Режим',
+      minWidth: 150,
+      renderCell: (review) => <span title={review.runtimeModeFingerprint || undefined}>{reviewRuntimeModeLabel(review)}</span>,
+    },
+    {
+      columnId: 'createdAt',
+      label: 'Время',
+      minWidth: 150,
+      compare: (left, right) => sortableValue(left, 'createdAt') < sortableValue(right, 'createdAt') ? -1 : 1,
+      renderCell: (review) => compactDate(review.createdAt),
+    },
+  ];
 
-        <form className={styles.toolbar} onSubmit={applyFilters}>
-          <label>
-            <span>Статус</span>
-            <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Фильтр по статусу ревью">
-              {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
-          <label title={`${REVIEW_HELP.noOp} ${REVIEW_HELP.blockedSafety}`}>
-            <span>Итог</span>
-            <select value={outcome} onChange={(event) => setOutcome(event.target.value)} aria-label="Фильтр по итогу ревью">
-              {OUTCOME_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>Источник</span>
-            <select value={source} onChange={(event) => setSource(event.target.value)} aria-label="Фильтр по источнику ревью">
-              {SOURCE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
-          <label title={REVIEW_HELP.fingerprint}>
-            <span>Режим выполнения</span>
-            <input value={runtimeModeId} onChange={(event) => setRuntimeModeId(event.target.value)} placeholder="Например TMS_WORKER" />
-          </label>
-          <label>
-            <span>Лимит</span>
-            <input type="number" min={1} max={200} value={limit} onChange={(event) => setLimit(Number(event.target.value))} />
-          </label>
-          <div className={styles.toolbarActions}>
-            <button className={styles.primaryButton} type="submit" title="Применить фильтры">
-              <Search size={16} />
-              Найти
-            </button>
-            <button className={styles.secondaryButton} type="button" onClick={resetFilters} title="Сбросить фильтры">
-              <RotateCcw size={16} />
-              Сброс
-            </button>
-          </div>
+  return (
+    <div className={styles.page} data-agent-testing-page="true">
+      <div className={styles.content}>
+        <AppPageHeader
+          title="Ревью после прогона"
+          description="Проверяйте доказательства, кандидатов на улучшение и безопасно повторяйте неуспешные ревью."
+          actions={(
+            <>
+              <Button appearance="secondary" onClick={() => navigate('/ai-agent-testing')}>К обзору</Button>
+              <Button appearance="secondary" icon={<RefreshCw size={17} />} onClick={refresh} disabled={busy}>
+                Обновить
+              </Button>
+            </>
+          )}
+        />
+
+        <div className={styles.pageBody} data-agent-testing-body="true">
+        <form data-agent-testing-filter="true" onSubmit={applyFilters}>
+          <AppFilterBar
+            label="Фильтры ревью после прогона"
+            actions={(
+              <>
+                <Button appearance="primary" type="submit" icon={<Search size={16} />}>Найти</Button>
+                <Button appearance="secondary" type="button" icon={<RotateCcw size={16} />} onClick={resetFilters}>Сброс</Button>
+              </>
+            )}
+          >
+            <Field label="Статус">
+              <Select value={status} onChange={(_, data) => setStatus(data.value)} aria-label="Фильтр по статусу ревью">
+                {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </Select>
+            </Field>
+            <Field label="Итог" hint={REVIEW_HELP.noOp}>
+              <Select value={outcome} onChange={(_, data) => setOutcome(data.value)} aria-label="Фильтр по итогу ревью">
+                {OUTCOME_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </Select>
+            </Field>
+            <Field label="Источник">
+              <Select value={source} onChange={(_, data) => setSource(data.value)} aria-label="Фильтр по источнику ревью">
+                {SOURCE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </Select>
+            </Field>
+            <Field label="Режим выполнения" hint={REVIEW_HELP.fingerprint}>
+              <Input value={runtimeModeId} onChange={(_, data) => setRuntimeModeId(data.value)} placeholder="Например TMS_WORKER" />
+            </Field>
+            <Field label="Лимит">
+              <Input type="number" min={1} max={200} value={String(limit)} onChange={(_, data) => setLimit(Number(data.value))} />
+            </Field>
+          </AppFilterBar>
         </form>
 
         <section className={styles.metricsGrid} aria-label="Сводка ревью после прогона">
@@ -642,108 +707,71 @@ export const AgentPostRunReviewsPage: React.FC = () => {
           fixtureMode={fixtureMode}
         />
 
-        <section className={styles.splitLayout}>
+        <section className={styles.reviewListLayout}>
           <div className={styles.panel}>
             <div className={styles.panelHeader}>
               <h2>Записи ревью</h2>
-              <span>{searchedReviews.length} из {reviews.length} строк</span>
             </div>
-            <div className={styles.tableControls}>
-              <label>
-                <span>Поиск</span>
-                <input
+            <div data-agent-testing-filter="true">
+            <AppFilterBar label="Поиск и сортировка очереди ревью">
+              <Field label="Поиск">
+                <SearchBox
                   value={searchTerm}
-                  onChange={(event) => setSearchTerm(event.target.value)}
+                  onChange={(_, data) => setSearchTerm(data.value)}
                   placeholder="ID, источник, режим, итог"
                   aria-label="Поиск по очереди ревью"
                 />
-              </label>
-              <label>
-                <span>Сортировка</span>
-                <select value={sortField} onChange={(event) => setSortField(event.target.value as SortField)} aria-label="Сортировка очереди ревью">
+              </Field>
+              <Field label="Сортировка">
+                <Select value={sortField} onChange={(_, data) => setSortField(data.value as SortField)} aria-label="Сортировка очереди ревью">
                   {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select>
-              </label>
-              <button
-                className={styles.iconButton}
-                type="button"
+                </Select>
+              </Field>
+              <Button
+                appearance="secondary"
+                icon={<ArrowDownUp size={16} />}
                 onClick={toggleSortDirection}
                 title={sortDirection === 'desc' ? 'Сначала новые или большие значения' : 'Сначала старые или меньшие значения'}
                 aria-label="Переключить направление сортировки"
               >
-                <ArrowDownUp size={16} />
-              </button>
-              <label>
-                <span>На странице</span>
-                <select value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} aria-label="Количество строк на странице">
+                {sortDirection === 'desc' ? 'По убыванию' : 'По возрастанию'}
+              </Button>
+              <Field label="На странице">
+                <Select value={String(pageSize)} onChange={(_, data) => setPageSize(Number(data.value))} aria-label="Количество строк на странице">
                   {[10, 20, 50].map((value) => <option key={value} value={value}>{value}</option>)}
-                </select>
-              </label>
+                </Select>
+              </Field>
+            </AppFilterBar>
             </div>
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>Ревью</th>
-                    <th>Статус</th>
-                    <th>Итог</th>
-                    <th>Источник</th>
-                    <th title={REVIEW_HELP.fingerprint}>Режим</th>
-                    <th>Время</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {listErrorMessage ? (
-                    <tr>
-                      <td colSpan={6}>
-                        <div className={styles.inlineError} role="alert">
-                          Не удалось загрузить очередь ревью. {listErrorMessage}
-                        </div>
-                      </td>
-                    </tr>
-                  ) : pagedReviews.map((review) => (
-                    <tr key={review.id} className={selectedReview?.id === review.id ? styles.selectedRow : undefined}>
-                      <td>
-                        <button type="button" onClick={() => selectReview(review.id)} title={`Открыть ревью ${review.id}`}>
-                          {shortId(review.id)}
-                        </button>
-                        <span>{shortId(review.trajectoryId)}</span>
-                      </td>
-                      <td><span className={statusClassName(review.status, review.outcome)}>{reviewStatusLabel(review)}</span></td>
-                      <td>{reviewOutcomeLabel(review)}</td>
-                      <td>{reviewSourceLabel(review)}</td>
-                      <td title={review.runtimeModeFingerprint || undefined}>{reviewRuntimeModeLabel(review)}</td>
-                      <td>{compactDate(review.createdAt)}</td>
-                    </tr>
-                  ))}
-                  {!listErrorMessage && !searchedReviews.length && (
-                    <tr>
-                      <td colSpan={6}>
-                        <div className={styles.emptyState}>Записей ревью для выбранных фильтров нет</div>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <div className={styles.pagination} aria-label="Пагинация очереди ревью">
-              <button className={styles.secondaryButton} type="button" disabled={safePage <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
-                Назад
-              </button>
-              <span>Страница {safePage} из {totalPages}</span>
-              <button className={styles.secondaryButton} type="button" disabled={safePage >= totalPages} onClick={() => setPage((current) => Math.min(totalPages, current + 1))}>
-                Вперед
-              </button>
-            </div>
+            {listErrorMessage ? (
+              <div className={styles.inlineError} role="alert">Не удалось загрузить очередь ревью. {listErrorMessage}</div>
+            ) : (
+              <div data-agent-testing-table="true">
+                <AppDataGrid
+                  items={sortedReviews}
+                  columns={reviewColumns}
+                  getRowId={(review) => review.id}
+                  getRowLabel={(review) => `Ревью ${review.id}`}
+                  onRowClick={(review) => selectReview(review.id)}
+                  ariaLabel="Очередь ревью после прогона"
+                  pageSize={pageSize}
+                  pageResetKey={`${searchTerm}|${sortField}|${sortDirection}|${pageSize}`}
+                  responsiveCards
+                  emptyTitle="Записей ревью для выбранных фильтров нет"
+                  emptyDescription="Измените поисковый запрос или сбросьте серверные фильтры."
+                />
+              </div>
+            )}
           </div>
 
-          <aside className={styles.panel} aria-label="Детали ревью после прогона">
-            <div className={styles.panelHeader}>
-              <h2>Детали</h2>
-              {selectedReview ? (
-                <span className={statusClassName(selectedReview.status, selectedReview.outcome)}>{reviewStatusLabel(selectedReview)}</span>
-              ) : <span>Нет выбора</span>}
-            </div>
+          <AppDetailsDrawer
+            open={detailsOpen && Boolean(selectedReview)}
+            onOpenChange={setDetailsOpen}
+            title={selectedReview ? `Ревью ${shortId(selectedReview.id)}` : 'Детали ревью'}
+            ariaLabel="Детали ревью после прогона"
+            size="large"
+          >
+            {selectedReview ? <RunStatusBadge status={selectedReview.status} label={reviewStatusLabel(selectedReview)} /> : null}
 
             {detailErrorMessage ? (
               <div className={styles.inlineError} role="alert">
@@ -780,26 +808,26 @@ export const AgentPostRunReviewsPage: React.FC = () => {
                 ) : null}
 
                 <div className={styles.detailActions}>
-                  <button
+                  <Button
+                    appearance="primary"
                     className={styles.primaryButton}
-                    type="button"
                     disabled={!selectedReview.retryable || retryMutation.isPending}
                     onClick={retrySelectedReview}
                     title={selectedReview.retryable ? REVIEW_HELP.retry : 'Повтор недоступен для текущего статуса'}
                   >
                     <RotateCcw size={16} />
                     Повторить
-                  </button>
+                  </Button>
                   {trajectoryLink(selectedReview) ? (
-                    <button
+                    <Button
+                      appearance="secondary"
                       className={styles.secondaryButton}
-                      type="button"
                       onClick={() => navigate(trajectoryLink(selectedReview)!)}
                       title="Открыть связанную trajectory"
                     >
                       <ExternalLink size={16} />
                       Траектория
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
 
@@ -822,10 +850,25 @@ export const AgentPostRunReviewsPage: React.FC = () => {
                 <pre className={styles.artifact}>{jsonBlock(selectedReview)}</pre>
               </>
             )}
-          </aside>
+          </AppDetailsDrawer>
         </section>
+        <AppDialog
+          open={retryDialogOpen}
+          onOpenChange={setRetryDialogOpen}
+          title="Повторить ревью?"
+          modalType="alert"
+          actions={(
+            <>
+              <Button appearance="secondary" onClick={() => setRetryDialogOpen(false)}>Отмена</Button>
+              <Button appearance="primary" onClick={confirmRetry} disabled={retryMutation.isPending}>Повторить ревью</Button>
+            </>
+          )}
+        >
+          Система заново обработает эту траекторию. Уже созданные кандидаты не должны дублироваться.
+        </AppDialog>
+        </div>
       </div>
-    </main>
+    </div>
   );
 };
 
@@ -941,9 +984,9 @@ const CandidateRefRow: React.FC<{ refItem: AgentPostRunCandidateRef; onNavigate:
         <p>{refItem.targetRef || refItem.message || 'Без цели'}</p>
       </div>
       {learningLink ? (
-        <button type="button" className={styles.iconButton} onClick={() => onNavigate(learningLink)} title="Открыть кандидата на улучшение" aria-label="Открыть кандидата на улучшение">
+        <Button appearance="subtle" className={styles.iconButton} onClick={() => onNavigate(learningLink)} title="Открыть кандидата на улучшение" aria-label="Открыть кандидата на улучшение">
           <ExternalLink size={16} />
-        </button>
+        </Button>
       ) : null}
     </div>
   );

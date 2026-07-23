@@ -17,6 +17,8 @@ import java.util.List;
 public class RateLimitingProperties {
 
     private boolean enabled;
+    @Min(100)
+    private int maxBuckets = 10_000;
     @NotEmpty
     private List<Limit> limits;
 

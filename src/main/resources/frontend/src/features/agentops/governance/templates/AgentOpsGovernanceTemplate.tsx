@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppPageHeader } from '../../../../components/fluent/AppPageHeader';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 interface AgentOpsGovernanceTemplateProps {
@@ -19,19 +20,21 @@ export const AgentOpsGovernanceTemplate: React.FC<AgentOpsGovernanceTemplateProp
   children,
 }) => {
   return (
-    <div className={`${styles.page} ${hideHeader ? styles.pageFlush : ''}`}>
+    <div
+      className={`${styles.page} ${hideHeader ? styles.pageFlush : ''}`}
+      data-agentops-governance-page="true"
+    >
       {!hideHeader ? (
-        <header className={styles.pageHeader}>
-          <div className={styles.titleBlock}>
-            <h1 className={styles.pageTitle}>{title}</h1>
-            <p className={styles.pageSubtitle}>{subtitle}</p>
-            {meta ? <p className={styles.pageMeta}>{meta}</p> : null}
-          </div>
-          {toolbar ? <div className={styles.toolbar}>{toolbar}</div> : null}
-        </header>
+        <AppPageHeader
+          title={title}
+          description={subtitle}
+          actions={toolbar ? <div className={styles.toolbar}>{toolbar}</div> : undefined}
+        >
+          {meta ? <div className={styles.pageMeta}>{meta}</div> : null}
+        </AppPageHeader>
       ) : null}
 
-      {children}
+      <div className={styles.pageBody} data-agentops-governance-body="true">{children}</div>
     </div>
   );
 };

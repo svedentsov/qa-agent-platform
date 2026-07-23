@@ -87,6 +87,17 @@ class FastRagEligibilityPolicyTest {
     }
 
     @Test
+    void keepsStandaloneFileNameEligibleForIndexedContentLookup() {
+        RagQueryRequest request = unscopedRequest(
+                "scale-028-очень-длинное-unicode-имя-ёж-über-проверка.txt"
+        );
+
+        assertThat(policy.isIndexedLookupEligible(request)).isTrue();
+        assertThat(policy.decide(request).reason())
+                .isEqualTo(FastRagEligibilityPolicy.Reason.ELIGIBLE_INDEXED_EXACT_IDENTIFIER);
+    }
+
+    @Test
     void keepsGeneralIndexedFoundedFactQuestionEligible() {
         RagQueryRequest request = unscopedRequest("Корпорация \"Инновационные Технологии\" была основана в 2005 году?");
 
@@ -130,6 +141,25 @@ class FastRagEligibilityPolicyTest {
         assertThat(policy.isIndexedLookupEligible(request)).isTrue();
         assertThat(policy.decide(request).reason())
                 .isEqualTo(FastRagEligibilityPolicy.Reason.ELIGIBLE_INDEXED_EXACT_IDENTIFIER);
+    }
+
+    @Test
+    void keepsFileInventoryEligibleWhenRegenerationCarriesInternalFastModelLabel() {
+        RagQueryRequest request = new RagQueryRequest(
+                "Какие файлы доступны в системе?",
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                null,
+                null,
+                List.of(),
+                List.of(),
+                null,
+                "fast-extractive"
+        );
+
+        assertThat(policy.isIndexedLookupEligible(request)).isTrue();
+        assertThat(policy.decide(request).reason())
+                .isEqualTo(FastRagEligibilityPolicy.Reason.ELIGIBLE_FILE_INVENTORY);
     }
 
     @Test

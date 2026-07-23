@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Button, Field, ProgressBar, SearchBox } from '@fluentui/react-components';
 import {
   Activity,
   Bot,
@@ -8,7 +9,6 @@ import {
   ExternalLink,
   Loader2,
   Play,
-  Search,
   Sparkles,
   Target,
   XCircle,
@@ -31,6 +31,7 @@ import {
   statusLabel,
 } from './overviewPageState';
 import { categoryTone, statusClass } from './overviewPageUi';
+import { RunStatusBadge } from './RunStatusBadge';
 
 const MiniTrend: React.FC<{
   points: AIAgentTestingTrendPoint[];
@@ -137,27 +138,27 @@ export const AgentSelector: React.FC<{
           <span className={styles.panelKicker}>Шаг 1</span>
           <h2>Агент</h2>
         </div>
-        <button type="button" className={styles.ghostButton} onClick={onOpenCatalog}>
-          <ExternalLink size={15} />
+        <Button appearance="subtle" icon={<ExternalLink size={15} />} onClick={onOpenCatalog}>
           Каталог
-        </button>
+        </Button>
       </div>
-      <label className={styles.searchBox}>
-        <Search size={15} />
-        <input
+      <Field className={styles.searchField} label="Поиск агента">
+        <SearchBox
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Найти агента"
+          onChange={(_, data) => setQuery(data.value)}
+          placeholder="Название, категория или код"
         />
-      </label>
-      <div className={styles.agentList}>
+      </Field>
+      <div className={styles.agentList} role="listbox" aria-label="Доступные агенты">
         {isLoading && Array.from({ length: 5 }).map((_, index) => (
           <div key={index} className={styles.skeletonRow} />
         ))}
         {!isLoading && filteredAgents.slice(0, 8).map((agent) => (
-          <button
+          <Button
             key={agent.name}
             type="button"
+            role="option"
+            aria-selected={selectedAgentName === agent.name}
             className={`${styles.agentRow} ${selectedAgentName === agent.name ? styles.agentRowSelected : ''}`}
             onClick={() => onSelect(agent.name)}
           >
@@ -172,7 +173,7 @@ export const AgentSelector: React.FC<{
               <strong>{agent.level}</strong>
               <small>{formatPercent(agent.successRate)}</small>
             </span>
-          </button>
+          </Button>
         ))}
         {!isLoading && filteredAgents.length === 0 && (
           <div className={styles.emptyState}>Агенты не найдены</div>
@@ -234,22 +235,29 @@ export const WorkflowPanel: React.FC<{
           <span className={styles.panelKicker}>Маршрут</span>
           <h2>Путь к результату</h2>
         </div>
-        <button type="button" className={styles.ghostButton} onClick={onOpenScenarios} disabled={!hasAgent}>
-          <Target size={15} />
+        <Button appearance="subtle" icon={<Target size={15} />} onClick={onOpenScenarios} disabled={!hasAgent}>
           Сценарии агента
-        </button>
+        </Button>
       </div>
-      <div className={styles.workflowSteps}>
+      <ol className={styles.workflowSteps} aria-label="Этапы тестирования агента">
         {steps.map((step, index) => (
-          <div key={step.title} className={`${styles.workflowStep} ${styles[`step_${step.state}`]}`}>
+          <li key={step.title} className={`${styles.workflowStep} ${styles[`step_${step.state}`]}`}>
             <span className={styles.stepIndex}>{index + 1}</span>
             <span className={styles.stepIcon}>{step.state === 'running' ? <Loader2 size={16} className={styles.spinIcon} /> : step.icon}</span>
             <span className={styles.stepText}>
               <strong>{step.title}</strong>
               <small>{step.meta}</small>
             </span>
-          </div>
+          </li>
         ))}
+      </ol>
+      <div className={styles.workflowProgress}>
+        <span>Выполнено этапов: {steps.filter((step) => step.state === 'complete').length} из {steps.length}</span>
+        <ProgressBar
+          aria-label="Прогресс этапов тестирования агента"
+          aria-valuetext={`${steps.filter((step) => step.state === 'complete').length} из ${steps.length}`}
+          value={steps.filter((step) => step.state === 'complete').length / steps.length}
+        />
       </div>
       <div className={styles.runSummary}>
         <div className={styles.runSummaryMain}>
@@ -264,7 +272,7 @@ export const WorkflowPanel: React.FC<{
         <div className={styles.runFacts}>
           <span>
             <small>Статус</small>
-            <strong>{statusLabel(latestRun?.status)}</strong>
+            <RunStatusBadge status={latestRun?.status} label={statusLabel(latestRun?.status)} />
           </span>
           <span>
             <small>Длительность</small>
@@ -277,14 +285,12 @@ export const WorkflowPanel: React.FC<{
         </div>
       </div>
       <div className={styles.inlineActions}>
-        <button type="button" className={styles.primaryButton} onClick={hasRun ? onOpenResult : onOpenScenarios} disabled={!hasAgent}>
-          {hasRun ? <ClipboardCheck size={16} /> : <Target size={16} />}
+        <Button appearance="primary" icon={hasRun ? <ClipboardCheck size={16} /> : <Target size={16} />} onClick={hasRun ? onOpenResult : onOpenScenarios} disabled={!hasAgent}>
           {hasRun ? 'Открыть результат' : 'Выбрать сценарий'}
-        </button>
-        <button type="button" className={styles.secondaryButton} onClick={onCreateScenario} disabled={!hasAgent}>
-          <Sparkles size={16} />
+        </Button>
+        <Button appearance="secondary" icon={<Sparkles size={16} />} onClick={onCreateScenario} disabled={!hasAgent}>
           Новый сценарий
-        </button>
+        </Button>
       </div>
     </section>
   );

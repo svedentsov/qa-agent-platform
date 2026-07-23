@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { Button, Field, Input, Select, Textarea } from '@fluentui/react-components';
 import {
   CheckCircle2,
   GitMerge,
@@ -12,9 +13,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api';
+import { AppPageHeader } from '../../components/fluent';
 import { useUserStore, userAuditActor } from '../../state/useUserStore';
 import type { AgentSkillCuratorRunReport, AgentSkillProposal, ProposalStatus, SkillQualityScore } from './skillCuratorApiTypes';
 import styles from './AgentSkillCuratorPage.module.css';
+import sectionStyles from '../agents/AgentSectionPage.module.css';
 
 const QUERY_KEY = ['agent-skill-curator'];
 
@@ -208,21 +211,21 @@ const ProposalDetail = ({
       </div>
 
       <div className={styles.actionBar}>
-        <button className={`${styles.button} ${styles.buttonPrimary}`} type="button" disabled={!canEdit || !canApprove || busy} onClick={() => openReview('approve', 'Одобрить')}>
+        <Button appearance="primary" className={`${styles.button} ${styles.buttonPrimary}`} disabled={!canEdit || !canApprove || busy} onClick={() => openReview('approve', 'Одобрить')}>
           <CheckCircle2 size={16} /> Одобрить
-        </button>
-        <button className={styles.button} type="button" disabled={!canEdit || !canReview || busy} onClick={() => openReview('changes', 'Запросить правки')}>
+        </Button>
+        <Button appearance="secondary" className={styles.button} disabled={!canEdit || !canReview || busy} onClick={() => openReview('changes', 'Запросить правки')}>
           <RotateCcw size={16} /> Правки
-        </button>
-        <button className={`${styles.button} ${styles.buttonDanger}`} type="button" disabled={!canEdit || !canReview || busy} onClick={() => openReview('reject', 'Отклонить')}>
+        </Button>
+        <Button appearance="secondary" className={`${styles.button} ${styles.buttonDanger}`} disabled={!canEdit || !canReview || busy} onClick={() => openReview('reject', 'Отклонить')}>
           <XCircle size={16} /> Отклонить
-        </button>
-        <button className={styles.button} type="button" disabled={!canEdit || !canApply || busy} onClick={() => onDryRun(proposal.proposalId)}>
+        </Button>
+        <Button appearance="secondary" className={styles.button} disabled={!canEdit || !canApply || busy} onClick={() => onDryRun(proposal.proposalId)}>
           <PlayCircle size={16} /> Пробный запуск
-        </button>
-        <button className={`${styles.button} ${styles.buttonPrimary}`} type="button" disabled={!canEdit || !canApply || !writerEnabled || busy} onClick={() => onApply(proposal.proposalId)}>
+        </Button>
+        <Button appearance="primary" className={`${styles.button} ${styles.buttonPrimary}`} disabled={!canEdit || !canApply || !writerEnabled || busy} onClick={() => onApply(proposal.proposalId)}>
           <GitMerge size={16} /> Применить
-        </button>
+        </Button>
       </div>
 
       {unsafeProposal ? (
@@ -231,25 +234,26 @@ const ProposalDetail = ({
 
       {activeReviewAction ? (
         <form className={styles.reviewForm} onSubmit={submitReview}>
-          <label htmlFor="skill-curator-review-reason">Причина решения</label>
-          <textarea
-            id="skill-curator-review-reason"
+          <Field label="Причина решения">
+          <Textarea
             className={styles.reviewTextarea}
             value={reviewReason}
             onChange={(event) => setReviewReason(event.target.value)}
             placeholder={`${activeReviewAction.label}: причина`}
+            aria-required="true"
             rows={3}
           />
+          </Field>
           <div className={styles.reviewActions}>
-            <button className={styles.button} type="button" onClick={() => {
+            <Button appearance="secondary" className={styles.button} type="button" onClick={() => {
               setReviewAction(null);
               setReviewReason('');
             }}>
               Отмена
-            </button>
-            <button className={`${styles.button} ${styles.buttonPrimary}`} type="submit" disabled={busy}>
+            </Button>
+            <Button appearance="primary" className={`${styles.button} ${styles.buttonPrimary}`} type="submit" disabled={busy}>
               Сохранить решение
-            </button>
+            </Button>
           </div>
         </form>
       ) : null}
@@ -476,35 +480,35 @@ export const AgentSkillCuratorPage: React.FC = () => {
   };
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.titleBlock}>
-          <p className={styles.eyebrow}>Куратор скилов агента</p>
-          <h1 className={styles.title}>Входящие предложения</h1>
-          <p className={styles.subtitle}>
-            Кандидаты, проверки безопасности, поиск дублей, согласование и контролируемая запись в SKILL.md.
-          </p>
+    <div className={`${styles.page} ${sectionStyles.page}`}>
+      <AppPageHeader
+        className={`${styles.header} ${sectionStyles.header}`}
+        title="Входящие предложения"
+        description="Кандидаты, проверки безопасности, поиск дублей, согласование и контролируемая запись в SKILL.md."
+        actions={(
+          <>
+            <Button appearance="secondary" className={styles.button} onClick={invalidate} disabled={busy}>
+              <RefreshCw size={16} /> Обновить
+            </Button>
+            <Button appearance="secondary" className={styles.button} onClick={startBackgroundScan} disabled={!canEdit || busy || !diagnostics?.backgroundEnabled}>
+              <PlayCircle size={16} /> Сканировать
+            </Button>
+          </>
+        )}
+      >
           <form className={styles.inputRow} onSubmit={submitExtract}>
-            <input
+            <Input
               className={styles.input}
               value={trajectoryId}
               onChange={(event) => setTrajectoryId(event.target.value)}
               placeholder="UUID траектории"
+              aria-label="UUID траектории"
             />
-            <button className={styles.button} type="submit" disabled={!canEdit || !trajectoryId.trim() || busy}>
+            <Button appearance="secondary" className={styles.button} type="submit" disabled={!canEdit || !trajectoryId.trim() || busy}>
               <Sparkles size={16} /> Извлечь
-            </button>
+            </Button>
           </form>
-        </div>
-        <div className={styles.headerActions}>
-          <button className={styles.button} type="button" onClick={invalidate} disabled={busy}>
-            <RefreshCw size={16} /> Обновить
-          </button>
-          <button className={styles.button} type="button" onClick={startBackgroundScan} disabled={!canEdit || busy || !diagnostics?.backgroundEnabled}>
-            <PlayCircle size={16} /> Сканировать
-          </button>
-        </div>
-      </header>
+      </AppPageHeader>
 
       <section className={styles.stats}>
         <div className={styles.stat}>
@@ -562,20 +566,20 @@ export const AgentSkillCuratorPage: React.FC = () => {
           <div className={styles.panelHeader}>
             <h2 className={styles.panelTitle}>Предложения</h2>
             <div className={styles.filters}>
-              <select className={styles.select} value={status} onChange={(event) => setStatus(event.target.value as ProposalStatus | '')}>
+              <Select className={styles.select} value={status} onChange={(event) => setStatus(event.target.value as ProposalStatus | '')} aria-label="Статус предложения">
                 {statusOptions.map((option) => (
                   <option key={option.label} value={option.value}>{option.label}</option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
           <div className={styles.proposalList}>
             {proposals.length === 0 ? (
               <div className={styles.empty}>Нет предложений для выбранного фильтра</div>
             ) : proposals.map((proposal) => (
-              <button
+              <Button
+                appearance="subtle"
                 key={proposal.proposalId}
-                type="button"
                 className={`${styles.proposalRow} ${selectedProposal?.proposalId === proposal.proposalId ? styles.proposalRowActive : ''}`}
                 onClick={() => setSelectedId(proposal.proposalId)}
               >
@@ -589,7 +593,7 @@ export const AgentSkillCuratorPage: React.FC = () => {
                   </span>
                 </span>
                 <span className={styles.scorePill}>{pct(proposal.score?.overall)}</span>
-              </button>
+              </Button>
             ))}
           </div>
         </section>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppPageState } from '../../../../../components/fluent/AppPageState';
 import { KpiCardDto } from '../../types';
 import { KpiCard } from '../molecules/KpiCard';
 import styles from '../../styles/ObservabilityDashboard.module.css';
@@ -13,24 +14,15 @@ interface KpiSectionProps {
 
 export const KpiSection: React.FC<KpiSectionProps> = ({ kpis, deltaContextLabel, isLoading = false, errorMessage, onRetry }) => {
   if (isLoading) {
-    return <div className={styles.loadingState}>Загрузка KPI...</div>;
+    return <AppPageState kind="loading" title="Загружаем KPI…" />;
   }
 
   if (errorMessage) {
-    return (
-      <div className={styles.errorState}>
-        <div>Не удалось загрузить KPI: {errorMessage}</div>
-        {onRetry && (
-          <button type="button" className={styles.secondaryButton} onClick={onRetry}>
-            Повторить
-          </button>
-        )}
-      </div>
-    );
+    return <AppPageState kind="error" title="Не удалось загрузить KPI" description={errorMessage} actionLabel={onRetry ? 'Повторить' : undefined} onAction={onRetry} />;
   }
 
   if (kpis.length === 0) {
-    return <div className={styles.emptyState}>Нет данных по KPI за выбранный период.</div>;
+    return <AppPageState kind="empty" title="Нет KPI за выбранный период" description="Измените период или фильтры. Нулевые показатели будут показаны как 0." />;
   }
 
   return (

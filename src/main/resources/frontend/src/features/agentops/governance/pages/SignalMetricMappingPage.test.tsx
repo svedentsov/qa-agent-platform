@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
@@ -257,9 +257,10 @@ describe('SignalMetricMappingPage', () => {
     renderPage();
 
     await user.click(screen.getByRole('button', { name: /Добавить маппинг/ }));
-    await user.selectOptions(screen.getByLabelText('Сигнал'), 'signal-derived');
-    await user.selectOptions(screen.getByLabelText('Метрика'), 'metric-hallucination');
-    await user.click(screen.getByRole('button', { name: 'Сохранить' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Добавить маппинг' });
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /^Сигнал/ }), 'signal-derived');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /^Метрика/ }), 'metric-hallucination');
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.updateSignalMetricLinks).toHaveBeenCalledWith(
@@ -326,14 +327,15 @@ describe('SignalMetricMappingPage', () => {
     renderPage();
 
     await user.click(screen.getByRole('button', { name: /Редактировать/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Редактировать маппинг' });
 
-    expect((screen.getByLabelText('Сигнал') as HTMLSelectElement).value).toBe('signal-derived');
-    expect((screen.getByLabelText('Метрика') as HTMLSelectElement).value).toBe('metric-hallucination');
+    expect((within(dialog).getByRole('combobox', { name: /^Сигнал/ }) as HTMLSelectElement).value).toBe('signal-derived');
+    expect((within(dialog).getByRole('combobox', { name: /^Метрика/ }) as HTMLSelectElement).value).toBe('metric-hallucination');
 
-    await user.selectOptions(screen.getByLabelText('Роль'), 'supporting');
-    await user.clear(screen.getByLabelText('Доверие'));
-    await user.type(screen.getByLabelText('Доверие'), '0.7');
-    await user.click(screen.getByRole('button', { name: 'Сохранить' }));
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /^Роль/ }), 'supporting');
+    await user.clear(within(dialog).getByLabelText('Доверие'));
+    await user.type(within(dialog).getByLabelText('Доверие'), '0.7');
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.updateSignalMetricLinks).toHaveBeenCalledWith(

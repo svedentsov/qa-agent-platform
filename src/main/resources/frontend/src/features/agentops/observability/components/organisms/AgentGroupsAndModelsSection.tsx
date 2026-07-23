@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button, Select } from '@fluentui/react-components';
 import { AgentGroupCostDto, AgentGroupCostTrendPointDto, ModelComparisonRowDto } from '../../types';
 import { Panel } from '../molecules/Panel';
 import { AgentGroupCostChart } from '../charts/AgentGroupCostChart';
@@ -30,16 +31,15 @@ export const AgentGroupsAndModelsSection: React.FC<AgentGroupsAndModelsSectionPr
   const visibleModels = showAllModels ? modelComparison : modelComparison.slice(0, 5);
 
   const groupAction = (
-    <select
-      className={styles.inlineSelect}
+    <Select
       value={granularity}
-      onChange={(event) => onGranularityChange(event.target.value as 'hour' | 'day' | 'week')}
+      onChange={(_, data) => onGranularityChange(data.value as 'hour' | 'day' | 'week')}
       aria-label="Группировка стоимости по группам"
     >
       <option value="hour">По часам</option>
       <option value="day">По дням</option>
       <option value="week">По неделям</option>
-    </select>
+    </Select>
   );
 
   return (
@@ -61,14 +61,13 @@ export const AgentGroupsAndModelsSection: React.FC<AgentGroupsAndModelsSectionPr
           <ModelComparisonTable rows={visibleModels} isLoading={isLoading} errorMessage={errorMessage} onRetry={onRetry} />
         </div>
         <div className={styles.sectionFooter}>
-          <button
-            type="button"
-            className={styles.linkButton}
+          <Button
+            appearance="subtle"
             aria-label={showAllModels ? 'Скрыть список моделей' : 'Смотреть все модели'}
             onClick={() => setShowAllModels((prev) => !prev)}
           >
             {showAllModels ? 'Скрыть' : `Смотреть все модели (${modelComparison.length})`}
-          </button>
+          </Button>
         </div>
       </Panel>
     </section>

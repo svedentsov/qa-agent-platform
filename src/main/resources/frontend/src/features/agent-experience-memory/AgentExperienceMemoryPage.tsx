@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { Button, Checkbox, Field, Input, Select, Textarea } from '@fluentui/react-components';
 import {
   Archive,
   CheckCircle2,
@@ -14,6 +15,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api';
+import { SearchInput } from '../../components/SearchInput';
+import { AppPageHeader } from '../../components/fluent';
 import { useUserStore, userAuditActor } from '../../state/useUserStore';
 import type {
   AgentExperienceAuditEvent,
@@ -23,6 +26,7 @@ import type {
   ExperienceStatus,
 } from './agentExperienceMemoryApiTypes';
 import styles from './AgentExperienceMemoryPage.module.css';
+import sectionStyles from '../agents/AgentSectionPage.module.css';
 
 const QUERY_KEY = ['agent-experience-memory'];
 
@@ -380,22 +384,22 @@ export const AgentExperienceMemoryPage: React.FC = () => {
   };
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.titleBlock}>
-          <p className={styles.eyebrow}>Среда выполнения агента</p>
-          <h1 className={styles.title}>Память опыта</h1>
-          <p className={styles.subtitle}>Переиспользуемые уроки с доказательствами, поиском с учетом области и аудитом проверки.</p>
-        </div>
-        <div className={styles.headerActions}>
-          <button className={styles.button} type="button" onClick={invalidate} disabled={busy}>
-            <RefreshCw size={16} /> Обновить
-          </button>
-          <button className={styles.button} type="button" onClick={() => curatorMutation.mutate()} disabled={!canEdit || busy}>
-            <DatabaseZap size={16} /> Куратор
-          </button>
-        </div>
-      </header>
+    <div className={`${styles.page} ${sectionStyles.page}`}>
+      <AppPageHeader
+        className={`${styles.header} ${sectionStyles.header}`}
+        title="Память опыта"
+        description="Переиспользуемые уроки с доказательствами, поиском с учетом области и аудитом проверки."
+        actions={(
+          <>
+            <Button appearance="secondary" className={styles.button} onClick={invalidate} disabled={busy}>
+              <RefreshCw size={16} /> Обновить
+            </Button>
+            <Button appearance="secondary" className={styles.button} onClick={() => curatorMutation.mutate()} disabled={!canEdit || busy}>
+              <DatabaseZap size={16} /> Куратор
+            </Button>
+          </>
+        )}
+      />
 
       <MemoryStats diagnostics={diagnosticsQuery.data} records={records} />
 
@@ -415,45 +419,45 @@ export const AgentExperienceMemoryPage: React.FC = () => {
       )}
 
       <div className={styles.workflowBar}>
-        <label className={styles.field}>
-          <span>Траектория</span>
-          <input
+        <Field className={styles.field} label="Траектория">
+          <Input
             value={trajectoryId}
             onChange={(event) => setTrajectoryId(event.target.value)}
             placeholder="UUID траектории среды выполнения"
           />
-        </label>
-        <button
+        </Field>
+        <Button
+          appearance="primary"
           className={`${styles.button} ${styles.buttonPrimary}`}
-          type="button"
           disabled={!canEdit || !trajectoryId.trim() || busy}
           onClick={() => extractMutation.mutate(trajectoryId.trim())}
         >
           <RotateCcw size={16} /> Извлечь
-        </button>
+        </Button>
       </div>
 
       <div className={styles.layout}>
         <section className={styles.panel}>
           <div className={styles.panelHeader}>
             <h2 className={styles.panelTitle}>Записи</h2>
-            <select
+            <Select
               className={styles.select}
               value={status}
               onChange={(event) => setStatus(event.target.value as ExperienceStatus | '')}
+              aria-label="Статус записи памяти"
             >
               {statusOptions.map((option) => (
                 <option key={option.label} value={option.value}>{option.label}</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className={styles.recordList}>
             {records.length === 0 ? (
               <div className={styles.empty}>Нет записей памяти</div>
             ) : records.map((record) => (
-              <button
+              <Button
+                appearance="subtle"
                 key={record.id}
-                type="button"
                 aria-label={`Открыть память ${record.title}`}
                 className={`${styles.recordRow} ${selectedRecord?.id === record.id ? styles.recordRowActive : ''}`}
                 onClick={() => setSelectedId(record.id)}
@@ -467,7 +471,7 @@ export const AgentExperienceMemoryPage: React.FC = () => {
                   </span>
                 </span>
                 <span className={styles.scorePill}>{pct(record.confidenceOverall)}</span>
-              </button>
+              </Button>
             ))}
           </div>
         </section>
@@ -496,54 +500,54 @@ export const AgentExperienceMemoryPage: React.FC = () => {
               </div>
 
               <div className={styles.actionBar}>
-                <button
+                <Button
+                  appearance="primary"
                   className={`${styles.button} ${styles.buttonPrimary}`}
-                  type="button"
                   disabled={!canEdit || ['ACTIVE', 'ARCHIVED', 'REJECTED'].includes(selectedRecord.status) || busy}
                   onClick={() => runReview('activate', 'Активировать')}
                 >
                   <CheckCircle2 size={16} /> Активировать
-                </button>
-                <button
+                </Button>
+                <Button
+                  appearance="secondary"
                   className={`${styles.button} ${styles.buttonDanger}`}
-                  type="button"
                   disabled={!canEdit || ['ACTIVE', 'ARCHIVED', 'REJECTED'].includes(selectedRecord.status) || busy}
                   onClick={() => runReview('reject', 'Отклонить')}
                 >
                   <XCircle size={16} /> Отклонить
-                </button>
-                <button
+                </Button>
+                <Button
+                  appearance="secondary"
                   className={styles.button}
-                  type="button"
                   disabled={!canEdit || selectedRecord.status !== 'ACTIVE' || busy}
                   onClick={() => runReview('stale', 'Пометить устаревшей')}
                 >
                   <ShieldAlert size={16} /> Устарело
-                </button>
-                <button
+                </Button>
+                <Button
+                  appearance="secondary"
                   className={styles.button}
-                  type="button"
                   disabled={!canEdit || selectedRecord.status === 'ARCHIVED' || busy}
                   onClick={() => runReview('archive', 'Архивировать')}
                 >
                   <Archive size={16} /> Архивировать
-                </button>
-                <button
+                </Button>
+                <Button
+                  appearance="secondary"
                   className={styles.button}
-                  type="button"
                   disabled={!canEdit || busy}
                   onClick={() => submitFeedback('HELPFUL')}
                 >
                   <ThumbsUp size={16} /> Полезно
-                </button>
-                <button
+                </Button>
+                <Button
+                  appearance="secondary"
                   className={styles.button}
-                  type="button"
                   disabled={!canEdit || busy}
                   onClick={() => submitFeedback('NOT_HELPFUL')}
                 >
                   <ThumbsDown size={16} /> Не полезно
-                </button>
+                </Button>
               </div>
 
               {pendingReview && (
@@ -558,9 +562,9 @@ export const AgentExperienceMemoryPage: React.FC = () => {
                   }}
                   onSubmit={submitReviewAction}
                 >
-                  <label className={styles.reasonLabel} htmlFor="memory-review-reason">{pendingReview.title}</label>
-                  <textarea
-                    id="memory-review-reason"
+                  <Field className={styles.reasonLabel} label={pendingReview.title}>
+                  <Textarea
+                    aria-required="true"
                     className={styles.reasonInput}
                     rows={3}
                     value={reviewReason}
@@ -569,14 +573,15 @@ export const AgentExperienceMemoryPage: React.FC = () => {
                       if (reviewReasonError) setReviewReasonError('');
                     }}
                   />
+                  </Field>
                   {reviewReasonError && <p className={styles.reasonError}>{reviewReasonError}</p>}
                   <div className={styles.reasonActions}>
-                    <button className={`${styles.button} ${styles.buttonPrimary}`} type="submit" disabled={busy}>
+                    <Button appearance="primary" className={`${styles.button} ${styles.buttonPrimary}`} type="submit" disabled={busy}>
                       {pendingReview.submitLabel}
-                    </button>
-                    <button className={styles.button} type="button" onClick={cancelReviewAction} disabled={busy}>
+                    </Button>
+                    <Button appearance="secondary" className={styles.button} type="button" onClick={cancelReviewAction} disabled={busy}>
                       Отмена
-                    </button>
+                    </Button>
                   </div>
                 </form>
               )}
@@ -648,32 +653,36 @@ export const AgentExperienceMemoryPage: React.FC = () => {
       <section className={styles.retrievePanel}>
         <div className={styles.panelHeader}>
           <h2 className={styles.panelTitle}>Предпросмотр поиска</h2>
-          <button
+          <Button
+            appearance="primary"
             className={`${styles.button} ${styles.buttonPrimary}`}
-            type="button"
             disabled={!retrieveQuery.trim() || retrieveMutation.isPending}
             onClick={() => retrieveMutation.mutate()}
           >
             <Search size={16} /> Найти
-          </button>
+          </Button>
         </div>
         <div className={styles.retrieveForm}>
-          <label className={styles.field}>
-            <span>Запрос</span>
-            <input value={retrieveQuery} onChange={(event) => setRetrieveQuery(event.target.value)} />
-          </label>
-          <label className={styles.field}>
-            <span>Проект</span>
-            <input value={retrieveProjectId} onChange={(event) => setRetrieveProjectId(event.target.value)} />
-          </label>
-          <label className={styles.field}>
-            <span>Режим выполнения</span>
-            <input value={retrieveRuntimeMode} onChange={(event) => setRetrieveRuntimeMode(event.target.value)} />
-          </label>
-          <label className={styles.checkboxField}>
-            <input checked={includeDraft} onChange={(event) => setIncludeDraft(event.target.checked)} type="checkbox" />
-            <span>Включать черновики</span>
-          </label>
+          <Field className={`${styles.field} ${styles.searchField}`} label="Запрос">
+            <SearchInput
+              wrapperClassName={styles.searchControl}
+              value={retrieveQuery}
+              onChange={setRetrieveQuery}
+              aria-label="Запрос"
+            />
+          </Field>
+          <Field className={styles.field} label="Проект">
+            <Input value={retrieveProjectId} onChange={(event) => setRetrieveProjectId(event.target.value)} />
+          </Field>
+          <Field className={styles.field} label="Режим выполнения">
+            <Input value={retrieveRuntimeMode} onChange={(event) => setRetrieveRuntimeMode(event.target.value)} />
+          </Field>
+          <Checkbox
+            className={styles.checkboxField}
+            checked={includeDraft}
+            onChange={(_, data) => setIncludeDraft(data.checked === true)}
+            label="Включать черновики"
+          />
         </div>
         <RetrievalResults result={retrieveMutation.data} />
       </section>

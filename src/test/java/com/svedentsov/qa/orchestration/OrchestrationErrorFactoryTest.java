@@ -1,6 +1,7 @@
 package com.svedentsov.qa.orchestration;
 
 import com.svedentsov.qa.assistant.contract.AssistantErrorCode;
+import com.svedentsov.qa.iam.security.StaleBackgroundAuthorizationException;
 import com.svedentsov.qa.shared.exception.PromptInjectionException;
 import org.junit.jupiter.api.Test;
 
@@ -45,6 +46,21 @@ class OrchestrationErrorFactoryTest {
         assertThat(error.message())
                 .isEqualTo("Запрос отклонён политикой безопасности.")
                 .doesNotContain("raw model reasoning", "offending prompt");
+        assertThat(error.diagnosticReference()).startsWith("assistant-error-");
+    }
+
+    @Test
+    void staleBackgroundAuthorizationHasStableNonRetryableAuthorizationClassification() {
+        var error = OrchestrationErrorFactory.from(new RuntimeException(
+                "wrapper containing internal orchestration details",
+                new StaleBackgroundAuthorizationException()
+        ));
+
+        assertThat(error.code()).isEqualTo(AssistantErrorCode.AUTHORIZATION);
+        assertThat(error.retryable()).isFalse();
+        assertThat(error.message())
+                .isEqualTo("Доступ к операции отозван. Войдите в систему снова.")
+                .doesNotContain("internal orchestration", "resource scope");
         assertThat(error.diagnosticReference()).startsWith("assistant-error-");
     }
 

@@ -36,7 +36,10 @@ public class FastRagAnswerService {
             + "(?:в|из|по|через)\\s+(?:баз[еуы](?:\\s+знаний)?|проиндексированн(?:ом|ой)\\s+файл[еа]?|индекс[еа]?))"
             + "\\s*[,;:\\-]*\\s*"
     );
-    private static final Pattern IDENTIFIER_TOKEN_PATTERN = Pattern.compile("\\b[A-Za-z][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+(?:\\.[A-Za-z0-9]+)?\\b");
+    private static final Pattern IDENTIFIER_TOKEN_PATTERN = Pattern.compile(
+        "\\b(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+            + "|[A-Za-z][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+(?:\\.[A-Za-z0-9]+)?)\\b"
+    );
     private final FastRagEligibilityPolicy eligibilityPolicy;
     private final FastRagDocumentProvider documentProvider;
     private final FastRagFactIndexService factIndexService;
@@ -103,6 +106,11 @@ public class FastRagAnswerService {
     private String sanitizeExactContentLookupQuery(String query) {
         if (query == null || query.isBlank()) {
             return query;
+        }
+        if (FastRagSourceScopeExtractor.isStandaloneSourceName(query)) {
+            return "Что содержится в файле "
+                + FastRagSourceScopeExtractor.sourceNames(query).getFirst()
+                + "?";
         }
         String lower = query.toLowerCase(Locale.ROOT);
         if (!isSourceContentLookup(lower)) {

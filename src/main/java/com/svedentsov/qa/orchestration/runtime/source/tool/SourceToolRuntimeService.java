@@ -19,6 +19,7 @@ import com.svedentsov.qa.orchestration.runtime.source.SourceToolRegistryItem;
 import com.svedentsov.qa.orchestration.runtime.source.SourceToolRegistryPage;
 import com.svedentsov.qa.orchestration.runtime.source.SourceToolRegistryService;
 import com.svedentsov.qa.shared.security.RequestIdentity;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.time.Duration;
 
 /** Executes core source tools and returns only safe, bounded observations. */
 @Service
@@ -42,7 +44,26 @@ public class SourceToolRuntimeService {
     private final SourceToolRegistryService registryService;
     private final SourceToolContentRepository contentRepository;
     private final AgentRuntimeEvidenceLedgerService evidenceLedgerService;
+    private final SourceToolReadFaultInjector readFaultInjector;
+    private final SourceToolAccessAuditTrail accessAuditTrail;
     private final ObjectMapper objectMapper;
+
+    @Autowired
+    SourceToolRuntimeService(
+            SourceToolRegistryService registryService,
+            SourceToolContentRepository contentRepository,
+            AgentRuntimeEvidenceLedgerService evidenceLedgerService,
+            SourceToolReadFaultInjector readFaultInjector,
+            SourceToolAccessAuditTrail accessAuditTrail,
+            ObjectMapper objectMapper
+    ) {
+        this.registryService = Objects.requireNonNull(registryService, "registryService");
+        this.contentRepository = Objects.requireNonNull(contentRepository, "contentRepository");
+        this.evidenceLedgerService = Objects.requireNonNull(evidenceLedgerService, "evidenceLedgerService");
+        this.readFaultInjector = Objects.requireNonNull(readFaultInjector, "readFaultInjector");
+        this.accessAuditTrail = Objects.requireNonNull(accessAuditTrail, "accessAuditTrail");
+        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
+    }
 
     SourceToolRuntimeService(
             SourceToolRegistryService registryService,
@@ -50,10 +71,14 @@ public class SourceToolRuntimeService {
             AgentRuntimeEvidenceLedgerService evidenceLedgerService,
             ObjectMapper objectMapper
     ) {
-        this.registryService = Objects.requireNonNull(registryService, "registryService");
-        this.contentRepository = Objects.requireNonNull(contentRepository, "contentRepository");
-        this.evidenceLedgerService = Objects.requireNonNull(evidenceLedgerService, "evidenceLedgerService");
-        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
+        this(
+                registryService,
+                contentRepository,
+                evidenceLedgerService,
+                new SourceToolReadFaultInjector(false, Duration.ofMillis(1)),
+                (tool, correlation, sourceId) -> Mono.empty(),
+                objectMapper
+        );
     }
 
     public Mono<AgentRuntimeObservation> execute(
@@ -85,7 +110,28 @@ public class SourceToolRuntimeService {
                         );
                     };
                 })
-                .onErrorResume(error -> Mono.just(failureObservation(tool, error)));
+                .onErrorResume(error -> failureObservationWithAudit(tool, state, error));
+    }
+
+    private Mono<AgentRuntimeObservation> failureObservationWithAudit(
+            SourceToolName tool,
+            AgentRuntimeState state,
+            Throwable error
+    ) {
+        AgentRuntimeObservation observation = failureObservation(tool, error);
+        if (!(error instanceof SourceResolutionException sourceError)
+                || sourceError.internalCode() != SourceFailureCode.SOURCE_FORBIDDEN) {
+            return Mono.just(observation);
+        }
+        AgentRuntimeCorrelationIds correlation = state == null
+                ? null
+                : AgentRuntimeCorrelationIds.from(state.context());
+        return accessAuditTrail.sourceReadDenied(tool, correlation, sourceError.sourceId())
+                .onErrorResume(auditError -> {
+                    log.error("Failed to persist protected source-tool access denial", auditError);
+                    return Mono.empty();
+                })
+                .thenReturn(observation);
     }
 
     private Mono<AgentRuntimeObservation> executeList(
@@ -123,12 +169,12 @@ public class SourceToolRuntimeService {
             int iteration
     ) {
         return currentIdentity().flatMap(identity -> registryService.resolve(correlation, arguments.selector())
-                .flatMap(source -> readWithLateCheckpointRetry(
+                .flatMap(source -> readFaultInjector.beforeFirstRead(() -> readWithLateCheckpointRetry(
                                 correlation,
                                 identity,
                                 source,
                                 arguments
-                        )
+                        ))
                         .flatMap(slice -> {
                             if (slice.excerpt().isBlank()) {
                                 return Mono.error(new SourceResolutionException(
@@ -166,12 +212,12 @@ public class SourceToolRuntimeService {
             int iteration
     ) {
         return currentIdentity().flatMap(identity -> registryService.resolve(correlation, arguments.selector())
-                .flatMap(source -> search(
+                .flatMap(source -> readFaultInjector.beforeFirstRead(() -> search(
                                 correlation,
                                 identity,
                                 source,
                                 arguments
-                        )
+                        ))
                         .map(hits -> boundHits(hits, arguments.maxBytes(), arguments.maxAggregateCharacters()))
                         .flatMap(hits -> {
                             if (hits.isEmpty()) {

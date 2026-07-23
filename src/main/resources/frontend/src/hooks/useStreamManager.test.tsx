@@ -141,6 +141,44 @@ describe('useStreamManager', () => {
     });
   });
 
+  it('keeps the sidebar preview non-empty after a terminal error without content', async () => {
+    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [{
+      id: 'assistant-source-error',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-07-20T10:00:00.000Z',
+      isStreaming: true,
+    }]);
+    queryClient.setQueryData(['chatSessions'], [{
+      sessionId: 'session-1',
+      chatName: 'CHAIN-FAILURE-STREAM',
+      lastMessageContent: 'previous preview',
+      lastMessageTimestamp: '2026-07-20T09:59:00.000Z',
+      pinned: false,
+      activeBranches: {},
+    }]);
+    mocks.streamChatResponse.mockImplementation(async function* () {
+      yield {
+        type: 'error',
+        message: 'The selected source is unavailable.',
+        outcome: 'FAILED',
+        errorCode: 'INTEGRITY_FAILURE',
+      };
+    });
+
+    const {result} = renderHook(() => useStreamManager(), {wrapper: createWrapper(queryClient)});
+    await act(async () => {
+      await result.current.startStream(
+        'session-1', 'question', 'assistant-source-error', 'client-source-error', [],
+      );
+    });
+
+    expect(queryClient.getQueryData<Array<{lastMessageContent: string}>>(['chatSessions'])?.[0])
+      .toMatchObject({lastMessageContent: 'The selected source is unavailable.'});
+    vi.clearAllTimers();
+  });
+
   it('shows a controlled recovery message when the backend disconnects mid-stream', async () => {
     const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
     queryClient.setQueryData<Message[]>(['messages', 'session-1'], [{
@@ -290,12 +328,13 @@ describe('useStreamManager', () => {
 
     expect(invalidateSpy).toHaveBeenCalledWith({queryKey: ['messages', 'session-1']});
     expect(invalidateSpy).toHaveBeenCalledWith({queryKey: ['chatSessions']});
-    expect(invalidateSpy).toHaveBeenCalledTimes(2);
+    expect(invalidateSpy).toHaveBeenCalledWith({queryKey: ['chatBranches', 'session-1']});
+    expect(invalidateSpy).toHaveBeenCalledTimes(3);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2500);
     });
-    expect(invalidateSpy).toHaveBeenCalledTimes(2);
+    expect(invalidateSpy).toHaveBeenCalledTimes(3);
   });
 
   it('sends an owner-bound durable cancellation when stopping a stream', async () => {

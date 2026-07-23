@@ -1,4 +1,12 @@
-import { ChevronRight, LoaderCircle } from 'lucide-react';
+import { useMemo } from 'react';
+import { Button, Spinner } from '@fluentui/react-components';
+import { ChevronRight20Regular } from '@fluentui/react-icons';
+import {
+  AppDataGrid,
+  AppStatusBadge,
+  type AppDataGridColumn,
+  type AppStatusTone,
+} from '../../../components/fluent';
 import type { AuditEventListItem } from '../api/auditApiTypes';
 import {
   CATEGORY_LABELS,
@@ -10,6 +18,13 @@ import {
   targetLabel,
 } from '../utils/auditPresentation';
 import styles from '../pages/AuditPage.module.css';
+
+const outcomeTone = (outcome: string): AppStatusTone => {
+  if (outcome === 'SUCCESS') return 'success';
+  if (outcome === 'FAILURE') return 'danger';
+  if (outcome === 'DENIED' || outcome === 'PARTIAL') return 'warning';
+  return 'neutral';
+};
 
 export const AuditEventsTable = ({
   events,
@@ -23,71 +38,139 @@ export const AuditEventsTable = ({
   onLoadMore: () => void;
   hasMore: boolean;
   loadingMore: boolean;
-}) => (
-  <div className={styles.tableRegion}>
-    <div className={styles.tableScroll}>
-      <table className={styles.eventsTable}>
-        <caption className={styles.srOnly}>События в порядке от новых к старым; порядок задаётся сервером.</caption>
-        <thead>
-          <tr>
-            <th scope="col" aria-sort="descending">Время</th>
-            <th scope="col">Категория</th>
-            <th scope="col">Исполнитель</th>
-            <th scope="col">Действие</th>
-            <th scope="col">Объект</th>
-            <th scope="col">Результат</th>
-            <th scope="col">Контекст</th>
-            <th scope="col"><span className={styles.srOnly}>Детали</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {events.map((event) => (
-            <tr key={event.eventId} data-event-id={event.eventId}>
-              <td data-label="Время"><time dateTime={event.occurredAt}>{formatLocalTime(event.occurredAt)}</time></td>
-              <td data-label="Категория"><span className={styles.categoryBadge}>{CATEGORY_LABELS[event.category] || event.category}</span></td>
-              <td data-label="Исполнитель">
-                <span className={styles.primaryCell}>{principalLabel(event.actor)}</span>
-                <span className={styles.secondaryCell}>{event.actor?.type || '—'}</span>
-              </td>
-              <td data-label="Действие">
-                <span className={styles.primaryCell}>{eventTypeLabel(event.eventType)}</span>
-                <code className={styles.secondaryCell}>{event.eventType}</code>
-              </td>
-              <td data-label="Объект" title={event.target?.id || undefined}>
-                <span className={styles.primaryCell}>{targetLabel(event.target)}</span>
-                {event.target?.id && <code className={styles.secondaryCell}>{shortId(event.target.id)}</code>}
-              </td>
-              <td data-label="Результат">
-                <span className={`${styles.outcome} ${styles[`outcome${event.outcome}`] || ''}`}>
-                  {OUTCOME_LABELS[event.outcome] || event.outcome}
-                </span>
-              </td>
-              <td data-label="Контекст" title={event.scope.projectId || event.correlation.runId || undefined}>
-                <code>{shortId(event.scope.projectId || event.correlation.runId || event.correlation.requestId)}</code>
-              </td>
-              <td className={styles.openCell}>
-                <button
-                  type="button"
-                  className={styles.iconButton}
-                  aria-label={`Открыть событие: ${eventTypeLabel(event.eventType)}`}
-                  onClick={(clickEvent) => onOpen(event, clickEvent.currentTarget)}
-                >
-                  <ChevronRight size={18} aria-hidden="true" />
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    {hasMore && (
-      <div className={styles.loadMoreRow}>
-        <button type="button" className={styles.secondaryButton} onClick={onLoadMore} disabled={loadingMore}>
-          {loadingMore && <LoaderCircle className={styles.spinner} size={16} aria-hidden="true" />}
-          {loadingMore ? 'Загружаем…' : 'Загрузить ещё'}
-        </button>
-      </div>
-    )}
-  </div>
-);
+}) => {
+  const columns = useMemo<AppDataGridColumn<AuditEventListItem>[]>(() => [
+    {
+      columnId: 'occurredAt',
+      label: 'Время',
+      ariaSort: 'descending',
+      minWidth: 156,
+      idealWidth: 176,
+      renderCell: (event) => <time dateTime={event.occurredAt}>{formatLocalTime(event.occurredAt)}</time>,
+    },
+    {
+      columnId: 'category',
+      label: 'Категория',
+      minWidth: 142,
+      idealWidth: 170,
+      renderCell: (event) => (
+        <AppStatusBadge tone="informative" title={event.category}>
+          {CATEGORY_LABELS[event.category] || event.category}
+        </AppStatusBadge>
+      ),
+    },
+    {
+      columnId: 'actor',
+      label: 'Исполнитель',
+      minWidth: 156,
+      idealWidth: 200,
+      renderCell: (event) => (
+        <span className={styles.cellValue} title={principalLabel(event.actor)}>{principalLabel(event.actor)}</span>
+      ),
+    },
+    {
+      columnId: 'actorType',
+      label: 'Тип исполнителя',
+      minWidth: 120,
+      idealWidth: 140,
+      renderCell: (event) => <span className={styles.cellValue}>{event.actor?.type || '—'}</span>,
+    },
+    {
+      columnId: 'eventType',
+      label: 'Действие',
+      minWidth: 210,
+      idealWidth: 260,
+      renderCell: (event) => (
+        <span className={styles.cellValue} title={eventTypeLabel(event.eventType)}>{eventTypeLabel(event.eventType)}</span>
+      ),
+    },
+    {
+      columnId: 'eventCode',
+      label: 'Код действия',
+      minWidth: 180,
+      idealWidth: 220,
+      renderCell: (event) => <code className={styles.cellValue} title={event.eventType}>{event.eventType}</code>,
+    },
+    {
+      columnId: 'target',
+      label: 'Объект',
+      minWidth: 150,
+      idealWidth: 200,
+      renderCell: (event) => (
+        <span className={styles.cellValue} title={targetLabel(event.target)}>{targetLabel(event.target)}</span>
+      ),
+    },
+    {
+      columnId: 'targetId',
+      label: 'ID объекта',
+      minWidth: 110,
+      idealWidth: 140,
+      renderCell: (event) => (
+        <code className={styles.cellValue} title={event.target?.id || undefined}>{shortId(event.target?.id)}</code>
+      ),
+    },
+    {
+      columnId: 'outcome',
+      label: 'Результат',
+      minWidth: 116,
+      idealWidth: 132,
+      renderCell: (event) => (
+        <AppStatusBadge tone={outcomeTone(event.outcome)} title={event.outcome}>
+          {OUTCOME_LABELS[event.outcome] || event.outcome}
+        </AppStatusBadge>
+      ),
+    },
+    {
+      columnId: 'context',
+      label: 'Контекст',
+      minWidth: 110,
+      idealWidth: 140,
+      renderCell: (event) => (
+        <code title={event.scope.projectId || event.correlation.runId || undefined}>
+          {shortId(event.scope.projectId || event.correlation.runId || event.correlation.requestId)}
+        </code>
+      ),
+    },
+    {
+      columnId: 'details',
+      label: <span className={styles.srOnly}>Детали</span>,
+      minWidth: 52,
+      idealWidth: 52,
+      renderCell: (event) => (
+        <Button
+          appearance="subtle"
+          icon={<ChevronRight20Regular />}
+          aria-label={`Открыть событие: ${eventTypeLabel(event.eventType)}`}
+          onClick={(clickEvent) => onOpen(event, clickEvent.currentTarget)}
+        />
+      ),
+    },
+  ], [onOpen]);
 
+  return (
+    <div className={styles.tableRegion}>
+      <AppDataGrid
+        className={styles.auditGrid}
+        items={events}
+        columns={columns}
+        getRowId={(event) => event.eventId}
+        getRowLabel={(event) => `${eventTypeLabel(event.eventType)}, ${formatLocalTime(event.occurredAt)}`}
+        getRowProps={(event) => ({ 'data-event-id': event.eventId })}
+        ariaLabel="События аудита в порядке от новых к старым"
+        responsiveCards
+      />
+      {hasMore && (
+        <div className={styles.loadMoreRow}>
+          <Button
+            appearance="secondary"
+            icon={loadingMore ? <Spinner size="tiny" /> : undefined}
+            onClick={onLoadMore}
+            disabled={loadingMore}
+          >
+            {loadingMore ? 'Загружаем…' : 'Загрузить ещё'}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};

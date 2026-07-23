@@ -1,5 +1,5 @@
 import React from 'react';
-import { Info } from 'lucide-react';
+import { AppPageHeader } from '../../../../components/fluent/AppPageHeader';
 import {
   CostAnomalyDto,
   CostPerformanceDashboardResponse,
@@ -100,19 +100,15 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
 
   return (
     <div className={styles.page}>
-      <header className={styles.pageHeader}>
-        <h1 className={styles.pageTitle}>
-          Стоимость и производительность
-          <span className={styles.titleHint} title="Сводка стоимости, производительности и надежности агентной платформы">
-            <Info size={16} />
-          </span>
-        </h1>
-        <DashboardToolbar
+      <AppPageHeader
+        title="Стоимость и производительность"
+        description="Сводка стоимости, задержек, надёжности и использования моделей агентной платформы."
+        actions={<DashboardToolbar
           freshnessLabel={freshnessLabel}
           onRefresh={onRefresh}
           isRefreshing={isRefreshing}
-        />
-      </header>
+        />}
+      />
 
       <ObservabilityFiltersBar
         periodPreset={periodPreset}

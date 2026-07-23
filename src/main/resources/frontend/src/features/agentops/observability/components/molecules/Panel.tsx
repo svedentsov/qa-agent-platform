@@ -1,5 +1,6 @@
 import React from 'react';
-import styles from '../../styles/ObservabilityDashboard.module.css';
+import { Card, Text } from '@fluentui/react-components';
+import metricStyles from '../../../metrics/components/MetricsFluent.module.css';
 
 interface PanelProps {
   title: string;
@@ -10,15 +11,17 @@ interface PanelProps {
 
 export const Panel: React.FC<PanelProps> = ({ title, subtitle, action, children }) => {
   return (
-    <section className={styles.panel}>
-      <header className={styles.panelHeader}>
-        <div>
-          <h3 className={styles.panelTitle}>{title}</h3>
-          {subtitle && <p className={styles.panelSubtitle}>{subtitle}</p>}
-        </div>
-        {action && <div>{action}</div>}
-      </header>
-      <div>{children}</div>
+    <section>
+      <Card className={metricStyles.sectionCard}>
+        <header className={metricStyles.sectionHeader}>
+          <div className={metricStyles.sectionHeading}>
+            <Text as="h2" size={400} weight="semibold">{title}</Text>
+            {subtitle && <Text size={200} className={metricStyles.sectionSubtitle}>{subtitle}</Text>}
+          </div>
+          {action && <div>{action}</div>}
+        </header>
+        <div>{children}</div>
+      </Card>
     </section>
   );
 };

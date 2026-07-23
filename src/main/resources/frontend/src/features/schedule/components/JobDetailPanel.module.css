@@ -31,6 +31,19 @@
     overflow-wrap: anywhere;
 }
 
+.drawerTitle {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.drawerTitle > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .panelContent {
     flex: 1;
     overflow-y: auto;
@@ -219,6 +232,10 @@
     border-bottom: 1px solid hsl(var(--border-subtle));
 }
 
+.tabList :global(.fui-TabList) {
+    min-width: max-content;
+}
+
 .tabButton {
     border: none;
     background: transparent;
@@ -245,13 +262,7 @@
 
 .compactSelect {
     min-width: 120px;
-    height: 32px;
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    background: hsl(var(--background));
-    color: hsl(var(--foreground));
-    font-size: 0.75rem;
-    padding: 0 0.5rem;
+    width: 100%;
 }
 
 .formStack {
@@ -270,13 +281,7 @@
 
 .compactInput {
     min-width: 0;
-    height: 32px;
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    background: hsl(var(--background));
-    color: hsl(var(--foreground));
-    font-size: 0.75rem;
-    padding: 0 0.5rem;
+    width: 100%;
 }
 
 .checkboxRow {

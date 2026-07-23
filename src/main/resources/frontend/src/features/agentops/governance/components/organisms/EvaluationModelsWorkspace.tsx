@@ -36,6 +36,7 @@ import { formatDateTime, formatPercent, formatScore } from '../../utils';
 import { ScoreBadge } from '../atoms/ScoreBadge';
 import { StatusPill } from '../atoms/StatusPill';
 import styles from '../../styles/AgentOpsGovernance.module.css';
+import { Button, Checkbox, Input, Label, Select, Slider } from '@fluentui/react-components';
 
 interface EvaluationModelsWorkspaceProps {
   models: EvaluationModelSummaryResponse[];
@@ -881,43 +882,43 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
             <CheckCircle2 size={15} />
             {versionForPreview?.updatedAt ? `Сохранено ${formatDateTime(versionForPreview.updatedAt)}` : 'Ожидает выбора версии'}
           </span>
-          <button type="button" className={styles.secondaryButton} onClick={onValidate} disabled={!versionForPreview || isMutating}>
+          <Button type="button" className={styles.secondaryButton} onClick={onValidate} disabled={!versionForPreview || isMutating}>
             <ShieldCheck size={16} />
             Валидация
-          </button>
-          <button type="button" className={styles.secondaryButton} onClick={onCompareVersions} disabled={!versionForPreview || isMutating}>
+          </Button>
+          <Button type="button" className={styles.secondaryButton} onClick={onCompareVersions} disabled={!versionForPreview || isMutating}>
             <GitCompareArrows size={16} />
             Сравнить версии
-          </button>
-          <button type="button" className={styles.secondaryButton} onClick={onRevertDraft} disabled={!canEditParameters || !versionForPreview?.sourceVersionId}>
+          </Button>
+          <Button type="button" className={styles.secondaryButton} onClick={onRevertDraft} disabled={!canEditParameters || !versionForPreview?.sourceVersionId}>
             <RotateCcw size={16} />
             Отменить изменения
-          </button>
-          <button type="button" className={styles.secondaryButton} onClick={onSaveRules} disabled={!canEditParameters}>
+          </Button>
+          <Button type="button" className={styles.secondaryButton} onClick={onSaveRules} disabled={!canEditParameters}>
             <Save size={16} />
             Сохранить
-          </button>
-          <button type="button" className={styles.primaryButton} onClick={onPublish} disabled={!canEditParameters}>
+          </Button>
+          <Button type="button" className={styles.primaryButton} onClick={onPublish} disabled={!canEditParameters}>
             <Rocket size={16} />
             Сохранить и опубликовать
-          </button>
+          </Button>
         </div>
       </section>
 
       <section className={styles.modelSelectorBar}>
-        <label className={styles.compactSelect}>
+        <Label className={styles.compactSelect}>
           Политика
-          <select value={selectedModel?.id ?? ''} onChange={(event) => onSelectModel(event.target.value)}>
+          <Select value={selectedModel?.id ?? ''} onChange={(event) => onSelectModel(event.target.value)}>
             {models.map((model) => (
               <option key={model.id} value={model.id}>
                 {localizedModelName(model.name)}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.compactSelect}>
+          </Select>
+        </Label>
+        <Label className={styles.compactSelect}>
           Версия
-          <select
+          <Select
             value={selectedVersion?.id ?? ''}
             onChange={(event) => onSelectVersion(event.target.value)}
             disabled={!selectedModel}
@@ -928,30 +929,30 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 {version.version} / {localizedValue(version.status)}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Label>
         <div className={styles.modelSelectorActions}>
-          <button type="button" className={styles.secondaryButton} onClick={onCreateModel} disabled={isMutating}>
+          <Button type="button" className={styles.secondaryButton} onClick={onCreateModel} disabled={isMutating}>
             <Plus size={16} />
             Новая политика
-          </button>
-          <button type="button" className={styles.secondaryButton} onClick={onCreateVersion} disabled={!selectedModel || isMutating}>
+          </Button>
+          <Button type="button" className={styles.secondaryButton} onClick={onCreateVersion} disabled={!selectedModel || isMutating}>
             <Plus size={16} />
             Черновая версия
-          </button>
+          </Button>
         </div>
       </section>
 
       <nav className={styles.modelTabs} aria-label="Разделы конфигурации модели">
         {MODEL_TABS.map((tab) => (
-          <button
+          <Button
             type="button"
             key={tab.id}
             className={`${styles.tabButton} ${activeTab === tab.id ? styles.tabButtonActive : ''}`}
             onClick={() => setActiveTab(tab.id)}
           >
             {tab.label}
-          </button>
+          </Button>
         ))}
       </nav>
 
@@ -959,34 +960,34 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
         <aside className={styles.policyProfilesRail}>
           <div className={styles.policyRailHeader}>
             <h3>Профили и шаблоны</h3>
-            <button type="button" className={styles.iconButton} onClick={onCreateModel} disabled={isMutating} title="Добавить политику" aria-label="Добавить политику">
+            <Button type="button" className={styles.iconButton} onClick={onCreateModel} disabled={isMutating} title="Добавить политику" aria-label="Добавить политику">
               <Plus size={16} />
-            </button>
+            </Button>
           </div>
-          <label className={styles.policySearchBox}>
+          <Label className={styles.policySearchBox}>
             <Search size={15} />
-            <input
+            <Input
               type="search"
               value={policySearch}
               placeholder="Поиск профилей..."
               onChange={(event) => setPolicySearch(event.target.value)}
             />
-          </label>
+          </Label>
           <div className={styles.policySegmented} role="tablist" aria-label="Тип профилей">
-            <button
+            <Button
               type="button"
               className={profileFilter === 'profile' ? styles.policySegmentedActive : ''}
               onClick={() => setProfileFilter('profile')}
             >
               Профили
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className={profileFilter === 'template' ? styles.policySegmentedActive : ''}
               onClick={() => setProfileFilter('template')}
             >
               Шаблоны
-            </button>
+            </Button>
           </div>
           <div className={styles.policyRailList}>
             {activePolicyModels.map((model) => (
@@ -994,7 +995,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 key={model.id}
                 className={`${styles.policyRailItem} ${model.id === selectedModel?.id ? styles.policyRailItemActive : ''}`}
               >
-                <button type="button" className={styles.policyRailSelect} onClick={() => onSelectModel(model.id)}>
+                <Button type="button" className={styles.policyRailSelect} onClick={() => onSelectModel(model.id)}>
                   <span>
                     <strong>{localizedModelName(model.name)}</strong>
                     <small>
@@ -1002,8 +1003,8 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                       {localizedValue(model.status)}{model.responseLanguage ? ` · ${model.responseLanguage}` : ''}
                     </small>
                   </span>
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   className={styles.policyStarButton}
                   aria-label={model.starred ? 'Убрать из избранного' : 'Добавить в избранное'}
@@ -1013,12 +1014,12 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                   onClick={() => onToggleModelStarred(model)}
                 >
                   {model.starred ? '★' : '☆'}
-                </button>
+                </Button>
               </div>
             ))}
             {archivedPolicyModels.length ? <div className={styles.policyRailDivider}>Устаревшие</div> : null}
             {archivedPolicyModels.map((model) => (
-              <button
+              <Button
                 type="button"
                 key={model.id}
                 className={styles.policyRailItem}
@@ -1028,13 +1029,13 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                   <strong>{localizedModelName(model.name)}</strong>
                   <small>Архив</small>
                 </span>
-              </button>
+              </Button>
             ))}
             {!filteredPolicyModels.length ? <div className={styles.emptyInline}>Политики не найдены.</div> : null}
           </div>
         </aside>
 
-        <main className={`${styles.modelRulesSurface} ${activeTab === 'metrics' ? styles.modelRulesSurfaceCompact : ''}`}>
+        <div className={`${styles.modelRulesSurface} ${activeTab === 'metrics' ? styles.modelRulesSurfaceCompact : ''}`}>
           {activeTab === 'parameters' ? (
             <form
               className={styles.parameterForm}
@@ -1044,17 +1045,17 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
               }}
             >
               <div className={styles.parameterGrid}>
-                <label className={styles.parameterTile}>
+                <Label className={styles.parameterTile}>
                   <span>Формула</span>
-                  <select
-                    className={styles.tableSelect}
+                  <Select
+                    className={styles.fluentTableSelect}
                     value={parametersDraft.formula}
                     onChange={(event) => onVersionParameterChange({ formula: event.target.value })}
                     disabled={!canEditParameters}
                   >
                     <option value="weighted_sum">Взвешенная сумма</option>
-                  </select>
-                </label>
+                  </Select>
+                </Label>
                 <div className={styles.parameterTile}>
                   <span>Сумма весов</span>
                   <strong>{formatPercent(weight, 0)}</strong>
@@ -1067,9 +1068,9 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                   <span>Обновлена</span>
                   <strong>{formatDateTime(versionForPreview?.updatedAt)}</strong>
                 </div>
-                <label className={styles.parameterTile}>
+                <Label className={styles.parameterTile}>
                   <span>Порог прохождения</span>
-                  <input
+                  <Input
                     className={styles.numericInput}
                     type="number"
                     min="0"
@@ -1079,10 +1080,10 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                     onChange={(event) => onVersionParameterChange({ verdictPassThreshold: event.target.value })}
                     disabled={!canEditParameters}
                   />
-                </label>
-                <label className={styles.parameterTile}>
+                </Label>
+                <Label className={styles.parameterTile}>
                   <span>Порог предупреждения</span>
-                  <input
+                  <Input
                     className={styles.numericInput}
                     type="number"
                     min="0"
@@ -1092,10 +1093,10 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                     onChange={(event) => onVersionParameterChange({ verdictWarnThreshold: event.target.value })}
                     disabled={!canEditParameters}
                   />
-                </label>
-                <label className={styles.parameterTile}>
+                </Label>
+                <Label className={styles.parameterTile}>
                   <span>Критический порог</span>
-                  <input
+                  <Input
                     className={styles.numericInput}
                     type="number"
                     min="0"
@@ -1105,11 +1106,11 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                     onChange={(event) => onVersionParameterChange({ verdictFailThreshold: event.target.value })}
                     disabled={!canEditParameters}
                   />
-                </label>
-                <label className={styles.parameterTile}>
+                </Label>
+                <Label className={styles.parameterTile}>
                   <span>Пропуски данных</span>
-                  <select
-                    className={styles.tableSelect}
+                  <Select
+                    className={styles.fluentTableSelect}
                     value={parametersDraft.missingDataPolicy}
                     onChange={(event) => onVersionParameterChange({ missingDataPolicy: event.target.value })}
                     disabled={!canEditParameters}
@@ -1119,11 +1120,11 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                         {label}
                       </option>
                     ))}
-                  </select>
-                </label>
-                <label className={styles.parameterTile}>
+                  </Select>
+                </Label>
+                <Label className={styles.parameterTile}>
                   <span>Знаков округления</span>
-                  <input
+                  <Input
                     className={styles.numericInput}
                     type="number"
                     min="0"
@@ -1133,10 +1134,10 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                     onChange={(event) => onVersionParameterChange({ roundingScale: event.target.value })}
                     disabled={!canEditParameters}
                   />
-                </label>
-                <label className={styles.parameterTile}>
+                </Label>
+                <Label className={styles.parameterTile}>
                   <span>Коэффициент частичного влияния</span>
-                  <input
+                  <Input
                     className={styles.numericInput}
                     type="number"
                     min="0"
@@ -1146,35 +1147,35 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                     onChange={(event) => onVersionParameterChange({ partialImpactFactor: event.target.value })}
                     disabled={!canEditParameters}
                   />
-                </label>
-                <label className={styles.parameterTile}>
+                </Label>
+                <Label className={styles.parameterTile}>
                   <span>Нормализация</span>
-                  <input
-                    type="checkbox"
+                  <Checkbox
+
                     checked={parametersDraft.normalizationEnabled}
                     onChange={(event) => onVersionParameterChange({ normalizationEnabled: event.target.checked })}
                     disabled={!canEditParameters}
                   />
-                </label>
-                <label className={styles.parameterTile}>
+                </Label>
+                <Label className={styles.parameterTile}>
                   <span>Учет весов</span>
-                  <input
-                    type="checkbox"
+                  <Checkbox
+
                     checked={parametersDraft.weightingEnabled}
                     onChange={(event) => onVersionParameterChange({ weightingEnabled: event.target.checked })}
                     disabled={!canEditParameters}
                   />
-                </label>
-                <label className={styles.parameterTile}>
+                </Label>
+                <Label className={styles.parameterTile}>
                   <span>Автор изменений</span>
-                  <input
+                  <Input
                     className={styles.numericInput}
                     type="text"
                     value={parametersDraft.updatedBy}
                     onChange={(event) => onVersionParameterChange({ updatedBy: event.target.value })}
                     disabled={!canEditParameters}
                   />
-                </label>
+                </Label>
               </div>
               {versionParameterErrors.length ? (
                 <div className={styles.parameterValidation}>
@@ -1184,14 +1185,14 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 </div>
               ) : null}
               <div className={styles.parameterActions}>
-                <button type="button" className={styles.secondaryButton} onClick={onValidate} disabled={!versionForPreview || isMutating}>
+                <Button type="button" className={styles.secondaryButton} onClick={onValidate} disabled={!versionForPreview || isMutating}>
                   <ShieldCheck size={16} />
                   Валидация
-                </button>
-                <button type="submit" className={styles.primaryButton} disabled={!canEditParameters || versionParameterErrors.length > 0}>
+                </Button>
+                <Button type="submit" className={styles.primaryButton} disabled={!canEditParameters || versionParameterErrors.length > 0}>
                   <Save size={16} />
                   Сохранить параметры
-                </button>
+                </Button>
               </div>
             </form>
           ) : activeTab === 'history' ? (
@@ -1229,37 +1230,37 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                   </span>
                 </div>
                 <div className={styles.modelRuleActions}>
-                  <button type="button" className={styles.secondaryButton} onClick={onSimulate} disabled={!versionForPreview || !canSimulate || isMutating}>
+                  <Button type="button" className={styles.secondaryButton} onClick={onSimulate} disabled={!versionForPreview || !canSimulate || isMutating}>
                     <FlaskConical size={16} />
                     Симуляция
-                  </button>
+                  </Button>
                 </div>
               </div>
 
               <div className={styles.ruleControlBar}>
-                <label className={styles.searchControl}>
+                <Label className={styles.searchControl}>
                   <Search size={15} />
-                  <input
+                  <Input
                     type="search"
                     value={metricSearch}
                     placeholder="Поиск метрик..."
                     onChange={(event) => setMetricSearch(event.target.value)}
                   />
-                </label>
-                <label className={styles.compactSelect}>
+                </Label>
+                <Label className={styles.compactSelect}>
                   Группа
-                  <select value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
+                  <Select value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
                     <option value="">Все группы</option>
                     {groupOptions.map((group) => (
                       <option key={group.value} value={group.value}>
                         {group.label}
                       </option>
                     ))}
-                  </select>
-                </label>
-                <label className={styles.compactSelect}>
+                  </Select>
+                </Label>
+                <Label className={styles.compactSelect}>
                   Добавить
-                  <select
+                  <Select
                     value={selectedMetricToAddId}
                     onChange={(event) => setMetricToAddId(event.target.value)}
                     disabled={!availableMetrics.length || !canEditRules}
@@ -1270,20 +1271,20 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                         {metric.name}
                       </option>
                     ))}
-                  </select>
-                </label>
-                <label className={styles.compactSelect}>
+                  </Select>
+                </Label>
+                <Label className={styles.compactSelect}>
                   Массово
-                  <select value={bulkAction} onChange={(event) => setBulkAction(event.target.value)} disabled={!canEditRules}>
+                  <Select value={bulkAction} onChange={(event) => setBulkAction(event.target.value)} disabled={!canEditRules}>
                     <option value="">Выберите действие</option>
                     {BULK_ACTIONS.map((action) => (
                       <option key={action.value} value={action.value}>
                         {action.label}
                       </option>
                     ))}
-                  </select>
-                </label>
-                <button
+                  </Select>
+                </Label>
+                <Button
                   type="button"
                   className={styles.secondaryButton}
                   onClick={applyBulkAction}
@@ -1291,8 +1292,8 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 >
                   <SlidersHorizontal size={16} />
                   Применить
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   className={styles.secondaryButton}
                   onClick={() => {
@@ -1305,7 +1306,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 >
                   <Plus size={16} />
                   Добавить метрику
-                </button>
+                </Button>
               </div>
 
               <section className={styles.groupRulesPanel}>
@@ -1320,9 +1321,9 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                     </span>
                   </div>
                   <div className={styles.modelRuleActions}>
-                    <label className={styles.compactSelect}>
+                    <Label className={styles.compactSelect}>
                       Добавить группу
-                      <select
+                      <Select
                         value={selectedGroupToAddId}
                         onChange={(event) => setGroupToAddId(event.target.value)}
                         disabled={!availableGroups.length || !canEditRules}
@@ -1333,9 +1334,9 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                             {metric.groupName}
                           </option>
                         ))}
-                      </select>
-                    </label>
-                    <button
+                      </Select>
+                    </Label>
+                    <Button
                       type="button"
                       className={styles.secondaryButton}
                       onClick={() => {
@@ -1349,19 +1350,19 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                     >
                       <Plus size={16} />
                       Добавить группу метрик
-                    </button>
-                    <label className={styles.compactSelect}>
+                    </Button>
+                    <Label className={styles.compactSelect}>
                       Массово по группам
-                      <select value={bulkGroupAction} onChange={(event) => setBulkGroupAction(event.target.value)} disabled={!canEditRules}>
+                      <Select value={bulkGroupAction} onChange={(event) => setBulkGroupAction(event.target.value)} disabled={!canEditRules}>
                         <option value="">Выберите действие</option>
                         {BULK_ACTIONS.map((action) => (
                           <option key={action.value} value={action.value}>
                             {action.label}
                           </option>
                         ))}
-                      </select>
-                    </label>
-                    <button
+                      </Select>
+                    </Label>
+                    <Button
                       type="button"
                       className={styles.secondaryButton}
                       onClick={applyGroupBulkAction}
@@ -1369,7 +1370,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                     >
                       <SlidersHorizontal size={16} />
                       Применить к группам
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -1433,71 +1434,71 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                 </div>
                               </td>
                               <td>
-                                <label className={styles.toggleLabel}>
-                                  <input
-                                    type="checkbox"
+                                <Label className={styles.toggleLabel}>
+                                  <Checkbox
+
                                     checked={rule.included}
                                     onChange={(event) => onGroupRuleChange(index, { included: event.target.checked })}
                                     disabled={!canEditRules}
                                   />
                                   <span className={styles.toggleText}>{rule.included ? 'Да' : 'Нет'}</span>
-                                </label>
+                                </Label>
                               </td>
                               <td>
-                                <input
+                                <Input
                                   className={styles.numericInput}
                                   type="number"
                                   min="0"
                                   max="100"
                                   step="0.001"
-                                  value={numberValue(rule.weightPercent)}
+                                  value={String(numberValue(rule.weightPercent))}
                                   onChange={(event) => onGroupRuleChange(index, { weightPercent: Number(event.target.value || 0) })}
                                   disabled={!canEditRules}
                                 />
                               </td>
                               <td>
-                                <input
+                                <Input
                                   className={styles.numericInput}
                                   type="number"
                                   step="0.001"
-                                  value={numberValue(rule.minValue)}
+                                  value={String(numberValue(rule.minValue))}
                                   onChange={(event) => onGroupRuleChange(index, { minValue: Number(event.target.value || 0) })}
                                   disabled={!canEditRules}
                                 />
                               </td>
                               <td>
-                                <input
+                                <Input
                                   className={styles.numericInput}
                                   type="number"
                                   step="0.001"
-                                  value={numberValue(rule.targetValue)}
+                                  value={String(numberValue(rule.targetValue))}
                                   onChange={(event) => onGroupRuleChange(index, { targetValue: Number(event.target.value || 0) })}
                                   disabled={!canEditRules}
                                 />
                               </td>
                               <td>
-                                <input
+                                <Input
                                   className={styles.numericInput}
                                   type="number"
                                   step="0.001"
-                                  value={numberValue(rule.warnThreshold)}
+                                  value={String(numberValue(rule.warnThreshold))}
                                   onChange={(event) => onGroupRuleChange(index, { warnThreshold: Number(event.target.value || 0) })}
                                   disabled={!canEditRules}
                                 />
                               </td>
                               <td>
-                                <input
+                                <Input
                                   className={styles.numericInput}
                                   type="number"
                                   step="0.001"
-                                  value={numberValue(rule.failThreshold)}
+                                  value={String(numberValue(rule.failThreshold))}
                                   onChange={(event) => onGroupRuleChange(index, { failThreshold: Number(event.target.value || 0) })}
                                   disabled={!canEditRules}
                                 />
                               </td>
                               <td>
-                                <select
-                                  className={styles.tableSelect}
+                                <Select
+                                  className={styles.fluentTableSelect}
                                   value={rule.aggregation || meta.defaultAggregation || 'average'}
                                   onChange={(event) => onGroupRuleChange(index, { aggregation: event.target.value })}
                                   disabled={!canEditRules}
@@ -1507,10 +1508,10 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                       {AGGREGATION_LABELS[aggregation] ?? aggregation}
                                     </option>
                                   ))}
-                                </select>
+                                </Select>
                               </td>
                               <td>
-                                <input
+                                <Input
                                   className={styles.input}
                                   type="text"
                                   value={(rule.scenarioTypes ?? []).join(', ')}
@@ -1526,8 +1527,8 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                 />
                               </td>
                               <td>
-                                <select
-                                  className={styles.tableSelect}
+                                <Select
+                                  className={styles.fluentTableSelect}
                                   value={rule.impactMode ?? 'FULL'}
                                   onChange={(event) => onGroupRuleChange(index, { impactMode: event.target.value })}
                                   disabled={!canEditRules}
@@ -1537,33 +1538,33 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                       {impactMode.label}
                                     </option>
                                   ))}
-                                </select>
+                                </Select>
                                 {rule.impactMode === 'PARTIAL' ? (
-                                  <input
+                                  <Input
                                     className={styles.numericInput}
                                     type="number"
                                     min="0"
                                     max="1"
                                     step="0.05"
-                                    value={numberValue(rule.impactWeightFactor ?? 0.5)}
+                                    value={String(numberValue(rule.impactWeightFactor ?? 0.5))}
                                     onChange={(event) => onGroupRuleChange(index, { impactWeightFactor: Number(event.target.value || 0) })}
                                     disabled={!canEditRules}
                                   />
                                 ) : null}
                               </td>
                               <td>
-                                <label className={styles.toggleLabel}>
-                                  <input
-                                    type="checkbox"
+                                <Label className={styles.toggleLabel}>
+                                  <Checkbox
+
                                     checked={rule.normalizationEnabled ?? true}
                                     onChange={(event) => onGroupRuleChange(index, { normalizationEnabled: event.target.checked })}
                                     disabled={!canEditRules}
                                   />
                                   <span className={styles.toggleText}>{(rule.normalizationEnabled ?? true) ? 'Да' : 'Нет'}</span>
-                                </label>
+                                </Label>
                               </td>
                               <td>
-                                <input
+                                <Input
                                   className={styles.input}
                                   type="text"
                                   value={rule.normalizationOverride ?? ''}
@@ -1574,17 +1575,17 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                               </td>
                               <td>
                                 <div className={styles.hardGateControls}>
-                                  <label className={styles.toggleLabel}>
-                                    <input
-                                      type="checkbox"
+                                  <Label className={styles.toggleLabel}>
+                                    <Checkbox
+
                                       checked={rule.hardGate}
                                       onChange={(event) => onGroupRuleChange(index, { hardGate: event.target.checked })}
                                       disabled={!canEditRules}
                                     />
                                     <span className={styles.toggleText}>{rule.hardGate ? 'Да' : 'Нет'}</span>
-                                  </label>
-                                  <select
-                                    className={styles.tableSelect}
+                                  </Label>
+                                  <Select
+                                    className={styles.fluentTableSelect}
                                     value={rule.hardGateAction ?? 'block'}
                                     onChange={(event) => onGroupRuleChange(index, { hardGateAction: event.target.value })}
                                     disabled={!canEditRules || !rule.hardGate}
@@ -1594,9 +1595,9 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                         {action.label}
                                       </option>
                                     ))}
-                                  </select>
-                                  <select
-                                    className={styles.tableSelect}
+                                  </Select>
+                                  <Select
+                                    className={styles.fluentTableSelect}
                                     value={rule.severity ?? (rule.hardGate ? 'critical' : 'medium')}
                                     onChange={(event) => onGroupRuleChange(index, { severity: event.target.value })}
                                     disabled={!canEditRules}
@@ -1606,12 +1607,12 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                         {severity.label}
                                       </option>
                                     ))}
-                                  </select>
+                                  </Select>
                                 </div>
                               </td>
                               <td>
                                 <div className={styles.rowActionGroup}>
-                                  <button
+                                  <Button
                                     type="button"
                                     className={styles.iconButton}
                                     title="Переместить группу выше"
@@ -1620,8 +1621,8 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                     disabled={index === 0 || !canEditRules}
                                   >
                                     <ArrowUp size={15} />
-                                  </button>
-                                  <button
+                                  </Button>
+                                  <Button
                                     type="button"
                                     className={styles.iconButton}
                                     title="Переместить группу ниже"
@@ -1630,8 +1631,8 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                     disabled={index >= groupRules.length - 1 || !canEditRules}
                                   >
                                     <ArrowDown size={15} />
-                                  </button>
-                                  <button
+                                  </Button>
+                                  <Button
                                     type="button"
                                     className={styles.iconButton}
                                     title="Удалить группу из модели"
@@ -1640,7 +1641,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                     disabled={!canEditRules}
                                   >
                                     <Trash2 size={15} />
-                                  </button>
+                                  </Button>
                                 </div>
                               </td>
                             </tr>
@@ -1699,60 +1700,60 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                                   {childMeta.description || `${childMeta.sourceType || 'метрика'} · ${childMeta.unit || 'значение'}`}
                                                 </td>
                                                 <td>
-                                                  <input
+                                                  <Input
                                                     className={styles.numericInput}
                                                     type="number"
                                                     min="0"
                                                     max="100"
                                                     step="0.001"
-                                                    value={numberValue(childRule.weightPercent)}
+                                                    value={String(numberValue(childRule.weightPercent))}
                                                     onChange={(event) => onRuleChange(childIndex, { weightPercent: Number(event.target.value || 0) })}
                                                     disabled={!canEditRules}
                                                   />
                                                 </td>
                                                 <td>
-                                                  <input
+                                                  <Input
                                                     className={styles.numericInput}
                                                     type="number"
                                                     step="0.001"
-                                                    value={numberValue(childRule.minValue)}
+                                                    value={String(numberValue(childRule.minValue))}
                                                     onChange={(event) => onRuleChange(childIndex, { minValue: Number(event.target.value || 0) })}
                                                     disabled={!canEditRules}
                                                   />
                                                 </td>
                                                 <td>
-                                                  <input
+                                                  <Input
                                                     className={styles.numericInput}
                                                     type="number"
                                                     step="0.001"
-                                                    value={numberValue(childRule.targetValue)}
+                                                    value={String(numberValue(childRule.targetValue))}
                                                     onChange={(event) => onRuleChange(childIndex, { targetValue: Number(event.target.value || 0) })}
                                                     disabled={!canEditRules}
                                                   />
                                                 </td>
                                                 <td>
-                                                  <input
+                                                  <Input
                                                     className={styles.numericInput}
                                                     type="number"
                                                     step="0.001"
-                                                    value={numberValue(childRule.warnThreshold)}
+                                                    value={String(numberValue(childRule.warnThreshold))}
                                                     onChange={(event) => onRuleChange(childIndex, { warnThreshold: Number(event.target.value || 0) })}
                                                     disabled={!canEditRules}
                                                   />
                                                 </td>
                                                 <td>
-                                                  <input
+                                                  <Input
                                                     className={styles.numericInput}
                                                     type="number"
                                                     step="0.001"
-                                                    value={numberValue(childRule.failThreshold)}
+                                                    value={String(numberValue(childRule.failThreshold))}
                                                     onChange={(event) => onRuleChange(childIndex, { failThreshold: Number(event.target.value || 0) })}
                                                     disabled={!canEditRules}
                                                   />
                                                 </td>
                                                 <td>
-                                                  <select
-                                                    className={styles.tableSelect}
+                                                  <Select
+                                                    className={styles.fluentTableSelect}
                                                     value={childRule.aggregation || childMeta.defaultAggregation || 'average'}
                                                     onChange={(event) => onRuleChange(childIndex, { aggregation: event.target.value })}
                                                     disabled={!canEditRules}
@@ -1762,10 +1763,10 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                                         {AGGREGATION_LABELS[aggregation] ?? aggregation}
                                                       </option>
                                                     ))}
-                                                  </select>
+                                                  </Select>
                                                 </td>
                                                 <td>
-                                                  <input
+                                                  <Input
                                                     className={styles.input}
                                                     type="text"
                                                     value={(childRule.scenarioTypes ?? []).join(', ')}
@@ -1781,8 +1782,8 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                                   />
                                                 </td>
                                                 <td>
-                                                  <select
-                                                    className={styles.tableSelect}
+                                                  <Select
+                                                    className={styles.fluentTableSelect}
                                                     value={childRule.impactMode ?? 'FULL'}
                                                     onChange={(event) => onRuleChange(childIndex, { impactMode: event.target.value })}
                                                     disabled={!canEditRules}
@@ -1792,33 +1793,33 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                                         {impactMode.label}
                                                       </option>
                                                     ))}
-                                                  </select>
+                                                  </Select>
                                                   {childRule.impactMode === 'PARTIAL' ? (
-                                                    <input
+                                                    <Input
                                                       className={styles.numericInput}
                                                       type="number"
                                                       min="0"
                                                       max="1"
                                                       step="0.05"
-                                                      value={numberValue(childRule.impactWeightFactor ?? 0.5)}
+                                                      value={String(numberValue(childRule.impactWeightFactor ?? 0.5))}
                                                       onChange={(event) => onRuleChange(childIndex, { impactWeightFactor: Number(event.target.value || 0) })}
                                                       disabled={!canEditRules}
                                                     />
                                                   ) : null}
                                                 </td>
                                                 <td>
-                                                  <label className={styles.toggleLabel}>
-                                                    <input
-                                                      type="checkbox"
+                                                  <Label className={styles.toggleLabel}>
+                                                    <Checkbox
+
                                                       checked={childRule.normalizationEnabled ?? true}
                                                       onChange={(event) => onRuleChange(childIndex, { normalizationEnabled: event.target.checked })}
                                                       disabled={!canEditRules}
                                                     />
                                                     <span className={styles.toggleText}>{(childRule.normalizationEnabled ?? true) ? 'Да' : 'Нет'}</span>
-                                                  </label>
+                                                  </Label>
                                                 </td>
                                                 <td>
-                                                  <input
+                                                  <Input
                                                     className={styles.input}
                                                     type="text"
                                                     value={childRule.normalizationOverride ?? ''}
@@ -1828,26 +1829,26 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                                   />
                                                 </td>
                                                 <td>
-                                                  <label className={styles.toggleLabel}>
-                                                    <input
-                                                      type="checkbox"
+                                                  <Label className={styles.toggleLabel}>
+                                                    <Checkbox
+
                                                       checked={childRule.hardGate}
                                                       onChange={(event) => onRuleChange(childIndex, { hardGate: event.target.checked })}
                                                       disabled={!canEditRules}
                                                     />
                                                     <span className={styles.toggleText}>{childRule.hardGate ? 'Да' : 'Нет'}</span>
-                                                  </label>
+                                                  </Label>
                                                 </td>
                                                 <td>
-                                                  <label className={styles.toggleLabel}>
-                                                    <input
-                                                      type="checkbox"
+                                                  <Label className={styles.toggleLabel}>
+                                                    <Checkbox
+
                                                       checked={childRule.included}
                                                       onChange={(event) => onRuleChange(childIndex, { included: event.target.checked })}
                                                       disabled={!canEditRules}
                                                     />
                                                     <span className={styles.toggleText}>{childRule.included ? 'Да' : 'Нет'}</span>
-                                                  </label>
+                                                  </Label>
                                                 </td>
                                               </tr>
                                             );
@@ -1933,53 +1934,53 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                             {meta.description || `${meta.sourceType || 'метрика'} · ${meta.unit || 'значение'}`}
                           </td>
                           <td>
-                            <input
+                            <Input
                               className={styles.numericInput}
                               type="number"
-                              value={numberValue(rule.weightPercent)}
+                              value={String(numberValue(rule.weightPercent))}
                               onChange={(event) => onRuleChange(index, { weightPercent: Number(event.target.value || 0) })}
                               disabled={!canEditRules}
                             />
                           </td>
                           <td>
-                            <input
+                            <Input
                               className={styles.numericInput}
                               type="number"
-                              value={numberValue(rule.minValue)}
+                              value={String(numberValue(rule.minValue))}
                               onChange={(event) => onRuleChange(index, { minValue: Number(event.target.value || 0) })}
                               disabled={!canEditRules}
                             />
                           </td>
                           <td>
-                            <input
+                            <Input
                               className={styles.numericInput}
                               type="number"
-                              value={numberValue(rule.targetValue)}
+                              value={String(numberValue(rule.targetValue))}
                               onChange={(event) => onRuleChange(index, { targetValue: Number(event.target.value || 0) })}
                               disabled={!canEditRules}
                             />
                           </td>
                           <td>
-                            <input
+                            <Input
                               className={styles.numericInput}
                               type="number"
-                              value={numberValue(rule.warnThreshold)}
+                              value={String(numberValue(rule.warnThreshold))}
                               onChange={(event) => onRuleChange(index, { warnThreshold: Number(event.target.value || 0) })}
                               disabled={!canEditRules}
                             />
                           </td>
                           <td>
-                            <input
+                            <Input
                               className={styles.numericInput}
                               type="number"
-                              value={numberValue(rule.failThreshold)}
+                              value={String(numberValue(rule.failThreshold))}
                               onChange={(event) => onRuleChange(index, { failThreshold: Number(event.target.value || 0) })}
                               disabled={!canEditRules}
                             />
                           </td>
                           <td>
-                            <select
-                              className={styles.tableSelect}
+                            <Select
+                              className={styles.fluentTableSelect}
                               value={rule.aggregation || meta.defaultAggregation || 'average'}
                               onChange={(event) => onRuleChange(index, { aggregation: event.target.value })}
                               disabled={!canEditRules}
@@ -1989,10 +1990,10 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                   {AGGREGATION_LABELS[aggregation] ?? aggregation}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           </td>
                           <td>
-                            <input
+                            <Input
                               className={styles.input}
                               type="text"
                               value={(rule.scenarioTypes ?? []).join(', ')}
@@ -2008,8 +2009,8 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                             />
                           </td>
                           <td>
-                            <select
-                              className={styles.tableSelect}
+                            <Select
+                              className={styles.fluentTableSelect}
                               value={rule.impactMode ?? 'FULL'}
                               onChange={(event) => onRuleChange(index, { impactMode: event.target.value })}
                               disabled={!canEditRules}
@@ -2019,33 +2020,33 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                   {impactMode.label}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                             {rule.impactMode === 'PARTIAL' ? (
-                              <input
+                              <Input
                                 className={styles.numericInput}
                                 type="number"
                                 min="0"
                                 max="1"
                                 step="0.05"
-                                value={numberValue(rule.impactWeightFactor ?? 0.5)}
+                                value={String(numberValue(rule.impactWeightFactor ?? 0.5))}
                                 onChange={(event) => onRuleChange(index, { impactWeightFactor: Number(event.target.value || 0) })}
                                 disabled={!canEditRules}
                               />
                             ) : null}
                           </td>
                           <td>
-                            <label className={styles.toggleLabel}>
-                              <input
-                                type="checkbox"
+                            <Label className={styles.toggleLabel}>
+                              <Checkbox
+
                                 checked={rule.normalizationEnabled ?? true}
                                 onChange={(event) => onRuleChange(index, { normalizationEnabled: event.target.checked })}
                                 disabled={!canEditRules}
                               />
                               <span className={styles.toggleText}>{(rule.normalizationEnabled ?? true) ? 'Да' : 'Нет'}</span>
-                            </label>
+                            </Label>
                           </td>
                           <td>
-                            <input
+                            <Input
                               className={styles.input}
                               type="text"
                               value={rule.normalizationOverride ?? ''}
@@ -2056,17 +2057,17 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                           </td>
                           <td>
                             <div className={styles.hardGateControls}>
-                              <label className={styles.toggleLabel}>
-                                <input
-                                  type="checkbox"
+                              <Label className={styles.toggleLabel}>
+                                <Checkbox
+
                                   checked={rule.hardGate}
                                   onChange={(event) => onRuleChange(index, { hardGate: event.target.checked })}
                                   disabled={!canEditRules}
                                 />
                                 <span className={styles.toggleText}>{rule.hardGate ? 'Да' : 'Нет'}</span>
-                              </label>
-                              <select
-                                className={styles.tableSelect}
+                              </Label>
+                              <Select
+                                className={styles.fluentTableSelect}
                                 value={rule.hardGateAction ?? 'block'}
                                 onChange={(event) => onRuleChange(index, { hardGateAction: event.target.value })}
                                 disabled={!canEditRules || !rule.hardGate}
@@ -2076,9 +2077,9 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                     {action.label}
                                   </option>
                                 ))}
-                              </select>
-                              <select
-                                className={styles.tableSelect}
+                              </Select>
+                              <Select
+                                className={styles.fluentTableSelect}
                                 value={rule.severity ?? (rule.hardGate ? 'critical' : 'medium')}
                                 onChange={(event) => onRuleChange(index, { severity: event.target.value })}
                                 disabled={!canEditRules}
@@ -2088,23 +2089,23 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                     {severity.label}
                                   </option>
                                 ))}
-                              </select>
+                              </Select>
                             </div>
                           </td>
                           <td>
-                            <label className={styles.toggleLabel}>
-                              <input
-                                type="checkbox"
+                            <Label className={styles.toggleLabel}>
+                              <Checkbox
+
                                 checked={rule.included}
                                 onChange={(event) => onRuleChange(index, { included: event.target.checked })}
                                 disabled={!canEditRules}
                               />
                               <span className={styles.toggleText}>{rule.included ? 'Да' : 'Нет'}</span>
-                            </label>
+                            </Label>
                           </td>
                           <td>
                             <div className={styles.rowActionGroup}>
-                              <button
+                              <Button
                                 type="button"
                                 className={styles.iconButton}
                                 title="Переместить выше"
@@ -2113,8 +2114,8 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                 disabled={index === 0 || !canEditRules}
                               >
                                 <ArrowUp size={15} />
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
                                 className={styles.iconButton}
                                 title="Переместить ниже"
@@ -2123,8 +2124,8 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                 disabled={index >= rules.length - 1 || !canEditRules}
                               >
                                 <ArrowDown size={15} />
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
                                 className={styles.iconButton}
                                 title="Удалить правило"
@@ -2133,7 +2134,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                 disabled={!canEditRules}
                               >
                                 <Trash2 size={15} />
-                              </button>
+                              </Button>
                             </div>
                           </td>
                         </tr>
@@ -2151,13 +2152,13 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
               </div>
             </>
           )}
-        </main>
+        </div>
 
         <aside className={styles.modelPreviewPanel}>
           <section className={styles.previewBlock}>
             <div className={styles.previewTitleRow}>
               <h3>Прогноз по текущей конфигурации</h3>
-              <button
+              <Button
                 type="button"
                 className={styles.iconButton}
                 onClick={onRefreshPolicyPreview}
@@ -2166,7 +2167,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 aria-label="Обновить прогноз"
               >
                 <RefreshCw size={15} />
-              </button>
+              </Button>
             </div>
             <div className={styles.policyGauge}>
               <svg className={styles.policyGaugeSvg} viewBox="0 0 220 112" aria-hidden="true" focusable="false">
@@ -2205,10 +2206,10 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
           <section className={styles.previewBlock}>
             <div className={styles.previewTitleRow}>
               <h3>Влияние изменений</h3>
-              <button type="button" className={styles.ghostButton} onClick={onCompareVersions} disabled={!versionForPreview || isMutating}>
+              <Button type="button" className={styles.ghostButton} onClick={onCompareVersions} disabled={!versionForPreview || isMutating}>
                 <GitCompareArrows size={15} />
                 Сравнить
-              </button>
+              </Button>
             </div>
             <div className={styles.policyImpactList}>
               {impactRows.map((row) => {
@@ -2271,12 +2272,12 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
             </div>
             <div className={styles.previewFooterRow}>
               <span>Обновлено: {formatDateTime(policyPreview?.generatedAt)}</span>
-              <button type="button" className={styles.ghostButton} onClick={onRebalanceWeights} disabled={!canEditRules}>
+              <Button type="button" className={styles.ghostButton} onClick={onRebalanceWeights} disabled={!canEditRules}>
                 Сбалансировать
-              </button>
-              <button type="button" className={styles.ghostButton} onClick={onRevertDraft} disabled={!canEditRules || !versionForPreview?.sourceVersionId}>
+              </Button>
+              <Button type="button" className={styles.ghostButton} onClick={onRevertDraft} disabled={!canEditRules || !versionForPreview?.sourceVersionId}>
                 Отменить
-              </button>
+              </Button>
             </div>
           </section>
 
@@ -2344,37 +2345,37 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
           <section className={styles.previewBlock}>
             <div className={styles.previewTitleRow}>
               <h3>Симуляция запуска</h3>
-              <button type="button" className={styles.ghostButton} onClick={onSimulate} disabled={!versionForPreview || !canSimulate || isMutating}>
+              <Button type="button" className={styles.ghostButton} onClick={onSimulate} disabled={!versionForPreview || !canSimulate || isMutating}>
                 <FlaskConical size={15} />
                 Обновить
-              </button>
+              </Button>
             </div>
             <div className={styles.simulationInputsGrid}>
-              <label className={styles.compactMetricInput}>
+              <Label className={styles.compactMetricInput}>
                 <span>Идентификатор запуска</span>
-                <input
+                <Input
                   className={styles.input}
                   type="text"
                   value={simulationRunId}
                   onChange={(event) => onSimulationRunIdChange(event.target.value)}
                 />
-              </label>
-              <label className={styles.compactMetricInput}>
+              </Label>
+              <Label className={styles.compactMetricInput}>
                 <span>Собрать пропуски</span>
-                <input
-                  type="checkbox"
+                <Checkbox
+
                   checked={collectMissingSimulationValues}
                   onChange={(event) => onCollectMissingSimulationValuesChange(event.target.checked)}
                 />
-              </label>
+              </Label>
             </div>
             <div className={styles.simulationInputsGrid}>
               {rules.slice(0, 6).map((rule) => {
                 const meta = readRuleMeta(rule);
                 return (
-                  <label className={styles.compactMetricInput} key={rule.metricId}>
+                  <Label className={styles.compactMetricInput} key={rule.metricId}>
                     <span>{meta.name}</span>
-                    <input
+                    <Input
                       className={styles.input}
                       type="number"
                       step="any"
@@ -2382,7 +2383,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                       value={simulationInputs[meta.code] ?? ''}
                       onChange={(event) => onSimulationValueChange(meta.code, event.target.value)}
                     />
-                  </label>
+                  </Label>
                 );
               })}
             </div>
@@ -2440,29 +2441,29 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
             <div className={styles.previewTitleRow}>
               <h3>Что-если анализ сигналов</h3>
               <div className={styles.inlineActions}>
-                <button type="button" className={styles.iconButton} onClick={onResetWhatIfChanges} disabled={isMutating} title="Сбросить изменения" aria-label="Сбросить изменения">
+                <Button type="button" className={styles.iconButton} onClick={onResetWhatIfChanges} disabled={isMutating} title="Сбросить изменения" aria-label="Сбросить изменения">
                   <RotateCcw size={15} />
-                </button>
-                <button type="button" className={styles.ghostButton} onClick={onRunWhatIf} disabled={!versionForPreview || !canRunWhatIf || isMutating}>
+                </Button>
+                <Button type="button" className={styles.ghostButton} onClick={onRunWhatIf} disabled={!versionForPreview || !canRunWhatIf || isMutating}>
                   <FlaskConical size={15} />
                   Пересчитать
-                </button>
+                </Button>
               </div>
             </div>
 
             <div className={styles.simulationInputsGrid}>
-              <label className={styles.compactMetricInput}>
+              <Label className={styles.compactMetricInput}>
                 <span>Название сценария</span>
-                <input
+                <Input
                   className={styles.input}
                   type="text"
                   value={whatIfScenarioName}
                   onChange={(event) => onWhatIfScenarioNameChange(event.target.value)}
                 />
-              </label>
-              <label className={styles.compactMetricInput}>
+              </Label>
+              <Label className={styles.compactMetricInput}>
                 <span>Чувствительность, %</span>
-                <input
+                <Input
                   className={styles.input}
                   type="number"
                   min={1}
@@ -2471,15 +2472,15 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                   value={whatIfSensitivityPercent}
                   onChange={(event) => onWhatIfSensitivityPercentChange(event.target.value)}
                 />
-              </label>
-              <label className={styles.compactMetricInput}>
+              </Label>
+              <Label className={styles.compactMetricInput}>
                 <span>Сохранить сценарий</span>
-                <input
-                  type="checkbox"
+                <Checkbox
+
                   checked={saveWhatIfScenario}
                   onChange={(event) => onSaveWhatIfScenarioChange(event.target.checked)}
                 />
-              </label>
+              </Label>
               </div>
 
               <div className={styles.simulationInputsGrid}>
@@ -2489,32 +2490,31 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                   );
                   const rangeValue = value || String(signal.currentValue ?? signal.minValue ?? 0);
                   return (
-                    <label className={styles.compactMetricInput} key={signal.code}>
+                    <Label className={styles.compactMetricInput} key={signal.code}>
                       <span title={signal.description ?? signal.label}>{signal.label}</span>
                       {signal.inputType === 'segmented' && signal.options?.length ? (
-                        <select
-                          className={styles.input}
+                        <Select
                           value={value || '0'}
                           onChange={(event) => onWhatIfSignalValueChange(signal.code, event.target.value)}
                         >
                           {signal.options.map((option) => (
                             <option key={`${signal.code}-${option.value}`} value={option.value}>{option.label}</option>
                           ))}
-                        </select>
+                        </Select>
                       ) : (
                         <>
                           {signal.inputType === 'slider' && signal.maxValue !== undefined && signal.maxValue !== null ? (
-                            <input
+                            <Slider
                               className={styles.rangeInput}
-                              type="range"
                               min={signal.minValue ?? 0}
                               max={signal.maxValue}
-                              step={signal.step ?? 'any'}
-                              value={rangeValue}
-                              onChange={(event) => onWhatIfSignalValueChange(signal.code, event.target.value)}
+                              step={Number(signal.step) || 1}
+                              value={Number(rangeValue)}
+                              aria-label={`${signal.label ?? signal.code}: значение`}
+                              onChange={(_, data) => onWhatIfSignalValueChange(signal.code, String(data.value))}
                             />
                           ) : null}
-                          <input
+                          <Input
                             className={styles.input}
                             type="number"
                             min={signal.minValue ?? undefined}
@@ -2530,7 +2530,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                       {signal.currentValue !== undefined && signal.currentValue !== null ? (
                         <small>Было: {formatWhatIfValue(signal.currentValue, signal.unit)}</small>
                       ) : null}
-                    </label>
+                    </Label>
                   );
                 }) : (
                   <p className={styles.smallText}>

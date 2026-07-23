@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.openapi.tool;
 
 import com.svedentsov.qa.agent.openapi.model.EndpointInfo;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
@@ -15,13 +16,22 @@ import java.util.stream.Stream;
 @Service
 public class SpringEndpointInspector {
 
-    private final RequestMappingHandlerMapping handlerMapping;
+    private final ObjectProvider<RequestMappingHandlerMapping> handlerMappingProvider;
 
-    public SpringEndpointInspector(@Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping handlerMapping) {
-        this.handlerMapping = handlerMapping;
+    public SpringEndpointInspector(
+            @Qualifier("requestMappingHandlerMapping")
+            ObjectProvider<RequestMappingHandlerMapping> handlerMappingProvider
+    ) {
+        this.handlerMappingProvider = handlerMappingProvider;
     }
 
     public List<EndpointInfo> getImplementedEndpoints() {
+        RequestMappingHandlerMapping handlerMapping = handlerMappingProvider.getIfAvailable();
+        if (handlerMapping == null) {
+            log.debug("RequestMappingHandlerMapping is unavailable; endpoint inspection is skipped");
+            return List.of();
+        }
+
         // Исключаем системные эндпоинты Spring Boot (actuator, error)
         List<String> excludedPrefixes = List.of("/error", "/actuator");
 

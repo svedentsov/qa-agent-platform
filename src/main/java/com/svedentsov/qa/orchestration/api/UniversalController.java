@@ -11,6 +11,7 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer;
 import com.svedentsov.qa.shared.task.TaskSubmissionResponse;
 import com.svedentsov.qa.orchestration.stream.AssistantEventStreamService;
 import com.svedentsov.qa.orchestration.stream.AssistantStreamCursor;
+import com.svedentsov.qa.orchestration.stream.AssistantStreamFaultInjector;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -50,6 +51,7 @@ public class UniversalController {
     private final ObjectMapper objectMapper;
     private final AssistantEventStreamService assistantEventStreamService;
     private final SecurityContextAccessor securityContextAccessor;
+    private final AssistantStreamFaultInjector assistantStreamFaultInjector;
 
     @PostMapping("/ask")
     @Operation(summary = "Универсальный асинхронный запрос (Запрос-Ответ)")
@@ -117,6 +119,7 @@ public class UniversalController {
                                     .build())
                             .takeUntilOther(shared.ignoreElements())
             ));
+            body = assistantStreamFaultInjector.beforeFirstEvent(body);
             return ResponseEntity.ok().contentType(MediaType.TEXT_EVENT_STREAM).body(body);
         });
     }

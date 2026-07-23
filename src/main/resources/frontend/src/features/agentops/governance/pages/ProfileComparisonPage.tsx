@@ -26,6 +26,7 @@ import {
   EvaluationProfileComparisonProfileScoreDto,
 } from '../types';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Checkbox, Input, Label, Select } from '@fluentui/react-components';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type ProfileLike = {
@@ -461,33 +462,33 @@ export const ProfileComparisonPage: React.FC = () => {
       )}
       toolbar={(
         <div className={styles.profileComparisonToolbar}>
-          <label className={styles.profileComparisonCompactField}>
+          <Label className={styles.profileComparisonCompactField}>
             <span>Среда</span>
-            <input
+            <Input
               className={styles.input}
               value={environment}
               onChange={(event) => setEnvironment(event.target.value)}
               placeholder="прод, стейдж"
             />
-          </label>
-          <label className={styles.profileComparisonRunField}>
+          </Label>
+          <Label className={styles.profileComparisonRunField}>
             <span>ID запуска</span>
-            <input
+            <Input
               className={styles.input}
               value={runId}
               onChange={(event) => setRunId(event.target.value)}
               placeholder="UUID запуска"
             />
-          </label>
-          <label className={styles.profileComparisonCheck}>
-            <input
-              type="checkbox"
+          </Label>
+          <Label className={styles.profileComparisonCheck}>
+            <Checkbox
+
               checked={differencesOnly}
               onChange={(event) => setDifferencesOnly(event.target.checked)}
             />
             <span>Только различия</span>
-          </label>
-          <button
+          </Label>
+          <Button
             type="button"
             className={styles.secondaryButton}
             onClick={() => comparison.refetch()}
@@ -495,7 +496,7 @@ export const ProfileComparisonPage: React.FC = () => {
           >
             <RefreshCw size={16} />
             Обновить
-          </button>
+          </Button>
         </div>
       )}
     >
@@ -522,7 +523,7 @@ export const ProfileComparisonPage: React.FC = () => {
               const disabled = !selected && selectedIds.length >= 3;
               const responseProfile = responseProfiles.find((item) => item.modelVersionId === versionId);
               return (
-                <button
+                <Button
                   key={versionId}
                   type="button"
                   className={`${styles.profileComparisonProfileCard} ${selected ? styles.profileComparisonProfileCardSelected : ''}`}
@@ -538,14 +539,13 @@ export const ProfileComparisonPage: React.FC = () => {
                     <small>{profileDisplayDescription(profile)}</small>
                     <span>{domainDisplayName(profile)}</span>
                   </span>
-                </button>
+                </Button>
               );
             })}
             {!profilesLoading && profiles.length ? (
-              <label className={`${styles.profileComparisonAddCard} ${selectedIds.length >= 3 ? styles.profileComparisonAddCardDisabled : ''}`}>
+              <Label className={`${styles.profileComparisonAddCard} ${selectedIds.length >= 3 ? styles.profileComparisonAddCardDisabled : ''}`}>
                 <span>Добавить профиль</span>
-                <select
-                  className={styles.select}
+                <Select
                   value=""
                   onChange={(event) => addProfile(event.target.value)}
                   disabled={selectedIds.length >= 3}
@@ -558,28 +558,28 @@ export const ProfileComparisonPage: React.FC = () => {
                         {profileDisplayName(profile)}
                       </option>
                     ))}
-                </select>
-              </label>
+                </Select>
+              </Label>
             ) : null}
           </div>
           {!profilesLoading && profiles.length ? (
           <div className={styles.profileComparisonBaselineRow}>
             <SlidersHorizontal size={16} />
             <span>База</span>
-            <select className={styles.select} value={baselineId} onChange={(event) => setBaselineId(event.target.value)}>
+            <Select value={baselineId} onChange={(event) => setBaselineId(event.target.value)}>
               {responseProfiles.map((profile) => (
                 <option key={profile.modelVersionId} value={profile.modelVersionId}>
                   {profileDisplayName(profile)}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           ) : null}
         </section>
 
         {profilesLoading ? (
           <div className={styles.profileComparisonLayout} role="status" aria-label="Загрузка сравнения профилей">
-            <main className={styles.profileComparisonMain}>
+            <div className={styles.profileComparisonMain}>
               <section className={styles.profileComparisonTablePanel}>
                 <div className={styles.profileComparisonSectionNav}>
                   {skeletonKeys.slice(0, 3).map((key) => (
@@ -597,7 +597,7 @@ export const ProfileComparisonPage: React.FC = () => {
                   </div>
                 </div>
               </section>
-            </main>
+            </div>
             <aside className={styles.profileComparisonAside}>
               {skeletonKeys.slice(0, 3).map((key) => (
                 <section key={key} className={styles.profileComparisonAsidePanel}>
@@ -622,11 +622,11 @@ export const ProfileComparisonPage: React.FC = () => {
           </section>
         ) : (
           <div className={styles.profileComparisonLayout}>
-            <main className={styles.profileComparisonMain}>
+            <div className={styles.profileComparisonMain}>
               <section className={styles.profileComparisonTablePanel}>
                 <nav className={styles.profileComparisonSectionNav} aria-label="Разделы сравнения">
                   {(data?.sections ?? []).map((section) => (
-                    <button
+                    <Button
                       key={section.code}
                       type="button"
                       className={`${styles.profileComparisonSectionButton} ${section.code === activeSection?.code ? styles.profileComparisonSectionButtonActive : ''}`}
@@ -635,7 +635,7 @@ export const ProfileComparisonPage: React.FC = () => {
                     >
                       {translateText(section.title)}
                       <span>{section.rows.length}</span>
-                    </button>
+                    </Button>
                   ))}
                 </nav>
 
@@ -733,7 +733,7 @@ export const ProfileComparisonPage: React.FC = () => {
                   <p className={styles.profileComparisonMuted}>Различия появятся после загрузки сравнения.</p>
                 )}
               </section>
-            </main>
+            </div>
 
             <aside className={styles.profileComparisonAside}>
               <section className={styles.profileComparisonAsidePanel}>

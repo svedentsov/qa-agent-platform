@@ -1,4 +1,5 @@
 import React, { CSSProperties, useEffect, useMemo, useState } from 'react';
+import { Button, Field, Textarea } from '@fluentui/react-components';
 import {
   Activity,
   AlertTriangle,
@@ -24,6 +25,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useRouter } from '../../../../hooks/useRouter';
+import { AppDialog } from '../../../../components/fluent/AppDialog';
 import {
   useRetryFailureDiagnosticsRun,
   useCreateRunScenarioDraft,
@@ -46,6 +48,7 @@ import type {
   RunMonitoringTone,
 } from '../types';
 import styles from './RunMonitoringPage.module.css';
+import { Input, Label } from '@fluentui/react-components';
 
 type Decision = 'accepted' | 'rejected' | 'needs_changes' | 'overridden';
 type TimelineView = 'timeline' | 'dag';
@@ -237,31 +240,30 @@ const DecisionDialog: React.FC<{
   const title = decision === 'accepted' ? 'Утвердить' : decision === 'rejected' ? 'Отклонить' : 'Нужны правки';
 
   return (
-    <div className={styles.dialogBackdrop} role="presentation">
-      <div className={styles.dialog} role="dialog" aria-modal="true" aria-label={title}>
-        <header className={styles.dialogHeader}>
-          <strong>{title}</strong>
-          <button type="button" className={styles.iconButton} onClick={onCancel} aria-label="Закрыть">
-            <X size={16} />
-          </button>
-        </header>
-        <textarea
+    <AppDialog
+      open
+      onOpenChange={(open) => !open && !busy && onCancel()}
+      title={title}
+      width={520}
+      actions={(
+        <>
+          <Button appearance="secondary" onClick={onCancel} disabled={busy}>Отмена</Button>
+          <Button appearance="primary" onClick={() => onSubmit(comment)} disabled={busy}>
+            {busy ? 'Сохранение…' : 'Сохранить'}
+          </Button>
+        </>
+      )}
+    >
+      <Field label="Комментарий к решению">
+        <Textarea
           value={comment}
-          onChange={(event) => setComment(event.target.value)}
-          className={styles.dialogTextarea}
+          onChange={(_, data) => setComment(data.value)}
           rows={4}
+          resize="vertical"
           placeholder="Комментарий к решению"
         />
-        <footer className={styles.dialogFooter}>
-          <button type="button" className={styles.secondaryButton} onClick={onCancel} disabled={busy}>
-            Отмена
-          </button>
-          <button type="button" className={styles.primaryButton} onClick={() => onSubmit(comment)} disabled={busy}>
-            {busy ? 'Сохранение...' : 'Сохранить'}
-          </button>
-        </footer>
-      </div>
-    </div>
+      </Field>
+    </AppDialog>
   );
 };
 
@@ -513,9 +515,9 @@ export const RunMonitoringPage: React.FC = () => {
         <div className={styles.errorState}>
           <strong>Не удалось загрузить мониторинг</strong>
           <span>Запуск: {runId}</span>
-          <button type="button" className={styles.secondaryButton} onClick={refresh}>
+          <Button type="button" className={styles.secondaryButton} onClick={refresh}>
             Повторить
-          </button>
+          </Button>
         </div>
       </AgentOpsGovernanceTemplate>
     );
@@ -526,7 +528,7 @@ export const RunMonitoringPage: React.FC = () => {
       <div className={styles.monitorPage}>
         <RunMonitoringHeader data={data} streamStatus={stream.status} onRefresh={refresh} refreshing={monitoringQuery.isFetching} />
         <MetadataStrip data={data} />
-        <main className={styles.monitorGrid}>
+        <div className={styles.monitorGrid}>
           <EventLog
             events={filteredEvents}
             totalEvents={data.eventLog.length}
@@ -567,7 +569,7 @@ export const RunMonitoringPage: React.FC = () => {
             selectedMetricKey={selectedMetricKey}
             onMetricSelect={handleMetricSelect}
           />
-        </main>
+        </div>
       </div>
       {decision ? (
         <DecisionDialog
@@ -594,10 +596,10 @@ const RecentRunsStartPage: React.FC<{
         <h1>Мониторинг тестового прогона</h1>
         <span>Выберите один из последних прогонов оценки</span>
       </div>
-      <button type="button" className={styles.refreshButton} onClick={onRefresh} disabled={loading}>
+      <Button type="button" className={styles.refreshButton} onClick={onRefresh} disabled={loading}>
         <RefreshCw size={15} className={loading ? styles.spin : undefined} />
         Обновить
-      </button>
+      </Button>
     </header>
     {loading ? (
       <div className={styles.skeletonGrid} />
@@ -638,13 +640,13 @@ const RecentRunsStartPage: React.FC<{
                 <dd>{formatCost(run.costUsd)}</dd>
               </div>
             </dl>
-            <button
+            <Button
               type="button"
               className={styles.primaryButton}
               onClick={() => onOpen(run.monitoringPath ?? `/agentops/runs/${encodeURIComponent(run.runId)}/monitoring`)}
             >
               Открыть мониторинг
-            </button>
+            </Button>
           </article>
         ))}
       </section>
@@ -678,10 +680,10 @@ const RunMonitoringHeader: React.FC<{
       {streamStatusLabel(streamStatus, data.pageState.freshnessSeconds)}
       {data.header.stale ? ' · данные устарели' : ''}
     </span>
-    <button type="button" className={styles.refreshButton} onClick={onRefresh} disabled={refreshing} aria-label="Обновить сейчас">
+    <Button type="button" className={styles.refreshButton} onClick={onRefresh} disabled={refreshing} aria-label="Обновить сейчас">
       <RefreshCw size={15} className={refreshing ? styles.spin : undefined} />
       Обновить
-    </button>
+    </Button>
   </header>
 );
 
@@ -713,25 +715,25 @@ const EventLog: React.FC<{
       <span>{events.length} / {totalEvents}</span>
     </header>
     <div className={styles.eventTools}>
-      <label className={styles.searchBox}>
+      <Label className={styles.searchBox}>
         <Search size={14} />
-        <input
+        <Input
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder="Поиск события"
           aria-label="Поиск по событиям"
         />
-      </label>
+      </Label>
       <div className={styles.eventFilters} aria-label="Фильтры событий">
         {eventFilters.map((item) => (
-          <button
+          <Button
             type="button"
             key={item.key}
             className={filter === item.key ? styles.activeFilter : undefined}
             onClick={() => onFilterChange(item.key)}
           >
             {item.label}
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -739,7 +741,7 @@ const EventLog: React.FC<{
       {events.length ? events.map((event) => {
         const Icon = eventIcons[event.icon] ?? Circle;
         return (
-          <button
+          <Button
             type="button"
             key={event.id}
             className={`${styles.eventRow} ${selectedEventId === event.id ? styles.eventRowSelected : ''}`}
@@ -758,7 +760,7 @@ const EventLog: React.FC<{
                 <small key={detail}>{detail}</small>
               ))}
             </div>
-          </button>
+          </Button>
         );
       }) : <div className={styles.eventEmpty}>События по текущему фильтру не найдены.</div>}
     </div>
@@ -775,24 +777,24 @@ const TimelinePanel: React.FC<{
 }> = ({ data, activeView, onViewChange, selectedStep, onStepSelect }) => (
   <section className={styles.timelinePanel}>
     <header className={styles.timelineTabs}>
-      <button
+      <Button
         type="button"
         className={activeView === 'timeline' ? styles.activeTab : undefined}
         onClick={() => onViewChange('timeline')}
       >
         Таймлайн
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
         className={activeView === 'dag' ? styles.activeTab : undefined}
         onClick={() => onViewChange('dag')}
       >
         Граф
-      </button>
+      </Button>
       <span className={styles.timelineSpacer} />
-      <button type="button" className={styles.iconButton} aria-label="Развернуть" title="Развернуть">
+      <Button type="button" className={styles.iconButton} aria-label="Развернуть" title="Развернуть">
         <Maximize2 size={15} />
-      </button>
+      </Button>
     </header>
     {activeView === 'timeline' ? <TimelineRuler data={data} /> : null}
     <div className={styles.dagCanvas} data-view={activeView}>
@@ -838,7 +840,7 @@ const StepCard: React.FC<{
 }> = ({ step, index, selected, onSelect }) => {
   const Icon = step.blocked ? AlertTriangle : step.active ? RefreshCw : step.progressPercent === 100 ? CheckCircle2 : Clock3;
   return (
-    <button
+    <Button
       type="button"
       className={`${styles.stepCard} ${toneClass(step.tone)} ${step.active ? styles.stepCardActive : ''} ${selected ? styles.stepCardSelected : ''}`}
       style={stepGridStyle(index)}
@@ -869,7 +871,7 @@ const StepCard: React.FC<{
         </div>
       </dl>
       {step.counters.length ? <StepCounters counters={step.counters} /> : null}
-    </button>
+    </Button>
   );
 };
 
@@ -921,7 +923,7 @@ const CurrentTaskPanel: React.FC<{ data: RunMonitoringResponse }> = ({ data }) =
       <section className={`${styles.currentTaskPanel} ${collapsed ? styles.currentTaskCollapsed : ''}`}>
         <header>
           <strong>Текущая задача</strong>
-          <button
+          <Button
             type="button"
             className={`${styles.iconButton} ${styles.currentTaskToggle}`}
             onClick={() => setCollapsed((value) => !value)}
@@ -931,7 +933,7 @@ const CurrentTaskPanel: React.FC<{ data: RunMonitoringResponse }> = ({ data }) =
             title={toggleLabel}
           >
             <ToggleIcon size={16} />
-          </button>
+          </Button>
         </header>
         {collapsed ? null : (
           <div id={bodyId} className={styles.currentTaskEmpty}>
@@ -945,7 +947,7 @@ const CurrentTaskPanel: React.FC<{ data: RunMonitoringResponse }> = ({ data }) =
     <section className={`${styles.currentTaskPanel} ${collapsed ? styles.currentTaskCollapsed : ''}`}>
       <header>
         <strong>Текущая задача</strong>
-        <button
+        <Button
           type="button"
           className={`${styles.iconButton} ${styles.currentTaskToggle}`}
           onClick={() => setCollapsed((value) => !value)}
@@ -955,7 +957,7 @@ const CurrentTaskPanel: React.FC<{ data: RunMonitoringResponse }> = ({ data }) =
           title={toggleLabel}
         >
           <ToggleIcon size={16} />
-        </button>
+        </Button>
       </header>
       {collapsed ? null : <div id={bodyId} className={styles.currentTaskBody}>
         <div className={styles.currentTaskText}>
@@ -1157,7 +1159,7 @@ const ActionButton: React.FC<{ action: RunMonitoringActionButton; onClick?: () =
   const Icon = actionIcons[action.icon] ?? Circle;
   return (
     <div className={styles.actionItem}>
-      <button
+      <Button
         type="button"
         className={`${styles.actionButton} ${toneClass(action.tone)}`}
         onClick={onClick}
@@ -1167,7 +1169,7 @@ const ActionButton: React.FC<{ action: RunMonitoringActionButton; onClick?: () =
       >
         <Icon size={16} />
         <span>{busy ? 'Выполняется...' : action.label}</span>
-      </button>
+      </Button>
       {!action.enabled && action.disabledReason ? <small>{action.disabledReason}</small> : null}
     </div>
   );
@@ -1181,7 +1183,7 @@ const MetricTile: React.FC<{ tile: RunMonitoringMetricTile; selected: boolean; o
   <article className={`${styles.metricTile} ${selected ? styles.metricTileSelected : ''}`}>
     <header>
       <span>{tile.title}</span>
-      <button
+      <Button
         type="button"
         className={styles.metricInfoButton}
         onClick={onSelect}
@@ -1189,7 +1191,7 @@ const MetricTile: React.FC<{ tile: RunMonitoringMetricTile; selected: boolean; o
         aria-label={`Описание метрики ${tile.title}`}
       >
         <Info size={12} />
-      </button>
+      </Button>
     </header>
     <strong>{tile.value}</strong>
     {tile.delta ? <small className={toneClass(tile.tone)}>{tile.delta}</small> : <small>{tile.deltaLabel}</small>}

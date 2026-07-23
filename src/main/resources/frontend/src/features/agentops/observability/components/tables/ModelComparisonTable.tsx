@@ -2,6 +2,7 @@ import React from 'react';
 import { ModelComparisonRowDto } from '../../types';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 import styles from '../../styles/ObservabilityDashboard.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface ModelComparisonTableProps {
   rows: ModelComparisonRowDto[];
@@ -49,7 +50,7 @@ export const ModelComparisonTable: React.FC<ModelComparisonTableProps> = ({ rows
   };
 
   const renderHeaderButton = (label: string, key: keyof ModelComparisonRowDto) => (
-    <button
+    <Button
       type="button"
       className={styles.tableHeaderButton}
       onClick={() => handleSort(key)}
@@ -57,7 +58,7 @@ export const ModelComparisonTable: React.FC<ModelComparisonTableProps> = ({ rows
     >
       {label}
       {sortKey === key ? (sortDirection === 'asc' ? ' ↑' : ' ↓') : ''}
-    </button>
+    </Button>
   );
 
   const formatModelName = (value?: string): string => {
@@ -83,9 +84,9 @@ export const ModelComparisonTable: React.FC<ModelComparisonTableProps> = ({ rows
       <div className={styles.errorState}>
         <div>Не удалось загрузить модели: {errorMessage}</div>
         {onRetry && (
-          <button type="button" className={styles.secondaryButton} onClick={onRetry}>
+          <Button type="button" className={styles.secondaryButton} onClick={onRetry}>
             Повторить
-          </button>
+          </Button>
         )}
       </div>
     );

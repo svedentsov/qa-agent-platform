@@ -367,13 +367,13 @@ describe('MetricDomainsPage', () => {
     const user = userEvent.setup();
     render(<MetricDomainsPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Конфигурация' }));
+    await user.click(screen.getByRole('tab', { name: 'Конфигурация' }));
     expect(screen.getByText('Жесткие условия')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Наследование' }));
+    await user.click(screen.getByRole('tab', { name: 'Наследование' }));
     expect(screen.getByText('Сводка наследования')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'История изменений' }));
+    await user.click(screen.getByRole('tab', { name: 'История изменений' }));
     expect(screen.getByText('Изменение домена')).toBeTruthy();
   });
 
@@ -394,7 +394,7 @@ describe('MetricDomainsPage', () => {
       createProfile: true,
     })));
 
-    await user.click(screen.getByTitle('Редактировать домен'));
+    await user.click(await screen.findByRole('button', { name: 'Редактировать домен' }));
     const nameInput = screen.getByDisplayValue('Клиентская поддержка');
     await user.clear(nameInput);
     await user.type(nameInput, 'Поддержка клиентов');

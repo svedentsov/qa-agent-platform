@@ -8,6 +8,8 @@ export type SourceCitationIdentity = {
   contentHash?: string;
 };
 
+export type SourceCitationTransportStatus = 'UNVERIFIED' | undefined;
+
 const metadataText = (source: SourceCitation, ...keys: string[]): string | undefined => {
   for (const key of keys) {
     const value = source.metadata?.[key];
@@ -24,6 +26,10 @@ export const sourceCitationIdentity = (source: SourceCitation): SourceCitationId
   versionId: metadataText(source, 'versionId', 'version_id'),
   contentHash: metadataText(source, 'contentHash', 'content_hash'),
 });
+
+export const sourceCitationTransportStatus = (source: SourceCitation): SourceCitationTransportStatus => (
+  source.metadata?.transportValidationStatus === 'UNVERIFIED' ? 'UNVERIFIED' : undefined
+);
 
 export const abbreviatedIdentity = (value?: string): string | undefined => {
   if (!value) return undefined;

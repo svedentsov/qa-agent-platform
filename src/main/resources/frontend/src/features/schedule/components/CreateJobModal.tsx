@@ -1,7 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { AlertTriangle, CheckCircle2, Clock, RefreshCw, XCircle } from 'lucide-react';
+import {
+    Button,
+    Checkbox,
+    Field as FormField,
+    Input,
+    Radio,
+    RadioGroup,
+    Select,
+    Textarea,
+} from '@fluentui/react-components';
+import {
+    ArrowClockwise20Regular,
+    CheckmarkCircle20Regular,
+    Clock20Regular,
+    DismissCircle20Regular,
+    Warning20Regular,
+} from '@fluentui/react-icons';
 import {
     CreateScheduledJobRequest,
     FieldValidationError,
@@ -12,8 +28,8 @@ import {
     ScheduledExecutionMode,
     ScheduleWarning
 } from '../types/schedule.types';
-import { FormField, FormFieldsGrid, Modal } from '../../../components';
-import { Button } from '../../../components/elements';
+import { FormFieldsGrid } from '../../../components';
+import { AppDialog } from '../../../components/fluent';
 import * as api from '../api/scheduleApi';
 import styles from './CreateJobModal.module.css';
 
@@ -74,17 +90,6 @@ const initialFormData: FormData = {
     maxRetries: 3,
     timeoutMs: 300000,
     enabled: true,
-};
-
-const activateSegmentWithKeyboard = (
-    event: React.KeyboardEvent<HTMLButtonElement>,
-    activate: () => void
-) => {
-    if (event.key !== 'Enter' && event.key !== ' ') {
-        return;
-    }
-    event.preventDefault();
-    activate();
 };
 
 const triggerLabels: Record<JobTriggerType, string> = {
@@ -272,6 +277,15 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
     const errors = preview?.errors ?? [];
     const isValid = preview?.valid === true;
 
+    const fieldValidation = (...fields: string[]) => {
+        const validationMessage = fields
+            .map(field => getFieldError(errors, field))
+            .find((message): message is string => Boolean(message));
+        return validationMessage
+            ? { validationState: 'error' as const, validationMessage }
+            : {};
+    };
+
     const submitModeFromEvent = (event: React.FormEvent<HTMLFormElement>) => {
         const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
         const value = submitter?.getAttribute('data-submit-mode');
@@ -319,93 +333,86 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
         setFormData({ ...formData, triggerType });
     };
 
-    const renderFieldError = (field: string) => {
-        const message = getFieldError(errors, field);
-        if (!message) return null;
-        return <div className={styles.fieldError}>{message}</div>;
-    };
-
     const renderTriggerField = () => {
         if (formData.triggerType === 'CRON') {
             return (
-                <FormField label="Выражение расписания">
-                    <input
+                <FormField
+                    label="Выражение расписания"
+                    hint="Поддерживаются 5- и 6-польные выражения."
+                    {...fieldValidation('cronExpression')}
+                >
+                    <Input
                         type="text"
-                        className={`${styles.input} ${getFieldError(errors, 'cronExpression') ? styles.invalid : ''}`}
+                        className={styles.input}
                         value={formData.cronExpression}
-                        onChange={(e) => setFormData({ ...formData, cronExpression: e.target.value })}
+                        onChange={(_, data) => setFormData({ ...formData, cronExpression: data.value })}
                         placeholder="0 2 * * *"
                     />
-                    <div className={styles.helpText}>Поддерживаются 5- и 6-польные выражения.</div>
-                    {renderFieldError('cronExpression')}
                 </FormField>
             );
         }
 
         if (formData.triggerType === 'INTERVAL') {
             return (
-                <FormField label="Интервал, мс">
-                    <input
+                <FormField label="Интервал, мс" {...fieldValidation('intervalMs')}>
+                    <Input
                         type="number"
-                        className={`${styles.input} ${getFieldError(errors, 'intervalMs') ? styles.invalid : ''}`}
-                        value={formData.intervalMs ?? ''}
-                        onChange={(e) => setFormData({ ...formData, intervalMs: parseInt(e.target.value, 10) || null })}
+                        className={styles.input}
+                        value={formData.intervalMs == null ? '' : String(formData.intervalMs)}
+                        onChange={(_, data) => setFormData({ ...formData, intervalMs: parseInt(data.value, 10) || null })}
                         min={1000}
                     />
-                    {renderFieldError('intervalMs')}
                 </FormField>
             );
         }
 
         if (formData.triggerType === 'EVENT') {
             return (
-                <FormField label="Событие">
-                    <input
+                <FormField label="Событие" hint="Событийные задачи не имеют прогнозируемых будущих запусков.">
+                    <Input
                         type="text"
                         className={styles.input}
                         value="Запуск по внешнему событию"
                         disabled
                     />
-                    <div className={styles.helpText}>Событийные задачи не имеют прогнозируемых будущих запусков.</div>
                 </FormField>
             );
         }
 
         return (
-            <FormField label="Дата и время запуска">
-                <input
+            <FormField label="Дата и время запуска" {...fieldValidation('executeAt')}>
+                <Input
                     type="datetime-local"
-                    className={`${styles.input} ${getFieldError(errors, 'executeAt') ? styles.invalid : ''}`}
+                    className={styles.input}
                     value={formData.executeAt}
-                    onChange={(e) => setFormData({ ...formData, executeAt: e.target.value })}
+                    onChange={(_, data) => setFormData({ ...formData, executeAt: data.value })}
                 />
-                {renderFieldError('executeAt')}
             </FormField>
         );
     };
 
     const footer = (
         <>
-            <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            <Button appearance="secondary" onClick={onClose} disabled={isSubmitting}>
                 Отмена
             </Button>
             <Button
-                variant="primary"
+                appearance="primary"
                 type="submit"
                 form="create-job-form"
                 data-submit-mode="save"
                 onClick={() => setSubmitMode('save')}
-                disabled={isSubmitting || isPreviewLoading || !isValid}
+                disabled={isSubmitting || isPreviewLoading}
             >
                 {isSubmitting ? 'Сохранение...' : 'Сохранить'}
             </Button>
             <Button
-                variant="primary"
+                appearance="primary"
                 type="submit"
                 form="create-job-form"
                 data-submit-mode="saveAndRun"
                 onClick={() => setSubmitMode('saveAndRun')}
-                disabled={isSubmitting || isPreviewLoading || !isValid}
+                disabled={isSubmitting || isPreviewLoading}
             >
                 Сохранить и запустить
             </Button>
@@ -413,13 +420,12 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
     );
 
     return (
-        <Modal
-            isOpen={isOpen}
-            onClose={onClose}
+        <AppDialog
+            open={isOpen}
+            onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}
             title={title}
-            footer={footer}
-            maxWidth="1120px"
-            noPadding
+            actions={footer}
+            width="1120px"
         >
             <form id="create-job-form" onSubmit={handleSubmit} className={styles.formShell}>
                 <div className={styles.formColumn}>
@@ -428,21 +434,20 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <span className={styles.step}>1</span>
                             <h3>Основные данные</h3>
                         </div>
-                        <FormField label="Название">
-                            <input
+                        <FormField label="Название" required {...fieldValidation('name')}>
+                            <Input
                                 type="text"
-                                className={`${styles.input} ${getFieldError(errors, 'name') ? styles.invalid : ''}`}
+                                className={styles.input}
                                 value={formData.name}
-                                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                onChange={(_, data) => setFormData({ ...formData, name: data.value })}
                             />
-                            {renderFieldError('name')}
                         </FormField>
 
                         <FormField label="Описание">
-                            <textarea
+                            <Textarea
                                 className={styles.textarea}
                                 value={formData.description}
-                                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                                onChange={(_, data) => setFormData({ ...formData, description: data.value })}
                                 rows={3}
                             />
                         </FormField>
@@ -453,29 +458,30 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <span className={styles.step}>2</span>
                             <h3>Триггер</h3>
                         </div>
-                        <div className={styles.segmented} role="group" aria-label="Тип триггера">
+                        <RadioGroup
+                            className={styles.segmented}
+                            layout="horizontal"
+                            aria-label="Тип триггера"
+                            value={formData.triggerType}
+                            onChange={(_, data) => updateTrigger(data.value as JobTriggerType)}
+                        >
                             {(Object.keys(triggerLabels) as JobTriggerType[]).map(type => (
-                                <button
+                                <Radio
                                     key={type}
-                                    type="button"
-                                    className={`${styles.segmentButton} ${formData.triggerType === type ? styles.active : ''}`}
-                                    onClick={() => updateTrigger(type)}
-                                    onKeyDown={(event) => activateSegmentWithKeyboard(event, () => updateTrigger(type))}
-                                >
-                                    {triggerLabels[type]}
-                                </button>
+                                    value={type}
+                                    label={triggerLabels[type]}
+                                />
                             ))}
-                        </div>
+                        </RadioGroup>
                         {renderTriggerField()}
-                        <FormField label="Часовой пояс">
-                            <input
+                        <FormField label="Часовой пояс" required {...fieldValidation('timeZone')}>
+                            <Input
                                 type="text"
-                                className={`${styles.input} ${getFieldError(errors, 'timeZone') ? styles.invalid : ''}`}
+                                className={styles.input}
                                 value={formData.timeZone}
-                                onChange={(e) => setFormData({ ...formData, timeZone: e.target.value })}
+                                onChange={(_, data) => setFormData({ ...formData, timeZone: data.value })}
                                 placeholder="Europe/Moscow"
                             />
-                            {renderFieldError('timeZone')}
                         </FormField>
                     </section>
 
@@ -484,138 +490,142 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <span className={styles.step}>3</span>
                             <h3>Исполнитель</h3>
                         </div>
-                        <FormField label="Класс обработчика">
-                            <input
+                        <FormField label="Класс обработчика" required {...fieldValidation('handlerClass')}>
+                            <Input
                                 type="text"
-                                className={`${styles.input} ${getFieldError(errors, 'handlerClass') ? styles.invalid : ''}`}
+                                className={styles.input}
                                 value={formData.handlerClass}
-                                onChange={(e) => setFormData({ ...formData, handlerClass: e.target.value })}
+                                onChange={(_, data) => setFormData({ ...formData, handlerClass: data.value })}
                                 placeholder="com.svedentsov.qa.schedule.handlers.MyJobHandler"
                             />
-                            {renderFieldError('handlerClass')}
                         </FormField>
-                        <FormField label="Режим выполнения">
-                            <div className={styles.segmented} role="group" aria-label="Режим выполнения">
+                        <FormField label="Режим выполнения" {...fieldValidation('parameters.executionMode')}>
+                            <RadioGroup
+                                className={styles.segmented}
+                                layout="horizontal"
+                                aria-label="Режим выполнения"
+                                value={formData.executionMode}
+                                onChange={(_, data) => setFormData({ ...formData, executionMode: data.value as ScheduledExecutionMode })}
+                            >
                                 {(Object.keys(executionModeLabels) as ScheduledExecutionMode[]).map(mode => (
-                                    <button
+                                    <Radio
                                         key={mode}
-                                        type="button"
-                                        className={`${styles.segmentButton} ${formData.executionMode === mode ? styles.active : ''}`}
-                                        onClick={() => setFormData({ ...formData, executionMode: mode })}
-                                        onKeyDown={(event) => activateSegmentWithKeyboard(event, () => setFormData({ ...formData, executionMode: mode }))}
-                                    >
-                                        {executionModeLabels[mode]}
-                                    </button>
+                                        value={mode}
+                                        label={executionModeLabels[mode]}
+                                    />
                                 ))}
-                            </div>
-                            {renderFieldError('parameters.executionMode')}
+                            </RadioGroup>
                         </FormField>
                         {formData.executionMode === 'NO_AGENT' && (
                             <>
-                                <FormField label="Детерминированный обработчик">
-                                    <input
+                                <FormField
+                                    label="Детерминированный обработчик"
+                                    required
+                                    {...fieldValidation('deterministicHandlerClass', 'parameters.deterministicHandlerClass')}
+                                >
+                                    <Input
                                         type="text"
-                                        className={`${styles.input} ${getFieldError(errors, 'deterministicHandlerClass') || getFieldError(errors, 'parameters.deterministicHandlerClass') ? styles.invalid : ''}`}
+                                        className={styles.input}
                                         value={formData.deterministicHandlerClass}
-                                        onChange={(e) => setFormData({ ...formData, deterministicHandlerClass: e.target.value })}
+                                        onChange={(_, data) => setFormData({ ...formData, deterministicHandlerClass: data.value })}
                                         placeholder="com.example.DeterministicHandler"
                                     />
-                                    {renderFieldError('deterministicHandlerClass') || renderFieldError('parameters.deterministicHandlerClass')}
                                 </FormField>
-                                <FormField label="Параметры NO_AGENT JSON">
-                                    <textarea
-                                        className={`${styles.textarea} ${styles.codeArea} ${getFieldError(errors, 'deterministicParameters') ? styles.invalid : ''}`}
+                                <FormField label="Параметры NO_AGENT JSON" {...fieldValidation('deterministicParameters')}>
+                                    <Textarea
+                                        className={`${styles.textarea} ${styles.codeArea}`}
                                         value={formData.deterministicParameters}
-                                        onChange={(e) => setFormData({ ...formData, deterministicParameters: e.target.value })}
+                                        onChange={(_, data) => setFormData({ ...formData, deterministicParameters: data.value })}
                                         rows={4}
                                     />
-                                    {renderFieldError('deterministicParameters')}
                                 </FormField>
                             </>
                         )}
                         {formData.executionMode === 'GATED_AGENT' && (
                             <>
-                                <FormField label="Gate обработчик">
-                                    <input
+                                <FormField
+                                    label="Gate обработчик"
+                                    required
+                                    {...fieldValidation('gateHandlerClass', 'parameters.gateHandlerClass')}
+                                >
+                                    <Input
                                         type="text"
-                                        className={`${styles.input} ${getFieldError(errors, 'gateHandlerClass') || getFieldError(errors, 'parameters.gateHandlerClass') ? styles.invalid : ''}`}
+                                        className={styles.input}
                                         value={formData.gateHandlerClass}
-                                        onChange={(e) => setFormData({ ...formData, gateHandlerClass: e.target.value })}
+                                        onChange={(_, data) => setFormData({ ...formData, gateHandlerClass: data.value })}
                                         placeholder="com.example.GateHandler"
                                     />
-                                    {renderFieldError('gateHandlerClass') || renderFieldError('parameters.gateHandlerClass')}
                                 </FormField>
-                                <FormField label="Параметры gate JSON">
-                                    <textarea
-                                        className={`${styles.textarea} ${styles.codeArea} ${getFieldError(errors, 'gateParameters') ? styles.invalid : ''}`}
+                                <FormField label="Параметры gate JSON" {...fieldValidation('gateParameters')}>
+                                    <Textarea
+                                        className={`${styles.textarea} ${styles.codeArea}`}
                                         value={formData.gateParameters}
-                                        onChange={(e) => setFormData({ ...formData, gateParameters: e.target.value })}
+                                        onChange={(_, data) => setFormData({ ...formData, gateParameters: data.value })}
                                         rows={4}
                                     />
-                                    {renderFieldError('gateParameters')}
                                 </FormField>
                             </>
                         )}
                         <FormFieldsGrid>
                             <FormField label="Тип цели">
-                                <select
+                                <Select
                                     className={styles.select}
                                     value={formData.targetType}
-                                    onChange={(e) => setFormData({ ...formData, targetType: e.target.value as ScheduleTargetType | '' })}
+                                    onChange={(_, data) => setFormData({ ...formData, targetType: data.value as ScheduleTargetType | '' })}
                                 >
                                     <option value="">Только обработчик</option>
                                     {(Object.keys(targetTypeLabels) as ScheduleTargetType[]).map(type => (
                                         <option key={type} value={type}>{targetTypeLabels[type]}</option>
                                     ))}
-                                </select>
+                                </Select>
                             </FormField>
                             <FormField label="Уровень">
-                                <select
+                                <Select
                                     className={styles.select}
                                     value={formData.mappingLevel}
-                                    onChange={(e) => setFormData({ ...formData, mappingLevel: e.target.value as ScheduleMappingLevel })}
+                                    onChange={(_, data) => setFormData({ ...formData, mappingLevel: data.value as ScheduleMappingLevel })}
                                 >
                                     <option value="INFO">{mappingLevelLabels.INFO}</option>
                                     <option value="WARN">{mappingLevelLabels.WARN}</option>
                                     <option value="ERROR">{mappingLevelLabels.ERROR}</option>
-                                </select>
+                                </Select>
                             </FormField>
                         </FormFieldsGrid>
                         <FormField label="Имя агента или пайплайна">
-                            <input
+                            <Input
                                 type="text"
                                 className={styles.input}
                                 value={formData.targetName}
-                                onChange={(e) => setFormData({ ...formData, targetName: e.target.value })}
+                                onChange={(_, data) => setFormData({ ...formData, targetName: data.value })}
                                 placeholder="test-metrics-collector"
                             />
                         </FormField>
                         <FormFieldsGrid>
-                            <FormField label="ID проекта">
-                                <input
+                            <FormField label="ID проекта" {...fieldValidation('projectId')}>
+                                <Input
                                     type="text"
                                     className={styles.input}
                                     value={formData.projectId}
-                                    onChange={(e) => setFormData({ ...formData, projectId: e.target.value })}
+                                    onChange={(_, data) => setFormData({ ...formData, projectId: data.value })}
                                     placeholder="00000000-0000-0000-0000-000000000000"
                                 />
                             </FormField>
                             <FormField label="Владелец">
-                                <input
+                                <Input
                                     type="text"
                                     className={styles.input}
                                     value={formData.owner}
-                                    onChange={(e) => setFormData({ ...formData, owner: e.target.value })}
+                                    onChange={(_, data) => setFormData({ ...formData, owner: data.value })}
                                     placeholder="platform-bot"
                                 />
                             </FormField>
                         </FormFieldsGrid>
                         <FormField label="ID схемы">
-                            <input
+                            <Input
                                 type="text"
                                 className={styles.input}
                                 value={formData.parameterSchemaId}
-                                onChange={(e) => setFormData({ ...formData, parameterSchemaId: e.target.value })}
+                                onChange={(_, data) => setFormData({ ...formData, parameterSchemaId: data.value })}
                                 placeholder="test_metrics_collector_v1"
                             />
                         </FormField>
@@ -626,14 +636,13 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <span className={styles.step}>4</span>
                             <h3>Параметры</h3>
                         </div>
-                        <FormField label="Параметры JSON">
-                            <textarea
-                                className={`${styles.textarea} ${styles.codeArea} ${getFieldError(errors, 'parameters') ? styles.invalid : ''}`}
+                        <FormField label="Параметры JSON" {...fieldValidation('parameters')}>
+                            <Textarea
+                                className={`${styles.textarea} ${styles.codeArea}`}
                                 value={formData.parameters}
-                                onChange={(e) => setFormData({ ...formData, parameters: e.target.value })}
+                                onChange={(_, data) => setFormData({ ...formData, parameters: data.value })}
                                 rows={7}
                             />
-                            {renderFieldError('parameters')}
                         </FormField>
                     </section>
 
@@ -643,57 +652,53 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <h3>Надежность</h3>
                         </div>
                         <FormFieldsGrid>
-                            <FormField label="Повторные попытки">
-                                <input
+                            <FormField label="Повторные попытки" {...fieldValidation('maxRetries')}>
+                                <Input
                                     type="number"
-                                    className={`${styles.input} ${getFieldError(errors, 'maxRetries') ? styles.invalid : ''}`}
-                                    value={formData.maxRetries}
-                                    onChange={(e) => setFormData({ ...formData, maxRetries: parseInt(e.target.value, 10) || 0 })}
+                                    className={styles.input}
+                                    value={String(formData.maxRetries)}
+                                    onChange={(_, data) => setFormData({ ...formData, maxRetries: parseInt(data.value, 10) || 0 })}
                                     min={0}
                                 />
-                                {renderFieldError('maxRetries')}
                             </FormField>
 
-                            <FormField label="Таймаут, мс">
-                                <input
+                            <FormField label="Таймаут, мс" {...fieldValidation('timeoutMs')}>
+                                <Input
                                     type="number"
-                                    className={`${styles.input} ${getFieldError(errors, 'timeoutMs') ? styles.invalid : ''}`}
-                                    value={formData.timeoutMs}
-                                    onChange={(e) => setFormData({ ...formData, timeoutMs: parseInt(e.target.value, 10) || 0 })}
+                                    className={styles.input}
+                                    value={String(formData.timeoutMs)}
+                                    onChange={(_, data) => setFormData({ ...formData, timeoutMs: parseInt(data.value, 10) || 0 })}
                                     min={1}
                                 />
-                                {renderFieldError('timeoutMs')}
                             </FormField>
                         </FormFieldsGrid>
 
-                        <label className={styles.toggleRow}>
-                            <input
-                                type="checkbox"
-                                checked={formData.enabled}
-                                onChange={(e) => setFormData({ ...formData, enabled: e.target.checked })}
-                            />
-                            <span>Задача активна</span>
-                        </label>
+                        <Checkbox
+                            className={styles.toggleRow}
+                            checked={formData.enabled}
+                            label="Задача активна"
+                            onChange={(_, data) => setFormData({ ...formData, enabled: data.checked === true })}
+                        />
                     </section>
                 </div>
 
                 <aside className={styles.previewColumn}>
                     <div className={styles.previewHeader}>
                         <h3>Предпросмотр</h3>
-                        <button
-                            type="button"
+                        <Button
+                            appearance="subtle"
                             className={styles.refreshButton}
+                            icon={<ArrowClockwise20Regular className={isPreviewLoading ? styles.spin : ''} />}
                             onClick={() => void refreshPreview()}
                             disabled={isPreviewLoading}
-                            title="Обновить предпросмотр"
+                            aria-label="Обновить предпросмотр"
                         >
-                            <RefreshCw size={16} className={isPreviewLoading ? styles.spin : ''} />
-                        </button>
+                        </Button>
                     </div>
 
                     {previewError && (
                         <div className={styles.statusBlock}>
-                            <XCircle size={18} />
+                            <DismissCircle20Regular />
                             <div>
                                 <strong>Предпросмотр недоступен</strong>
                                 <span>{previewError}</span>
@@ -702,7 +707,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                     )}
 
                     <div className={`${styles.statusBlock} ${isValid ? styles.valid : styles.invalidStatus}`}>
-                        {isValid ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
+                        {isValid ? <CheckmarkCircle20Regular /> : <DismissCircle20Regular />}
                         <div>
                             <strong>{isValid ? 'Расписание валидно' : 'Нужны исправления'}</strong>
                             <span>{preview?.timeZone ? `Часовой пояс: ${preview.timeZone}` : 'Проверка черновика'}</span>
@@ -753,7 +758,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <div className={styles.warningList}>
                                 {preview.warnings.map(warning => (
                                     <div key={`${warning.code}-${warning.message}`} className={styles.warningItem}>
-                                        <AlertTriangle size={16} />
+                                        <Warning20Regular />
                                         <span>{warningText(warning)}</span>
                                     </div>
                                 ))}
@@ -769,7 +774,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <div className={styles.errorList}>
                                 {errors.map(error => (
                                     <div key={`${error.field}-${error.code}`} className={styles.errorItem}>
-                                        <XCircle size={16} />
+                                        <DismissCircle20Regular />
                                         <span>{errorTextByCode[error.code] || error.message}</span>
                                     </div>
                                 ))}
@@ -779,12 +784,12 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
 
                     {isPreviewLoading && (
                         <div className={styles.loadingOverlay}>
-                            <Clock size={16} className={styles.spin} />
+                            <Clock20Regular className={styles.spin} />
                             <span>Обновление предпросмотра</span>
                         </div>
                     )}
                 </aside>
             </form>
-        </Modal>
+        </AppDialog>
     );
 };

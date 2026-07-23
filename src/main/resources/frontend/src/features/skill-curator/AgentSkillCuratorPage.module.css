@@ -195,12 +195,23 @@
 }
 
 .select {
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
   min-height: 34px;
   border: 1px solid hsl(var(--border));
   border-radius: 8px;
   background: hsl(var(--background));
   color: hsl(var(--foreground));
   padding: 0 10px;
+}
+
+@media (max-width: 720px) {
+  .select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
 }
 
 .proposalList {

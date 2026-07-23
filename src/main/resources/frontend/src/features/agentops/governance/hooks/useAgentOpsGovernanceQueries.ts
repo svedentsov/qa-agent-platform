@@ -93,12 +93,14 @@ export const useSecurityComplianceDashboard = (query: SecurityComplianceDashboar
   useQuery({
     queryKey: ['agentops', 'governance', 'security-compliance-dashboard', query],
     queryFn: () => agentOpsGovernanceApi.getSecurityComplianceDashboard(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useMetricCatalogSearch = (query: MetricCatalogQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'metric-catalog-search', query],
     queryFn: () => agentOpsGovernanceApi.searchMetricCatalog(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useMetricDetail = (metricId?: string) =>
@@ -125,6 +127,7 @@ export const useSignalContracts = (query: SignalContractQuery = {}) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'signal-contracts', query],
     queryFn: () => agentOpsGovernanceApi.getSignalContracts(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useSignalContractDetail = (contractId?: string) =>
@@ -158,6 +161,7 @@ export const useRawSignalRegistry = (query: RawSignalRegistryQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'raw-signals', query],
     queryFn: () => agentOpsGovernanceApi.getRawSignals(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useRawSignalDetail = (signalId?: string) =>
@@ -177,6 +181,7 @@ export const useEvaluationModels = (projectId?: string) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'evaluation-models', projectId ?? 'global'],
     queryFn: () => agentOpsGovernanceApi.getEvaluationModels(projectId),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useEvaluationProfilePresets = () =>
@@ -189,6 +194,7 @@ export const useEvaluationProfileEditorWorkspace = (query: EvaluationProfileEdit
   useQuery({
     queryKey: ['agentops', 'governance', 'evaluation-profile-editor-workspace', query],
     queryFn: () => agentOpsGovernanceApi.getEvaluationProfileEditorWorkspace(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useCreateEvaluationProfileDraft = () => {
@@ -243,6 +249,7 @@ export const useDomainProfilesWorkspace = (query: DomainProfilesWorkspaceQuery =
   useQuery({
     queryKey: ['agentops', 'governance', 'domain-profiles-workspace', query],
     queryFn: () => agentOpsGovernanceApi.getDomainProfilesWorkspace(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useMetricDomainsOverview = (
@@ -253,12 +260,14 @@ export const useMetricDomainsOverview = (
     queryKey: ['agentops', 'governance', 'metric-domains-overview', query],
     queryFn: () => agentOpsGovernanceApi.getMetricDomainsOverview(query),
     enabled: options.enabled ?? true,
+    placeholderData: (previousData) => previousData,
   });
 
 export const useDomainManagementMatrix = (query: DomainManagementMatrixQuery = {}) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'domain-management-matrix', query],
     queryFn: () => agentOpsGovernanceApi.getDomainManagementMatrix(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useCreateDomainManagementDomain = () => {
@@ -410,6 +419,7 @@ export const useNormalizationWorkbench = (query: NormalizationWorkbenchQuery = {
   useQuery({
     queryKey: ['agentops', 'governance', 'normalization-workbench', query],
     queryFn: () => agentOpsGovernanceApi.getNormalizationWorkbench(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useRunNormalizationWorkbenchSimulation = () =>
@@ -482,6 +492,7 @@ export const useEvaluationProfileComparison = (
     queryKey: ['agentops', 'governance', 'evaluation-profile-comparison', query],
     queryFn: () => agentOpsGovernanceApi.compareEvaluationProfiles(query),
     enabled: (options.enabled ?? true) && query.modelVersionIds.length >= 2,
+    placeholderData: (previousData) => previousData,
   });
 
 export const useRebalanceEvaluationModelWeights = () => {
@@ -527,7 +538,7 @@ export const useWhatIfScenarios = (
     queryKey: ['agentops', 'governance', 'what-if-scenarios', modelVersionId, query],
     queryFn: () => agentOpsGovernanceApi.listWhatIfScenarios(modelVersionId as string, query),
     enabled: Boolean(modelVersionId),
-    placeholderData: undefined,
+    placeholderData: (previousData) => previousData,
   });
 
 export const useWhatIfScenario = (scenarioId?: string) =>
@@ -591,12 +602,14 @@ export const useMetricsHub = (query: MetricsHubQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'metrics-hub', query],
     queryFn: () => agentOpsGovernanceApi.getMetricsHub(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useMetricRelations = (query: MetricRelationsQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'metric-relations', query],
     queryFn: () => agentOpsGovernanceApi.getMetricRelations(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useMetricRiskDashboard = (metricCode?: string, query: MetricRiskDashboardQuery = {}) =>
@@ -604,6 +617,7 @@ export const useMetricRiskDashboard = (metricCode?: string, query: MetricRiskDas
     queryKey: ['agentops', 'governance', 'metric-risk-dashboard', metricCode, query],
     queryFn: () => agentOpsGovernanceApi.getMetricRiskDashboard(metricCode as string, query),
     enabled: Boolean(metricCode),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useMetricRiskDashboardRuns = (
@@ -615,12 +629,14 @@ export const useMetricRiskDashboardRuns = (
     queryKey: ['agentops', 'governance', 'metric-risk-dashboard-runs', metricCode, query],
     queryFn: () => agentOpsGovernanceApi.getMetricRiskDashboardRuns(metricCode as string, query),
     enabled: Boolean(metricCode) && enabled,
+    placeholderData: (previousData) => previousData,
   });
 
 export const useSignalAnomalyDashboard = (query: SignalAnomalyDashboardQuery = {}) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'signal-anomalies-dashboard', query],
     queryFn: () => agentOpsGovernanceApi.getSignalAnomalyDashboard(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useSignalAnomalyDetails = (
@@ -649,6 +665,7 @@ export const useSignalMetricMappings = (query: SignalMetricMappingQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'signal-metric-mappings', query],
     queryFn: () => agentOpsGovernanceApi.getSignalMetricMappings(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useSignalMetricMappingFilters = (modelVersionId?: string) =>
@@ -661,6 +678,7 @@ export const useSignalQualityRules = (query: SignalQualityRuleQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'signal-quality-rules', query],
     queryFn: () => agentOpsGovernanceApi.getSignalQualityRules(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useSignalQualityReferences = () =>
@@ -679,18 +697,21 @@ export const useSignalQualityHistory = (limit = 50) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'signal-quality-history', limit],
     queryFn: () => agentOpsGovernanceApi.getSignalQualityHistory(limit),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useAlertsEscalationsWorkspace = (query: AlertsEscalationsWorkspaceQuery = {}) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'alerts-escalations-workspace', query],
     queryFn: () => agentOpsGovernanceApi.getAlertsEscalationsWorkspace(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useEvaluationAlertsDashboard = (query: EvaluationAlertsDashboardQuery = {}) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'evaluation-alerts-dashboard', query],
     queryFn: () => agentOpsGovernanceApi.getEvaluationAlertsDashboard(query),
+    placeholderData: (previousData) => previousData,
     refetchInterval: 15_000,
   });
 
@@ -829,12 +850,14 @@ export const useSupportQuality = (query: SupportQualityQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'support-quality', query],
     queryFn: () => agentOpsGovernanceApi.getSupportQuality(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useRagEvaluationDashboard = (query: RagEvaluationDashboardQuery = {}) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'rag-evaluation', query],
     queryFn: () => agentOpsGovernanceApi.getRagEvaluationDashboard(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const citationAuditQueryKey = (query: CitationAuditQuery = {}) =>
@@ -844,6 +867,7 @@ export const useCitationAudit = (query: CitationAuditQuery = {}) =>
   useQuery({
     queryKey: citationAuditQueryKey(query),
     queryFn: () => agentOpsGovernanceApi.getCitationAudit(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useRunLineage = (runId?: string, query: RunLineageQuery = {}) =>
@@ -872,6 +896,7 @@ export const useRecentRunMonitoringRuns = (query: RunMonitoringRecentRunsQuery =
     queryFn: () => agentOpsGovernanceApi.getRecentRunMonitoringRuns(query),
     enabled,
     staleTime: 15000,
+    placeholderData: (previousData) => previousData,
   });
 
 export const useRunMonitoring = (runId?: string, query: RunMonitoringQuery = {}) =>
@@ -1098,18 +1123,21 @@ export const useAgentEvaluationOverview = (query: AgentEvaluationQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'agent-evaluation-overview', query],
     queryFn: () => agentOpsGovernanceApi.getAgentEvaluationOverview(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useAgentMetricsDashboard = (query: AgentMetricsDashboardQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'agent-metrics-dashboard', query],
     queryFn: () => agentOpsGovernanceApi.getAgentMetricsDashboard(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useTrendsDriftDashboard = (query: TrendsDriftDashboardQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'trends-drift-dashboard', query],
     queryFn: () => agentOpsGovernanceApi.getTrendsDriftDashboard(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useStartAgentMetricsEvaluationRuns = () => {
@@ -1138,18 +1166,21 @@ export const useSourceHealth = (query: SourceHealthQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'source-health', query],
     queryFn: () => agentOpsGovernanceApi.getSourceHealth(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useSignalCoverageMatrix = (query: SignalCoverageMatrixQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'signal-coverage-matrix', query],
     queryFn: () => agentOpsGovernanceApi.getSignalCoverageMatrix(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useSignalDomainUsageMatrix = (query: SignalDomainUsageMatrixQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'signal-domain-usage-matrix', query],
     queryFn: () => agentOpsGovernanceApi.getSignalDomainUsageMatrix(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useUpdateSignalDomainUsageCell = () => {

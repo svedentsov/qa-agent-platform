@@ -50,7 +50,7 @@
     "includeHistory": true,
     "language": "ru"
   },
-  "recipients": ["qa-lead@company.com", "pm@company.com"]
+  "recipients": ["demo-qa-lead@example.invalid", "demo-pm@example.invalid"]
 }
 ```
 

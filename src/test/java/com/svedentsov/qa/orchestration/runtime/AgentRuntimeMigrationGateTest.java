@@ -206,7 +206,14 @@ class AgentRuntimeMigrationGateTest {
             assertSuccessfulMigration(connection, "428", "Allow distinct file uploads with same name");
             assertSuccessfulMigration(connection, "429", "Trust proven owner source inheritance");
             assertSuccessfulMigration(connection, "430", "Harden security definer execution privileges");
-            assertLatestSuccessfulMigration(connection, "430");
+            assertSuccessfulMigration(connection, "431", "Support exclusive chat prompt edit forks");
+            assertSuccessfulMigration(connection, "432", "Add explicit agent source read grants");
+            assertSuccessfulMigration(connection, "433", "Add atomic knowledge source ownership transfer");
+            assertSuccessfulMigration(connection, "434", "Add knowledge space read memberships");
+            assertSuccessfulMigration(connection, "435", "Register manual knowledge pages as canonical sources");
+            assertSuccessfulMigration(connection, "438", "Repair manual knowledge page source runtime execute");
+            assertSuccessfulMigration(connection, "439", "Allow terminal turn message deletion");
+            assertLatestSuccessfulMigration(connection, "439");
             assertThat(publicTables(connection)).contains(
                     "orchestration_integrity_audit_runs",
                     "orchestration_integrity_audit_findings",
@@ -341,6 +348,10 @@ class AgentRuntimeMigrationGateTest {
                 .containsEntry(
                         "fk_turn_journal_session",
                         "FOREIGN KEY (session_id) REFERENCES chat_sessions(session_id) ON DELETE CASCADE"
+                )
+                .containsEntry(
+                        "fk_turn_journal_turn",
+                        "FOREIGN KEY (session_id, turn_id) REFERENCES chat_messages(session_id, id) ON DELETE CASCADE"
                 );
         assertThat(foreignKeys(connection, "conversation_projection_outbox"))
                 .containsEntry(

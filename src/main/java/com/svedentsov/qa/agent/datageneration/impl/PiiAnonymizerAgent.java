@@ -315,7 +315,7 @@ public class PiiAnonymizerAgent implements ToolAgent {
      */
     public enum PiiType {
         EMAIL("email@example.com", "***@***.***", "email@example.com"),
-        PHONE_RU("+7 (999) 123-45-67", "+7 (*** ***-**-**", "+7 (999) 000-00-00"),
+        PHONE_RU("+7 (000) 000-00-00", "+7 (*** ***-**-**", "+7 (000) 000-00-00"),
         FULL_NAME("Иван Иванов", "[ИМЯ]", "Александр Александров"),
         ADDRESS("г. Москва, ул. Ленина, д. 1", "[АДРЕС]", "г. Москва, ул. Пушкина, д. 10"),
         PASSPORT_RU("12 34 567890", "** ** ******", "45 00 123456"),

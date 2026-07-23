@@ -23,6 +23,7 @@ import {
 import { getCurrentActor } from '../utils/currentActor';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
@@ -212,14 +213,14 @@ const SignalCoverageGapPanel: React.FC<{
                   <strong>{run.agentName ?? 'агент'}</strong>
                   <small>{formatDateTime(run.startedAt)} · {runStatusLabel(run.status)}</small>
                 </span>
-                <button
+                <Button
                   className={styles.iconButton}
                   type="button"
                   title="Открыть инспектор"
                   onClick={() => onOpenRun(run.inspectorPath, run.runId)}
                 >
                   <Search size={15} />
-                </button>
+                </Button>
               </div>
             ))}
           </div>
@@ -295,42 +296,42 @@ const ReviewerInputForm: React.FC<{ gap: SignalCoverageSelectedGapDto }> = ({ ga
   return (
     <SectionPanel title="Ввод ревьюера">
       <form className={styles.signalCoverageReviewerForm} onSubmit={submit}>
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Запуск
-          <select className={styles.select} value={runId} onChange={(event) => setRunId(event.target.value)}>
+          <Select value={runId} onChange={(event) => setRunId(event.target.value)}>
             <option value="">Выберите запуск</option>
             {gap.relatedRuns.map((run) => (
               <option key={run.runId} value={run.runId}>
                 {run.agentName ?? 'агент'} · {formatDateTime(run.startedAt)}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Решение
-          <select className={styles.select} value={decision} onChange={(event) => setDecision(event.target.value as ReviewerInputRequest['decision'])}>
+          <Select value={decision} onChange={(event) => setDecision(event.target.value as ReviewerInputRequest['decision'])}>
             <option value="accepted">Принято</option>
             <option value="rejected">Отклонено</option>
             <option value="needs_changes">Нужны изменения</option>
             <option value="overridden">Переопределено</option>
-          </select>
-        </label>
-        <label className={styles.filterControl}>
+          </Select>
+        </Label>
+        <Label className={styles.filterControl}>
           Оценка
-          <input className={styles.input} type="number" step="0.01" min="0" max="1" value={score} onChange={(event) => setScore(event.target.value)} />
-        </label>
-        <label className={styles.filterControl}>
+          <Input className={styles.input} type="number" step="0.01" min="0" max="1" value={score} onChange={(event) => setScore(event.target.value)} />
+        </Label>
+        <Label className={styles.filterControl}>
           Ревьюер
-          <input className={styles.input} value={reviewerId} onChange={(event) => setReviewerId(event.target.value)} />
-        </label>
-        <label className={styles.signalCoverageCommentControl}>
+          <Input className={styles.input} value={reviewerId} onChange={(event) => setReviewerId(event.target.value)} />
+        </Label>
+        <Label className={styles.signalCoverageCommentControl}>
           Комментарий
-          <textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={3} />
-        </label>
-        <button className={styles.primaryButton} type="submit" disabled={mutation.isPending || !runId}>
+          <Textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={3} />
+        </Label>
+        <Button className={styles.primaryButton} type="submit" disabled={mutation.isPending || !runId}>
           <Send size={16} />
           Сохранить
-        </button>
+        </Button>
       </form>
     </SectionPanel>
   );
@@ -402,60 +403,60 @@ export const SignalCoverageMatrixPage: React.FC = () => {
       title="Матрица покрытия сигналов"
       subtitle="Полнота, свежесть и проблемные разрывы сигналов по агентам и категориям"
       toolbar={
-        <button className={styles.secondaryButton} type="button" onClick={() => void matrixQuery.refetch()} disabled={matrixQuery.isFetching}>
+        <Button className={styles.secondaryButton} type="button" onClick={() => void matrixQuery.refetch()} disabled={matrixQuery.isFetching}>
           <RefreshCw size={16} />
           Обновить
-        </button>
+        </Button>
       }
     >
       <SectionPanel title="Фильтры">
         <div className={styles.filterBar}>
-          <label className={styles.filterControl}>
+          <Label className={styles.filterControl}>
             Начало
-            <input className={`${styles.input} ${!dateRangeValid ? styles.inputInvalid : ''}`} type="date" value={startDate} aria-invalid={!dateRangeValid} onChange={handleStartDateInput} onInput={handleStartDateInput} />
-          </label>
-          <label className={styles.filterControl}>
+            <Input className={`${styles.input} ${!dateRangeValid ? styles.inputInvalid : ''}`} type="date" value={startDate} aria-invalid={!dateRangeValid} onChange={handleStartDateInput} onInput={handleStartDateInput} />
+          </Label>
+          <Label className={styles.filterControl}>
             Конец
-            <input className={`${styles.input} ${!dateRangeValid ? styles.inputInvalid : ''}`} type="date" value={endDate} aria-invalid={!dateRangeValid} onChange={handleEndDateInput} onInput={handleEndDateInput} />
-          </label>
-          <label className={styles.filterControl}>
+            <Input className={`${styles.input} ${!dateRangeValid ? styles.inputInvalid : ''}`} type="date" value={endDate} aria-invalid={!dateRangeValid} onChange={handleEndDateInput} onInput={handleEndDateInput} />
+          </Label>
+          <Label className={styles.filterControl}>
             Среда
-            <select className={styles.select} value={environment} onChange={(event) => setEnvironment(event.target.value)}>
+            <Select value={environment} onChange={(event) => setEnvironment(event.target.value)}>
               <option value="all">Все среды</option>
               {(filters?.environments ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </label>
-          <label className={styles.filterControl}>
+            </Select>
+          </Label>
+          <Label className={styles.filterControl}>
             Профиль
-            <select className={styles.select} value={profile} onChange={(event) => setProfile(event.target.value)}>
+            <Select value={profile} onChange={(event) => setProfile(event.target.value)}>
               <option value="all">Все профили</option>
               {(filters?.profiles ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </label>
-          <label className={styles.filterControl}>
+            </Select>
+          </Label>
+          <Label className={styles.filterControl}>
             Уровень
-            <select className={styles.select} value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
+            <Select value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
               <option value="all">Все уровни</option>
               {(filters?.agentLevels?.length ? filters.agentLevels : ['L6', 'L5', 'L4', 'L3', 'L2']).map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </label>
-          <label className={styles.filterControl}>
+            </Select>
+          </Label>
+          <Label className={styles.filterControl}>
             Агент
-            <input className={styles.input} value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="root-cause-analyzer" />
-          </label>
-          <label className={styles.filterControl}>
+            <Input className={styles.input} value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="root-cause-analyzer" />
+          </Label>
+          <Label className={styles.filterControl}>
             Группировка
-            <select className={styles.select} value={grouping} onChange={(event) => setGrouping(event.target.value)}>
+            <Select value={grouping} onChange={(event) => setGrouping(event.target.value)}>
               <option value="level_group_agent">Уровни, группы и агенты</option>
               <option value="level">Только уровни</option>
               <option value="group">Только группы</option>
               <option value="agent">Только агенты</option>
-            </select>
-          </label>
-          <label className={styles.toggleLabel}>
-            <input type="checkbox" checked={problemOnly} onChange={(event) => setProblemOnly(event.target.checked)} />
+            </Select>
+          </Label>
+          <Label className={styles.toggleLabel}>
+            <Checkbox  checked={problemOnly} onChange={(event) => setProblemOnly(event.target.checked)} />
             Только проблемы
-          </label>
+          </Label>
         </div>
         {!dateRangeValid ? <div className={styles.fieldHintError} role="alert" aria-live="polite">Дата начала не может быть позже даты окончания.</div> : null}
       </SectionPanel>
@@ -477,11 +478,12 @@ export const SignalCoverageMatrixPage: React.FC = () => {
             {rows.length ? (
               <div className={styles.signalCoverageTableWrap}>
                 <table className={styles.signalCoverageMatrix}>
+                  <caption className={styles.visuallyHidden}>Покрытие сигналами по агентам и категориям</caption>
                   <thead>
                     <tr>
-                      <th>Агенты и группы</th>
+                      <th scope="col">Агенты и группы</th>
                       {(matrixQuery.data?.columns ?? []).map((column) => (
-                        <th key={column.key}>
+                        <th scope="col" key={column.key}>
                           <span>{column.label}</span>
                           <small>≥ {formatNumber(column.thresholdPercent, 0)}%</small>
                         </th>
@@ -493,27 +495,36 @@ export const SignalCoverageMatrixPage: React.FC = () => {
                       const canCollapse = row.childCount > 0;
                       return (
                         <tr key={row.rowId}>
-                          <th>
-                            <button className={styles.signalCoverageRowLabel} type="button" onClick={() => canCollapse ? toggleRow(row.rowId) : undefined} style={{ paddingLeft: `${row.depth * 18}px` }}>
+                          <th scope="row">
+                            <Button
+                              className={styles.signalCoverageRowLabel}
+                              type="button"
+                              aria-expanded={canCollapse ? !collapsedRows.has(row.rowId) : undefined}
+                              aria-label={canCollapse ? `${collapsedRows.has(row.rowId) ? 'Развернуть' : 'Свернуть'} группу ${row.displayName}` : row.displayName}
+                              onClick={() => canCollapse ? toggleRow(row.rowId) : undefined}
+                              style={{ paddingLeft: `${row.depth * 18}px` }}
+                            >
                               {canCollapse ? (collapsedRows.has(row.rowId) ? <ChevronRight size={15} /> : <ChevronDown size={15} />) : <span className={styles.signalCoverageSpacer} />}
                               <span>
                                 <strong>{row.displayName}</strong>
                                 <small>{rowTypeLabel(row.rowType)} · {formatRunCount(row.totalRuns)}</small>
                               </span>
-                            </button>
+                            </Button>
                           </th>
                           {row.cells.map((cell) => (
                             <td key={cell.gapId}>
-                              <button
+                              <Button
                                 type="button"
                                 className={cellClassName(cell, selectedGapId)}
                                 title={cellTitle(cell)}
+                                aria-label={`${row.displayName}, ${cellTitle(cell)}`}
+                                aria-pressed={selectedGapId === cell.gapId}
                                 onClick={() => setSelectedGapId(cell.gapId)}
                               >
                                 <strong>{formatNumber(cell.coveragePercent, 0)}%</strong>
                                 <span>{cell.runsWithSignal}/{cell.totalRuns}</span>
                                 <small>{formatFreshness(cell.freshnessSeconds)}</small>
-                              </button>
+                              </Button>
                             </td>
                           ))}
                         </tr>

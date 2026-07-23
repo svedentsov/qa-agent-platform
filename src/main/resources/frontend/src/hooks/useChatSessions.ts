@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '../api';
 import { ChatSession } from '../types';
+import type { ChatBranchOption } from '../features/chat/types/chatTypes';
 import { useRouter } from './useRouter';
 import { useSessionStore } from '../state/sessionStore';
 import { useRef } from 'react';
@@ -100,6 +101,7 @@ export function useChatSessions(searchTerm?: string) {
         onSettled: (data, error, variables) => {
             queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
             queryClient.invalidateQueries({ queryKey: ['messages', variables.sessionId] });
+            queryClient.invalidateQueries({ queryKey: ['chatBranches', variables.sessionId] });
         },
     });
 
@@ -122,6 +124,11 @@ export function useChatSessions(searchTerm?: string) {
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
         },
+    });
+    const { data: branchOptions = [] } = useQuery<ChatBranchOption[]>({
+        queryKey: ['chatBranches', currentSessionId],
+        queryFn: () => api.getChatBranches(currentSessionId!),
+        enabled: Boolean(currentSessionId),
     });
 
     // Запоминаем последний запрос сортировки, чтобы не отправлять дубли.
@@ -159,6 +166,7 @@ export function useChatSessions(searchTerm?: string) {
 
     return {
         sessions: data ?? [],
+        branchOptions,
         ...queryInfo,
         createChat: createChatMutation.mutateAsync,
         deleteChat: deleteChatMutation.mutate,

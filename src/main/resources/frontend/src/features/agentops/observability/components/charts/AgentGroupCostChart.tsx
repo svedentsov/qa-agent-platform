@@ -3,6 +3,8 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { AgentGroupCostDto, AgentGroupCostTrendPointDto } from '../../types';
 import { formatCurrency, formatDateLabel } from '../../utils/formatters';
 import styles from '../../styles/ObservabilityDashboard.module.css';
+import metricStyles from '../../../metrics/components/MetricsFluent.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface AgentGroupCostChartProps {
   points: AgentGroupCostDto[];
@@ -13,12 +15,12 @@ interface AgentGroupCostChartProps {
 }
 
 const GROUP_COLORS: Record<string, string> = {
-  L6: '#1d4ed8',
-  L5: '#4338ca',
-  L4: '#0ea5e9',
-  L3: '#f59e0b',
-  L2: '#94a3b8',
-  UNKNOWN: '#64748b',
+  L6: 'var(--colorBrandBackground)',
+  L5: 'var(--colorPalettePurpleBackground3)',
+  L4: 'var(--colorPaletteLightBlueBackground3)',
+  L3: 'var(--colorPaletteMarigoldBackground3)',
+  L2: 'var(--colorNeutralForeground4)',
+  UNKNOWN: 'var(--colorNeutralForeground3)',
 };
 
 const GROUP_ORDER = ['L6', 'L5', 'L4', 'L3', 'L2', 'UNKNOWN'];
@@ -84,9 +86,9 @@ export const AgentGroupCostChart: React.FC<AgentGroupCostChartProps> = ({
       <div className={styles.errorState}>
         <div>Не удалось загрузить группы агентов: {errorMessage}</div>
         {onRetry && (
-          <button type="button" className={styles.secondaryButton} onClick={onRetry}>
+          <Button type="button" className={styles.secondaryButton} onClick={onRetry}>
             Повторить
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -110,18 +112,28 @@ export const AgentGroupCostChart: React.FC<AgentGroupCostChartProps> = ({
     });
     return row;
   });
+  const firstTotal = trendPoints[0]?.totalCostUsd ?? 0;
+  const lastTotal = trendPoints[trendPoints.length - 1]?.totalCostUsd ?? 0;
+  const groupTotals = Object.fromEntries(groupKeys.map((group) => [
+    group,
+    trendPoints.reduce((sum, point) => sum + (point.groupCosts?.[group] ?? 0), 0),
+  ]));
+  const leadingGroup = groupKeys.reduce((leader, group) => (
+    (groupTotals[group] ?? 0) > (groupTotals[leader] ?? 0) ? group : leader
+  ), groupKeys[0]);
+  const summary = `Общая стоимость изменилась с ${formatCurrency(firstTotal)} до ${formatCurrency(lastTotal)}. Наибольший вклад за период у группы ${leadingGroup}: ${formatCurrency(groupTotals[leadingGroup] ?? 0)}.`;
 
   return (
     <>
-      <div className={styles.chartCanvas}>
+      <div className={styles.chartCanvas} role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={180} initialDimension={{ width: 320, height: 180 }}>
           <BarChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid stroke="#e2e8f0" vertical={false} />
-            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
+            <CartesianGrid stroke="var(--colorNeutralStroke2)" vertical={false} />
+            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--colorNeutralForeground3)' }} />
             <YAxis
               axisLine={false}
               tickLine={false}
-              tick={{ fontSize: 12, fill: '#64748b' }}
+              tick={{ fontSize: 12, fill: 'var(--colorNeutralForeground3)' }}
               tickFormatter={formatCurrencyTick}
             />
             <Tooltip formatter={(value: number) => formatCurrency(value)} />
@@ -130,7 +142,7 @@ export const AgentGroupCostChart: React.FC<AgentGroupCostChartProps> = ({
                 key={group}
                 dataKey={group}
                 stackId="group-cost"
-                fill={GROUP_COLORS[group] ?? '#64748b'}
+                fill={GROUP_COLORS[group] ?? 'var(--colorNeutralForeground3)'}
                 isAnimationActive={false}
               />
             ))}
@@ -140,11 +152,24 @@ export const AgentGroupCostChart: React.FC<AgentGroupCostChartProps> = ({
       <div className={styles.groupsLegend}>
         {groupKeys.map((group) => (
           <span key={group} className={styles.groupsLegendItem}>
-            <span className={styles.groupsLegendDot} style={{ backgroundColor: GROUP_COLORS[group] ?? '#64748b' }} />
+            <span className={styles.groupsLegendDot} style={{ backgroundColor: GROUP_COLORS[group] ?? 'var(--colorNeutralForeground3)' }} />
             {group}
           </span>
         ))}
       </div>
+      <p className={metricStyles.chartSummary}>{summary}</p>
+      <table className={metricStyles.visuallyHidden}>
+        <caption>Табличные данные стоимости по группам агентов</caption>
+        <thead><tr><th>Период</th>{groupKeys.map((group) => <th key={group}>{group}</th>)}</tr></thead>
+        <tbody>
+          {chartData.map((row) => (
+            <tr key={String(row.date)}>
+              <th>{row.date}</th>
+              {groupKeys.map((group) => <td key={group}>{formatCurrency(Number(row[group] ?? 0))}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </>
   );
 };

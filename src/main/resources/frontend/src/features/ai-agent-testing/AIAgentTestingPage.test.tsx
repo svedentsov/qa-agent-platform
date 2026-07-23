@@ -6,6 +6,7 @@ import * as api from './api';
 import { AIAgentTestingOverview } from './types';
 
 const navigateMock = vi.hoisted(() => vi.fn());
+const replaceMock = vi.hoisted(() => vi.fn());
 
 vi.mock('../../hooks/useRouter', () => ({
   useRouter: () => ({
@@ -13,6 +14,7 @@ vi.mock('../../hooks/useRouter', () => ({
     search: '',
     sessionId: null,
     navigate: navigateMock,
+    replace: replaceMock,
   }),
 }));
 
@@ -118,8 +120,8 @@ describe('AIAgentTestingPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Новый сценарий/i }));
     expect(navigateMock).toHaveBeenCalledWith('/ai-agent-testing/scenarios/new?agent=support-agent');
 
-    fireEvent.click(screen.getByRole('button', { name: /Исследовательский агент/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /Открыть результат/i }));
+    fireEvent.click(screen.getByRole('option', { name: /Исследовательский агент/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Открыть результат' }));
 
     await waitFor(() => {
       expect(navigateMock).toHaveBeenCalledWith('/ai-agent-testing/runs/run-1');

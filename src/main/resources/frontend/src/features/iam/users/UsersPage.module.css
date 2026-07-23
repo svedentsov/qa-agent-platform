@@ -1,0 +1,134 @@
+.page {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  color: var(--colorNeutralForeground1);
+  background: var(--colorNeutralBackground1);
+}
+
+.page .headerWithoutDivider,
+.page .filtersWithoutDivider {
+  border-bottom: 0;
+}
+
+.page .headerWithoutDivider {
+  padding-bottom: 12px;
+}
+
+.searchBox :global(.fui-SearchBox__contentAfter) {
+  width: auto;
+  height: auto;
+  max-width: 32px;
+  padding-left: 12px;
+  overflow: visible;
+}
+
+.page .searchBox {
+  padding-right: 8px;
+}
+
+.searchBox :global(.fui-SearchBox__input) {
+  padding-right: 0;
+}
+
+.searchBox :global(.fui-SearchBox__input:placeholder-shown) ~ :global(.fui-SearchBox__contentAfter) {
+  visibility: hidden;
+}
+
+.content {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+  padding: 12px 24px 24px;
+}
+
+.usersGrid :global([role="row"]),
+.usersGrid :global([role="columnheader"]),
+.usersGrid :global([role="gridcell"]) {
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+}
+
+.usersGrid :global([role="columnheader"]),
+.usersGrid :global([role="gridcell"]) {
+  min-width: 0;
+  overflow: hidden;
+  padding-block: 0;
+  white-space: nowrap;
+}
+
+.userIdentity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.userIdentity a {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: var(--fontWeightSemibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cellValue {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badges {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  gap: 4px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (max-width: 767px) {
+  .page .headerWithoutDivider {
+    padding-bottom: 8px;
+  }
+
+  .page .filtersWithoutDivider {
+    padding-block: 8px;
+  }
+
+  .content {
+    padding: 8px 16px 20px;
+  }
+
+  .pagination {
+    justify-content: center;
+  }
+}

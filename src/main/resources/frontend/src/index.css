@@ -11,9 +11,10 @@
     --line-height-normal: 1.6;
     --line-height-snug: 1.375;
 
-    --_sidebar-expanded-width: 247px;
+    --_sidebar-expanded-width: 240px;
     --_sidebar-collapsed-width: calc(var(--button-height) + (var(--density-gap) * 2) + 1px);
-    --sidebar-width: var(--_sidebar-expanded-width);
+    --root-sidebar-expanded-width: var(--_sidebar-expanded-width);
+    --sidebar-width: var(--root-sidebar-expanded-width);
     --project-sidebar-width: 247px;
     --project-sidebar-padding: 0.75rem;
     --project-sidebar-item-padding: 0.6rem 0.75rem;
@@ -60,6 +61,14 @@
 }
 
 html.sidebar-collapsed {
+    --sidebar-width: var(--_sidebar-collapsed-width);
+}
+
+html.sidebar-resizing {
+    --sidebar-width: var(--root-sidebar-drag-width, var(--root-sidebar-expanded-width));
+}
+
+html.sidebar-resizing.sidebar-collapsed {
     --sidebar-width: var(--_sidebar-collapsed-width);
 }
 
@@ -133,36 +142,44 @@ button,
     box-sizing: border-box;
 }
 
-#app-root button:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]),
-#root-layout button:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]),
-body button[class]:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]),
-body [role="button"][class]:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]) {
+.fluent-migration-scope {
+    --muted-foreground: 215.4 16.3% 43%;
+}
+
+:root[data-color-mode="dark"] .fluent-migration-scope {
+    --muted-foreground: 215 13% 64%;
+}
+
+#app-root button:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]):not(.fluent-migration-scope button),
+#root-layout button:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]):not(.fluent-migration-scope button),
+body button[class]:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]):not(.fluent-migration-scope button),
+body [role="button"][class]:not([data-button-height="auto"]):not([class*="Card"]):not([class*="card"]):not([class*="Tile"]):not([class*="tile"]):not(.fluent-migration-scope [role="button"]) {
     height: var(--button-height) !important;
     min-height: var(--button-height) !important;
     max-height: var(--button-height) !important;
 }
 
-#app-root button[class*="iconOnly"]:not([data-button-width="auto"]),
-#root-layout button[class*="iconOnly"]:not([data-button-width="auto"]),
-body button[class*="iconOnly"]:not([data-button-width="auto"]),
-#app-root button[class*="iconBtn"]:not([data-button-width="auto"]),
-#root-layout button[class*="iconBtn"]:not([data-button-width="auto"]),
-body button[class*="iconBtn"]:not([data-button-width="auto"]),
-#app-root button[class*="iconButton"]:not([data-button-width="auto"]),
-#root-layout button[class*="iconButton"]:not([data-button-width="auto"]),
-body button[class*="iconButton"]:not([data-button-width="auto"]),
-#app-root button[class*="settingsIconBtn"]:not([data-button-width="auto"]),
-#root-layout button[class*="settingsIconBtn"]:not([data-button-width="auto"]),
-body button[class*="settingsIconBtn"]:not([data-button-width="auto"]),
-#app-root button[class*="menuButton"]:not([data-button-width="auto"]),
-#root-layout button[class*="menuButton"]:not([data-button-width="auto"]),
-body button[class*="menuButton"]:not([data-button-width="auto"]),
-#app-root button[class*="moreButton"]:not([data-button-width="auto"]),
-#root-layout button[class*="moreButton"]:not([data-button-width="auto"]),
-body button[class*="moreButton"]:not([data-button-width="auto"]),
-#app-root button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]),
-#root-layout button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]),
-body button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]) {
+#app-root button[class*="iconOnly"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#root-layout button[class*="iconOnly"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+body button[class*="iconOnly"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#app-root button[class*="iconBtn"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#root-layout button[class*="iconBtn"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+body button[class*="iconBtn"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#app-root button[class*="iconButton"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#root-layout button[class*="iconButton"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+body button[class*="iconButton"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#app-root button[class*="settingsIconBtn"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#root-layout button[class*="settingsIconBtn"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+body button[class*="settingsIconBtn"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#app-root button[class*="menuButton"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#root-layout button[class*="menuButton"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+body button[class*="menuButton"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#app-root button[class*="moreButton"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#root-layout button[class*="moreButton"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+body button[class*="moreButton"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#app-root button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+#root-layout button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]):not(.fluent-migration-scope button),
+body button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]):not(.fluent-migration-scope button) {
     width: var(--button-square-size) !important;
     min-width: var(--button-square-size) !important;
     max-width: var(--button-square-size) !important;
@@ -514,6 +531,17 @@ main.page-content > [class*="_page_"],
 main.page-content > [class*="Page"] {
     padding-left: var(--page-side-padding) !important;
     padding-right: var(--page-side-padding) !important;
+}
+
+.page-loading {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--page-background-color);
+    color: hsl(var(--muted-foreground));
 }
 
 .app-error-state {
@@ -923,14 +951,14 @@ th,
 }
 
 @media (max-width: 640px) {
-    :root {
+    :root.sidebar-collapsed {
         --sidebar-width: var(--_sidebar-collapsed-width);
     }
 
-    [class*="infoBox"],
-    [class*="groupLabel"],
-    [class*="SidebarButton_label"],
-    [class*="userInfo"] {
+    :root.sidebar-collapsed [class*="infoBox"],
+    :root.sidebar-collapsed [class*="groupLabel"],
+    :root.sidebar-collapsed [class*="SidebarButton_label"],
+    :root.sidebar-collapsed [class*="userInfo"] {
         width: 0 !important;
         flex-grow: 0 !important;
         min-width: 0 !important;
@@ -939,21 +967,21 @@ th,
         clip-path: inset(0 100% 0 0) !important;
     }
 
-    [class*="groupChevron"],
-    [class*="subNavList"],
-    [class*="menuIcon"] {
+    :root.sidebar-collapsed [class*="groupChevron"],
+    :root.sidebar-collapsed [class*="subNavList"],
+    :root.sidebar-collapsed [class*="menuIcon"] {
         display: none !important;
     }
 
-    [class*="userAvatar"] {
+    :root.sidebar-collapsed [class*="userAvatar"] {
         width: 32px !important;
         height: 32px !important;
         min-width: 32px !important;
     }
 
-    [class*="userButton"],
-    [class*="groupButton"],
-    [class*="SidebarButton_button"] {
+    :root.sidebar-collapsed [class*="userButton"],
+    :root.sidebar-collapsed [class*="groupButton"],
+    :root.sidebar-collapsed [class*="SidebarButton_button"] {
         justify-content: center !important;
     }
 }

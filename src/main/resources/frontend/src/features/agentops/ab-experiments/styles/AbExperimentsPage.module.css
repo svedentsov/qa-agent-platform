@@ -3,11 +3,31 @@
   width: 100%;
   min-height: calc(100vh - 32px);
   color: #111827;
-  background: #f8fafc;
+  background: var(--page-background-color);
 }
 
 .listPage {
-  padding: var(--density-gap);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0;
+}
+
+.chartCaption {
+  margin: 8px 0 0;
+  color: var(--colorNeutralForeground3, #616161);
+  font-size: 12px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .detailsPage {
@@ -21,8 +41,11 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  box-sizing: border-box;
   min-height: 48px;
-  margin-bottom: var(--density-gap);
+  margin: 0;
+  padding: 20px 24px 12px;
+  border-bottom: 0;
 }
 
 .listHeader h1 {
@@ -74,7 +97,8 @@
 }
 
 .listPanel {
-  overflow: hidden;
+  margin: 12px 24px 24px;
+  overflow-x: auto;
 }
 
 .listPanelHeader,
@@ -264,18 +288,28 @@
 
 .listTable {
   display: grid;
+  min-width: 940px;
 }
 
 .listHead,
 .listRow {
   display: grid;
-  grid-template-columns: minmax(320px, 1fr) 140px 220px 120px 32px;
+  grid-template-columns: minmax(180px, 1fr) minmax(240px, 1.5fr) 120px 190px 120px 24px;
   gap: var(--density-gap);
   align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
+}
+
+.createDialogForm {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
 }
 
 .listHead {
-  min-height: 38px;
   padding: 0 16px;
   border-bottom: 1px solid var(--border-color);
   background: #f8fafc;
@@ -286,8 +320,7 @@
 
 .listRow {
   width: 100%;
-  min-height: 74px;
-  padding: 12px 16px;
+  padding: 0 16px;
   border: 0;
   border-bottom: 1px solid var(--border-color);
   background: #ffffff;
@@ -297,20 +330,26 @@
 }
 
 .listRow:hover {
-  background: #f8fafc;
+  background: var(--page-background-color);
 }
 
-.listRow strong,
-.listRow small {
-  display: block;
+.listHead > span,
+.listRow > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .listRow strong {
-  margin-bottom: 4px;
-  font-size: 14px;
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.listRow small {
+.listDescription {
   color: #64748b;
   font-size: 12px;
 }
@@ -879,6 +918,18 @@
     padding: var(--density-gap) var(--density-gap) 140px;
   }
 
+  .listPage {
+    padding: 0;
+  }
+
+  .listHeader {
+    padding: 16px 16px 8px;
+  }
+
+  .listPanel {
+    margin: 8px 16px 16px;
+  }
+
   .topBar,
   .listHeader,
   .actionCluster,
@@ -913,15 +964,12 @@
   .metricsHead,
   .metricsRow,
   .problemHead,
-  .problemRow,
-  .listHead,
-  .listRow {
+  .problemRow {
     grid-template-columns: 1fr;
   }
 
   .problemHead,
-  .metricsHead,
-  .listHead {
+  .metricsHead {
     display: none;
   }
 

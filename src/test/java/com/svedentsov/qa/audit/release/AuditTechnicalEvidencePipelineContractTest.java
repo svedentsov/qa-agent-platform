@@ -21,23 +21,23 @@ class AuditTechnicalEvidencePipelineContractTest {
         String investigationValidator = read("scripts/audit/Test-AuditInvestigationProbeEvidence.ps1");
         String targetUiJourneyValidator = read("scripts/audit/Test-AuditTargetUiJourneyEvidence.ps1");
         String accessibilityReviewValidator = read("scripts/audit/Test-AuditAccessibilityReviewEvidence.ps1");
-        String investigationSql = read("docker/postgres/maintenance/report-audit-investigations.sql");
+        String investigationSql = read("scripts/postgres/maintenance/report-audit-investigations.sql");
         String shadowCollector = read("scripts/audit/Collect-AuditShadowReadinessEvidence.ps1");
         String shadowRuntimeValidator = read("scripts/audit/Test-AuditShadowRuntimeEvidence.ps1");
         String shadowPlanValidator = read("scripts/audit/Test-AuditShadowQueryPlanEvidence.ps1");
         String shadowValidator = read("scripts/audit/Test-AuditShadowReadinessEvidence.ps1");
-        String shadowSql = read("docker/postgres/maintenance/report-audit-shadow-readiness.sql");
+        String shadowSql = read("scripts/postgres/maintenance/report-audit-shadow-readiness.sql");
         String darkLaunchCollector = read("scripts/audit/Collect-AuditDarkLaunchEvidence.ps1");
         String darkLaunchStateValidator = read("scripts/audit/Test-AuditDarkLaunchRuntimeState.ps1");
         String darkLaunchValidator = read("scripts/audit/Test-AuditDarkLaunchEvidence.ps1");
         String backfillCollector = read("scripts/audit/Collect-AuditBackfillReconciliationEvidence.ps1");
         String backfillReportValidator = read("scripts/audit/Test-AuditIamBackfillRunReport.ps1");
         String backfillValidator = read("scripts/audit/Test-AuditBackfillReconciliationEvidence.ps1");
-        String backfillSql = read("docker/postgres/maintenance/report-audit-backfill-reconciliation.sql");
+        String backfillSql = read("scripts/postgres/maintenance/report-audit-backfill-reconciliation.sql");
         String rollbackSnapshotCollector = read("scripts/audit/Collect-AuditRollbackReplaySnapshot.ps1");
         String rollbackCollector = read("scripts/audit/Collect-AuditRollbackReplayEvidence.ps1");
         String rollbackValidator = read("scripts/audit/Test-AuditRollbackReplayEvidence.ps1");
-        String rollbackSql = read("docker/postgres/maintenance/report-audit-rollback-replay.sql");
+        String rollbackSql = read("scripts/postgres/maintenance/report-audit-rollback-replay.sql");
 
         assertThat(workflow)
                 .contains("workflow_dispatch:")

@@ -34,6 +34,7 @@ import {
   MetricRuleRequest,
 } from '../types';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Checkbox, Input, Label, Select, Textarea } from '@fluentui/react-components';
 
 type EditorTab = 'metrics' | 'weights' | 'thresholds' | 'scenarios' | 'exclusions' | 'tracing' | 'cost' | 'approval';
 
@@ -257,7 +258,7 @@ const PresetCard: React.FC<{
   disabled: boolean;
   onSelect: () => void;
 }> = ({ preset, active, disabled, onSelect }) => (
-  <button
+  <Button
     type="button"
     className={`${styles.profileEditorPresetCard} ${active ? styles.profileEditorPresetCardActive : ''}`}
     onClick={onSelect}
@@ -268,7 +269,7 @@ const PresetCard: React.FC<{
     </span>
     <strong>{preset.name}</strong>
     <small>{preset.subtitle ?? preset.agentClass}</small>
-  </button>
+  </Button>
 );
 
 const SummaryLine: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
@@ -455,8 +456,8 @@ export const EvaluationProfileEditorPage: React.FC = () => {
           {metrics.map((metric, index) => (
             <tr key={metric.metricId}>
               <td>
-                <input
-                  type="checkbox"
+                <Checkbox
+
                   checked={metric.required || metric.included}
                   disabled={metric.required}
                   onChange={(event) => updateMetric(index, { included: event.target.checked })}
@@ -480,9 +481,9 @@ export const EvaluationProfileEditorPage: React.FC = () => {
   const renderWeights = () => (
     <div className={styles.profileEditorRows}>
       {groups.map((group, index) => (
-        <label key={group.groupId} className={styles.profileEditorFieldRow}>
+        <Label key={group.groupId} className={styles.profileEditorFieldRow}>
           <span>{group.groupName ?? group.groupCode}</span>
-          <input
+          <Input
             type="number"
             min="0"
             max="100"
@@ -490,7 +491,7 @@ export const EvaluationProfileEditorPage: React.FC = () => {
             value={numericInput(group.weightPercent)}
             onChange={(event) => updateGroup(index, { weightPercent: asNumber(event.target.value) })}
           />
-        </label>
+        </Label>
       ))}
       <div className={styles.profileEditorHint}>Сумма весов групп: {summary?.totalGroupWeight ?? 0}%</div>
     </div>
@@ -513,16 +514,16 @@ export const EvaluationProfileEditorPage: React.FC = () => {
             <tr key={metric.metricId}>
               <td>{metric.metricName ?? metric.metricCode}</td>
               <td>
-                <input type="number" value={numericInput(metric.targetValue)} onChange={(event) => updateMetric(index, { targetValue: asNumber(event.target.value) })} />
+                <Input type="number" value={numericInput(metric.targetValue)} onChange={(event) => updateMetric(index, { targetValue: asNumber(event.target.value) })} />
               </td>
               <td>
-                <input type="number" value={numericInput(metric.warnThreshold)} onChange={(event) => updateMetric(index, { warnThreshold: asNumber(event.target.value) })} />
+                <Input type="number" value={numericInput(metric.warnThreshold)} onChange={(event) => updateMetric(index, { warnThreshold: asNumber(event.target.value) })} />
               </td>
               <td>
-                <input type="number" value={numericInput(metric.failThreshold)} onChange={(event) => updateMetric(index, { failThreshold: asNumber(event.target.value) })} />
+                <Input type="number" value={numericInput(metric.failThreshold)} onChange={(event) => updateMetric(index, { failThreshold: asNumber(event.target.value) })} />
               </td>
               <td>
-                <input type="checkbox" checked={metric.hardGate} onChange={(event) => updateMetric(index, { hardGate: event.target.checked })} />
+                <Checkbox  checked={metric.hardGate} onChange={(event) => updateMetric(index, { hardGate: event.target.checked })} />
               </td>
             </tr>
           ))}
@@ -534,9 +535,9 @@ export const EvaluationProfileEditorPage: React.FC = () => {
   const renderScenarios = () => (
     <div className={styles.profileEditorScenarioGrid}>
       {packages.map((item) => (
-        <label key={item.id} className={styles.profileEditorScenarioItem}>
-          <input
-            type="checkbox"
+        <Label key={item.id} className={styles.profileEditorScenarioItem}>
+          <Checkbox
+
             checked={item.selected}
             disabled={item.required}
             onChange={(event) => updatePackage(item.id, event.target.checked)}
@@ -545,7 +546,7 @@ export const EvaluationProfileEditorPage: React.FC = () => {
             <strong>{item.name}</strong>
             <small>{item.scenarioCount} сценариев · {domainLabel(item.domainCode)}</small>
           </span>
-        </label>
+        </Label>
       ))}
     </div>
   );
@@ -554,84 +555,84 @@ export const EvaluationProfileEditorPage: React.FC = () => {
     if (activeTab === 'exclusions') {
       return (
         <div className={styles.profileEditorRows}>
-          <label className={styles.profileEditorFieldRow}>
+          <Label className={styles.profileEditorFieldRow}>
             <span>Исключения</span>
-            <input
+            <Input
               value={policy.exclusions.join(', ')}
               onChange={(event) => setPolicy((current) => ({
                 ...current,
                 exclusions: event.target.value.split(',').map((item) => item.trim()).filter(Boolean),
               }))}
             />
-          </label>
+          </Label>
         </div>
       );
     }
     if (activeTab === 'tracing') {
       return (
         <div className={styles.profileEditorRows}>
-          <label className={styles.profileEditorFieldRow}>
+          <Label className={styles.profileEditorFieldRow}>
             <span>Режим трассировки</span>
-            <select value={policy.tracingMode} onChange={(event) => setPolicy((current) => ({ ...current, tracingMode: event.target.value }))}>
+            <Select value={policy.tracingMode} onChange={(event) => setPolicy((current) => ({ ...current, tracingMode: event.target.value }))}>
               <option value="full">Полная</option>
               <option value="partial">Частичная</option>
               <option value="off">Отключена</option>
-            </select>
-          </label>
-          <label className={styles.profileEditorFieldRow}>
+            </Select>
+          </Label>
+          <Label className={styles.profileEditorFieldRow}>
             <span>Политика доказательств</span>
-            <select value={policy.evidencePolicy} onChange={(event) => setPolicy((current) => ({ ...current, evidencePolicy: event.target.value }))}>
+            <Select value={policy.evidencePolicy} onChange={(event) => setPolicy((current) => ({ ...current, evidencePolicy: event.target.value }))}>
               <option value="strict">Строгая</option>
               <option value="required">Обязательная</option>
               <option value="sampled">Выборочная</option>
-            </select>
-          </label>
+            </Select>
+          </Label>
         </div>
       );
     }
     if (activeTab === 'cost') {
       return (
         <div className={styles.profileEditorRows}>
-          <label className={styles.profileEditorFieldRow}>
+          <Label className={styles.profileEditorFieldRow}>
             <span>Режим стоимости</span>
-            <select value={policy.costMode} onChange={(event) => setPolicy((current) => ({ ...current, costMode: event.target.value }))}>
+            <Select value={policy.costMode} onChange={(event) => setPolicy((current) => ({ ...current, costMode: event.target.value }))}>
               <option value="optimized">Оптимизированная</option>
               <option value="balanced">Сбалансированная</option>
               <option value="guarded">Контролируемая</option>
               <option value="governed">Управляемая</option>
-            </select>
-          </label>
-          <label className={styles.profileEditorFieldRow}>
+            </Select>
+          </Label>
+          <Label className={styles.profileEditorFieldRow}>
             <span>Макс. стоимость запуска, USD</span>
-            <input
+            <Input
               type="number"
               min="0"
               step="0.01"
               value={numericInput(policy.maxCostPerRunUsd)}
               onChange={(event) => setPolicy((current) => ({ ...current, maxCostPerRunUsd: asNumber(event.target.value) }))}
             />
-          </label>
+          </Label>
         </div>
       );
     }
     return (
       <div className={styles.profileEditorRows}>
-        <label className={styles.profileEditorFieldRow}>
+        <Label className={styles.profileEditorFieldRow}>
           <span>Логика одобрения</span>
-          <select value={policy.approvalLogic} onChange={(event) => setPolicy((current) => ({ ...current, approvalLogic: event.target.value }))}>
+          <Select value={policy.approvalLogic} onChange={(event) => setPolicy((current) => ({ ...current, approvalLogic: event.target.value }))}>
             <option value="weighted">Взвешенная</option>
             <option value="hard_gate_first">Сначала жесткие правила</option>
             <option value="hybrid">Гибридная</option>
-          </select>
-        </label>
-        <label className={styles.profileEditorFieldRow}>
+          </Select>
+        </Label>
+        <Label className={styles.profileEditorFieldRow}>
           <span>Действие жесткого правила</span>
-          <select value={policy.hardGateAction} onChange={(event) => setPolicy((current) => ({ ...current, hardGateAction: event.target.value }))}>
+          <Select value={policy.hardGateAction} onChange={(event) => setPolicy((current) => ({ ...current, hardGateAction: event.target.value }))}>
             <option value="block">Блокировать</option>
             <option value="review">На ревью</option>
             <option value="escalate">Эскалировать</option>
-          </select>
-        </label>
+          </Select>
+        </Label>
       </div>
     );
   };
@@ -658,47 +659,47 @@ export const EvaluationProfileEditorPage: React.FC = () => {
       subtitle="Профиль определяет метрики, веса, пороги, сценарии и правила принятия решения."
       toolbar={(
         <div className={styles.profileEditorActions}>
-          <input
+          <Input
             className={styles.profileEditorActor}
             placeholder="Автор изменения"
             value={actor}
             onChange={(event) => setActor(event.target.value)}
           />
-          <button type="button" className={styles.secondaryButton} onClick={save} disabled={isBusy}>
+          <Button type="button" className={styles.secondaryButton} onClick={save} disabled={isBusy}>
             <Save size={16} />
             <span>Сохранить черновик</span>
-          </button>
-          <button type="button" className={styles.primaryButton} onClick={publish} disabled={isBusy || !modelVersionId || blockers.length > 0}>
+          </Button>
+          <Button type="button" className={styles.primaryButton} onClick={publish} disabled={isBusy || !modelVersionId || blockers.length > 0}>
             <Send size={16} />
             <span>Опубликовать профиль</span>
-          </button>
+          </Button>
         </div>
       )}
     >
       <div className={styles.profileEditorRoot}>
-        <main className={styles.profileEditorMain}>
+        <div className={styles.profileEditorMain}>
           <section className={styles.profileEditorIntro}>
             <div className={styles.profileEditorTitleRow}>
-              <input
+              <Input
                 className={styles.profileEditorNameInput}
                 value={profileName}
                 onChange={(event) => setProfileName(event.target.value)}
                 placeholder="Имя профиля"
               />
-              <select value={domainCode} onChange={(event) => setDomainCode(event.target.value)}>
+              <Select value={domainCode} onChange={(event) => setDomainCode(event.target.value)}>
                 <option value="universal">Универсальный</option>
                 <option value="security">Безопасность</option>
             <option value="workflow">Рабочие процессы</option>
             <option value="tms-qa">Управление тестированием</option>
                 <option value="portfolio">Портфель</option>
-              </select>
-              <select value={applicabilityScope} onChange={(event) => setApplicabilityScope(event.target.value)}>
+              </Select>
+              <Select value={applicabilityScope} onChange={(event) => setApplicabilityScope(event.target.value)}>
                 <option value="all_projects">Все проекты</option>
                 <option value="current_project">Текущий проект</option>
                 <option value="selected_projects">Выбранные проекты</option>
-              </select>
+              </Select>
             </div>
-            <textarea
+            <Textarea
               value={profileDescription}
               onChange={(event) => setProfileDescription(event.target.value)}
               placeholder="Описание профиля"
@@ -727,14 +728,14 @@ export const EvaluationProfileEditorPage: React.FC = () => {
           <section className={styles.profileEditorSection}>
             <nav className={styles.profileEditorTabs}>
               {tabs.map((tab) => (
-                <button
+                <Button
                   type="button"
                   key={tab.id}
                   className={activeTab === tab.id ? styles.profileEditorTabActive : ''}
                   onClick={() => setActiveTab(tab.id)}
                 >
                   {tab.label}
-                </button>
+                </Button>
               ))}
             </nav>
             <div className={styles.profileEditorTabBody}>
@@ -743,7 +744,7 @@ export const EvaluationProfileEditorPage: React.FC = () => {
               ) : renderActiveTab()}
             </div>
           </section>
-        </main>
+        </div>
 
         <aside className={styles.profileEditorRail}>
           <section className={styles.profileEditorRailPanel}>

@@ -3,6 +3,8 @@ package com.svedentsov.qa.iam.api;
 import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceiptWriter;
 import com.svedentsov.qa.iam.application.IamAdminService;
 import com.svedentsov.qa.iam.application.IamSelfService;
+import com.svedentsov.qa.iam.application.LoginThrottleAdministrationService;
+import com.svedentsov.qa.iam.config.IamSecurityProperties;
 import com.svedentsov.qa.iam.domain.IamAccountType;
 import com.svedentsov.qa.iam.domain.IamIdentitySource;
 import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
@@ -69,7 +71,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @WebFluxTest(
-        controllers = {IamAdminController.class, IamSelfController.class},
+        controllers = {
+                IamAdminController.class,
+                IamSelfController.class,
+                LoginThrottleAdminController.class
+        },
         excludeFilters = @ComponentScan.Filter(
                 type = FilterType.ASSIGNABLE_TYPE,
                 classes = {
@@ -107,22 +113,26 @@ class IamAdminHttpSecurityWebTest {
     private final WebTestClient client;
     private final IamAdminService adminService;
     private final IamSelfService selfService;
+    private final LoginThrottleAdministrationService loginThrottleAdministration;
 
     @Autowired
     IamAdminHttpSecurityWebTest(
             WebTestClient client,
             IamAdminService adminService,
-            IamSelfService selfService
+            IamSelfService selfService,
+            LoginThrottleAdministrationService loginThrottleAdministration
     ) {
         this.client = client;
         this.adminService = adminService;
         this.selfService = selfService;
+        this.loginThrottleAdministration = loginThrottleAdministration;
     }
 
     @BeforeEach
     void resetService() {
         reset(adminService);
         reset(selfService);
+        reset(loginThrottleAdministration);
     }
 
     @Test
@@ -194,6 +204,7 @@ class IamAdminHttpSecurityWebTest {
                 .jsonPath("$.code").isEqualTo("AUTHENTICATION_REQUIRED");
 
         verifyNoInteractions(adminService);
+        verifyNoInteractions(loginThrottleAdministration);
     }
 
     @Test
@@ -313,6 +324,7 @@ class IamAdminHttpSecurityWebTest {
         assertControlPlaneDenied("SERVICE", csrf, HttpStatus.FORBIDDEN);
 
         verifyNoInteractions(adminService);
+        verifyNoInteractions(loginThrottleAdministration);
     }
 
     @Test
@@ -348,6 +360,8 @@ class IamAdminHttpSecurityWebTest {
                 eq(roleId), any(UpdateRolePermissionsRequest.class), any(IamAdminService.Actor.class)))
                 .thenReturn(Mono.just(new IamAdminDtos.RoleImpact(role, 1, true)));
         when(adminService.listPermissions()).thenReturn(Mono.just(List.of()));
+        when(loginThrottleAdministration.reset(anyString(), anyString(), any()))
+                .thenReturn(Mono.empty());
 
         exchange(HttpMethod.GET, "/api/v1/admin/users", "ADMIN", csrf, null, HttpStatus.OK);
         exchange(HttpMethod.POST, "/api/v1/admin/users", "ADMIN", csrf, createBody(), HttpStatus.CREATED);
@@ -364,6 +378,9 @@ class IamAdminHttpSecurityWebTest {
         exchange(HttpMethod.PUT, "/api/v1/admin/roles/" + roleId + "/permissions", "ADMIN", csrf,
                 rolePermissionsBody(), HttpStatus.OK);
         exchange(HttpMethod.GET, "/api/v1/admin/permissions", "ADMIN", csrf, null, HttpStatus.OK);
+        exchange(HttpMethod.POST, "/api/v1/admin/login-throttle/reset", "ADMIN_FRESH", csrf,
+                Map.of("username", "target.user", "reason", "approved"),
+                HttpStatus.NO_CONTENT);
     }
 
     private void assertControlPlaneDenied(
@@ -388,6 +405,8 @@ class IamAdminHttpSecurityWebTest {
         exchange(HttpMethod.PUT, "/api/v1/admin/roles/" + roleId + "/permissions", identity, csrf,
                 rolePermissionsBody(), expectedStatus);
         exchange(HttpMethod.GET, "/api/v1/admin/permissions", identity, csrf, null, expectedStatus);
+        exchange(HttpMethod.POST, "/api/v1/admin/login-throttle/reset", identity, csrf,
+                Map.of("username", "target.user", "reason", "test"), expectedStatus);
     }
 
     private void exchange(
@@ -497,6 +516,16 @@ class IamAdminHttpSecurityWebTest {
         }
 
         @Bean
+        LoginThrottleAdministrationService loginThrottleAdministrationService() {
+            return mock(LoginThrottleAdministrationService.class);
+        }
+
+        @Bean
+        IamSecurityProperties iamSecurityProperties() {
+            return new IamSecurityProperties();
+        }
+
+        @Bean
         IamIdentityRepository iamIdentityRepository() {
             return mock(IamIdentityRepository.class);
         }
@@ -539,6 +568,11 @@ class IamAdminHttpSecurityWebTest {
                     if ("ADMIN".equals(identity)) {
                         return Mono.just(context(principal(true, false)));
                     }
+                    if ("ADMIN_FRESH".equals(identity)) {
+                        return Mono.just(context(principal(
+                                true, false, Instant.now()
+                        )));
+                    }
                     if ("USER".equals(identity)) {
                         return Mono.just(context(principal(false, false)));
                     }
@@ -570,7 +604,18 @@ class IamAdminHttpSecurityWebTest {
         }
 
         private IamUserPrincipal principal(boolean admin, boolean injectedIamPermissions) {
-            Instant now = Instant.parse("2026-07-16T00:00:00Z");
+            return principal(
+                    admin,
+                    injectedIamPermissions,
+                    Instant.parse("2026-07-16T00:00:00Z")
+            );
+        }
+
+        private IamUserPrincipal principal(
+                boolean admin,
+                boolean injectedIamPermissions,
+                Instant now
+        ) {
             UUID id = admin ? ADMIN_ID : USER_ID;
             List<String> roles = List.of(admin ? "ROLE_ADMIN" : "ROLE_USER");
             Set<String> permissions = admin

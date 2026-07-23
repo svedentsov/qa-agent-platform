@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button, Checkbox, Field, Input, SearchBox, Select, Textarea } from '@fluentui/react-components';
 import { AlertTriangle, Bot, CheckCircle2, GitBranch, GitCompare, Network, Play, RotateCcw, Trash2, Wrench } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../api';
 import { Tooltip } from '../../components/Tooltip';
+import { AppDialog } from '../../components/fluent/AppDialog';
 import type {
   AgentTaskWorkspace,
   AgentTaskWorkspaceCheck,
@@ -152,6 +154,7 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
       cleanupRequired: cleanupRequired || undefined,
       limit: 100,
     }),
+    placeholderData: (previousData) => previousData,
   });
 
   const workspaces = workspacesQuery.data ?? [];
@@ -255,17 +258,16 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
   });
 
   return (
-    <div className={styles.page}>
-      <div className={styles.content}>
-        <header className={styles.header}>
+    <div className={styles.page} data-agent-testing-page="true">
+      <div className={styles.content} data-agent-testing-content="true">
+        <header className={styles.header} data-agent-testing-header="true">
           <div>
-            <div className={styles.breadcrumbs}>Агенты / Агентский режим</div>
             <h1>Рабочие окружения задач</h1>
             <p>Изолированные Git worktree для агентских задач с frozen runtime profile, проверками и evidence.</p>
           </div>
-          <button type="button" className={styles.primaryButton} onClick={() => setModal('create')}>
+          <Button type="button" className={styles.primaryButton} onClick={() => setModal('create')}>
             <GitBranch size={16} /> Создать окружение
-          </button>
+          </Button>
         </header>
 
         <section className={styles.stats} aria-label="Сводка рабочих окружений">
@@ -275,42 +277,33 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
           <Stat label="Требуют очистки" value={counts.cleanup} />
         </section>
 
-        <section className={styles.toolbar} aria-label="Фильтры рабочих окружений">
-          <label>
-            <span>Статус</span>
-            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+        <section className={styles.toolbar} data-agent-testing-filter="true" aria-label="Фильтры рабочих окружений">
+          <Field label="Статус" data-agent-testing-filter-control="true">
+            <Select value={status} onChange={(event) => setStatus(event.target.value)}>
               {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>Режим</span>
-            <select value={runtimeModeId} onChange={(event) => setRuntimeModeId(event.target.value)}>
+            </Select>
+          </Field>
+          <Field label="Режим" data-agent-testing-filter-control="true">
+            <Select value={runtimeModeId} onChange={(event) => setRuntimeModeId(event.target.value)}>
               <option value="">Все режимы</option>
               {RUNTIME_MODES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>Поиск</span>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Задача, ветка, путь" />
-          </label>
-          <label className={styles.checkbox}>
-            <input type="checkbox" checked={onlyOpenDefects} onChange={(event) => setOnlyOpenDefects(event.target.checked)} />
-            <span>Только открытые дефекты</span>
-          </label>
-          <label className={styles.checkbox}>
-            <input type="checkbox" checked={cleanupRequired} onChange={(event) => setCleanupRequired(event.target.checked)} />
-            <span>Нужна очистка</span>
-          </label>
+            </Select>
+          </Field>
+          <Field label="Поиск" data-agent-testing-filter-control="true">
+            <SearchBox value={search} onChange={(_, data) => setSearch(data.value)} placeholder="Задача, ветка, путь" />
+          </Field>
+          <Checkbox className={styles.checkbox} checked={onlyOpenDefects} onChange={(_, data) => setOnlyOpenDefects(data.checked === true)} label="Только открытые дефекты" />
+          <Checkbox className={styles.checkbox} checked={cleanupRequired} onChange={(_, data) => setCleanupRequired(data.checked === true)} label="Нужна очистка" />
         </section>
 
-        <main className={styles.workspaceGrid}>
+        <div className={styles.workspaceGrid}>
           <section className={styles.listPanel} aria-label="Список окружений">
             {workspacesQuery.isLoading && <div className={styles.empty}>Загружаем окружения...</div>}
             {!workspacesQuery.isLoading && workspaces.length === 0 && (
               <div className={styles.empty}>Окружения задач пока не созданы. Создайте окружение из task board или этой страницы.</div>
             )}
             {workspaces.map((workspace) => (
-              <button
+              <Button
                 type="button"
                 key={workspace.id}
                 className={`${styles.workspaceRow} ${workspace.id === effectiveSelectedId ? styles.workspaceRowActive : ''}`}
@@ -323,7 +316,7 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
                 <span className={`${styles.status} ${styles[`status${workspace.status}`] || ''}`}>{statusLabels[workspace.status] || workspace.status}</span>
                 <span className={styles.rowMeta}>{workspace.runtimeModeId}</span>
                 <span className={styles.rowMeta}>{formatDate(workspace.updatedAt)}</span>
-              </button>
+              </Button>
             ))}
           </section>
 
@@ -345,7 +338,7 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
               />
             )}
           </section>
-        </main>
+        </div>
       </div>
 
       {modal === 'create' && (
@@ -423,13 +416,13 @@ const WorkspaceDetail = ({
         </div>
       </div>
       <div className={styles.actions}>
-        <button type="button" className={styles.secondaryButton} onClick={() => onAction('run')} title="Создаёт настоящий долговечный запуск и задачи его шагов"><Play size={15} /> Запустить</button>
-        <button type="button" className={styles.secondaryButton} onClick={() => onAction('check')}><CheckCircle2 size={15} /> Проверка</button>
-        <button type="button" className={styles.secondaryButton} onClick={() => onAction('defect')}><AlertTriangle size={15} /> Дефект</button>
-        <button type="button" className={styles.secondaryButton} disabled={!openDefect} onClick={() => onAction('retest')} title="Нужны отдельный запуск и его проверяемая квитанция"><RotateCcw size={15} /> Повторный прогон</button>
-        <button type="button" className={styles.secondaryButton} onClick={() => onAction('merge')}><GitCompare size={15} /> Готовность</button>
-        <button type="button" className={styles.secondaryButton} onClick={() => onAction('abandon')}><Wrench size={15} /> Отказ</button>
-        <button type="button" className={styles.secondaryButton} onClick={() => onAction('cleanup')}><Trash2 size={15} /> Очистка</button>
+        <Button type="button" className={styles.secondaryButton} onClick={() => onAction('run')} title="Создаёт настоящий долговечный запуск и задачи его шагов"><Play size={15} /> Запустить</Button>
+        <Button type="button" className={styles.secondaryButton} onClick={() => onAction('check')}><CheckCircle2 size={15} /> Проверка</Button>
+        <Button type="button" className={styles.secondaryButton} onClick={() => onAction('defect')}><AlertTriangle size={15} /> Дефект</Button>
+        <Button type="button" className={styles.secondaryButton} disabled={!openDefect} onClick={() => onAction('retest')} title="Нужны отдельный запуск и его проверяемая квитанция"><RotateCcw size={15} /> Повторный прогон</Button>
+        <Button type="button" className={styles.secondaryButton} onClick={() => onAction('merge')}><GitCompare size={15} /> Готовность</Button>
+        <Button type="button" className={styles.secondaryButton} onClick={() => onAction('abandon')}><Wrench size={15} /> Отказ</Button>
+        <Button type="button" className={styles.secondaryButton} onClick={() => onAction('cleanup')}><Trash2 size={15} /> Очистка</Button>
       </div>
     </div>
 
@@ -640,15 +633,9 @@ const ItemList = <T,>({ items, empty, render }: { items: T[]; empty: string; ren
 );
 
 const Dialog = ({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) => (
-  <div className={styles.modalBackdrop}>
-    <div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="task-workspace-modal-title">
-      <div className={styles.modalHeader}>
-        <h2 id="task-workspace-modal-title">{title}</h2>
-        <button type="button" aria-label="Закрыть окно" onClick={onClose}>×</button>
-      </div>
-      {children}
-    </div>
-  </div>
+  <AppDialog open title={title} width={760} onOpenChange={(open) => !open && onClose()}>
+    {children}
+  </AppDialog>
 );
 
 const CreateWorkspaceModal = ({ isPending, onClose, onSubmit }: {
@@ -673,15 +660,14 @@ const CreateWorkspaceModal = ({ isPending, onClose, onSubmit }: {
   return (
     <Dialog title="Создать окружение" onClose={onClose}>
       <div className={styles.formGrid}>
-        <label><span>Задача</span><input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} /></label>
-        <label><span>Base ref</span><input value={baseRef} onChange={(event) => setBaseRef(event.target.value)} /></label>
-        <label>
-          <span>Runtime mode</span>
-          <select value={runtimeModeId} onChange={(event) => setRuntimeModeId(event.target.value)}>
+        <Field label="Задача"><Input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} /></Field>
+        <Field label="Base ref"><Input value={baseRef} onChange={(event) => setBaseRef(event.target.value)} /></Field>
+        <Field label="Runtime mode">
+          <Select value={runtimeModeId} onChange={(event) => setRuntimeModeId(event.target.value)}>
             {RUNTIME_MODES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
-        </label>
-        <label className={styles.fullWidth}><span>Причина</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+          </Select>
+        </Field>
+        <Field className={styles.fullWidth} label="Причина"><Textarea value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
       </div>
       {error && <div className={styles.validation}>{error}</div>}
       <ModalActions onClose={onClose} onSubmit={submit} submitLabel="Создать" isPending={isPending} />
@@ -715,10 +701,10 @@ const CheckModal = ({ isPending, onClose, onSubmit }: {
         Ручная запись сохраняется со статусом «не подтверждено». Успех появляется только из квитанции настоящего запуска.
       </div>
       <div className={styles.formGrid}>
-        <label><span>Тип</span><select value={checkType} onChange={(event) => setCheckType(event.target.value)}><option value="UI_CODEX_BROWSER">UI_CODEX_BROWSER</option><option value="BACKEND_TEST">BACKEND_TEST</option><option value="FRONTEND_TEST">FRONTEND_TEST</option><option value="BUILD">BUILD</option></select></label>
-        <label><span>Статус</span><input value="UNKNOWN — не подтверждено" readOnly /></label>
-        <label className={styles.fullWidth}><span>Источник наблюдения</span><input value={command} onChange={(event) => setCommand(event.target.value)} /></label>
-        <label className={styles.fullWidth}><span>Итог</span><textarea value={summary} onChange={(event) => setSummary(event.target.value)} /></label>
+        <Field label="Тип"><Select value={checkType} onChange={(event) => setCheckType(event.target.value)}><option value="UI_CODEX_BROWSER">UI_CODEX_BROWSER</option><option value="BACKEND_TEST">BACKEND_TEST</option><option value="FRONTEND_TEST">FRONTEND_TEST</option><option value="BUILD">BUILD</option></Select></Field>
+        <Field label="Статус"><Input value="UNKNOWN — не подтверждено" readOnly /></Field>
+        <Field className={styles.fullWidth} label="Источник наблюдения"><Input value={command} onChange={(event) => setCommand(event.target.value)} /></Field>
+        <Field className={styles.fullWidth} label="Итог"><Textarea value={summary} onChange={(event) => setSummary(event.target.value)} /></Field>
       </div>
       {error && <div className={styles.validation}>{error}</div>}
       <ModalActions onClose={onClose} onSubmit={submit} submitLabel="Сохранить наблюдение" isPending={isPending} />
@@ -750,11 +736,11 @@ const DefectModal = ({ isPending, onClose, onSubmit }: {
     <Dialog title="Зафиксировать дефект" onClose={onClose}>
       <div className={styles.referenceBox}>Дефект создаётся только из находки, подтверждённой проверяемой квитанцией.</div>
       <div className={styles.formGrid}>
-        <label><span>Сценарий</span><input value={scenarioId} onChange={(event) => setScenarioId(event.target.value)} /></label>
-        <label><span>Severity</span><select value={severity} onChange={(event) => setSeverity(event.target.value)}><option>S1</option><option>S2</option><option>S3</option></select></label>
-        <label className={styles.fullWidth}><span>UUID подтверждённой находки</span><input value={confirmedFindingId} onChange={(event) => setConfirmedFindingId(event.target.value)} /></label>
-        <label className={styles.fullWidth}><span>Фактически</span><textarea value={observed} onChange={(event) => setObserved(event.target.value)} /></label>
-        <label className={styles.fullWidth}><span>Ожидалось</span><textarea value={expected} onChange={(event) => setExpected(event.target.value)} /></label>
+        <Field label="Сценарий"><Input value={scenarioId} onChange={(event) => setScenarioId(event.target.value)} /></Field>
+        <Field label="Severity"><Select value={severity} onChange={(event) => setSeverity(event.target.value)}><option>S1</option><option>S2</option><option>S3</option></Select></Field>
+        <Field className={styles.fullWidth} label="UUID подтверждённой находки"><Input value={confirmedFindingId} onChange={(event) => setConfirmedFindingId(event.target.value)} /></Field>
+        <Field className={styles.fullWidth} label="Фактически"><Textarea value={observed} onChange={(event) => setObserved(event.target.value)} /></Field>
+        <Field className={styles.fullWidth} label="Ожидалось"><Textarea value={expected} onChange={(event) => setExpected(event.target.value)} /></Field>
       </div>
       {error && <div className={styles.validation}>{error}</div>}
       <ModalActions onClose={onClose} onSubmit={submit} submitLabel="Сохранить дефект" isPending={isPending} />
@@ -783,9 +769,9 @@ const RetestModal = ({ defect, isPending, onClose, onSubmit }: {
   return (
     <Dialog title="Обработать повторный прогон" onClose={onClose}>
       <div className={styles.referenceBox}>Дефект: {defect.scenarioId} · {defect.observed}</div>
-      <label className={styles.singleField}><span>Исправление</span><textarea value={fixSummary} onChange={(event) => setFixSummary(event.target.value)} /></label>
-      <label className={styles.singleField}><span>UUID отдельного запуска</span><input value={runId} onChange={(event) => setRunId(event.target.value)} /></label>
-      <label className={styles.singleField}><span>UUID квитанции запуска</span><input value={executionReceiptId} onChange={(event) => setExecutionReceiptId(event.target.value)} /></label>
+      <Field className={styles.singleField} label="Исправление"><Textarea value={fixSummary} onChange={(event) => setFixSummary(event.target.value)} /></Field>
+      <Field className={styles.singleField} label="UUID отдельного запуска"><Input value={runId} onChange={(event) => setRunId(event.target.value)} /></Field>
+      <Field className={styles.singleField} label="UUID квитанции запуска"><Input value={executionReceiptId} onChange={(event) => setExecutionReceiptId(event.target.value)} /></Field>
       {error && <div className={styles.validation}>{error}</div>}
       <ModalActions onClose={onClose} onSubmit={submit} submitLabel="Проверить квитанцию" isPending={isPending} />
     </Dialog>
@@ -820,7 +806,7 @@ const CommandModal = ({ kind, workspace, mergeGate, isPending, onClose, onSubmit
         {kind === 'cleanup' && <div><HelpLabel content={help.cleanup}>Cleanup</HelpLabel>: {workspace.worktreePath}</div>}
         {kind === 'merge' && <div><HelpLabel content={help.mergeGate}>Готовность</HelpLabel>: шаги, доказательства, дефекты и состояние исходного кода</div>}
       </div>
-      <label className={styles.singleField}><span>Причина</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+      <Field className={styles.singleField} label="Причина"><Textarea value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
       {mergeGate && (
         <div className={mergeGate.allowed ? styles.successBox : styles.warningBox}>
           <strong>{mergeGate.allowed ? 'Готово к ручному объединению' : 'Объединение заблокировано'}</strong>
@@ -841,8 +827,8 @@ const ModalActions = ({ onClose, onSubmit, submitLabel, isPending }: {
   isPending: boolean;
 }) => (
   <div className={styles.modalActions}>
-    <button type="button" className={styles.secondaryButton} onClick={onClose}>Отмена</button>
-    <button type="button" className={styles.primaryButton} onClick={onSubmit} disabled={isPending}>{isPending ? 'Выполняется...' : submitLabel}</button>
+    <Button type="button" className={styles.secondaryButton} onClick={onClose}>Отмена</Button>
+    <Button type="button" className={styles.primaryButton} onClick={onSubmit} disabled={isPending}>{isPending ? 'Выполняется...' : submitLabel}</Button>
   </div>
 );
 

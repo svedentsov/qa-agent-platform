@@ -199,6 +199,26 @@
   padding: 0 10px;
 }
 
+.select {
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+}
+
+.retrieveForm .searchField {
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+  flex: 0 0 150px;
+}
+
+.searchControl {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 0 auto;
+}
+
 .checkboxField {
   display: inline-flex;
   align-items: center;
@@ -528,6 +548,14 @@
 @media (max-width: 720px) {
   .page {
     padding: 16px;
+  }
+
+  .select,
+  .retrieveForm .searchField {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex-basis: auto;
   }
 
   .header,

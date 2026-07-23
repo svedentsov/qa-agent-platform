@@ -5,6 +5,7 @@ import { StatusPill } from '../atoms/StatusPill';
 import { ProgressLine } from '../atoms/ProgressLine';
 import { SectionPanel } from '../molecules/SectionPanel';
 import styles from '../../styles/AgentOpsGovernance.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface MetricLibraryWorkspaceProps {
   templates: MetricLibraryTemplateResponse[];
@@ -142,7 +143,7 @@ export const MetricLibraryWorkspace: React.FC<MetricLibraryWorkspaceProps> = ({
         <SectionPanel title="Шаблоны метрик" subtitle="Готовые наборы весов и порогов для разных типов ИИ-агентов.">
           <div className={styles.templateGrid}>
             {templates.map((template) => (
-              <button
+              <Button
                 type="button"
                 key={template.id}
                 className={`${styles.selectableCard} ${selected?.id === template.id ? styles.selectableCardActive : ''}`}
@@ -159,7 +160,7 @@ export const MetricLibraryWorkspace: React.FC<MetricLibraryWorkspaceProps> = ({
                     {template.supportedAgentTypes.map((type) => AGENT_TYPE_LABELS[type] ?? type).join(', ') || 'Все агенты'}
                   </span>
                 </div>
-              </button>
+              </Button>
             ))}
           </div>
         </SectionPanel>
@@ -171,7 +172,7 @@ export const MetricLibraryWorkspace: React.FC<MetricLibraryWorkspaceProps> = ({
           subtitle={selected?.description ?? 'Выберите шаблон из списка.'}
           actions={
             selected ? (
-              <button
+              <Button
                 type="button"
                 className={styles.primaryButton}
                 onClick={() => onApplyTemplate(selected)}
@@ -179,7 +180,7 @@ export const MetricLibraryWorkspace: React.FC<MetricLibraryWorkspaceProps> = ({
               >
                 <ShieldCheck size={16} />
                 Применить
-              </button>
+              </Button>
             ) : null
           }
         >
@@ -210,14 +211,14 @@ export const MetricLibraryWorkspace: React.FC<MetricLibraryWorkspaceProps> = ({
 
         <SectionPanel title="Действия">
           <div className={styles.stack}>
-            <button type="button" className={styles.secondaryButton} onClick={() => selected && onCloneTemplate?.(selected)} disabled={!selected}>
+            <Button type="button" className={styles.secondaryButton} onClick={() => selected && onCloneTemplate?.(selected)} disabled={!selected}>
               <Copy size={16} />
               Клонировать
-            </button>
-            <button type="button" className={styles.secondaryButton} onClick={() => selected && onCompareTemplate?.(selected)} disabled={!selected}>
+            </Button>
+            <Button type="button" className={styles.secondaryButton} onClick={() => selected && onCompareTemplate?.(selected)} disabled={!selected}>
               <GitCompareArrows size={16} />
               Сравнить
-            </button>
+            </Button>
             <div className={styles.formulaBox}>Применение создает модель оценки, клонирование создает новый шаблон, сравнение показывает различия весов и JSON-конфигурации.</div>
           </div>
         </SectionPanel>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '@fluentui/react-components';
 import {
   CheckCircle2,
   RefreshCcw,
@@ -38,9 +39,9 @@ export const StateCard: React.FC<{
       <h2>{title}</h2>
       <p>{message}</p>
       {actionLabel && onAction && (
-        <button type="button" className={styles.secondaryButton} onClick={onAction}>
+        <Button type="button" className={styles.secondaryButton} onClick={onAction}>
           {actionLabel}
-        </button>
+        </Button>
       )}
     </div>
   </div>
@@ -136,23 +137,23 @@ export const MetricTable: React.FC<{
       <div className={styles.metricToolbar}>
         <div className={styles.filterGroup} aria-label="Фильтр метрик">
           {metricFilterOptions.map((option) => (
-            <button
+            <Button
               key={option.key}
               type="button"
               className={filter === option.key ? styles.segmentActive : ''}
               onClick={() => onFilterChange(option.key)}
             >
               {option.label}
-            </button>
+            </Button>
           ))}
         </div>
         <div className={styles.viewSwitch} aria-label="Вид таблицы">
-          <button type="button" className={view === 'table' ? styles.viewSwitchActive : ''} onClick={() => onViewChange('table')}>
+          <Button type="button" className={view === 'table' ? styles.viewSwitchActive : ''} onClick={() => onViewChange('table')}>
             Таблица
-          </button>
-          <button type="button" className={view === 'compact' ? styles.viewSwitchActive : ''} onClick={() => onViewChange('compact')}>
+          </Button>
+          <Button type="button" className={view === 'compact' ? styles.viewSwitchActive : ''} onClick={() => onViewChange('compact')}>
             Компактно
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -160,7 +161,7 @@ export const MetricTable: React.FC<{
       <div className={styles.metricCards}>
         {rows.length === 0 && <div className={styles.emptyInline}>По выбранному фильтру метрик нет</div>}
         {rows.map((row) => (
-          <button
+          <Button
             key={row.key}
             type="button"
             className={`${styles.metricCard} ${selectedMetricKey === row.key ? styles.metricCardActive : ''}`}
@@ -169,7 +170,7 @@ export const MetricTable: React.FC<{
             <span>{row.label}</span>
             <strong className={severityClass(row.severity)}>{row.absoluteDeltaDisplay || row.percentDeltaDisplay || '—'}</strong>
             <small>{directionLabel(row.direction)} · {row.significanceLabel || emptyText}</small>
-          </button>
+          </Button>
         ))}
       </div>
     ) : (
@@ -200,9 +201,9 @@ export const MetricTable: React.FC<{
                 onClick={() => onSelectMetric(row.key)}
               >
                 <td>
-                  <button type="button" className={styles.metricNameButton} onClick={() => onSelectMetric(row.key)}>
+                  <Button type="button" className={styles.metricNameButton} onClick={() => onSelectMetric(row.key)}>
                     {row.label}
-                  </button>
+                  </Button>
                 </td>
                 <td>{row.candidate.display}</td>
                 <td>{row.baseline.display}</td>
@@ -277,7 +278,7 @@ export const RecommendationRail: React.FC<{
       </div>
     </div>
     <div className={styles.railActions}>
-      <button
+      <Button
         type="button"
         className={styles.primaryButton}
         disabled={!primaryEnabled || promotePending}
@@ -285,15 +286,15 @@ export const RecommendationRail: React.FC<{
       >
         <CheckCircle2 size={16} />
         {promotePending ? 'Сохраняем' : primaryLabel}
-      </button>
-      <button type="button" className={styles.dangerButton} onClick={onReject}>
+      </Button>
+      <Button type="button" className={styles.dangerButton} onClick={onReject}>
         <XCircle size={16} />
         Отклонить
-      </button>
-      <button type="button" className={styles.secondaryButton} onClick={onRerun}>
+      </Button>
+      <Button type="button" className={styles.secondaryButton} onClick={onRerun}>
         <RefreshCcw size={16} />
         Запустить повторно
-      </button>
+      </Button>
     </div>
   </section>
 );

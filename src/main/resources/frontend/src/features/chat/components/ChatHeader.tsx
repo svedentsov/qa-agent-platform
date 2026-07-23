@@ -1,5 +1,7 @@
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   Eye,
   EyeOff,
   GitCompareArrows,
@@ -12,6 +14,7 @@ import {
 import { NavigationItemRenameForm } from '../../../components/navigation-list';
 import { Tooltip } from '../../../components/Tooltip';
 import type { Message } from '../../../types';
+import type { ChatBranchOption } from '../types/chatTypes';
 import {
   formatGenerationDuration,
   formatTokenSpeed,
@@ -31,6 +34,8 @@ interface ChatHeaderProps {
   onRenameChat?: (newName: string) => void;
   onToggleContentLayout: () => void;
   onToggleGenerationMetrics: () => void;
+  branchOptions?: ChatBranchOption[];
+  onSelectBranch?: (assistantMessageId: string) => void;
 }
 
 export const ChatHeader: FC<ChatHeaderProps> = ({
@@ -44,6 +49,8 @@ export const ChatHeader: FC<ChatHeaderProps> = ({
   onRenameChat,
   onToggleContentLayout,
   onToggleGenerationMetrics,
+  branchOptions = [],
+  onSelectBranch,
 }) => {
   const [isRenamingTitle, setIsRenamingTitle] = useState(false);
   const [draftChatName, setDraftChatName] = useState(headerTitle);
@@ -60,6 +67,8 @@ export const ChatHeader: FC<ChatHeaderProps> = ({
   const metricsButtonTitle = showGenerationMetrics ? 'Метрики генерации: показывать' : 'Метрики генерации: скрывать';
   const messageCountLabel = `${messages.length.toLocaleString('ru-RU')} сообщений`;
   const trimmedDraftChatName = draftChatName.trim();
+  const activeBranchIndex = Math.max(0, branchOptions.findIndex(option => option.active));
+  const hasBranchNavigation = branchOptions.length > 1 && Boolean(onSelectBranch);
 
   useEffect(() => {
     if (!isRenamingTitle) {
@@ -251,11 +260,32 @@ export const ChatHeader: FC<ChatHeaderProps> = ({
               : <EyeOff size={18} strokeWidth={2} />}
           </button>
         </Tooltip>
-        <Tooltip content="Сравнить" position="bottom">
-          <span className={`${styles.headerIconButton} ${styles.headerDecorativeIcon} ${styles.wideHeaderAction}`} aria-hidden="true">
-            <GitCompareArrows size={18} strokeWidth={2} />
-          </span>
-        </Tooltip>
+        {hasBranchNavigation && (
+          <div className={styles.headerBranchControls} aria-label="Навигация по веткам">
+            <button
+              type="button"
+              className={styles.headerIconButton}
+              aria-label="Предыдущая ветка"
+              disabled={activeBranchIndex <= 0}
+              onClick={() => onSelectBranch?.(branchOptions[activeBranchIndex - 1].assistantMessageId)}
+            >
+              <ChevronLeft size={17} strokeWidth={2.1} />
+            </button>
+            <span className={styles.headerBranchIndicator} aria-label="Активная ветка">
+              <GitCompareArrows size={15} strokeWidth={2} />
+              {activeBranchIndex + 1} / {branchOptions.length}
+            </span>
+            <button
+              type="button"
+              className={styles.headerIconButton}
+              aria-label="Следующая ветка"
+              disabled={activeBranchIndex >= branchOptions.length - 1}
+              onClick={() => onSelectBranch?.(branchOptions[activeBranchIndex + 1].assistantMessageId)}
+            >
+              <ChevronRight size={17} strokeWidth={2.1} />
+            </button>
+          </div>
+        )}
         {onCreateChat && (
           <Tooltip content="Новый чат" position="bottom">
             <button

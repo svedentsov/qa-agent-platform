@@ -50,7 +50,6 @@ export const App: FC<AppProps> = ({
   const skipScrollButtonClickRef = useRef(false);
   const [composerOverlayHeight, setComposerOverlayHeight] = useState(128);
   const [isComposerHovered, setIsComposerHovered] = useState(false);
-  const [isMessageMetaHovered, setIsMessageMetaHovered] = useState(false);
   const [activeScrollButtonLongPress, setActiveScrollButtonLongPress] = useState<ChatScrollLongPressDirection | null>(null);
 
   const searchTerm = useChatSidebarStore(s => s.searchTerm);
@@ -134,16 +133,10 @@ export const App: FC<AppProps> = ({
         setIsComposerHovered(previous => previous === isInside ? previous : isInside);
       }
 
-      const eventTarget = event.target instanceof Element ? event.target : null;
-      const isInsideMessageMeta = Boolean(
-        eventTarget?.closest('[data-chat-message-meta="true"], [data-chat-message-actions="true"]')
-      );
-      setIsMessageMetaHovered(previous => previous === isInsideMessageMeta ? previous : isInsideMessageMeta);
     };
 
     const resetHoverState = () => {
       setIsComposerHovered(false);
-      setIsMessageMetaHovered(false);
     };
 
     window.addEventListener('pointermove', updateHoverState, { passive: true });
@@ -312,13 +305,15 @@ export const App: FC<AppProps> = ({
         onRenameChat={onRenameChat}
         onToggleContentLayout={toggleContentLayout}
         onToggleGenerationMetrics={toggleGenerationMetrics}
+        branchOptions={state.branchOptions}
+        onSelectBranch={actions.selectBranchOption}
       />
 
       <ScrollOverlay
         className={chatMessageContainerClass}
         ref={refs.containerRef}
         hideHorizontalScrollbar
-        hideVerticalScrollbar={isComposerHovered || isMessageMetaHovered}
+        hideVerticalScrollbar={isComposerHovered}
         hideScrollbarsWhenIdle
         verticalOverlayScope="self"
       >

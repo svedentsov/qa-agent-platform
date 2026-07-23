@@ -1,19 +1,38 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
+    Accordion,
+    AccordionHeader,
+    AccordionItem,
+    AccordionPanel,
+    Button,
+    Field,
+    Menu,
+    MenuItem,
+    MenuList,
+    MenuPopover,
+    MenuTrigger,
+    SearchBox,
+    Select,
+    Tab,
+    TabList,
+    Tag,
+} from '@fluentui/react-components';
+import {
+    ArrowReset20Regular,
+    ChevronLeft20Regular,
+    ChevronRight20Regular,
+    Save20Regular,
+    Search20Regular,
+} from '@fluentui/react-icons';
+import { AppDateField, AppFilterBar, AppPageState } from '../../../../components/fluent';
+import {
     AlertTriangle,
     Ban,
     CalendarDays,
-    ChevronLeft,
-    ChevronRight,
     Clock,
-    Filter,
-    Loader2,
     Play,
     Power,
-    RotateCcw,
-    Save,
-    Search,
 } from 'lucide-react';
 import { useScheduleTimeline } from '../../hooks/useScheduleJobs';
 import {
@@ -178,7 +197,7 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
     };
 
     return (
-        <div className={styles.workspace}>
+        <div className={styles.workspace} data-schedule-view="timeline">
             <TimelineToolbar
                 view={view}
                 handlers={data?.filters.handlers ?? []}
@@ -189,25 +208,41 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
                 onSaveView={saveView}
             />
 
+            {!isLoading && !isError && data && data.summary.totalItems > 0 && (
+                <MobileTimelineAgenda
+                    mode={view.mode}
+                    items={allItems}
+                    selectedItemId={selectedItemId}
+                    interval={selectedInterval}
+                    selectedItems={selectedItems}
+                    selectedItem={selectedItem}
+                    conflicts={selectedConflicts}
+                    resources={selectedResources}
+                    actionPending={actionPending}
+                    onSelectItem={selectItem}
+                    onSelectInspectorItem={setSelectedItemId}
+                    onAction={runAction}
+                />
+            )}
+
             {isLoading ? (
-                <div className={styles.state}>
-                    <Loader2 className={styles.spinner} size={28} />
-                    <span>Загрузка ленты расписания...</span>
-                </div>
+                <AppPageState kind="loading" title="Загружаем ленту расписания…" />
             ) : isError || !data ? (
-                <div className={styles.state}>
-                    <AlertTriangle size={30} />
-                    <span>Лента расписания недоступна</span>
-                    <button className={styles.secondaryButton} onClick={() => refetch()}>
-                        <RotateCcw size={15} />
-                        Повторить
-                    </button>
-                </div>
+                <AppPageState
+                    kind="error"
+                    title="Лента расписания недоступна"
+                    description="Повторите загрузку или проверьте соединение с сервером."
+                    actionLabel="Повторить"
+                    onAction={() => refetch()}
+                />
             ) : view.mode === 'day' && data.summary.totalItems === 0 ? (
-                <div className={styles.state}>
-                    <CalendarDays size={34} />
-                    <span>В выбранном окне нет запланированных запусков</span>
-                </div>
+                <AppPageState
+                    kind="empty"
+                    title="В выбранном окне нет запусков"
+                    description="Измените период или сбросьте фильтры."
+                    actionLabel="Сбросить фильтры"
+                    onAction={resetFilters}
+                />
             ) : view.mode === 'month' ? (
                 <div className={`${styles.timelineLayout} ${styles.calendarTimelineLayout}`}>
                     <MonthCalendarView
@@ -340,105 +375,221 @@ const TimelineToolbar: React.FC<TimelineToolbarProps> = ({
     onToday,
     onResetFilters,
     onSaveView,
-}) => (
-    <div className={styles.toolbar}>
-        <div className={styles.modeTabs}>
-            {(['day', 'week', 'month'] as TimelineMode[]).map(mode => (
-                <button
-                    key={mode}
-                    type="button"
-                    className={`${styles.modeButton} ${view.mode === mode ? styles.activeMode : ''}`}
-                    onClick={() => onChange({ mode })}
+}) => {
+    const appliedFilters = [
+        view.query ? `Поиск: ${view.query}` : null,
+        view.status ? `Статус: ${view.status}` : null,
+        view.triggerType ? `Триггер: ${view.triggerType}` : null,
+        view.enabled !== 'all' ? (view.enabled === 'true' ? 'Только включённые' : 'Только выключенные') : null,
+        view.targetType ? `Цель: ${view.targetType}` : null,
+        view.handler ? `Обработчик: ${shortName(view.handler)}` : null,
+    ].filter((value): value is string => Boolean(value));
+
+    return (
+        <div className={styles.toolbarStack} data-schedule-filter="timeline">
+            <section
+                className={styles.toolbar}
+                data-schedule-period-toolbar="true"
+                aria-label="Период ленты расписания"
+            >
+                <TabList
+                    selectedValue={view.mode}
+                    onTabSelect={(_, data) => onChange({ mode: data.value as TimelineMode })}
+                    aria-label="Масштаб ленты"
                 >
-                    {modeLabel(mode)}
-                </button>
-            ))}
+                    <Tab value="day">День</Tab>
+                    <Tab value="week">Неделя</Tab>
+                    <Tab value="month">Месяц</Tab>
+                </TabList>
+                <div className={styles.dateNav}>
+                    <Button appearance="secondary" icon={<ChevronLeft20Regular />} aria-label="Предыдущий период" onClick={() => onShiftDate(-1)} />
+                    <Button appearance="secondary" onClick={onToday}>Сегодня</Button>
+                    <Button appearance="secondary" icon={<ChevronRight20Regular />} aria-label="Следующий период" onClick={() => onShiftDate(1)} />
+                    <AppDateField
+                        label="Дата периода"
+                        value={dateFromInput(view.date)}
+                        timezone={view.timeZone}
+                        onChange={(date) => date && onChange({ date: toDateInputValue(date) })}
+                    />
+                </div>
+                <Field label="Часовой пояс">
+                    <Select value={view.timeZone} onChange={(event) => onChange({ timeZone: event.target.value })}>
+                        <option value="Europe/Moscow">Europe/Moscow</option>
+                        <option value="UTC">UTC</option>
+                        <option value="Europe/Berlin">Europe/Berlin</option>
+                    </Select>
+                </Field>
+                {view.mode === 'day' && (
+                    <Field label="Шаг сетки">
+                        <Select value={view.bucketMinutes} onChange={(event) => onChange({ bucketMinutes: Number(event.target.value) })}>
+                            <option value={15}>15 мин</option>
+                            <option value={30}>30 мин</option>
+                            <option value={60}>1 час</option>
+                            <option value={120}>2 часа</option>
+                            <option value={360}>6 часов</option>
+                        </Select>
+                    </Field>
+                )}
+                <span className={styles.visuallyHidden} aria-live="polite">
+                    Выбран период {view.date}, масштаб {modeLabel(view.mode)}, часовой пояс {view.timeZone}
+                </span>
+            </section>
+
+            <AppFilterBar
+                className={styles.timelineFilters}
+                label="Фильтры ленты расписания"
+                appliedFilters={appliedFilters.length ? (
+                    <div className={styles.appliedFilters} aria-label="Применённые фильтры">
+                        {appliedFilters.map((filter) => <Tag key={filter} size="small">{filter}</Tag>)}
+                    </div>
+                ) : undefined}
+                actions={(
+                    <>
+                        <Button appearance="subtle" icon={<ArrowReset20Regular />} onClick={onResetFilters}>Сбросить</Button>
+                        <Menu>
+                            <MenuTrigger disableButtonEnhancement>
+                                <Button appearance="secondary" icon={<Save20Regular />}>Представления</Button>
+                            </MenuTrigger>
+                            <MenuPopover>
+                                <MenuList>
+                                    <MenuItem icon={<Save20Regular />} onClick={onSaveView}>Сохранить текущий вид</MenuItem>
+                                    <MenuItem icon={<ArrowReset20Regular />} onClick={onResetFilters}>Вернуть исходный вид</MenuItem>
+                                </MenuList>
+                            </MenuPopover>
+                        </Menu>
+                    </>
+                )}
+            >
+                <Field label="Поиск">
+                    <SearchBox
+                        value={view.query}
+                        contentBefore={<Search20Regular />}
+                        placeholder="Задача или обработчик"
+                        onChange={(_, data) => onChange({ query: data.value })}
+                    />
+                </Field>
+                <Field label="Статус">
+                    <Select value={view.status} onChange={(event) => onChange({ status: event.target.value as JobStatus | '' })}>
+                        <option value="">Все статусы</option>
+                        <option value="PENDING">Ожидание</option>
+                        <option value="RUNNING">Выполняется</option>
+                        <option value="COMPLETED">Завершено</option>
+                        <option value="WARNING">Предупреждение</option>
+                        <option value="FAILED">Ошибка</option>
+                        <option value="CANCELLED">Отменено</option>
+                    </Select>
+                </Field>
+                <Field label="Тип запуска">
+                    <Select value={view.triggerType} onChange={(event) => onChange({ triggerType: event.target.value as JobTriggerType | '' })}>
+                        <option value="">Все триггеры</option>
+                        <option value="CRON">Расписание</option>
+                        <option value="INTERVAL">Интервал</option>
+                        <option value="ONE_TIME">Однократно</option>
+                        <option value="EVENT">Событие</option>
+                    </Select>
+                </Field>
+                <Accordion collapsible className={styles.advancedFilters}>
+                    <AccordionItem value="advanced">
+                        <AccordionHeader>Дополнительные фильтры</AccordionHeader>
+                        <AccordionPanel>
+                            <div className={styles.filterStrip}>
+                                <Field label="Активность">
+                                    <Select value={view.enabled} onChange={(event) => onChange({ enabled: event.target.value as TimelineViewState['enabled'] })}>
+                                        <option value="all">Все задачи</option>
+                                        <option value="true">Только включённые</option>
+                                        <option value="false">Только выключенные</option>
+                                    </Select>
+                                </Field>
+                                <Field label="Тип цели">
+                                    <Select value={view.targetType} onChange={(event) => onChange({ targetType: event.target.value as ScheduleTargetType | '' })}>
+                                        <option value="">Все цели</option>
+                                        <option value="AGENT">Агенты</option>
+                                        <option value="PIPELINE">Пайплайны</option>
+                                        <option value="TMS">TMS</option>
+                                        <option value="KNOWLEDGE">Знания</option>
+                                        <option value="MAINTENANCE">Обслуживание</option>
+                                        <option value="INTEGRATION">Интеграции</option>
+                                    </Select>
+                                </Field>
+                                <Field label="Обработчик">
+                                    <Select value={view.handler} onChange={(event) => onChange({ handler: event.target.value })}>
+                                        <option value="">Все обработчики</option>
+                                        {handlers.map((handler) => (
+                                            <option key={handler} value={handler}>{shortName(handler)}</option>
+                                        ))}
+                                    </Select>
+                                </Field>
+                            </div>
+                        </AccordionPanel>
+                    </AccordionItem>
+                </Accordion>
+            </AppFilterBar>
         </div>
-        <div className={styles.dateNav}>
-            <button type="button" className={styles.iconButton} onClick={() => onShiftDate(-1)} title="Назад">
-                <ChevronLeft size={16} />
-            </button>
-            <button type="button" className={styles.secondaryButton} onClick={onToday}>Сегодня</button>
-            <button type="button" className={styles.iconButton} onClick={() => onShiftDate(1)} title="Вперед">
-                <ChevronRight size={16} />
-            </button>
-            <input
-                type="date"
-                className={styles.dateInput}
-                value={view.date}
-                onChange={(event) => onChange({ date: event.target.value })}
-            />
+    );
+};
+
+const MobileTimelineAgenda = ({
+    mode,
+    items,
+    selectedItemId,
+    interval,
+    selectedItems,
+    selectedItem,
+    conflicts,
+    resources,
+    actionPending,
+    onSelectItem,
+    onSelectInspectorItem,
+    onAction,
+}: {
+    mode: TimelineMode;
+    items: ScheduleTimelineItem[];
+    selectedItemId: string | null;
+    interval: ScheduleTimelineInterval | null;
+    selectedItems: ScheduleTimelineItem[];
+    selectedItem: ScheduleTimelineItem | null;
+    conflicts: ScheduleTimelineConflict[];
+    resources: ScheduleTimelineResourceUtilization[];
+    actionPending: boolean;
+    onSelectItem: (item: ScheduleTimelineItem) => void;
+    onSelectInspectorItem: (itemId: string) => void;
+    onAction: (item: ScheduleTimelineItem, actionId: string) => void;
+}) => (
+    <section className={styles.mobileAgenda} aria-labelledby="mobile-agenda-heading">
+        <div className={styles.mobileAgendaHeader}>
+            <h3 id="mobile-agenda-heading">Повестка запусков</h3>
+            <span>{items.length} задач</span>
         </div>
-        <select className={styles.select} value={view.timeZone} onChange={(event) => onChange({ timeZone: event.target.value })}>
-            <option value="Europe/Moscow">Europe/Moscow</option>
-            <option value="UTC">UTC</option>
-            <option value="Europe/Berlin">Europe/Berlin</option>
-        </select>
-        {view.mode === 'day' && (
-            <select className={styles.select} value={view.bucketMinutes} onChange={(event) => onChange({ bucketMinutes: Number(event.target.value) })}>
-                <option value={15}>15 мин</option>
-                <option value={30}>30 мин</option>
-                <option value={60}>1 час</option>
-                <option value={120}>2 часа</option>
-                <option value={360}>6 часов</option>
-            </select>
-        )}
-        <div className={styles.filterStrip}>
-            <Filter size={15} />
-            <select className={styles.select} value={view.status} onChange={(event) => onChange({ status: event.target.value as JobStatus | '' })}>
-                <option value="">Все статусы</option>
-                <option value="PENDING">Ожидание</option>
-                <option value="RUNNING">Выполняется</option>
-                <option value="COMPLETED">Завершено</option>
-                <option value="WARNING">Предупреждение</option>
-                <option value="FAILED">Ошибка</option>
-                <option value="CANCELLED">Отменено</option>
-            </select>
-            <select className={styles.select} value={view.triggerType} onChange={(event) => onChange({ triggerType: event.target.value as JobTriggerType | '' })}>
-                <option value="">Все триггеры</option>
-                <option value="CRON">Расписание</option>
-                <option value="INTERVAL">Интервал</option>
-                <option value="ONE_TIME">Однократно</option>
-                <option value="EVENT">Событие</option>
-            </select>
-            <select className={styles.select} value={view.enabled} onChange={(event) => onChange({ enabled: event.target.value as TimelineViewState['enabled'] })}>
-                <option value="all">Включено: все</option>
-                <option value="true">Только включенные</option>
-                <option value="false">Только выключенные</option>
-            </select>
-            <select className={styles.select} value={view.targetType} onChange={(event) => onChange({ targetType: event.target.value as ScheduleTargetType | '' })}>
-                <option value="">Все цели</option>
-                <option value="AGENT">Агенты</option>
-                <option value="PIPELINE">Пайплайны</option>
-                <option value="TMS">TMS</option>
-                <option value="KNOWLEDGE">Знания</option>
-                <option value="MAINTENANCE">Обслуживание</option>
-                <option value="INTEGRATION">Интеграции</option>
-            </select>
-            <select className={styles.select} value={view.handler} onChange={(event) => onChange({ handler: event.target.value })}>
-                <option value="">Все обработчики</option>
-                {handlers.map(handler => (
-                    <option key={handler} value={handler}>{shortName(handler)}</option>
+        <div className={styles.mobileAgendaList}>
+            {[...items]
+                .sort((left, right) => left.scheduledAt.localeCompare(right.scheduledAt))
+                .map((item) => (
+                    <button
+                        key={item.itemId}
+                        type="button"
+                        className={`${styles.mobileAgendaItem} ${selectedItemId === item.itemId ? styles.mobileAgendaItemSelected : ''}`}
+                        onClick={() => onSelectItem(item)}
+                    >
+                        <span className={styles.mobileAgendaTime}>{timeLabel(item.localStart)}</span>
+                        <span className={styles.mobileAgendaCopy}>
+                            <strong>{item.name}</strong>
+                            <small>{item.triggerLabel} · {item.status}</small>
+                        </span>
+                    </button>
                 ))}
-            </select>
-            <div className={styles.search}>
-                <Search size={14} />
-                <input
-                    value={view.query}
-                    onChange={(event) => onChange({ query: event.target.value })}
-                    placeholder="Поиск..."
-                />
-            </div>
         </div>
-        <button type="button" className={styles.secondaryButton} onClick={onResetFilters}>
-            <RotateCcw size={15} />
-            Сбросить
-        </button>
-        <button type="button" className={styles.secondaryButton} onClick={onSaveView}>
-            <Save size={15} />
-            Сохранить вид
-        </button>
-    </div>
+        <TimelineInspector
+            mode={mode}
+            interval={interval}
+            items={selectedItems}
+            selectedItem={selectedItem}
+            conflicts={conflicts}
+            resources={resources}
+            actionPending={actionPending}
+            onSelectItem={onSelectInspectorItem}
+            onAction={onAction}
+        />
+    </section>
 );
 
 const TimelineCard: React.FC<{
@@ -528,6 +679,12 @@ const MonthCalendarView: React.FC<{
                                 type="button"
                                 className={styles.monthDayHeader}
                                 disabled={!interval}
+                                aria-label={day.toLocaleDateString('ru-RU', {
+                                    weekday: 'long',
+                                    day: 'numeric',
+                                    month: 'long',
+                                    year: 'numeric',
+                                })}
                                 onClick={() => interval && onSelectInterval(interval.intervalStart)}
                             >
                                 <span className={today ? styles.todayMarker : ''}>{day.getDate()}</span>

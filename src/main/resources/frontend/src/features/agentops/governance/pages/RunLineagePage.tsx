@@ -19,6 +19,7 @@ import { useRunLineage } from '../hooks/useAgentOpsGovernanceQueries';
 import { RunLineageContribution, RunLineageEventRow, RunLineageResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Input, Label, Select } from '@fluentui/react-components';
 
 type ImpactFilter = 'all' | 'negative' | 'positive';
 type StatusFilter = 'all' | 'failed';
@@ -316,11 +317,11 @@ export const RunLineagePage: React.FC = () => {
       subtitle="Путь от событий запуска к сигналам, метрикам, итоговой оценке и вердикту."
     >
       <FilterBar isRefreshing={lineageQuery.isFetching} onRefresh={() => void lineageQuery.refetch()}>
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Идентификатор запуска
           <span className={styles.inputWithIcon}>
             <Search size={16} />
-            <input
+            <Input
               className={styles.input}
               value={runIdInput}
               onChange={(event) => setRunIdInput(event.target.value)}
@@ -332,39 +333,39 @@ export const RunLineagePage: React.FC = () => {
               placeholder="UUID запуска"
             />
           </span>
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl}>
           Версия модели
-          <input
+          <Input
             className={styles.input}
             value={modelVersionIdInput}
             onChange={(event) => setModelVersionIdInput(event.target.value)}
             placeholder="опционально"
           />
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl}>
           Проект
-          <input
+          <Input
             className={styles.input}
             value={projectIdInput}
             onChange={(event) => setProjectIdInput(event.target.value)}
             placeholder="опционально"
           />
-        </label>
-        <label className={styles.filterControl}>
+        </Label>
+        <Label className={styles.filterControl}>
           Сигнал
-          <input
+          <Input
             className={styles.input}
             value={selectedSignalInput}
             onChange={(event) => setSelectedSignalInput(event.target.value)}
             placeholder="trace_coverage"
           />
-        </label>
-        <button type="button" className={styles.primaryButton} onClick={applySearch}>
+        </Label>
+        <Button type="button" className={styles.primaryButton} onClick={applySearch}>
           <Search size={16} />
           Открыть
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className={styles.secondaryButton}
           onClick={() => navigate(`/agentops/run-inspector${buildSearch({
@@ -378,8 +379,8 @@ export const RunLineagePage: React.FC = () => {
         >
           <Search size={16} />
           Инспектор
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className={styles.secondaryButton}
           onClick={() => navigate(`/agentops/evidence-trace${buildSearch({
@@ -392,7 +393,7 @@ export const RunLineagePage: React.FC = () => {
         >
           <FileText size={16} />
           Доказательства
-        </button>
+        </Button>
       </FilterBar>
 
       {!appliedRunId ? (
@@ -400,9 +401,9 @@ export const RunLineagePage: React.FC = () => {
           <GitBranch size={28} />
           <strong>Укажите ID запуска</strong>
           <span>Трассируемость открывается из конкретного результата, где уже известен ID запуска.</span>
-          <button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
+          <Button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
             Открыть результаты запусков
-          </button>
+          </Button>
         </div>
       ) : null}
 
@@ -467,37 +468,37 @@ export const RunLineagePage: React.FC = () => {
           <div className={styles.layout}>
             <div className={styles.mainColumn}>
               <FilterBar>
-                <label className={styles.filterControl}>
+                <Label className={styles.filterControl}>
                   Вклад
-                  <select className={styles.select} value={impactFilter} onChange={(event) => setImpactFilter(event.target.value as ImpactFilter)}>
+                  <Select value={impactFilter} onChange={(event) => setImpactFilter(event.target.value as ImpactFilter)}>
                     <option value="all">Все</option>
                     <option value="negative">Отрицательный</option>
                     <option value="positive">Положительный</option>
-                  </select>
-                </label>
-                <label className={styles.filterControl}>
+                  </Select>
+                </Label>
+                <Label className={styles.filterControl}>
                   Статус
-                  <select className={styles.select} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>
+                  <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>
                     <option value="all">Все</option>
                     <option value="failed">Риски</option>
-                  </select>
-                </label>
-                <label className={styles.filterControl}>
+                  </Select>
+                </Label>
+                <Label className={styles.filterControl}>
                   Группа
-                  <select className={styles.select} value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
+                  <Select value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
                     <option value="">Все группы</option>
                     {groups.map((group) => (
                       <option key={group} value={group}>{group}</option>
                     ))}
-                  </select>
-                </label>
-                <label className={styles.filterControl}>
+                  </Select>
+                </Label>
+                <Label className={styles.filterControl}>
                   Сортировка
-                  <select className={styles.select} value={sortMode} onChange={(event) => setSortMode(event.target.value as SortMode)}>
+                  <Select value={sortMode} onChange={(event) => setSortMode(event.target.value as SortMode)}>
                     <option value="time">По времени</option>
                     <option value="impact">По вкладу</option>
-                  </select>
-                </label>
+                  </Select>
+                </Label>
               </FilterBar>
 
               <SectionPanel title="Поток событий и вкладов" subtitle={`${visibleRows.length} из ${lineage.eventRows.length} строк`}>

@@ -158,7 +158,7 @@ describe('AgentExperienceMemoryPage', () => {
 
     await waitFor(() => {
       expect(apiMock.activateAgentExperienceRecord).toHaveBeenCalledWith('memory-1', {
-        actor: DEFAULT_USER_PROFILE.email,
+        actor: DEFAULT_USER_PROFILE.username,
         reason: 'review passed',
       });
     });

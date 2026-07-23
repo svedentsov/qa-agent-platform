@@ -13,6 +13,9 @@ class AgentChatBranchMigrationContractTest {
     private static final Path MIGRATION = Path.of(
             "src/main/resources/db/migration/V331__Persist_agent_chat_branch_turn_lineage.sql"
     );
+    private static final Path EDIT_FORK_MIGRATION = Path.of(
+            "src/main/resources/db/migration/V431__Support_exclusive_chat_prompt_edit_forks.sql"
+    );
 
     @Test
     void migrationPersistsImmutableMessageCoordinatesAndExactlyOneActiveBranch() throws IOException {
@@ -52,5 +55,17 @@ class AgentChatBranchMigrationContractTest {
         String sql = Files.readString(MIGRATION);
 
         assertThat(sql).contains("TG_OP = 'INSERT' AND NOT parent_active");
+    }
+
+    @Test
+    void editedPromptForkExcludesOriginalUserWhileRegenerationRemainsInclusive() throws IOException {
+        String sql = Files.readString(EDIT_FORK_MIGRATION);
+
+        assertThat(sql).contains(
+                "fork_point_inclusive BOOLEAN NOT NULL DEFAULT TRUE",
+                "child.fork_point_inclusive AS cutoff_inclusive",
+                "lineage.cutoff_inclusive = TRUE AND message.id = lineage.cutoff_turn_id",
+                "(message.created_at, message.id) < (cutoff.created_at, cutoff.id)"
+        );
     }
 }

@@ -1,4 +1,4 @@
-import type { ChatSession, ServerMessageDto } from '../types/chatTypes';
+import type { ChatBranchOption, ChatSession, ServerMessageDto } from '../types/chatTypes';
 
 type ApiClient = <T>(endpoint: string, options?: RequestInit) => Promise<T>;
 type ApiClientVoid = (endpoint: string, options?: RequestInit) => Promise<void>;
@@ -26,6 +26,8 @@ export const createChatApi = ({apiClient, apiClientVoid, handleApi}: ChatApiDepe
     })),
     fetchMessages: (sessionId: string): Promise<ServerMessageDto[]> =>
         handleApi(() => apiClient<ServerMessageDto[]>(`/chats/${sessionId}/messages`)),
+    getChatBranches: (sessionId: string): Promise<ChatBranchOption[]> =>
+        handleApi(() => apiClient<ChatBranchOption[]>(`/chats/${sessionId}/branches`)),
     deleteChatSession: (sessionId: string) => handleApi(() => apiClientVoid(`/chats/${sessionId}`, {method: 'DELETE'})),
     updateMessage: (params: { messageId: string; newContent: string }) => handleApi(() => apiClientVoid(`/messages/${params.messageId}`, {
         method: 'PUT',

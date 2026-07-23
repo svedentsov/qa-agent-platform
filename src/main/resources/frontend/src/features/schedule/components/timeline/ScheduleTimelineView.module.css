@@ -6,6 +6,18 @@
     min-height: 0;
 }
 
+.toolbarStack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--density-gap);
+}
+
+.timelineFilters {
+    padding: 0;
+    border-bottom: 0;
+    background: transparent;
+}
+
 .toolbar {
     display: flex;
     align-items: center;
@@ -557,6 +569,106 @@
     text-transform: uppercase;
 }
 
+.advancedFilters {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.advancedFilters .filterStrip {
+    flex: 1 1 auto;
+    padding: 0;
+}
+
+.appliedFilters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.mobileAgenda {
+    display: none;
+}
+
+.mobileAgendaHeader {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.mobileAgendaHeader h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.mobileAgendaHeader span {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+}
+
+.mobileAgendaList {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.mobileAgendaItem {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    text-align: left;
+}
+
+.mobileAgendaItemSelected {
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 1px hsl(var(--primary));
+}
+
+.mobileAgendaTime {
+    color: hsl(var(--primary));
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.mobileAgendaCopy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 3px;
+}
+
+.mobileAgendaCopy strong,
+.mobileAgendaCopy small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mobileAgendaCopy small {
+    color: hsl(var(--muted-foreground));
+}
+
 .modeBadge {
     width: fit-content;
     max-width: 100%;
@@ -901,6 +1013,29 @@
 
     .dateNav {
         flex-wrap: wrap;
+    }
+
+    .toolbar :global(.fui-Field),
+    .toolbar :global(.fui-Select),
+    .advancedFilters,
+    .advancedFilters .filterStrip,
+    .advancedFilters :global(.fui-Field),
+    .advancedFilters :global(.fui-Select) {
+        width: 100%;
+    }
+
+    .advancedFilters :global(.fui-AccordionHeader) {
+        max-width: 100%;
+    }
+
+    .mobileAgenda {
+        display: flex;
+        flex-direction: column;
+        gap: var(--density-gap);
+    }
+
+    .timelineLayout {
+        display: none;
     }
 
     .dateInput {

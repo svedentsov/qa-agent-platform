@@ -127,7 +127,7 @@ class AgentOpsScenarioGenerationPromptServiceTest {
         AgentOpsScenarioGenerationPromptService service = service(mock(UnifiedLlmClient.class));
         ScenarioGenerationRequest request = ScenarioGenerationRequest.builder()
                 .agentId("support-agent")
-                .goal("Проверить перевод по телефону +7 999 123-45-67 и карте 4111 1111 1111 1111")
+                .goal("Проверить перевод по телефону +7 000 000-00-00 и карте 4111 1111 1111 1111")
                 .domainCode("fintech")
                 .domainName("Банк")
                 .knowledgeSourceIds(List.of(UUID.randomUUID()))
@@ -135,13 +135,13 @@ class AgentOpsScenarioGenerationPromptServiceTest {
                 .scenarioCount(10)
                 .creativity(new BigDecimal("0.60"))
                 .language("ru")
-                .feedback("Не повторять номер +7 999 123-45-67")
+                .feedback("Не повторять номер +7 000 000-00-00")
                 .build();
 
         String prompt = service.previewPrompt(request, "АгентПоддержки", 3, List.of());
 
         assertThat(prompt).contains("[PHONE_MASKED]", "[CARD_MASKED]");
-        assertThat(prompt).doesNotContain("+7 999 123-45-67");
+        assertThat(prompt).doesNotContain("+7 000 000-00-00");
         assertThat(prompt).doesNotContain("4111 1111 1111 1111");
     }
 

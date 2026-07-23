@@ -6,7 +6,9 @@ import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -32,6 +34,12 @@ public class ChatMessageService {
                                 .thenReturn(message)
                 )
                 .flatMap(message -> {
+                    if (message.getTurnId() != null) {
+                        return Mono.error(new ResponseStatusException(
+                                HttpStatus.CONFLICT,
+                                "Accepted chat turns are immutable; edit the prompt to create a branch."
+                        ));
+                    }
                     message.setContent(newContent);
                     return chatMessageRepository.save(message);
                 })

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Button, Field, Textarea } from '@fluentui/react-components';
 import {
   Archive,
   CheckCircle2,
@@ -7,8 +8,8 @@ import {
   Play,
   RefreshCw,
   ShieldCheck,
-  X,
 } from 'lucide-react';
+import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
 import { GeneratedScenarioDetails, GeneratedScenarioSimilarity } from '../types';
 import styles from '../styles/ScenarioGeneratorPage.module.css';
 
@@ -41,28 +42,8 @@ export function ScenarioDetailsDrawer({
   onArchiveCurrentDuplicate,
   onArchiveDuplicate,
 }: ScenarioDetailsDrawerProps) {
-  const closeRef = useRef<HTMLButtonElement | null>(null);
   const [reviewComment, setReviewComment] = useState('');
   const scenario = details?.scenario;
-
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-    const timer = window.setTimeout(() => closeRef.current?.focus(), 0);
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
-    };
-  }, [onClose, open]);
 
   useEffect(() => {
     setReviewComment('');
@@ -73,25 +54,44 @@ export function ScenarioDetailsDrawer({
   }
 
   return (
-    <div className={styles.drawerLayer} role="presentation">
-      <button className={styles.drawerOverlay} type="button" aria-label="Закрыть детали сценария" onClick={onClose} />
-      <aside className={styles.detailsDrawer} role="dialog" aria-modal="true" aria-label="Детали сценария">
-        <header className={styles.drawerHeader}>
-          <div>
-            <span className={styles.drawerBreadcrumb}>Тестирование ИИ-агентов / Сценарии</span>
-            <h2>{scenario?.title ?? 'Детали сценария'}</h2>
-            {scenario && (
-              <div className={styles.drawerBadgeRow}>
-                <span className={`${styles.priorityBadge} ${styles[scenario.priority] ?? ''}`}>{priorityLabel(scenario.priority)}</span>
-                <span>{typeLabel(scenario.scenarioType)}</span>
-                <span>{statusLabel(scenario.lifecycleStatus)}</span>
-              </div>
-            )}
+    <AppDetailsDrawer
+      open={open}
+      onOpenChange={(nextOpen) => !nextOpen && onClose()}
+      title={scenario?.title ?? 'Детали сценария'}
+      ariaLabel="Детали сценария"
+      size="large"
+      actions={scenario && !loading && !error ? (
+        <div className={styles.drawerFooter}>
+          <Field label="Комментарий ревью" className={styles.reviewCommentField}>
+            <Textarea
+              value={reviewComment}
+              placeholder="Например: утверждено после проверки PII и источников"
+              onChange={(_, data) => setReviewComment(data.value)}
+              resize="vertical"
+            />
+          </Field>
+          <Button appearance="secondary" icon={<CheckCircle2 size={15} />} onClick={() => onStatus(scenario.id, 'approved', 'approved', reviewComment.trim() || undefined)}>
+            Утвердить
+          </Button>
+          <Button appearance="secondary" onClick={() => onStatus(scenario.id, 'draft', 'pending', reviewComment.trim() || undefined)}>В черновик</Button>
+          <Button appearance="secondary" icon={<Archive size={15} />} onClick={() => onStatus(scenario.id, 'archived', undefined, reviewComment.trim() || undefined)}>
+            В архив
+          </Button>
+          <Button appearance="secondary" onClick={() => onPublish(scenario.id)}>Опубликовать</Button>
+          <Button appearance="primary" icon={<Play size={15} />} onClick={() => onRun(scenario.id)}>
+            Запустить
+          </Button>
+        </div>
+      ) : undefined}
+    >
+        <span className={styles.drawerBreadcrumb}>Тестирование ИИ-агентов / Сценарии</span>
+        {scenario && (
+          <div className={styles.drawerBadgeRow}>
+            <span className={`${styles.priorityBadge} ${styles[scenario.priority] ?? ''}`}>{priorityLabel(scenario.priority)}</span>
+            <span>{typeLabel(scenario.scenarioType)}</span>
+            <span>{statusLabel(scenario.lifecycleStatus)}</span>
           </div>
-          <button ref={closeRef} className={styles.iconButton} type="button" title="Закрыть" onClick={onClose}>
-            <X size={18} />
-          </button>
-        </header>
+        )}
 
         {loading && <DrawerSkeleton />}
 
@@ -205,34 +205,9 @@ export function ScenarioDetailsDrawer({
               </section>
             </div>
 
-            <footer className={styles.drawerFooter}>
-              <label className={styles.reviewCommentField}>
-                Комментарий ревью
-                <textarea
-                  value={reviewComment}
-                  placeholder="Например: утверждено после проверки PII и источников"
-                  onChange={(event) => setReviewComment(event.target.value)}
-                />
-              </label>
-              <button type="button" onClick={() => onStatus(scenario.id, 'approved', 'approved', reviewComment.trim() || undefined)}>
-                <CheckCircle2 size={15} />
-                Утвердить
-              </button>
-              <button type="button" onClick={() => onStatus(scenario.id, 'draft', 'pending', reviewComment.trim() || undefined)}>В черновик</button>
-              <button type="button" onClick={() => onStatus(scenario.id, 'archived', undefined, reviewComment.trim() || undefined)}>
-                <Archive size={15} />
-                В архив
-              </button>
-              <button type="button" onClick={() => onPublish(scenario.id)}>Опубликовать</button>
-              <button className={styles.primaryButton} type="button" onClick={() => onRun(scenario.id)}>
-                <Play size={15} />
-                Запустить
-              </button>
-            </footer>
           </>
         )}
-      </aside>
-    </div>
+    </AppDetailsDrawer>
   );
 }
 

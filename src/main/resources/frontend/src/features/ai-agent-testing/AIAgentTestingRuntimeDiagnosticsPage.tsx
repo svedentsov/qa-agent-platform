@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button, Checkbox, Select } from '@fluentui/react-components';
 import toast from 'react-hot-toast';
 import {
   Activity,
@@ -152,25 +153,25 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
 
   if (diagnosticsQuery.isError || !diagnosticsQuery.data) {
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <div className={styles.content}>
           <section className={styles.errorState}>
             <TriangleAlert size={24} />
             <h1>Диагностика запуска недоступна</h1>
             <p>Повторите запрос или вернитесь к деталям прогона.</p>
             <div className={styles.headerActions}>
-              <button className={styles.secondaryButton} type="button" onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(runId)}`)}>
+              <Button className={styles.secondaryButton} type="button" onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(runId)}`)}>
                 <ArrowLeft size={16} />
                 Детали прогона
-              </button>
-              <button className={styles.primaryButton} type="button" onClick={() => diagnosticsQuery.refetch()}>
+              </Button>
+              <Button className={styles.primaryButton} type="button" onClick={() => diagnosticsQuery.refetch()}>
                 <RefreshCw size={16} />
                 Повторить
-              </button>
+              </Button>
             </div>
           </section>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -178,7 +179,7 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
   const header = diagnostics.header;
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.content}>
         <header className={styles.header}>
           <div className={styles.titleStack}>
@@ -186,7 +187,7 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
               {diagnostics.breadcrumbs.map((crumb, index) => (
                 <React.Fragment key={`${crumb.label}-${index}`}>
                   {crumb.path && !crumb.current ? (
-                    <button type="button" onClick={() => navigate(crumb.path || '/ai-agent-testing')}>{runtimeLabel(crumb.label)}</button>
+                    <Button type="button" onClick={() => navigate(crumb.path || '/ai-agent-testing')}>{runtimeLabel(crumb.label)}</Button>
                   ) : (
                     <span aria-current={crumb.current ? 'page' : undefined}>{runtimeLabel(crumb.label)}</span>
                   )}
@@ -211,21 +212,21 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
             </div>
           </div>
           <div className={styles.headerActions}>
-            <select className={styles.runSelect} value={header.runId} onChange={() => undefined} aria-label="Текущий запуск">
+            <Select className={styles.fluentRunSelect} value={header.runId} onChange={() => undefined} aria-label="Текущий запуск">
               <option value={header.runId}>{header.runDisplayName}</option>
-            </select>
-            <button className={styles.iconButton} type="button" aria-label="Предыдущий запуск" disabled><ChevronLeft size={16} /></button>
-            <button className={styles.iconButton} type="button" aria-label="Следующий запуск" disabled><ChevronRight size={16} /></button>
-            <button className={styles.secondaryButton} type="button" onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(runId)}`)}>
+            </Select>
+            <Button className={styles.iconButton} type="button" aria-label="Предыдущий запуск" disabled><ChevronLeft size={16} /></Button>
+            <Button className={styles.iconButton} type="button" aria-label="Следующий запуск" disabled><ChevronRight size={16} /></Button>
+            <Button className={styles.secondaryButton} type="button" onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(runId)}`)}>
               <ArrowLeft size={16} />
               Детали
-            </button>
+            </Button>
           </div>
         </header>
 
         <nav className={styles.tabs} aria-label="Разделы диагностики">
           {diagnostics.tabs.map((tab) => (
-            <button
+            <Button
               key={tab.key}
               type="button"
               className={tab.active ? styles.tabActive : ''}
@@ -234,7 +235,7 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
             >
               {tab.label}
               {typeof tab.badgeCount === 'number' ? <span>{tab.badgeCount}</span> : null}
-            </button>
+            </Button>
           ))}
         </nav>
 
@@ -260,10 +261,10 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
                     <strong>{state.title}</strong>
                     <p>{state.reason}</p>
                     {state.actionPath ? (
-                      <button type="button" className={styles.secondaryButton} onClick={() => openPath(state.actionPath)}>
+                      <Button type="button" className={styles.secondaryButton} onClick={() => openPath(state.actionPath)}>
                         <ExternalLink size={16} />
                         {state.actionLabel || 'Открыть'}
-                      </button>
+                      </Button>
                     ) : null}
                   </article>
                 ))}
@@ -294,13 +295,14 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
           />
         </section>
 
-        <label className={styles.autoRefreshToggle}>
-          <input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />
-          <span>Автообновление</span>
-          <Activity size={15} />
-        </label>
+        <Checkbox
+          className={styles.autoRefreshToggle}
+          checked={autoRefresh}
+          onChange={(_, data) => setAutoRefresh(data.checked === true)}
+          label={<span>Автообновление <Activity size={15} aria-hidden="true" /></span>}
+        />
       </div>
       <DetailsDrawer event={selectedEvent} onClose={() => setSelectedEvent(null)} onOpenPath={openPath} />
-    </main>
+    </div>
   );
 };

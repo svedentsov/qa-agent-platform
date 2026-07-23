@@ -29,7 +29,10 @@ describe('LoginPage', () => {
   it('exposes accessible autocomplete fields and a real 52px submit control', () => {
     renderPage();
 
-    expect(screen.getByLabelText('Логин').getAttribute('autocomplete')).toBe('username');
+    const username = screen.getByLabelText('Логин');
+    expect(username.getAttribute('autocomplete')).toBe('username');
+    expect(username.getAttribute('placeholder')).toBe('Введите логин');
+    expect(username.getAttribute('inputmode')).toBe('text');
     expect(screen.getByLabelText('Пароль').getAttribute('autocomplete')).toBe('current-password');
     expect(screen.getByRole('button', { name: 'Войти' }).getAttribute('data-button-height')).toBe('auto');
   });
@@ -50,6 +53,9 @@ describe('LoginPage', () => {
     expect(screen.queryByText('AI-агентов')).toBeNull();
     expect(screen.queryByText('Качество под контролем')).toBeNull();
     expect(screen.queryByText('System online')).toBeNull();
+    const landingMark = container.querySelector('[class*="visualNav"] [data-platform-mark="true"]');
+    expect(landingMark?.querySelector('circle[data-ring="outer"][data-segments="5"]')).toBeTruthy();
+    expect(landingMark?.querySelector('circle[data-ring="inner"][data-segments="3"]')).toBeTruthy();
     expect(container.querySelectorAll('circle[data-ring="outer"][data-segments="5"]')).toHaveLength(2);
     expect(container.querySelectorAll('circle[data-ring="inner"][data-segments="3"]')).toHaveLength(2);
   });
@@ -163,26 +169,50 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText('Логин'), 'qa@example.test');
+    await user.type(screen.getByLabelText('Логин'), 'demo-operator');
     await user.type(screen.getByLabelText('Пароль'), 'secret');
     await user.click(screen.getByRole('button', { name: 'Войти' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/tms'));
-    expect(login).toHaveBeenCalledWith({ username: 'qa@example.test', password: 'secret' });
+    expect(login).toHaveBeenCalledWith({ username: 'demo-operator', password: 'secret' });
   });
 
   it('shows a generic credential error without exposing server detail', async () => {
     useUserStore.setState({
-      login: vi.fn().mockRejectedValue(new AuthApiError('User qa@example.test does not exist', 401, 'INVALID_CREDENTIALS')),
+      login: vi.fn().mockRejectedValue(new AuthApiError('User demo-operator does not exist', 401, 'INVALID_CREDENTIALS')),
     });
     renderPage();
 
-    fireEvent.change(screen.getByLabelText('Логин'), { target: { value: 'qa@example.test' } });
+    fireEvent.change(screen.getByLabelText('Логин'), { target: { value: 'demo-operator' } });
     fireEvent.change(screen.getByLabelText('Пароль'), { target: { value: 'bad' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Войти' }).closest('form') as HTMLFormElement);
 
     expect((await screen.findByRole('alert')).textContent).toContain('Не удалось войти');
     expect(screen.queryByText(/does not exist/i)).toBeNull();
+  });
+
+  it.each([
+    [429, 'TOO_MANY_ATTEMPTS', 12],
+    [503, 'AUTH_PROTECTION_UNAVAILABLE', 5],
+  ])('disables retries using the server Retry-After contract (%s)', async (status, code, retryAfter) => {
+    useUserStore.setState({
+      login: vi.fn().mockRejectedValue(new AuthApiError('internal detail', status, code, retryAfter)),
+    });
+    const { container } = renderPage();
+
+    fireEvent.change(container.querySelector('#auth-username') as HTMLInputElement, {
+      target: { value: 'demo-operator' },
+    });
+    fireEvent.change(container.querySelector('#auth-password') as HTMLInputElement, {
+      target: { value: 'wrong-password' },
+    });
+    fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+
+    await screen.findByRole('alert');
+    const submit = container.querySelector('button[type="submit"]') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    expect(submit.textContent).toContain(String(retryAfter));
+    expect(screen.queryByText(/internal detail/i)).toBeNull();
   });
 
   it('warns when the server did not confirm logout', () => {

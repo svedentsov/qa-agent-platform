@@ -15,6 +15,7 @@ import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSup
 import com.svedentsov.qa.orchestration.runtime.AssistantTurnAuthorizationLeaseRegistry;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
+import com.svedentsov.qa.iam.security.StaleBackgroundAuthorizationException;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -113,6 +114,21 @@ class AssistantEventStreamTerminalSemanticsTest {
         assertThat(terminal.outcome()).isEqualTo(AssistantTurnOutcome.FAILED);
     }
 
+    @Test
+    void authorizationFailureRacingAnAlreadyCommittedTerminalIsBenign() {
+        Scenario scenario = scenario(Flux.error(new StaleBackgroundAuthorizationException()));
+        when(scenario.repository().isTerminal(scenario.cursor().streamId()))
+                .thenReturn(Mono.just(false), Mono.just(true));
+        when(scenario.repository().append(
+                any(AssistantStreamCursor.class), any(), anyString(), anyString(),
+                any(AssistantEventPayload.class), any(Boolean.class), any(AssistantTurnOutcome.class), any()
+        )).thenReturn(Mono.error(new AssistantStreamNotWritableException()));
+
+        scenario.execute();
+
+        assertThat(scenario.appends()).isEmpty();
+    }
+
     private Scenario scenario(Flux<AssistantStreamEvent> responses) {
         AssistantTurnPort assistantTurnPort = mock(AssistantTurnPort.class);
         AssistantEventJournalRepository repository = mock(AssistantEventJournalRepository.class);
@@ -135,6 +151,7 @@ class AssistantEventStreamTerminalSemanticsTest {
         when(repository.hasEventType(streamId, "completed")).thenReturn(Mono.just(false));
         when(repository.isTerminal(streamId)).thenReturn(Mono.just(false));
         when(repository.isCancelled(streamId)).thenReturn(Mono.just(false));
+        when(repository.isSessionOwnedBy(sessionId, "qa")).thenReturn(Mono.just(true));
         when(repository.createOrLoad(
                 org.mockito.ArgumentMatchers.eq(streamId),
                 org.mockito.ArgumentMatchers.eq(commandId),
@@ -178,14 +195,17 @@ class AssistantEventStreamTerminalSemanticsTest {
                 namespace -> streamId,
                 OrchestrationTelemetry.noop(),
                 backgroundAuthorizationService,
-                new AssistantTurnAuthorizationLeaseRegistry()
+                com.svedentsov.qa.iam.security.AuthorizationDeniedCanonicalAuditProducer.disabledForIsolatedTests(),
+                new AssistantTurnAuthorizationLeaseRegistry(),
+                mock(com.svedentsov.qa.shared.task.TaskLifecycleService.class)
         );
-        return new Scenario(service, supervisor, request, cursor, appends);
+        return new Scenario(service, supervisor, repository, request, cursor, appends);
     }
 
     private record Scenario(
             AssistantEventStreamService service,
             OrchestrationBackgroundProcessSupervisor supervisor,
+            AssistantEventJournalRepository repository,
             AssistantTurnRequest request,
             AssistantStreamCursor cursor,
             List<AppendCall> appends

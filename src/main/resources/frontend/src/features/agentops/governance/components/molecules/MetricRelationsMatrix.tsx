@@ -47,6 +47,7 @@ export const MetricRelationsMatrix: React.FC<MetricRelationsMatrixProps> = ({
       <thead>
         <tr>
           <th>Связь</th>
+          <th>Коды</th>
           <th>Тип</th>
           <th>Влияние</th>
           <th>Сила</th>
@@ -58,7 +59,7 @@ export const MetricRelationsMatrix: React.FC<MetricRelationsMatrixProps> = ({
       <tbody>
         {rows.length === 0 ? (
           <tr>
-            <td colSpan={7}>
+            <td colSpan={8}>
               <div className={styles.emptyState}>Для выбранных фильтров нет строк связей.</div>
             </td>
           </tr>
@@ -85,9 +86,11 @@ export const MetricRelationsMatrix: React.FC<MetricRelationsMatrixProps> = ({
                   <ArrowRight size={14} />
                   <span>{metricNameLabel(row.targetMetricCode, row.targetMetricName)}</span>
                 </div>
-                <div className={styles.metricCode}>
+              </td>
+              <td>
+                <span className={styles.metricCode}>
                   {row.sourceMetricCode}{' -> '}{row.targetMetricCode}
-                </div>
+                </span>
               </td>
               <td>
                 <span className={relationBadgeClass(row.relationType)}>{relationTypeLabel(row.relationType)}</span>

@@ -1,6 +1,7 @@
 package com.svedentsov.qa.orchestration.adapter;
 
 import com.svedentsov.qa.assistant.contract.AssistantConversationPort;
+import com.svedentsov.qa.assistant.contract.AssistantBranchOption;
 import com.svedentsov.qa.assistant.contract.AssistantEvidenceCitation;
 import com.svedentsov.qa.orchestration.runtime.branch.AgentChatBranchService;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeCitation;
@@ -42,6 +43,21 @@ final class AssistantConversationAdapter implements AssistantConversationPort {
     @Override
     public Flow.Publisher<UUID> findActiveBranchId(UUID sessionId) {
         return JdkFlowAdapter.publisherToFlowPublisher(branchService.findActiveBranchId(sessionId));
+    }
+
+    @Override
+    public Flow.Publisher<AssistantBranchOption> listBranches(UUID sessionId, String actorId) {
+        return JdkFlowAdapter.publisherToFlowPublisher(
+                branchService.listBranches(sessionId, actorId).map(option -> new AssistantBranchOption(
+                        option.branchId(),
+                        option.parentBranchId(),
+                        option.forkPointTurnId(),
+                        option.forkPointInclusive(),
+                        option.active(),
+                        option.assistantMessageId(),
+                        option.createdAt()
+                ))
+        );
     }
 
     @Override

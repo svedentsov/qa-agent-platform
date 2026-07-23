@@ -156,9 +156,11 @@ export const SettingsPage: FC<SettingsPageProps> = ({ overlay = false, onClose }
       navItems={navItems}
       activeTabId={activeTabId}
       onTabChange={changeSettingsTab}
-      pageTitle={activeItem?.label ?? 'Настройки'}
+      pageTitle={isIamManagementRoute ? '' : (activeItem?.label ?? 'Настройки')}
       pageDescription=""
       hideSidebar={isIamManagementRoute}
+      flushPageContent={relativePath === 'users' || relativePath.startsWith('users/') || relativePath === 'access'}
+      pageContentAs={isIamManagementRoute ? 'div' : 'main'}
       presentation={isIamManagementRoute ? 'page' : 'dialog'}
       dialogTitle="Настройки"
       onClose={isIamManagementRoute ? undefined : closeSettings}

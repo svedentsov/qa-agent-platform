@@ -36,7 +36,7 @@ public class AssistantTurnAuditEventMapper {
                 (short) 1,
                 row.occurredAt(),
                 outcome(row.assistantOutcome()),
-                machineCode(row.errorCode(), "INTERNAL_FAILURE"),
+                machineCode(reasonCode(row), "INTERNAL_FAILURE"),
                 safeDiagnostic(row.diagnosticReference(), row.eventId().toString()),
                 new AuditTarget("ASSISTANT_TURN", row.commandId().toString(), null),
                 new AuditSource(
@@ -63,7 +63,7 @@ public class AssistantTurnAuditEventMapper {
                 null,
                 row.sessionId(),
                 null,
-                null,
+                row.commandId(),
                 null,
                 row.streamId(),
                 null,
@@ -100,6 +100,13 @@ public class AssistantTurnAuditEventMapper {
             result.putAll(row.diagnostics());
         }
         return Map.copyOf(result);
+    }
+
+    private String reasonCode(AssistantTurnAuditProjectionRow row) {
+        Object protectedFailureCode = row.diagnostics().get("failureCode");
+        return protectedFailureCode == null || protectedFailureCode.toString().isBlank()
+                ? row.errorCode()
+                : protectedFailureCode.toString();
     }
 
     private AuditOutcome outcome(String value) {

@@ -169,7 +169,8 @@ describe('AgentRuntimeTrajectoriesPage', () => {
     renderPage();
 
     expect(await screen.findByText('Записи выполнения агента')).toBeTruthy();
-    expect(await screen.findByText('agent_runtime_final_answer')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /Открыть запись выполнения/i }));
+    expect((await screen.findAllByText('agent_runtime_final_answer')).length).toBeGreaterThan(0);
     expect(await screen.findByText('Свежесть доказательств')).toBeTruthy();
     expect(await screen.findByText('Устарели')).toBeTruthy();
     expect(await screen.findByText('Набор ссылок контекста изменился')).toBeTruthy();
@@ -216,6 +217,7 @@ describe('AgentRuntimeTrajectoriesPage', () => {
 
     renderPage();
 
+    fireEvent.click(await screen.findByRole('button', { name: /Открыть запись выполнения/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Локальная проверка/i }));
 
     expect(await screen.findByText('Локальная проверка не пройдена')).toBeTruthy();
@@ -242,13 +244,14 @@ describe('AgentRuntimeTrajectoriesPage', () => {
 
     renderPage();
 
+    fireEvent.click(await screen.findAllByRole('button', { name: /Открыть запись выполнения/i }).then((items) => items[0]));
     expect(await screen.findByText('Связи запусков')).toBeTruthy();
     expect((await screen.findAllByText('child-exec-1')).length).toBeGreaterThan(0);
 
     fireEvent.click(await screen.findByRole('button', { name: /child-exec-1/i }));
 
     expect((await screen.findAllByText('agent_child_runtime_result')).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText('parent-exec-1')).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('button', { name: /parent-exec-1/i })).toBeTruthy();
   });
 
   it('selects a child trajectory from execution id deep link', async () => {

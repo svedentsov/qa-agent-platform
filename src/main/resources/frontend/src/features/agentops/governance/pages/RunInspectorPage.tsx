@@ -30,6 +30,7 @@ import {
   RunInspectorTriggeredCheck,
 } from '../types';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Input, Label } from '@fluentui/react-components';
 
 const statusLabels: Record<string, string> = {
   success: 'Успешно',
@@ -472,9 +473,9 @@ export const RunInspectorPage: React.FC = () => {
             </div>
           </div>
           <div className={styles.inspectorActions}>
-            <label className={styles.inspectorRunSearch}>
+            <Label className={styles.inspectorRunSearch}>
               <Search size={15} />
-              <input
+              <Input
                 value={runIdInput}
                 onChange={(event) => setRunIdInput(event.target.value)}
                 onKeyDown={(event) => {
@@ -484,16 +485,16 @@ export const RunInspectorPage: React.FC = () => {
                 }}
                 placeholder="ID запуска"
               />
-            </label>
-            <button type="button" className={styles.secondaryButton} onClick={openRun}>
+            </Label>
+            <Button type="button" className={styles.secondaryButton} onClick={openRun}>
               <Search size={16} />
               Открыть
-            </button>
-            <button type="button" className={styles.secondaryButton} onClick={openLineage} disabled={!appliedRunId && !runIdInput.trim()}>
+            </Button>
+            <Button type="button" className={styles.secondaryButton} onClick={openLineage} disabled={!appliedRunId && !runIdInput.trim()}>
               <ExternalLink size={16} />
               Открыть трассировку
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className={styles.secondaryButton}
               onClick={openScenarioDraft}
@@ -501,8 +502,8 @@ export const RunInspectorPage: React.FC = () => {
             >
               <FilePenLine size={16} />
               Открыть сценарий
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className={styles.secondaryButton}
               onClick={() => navigate(`/agentops/runs/${encodeURIComponent(appliedRunId || runIdInput)}/review${buildSearch({
@@ -515,7 +516,7 @@ export const RunInspectorPage: React.FC = () => {
             >
               <ShieldAlert size={16} />
               Детали аудита
-            </button>
+            </Button>
           </div>
         </header>
 
@@ -524,9 +525,9 @@ export const RunInspectorPage: React.FC = () => {
             <Database size={28} />
             <strong>Укажите ID запуска</strong>
             <span>Инспектор откроет трассу, извлечённые сигналы, оценку и диагностические проверки конкретного запуска.</span>
-            <button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
+            <Button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
               Открыть результаты запусков
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -541,7 +542,7 @@ export const RunInspectorPage: React.FC = () => {
         {inspector ? (
           <>
             <RunMetadataStrip inspector={inspector} />
-            <main className={styles.inspectorGrid}>
+            <div className={styles.inspectorGrid}>
               <TraceTimeline events={inspector.traceEvents ?? []} />
               <section className={styles.inspectorCenterColumn}>
                 <ExtractedSignalsPanel
@@ -563,7 +564,7 @@ export const RunInspectorPage: React.FC = () => {
                 <TriggeredChecksPanel checks={inspector.triggeredChecks ?? []} onSelect={(check) => selectMetric(check.metricCode, check.signalCode)} />
                 <RecommendationsPanel recommendations={inspector.recommendations ?? []} onSelect={(item) => selectMetric(item.metricCode, item.signalCode)} />
               </aside>
-            </main>
+            </div>
           </>
         ) : null}
       </div>
@@ -644,23 +645,23 @@ const ExtractedSignalsPanel: React.FC<{
         <h2>Извлечённые сигналы ({allCount})</h2>
         <span>{rows.length} отображается</span>
       </div>
-      <label className={styles.inspectorSignalSearch}>
+      <Label className={styles.inspectorSignalSearch}>
         <Search size={15} />
-        <input value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Поиск сигнала..." />
-      </label>
+        <Input value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Поиск сигнала..." />
+      </Label>
       <div className={styles.inspectorSegmentedControl} aria-label="Фильтр сигналов">
-        <button type="button" className={qualityFilter === 'all' ? styles.inspectorSegmentActive : ''} onClick={() => onQualityFilter('all')}>
+        <Button type="button" className={qualityFilter === 'all' ? styles.inspectorSegmentActive : ''} onClick={() => onQualityFilter('all')}>
           <Filter size={14} />
           Все
-        </button>
-        <button type="button" className={qualityFilter === 'used' ? styles.inspectorSegmentActive : ''} onClick={() => onQualityFilter('used')}>
+        </Button>
+        <Button type="button" className={qualityFilter === 'used' ? styles.inspectorSegmentActive : ''} onClick={() => onQualityFilter('used')}>
           <SlidersHorizontal size={14} />
           В метриках
-        </button>
-        <button type="button" className={qualityFilter === 'issues' ? styles.inspectorSegmentActive : ''} onClick={() => onQualityFilter('issues')}>
+        </Button>
+        <Button type="button" className={qualityFilter === 'issues' ? styles.inspectorSegmentActive : ''} onClick={() => onQualityFilter('issues')}>
           <AlertTriangle size={14} />
           Риски
-        </button>
+        </Button>
       </div>
     </div>
     <div className={styles.inspectorTableWrap}>
@@ -691,13 +692,13 @@ const ExtractedSignalsPanel: React.FC<{
               onClick={() => onSelect(row)}
             >
               <td>
-                <button type="button" className={styles.inspectorSignalNameButton}>
+                <Button type="button" className={styles.inspectorSignalNameButton}>
                   <ChevronRight size={14} />
                   <span>
                     <strong>{labelForSignal(row.signalCode, row.displayName)}</strong>
                     <small>{row.signalCode}</small>
                   </span>
-                </button>
+                </Button>
               </td>
               <td className={styles.inspectorMono}>{display(row.rawValuePreview ?? stringifyValue(row.rawValue))}</td>
               <td>{labelForUnit(row.unit)}</td>
@@ -733,10 +734,10 @@ const SignalPayloadPanel: React.FC<{ row: RunInspectorExtractedSignal | null }> 
         <h2>Содержимое сигнала: {display(row?.signalCode)}</h2>
         <span>{labelForExtractionRule(row?.extractionRule)}</span>
       </div>
-      <button type="button" className={styles.secondaryButton}>
+      <Button type="button" className={styles.secondaryButton}>
         <Copy size={15} />
         Копировать
-      </button>
+      </Button>
     </div>
     <pre className={styles.inspectorCodeBlock}>{stringifyValue(row?.payload ?? row?.rawValue ?? {}, true)}</pre>
   </section>
@@ -788,11 +789,11 @@ const MissingSignalsPanel: React.FC<{
 }> = ({ missingSignals, onSelect }) => (
   <RailCard title={`Недостающие сигналы (${missingSignals.length})`} icon={<AlertTriangle size={17} />}>
     {missingSignals.slice(0, 5).map((signal) => (
-      <button key={signal.signalCode} type="button" className={styles.inspectorRailRow} onClick={() => onSelect(signal)}>
+      <Button key={signal.signalCode} type="button" className={styles.inspectorRailRow} onClick={() => onSelect(signal)}>
         <span><AlertTriangle size={14} /></span>
         <strong>{labelForSignal(signal.signalCode, signal.displayName)}</strong>
         <em>{signal.delayed ? 'Задержан' : 'Не извлечён'}</em>
-      </button>
+      </Button>
     ))}
     {missingSignals.length === 0 ? <span className={styles.emptyInline}>Обязательные сигналы присутствуют.</span> : null}
   </RailCard>
@@ -804,12 +805,12 @@ const SuspiciousValuesPanel: React.FC<{
 }> = ({ values, onSelect }) => (
   <RailCard title={`Подозрительные значения (${values.length})`} icon={<ShieldAlert size={17} />}>
     {values.slice(0, 5).map((value) => (
-      <button key={value.signalCode} type="button" className={styles.inspectorRailRow} onClick={() => onSelect(value)}>
+      <Button key={value.signalCode} type="button" className={styles.inspectorRailRow} onClick={() => onSelect(value)}>
         <span><Clock3 size={14} /></span>
         <strong>{labelForSignal(value.signalCode, value.displayName)}</strong>
         <em>{stringifyValue(value.value)} {labelForUnit(value.unit)}</em>
         <StatusChip value={value.severity}>{translateText(value.label ?? labelForStatus(value.severity))}</StatusChip>
-      </button>
+      </Button>
     ))}
     {values.length === 0 ? <span className={styles.emptyInline}>Подозрительных значений нет.</span> : null}
   </RailCard>
@@ -821,12 +822,12 @@ const TriggeredChecksPanel: React.FC<{
 }> = ({ checks, onSelect }) => (
   <RailCard title={`Сработавшие проверки (${checks.length})`} icon={<ShieldAlert size={17} />}>
     {checks.slice(0, 4).map((check) => (
-      <button key={`${check.source}-${check.code}`} type="button" className={styles.inspectorCheckRow} onClick={() => onSelect(check)}>
+      <Button key={`${check.source}-${check.code}`} type="button" className={styles.inspectorCheckRow} onClick={() => onSelect(check)}>
         <span><ShieldAlert size={15} /></span>
         <strong>{translateText(check.name ?? check.code)}</strong>
         <small>{translateText(check.description)}</small>
         <StatusChip value={check.severity}>{translateText(check.badgeLabel ?? labelForStatus(check.severity))}</StatusChip>
-      </button>
+      </Button>
     ))}
     {checks.length === 0 ? <span className={styles.emptyInline}>Нарушений жёстких и signal-quality проверок нет.</span> : null}
   </RailCard>
@@ -838,12 +839,12 @@ const RecommendationsPanel: React.FC<{
 }> = ({ recommendations, onSelect }) => (
   <RailCard title="Рекомендуемые действия" icon={<Wrench size={17} />}>
     {recommendations.slice(0, 6).map((recommendation) => (
-      <button key={recommendation.code} type="button" className={styles.inspectorRecommendationRow} onClick={() => onSelect(recommendation)}>
+      <Button key={recommendation.code} type="button" className={styles.inspectorRecommendationRow} onClick={() => onSelect(recommendation)}>
         <span><Wrench size={15} /></span>
         <strong>{labelForRecommendationTitle(recommendation)}</strong>
         <small>{translateText(recommendation.description)}</small>
         <ChevronRight size={15} />
-      </button>
+      </Button>
     ))}
     {recommendations.length === 0 ? <span className={styles.emptyInline}>Рекомендаций нет.</span> : null}
   </RailCard>

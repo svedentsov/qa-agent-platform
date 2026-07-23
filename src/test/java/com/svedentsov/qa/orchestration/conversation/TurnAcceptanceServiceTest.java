@@ -10,6 +10,8 @@ import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.runtime.branch.AgentChatBranchService;
 import com.svedentsov.qa.orchestration.runtime.source.AcceptedTurnSourceBindingService;
 import com.svedentsov.qa.orchestration.runtime.source.AcceptedTurnSourceContext;
+import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
+import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -66,9 +68,15 @@ class TurnAcceptanceServiceTest {
                 .userName("qa-user")
                 .build();
         when(sessionService.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
-        when(attachmentResolver.resolve(List.of(), List.of())).thenReturn(Mono.just(List.of()));
+        lenient().when(attachmentResolver.resolve(List.of(), List.of())).thenReturn(Mono.just(List.of()));
         lenient().when(sourceBindingService.bindAcceptedTurn(
-                eq(sessionId), any(UUID.class), any(UUID.class), eq(List.of()), eq(List.of())
+                eq(sessionId),
+                any(UUID.class),
+                any(UUID.class),
+                eq(List.of()),
+                eq(List.of()),
+                any(String.class),
+                eq(AssistantInteractionMode.AGENT)
         )).thenReturn(Mono.just(AcceptedTurnSourceContext.empty(false)));
         lenient().when(conversationJournal.accepted(any(AcceptedUserTurn.class), eq("qa-user")))
                 .thenReturn(Mono.empty());
@@ -97,9 +105,120 @@ class TurnAcceptanceServiceTest {
 
         verify(promptUsageRecorder).recordForNewTurn(List.of());
         verify(sourceBindingService).bindAcceptedTurn(
-                sessionId, branchId, clientTurnId, List.of(), List.of()
+                sessionId,
+                branchId,
+                clientTurnId,
+                List.of(),
+                List.of(),
+                command.userContent(),
+                command.interactionMode()
         );
         verify(conversationJournal).accepted(any(AcceptedUserTurn.class), eq("qa-user"));
+    }
+
+    @Test
+    void persistsNewUserTurnAndPrefersCanonicalRegistryFailureOverMissingLegacyProjection() {
+        UUID clientTurnId = UUID.randomUUID();
+        UUID foreignPageId = UUID.randomUUID();
+        AcceptTurnCommand command = new AcceptTurnCommand(
+                sessionId,
+                clientTurnId,
+                null,
+                "return the selected knowledge page",
+                List.of(),
+                List.of(foreignPageId),
+                List.of(),
+                InteractionMode.AGENT
+        );
+        when(attachmentResolver.resolve(List.of(), List.of(foreignPageId))).thenReturn(Mono.error(
+                new SourceResolutionException(SourceFailureCode.SOURCE_NOT_FOUND, foreignPageId)
+        ));
+        when(branchService.resolveActiveBranch(sessionId, "qa-user")).thenReturn(Mono.just(branchId));
+        when(messageRepository.findById(clientTurnId)).thenReturn(Mono.empty());
+        when(messageRepository.save(any(ChatMessage.class)))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(promptUsageRecorder.recordForNewTurn(List.of())).thenReturn(Mono.empty());
+        when(sourceBindingService.bindAcceptedTurn(
+                sessionId,
+                branchId,
+                clientTurnId,
+                List.of(),
+                List.of(foreignPageId),
+                command.userContent(),
+                command.interactionMode()
+        )).thenReturn(Mono.just(AcceptedTurnSourceContext.rejected(
+                List.of(),
+                List.of(foreignPageId),
+                new SourceResolutionException(SourceFailureCode.SOURCE_GONE, foreignPageId)
+        )));
+
+        StepVerifier.create(service.accept(command))
+                .assertNext(turn -> {
+                    assertThat(turn.userMessageId()).isEqualTo(clientTurnId);
+                    assertThat(turn.sourceContext().fileIds()).isEmpty();
+                    assertThat(turn.sourceContext().knowledgePageIds()).containsExactly(foreignPageId);
+                    assertThat(turn.sourceContext().registryApplied()).isTrue();
+                    assertThat(turn.sourceContext().runtimeReadinessFailure())
+                            .satisfies(error -> assertThat(error.internalCode())
+                                    .isEqualTo(SourceFailureCode.SOURCE_GONE));
+                })
+                .verifyComplete();
+
+        verify(messageRepository).save(org.mockito.ArgumentMatchers.argThat(message ->
+                message.getId().equals(clientTurnId)
+                        && message.getAttachments().isEmpty()
+                        && message.getContent().equals(command.userContent())
+        ));
+        verify(sourceBindingService).bindAcceptedTurn(
+                sessionId,
+                branchId,
+                clientTurnId,
+                List.of(),
+                List.of(foreignPageId),
+                command.userContent(),
+                command.interactionMode()
+        );
+        verify(conversationJournal).accepted(any(AcceptedUserTurn.class), eq("qa-user"));
+    }
+
+    @Test
+    void keepsLegacyResolutionFailureWhenSourceRegistryIsDisabled() {
+        UUID clientTurnId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        SourceResolutionException legacyFailure = new SourceResolutionException(
+                SourceFailureCode.SOURCE_FORBIDDEN,
+                pageId
+        );
+        AcceptTurnCommand command = new AcceptTurnCommand(
+                sessionId,
+                clientTurnId,
+                null,
+                "return the selected knowledge page",
+                List.of(),
+                List.of(pageId),
+                List.of(),
+                InteractionMode.AGENT
+        );
+        when(attachmentResolver.resolve(List.of(), List.of(pageId))).thenReturn(Mono.error(legacyFailure));
+        when(branchService.resolveActiveBranch(sessionId, "qa-user")).thenReturn(Mono.just(branchId));
+        when(messageRepository.findById(clientTurnId)).thenReturn(Mono.empty());
+        when(messageRepository.save(any(ChatMessage.class)))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(promptUsageRecorder.recordForNewTurn(List.of())).thenReturn(Mono.empty());
+        when(sourceBindingService.bindAcceptedTurn(
+                sessionId,
+                branchId,
+                clientTurnId,
+                List.of(),
+                List.of(pageId),
+                command.userContent(),
+                command.interactionMode()
+        )).thenReturn(Mono.just(AcceptedTurnSourceContext.disabled(List.of(), List.of(pageId))));
+
+        StepVerifier.create(service.accept(command))
+                .assertNext(turn -> assertThat(turn.sourceContext().runtimeReadinessFailure())
+                        .isSameAs(legacyFailure))
+                .verifyComplete();
     }
 
     @Test
@@ -132,7 +251,9 @@ class TurnAcceptanceServiceTest {
                 .verify();
 
         verify(messageRepository, never()).save(any());
-        verify(sourceBindingService, never()).bindAcceptedTurn(any(), any(), any(), any(), any());
+        verify(sourceBindingService, never()).bindAcceptedTurn(
+                any(), any(), any(), any(), any(), any(), any()
+        );
     }
 
     @Test
@@ -174,6 +295,40 @@ class TurnAcceptanceServiceTest {
 
         verify(messageRepository, never()).save(any());
         verify(promptUsageRecorder, never()).recordForNewTurn(any());
+    }
+
+    @Test
+    void changedParentPromptCreatesExclusiveForkAndNewImmutableUserTurn() {
+        UUID originalUserId = UUID.randomUUID();
+        UUID editedUserId = UUID.randomUUID();
+        UUID editedBranchId = UUID.randomUUID();
+        ChatMessage original = user(originalUserId, branchId, "answer source A");
+        AcceptTurnCommand command = command(editedUserId, originalUserId, "answer source B");
+        when(messageRepository.findById(originalUserId)).thenReturn(Mono.just(original));
+        when(messageRepository.findById(editedUserId)).thenReturn(Mono.empty());
+        when(branchService.forkForEditedTurn(sessionId, originalUserId, "qa-user"))
+                .thenReturn(Mono.just(editedBranchId));
+        when(messageRepository.save(any(ChatMessage.class)))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(promptUsageRecorder.recordForNewTurn(List.of())).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.accept(command))
+                .assertNext(turn -> {
+                    assertThat(turn.userMessageId()).isEqualTo(editedUserId);
+                    assertThat(turn.turnId()).isEqualTo(editedUserId);
+                    assertThat(turn.branchId()).isEqualTo(editedBranchId);
+                    assertThat(turn.userContent()).isEqualTo("answer source B");
+                })
+                .verifyComplete();
+
+        verify(branchService).forkForEditedTurn(sessionId, originalUserId, "qa-user");
+        verify(branchService, never()).forkForRegeneration(any(), any(), any());
+        verify(messageRepository).save(org.mockito.ArgumentMatchers.argThat(message ->
+                message.getId().equals(editedUserId)
+                        && message.getBranchId().equals(editedBranchId)
+                        && message.getContent().equals("answer source B")
+        ));
+        verify(promptUsageRecorder).recordForNewTurn(List.of());
     }
 
     @Test

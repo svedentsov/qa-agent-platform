@@ -366,6 +366,7 @@ class SourceResolutionServiceTest {
                 label + ".txt",
                 label + ".txt",
                 List.of(label + ".txt"),
+                List.of(),
                 versionId,
                 NOW,
                 NOW,

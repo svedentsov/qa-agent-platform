@@ -82,16 +82,8 @@
   font-size: 13px;
 }
 
-.signalContractSelect {
-  height: 36px;
+.fluentSignalContractSelect {
   min-width: 0;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background: #ffffff;
-  color: #334155;
-  font-size: 12px;
-  font-weight: 650;
-  padding: 0 10px;
 }
 
 .signalContractToggle {
@@ -866,7 +858,7 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  background: #f8fafc;
+  background: var(--page-background-color);
   color: #0f172a;
 }
 
@@ -1120,20 +1112,10 @@
   font-weight: 650;
 }
 
-.evidenceTraceGraphControls select,
-.evidenceTraceTableControls select,
-.evidenceTracePagination select {
-  height: 32px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background: #ffffff;
-  color: #0f172a;
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.evidenceTraceGraphControls select {
+.fluentEvidenceGraphSelect {
   width: 132px;
+  min-width: 0;
+  align-self: center;
 }
 
 .evidenceTraceGraphModeControl {
@@ -1159,12 +1141,16 @@
   cursor: pointer;
 }
 
-.evidenceTraceTableControls select:first-child {
+.fluentEvidenceObjectTypeSelect {
   width: 160px;
+  min-width: 0;
+  align-self: center;
 }
 
-.evidenceTraceTableControls select {
+.fluentEvidenceTableSelect {
   width: 148px;
+  min-width: 0;
+  align-self: center;
 }
 
 .evidenceTraceSwitchLabel {
@@ -2231,7 +2217,6 @@
   box-sizing: border-box;
 }
 
-.evidenceTraceReviewSelect,
 .evidenceTraceReviewInput {
   width: 100%;
   min-height: 32px;
@@ -2243,6 +2228,12 @@
   font: inherit;
   font-size: 12px;
   box-sizing: border-box;
+}
+
+.fluentEvidenceReviewSelect {
+  width: 100%;
+  min-width: 0;
+  align-self: center;
 }
 
 .evidenceTraceReviewActions {
@@ -2641,8 +2632,8 @@
   }
 
   .evidenceTraceSearch,
-  .evidenceTraceTableControls select,
-  .evidenceTraceTableControls select:first-child {
+  .fluentEvidenceObjectTypeSelect,
+  .fluentEvidenceTableSelect {
     width: 100%;
   }
 
@@ -2734,7 +2725,7 @@
   font-weight: 700;
 }
 
-.profileComparisonBaselineRow .select {
+.profileComparisonBaselineRow > :global(.fui-Select) {
   min-width: 220px;
 }
 
@@ -3530,7 +3521,7 @@
 
   .profileComparisonCompactField,
   .profileComparisonRunField,
-  .profileComparisonBaselineRow .select,
+  .profileComparisonBaselineRow > :global(.fui-Select),
   .profileComparisonToolbar .secondaryButton {
     width: 100%;
   }
@@ -5174,6 +5165,11 @@
   font-weight: 680;
 }
 
+.domainManagementFormGrid :global(.fui-Select) {
+  width: 100%;
+  align-self: center;
+}
+
 .domainManagementFormGrid textarea {
   min-height: 96px;
   resize: vertical;
@@ -5265,7 +5261,7 @@
 }
 
 .domainManagementRuleField .input,
-.domainManagementRuleField .select {
+.domainManagementRuleField > :global(.fui-Select) {
   width: 100%;
   min-width: 0;
 }
@@ -5317,7 +5313,7 @@
     align-items: stretch;
   }
 
-  .domainManagementToolbar .select,
+  .domainManagementToolbar :global(.fui-Select),
   .domainManagementSearch,
   .domainManagementCheck,
   .domainManagementLegend,
@@ -5662,7 +5658,6 @@
 }
 
 .runReviewReviewerGrid input,
-.runReviewReviewerGrid select,
 .runReviewReviewerGrid textarea {
   width: 100%;
   border: 1px solid hsl(var(--border));
@@ -5670,6 +5665,12 @@
   color: hsl(var(--foreground));
   border-radius: 7px;
   padding: 8px 10px;
+}
+
+.runReviewReviewerGrid :global(.fui-Select) {
+  width: 100%;
+  min-width: 0;
+  align-self: center;
 }
 
 .runReviewRail .runReviewPanel {
@@ -7099,6 +7100,12 @@
   padding: 2px 0 4px;
 }
 
+.domainManagementEditorForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .tabButton {
   display: inline-flex;
   align-items: center;
@@ -8050,9 +8057,7 @@
 
 .profileEditorNameInput,
 .profileEditorIntro textarea,
-.profileEditorTitleRow select,
 .profileEditorFieldRow input,
-.profileEditorFieldRow select,
 .profileEditorTable input,
 .profileEditorActor {
   outline: none;
@@ -8060,9 +8065,7 @@
 
 .profileEditorNameInput,
 .profileEditorIntro textarea,
-.profileEditorTitleRow select,
 .profileEditorFieldRow input,
-.profileEditorFieldRow select,
 .profileEditorTable input {
   width: 100%;
   border: 1px solid var(--border-color);
@@ -8072,6 +8075,13 @@
   padding: 9px 10px;
   font-size: 13px;
   box-sizing: border-box;
+}
+
+.profileEditorTitleRow > :global(.fui-Select),
+.profileEditorFieldRow > :global(.fui-Select) {
+  width: 100%;
+  min-width: 0;
+  align-self: center;
 }
 
 .profileEditorNameInput {
@@ -8472,6 +8482,11 @@
   width: auto;
   min-width: 104px;
   padding: 0 30px 0 10px;
+}
+
+.fluentCompactSelect {
+  width: auto;
+  min-width: 104px;
 }
 
 .trendsDateControl {
@@ -10181,7 +10196,7 @@ button.kpiTile {
   padding-inline: 6px;
 }
 
-.modelRulesSurfaceCompact .groupChildTable .tableSelect {
+.modelRulesSurfaceCompact .groupChildTable .fluentTableSelect {
   min-width: 0;
 }
 
@@ -10342,6 +10357,11 @@ button.kpiTile {
   font-size: 12px;
 }
 
+.fluentTableSelect {
+  width: 100%;
+  min-width: 96px;
+}
+
 .toggleLabel {
   display: inline-flex;
   align-items: center;
@@ -10375,7 +10395,7 @@ button.kpiTile {
   min-width: 160px;
 }
 
-.hardGateControls select:last-child {
+.hardGateControls > :global(.fui-Select):last-child {
   grid-column: 1 / -1;
 }
 
@@ -10414,7 +10434,7 @@ button.kpiTile {
 }
 
 .parameterTile input,
-.parameterTile select {
+.parameterTile > :global(.fui-Select) {
   margin-top: 8px;
 }
 
@@ -10994,14 +11014,9 @@ button.kpiTile {
   font-weight: 650;
 }
 
-.compactSelect select {
-  min-height: 38px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: #ffffff;
-  color: #0f172a;
-  padding: 0 8px;
-  font-size: 12px;
+.compactSelect > :global(.fui-Select) {
+  width: 100%;
+  min-width: 0;
 }
 
 .catalogCount {
@@ -11344,7 +11359,7 @@ button.kpiTile {
 }
 
 .supportMetricTable {
-  min-width: 1260px;
+  min-width: 1340px;
 }
 
 .metricValueInput {
@@ -11363,7 +11378,7 @@ button.kpiTile {
 }
 
 .supportWeightsTable {
-  min-width: 920px;
+  min-width: 1000px;
 }
 
 .supportGroupGrid {
@@ -11511,6 +11526,11 @@ button.kpiTile {
   color: #334155;
   font-size: 12px;
   font-weight: 700;
+}
+
+.metricFormGrid :global(.fui-Select) {
+  width: 100%;
+  align-self: center;
 }
 
 .metricFormField {
@@ -12840,7 +12860,7 @@ button.kpiTile {
   font-weight: 700;
 }
 
-.metricRiskTrendControls select {
+.metricRiskTrendControls :global(.fui-Select) {
   width: 86px;
 }
 
@@ -14693,7 +14713,7 @@ button.kpiTile {
 
   .trendsCompactControl,
   .trendsDateControl,
-  .trendsCompactSelect,
+  .fluentCompactSelect,
   .trendsComparePill {
     width: 100%;
     min-width: 0;
@@ -14839,10 +14859,8 @@ button.kpiTile {
 :global(html[data-color-mode="dark"]) .tableSelect,
 :global(html[data-color-mode="dark"]) .metricValueInput,
 :global(html[data-color-mode="dark"]) .searchControl,
-:global(html[data-color-mode="dark"]) .compactSelect select,
 :global(html[data-color-mode="dark"]) .metricFormGrid input,
 :global(html[data-color-mode="dark"]) .metricFormGrid textarea,
-:global(html[data-color-mode="dark"]) .metricFormGrid select,
 :global(html[data-color-mode="dark"]) .domainPickerGrid,
 :global(html[data-color-mode="dark"]) .domainPickerOption,
 :global(html[data-color-mode="dark"]) .alertContextGrid div,
@@ -16730,7 +16748,7 @@ button.kpiTile {
   }
 
   .normalizationActions,
-  .normalizationActions .select,
+  .normalizationActions :global(.fui-Select),
   .normalizationActions .secondaryButton,
   .normalizationActions .primaryButton {
     width: 100%;
@@ -16806,7 +16824,7 @@ button.kpiTile {
     justify-content: flex-start;
   }
 
-  .domainProfilesToolbar .select {
+  .domainProfilesToolbar :global(.fui-Select) {
     flex: 1 1 112px;
     min-width: 0;
   }
@@ -17380,15 +17398,10 @@ button.kpiTile {
   font-weight: 700;
 }
 
-.failureSelect {
+.fluentFailureSelect {
   width: 100%;
-  min-height: 36px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: #ffffff;
-  color: #0f172a;
-  padding: 0 10px;
-  font-size: 13px;
+  min-width: 0;
+  align-self: center;
 }
 
 .failureMuted,
@@ -17477,5 +17490,238 @@ button.kpiTile {
   .failureLogLine strong,
   .failureLogLine p {
     grid-column: 1 / -1;
+  }
+}
+
+/*
+ * The governance template is also used by routes outside the Metrics section.
+ * Keep the wrapper layout-neutral by default and opt in to the compact Metrics
+ * page shell only when MetricsSectionShell is present.
+ */
+.pageBody {
+  display: contents;
+}
+
+:global([data-metrics-section]) .page {
+  --metrics-page-side-padding: 24px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  gap: 0;
+  padding: 0 !important;
+}
+
+:global([data-metrics-section]) .page > :global([data-app-page-header]) {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 20px var(--metrics-page-side-padding) 12px;
+  border-bottom: 0;
+}
+
+:global([data-metrics-section]) .pageBody {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px var(--metrics-page-side-padding) 24px;
+}
+
+:global([data-metrics-section]) .pageBody :global([data-app-filter-bar]) {
+  padding: 0;
+  border-bottom: 0;
+}
+
+:global([data-metrics-section]) :global([data-app-filter-result-count]) {
+  display: none;
+}
+
+:global([data-metrics-section]) .pageBody :global([data-app-filter-bar]) .filterControl,
+:global([data-metrics-section]) .pageBody .filterBar .filterControl,
+:global([data-metrics-section]) .page > :global([data-app-page-header]) .toolbar .filterControl {
+  box-sizing: border-box;
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+  flex: 0 0 auto;
+}
+
+:global([data-metrics-section]) .pageBody :global([data-app-filter-bar]) :global(.fui-Select),
+:global([data-metrics-section]) .pageBody :global([data-app-filter-bar]) :global(.fui-SearchBox),
+:global([data-metrics-section]) .pageBody .filterBar :global(.fui-Select),
+:global([data-metrics-section]) .pageBody .filterBar :global(.fui-SearchBox),
+:global([data-metrics-section]) .page > :global([data-app-page-header]) .toolbar :global(.fui-Select),
+:global([data-metrics-section]) .page > :global([data-app-page-header]) .toolbar :global(.fui-SearchBox) {
+  box-sizing: border-box;
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+  flex: 0 0 auto;
+}
+
+:global([data-metrics-section]) .pageBody :global([data-app-filter-bar]) :global(.fui-SearchBox__contentAfter),
+:global([data-metrics-section]) .pageBody .filterBar :global(.fui-SearchBox__contentAfter) {
+  width: auto;
+  height: auto;
+  max-width: 32px;
+  padding-left: 12px;
+  overflow: visible;
+}
+
+:global([data-metrics-section]) .pageBody :global([data-app-filter-bar]) :global(.fui-SearchBox),
+:global([data-metrics-section]) .pageBody .filterBar :global(.fui-SearchBox) {
+  padding-right: 8px;
+}
+
+:global([data-metrics-section]) .pageBody :global([data-app-filter-bar]) :global(.fui-SearchBox__input),
+:global([data-metrics-section]) .pageBody .filterBar :global(.fui-SearchBox__input) {
+  padding-right: 0;
+}
+
+:global([data-metrics-section]) .pageBody :global([data-app-filter-bar]) :global(.fui-SearchBox__input:placeholder-shown) ~ :global(.fui-SearchBox__contentAfter),
+:global([data-metrics-section]) .pageBody .filterBar :global(.fui-SearchBox__input:placeholder-shown) ~ :global(.fui-SearchBox__contentAfter) {
+  visibility: hidden;
+}
+
+:global([data-metrics-section]) .page.pageFlush .pageBody {
+  gap: 0;
+  padding: 0;
+}
+
+@media (min-width: 768px) {
+  :global([data-metrics-section]) .pageBody :global([role='grid']) :global([role='row']),
+  :global([data-metrics-section]) .pageBody :global([role='grid']) :global([role='columnheader']),
+  :global([data-metrics-section]) .pageBody :global([role='grid']) :global([role='gridcell']) {
+    box-sizing: border-box;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
+  }
+
+  :global([data-metrics-section]) .pageBody :global([role='grid']) :global([role='columnheader']),
+  :global([data-metrics-section]) .pageBody :global([role='grid']) :global([role='gridcell']) {
+    min-width: 0;
+    overflow: hidden;
+    padding-block: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global([data-metrics-section]) .pageBody :global([role='grid']) :global([role='columnheader']) > *,
+  :global([data-metrics-section]) .pageBody :global([role='grid']) :global([role='gridcell']) > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global([data-metrics-section]) .pageBody .dataTable tr,
+  :global([data-metrics-section]) .pageBody .dataTable th,
+  :global([data-metrics-section]) .pageBody .dataTable td {
+    box-sizing: border-box;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
+  }
+
+  :global([data-metrics-section]) .pageBody .dataTable th,
+  :global([data-metrics-section]) .pageBody .dataTable td {
+    overflow: hidden;
+    padding-block: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global([data-metrics-section]) .pageBody .dataTable th > *,
+  :global([data-metrics-section]) .pageBody .dataTable td > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global([data-metrics-section]) .pageBody .dataTable tbody td > * {
+    min-height: 0 !important;
+    max-height: 30px !important;
+  }
+
+  :global([data-metrics-section]) .pageBody .dataTable .metricNameCell,
+  :global([data-metrics-section]) .pageBody .dataTable .stack,
+  :global([data-metrics-section]) .pageBody .dataTable .alertsRouteCell,
+  :global([data-metrics-section]) .pageBody .dataTable .signalList,
+  :global([data-metrics-section]) .pageBody .dataTable .complianceScoreCell {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  :global([data-metrics-section]) .pageBody .dataTable .complianceScoreCell {
+    display: flex;
+  }
+
+  :global([data-metrics-section]) .pageBody .dataTable .relationImpactCell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap !important;
+  }
+
+  :global([data-metrics-section]) .pageBody .dataTable td .primaryButton,
+  :global([data-metrics-section]) .pageBody .dataTable td .secondaryButton,
+  :global([data-metrics-section]) .pageBody .dataTable td .ghostButton,
+  :global([data-metrics-section]) .pageBody .dataTable td .iconButton,
+  :global([data-metrics-section]) .pageBody .dataTable td .complianceMatrixCell {
+    box-sizing: border-box;
+    height: 24px;
+    min-height: 24px;
+    max-height: 24px;
+    padding-block: 0;
+  }
+
+  :global([data-metrics-section]) .pageBody .dataTable td .iconButton {
+    width: 24px;
+    min-width: 24px;
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  :global([data-metrics-section]) .page {
+    --metrics-page-side-padding: 16px;
+  }
+
+  :global([data-metrics-section]) .page > :global([data-app-page-header]) {
+    padding: 16px var(--metrics-page-side-padding) 8px;
+  }
+
+  :global([data-metrics-section]) .pageBody {
+    gap: 8px;
+    padding: 8px var(--metrics-page-side-padding) 20px;
+  }
+
+  :global([data-metrics-section]) .page > :global([data-app-page-header]) .toolbar {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  :global([data-metrics-section]) .pageBody :global([data-app-filter-bar]) .filterControl,
+  :global([data-metrics-section]) .pageBody .filterBar .filterControl,
+  :global([data-metrics-section]) .page > :global([data-app-page-header]) .toolbar .filterControl,
+  :global([data-metrics-section]) .pageBody :global([data-app-filter-bar]) :global(.fui-Select),
+  :global([data-metrics-section]) .pageBody :global([data-app-filter-bar]) :global(.fui-SearchBox),
+  :global([data-metrics-section]) .pageBody .filterBar :global(.fui-Select),
+  :global([data-metrics-section]) .pageBody .filterBar :global(.fui-SearchBox),
+  :global([data-metrics-section]) .page > :global([data-app-page-header]) .toolbar :global(.fui-Select),
+  :global([data-metrics-section]) .page > :global([data-app-page-header]) .toolbar :global(.fui-SearchBox) {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 0 auto;
   }
 }

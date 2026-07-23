@@ -1,5 +1,6 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button, Field, Select } from '@fluentui/react-components';
 import { Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../api';
@@ -139,11 +140,13 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
   const boardsQuery = useQuery({
     queryKey: [...BOARD_QUERY_KEY, runtimeSessionId || 'global'],
     queryFn: () => api.listAgentRuntimeTaskBoards({ limit: 50, ...(runtimeScope || {}) }),
+    placeholderData: (previousData) => previousData,
   });
 
   const asyncDelegationsQuery = useQuery<AgentAsyncDelegationEntry[]>({
     queryKey: [...ASYNC_DELEGATION_QUERY_KEY, runtimeSessionId || 'global'],
     queryFn: () => api.listAgentAsyncDelegations(runtimeScope),
+    placeholderData: (previousData) => previousData,
     refetchInterval: (query) => {
       const hasRunningDelegations = query.state.data?.some((entry) => entry.status === 'RUNNING');
       return hasRunningDelegations ? 3000 : false;
@@ -153,6 +156,7 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
   const runtimeProcessesQuery = useQuery<AgentRuntimeProcessEntry[]>({
     queryKey: [...RUNTIME_PROCESS_QUERY_KEY, runtimeSessionId || 'global'],
     queryFn: () => api.listAgentRuntimeProcesses(runtimeScope),
+    placeholderData: (previousData) => previousData,
     refetchInterval: (query) => {
       const hasRunningProcesses = query.state.data?.some((entry) => entry.status === 'RUNNING');
       return hasRunningProcesses ? 3000 : false;
@@ -166,6 +170,7 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
       ...(runtimeScope || {}),
       ...(diagnosticsRuntimeModeId ? { runtimeModeId: diagnosticsRuntimeModeId } : {}),
     }),
+    placeholderData: (previousData) => previousData,
   });
 
   const snapshotQuery = useTaskBoardSnapshot(selectedBoardId, runtimeSessionId);
@@ -373,7 +378,11 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
   const asyncDelegations = asyncDelegationsQuery.data || [];
   const runtimeProcesses = runtimeProcessesQuery.data || [];
   const hasRunningAsyncDelegations = asyncDelegations.some((entry) => entry.status === 'RUNNING');
-  const busy = createBoardMutation.isPending
+  const busy = boardsQuery.isPlaceholderData
+    || asyncDelegationsQuery.isPlaceholderData
+    || runtimeProcessesQuery.isPlaceholderData
+    || runtimeDiagnosticsQuery.isPlaceholderData
+    || createBoardMutation.isPending
     || enqueueTaskMutation.isPending
     || claimMutation.isPending
     || runNextMutation.isPending
@@ -388,13 +397,12 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
   const activeLeases = leases.filter((lease) => new Date(lease.expiresAt).getTime() > Date.now()).length;
 
   return (
-    <main className={styles.page}>
-      <div className={styles.content}>
+    <div className={styles.page} data-agent-testing-page="true">
+      <div className={styles.content} data-agent-testing-content="true">
         <TaskBoardHeader
           selectedBoardId={selectedBoardId}
           generatedAt={snapshot?.generatedAt}
           busy={busy}
-          onBackToTesting={() => navigate('/ai-agent-testing')}
           onBackToChat={() => navigate('/chat')}
           onRefresh={() => invalidateBoard()}
         />
@@ -407,7 +415,7 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
           <div>
             <span>Отпечаток</span>
             <code>{runtimeModeFingerprint}</code>
-            <button
+            <Button
               type="button"
               className={styles.modeCopyButton}
               onClick={copyRuntimeDiagnostics}
@@ -415,7 +423,7 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
             >
               <Copy size={14} aria-hidden="true" />
               Копировать
-            </button>
+            </Button>
           </div>
           <div>
             <span>Выбран через</span>
@@ -429,9 +437,8 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
 
         <section className={styles.policyPanel} aria-label="Политика режима выполнения">
           <div className={styles.policyControls}>
-            <label>
-              <span>Режим диагностики</span>
-              <select
+            <Field label="Режим диагностики" data-agent-testing-filter-control="true">
+              <Select
                 aria-label="Выбор режима диагностики"
                 value={diagnosticsRuntimeModeId}
                 onChange={(event) => setDiagnosticsRuntimeModeId(event.target.value)}
@@ -439,8 +446,8 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
                 {RUNTIME_MODE_OPTIONS.map((option) => (
                   <option key={option.value || 'effective'} value={option.value}>{option.label}</option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
             <div>
               <span>Отображаемое имя</span>
               <strong>{runtimeMode?.displayName || runtimeModeId}</strong>
@@ -535,7 +542,7 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
           onRefresh={invalidateRuntimeProcesses}
         />
       </div>
-    </main>
+    </div>
   );
 };
 

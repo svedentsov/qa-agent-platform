@@ -200,7 +200,7 @@ describe('AgentSkillCuratorPage', () => {
 
     await waitFor(() => {
       expect(apiMock.rejectAgentSkillProposal).toHaveBeenCalledWith('proposal-1', {
-        actor: DEFAULT_USER_PROFILE.email,
+        actor: DEFAULT_USER_PROFILE.username,
         reason: 'needs stronger evidence',
       });
     });
@@ -219,7 +219,7 @@ describe('AgentSkillCuratorPage', () => {
 
     await waitFor(() => {
       expect(apiMock.approveAgentSkillProposal).toHaveBeenCalledWith('proposal-1', {
-        actor: DEFAULT_USER_PROFILE.email,
+        actor: DEFAULT_USER_PROFILE.username,
         reason: 'approved after evidence review',
       });
     });

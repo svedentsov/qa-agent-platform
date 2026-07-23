@@ -115,6 +115,12 @@ export const iamApi = {
       body: json({ reason }),
     }),
 
+  resetLoginThrottle: (username: string, reason: string) =>
+    request<void>('/login-throttle/reset', {
+      method: 'POST',
+      body: json({ username, reason }),
+    }),
+
   listRoles: (signal?: AbortSignal) => request<IamRoleSummary[]>('/roles', { signal }),
   getRole: (roleId: string, signal?: AbortSignal) =>
     request<IamRoleSummary>(`/roles/${encodeURIComponent(roleId)}`, { signal }),

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '@fluentui/react-components';
 import {
   Activity,
   CheckCircle2,
@@ -77,19 +78,22 @@ export const TaskTable: React.FC<{
   <section className={styles.panel}>
     <div className={styles.panelHeader}>
       <h2>Задачи</h2>
-      <button className={styles.iconButton} type="button" aria-label="Обновить задачи" onClick={onRefresh} disabled={busy}>
+      <Button className={styles.iconButton} type="button" aria-label="Обновить задачи" onClick={onRefresh} disabled={busy}>
         <RefreshCw size={16} />
-      </button>
+      </Button>
     </div>
     <div className={styles.tableWrap}>
-      <table className={styles.table}>
+      <table className={styles.table} data-agent-testing-table="true">
         <thead>
           <tr>
             <th>Задача</th>
+            <th>Создана</th>
             <th>Статус</th>
+            <th>Причина блокировки</th>
             <th>Агент</th>
             <th>Ошибки</th>
-            <th>Аренда</th>
+            <th>Исполнитель аренды</th>
+            <th>Срок аренды</th>
             <th>Вход</th>
             <th>Действия</th>
           </tr>
@@ -101,39 +105,31 @@ export const TaskTable: React.FC<{
             const leaseActive = Boolean(lease && !leaseExpired);
             return (
               <tr key={task.id}>
-                <td>
-                  <strong>{compactId(task.id)}</strong>
-                  <span>{formatTime(task.createdAt)}</span>
-                </td>
+                <td><strong>{compactId(task.id)}</strong></td>
+                <td>{formatTime(task.createdAt)}</td>
                 <td>
                   <span className={`${styles.statusPill} ${statusClass(task.status)}`}>{statusLabel(task.status)}</span>
-                  {task.blockedReason ? <em className={styles.blockedReason}>{task.blockedReason}</em> : null}
                 </td>
+                <td>{task.blockedReason || '-'}</td>
                 <td>{task.assignedAgent || '-'}</td>
                 <td>{task.failureCount ?? 0}</td>
-                <td>
-                  {lease ? (
-                    <div className={styles.leaseCell}>
-                      <span>{lease.workerId}</span>
-                      <em className={leaseExpired ? styles.expiredLease : styles.liveLease}>{leaseExpired ? 'истекла' : `до ${formatTime(lease.expiresAt)}`}</em>
-                    </div>
-                  ) : '-'}
-                </td>
+                <td>{lease?.workerId || '-'}</td>
+                <td>{lease ? (leaseExpired ? 'истекла' : `до ${formatTime(lease.expiresAt)}`) : '-'}</td>
                 <td><pre>{safeJson(task.inputPayload)}</pre></td>
                 <td>
                   <div className={styles.rowActions}>
-                    <button type="button" className={styles.iconButton} aria-label={`Пульс ${task.id}`} title="Пульс" onClick={() => onTaskAction(task, 'heartbeat')} disabled={!leaseActive || busy}>
+                    <Button type="button" className={styles.iconButton} aria-label={`Пульс ${task.id}`} title="Пульс" onClick={() => onTaskAction(task, 'heartbeat')} disabled={!leaseActive || busy}>
                       <HeartPulse size={15} />
-                    </button>
-                    <button type="button" className={styles.iconButton} aria-label={`Отметить выполнение ${task.id}`} title="Отметить выполнение" onClick={() => onTaskAction(task, 'running')} disabled={!leaseActive || busy}>
+                    </Button>
+                    <Button type="button" className={styles.iconButton} aria-label={`Отметить выполнение ${task.id}`} title="Отметить выполнение" onClick={() => onTaskAction(task, 'running')} disabled={!leaseActive || busy}>
                       <PlayCircle size={15} />
-                    </button>
-                    <button type="button" className={styles.iconButton} aria-label={`Завершить ${task.id}`} title="Завершить" onClick={() => onTaskAction(task, 'complete')} disabled={!leaseActive || busy}>
+                    </Button>
+                    <Button type="button" className={styles.iconButton} aria-label={`Завершить ${task.id}`} title="Завершить" onClick={() => onTaskAction(task, 'complete')} disabled={!leaseActive || busy}>
                       <CheckCircle2 size={15} />
-                    </button>
-                    <button type="button" className={styles.iconButton} aria-label={`Отметить ошибку ${task.id}`} title="Отметить ошибку" onClick={() => onTaskAction(task, 'fail')} disabled={!leaseActive || busy}>
+                    </Button>
+                    <Button type="button" className={styles.iconButton} aria-label={`Отметить ошибку ${task.id}`} title="Отметить ошибку" onClick={() => onTaskAction(task, 'fail')} disabled={!leaseActive || busy}>
                       <XCircle size={15} />
-                    </button>
+                    </Button>
                   </div>
                 </td>
               </tr>
@@ -175,20 +171,21 @@ export const AsyncDelegationsTable: React.FC<{
     <div className={styles.panelHeader}>
       <h2>Фоновые дочерние запуски</h2>
       <div className={styles.headerActions}>
-        <button className={styles.iconButton} type="button" aria-label="Обновить фоновые дочерние запуски" onClick={onRefresh} disabled={busy}>
+        <Button className={styles.iconButton} type="button" aria-label="Обновить фоновые дочерние запуски" onClick={onRefresh} disabled={busy}>
           <RefreshCw size={16} />
-        </button>
-        <button className={styles.secondaryButton} type="button" onClick={onInterruptAll} disabled={!hasRunningAsyncDelegations || busy}>
+        </Button>
+        <Button className={styles.secondaryButton} type="button" onClick={onInterruptAll} disabled={!hasRunningAsyncDelegations || busy}>
           <ShieldAlert size={16} />
           Прервать активные
-        </button>
+        </Button>
       </div>
     </div>
     <div className={styles.tableWrap}>
-      <table className={styles.table}>
+      <table className={styles.table} data-agent-testing-table="true">
         <thead>
           <tr>
             <th>Запуск</th>
+            <th>Создан</th>
             <th>Статус</th>
             <th>Цель</th>
             <th>Родитель</th>
@@ -206,10 +203,8 @@ export const AsyncDelegationsTable: React.FC<{
               : '';
             return (
               <tr key={entry.handleId}>
-                <td>
-                  <strong>{compactId(entry.handleId)}</strong>
-                  <span>{formatTime(entry.createdAt)}</span>
-                </td>
+                <td><strong>{compactId(entry.handleId)}</strong></td>
+                <td>{formatTime(entry.createdAt)}</td>
                 <td>
                   <span className={`${styles.statusPill} ${asyncDelegationStatusClass(entry.status)}`}>{statusLabel(entry.status)}</span>
                 </td>
@@ -220,7 +215,7 @@ export const AsyncDelegationsTable: React.FC<{
                 <td>{entry.failureReason || rejectionReason || '-'}</td>
                 <td>
                   <div className={styles.rowActions}>
-                    <button
+                    <Button
                       type="button"
                       className={styles.iconButton}
                       aria-label={`Отменить фоновый запуск ${entry.handleId}`}
@@ -229,8 +224,8 @@ export const AsyncDelegationsTable: React.FC<{
                       disabled={!isRunning || busy}
                     >
                       <XCircle size={15} />
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       className={styles.iconButton}
                       aria-label={`Прервать дочерний запуск ${entry.handleId}`}
@@ -239,7 +234,7 @@ export const AsyncDelegationsTable: React.FC<{
                       disabled={!isRunning || busy}
                     >
                       <ShieldAlert size={15} />
-                    </button>
+                    </Button>
                   </div>
                 </td>
               </tr>
@@ -272,16 +267,18 @@ export const RuntimeProcessesTable: React.FC<{
   <section className={styles.panel}>
     <div className={styles.panelHeader}>
       <h2>Живые процессы среды выполнения</h2>
-      <button className={styles.iconButton} type="button" aria-label="Обновить живые процессы среды выполнения" onClick={onRefresh} disabled={busy}>
+      <Button className={styles.iconButton} type="button" aria-label="Обновить живые процессы среды выполнения" onClick={onRefresh} disabled={busy}>
         <RefreshCw size={16} />
-      </button>
+      </Button>
     </div>
     <div className={styles.tableWrap}>
-      <table className={styles.table}>
+      <table className={styles.table} data-agent-testing-table="true">
         <thead>
           <tr>
             <th>Процесс</th>
+            <th>Обновлён</th>
             <th>Статус</th>
+            <th>Редакция</th>
             <th>Цель</th>
             <th>Родитель</th>
             <th>Дочерний запуск</th>
@@ -292,14 +289,12 @@ export const RuntimeProcessesTable: React.FC<{
         <tbody>
           {runtimeProcesses.map((entry) => (
             <tr key={entry.processId}>
-              <td>
-                <strong>{compactId(entry.processId)}</strong>
-                <span>{formatTime(entry.updatedAt || entry.createdAt)}</span>
-              </td>
+              <td><strong>{compactId(entry.processId)}</strong></td>
+              <td>{formatTime(entry.updatedAt || entry.createdAt)}</td>
               <td>
                 <span className={`${styles.statusPill} ${asyncDelegationStatusClass(entry.status)}`}>{statusLabel(entry.status)}</span>
-                {entry.redacted ? <em className={styles.blockedReason}>Секреты скрыты</em> : null}
               </td>
+              <td>{entry.redacted ? 'Секреты скрыты' : '-'}</td>
               <td>{entry.target || '-'}</td>
               <td>{compactId(entry.parentExecutionId)}</td>
               <td>{compactId(entry.childExecutionId)}</td>

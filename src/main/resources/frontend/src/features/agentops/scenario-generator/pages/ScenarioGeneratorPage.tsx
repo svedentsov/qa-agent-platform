@@ -534,7 +534,7 @@ export function ScenarioGeneratorPage() {
     : undefined);
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div>
           <h1>Генерация тестовых сценариев</h1>
@@ -742,7 +742,7 @@ export function ScenarioGeneratorPage() {
         onArchiveCurrentDuplicate={archiveCurrentDuplicate}
         onArchiveDuplicate={archiveDuplicate}
       />
-    </main>
+    </div>
   );
 }
 

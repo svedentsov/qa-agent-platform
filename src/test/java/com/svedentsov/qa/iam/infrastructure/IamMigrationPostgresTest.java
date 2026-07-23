@@ -353,10 +353,10 @@ class IamMigrationPostgresTest {
     @Test
     void legacyIdentityBackfillReportsUnknownValuesAndAppliesOnlyApprovedMappings() throws Exception {
         String reportScript = Files.readString(Path.of(
-                "docker/postgres/maintenance/report-legacy-identities.sql"
+                "scripts/postgres/maintenance/report-legacy-identities.sql"
         ));
         String applyScript = Files.readString(Path.of(
-                "docker/postgres/maintenance/apply-legacy-identity-backfill.sql"
+                "scripts/postgres/maintenance/apply-legacy-identity-backfill.sql"
         ));
         String userId = "20000000-0000-0000-0000-000000000003";
 

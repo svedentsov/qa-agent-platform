@@ -24,7 +24,7 @@ class AuditShadowReadinessPostgresTest {
             .withUsername("qa")
             .withPassword("qa")
             .withCopyFileToContainer(MountableFile.forHostPath(Path.of(
-                    "docker/postgres/maintenance/report-audit-shadow-readiness.sql"
+                    "scripts/postgres/maintenance/report-audit-shadow-readiness.sql"
             ).toAbsolutePath()), CONTAINER_SCRIPT);
 
     @BeforeAll

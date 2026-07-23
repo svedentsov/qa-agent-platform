@@ -227,28 +227,25 @@ describe('EvaluationAlertsDashboardPage', () => {
 
     render(<EvaluationAlertsDashboardPage />);
 
-    const refundRow = screen.getByText('Runtime Hallucination Risk').closest('tr');
+    const refundRow = screen.getByText('Runtime Hallucination Risk').closest('[role="row"]');
     expect(refundRow).not.toBeNull();
-    const refundCells = within(refundRow as HTMLTableRowElement).getAllByRole('cell');
-    expect(refundCells[5].textContent).toContain('Customer Support');
-    expect(refundCells[7].textContent).not.toMatch(/^prod$/i);
-    expect(refundCells[8].textContent).toContain('Refund Runtime Pack');
+    expect(refundRow?.textContent).toContain('Customer Support');
+    expect(refundRow?.textContent).not.toMatch(/· prod ·/i);
+    expect(refundRow?.textContent).toContain('Refund Runtime Pack');
 
-    const billingRow = screen.getByText('Billing Latency').closest('tr');
+    const billingRow = screen.getByText('Billing Latency').closest('[role="row"]');
     expect(billingRow).not.toBeNull();
-    const billingCells = within(billingRow as HTMLTableRowElement).getAllByRole('cell');
-    expect(billingCells[5].textContent).toContain('billing');
-    expect(billingCells[7].textContent?.trim()).toBe('Не указано');
-    expect(billingCells[8].textContent).toContain('billing_flow');
+    expect(billingRow?.textContent).toContain('billing');
+    expect(billingRow?.textContent).toContain('Не указано');
+    expect(billingRow?.textContent).toContain('billing_flow');
   });
 
   it('passes environment and scenario package filters into the dashboard query', async () => {
     setupHooks();
 
-    const { container } = render(<EvaluationAlertsDashboardPage />);
-    const selects = Array.from(container.querySelectorAll('select'));
-    const environmentSelect = selects[3];
-    const scenarioPackageSelect = selects[4];
+    render(<EvaluationAlertsDashboardPage />);
+    const environmentSelect = screen.getByRole('combobox', { name: 'Среда' });
+    const scenarioPackageSelect = screen.getByRole('combobox', { name: 'Пак сценариев' });
 
     fireEvent.change(environmentSelect, { target: { value: 'staging' } });
     await waitFor(() => {
@@ -281,9 +278,9 @@ describe('EvaluationAlertsDashboardPage', () => {
       scenarioPackageCode: 'refund_flow',
     }));
 
-    const refundRow = screen.getByText('Runtime Hallucination Risk').closest('tr');
+    const refundRow = screen.getByText('Runtime Hallucination Risk').closest('[role="row"]');
     expect(refundRow).not.toBeNull();
-    fireEvent.click(within(refundRow as HTMLTableRowElement).getAllByRole('button')[0]);
+    fireEvent.click(within(refundRow as HTMLElement).getByRole('button', { name: 'Открыть' }));
 
     expect(screen.getByText('Контекст запуска')).toBeTruthy();
     expect(screen.getByText('Полный')).toBeTruthy();

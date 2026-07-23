@@ -1,6 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  SearchBox,
+  Select,
+  Tab,
+  TabList,
+  Textarea,
+} from '@fluentui/react-components';
+import {
   Bell,
   Check,
   CheckCircle2,
@@ -46,6 +57,9 @@ import {
 } from '../types';
 import { getCurrentActor } from '../utils/currentActor';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { AppDialog } from '../../../../components/fluent/AppDialog';
+import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
+import { Label } from '@fluentui/react-components';
 
 type RuleModalState = { mode: 'create' | 'edit'; rule?: AlertsEscalationsRuleRowDto } | null;
 type ChainModalState = { mode: 'create' | 'edit'; chain: AlertsEscalationsChainDto } | null;
@@ -292,6 +306,10 @@ export const AlertsEscalationsPage: React.FC = () => {
     },
   });
   const openEditChain = (chain: AlertsEscalationsChainDto) => setChainModal({ mode: 'edit', chain });
+  const openAlertAction = (type: NonNullable<AlertActionState>['type'], alert: AlertsEscalationsRecentAlertDto) => {
+    setSelectedAlert(null);
+    window.setTimeout(() => setAlertAction({ type, alert }), 0);
+  };
 
   const saveRule = (form: RuleFormState) => {
     const actor = getCurrentActor();
@@ -420,8 +438,8 @@ export const AlertsEscalationsPage: React.FC = () => {
     };
     const callbacks = {
       onSuccess: (updated: AlertsEscalationsRecentAlertDto) => {
-        setSelectedAlert((current) => current?.id === updated.id ? updated : current);
         setAlertAction(null);
+        window.setTimeout(() => setSelectedAlert(updated), 0);
         toast.success('Действие сохранено');
       },
       onError: () => toast.error('Не удалось выполнить действие'),
@@ -464,17 +482,13 @@ export const AlertsEscalationsPage: React.FC = () => {
       title="Алерты и эскалации"
       subtitle="Правила срабатывания, маршрутизация и действия при сбоях оценки агентов."
       meta={
-        <>
-          <span>{selectedRuleSet?.name ?? 'Набор правил не выбран'}</span>
-          <span>{data?.summary.totalRules ?? 0} правил</span>
-        </>
+        <span>{selectedRuleSet?.name ?? 'Набор правил не выбран'}</span>
       }
       toolbar={
         <>
-          <select
-            className={styles.select}
+          <Select
             value={selectedModelVersionId || data?.selectedModelVersionId || ''}
-            onChange={(event) => setSelectedModelVersionId(event.target.value)}
+            onChange={(_, selectData) => setSelectedModelVersionId(selectData.value)}
             aria-label="Набор правил"
           >
             {(data?.ruleSets.length ?? 0) === 0 ? <option value="">Нет доступных наборов правил</option> : null}
@@ -483,21 +497,23 @@ export const AlertsEscalationsPage: React.FC = () => {
                 {ruleSet.name}
               </option>
             ))}
-          </select>
-          <button type="button" className={styles.iconButton} title="Параметры">
-            <MoreVertical size={18} />
-          </button>
-          <button type="button" className={styles.primaryButton} onClick={openCreateRule}>
-            <Plus size={16} />
+          </Select>
+          <Button appearance="subtle" icon={<MoreVertical size={18} />} aria-label="Параметры" />
+          <Button appearance="primary" icon={<Plus size={16} />} onClick={openCreateRule}>
             Создать правило
-          </button>
+          </Button>
         </>
       }
     >
       <div className={styles.alertsEscalationsRoot}>
         <SummaryStrip summary={data?.summary} isLoading={workspace.isLoading} />
 
-        <div className={styles.ruleSectionNav} role="tablist" aria-label="Разделы алертов">
+        <TabList
+          className={styles.ruleSectionNav}
+          aria-label="Разделы алертов"
+          selectedValue={activeTab}
+          onTabSelect={(_, tabData) => setActiveTab(tabData.value as AlertsTab)}
+        >
           {([
             { id: 'rules', label: 'Правила' },
             { id: 'chains', label: 'Эскалационные цепочки' },
@@ -505,77 +521,52 @@ export const AlertsEscalationsPage: React.FC = () => {
             { id: 'templates', label: 'Шаблоны сообщений' },
             { id: 'settings', label: 'Параметры' },
           ] as Array<{ id: AlertsTab; label: string }>).map((tab) => (
-            <button
+            <Tab
               key={tab.id}
-              type="button"
-              className={`${styles.ruleSectionItem} ${activeTab === tab.id ? styles.ruleSectionItemActive : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-              role="tab"
-              aria-selected={activeTab === tab.id}
+              value={tab.id}
             >
-              <span className={styles.tabButtonLabel}>{tab.label}</span>
-            </button>
+              {tab.label}
+            </Tab>
           ))}
-        </div>
+        </TabList>
 
         {activeTab === 'rules' ? (
           <>
             <div className={styles.alertsFilters}>
-              <label className={styles.filterControl}>
-                Поиск
-                <span className={styles.inputWithIcon}>
-                  <Search size={16} />
-                  <input
-                    className={styles.input}
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Поиск по правилам"
-                  />
-                </span>
-              </label>
-              <label className={styles.filterControl}>
-                Тип
-                <select className={styles.select} value={sourceType} onChange={(event) => setSourceType(event.target.value)}>
+              <Field label="Поиск" className={styles.filterControl}>
+                <SearchBox value={query} onChange={(_, searchData) => setQuery(searchData.value)} placeholder="Поиск по правилам" />
+              </Field>
+              <Field label="Тип" className={styles.filterControl}>
+                <Select value={sourceType} onChange={(_, selectData) => setSourceType(selectData.value)}>
                   <option value="all">Все типы</option>
                   <option value="metric_rule">Метрики</option>
                   <option value="group_rule">Группы</option>
                   <option value="signal_quality_rule">Сигналы</option>
                   <option value="custom">Пользовательские</option>
-                </select>
-              </label>
-              <label className={styles.filterControl}>
-                Уровень
-                <select className={styles.select} value={severity} onChange={(event) => setSeverity(event.target.value)}>
+                </Select>
+              </Field>
+              <Field label="Уровень" className={styles.filterControl}>
+                <Select value={severity} onChange={(_, selectData) => setSeverity(selectData.value)}>
                   <option value="all">Все уровни</option>
                   <option value="critical">Критический</option>
                   <option value="high">Высокий</option>
                   <option value="warning">Предупреждение</option>
                   <option value="info">Информационный</option>
-                </select>
-              </label>
-              <label className={styles.filterControl}>
-                Статус
-                <select className={styles.select} value={status} onChange={(event) => setStatus(event.target.value)}>
+                </Select>
+              </Field>
+              <Field label="Статус" className={styles.filterControl}>
+                <Select value={status} onChange={(_, selectData) => setStatus(selectData.value)}>
                   <option value="all">Все статусы</option>
                   <option value="active">Активные</option>
                   <option value="paused">Пауза</option>
-                </select>
-              </label>
-              <label className={styles.alertsToggle}>
-                <input
-                  type="checkbox"
-                  checked={activeOnly}
-                  onChange={(event) => setActiveOnly(event.target.checked)}
-                />
-                Только активные
-              </label>
-              <button type="button" className={styles.iconButton} title="Настройки фильтров">
-                <Settings size={17} />
-              </button>
+                </Select>
+              </Field>
+              <Checkbox checked={activeOnly} onChange={(_, checkboxData) => setActiveOnly(checkboxData.checked === true)} label="Только активные" />
+              <Button appearance="subtle" icon={<Settings size={17} />} aria-label="Настройки фильтров" />
             </div>
 
             <div className={styles.alertsWorkspaceGrid}>
-              <main className={styles.mainColumn}>
+              <div className={styles.mainColumn}>
                 <SectionPanel title="Правила" subtitle={`${data?.pageMeta.total ?? 0} найдено`}>
                   <RulesTable
                     rules={data?.rules ?? []}
@@ -596,7 +587,7 @@ export const AlertsEscalationsPage: React.FC = () => {
                   <CheckCircle2 size={18} />
                   <span>Критические правила обрабатываются первыми. Эскалация идет по цепочке до подтверждения или конечного действия.</span>
                 </div>
-              </main>
+              </div>
               <aside className={styles.sideColumn}>
                 <EscalationChainPanel chain={activeChain} onCreate={openCreateChain} onEdit={openEditChain} />
                 <RecentAlertsPanel
@@ -671,9 +662,9 @@ export const AlertsEscalationsPage: React.FC = () => {
           onClose={() => setSelectedAlert(null)}
           onAcknowledge={acknowledge}
           onResolve={resolve}
-          onAssign={(alert) => setAlertAction({ type: 'assign', alert })}
-          onSnooze={(alert) => setAlertAction({ type: 'snooze', alert })}
-          onComment={(alert) => setAlertAction({ type: 'comment', alert })}
+          onAssign={(alert) => openAlertAction('assign', alert)}
+          onSnooze={(alert) => openAlertAction('snooze', alert)}
+          onComment={(alert) => openAlertAction('comment', alert)}
           onDryRun={(alert) => {
             if (alert.scorecardId) {
               setDryRunScorecardId(alert.scorecardId);
@@ -739,9 +730,11 @@ const RulesTable: React.FC<{
           <thead>
             <tr>
               <th>Правило</th>
+              <th>Код</th>
               <th>Условие срабатывания</th>
               <th>Уровень</th>
               <th>Маршрутизация</th>
+              <th>Источник</th>
               <th>Подтверждение</th>
               <th>Эскалация</th>
               <th>Действия</th>
@@ -753,23 +746,17 @@ const RulesTable: React.FC<{
             {rules.map((rule) => (
               <tr key={`${rule.sourceType}-${rule.id}`}>
                 <td>
-                  <div className={styles.metricNameCell}>
-                    <strong className={styles.metricName}>{rule.displayName}</strong>
-                    <span className={styles.metricCode}>{rule.technicalName || rule.sourceCode || sourceTypeLabel(rule.sourceType)}</span>
-                  </div>
+                  <strong className={styles.metricName}>{rule.displayName}</strong>
                 </td>
+                <td><span className={styles.metricCode}>{rule.technicalName || rule.sourceCode || '-'}</span></td>
                 <td>
                   <span className={styles.alertsCondition}>{rule.conditionLabel || '-'}</span>
                 </td>
                 <td>
                   <StatusPill value={rule.severity} />
                 </td>
-                <td>
-                  <div className={styles.alertsRouteCell}>
-                    <span>{rule.routingTarget || '-'}</span>
-                    <small>{sourceTypeLabel(rule.sourceType)}</small>
-                  </div>
-                </td>
+                <td>{rule.routingTarget || '-'}</td>
+                <td>{sourceTypeLabel(rule.sourceType)}</td>
                 <td>{rule.confirmationRequired ? 'Требуется' : 'Не требуется'}</td>
                 <td>{rule.escalationDelayMinutes} мин</td>
                 <td>
@@ -782,20 +769,20 @@ const RulesTable: React.FC<{
                   </div>
                 </td>
                 <td>
-                  <label className={styles.toggleLabel}>
-                    <input
-                      type="checkbox"
+                  <Label className={styles.toggleLabel}>
+                    <Checkbox
+
                       checked={rule.active}
                       disabled={isTogglePending}
                       onChange={() => onToggle(rule)}
                     />
                     <span className={styles.toggleText}>{rule.active ? 'Да' : 'Нет'}</span>
-                  </label>
+                  </Label>
                 </td>
                 <td>
-                  <button type="button" className={styles.iconButton} title="Редактировать" onClick={() => onEdit(rule)}>
+                  <Button type="button" className={styles.iconButton} title="Редактировать" onClick={() => onEdit(rule)}>
                     <Edit3 size={16} />
-                  </button>
+                  </Button>
                 </td>
               </tr>
             ))}
@@ -815,14 +802,14 @@ const EscalationChainPanel: React.FC<{
     title="Активная эскалационная цепочка"
     subtitle={chain?.primaryChannel || chain?.ownerTeam || 'Цепочка не выбрана'}
     actions={chain ? (
-      <button type="button" className={styles.iconButton} title="Редактировать цепочку" onClick={() => onEdit(chain)}>
+      <Button type="button" className={styles.iconButton} title="Редактировать цепочку" onClick={() => onEdit(chain)}>
         <Edit3 size={16} />
-      </button>
+      </Button>
     ) : (
-      <button type="button" className={styles.secondaryButton} onClick={onCreate}>
+      <Button type="button" className={styles.secondaryButton} onClick={onCreate}>
         <Plus size={15} />
         Создать
-      </button>
+      </Button>
     )}
   >
     {!chain ? <div className={styles.emptyState}>Эскалационная цепочка не настроена</div> : null}
@@ -864,25 +851,25 @@ const RecentAlertsPanel: React.FC<{
             <strong>{alert.title}</strong>
             <p>{alert.agentName || alert.agentId || 'Агент'} · {alert.metricName || alert.alertType}</p>
             <div className={styles.alertsAlertActions}>
-              <button type="button" className={styles.ghostButton} onClick={() => onOpen(alert)}>
+              <Button type="button" className={styles.ghostButton} onClick={() => onOpen(alert)}>
                 Подробнее
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 className={styles.secondaryButton}
                 disabled={isActionPending || alert.status !== 'active'}
                 onClick={() => onAcknowledge(alert)}
               >
                 Подтвердить
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 className={styles.ghostButton}
                 disabled={isActionPending || alert.status === 'resolved'}
                 onClick={() => onResolve(alert)}
               >
                 Закрыть
-              </button>
+              </Button>
             </div>
           </article>
         ))}
@@ -901,10 +888,10 @@ const ChainsWorkspace: React.FC<{
     title="Эскалационные цепочки"
     subtitle={`${chains.length} активных цепочек в текущем scope`}
     actions={(
-      <button type="button" className={styles.primaryButton} onClick={onCreate}>
+      <Button type="button" className={styles.primaryButton} onClick={onCreate}>
         <Plus size={16} />
         Создать цепочку
-      </button>
+      </Button>
     )}
   >
     {isLoading ? <div className={styles.loadingState}>Загрузка цепочек...</div> : null}
@@ -915,9 +902,9 @@ const ChainsWorkspace: React.FC<{
           <article key={chain.id} className={styles.alertsRecentAlert}>
             <div className={styles.eventHeader}>
               <StatusPill value={chain.primary ? 'primary' : chain.active ? 'active' : 'paused'} />
-              <button type="button" className={styles.iconButton} title="Редактировать" onClick={() => onEdit(chain)}>
+              <Button type="button" className={styles.iconButton} title="Редактировать" onClick={() => onEdit(chain)}>
                 <Edit3 size={15} />
-              </button>
+              </Button>
             </div>
             <strong>{chain.name}</strong>
             <p>{chain.primaryChannel || chain.ownerTeam || chain.code}</p>
@@ -1090,19 +1077,19 @@ const SettingsWorkspace: React.FC<{
         </div>
       </div>
       <div className={styles.alertsFilters}>
-        <label className={styles.filterControl}>
+        <Label className={styles.filterControl}>
           Scorecard ID
-          <input
+          <Input
             className={styles.input}
             value={scorecardId}
             onChange={(event) => onScorecardIdChange(event.target.value)}
             placeholder="UUID сохраненной scorecard"
           />
-        </label>
-        <button type="button" className={styles.primaryButton} disabled={isDryRunPending} onClick={onRunDryRun}>
+        </Label>
+        <Button type="button" className={styles.primaryButton} disabled={isDryRunPending} onClick={onRunDryRun}>
           <ShieldAlert size={16} />
           Запустить dry-run
-        </button>
+        </Button>
       </div>
     </SectionPanel>
     <SectionPanel
@@ -1167,95 +1154,91 @@ const RuleModal: React.FC<{
   };
 
   return (
-    <div className={styles.modalBackdrop} role="presentation">
-      <section className={styles.metricFormModal} role="dialog" aria-modal="true" aria-label="Правило алерта">
-        <header className={styles.modalHeader}>
-          <div>
-            <h2>{state?.mode === 'create' ? 'Создать правило' : 'Редактировать правило'}</h2>
-            <p>{state?.rule?.technicalName || 'Пользовательское правило алерта'}</p>
-          </div>
-          <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть">
-            <X size={18} />
-          </button>
-        </header>
+    <AppDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={state?.mode === 'create' ? 'Создать правило' : 'Редактировать правило'}
+      width={860}
+      actions={(
+        <>
+          <Button appearance="secondary" onClick={onClose} disabled={isSaving}>Отмена</Button>
+          <Button appearance="primary" icon={<Save size={16} />} disabled={isSaving} onClick={submit}>
+            {isSaving ? 'Сохраняем…' : 'Сохранить'}
+          </Button>
+        </>
+      )}
+    >
+        <p>{state?.rule?.technicalName || 'Пользовательское правило алерта'}</p>
         <div className={styles.metricFormGrid}>
-          <label>
+          <Label>
             Название
-            <input className={styles.input} value={form.displayName} onChange={(event) => setField('displayName', event.target.value)} />
-          </label>
-          <label>
+            <Input className={styles.input} value={form.displayName} onChange={(event) => setField('displayName', event.target.value)} />
+          </Label>
+          <Label>
             Код
-            <input className={styles.input} value={form.sourceCode} onChange={(event) => setField('sourceCode', event.target.value)} />
-          </label>
-          <label>
+            <Input className={styles.input} value={form.sourceCode} onChange={(event) => setField('sourceCode', event.target.value)} />
+          </Label>
+          <Label>
             Уровень
-            <select className={styles.select} value={form.severity} onChange={(event) => setField('severity', event.target.value)}>
+            <Select value={form.severity} onChange={(event) => setField('severity', event.target.value)}>
               <option value="critical">Критический</option>
               <option value="high">Высокий</option>
               <option value="warning">Предупреждение</option>
               <option value="info">Информационный</option>
-            </select>
-          </label>
-          <label className={styles.formWide}>
+            </Select>
+          </Label>
+          <Label className={styles.formWide}>
             Условие
-            <textarea className={styles.input} value={form.conditionLabel} onChange={(event) => setField('conditionLabel', event.target.value)} />
-          </label>
-          <label className={styles.formWide}>
+            <Textarea className={styles.input} value={form.conditionLabel} onChange={(event) => setField('conditionLabel', event.target.value)} />
+          </Label>
+          <Label className={styles.formWide}>
             Описание
-            <textarea className={styles.input} value={form.description} onChange={(event) => setField('description', event.target.value)} />
-          </label>
-          <label>
+            <Textarea className={styles.input} value={form.description} onChange={(event) => setField('description', event.target.value)} />
+          </Label>
+          <Label>
             Маршрут
-            <input className={styles.input} value={form.routingTarget} onChange={(event) => setField('routingTarget', event.target.value)} />
-          </label>
-          <label>
+            <Input className={styles.input} value={form.routingTarget} onChange={(event) => setField('routingTarget', event.target.value)} />
+          </Label>
+          <Label>
             Время до эскалации, мин
-            <input className={styles.input} value={form.escalationDelayMinutes} onChange={(event) => setField('escalationDelayMinutes', event.target.value)} />
-          </label>
-          <label>
+            <Input className={styles.input} value={form.escalationDelayMinutes} onChange={(event) => setField('escalationDelayMinutes', event.target.value)} />
+          </Label>
+          <Label>
             Цепочка
-            <select className={styles.select} value={form.escalationChainId} onChange={(event) => setField('escalationChainId', event.target.value)}>
+            <Select value={form.escalationChainId} onChange={(event) => setField('escalationChainId', event.target.value)}>
               <option value="">Не выбрана</option>
               {chains.map((chain) => (
                 <option key={chain.id} value={chain.id}>{chain.name}</option>
               ))}
-            </select>
-          </label>
-          <label>
+            </Select>
+          </Label>
+          <Label>
             Владелец
-            <input className={styles.input} value={form.ownerTeam} onChange={(event) => setField('ownerTeam', event.target.value)} />
-          </label>
-          <label className={styles.formWide}>
+            <Input className={styles.input} value={form.ownerTeam} onChange={(event) => setField('ownerTeam', event.target.value)} />
+          </Label>
+          <Label className={styles.formWide}>
             Каналы
-            <input className={styles.input} value={form.notificationChannels} onChange={(event) => setField('notificationChannels', event.target.value)} />
-          </label>
-          <label className={styles.formWide}>
+            <Input className={styles.input} value={form.notificationChannels} onChange={(event) => setField('notificationChannels', event.target.value)} />
+          </Label>
+          <Label className={styles.formWide}>
             Действия
-            <input className={styles.input} value={form.actionCodes} onChange={(event) => setField('actionCodes', event.target.value)} />
-          </label>
-          <label className={styles.checkboxLine}>
-            <input
-              type="checkbox"
+            <Input className={styles.input} value={form.actionCodes} onChange={(event) => setField('actionCodes', event.target.value)} />
+          </Label>
+          <Label className={styles.checkboxLine}>
+            <Checkbox
+
               checked={form.confirmationRequired}
               onChange={(event) => setField('confirmationRequired', event.target.checked)}
             />
             Требуется подтверждение
-          </label>
-          <label className={styles.checkboxLine}>
-            <input type="checkbox" checked={form.active} onChange={(event) => setField('active', event.target.checked)} />
+          </Label>
+          <Label className={styles.checkboxLine}>
+            <Checkbox  checked={form.active} onChange={(event) => setField('active', event.target.checked)} />
             Активно
-          </label>
+          </Label>
         </div>
         {error ? <div className={styles.fieldHintError} role="alert">{error}</div> : null}
-        <footer className={styles.modalFooter}>
-          <button type="button" className={styles.secondaryButton} onClick={onClose}>Отмена</button>
-          <button type="button" className={styles.primaryButton} disabled={isSaving} onClick={submit}>
-            <Save size={16} />
-            Сохранить
-          </button>
-        </footer>
-      </section>
-    </div>
+    </AppDialog>
   );
 };
 
@@ -1270,17 +1253,24 @@ const AlertDetailsModal: React.FC<{
   onComment: (alert: AlertsEscalationsRecentAlertDto) => void;
   onDryRun: (alert: AlertsEscalationsRecentAlertDto) => void;
 }> = ({ alert, isActionPending, onClose, onAcknowledge, onResolve, onAssign, onSnooze, onComment, onDryRun }) => (
-  <div className={styles.modalBackdrop} role="presentation">
-    <section className={styles.metricFormModal} role="dialog" aria-modal="true" aria-label="Детали алерта">
-      <header className={styles.modalHeader}>
-        <div>
-          <h2>{alert.title}</h2>
-          <p>{alert.agentName || alert.agentId || alert.alertType}</p>
-        </div>
-        <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть">
-          <X size={18} />
-        </button>
-      </header>
+  <AppDetailsDrawer
+    open
+    onOpenChange={(open) => !open && onClose()}
+    title={alert.title}
+    ariaLabel={`Детали алерта ${alert.title}`}
+    size="large"
+    actions={(
+      <>
+        <Button appearance="subtle" disabled={!alert.scorecardId} onClick={() => onDryRun(alert)}>Dry-run</Button>
+        <Button appearance="secondary" disabled={isActionPending || alert.status === 'resolved'} onClick={() => onAssign(alert)}>Назначить</Button>
+        <Button appearance="secondary" disabled={isActionPending || alert.status === 'resolved'} onClick={() => onSnooze(alert)}>Отложить</Button>
+        <Button appearance="secondary" disabled={isActionPending} onClick={() => onComment(alert)}>Комментарий</Button>
+        <Button appearance="secondary" disabled={isActionPending || alert.status !== 'active'} onClick={() => onAcknowledge(alert)}>Подтвердить</Button>
+        <Button appearance="primary" disabled={isActionPending || alert.status === 'resolved'} onClick={() => onResolve(alert)}>Закрыть алерт</Button>
+      </>
+    )}
+  >
+      <p>{alert.agentName || alert.agentId || alert.alertType}</p>
       <div className={styles.drawerSection}>
         <div className={styles.drawerThresholdGrid}>
           <div>
@@ -1354,28 +1344,7 @@ const AlertDetailsModal: React.FC<{
           ))}
         </div>
       </div>
-      <footer className={styles.modalFooter}>
-        <button type="button" className={styles.ghostButton} disabled={!alert.scorecardId} onClick={() => onDryRun(alert)}>
-          Dry-run
-        </button>
-        <button type="button" className={styles.secondaryButton} disabled={isActionPending || alert.status === 'resolved'} onClick={() => onAssign(alert)}>
-          Назначить
-        </button>
-        <button type="button" className={styles.secondaryButton} disabled={isActionPending || alert.status === 'resolved'} onClick={() => onSnooze(alert)}>
-          Отложить
-        </button>
-        <button type="button" className={styles.secondaryButton} disabled={isActionPending} onClick={() => onComment(alert)}>
-          Комментарий
-        </button>
-        <button type="button" className={styles.secondaryButton} disabled={isActionPending || alert.status !== 'active'} onClick={() => onAcknowledge(alert)}>
-          Подтвердить
-        </button>
-        <button type="button" className={styles.primaryButton} disabled={isActionPending || alert.status === 'resolved'} onClick={() => onResolve(alert)}>
-          Закрыть
-        </button>
-      </footer>
-    </section>
-  </div>
+  </AppDetailsDrawer>
 );
 
 const AlertActionModal: React.FC<{
@@ -1415,50 +1384,41 @@ const AlertActionModal: React.FC<{
   };
 
   return (
-    <div className={styles.modalBackdrop} role="presentation">
-      <section className={styles.metricFormModal} role="dialog" aria-modal="true" aria-label={title}>
-        <header className={styles.modalHeader}>
-          <div>
-            <h2>{title}</h2>
-            <p>{state.alert.title}</p>
-          </div>
-          <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть">
-            <X size={18} />
-          </button>
-        </header>
+    <AppDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={title}
+      actions={(
+        <>
+          <Button appearance="secondary" onClick={onClose} disabled={isSaving}>Отмена</Button>
+          <Button appearance="primary" icon={<Save size={16} />} disabled={isSaving} onClick={submit}>
+            {isSaving ? 'Сохраняем…' : 'Сохранить'}
+          </Button>
+        </>
+      )}
+    >
+        <p>{state.alert.title}</p>
         <div className={styles.metricFormGrid}>
           {state.type === 'assign' ? (
-            <label className={styles.formWide}>
-              Ответственный
-              <input className={styles.input} value={assignee} onChange={(event) => setAssignee(event.target.value)} />
-            </label>
+            <Field label="Ответственный" className={styles.formWide} required>
+              <Input value={assignee} onChange={(_, inputData) => setAssignee(inputData.value)} />
+            </Field>
           ) : null}
           {state.type === 'snooze' ? (
-            <label className={styles.formWide}>
-              Отложить до
-              <input
-                className={styles.input}
+            <Field label="Отложить до" className={styles.formWide} required>
+              <Input
                 type="datetime-local"
                 value={snoozeUntil}
-                onChange={(event) => setSnoozeUntil(event.target.value)}
+                onChange={(_, inputData) => setSnoozeUntil(inputData.value)}
               />
-            </label>
+            </Field>
           ) : null}
-          <label className={styles.formWide}>
-            Комментарий
-            <textarea className={styles.input} value={comment} onChange={(event) => setComment(event.target.value)} />
-          </label>
+          <Field label="Комментарий" className={styles.formWide} required={state.type === 'comment'}>
+            <Textarea resize="vertical" value={comment} onChange={(_, textareaData) => setComment(textareaData.value)} />
+          </Field>
         </div>
         {error ? <div className={styles.fieldHintError} role="alert">{error}</div> : null}
-        <footer className={styles.modalFooter}>
-          <button type="button" className={styles.secondaryButton} onClick={onClose}>Отмена</button>
-          <button type="button" className={styles.primaryButton} disabled={isSaving} onClick={submit}>
-            <Save size={16} />
-            Сохранить
-          </button>
-        </footer>
-      </section>
-    </div>
+    </AppDialog>
   );
 };
 
@@ -1524,82 +1484,78 @@ const ChainModal: React.FC<{
     onSave(draft);
   };
   return (
-    <div className={styles.modalBackdrop} role="presentation">
-      <section className={styles.metricFormModal} role="dialog" aria-modal="true" aria-label="Эскалационная цепочка">
-        <header className={styles.modalHeader}>
-          <div>
-            <h2>{state?.mode === 'create' ? 'Создать цепочку' : 'Редактировать цепочку'}</h2>
-            <p>{draft.code || 'Новая эскалационная цепочка'}</p>
-          </div>
-          <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть">
-            <X size={18} />
-          </button>
-        </header>
+    <AppDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={state?.mode === 'create' ? 'Создать цепочку' : 'Редактировать цепочку'}
+      width={960}
+      actions={(
+        <>
+          <Button appearance="secondary" onClick={onClose} disabled={isSaving}>Отмена</Button>
+          <Button appearance="primary" icon={<Save size={16} />} disabled={isSaving} onClick={submit}>
+            {isSaving ? 'Сохраняем…' : 'Сохранить'}
+          </Button>
+        </>
+      )}
+    >
+        <p>{draft.code || 'Новая эскалационная цепочка'}</p>
         <div className={styles.metricFormGrid}>
-          <label>
+          <Label>
             Код
-            <input className={styles.input} value={draft.code} onChange={(event) => setDraft({ ...draft, code: event.target.value })} />
-          </label>
-          <label>
+            <Input className={styles.input} value={draft.code} onChange={(event) => setDraft({ ...draft, code: event.target.value })} />
+          </Label>
+          <Label>
             Название
-            <input className={styles.input} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-          </label>
-          <label>
+            <Input className={styles.input} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+          </Label>
+          <Label>
             Канал
-            <input className={styles.input} value={draft.primaryChannel || ''} onChange={(event) => setDraft({ ...draft, primaryChannel: event.target.value })} />
-          </label>
-          <label>
+            <Input className={styles.input} value={draft.primaryChannel || ''} onChange={(event) => setDraft({ ...draft, primaryChannel: event.target.value })} />
+          </Label>
+          <Label>
             Команда
-            <input className={styles.input} value={draft.ownerTeam || ''} onChange={(event) => setDraft({ ...draft, ownerTeam: event.target.value })} />
-          </label>
-          <label className={styles.checkboxLine}>
-            <input type="checkbox" checked={draft.active} onChange={(event) => setDraft({ ...draft, active: event.target.checked })} />
+            <Input className={styles.input} value={draft.ownerTeam || ''} onChange={(event) => setDraft({ ...draft, ownerTeam: event.target.value })} />
+          </Label>
+          <Label className={styles.checkboxLine}>
+            <Checkbox  checked={draft.active} onChange={(event) => setDraft({ ...draft, active: event.target.checked })} />
             Активна
-          </label>
-          <label className={styles.checkboxLine}>
-            <input type="checkbox" checked={draft.primary} onChange={(event) => setDraft({ ...draft, primary: event.target.checked })} />
+          </Label>
+          <Label className={styles.checkboxLine}>
+            <Checkbox  checked={draft.primary} onChange={(event) => setDraft({ ...draft, primary: event.target.checked })} />
             Основная
-          </label>
+          </Label>
           <div className={styles.alertsStepEditor}>
             <div className={styles.alertsStepEditorHeader}>
               <strong>Шаги</strong>
-              <button type="button" className={styles.secondaryButton} onClick={addStep}>
+              <Button type="button" className={styles.secondaryButton} onClick={addStep}>
                 <Plus size={15} />
                 Добавить шаг
-              </button>
+              </Button>
             </div>
             {draft.steps.map((step, index) => (
               <div key={step.id || `new-step-${index}`} className={styles.alertsStepEditorRow}>
                 <span>{step.stepNumber}</span>
-                <input className={styles.input} value={step.title} onChange={(event) => updateStep(index, { title: event.target.value })} />
-                <input className={styles.input} value={step.targetType} onChange={(event) => updateStep(index, { targetType: event.target.value })} />
-                <input className={styles.input} value={step.target || ''} onChange={(event) => updateStep(index, { target: event.target.value })} />
-                <input
+                <Input className={styles.input} value={step.title} onChange={(event) => updateStep(index, { title: event.target.value })} />
+                <Input className={styles.input} value={step.targetType} onChange={(event) => updateStep(index, { targetType: event.target.value })} />
+                <Input className={styles.input} value={step.target || ''} onChange={(event) => updateStep(index, { target: event.target.value })} />
+                <Input
                   className={styles.input}
-                  value={step.waitMinutes}
+                  value={String(step.waitMinutes)}
                   onChange={(event) => updateStep(index, { waitMinutes: Number(event.target.value || 0) })}
                 />
-                <input className={styles.input} value={step.actionType} onChange={(event) => updateStep(index, { actionType: event.target.value })} />
-                <label className={styles.checkboxLine}>
-                  <input type="checkbox" checked={step.terminal} onChange={(event) => updateStep(index, { terminal: event.target.checked })} />
+                <Input className={styles.input} value={step.actionType} onChange={(event) => updateStep(index, { actionType: event.target.value })} />
+                <Label className={styles.checkboxLine}>
+                  <Checkbox  checked={step.terminal} onChange={(event) => updateStep(index, { terminal: event.target.checked })} />
                   Финал
-                </label>
-                <button type="button" className={styles.iconButton} title="Удалить шаг" onClick={() => removeStep(index)}>
+                </Label>
+                <Button type="button" className={styles.iconButton} title="Удалить шаг" onClick={() => removeStep(index)}>
                   <X size={15} />
-                </button>
+                </Button>
               </div>
             ))}
           </div>
           {error ? <div className={styles.fieldHintError} role="alert">{error}</div> : null}
         </div>
-        <footer className={styles.modalFooter}>
-          <button type="button" className={styles.secondaryButton} onClick={onClose}>Отмена</button>
-          <button type="button" className={styles.primaryButton} disabled={isSaving} onClick={submit}>
-            <Save size={16} />
-            Сохранить
-          </button>
-        </footer>
-      </section>
-    </div>
+    </AppDialog>
   );
 };

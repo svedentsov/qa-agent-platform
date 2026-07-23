@@ -603,7 +603,7 @@ public class AgentTaskWorkspaceGitService implements AutoCloseable {
     }
 
     private List<String> defaultIncludeList() {
-        return List.of(".env.example", "src/test", "src/main/resources", "docs", "AGENTS.md");
+        return List.of("docker-compose.yml", "src/test", "src/main/resources", "docs", "AGENTS.md");
     }
 
     private String quotedJsonArray(List<String> values) {

@@ -56,7 +56,7 @@ public class AlertService {
             // Проверка правил и отправка уведомлений
             checkAndNotify(alert);
 
-            log.info("Alert created: {} - {}", alert.getId(), alert.getTitle());
+            log.info("Alert created: {}", alert.getId());
             return alert;
         }).subscribeOn(Schedulers.boundedElastic());
     }
@@ -110,7 +110,7 @@ public class AlertService {
             alert.setAcknowledgedBy(acknowledgedBy);
             alert.setUpdatedAt(Instant.now());
 
-            log.info("Alert acknowledged: {} by {}", alertId, acknowledgedBy);
+            log.info("Alert acknowledged: {}", alertId);
             return alert;
         });
     }
@@ -160,7 +160,7 @@ public class AlertService {
 
             alertRules.put(rule.getId(), rule);
 
-            log.info("Alert rule created: {} - {}", rule.getId(), rule.getName());
+            log.info("Alert rule created: {}", rule.getId());
             return rule;
         });
     }
@@ -262,8 +262,8 @@ public class AlertService {
         }
 
         if (rule.isNotifyEmail() && rule.getEmailRecipients() != null) {
-            log.info("Sending email notification for alert: {} to {}",
-                    alert.getId(), rule.getEmailRecipients());
+            log.info("Sending email notification for alert: {}; recipientCount={}",
+                    alert.getId(), rule.getEmailRecipients().size());
             // Email уведомление будет отправлено через отдельный сервис
         }
     }

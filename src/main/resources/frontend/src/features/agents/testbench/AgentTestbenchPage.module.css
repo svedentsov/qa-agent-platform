@@ -5,7 +5,7 @@
   overflow: hidden;
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
-  background: #f6f8fb;
+  background: var(--page-background-color);
   color: #152033;
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 13px;

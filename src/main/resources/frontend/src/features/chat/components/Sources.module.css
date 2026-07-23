@@ -121,6 +121,17 @@
     box-sizing: border-box;
 }
 
+.sourceCardUnverified {
+    cursor: default;
+    border-style: dashed;
+}
+
+.sourceCardUnverified:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: hsl(var(--border-subtle));
+}
+
 .sourceIdentity {
     display: flex;
     flex-wrap: wrap;

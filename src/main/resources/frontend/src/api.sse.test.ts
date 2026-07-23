@@ -85,6 +85,53 @@ describe('parseSSEEvent', () => {
     });
   });
 
+  it('keeps transport-only citation metadata untrusted until canonical history refetch', () => {
+    const parsed = parseSSEEvent(assistantFrame('sources', {
+      sources: [{
+        sourceName: 'Transport source',
+        textSnippet: 'Transport-only excerpt',
+        chunkId: 'chunk-1',
+        similarityScore: 0.9,
+        metadata: {
+          citationId: '11111111-1111-4111-8111-111111111111',
+          evidenceId: '22222222-2222-4222-8222-222222222222',
+          sourceId: '33333333-3333-4333-8333-333333333333',
+          versionId: '44444444-4444-4444-8444-444444444444',
+          contentHash: 'a'.repeat(64),
+        },
+      }],
+      querySteps: [],
+    }));
+
+    expect(parsed).toMatchObject({
+      type: 'sources',
+      sources: [{
+        metadata: {
+          transportValidationStatus: 'UNVERIFIED',
+        },
+      }],
+    });
+  });
+
+  it('rejects internally inconsistent citation lineage aliases', () => {
+    expect(() => parseSSEEvent(assistantFrame('sources', {
+      sources: [{
+        sourceName: 'Tampered source',
+        textSnippet: 'Same text with changed coordinates',
+        chunkId: 'chunk-1',
+        metadata: {
+          citationId: '11111111-1111-4111-8111-111111111111',
+          evidenceId: '22222222-2222-4222-8222-222222222222',
+          sourceId: '33333333-3333-4333-8333-333333333333',
+          source_id: '99999999-9999-4999-8999-999999999999',
+          versionId: '44444444-4444-4444-8444-444444444444',
+          contentHash: 'a'.repeat(64),
+        },
+      }],
+      querySteps: [],
+    }))).toThrowError(AssistantStreamProtocolError);
+  });
+
   it('rejects an SSE id that differs from the envelope eventId', () => {
     expect(() => parseSSEEvent(assistantFrame('content', {text: 'unsafe'}, 0, {
       envelopeId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
@@ -297,6 +344,112 @@ describe('parseSSEEvent', () => {
     await expect(consume()).rejects.toThrow('correlationId');
     expect(applied).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('fails closed on session mismatch and keeps the next turn usable', async () => {
+    const wrongSession = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response(
+        assistantFrame('content', {text: 'cross-chat'}, 0, {sessionId: wrongSession}),
+      ))
+      .mockImplementationOnce(() => response(
+        assistantFrame('content', {text: 'cross-chat'}, 0, {sessionId: wrongSession}),
+      ))
+      .mockImplementationOnce(() => response(
+        assistantFrame('content', {text: 'cross-chat'}, 0, {sessionId: wrongSession}),
+      ))
+      .mockResolvedValueOnce(response(
+        assistantFrame('completed', {message: 'next turn works', outcome: 'SUCCEEDED'}),
+      ));
+    const applied = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const consumeMismatched = async () => {
+      for await (const _event of streamChatResponse(
+        'wrong session', SESSION_ID, CLIENT_TURN_ID, new AbortController().signal, [],
+        undefined, undefined, undefined, undefined, undefined, 'AGENT', undefined,
+        {onEventApplied: applied},
+      )) {
+        // no-op
+      }
+    };
+
+    await expect(consumeMismatched()).rejects.toThrow('sessionId');
+    expect(applied).not.toHaveBeenCalled();
+
+    const nextEvents = [];
+    for await (const event of streamChatResponse(
+      'healthy next turn', SESSION_ID, CLIENT_TURN_ID, new AbortController().signal, [],
+    )) nextEvents.push(event);
+    expect(nextEvents).toEqual([{type: 'done', message: 'next turn works', outcome: 'SUCCEEDED'}]);
+  });
+
+  it('recovers through malformed and unsupported versioned frames from canonical replay', async () => {
+    const malformed = `id: ${eventId(0)}\nevent: assistant.v1.content\ndata: {not-json}\n\n`;
+    const futureEnvelope = {
+      schemaVersion: 2,
+      eventId: eventId(0),
+      sequence: 0,
+      runId: RUN_ID,
+      sessionId: SESSION_ID,
+      correlationId: CLIENT_TURN_ID,
+      provenance: 'REAL',
+      eventType: 'future',
+      occurredAt: '2026-07-11T10:00:00.000Z',
+      payload: {text: 'must not apply'},
+    };
+    const future = `id: ${eventId(0)}\nevent: assistant.v2.future\ndata: ${JSON.stringify(futureEnvelope)}\n\n`;
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(malformed))
+      .mockResolvedValueOnce(response(future))
+      .mockResolvedValueOnce(response(
+        assistantFrame('completed', {message: 'canonical terminal', outcome: 'SUCCEEDED'}),
+      ));
+    const applied = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const events = [];
+    for await (const event of streamChatResponse(
+      'protocol recovery', SESSION_ID, CLIENT_TURN_ID, new AbortController().signal, [],
+      undefined, undefined, undefined, undefined, undefined, 'AGENT', undefined,
+      {onEventApplied: applied},
+    )) events.push(event);
+
+    expect(events).toEqual([{type: 'done', message: 'canonical terminal', outcome: 'SUCCEEDED'}]);
+    expect(applied).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect((init as RequestInit).headers).not.toMatchObject({'Last-Event-ID': expect.anything()});
+    }
+  });
+
+  it('retries a pre-acceptance 503 with the identical client turn contract', async () => {
+    const unavailable = new Response(
+      JSON.stringify({message: 'gateway unavailable before acceptance'}),
+      {status: 503, headers: {'Content-Type': 'application/json'}},
+    );
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(unavailable)
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({message: 'gateway unavailable before acceptance'}),
+        {status: 503, headers: {'Content-Type': 'application/json'}},
+      ))
+      .mockResolvedValueOnce(response(
+        assistantFrame('completed', {message: 'accepted once', outcome: 'SUCCEEDED'}),
+      ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const events = [];
+    for await (const event of streamChatResponse(
+      'retry gateway', SESSION_ID, CLIENT_TURN_ID, new AbortController().signal, [],
+    )) events.push(event);
+
+    expect(events).toEqual([{type: 'done', message: 'accepted once', outcome: 'SUCCEEDED'}]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(bodies[2]).toEqual(bodies[0]);
+    expect(bodies[0].clientTurnId).toBe(CLIENT_TURN_ID);
   });
 
   it('exposes expired cursor as a typed canonical-refetch path and never restarts the turn', async () => {

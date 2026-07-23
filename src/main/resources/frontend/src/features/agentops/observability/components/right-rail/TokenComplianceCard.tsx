@@ -1,9 +1,11 @@
 import React from 'react';
+import { tokens } from '@fluentui/react-components';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import { TokenComplianceDto } from '../../types';
 import { formatNumber } from '../../utils/formatters';
 import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface TokenComplianceCardProps {
   tokenCompliance?: TokenComplianceDto | null;
@@ -34,9 +36,9 @@ export const TokenComplianceCard: React.FC<TokenComplianceCardProps> = ({
         <div className={styles.errorState}>
           <div>Ошибка загрузки комплаенса: {errorMessage}</div>
           {onRetry && (
-            <button type="button" className={styles.secondaryButton} onClick={onRetry}>
+            <Button type="button" className={styles.secondaryButton} onClick={onRetry}>
               Повторить
-            </button>
+            </Button>
           )}
         </div>
       </Panel>
@@ -52,26 +54,30 @@ export const TokenComplianceCard: React.FC<TokenComplianceCardProps> = ({
   }
 
   const tokenComplianceData = [
-    { name: 'В пределах', value: tokenCompliance.inLimitTokens, color: '#16a34a' },
-    { name: 'Превышение', value: tokenCompliance.overLimitTokens, color: '#ef4444' },
+    { name: 'В пределах', value: tokenCompliance.inLimitTokens, color: tokens.colorPaletteGreenBackground3 },
+    { name: 'Превышение', value: tokenCompliance.overLimitTokens, color: tokens.colorPaletteRedBackground3 },
   ];
 
   return (
     <Panel
       title="Соответствие токенов"
       action={
-        <button
+        <Button
           type="button"
           className={styles.linkButton}
           aria-label={showDetails ? 'Скрыть детали соответствия токенов' : 'Подробнее о соответствии токенов'}
           onClick={() => setShowDetails((prev) => !prev)}
         >
           {showDetails ? 'Скрыть' : 'Подробнее'}
-        </button>
+        </Button>
       }
     >
       <div className={styles.stack}>
-        <div className={styles.donutWrap}>
+        <div
+          className={styles.donutWrap}
+          role="img"
+          aria-label={`Соответствие токенов: ${formatNumber(tokenCompliance.inLimitTokens)} в пределах лимита, ${formatNumber(tokenCompliance.overLimitTokens)} с превышением.`}
+        >
           <ResponsiveContainer width="100%" height={150}>
             <PieChart>
               <Pie

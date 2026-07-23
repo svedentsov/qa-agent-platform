@@ -1,14 +1,6 @@
 .input, .textarea, .select {
     box-sizing: border-box;
     width: 100%;
-    padding: 0.5rem 0.75rem;
-    background-color: hsl(var(--input));
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    color: hsl(var(--foreground));
-    font-size: 0.875rem;
-    outline: none;
-    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .formShell {
@@ -67,39 +59,19 @@
     background: hsl(var(--background));
 }
 
-.input:focus, .textarea:focus, .select:focus {
-    border-color: hsl(var(--primary));
-    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.2);
-}
-
-.invalid {
-    border-color: hsl(var(--destructive));
-}
-
-.invalid:focus {
-    border-color: hsl(var(--destructive));
-    box-shadow: 0 0 0 2px hsl(var(--destructive) / 0.16);
-}
-
 .textarea {
-    resize: vertical;
     min-height: 60px;
 }
 
-.codeArea {
+.textarea :global(textarea) {
+    min-height: 60px;
+    resize: vertical;
+}
+
+.codeArea :global(textarea) {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
     font-size: 0.8125rem;
     line-height: 1.5;
-}
-
-.fieldError {
-    font-size: 0.75rem;
-    color: hsl(var(--destructive));
-}
-
-.helpText {
-    font-size: 0.75rem;
-    color: hsl(var(--muted-foreground));
 }
 
 .segmented {

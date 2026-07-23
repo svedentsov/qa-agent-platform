@@ -42,6 +42,9 @@ final class AgentRuntimeDecisionRepairService {
     private static final Pattern EXPLICIT_ASCII_OUTPUT_FIELD_PATTERN = Pattern.compile(
             "\\b([A-Z][A-Z0-9_]{1,31})\\s*[=:]\\s*<[^>\\r\\n]+>"
     );
+    private static final Pattern ASCII_SCALAR_ANSWER_PATTERN = Pattern.compile(
+            "[A-Za-z0-9][A-Za-z0-9._:/+#@-]{0,127}"
+    );
 
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
@@ -421,16 +424,20 @@ final class AgentRuntimeDecisionRepairService {
         if (requiresReferencedSourceEvidence(query, state) && !hasReferencedSourceEvidenceObservation(state)) {
             return "MISSING_CONTEXT_EVIDENCE";
         }
+        boolean evidencedAsciiScalar = matchesEvidencedAsciiScalarExtraction(query, answer, state);
         if (queryNeedsCyrillicAnswer(query)
                 && !containsCyrillic(answer)
-                && !matchesExplicitAsciiOutputTemplate(query, answer)) {
+                && !matchesExplicitAsciiOutputTemplate(query, answer)
+                && !evidencedAsciiScalar) {
             return "LANGUAGE_MISMATCH";
         }
         if (asksForOneSentence(query) && sentenceCount(answer) > 2) {
             return "SENTENCE_COUNT_MISMATCH";
         }
         String querySubject = firstRequiredLatinPhrase(query);
-        if (hasNonBlank(querySubject) && !containsAllLatinSubjectTokens(answer, querySubject)) {
+        if (!evidencedAsciiScalar
+                && hasNonBlank(querySubject)
+                && !containsAllLatinSubjectTokens(answer, querySubject)) {
             return "MISSING_QUERY_SUBJECT";
         }
         return null;
@@ -583,6 +590,33 @@ final class AgentRuntimeDecisionRepairService {
             }
         }
         return true;
+    }
+
+    /**
+     * An evidence-backed extraction can legitimately be an ASCII-only scalar even when the
+     * instruction is in Russian: a service tier, identifier, version, region, marker, or code.
+     * Keep this exception deliberately narrow so that English prose cannot bypass the language
+     * and off-query guards.
+     */
+    private boolean matchesEvidencedAsciiScalarExtraction(
+            String query,
+            String answer,
+            AgentRuntimeState state
+    ) {
+        if (!hasNonBlank(query)
+                || !hasNonBlank(answer)
+                || containsCyrillic(answer)
+                || !ASCII_SCALAR_ANSWER_PATTERN.matcher(answer.trim()).matches()
+                || !hasReferencedSourceEvidenceObservation(state)) {
+            return false;
+        }
+        String normalized = query.toLowerCase(Locale.ROOT);
+        return normalized.contains("точным значением")
+                || normalized.contains("только значение")
+                || normalized.contains("только значением")
+                || normalized.contains("ровно значение")
+                || normalized.contains("exact value")
+                || normalized.contains("value only");
     }
 
     private boolean asksForOneSentence(String query) {

@@ -167,7 +167,7 @@ async function installRejectMocks(page: Page, state: { reject: number; body?: un
         ...candidate,
         status: 'REJECTED',
         decidedAt: '2026-07-03T07:42:00Z',
-        decidedBy: 'svedentsov@gmail.com',
+        decidedBy: 'demo-admin',
         decisionReason: 'Риск выше пользы',
       };
       await route.fulfill({ status: 200, headers: jsonHeaders, body: JSON.stringify(candidate) });
@@ -202,7 +202,7 @@ test.describe('Agent Learning reject workflow', () => {
 
     await expect.poll(() => state.reject).toBe(1);
     expect(state.body).toEqual({
-      actor: 'svedentsov@gmail.com',
+      actor: 'demo-admin',
       reason: 'Риск выше пользы',
     });
     await expect(page.getByText('Отклонен').first()).toBeVisible();

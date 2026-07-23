@@ -53,6 +53,26 @@ class SourceAclEvaluatorTest {
         assertThat(evaluator.canRead(identity, space)).isFalse();
     }
 
+    @Test
+    void explicitReadGrantUsesImmutableUserIdRatherThanUsername() {
+        AgentSourceRecord base = source("shared", "another-owner", SourceAccessScope.OWNER, null, null, null);
+        AgentSourceRecord shared = new AgentSourceRecord(
+                base.sourceId(), base.ownerId(), base.tenantId(), base.projectId(), base.spaceId(),
+                base.accessScope(), base.displayName(), base.normalizedName(), base.aliases(),
+                List.of("f834a7df-3359-4a3f-a75a-a3a7c5746083"), base.currentVersionId(),
+                base.createdAt(), base.updatedAt(), base.deletedAt()
+        );
+
+        assertThat(evaluator.canRead(
+                identity("renamed-user", "f834a7df-3359-4a3f-a75a-a3a7c5746083", List.of(), List.of()),
+                shared
+        )).isTrue();
+        assertThat(evaluator.canRead(
+                identity("f834a7df-3359-4a3f-a75a-a3a7c5746083", "different-id", List.of(), List.of()),
+                shared
+        )).isFalse();
+    }
+
     private static AgentSourceRecord source(
             String label,
             String ownerId,
@@ -71,6 +91,7 @@ class SourceAclEvaluatorTest {
                 label + ".txt",
                 label + ".txt",
                 List.of(label),
+                List.of(),
                 id("version-" + label),
                 NOW,
                 NOW,

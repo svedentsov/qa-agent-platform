@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { Button, Field, Input, Select, Textarea } from '@fluentui/react-components';
 import {
   CheckCircle2,
   GitCompare,
@@ -13,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api';
+import { AppPageHeader } from '../../components/fluent';
 import { useRouter } from '../../hooks/useRouter';
 import { useUserStore, userAuditActor } from '../../state/useUserStore';
 import type {
@@ -28,6 +30,7 @@ import type {
   LearningPromotionMode,
 } from './agentLearningApiTypes';
 import styles from './AgentLearningPage.module.css';
+import sectionStyles from '../agents/AgentSectionPage.module.css';
 
 const QUERY_KEY = ['agent-learning'];
 
@@ -899,27 +902,23 @@ export const AgentLearningPage: React.FC = () => {
   };
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.titleBlock}>
-          <p className={styles.eyebrow}>Обучение агентов</p>
-          <h1 className={styles.title}>Контур оценки</h1>
-          <p className={styles.subtitle}>
-            Кандидаты, доказательства повторной оценки, вердикты проверки, состояние продвижения и аудит откатов в одном рабочем экране.
-          </p>
-        </div>
-        <div className={styles.headerActions}>
-          <button
+    <div className={`${styles.page} ${sectionStyles.page}`}>
+      <AppPageHeader
+        className={`${styles.header} ${sectionStyles.header}`}
+        title="Контур оценки"
+        description="Кандидаты, доказательства повторной оценки, вердикты проверки, состояние продвижения и аудит откатов в одном рабочем экране."
+        actions={(
+          <Button
+            appearance="secondary"
             className={styles.button}
-            type="button"
             onClick={invalidate}
             disabled={busy}
             title="Обновить список кандидатов, детали, оценки и события"
           >
             <RefreshCw size={16} /> Обновить
-          </button>
-        </div>
-      </header>
+          </Button>
+        )}
+      />
 
       <CandidateStats candidates={allCandidates} />
 
@@ -934,60 +933,55 @@ export const AgentLearningPage: React.FC = () => {
           <div className={styles.panelHeader}>
             <h2 className={styles.panelTitle}>Кандидаты</h2>
             <div className={styles.filters}>
-              <label className={styles.filterField} title="Фильтр применяется на сервере и оставляет только кандидатов с выбранным статусом">
-                <span>Статус</span>
-                <select className={styles.select} value={status} onChange={(event) => setStatus(event.target.value as LearningCandidateStatus | '')}>
+              <Field className={styles.filterField} label="Статус" title="Фильтр применяется на сервере и оставляет только кандидатов с выбранным статусом">
+                <Select className={styles.select} value={status} onChange={(event) => setStatus(event.target.value as LearningCandidateStatus | '')}>
                   {statusOptions.map((option) => (
                     <option key={option.label} value={option.value}>{option.label}</option>
                   ))}
-                </select>
-              </label>
-              <label className={styles.filterField} title="Тип показывает, что именно предлагает кандидат: память, навык, промпт или политика режима">
-                <span>Тип</span>
-                <select className={styles.select} value={candidateType} onChange={(event) => setCandidateType(event.target.value as LearningCandidateType | '')}>
+                </Select>
+              </Field>
+              <Field className={styles.filterField} label="Тип" title="Тип показывает, что именно предлагает кандидат: память, навык, промпт или политика режима">
+                <Select className={styles.select} value={candidateType} onChange={(event) => setCandidateType(event.target.value as LearningCandidateType | '')}>
                   {candidateTypeOptions.map((option) => (
                     <option key={option.label} value={option.value}>{option.label}</option>
                   ))}
-                </select>
-              </label>
-              <label className={styles.filterField} title="Вердикт отражает результат проверок безопасности и качества перед продвижением">
-                <span>Вердикт</span>
-                <select className={styles.select} value={gateVerdict} onChange={(event) => setGateVerdict(event.target.value as LearningGateVerdict | '')}>
+                </Select>
+              </Field>
+              <Field className={styles.filterField} label="Вердикт" title="Вердикт отражает результат проверок безопасности и качества перед продвижением">
+                <Select className={styles.select} value={gateVerdict} onChange={(event) => setGateVerdict(event.target.value as LearningGateVerdict | '')}>
                   {gateOptions.map((option) => (
                     <option key={option.label} value={option.value}>{option.label}</option>
                   ))}
-                </select>
-              </label>
-              <label className={styles.filterField} title="Оставьте пустым, чтобы видеть все режимы выполнения">
-                <span>Режим</span>
-                <input
+                </Select>
+              </Field>
+              <Field className={styles.filterField} label="Режим" title="Оставьте пустым, чтобы видеть все режимы выполнения">
+                <Input
                   className={styles.input}
                   value={runtimeModeId}
                   onChange={(event) => setRuntimeModeId(event.target.value)}
                   placeholder="например TMS_WORKER"
                 />
-              </label>
-              <label className={styles.filterField} title="Фильтр по цели изменения: идентификатор навыка, ключ памяти, промпт или ссылка политики">
-                <span>Цель</span>
-                <input
+              </Field>
+              <Field className={styles.filterField} label="Цель" title="Фильтр по цели изменения: идентификатор навыка, ключ памяти, промпт или ссылка политики">
+                <Input
                   className={styles.input}
                   value={targetRef}
                   onChange={(event) => setTargetRef(event.target.value)}
                   placeholder="например skill-1"
                 />
-              </label>
-              <button className={styles.iconButton} type="button" onClick={resetFilters} title="Сбросить все фильтры">
+              </Field>
+              <Button appearance="subtle" className={styles.iconButton} onClick={resetFilters} title="Сбросить все фильтры" aria-label="Сбросить все фильтры">
                 <RotateCcw size={16} />
-              </button>
+              </Button>
             </div>
           </div>
           <div className={styles.candidateList}>
             {candidates.length === 0 ? (
               <div className={styles.empty}>Кандидаты не найдены</div>
             ) : candidates.map((candidate) => (
-              <button
+              <Button
+                appearance="subtle"
                 key={candidate.id}
-                type="button"
                 aria-label={`Открыть кандидата ${candidate.summary}`}
                 className={`${styles.candidateRow} ${selectedCandidate?.id === candidate.id ? styles.candidateRowActive : ''}`}
                 onClick={() => selectCandidate(candidate.id)}
@@ -1008,7 +1002,7 @@ export const AgentLearningPage: React.FC = () => {
                   </span>
                 </span>
                 <span className={styles.scorePill}>{candidate.runtimeModeId || 'Без режима'}</span>
-              </button>
+              </Button>
             ))}
           </div>
         </section>
@@ -1036,51 +1030,51 @@ export const AgentLearningPage: React.FC = () => {
               </div>
 
               <div className={styles.actionBar}>
-                <button
+                <Button
+                  appearance="primary"
                   className={`${styles.button} ${styles.buttonPrimary}`}
-                  type="button"
                   disabled={!canEdit || !canEvaluate(selectedCandidate) || busy}
                   onClick={runEvaluation}
                   title="Запустить повторную оценку кандидата с проверкой безопасности"
                 >
                   <PlayCircle size={16} /> Оценить
-                </button>
-                <button
+                </Button>
+                <Button
+                  appearance="secondary"
                   className={styles.button}
-                  type="button"
                   disabled={!canEdit || !canPromote(selectedCandidate) || busy}
                   onClick={() => runPromotion('CANARY')}
                   title="Включить кандидата в канареечный режим после успешной оценки"
                 >
                   <GitCompare size={16} /> Канарейка
-                </button>
-                <button
+                </Button>
+                <Button
+                  appearance="primary"
                   className={`${styles.button} ${styles.buttonPrimary}`}
-                  type="button"
                   disabled={!canEdit || !canPromote(selectedCandidate) || busy}
                   onClick={() => runPromotion('PROMOTE')}
                   title="Продвинуть кандидата в активное состояние после проверки доказательств и рисков"
                 >
                   <CheckCircle2 size={16} /> Продвинуть
-                </button>
-                <button
+                </Button>
+                <Button
+                  appearance="secondary"
                   className={`${styles.button} ${styles.buttonDanger}`}
-                  type="button"
                   disabled={!canEdit || !canRollback(selectedCandidate) || busy}
                   onClick={runRollback}
                   title="Откатить уже продвинутого кандидата или канарейку с обязательной причиной"
                 >
                   <Undo2 size={16} /> Откатить
-                </button>
-                <button
+                </Button>
+                <Button
+                  appearance="secondary"
                   className={`${styles.button} ${styles.buttonDanger}`}
-                  type="button"
                   disabled={!canEdit || !canReject(selectedCandidate) || busy}
                   onClick={runReject}
                   title="Отклонить кандидата без применения изменений. Причина попадет в audit-событие."
                 >
                   <XCircle size={16} /> Отклонить
-                </button>
+                </Button>
               </div>
 
               {actionHints.length > 0 && (
@@ -1094,7 +1088,6 @@ export const AgentLearningPage: React.FC = () => {
 
               {pendingAction && (
                 <form className={styles.reasonForm} aria-label="Причина действия обучения" onSubmit={submitLearningAction}>
-                  <label className={styles.reasonLabel} htmlFor="learning-action-reason">{pendingAction.title}</label>
                   <div className={styles.actionScope} aria-label="Область действия">
                     <span>
                       <strong>Агент</strong>
@@ -1113,24 +1106,26 @@ export const AgentLearningPage: React.FC = () => {
                       <code>{selectedCandidate.targetRef}</code>
                     </span>
                   </div>
-                  <textarea
-                    id="learning-action-reason"
-                    className={styles.reasonInput}
-                    rows={3}
-                    value={actionReason}
-                    onChange={(event) => {
-                      setActionReason(event.target.value);
-                      if (actionReasonError) setActionReasonError('');
-                    }}
-                  />
+                  <Field className={styles.reasonLabel} label={pendingAction.title}>
+                    <Textarea
+                      aria-required="true"
+                      className={styles.reasonInput}
+                      rows={3}
+                      value={actionReason}
+                      onChange={(event) => {
+                        setActionReason(event.target.value);
+                        if (actionReasonError) setActionReasonError('');
+                      }}
+                    />
+                  </Field>
                   {actionReasonError && <p className={styles.reasonError}>{actionReasonError}</p>}
                   <div className={styles.reasonActions}>
-                    <button className={`${styles.button} ${styles.buttonPrimary}`} type="submit" disabled={busy}>
+                    <Button appearance="primary" className={`${styles.button} ${styles.buttonPrimary}`} type="submit" disabled={busy}>
                       {pendingAction.submitLabel}
-                    </button>
-                    <button className={styles.button} type="button" onClick={cancelLearningAction} disabled={busy}>
+                    </Button>
+                    <Button appearance="secondary" className={styles.button} type="button" onClick={cancelLearningAction} disabled={busy}>
                       Отмена
-                    </button>
+                    </Button>
                   </div>
                 </form>
               )}

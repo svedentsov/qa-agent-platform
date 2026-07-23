@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '@fluentui/react-components';
 import {
   Activity,
   ClipboardCheck,
@@ -70,7 +71,7 @@ export const ResultDecisionPanel: React.FC<{
       </div>
       <div className={styles.decisionActionGrid}>
         {!hasBaseline ? (
-          <button
+          <Button
             type="button"
             className={styles.primaryButton}
             onClick={onApproveBaseline}
@@ -79,48 +80,48 @@ export const ResultDecisionPanel: React.FC<{
           >
             <ShieldCheck size={16} />
             Принять как первый эталон
-          </button>
+          </Button>
         ) : (
-          <button type="button" className={styles.primaryButton} disabled={!comparePath} onClick={() => comparePath && onNavigate(comparePath)}>
+          <Button type="button" className={styles.primaryButton} disabled={!comparePath} onClick={() => comparePath && onNavigate(comparePath)}>
             <GitCompare size={16} />
             Сравнить с эталоном
-          </button>
+          </Button>
         )}
-        <button type="button" className={styles.actionButton} onClick={onRerun} disabled={rerunPending}>
+        <Button type="button" className={styles.actionButton} onClick={onRerun} disabled={rerunPending}>
           <RotateCcw size={16} />
           Повторить
-        </button>
-        <button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunDiagnosticsPath(detail.run.id))}>
+        </Button>
+        <Button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunDiagnosticsPath(detail.run.id))}>
           <Activity size={16} />
           Диагностика
-        </button>
+        </Button>
         {failed ? (
-          <button type="button" className={styles.actionButton} onClick={() => onNavigate(getFailureDiagnosticsPath(detail.run.id))}>
+          <Button type="button" className={styles.actionButton} onClick={() => onNavigate(getFailureDiagnosticsPath(detail.run.id))}>
             <ShieldAlert size={16} />
             Причина падения
-          </button>
+          </Button>
         ) : null}
-        <button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunInspectorPath(detail.run.id))}>
+        <Button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunInspectorPath(detail.run.id))}>
           <ExternalLink size={16} />
           Инспектор
-        </button>
-        <button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunEvidencePath(detail.run.id))}>
+        </Button>
+        <Button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunEvidencePath(detail.run.id))}>
           <ClipboardCheck size={16} />
           Доказательства
-        </button>
-        <button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunLineagePath(detail.run.id))}>
+        </Button>
+        <Button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunLineagePath(detail.run.id))}>
           <History size={16} />
           Связи запусков
-        </button>
-        <button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunMonitoringPath(detail.run.id))}>
+        </Button>
+        <Button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunMonitoringPath(detail.run.id))}>
           <Play size={16} />
           Мониторинг
-        </button>
+        </Button>
         {scenarioPath ? (
-          <button type="button" className={styles.actionButton} onClick={() => onNavigate(scenarioPath)}>
+          <Button type="button" className={styles.actionButton} onClick={() => onNavigate(scenarioPath)}>
             <ClipboardCheck size={16} />
             Вернуться к сценарию
-          </button>
+          </Button>
         ) : null}
       </div>
     </section>
@@ -185,7 +186,7 @@ export const DecisionRecommendationsPanel: React.FC<{
                 }
               };
               return (
-                <button
+                <Button
                   key={`${recommendation.code}-${action.label}`}
                   type="button"
                   className={action.primary ? styles.primaryButton : styles.actionButton}
@@ -193,7 +194,7 @@ export const DecisionRecommendationsPanel: React.FC<{
                   disabled={disabled || (!action.path && action.intent === 'navigate')}
                 >
                   {action.label}
-                </button>
+                </Button>
               );
             })}
           </div>

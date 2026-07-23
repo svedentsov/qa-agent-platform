@@ -1,0 +1,126 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD is required}
+      POSTGRES_DB: ragdb
+      APP_DB_MIGRATION_PASSWORD: ${APP_DB_MIGRATION_PASSWORD:?APP_DB_MIGRATION_PASSWORD is required}
+      APP_DB_RUNTIME_PASSWORD: ${APP_DB_RUNTIME_PASSWORD:?APP_DB_RUNTIME_PASSWORD is required}
+      APP_DB_AUDIT_QUERY_PASSWORD: ${APP_DB_AUDIT_QUERY_PASSWORD:?APP_DB_AUDIT_QUERY_PASSWORD is required}
+      APP_DB_AUDIT_RETENTION_PASSWORD: ${APP_DB_AUDIT_RETENTION_PASSWORD:?APP_DB_AUDIT_RETENTION_PASSWORD is required}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../../postgres/init:/docker-entrypoint-initdb.d:ro
+      - ../../postgres/maintenance:/opt/qa-postgres-maintenance:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d ragdb"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks:
+      - runtime-validation
+
+  neo4j:
+    image: neo4j:5
+    environment:
+      NEO4J_AUTH: neo4j/${APP_INTEGRATIONS_NEO4J_PASSWORD:?APP_INTEGRATIONS_NEO4J_PASSWORD is required}
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          echo 'RETURN 1' | /var/lib/neo4j/bin/cypher-shell -u neo4j
+          -p "$${NEO4J_AUTH#*/}" --format plain
+      interval: 3s
+      timeout: 10s
+      retries: 40
+      start_period: 15s
+    networks:
+      - runtime-validation
+
+  rag-app:
+    image: qa-agent-platform-iam-runtime-validation:local
+    build:
+      context: ../../..
+      dockerfile: Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: production
+      SPRING_FLYWAY_ENABLED: "true"
+      APP_DB_RUNTIME_R2DBC_URL: r2dbc:postgresql://postgres:5432/ragdb
+      APP_DB_RUNTIME_JDBC_URL: jdbc:postgresql://postgres:5432/ragdb?sslmode=disable
+      APP_DB_RUNTIME_USERNAME: qa_runtime
+      APP_DB_RUNTIME_PASSWORD: ${APP_DB_RUNTIME_PASSWORD:?APP_DB_RUNTIME_PASSWORD is required}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ragdb?sslmode=disable
+      SPRING_DATASOURCE_USERNAME: qa_runtime
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_RUNTIME_PASSWORD:?APP_DB_RUNTIME_PASSWORD is required}
+      APP_DB_MIGRATION_JDBC_URL: jdbc:postgresql://postgres:5432/ragdb?sslmode=disable
+      APP_DB_MIGRATION_USERNAME: qa_migrator
+      APP_DB_MIGRATION_PASSWORD: ${APP_DB_MIGRATION_PASSWORD:?APP_DB_MIGRATION_PASSWORD is required}
+      SPRING_AI_OLLAMA_BASE_URL: ${IAM_RUNTIME_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      APP_INTEGRATIONS_NEO4J_URI: bolt://neo4j:7687
+      APP_INTEGRATIONS_NEO4J_USERNAME: neo4j
+      APP_INTEGRATIONS_NEO4J_PASSWORD: ${APP_INTEGRATIONS_NEO4J_PASSWORD:?APP_INTEGRATIONS_NEO4J_PASSWORD is required}
+      APP_SECURITY_DEPLOYMENT_EXPECTED_REPLICAS: "1"
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      APP_SECURITY_DEPLOYMENT_TRUSTED_PROXY_FORWARDED_HEADERS: "true"
+      APP_SECURITY_CORS_ALLOWED_ORIGIN_PATTERNS: ""
+      APP_SECURITY_IAM_BOOTSTRAP_ENABLED: ${APP_SECURITY_IAM_BOOTSTRAP_ENABLED:-false}
+      APP_SECURITY_IAM_BOOTSTRAP_USERNAME: ${APP_SECURITY_IAM_BOOTSTRAP_USERNAME:-}
+      APP_SECURITY_IAM_BOOTSTRAP_DISPLAY_NAME: ${APP_SECURITY_IAM_BOOTSTRAP_DISPLAY_NAME:-}
+      APP_SECURITY_IAM_BOOTSTRAP_EMAIL: ${APP_SECURITY_IAM_BOOTSTRAP_EMAIL:-}
+      APP_SECURITY_IAM_BOOTSTRAP_PASSWORD: ${APP_SECURITY_IAM_BOOTSTRAP_PASSWORD:-}
+      APP_SECURITY_IAM_AUDIT_RETENTION_DAYS: ${APP_SECURITY_IAM_AUDIT_RETENTION_DAYS:-365}
+      APP_SECURITY_IAM_AUDIT_MONITORING_INTERVAL: ${APP_SECURITY_IAM_AUDIT_MONITORING_INTERVAL:-15m}
+      APP_SECURITY_IAM_AUDIT_MONITORING_INITIAL_DELAY: ${APP_SECURITY_IAM_AUDIT_MONITORING_INITIAL_DELAY:-1m}
+      APP_SECURITY_IAM_AUDIT_RETENTION_OWNER: ${APP_SECURITY_IAM_AUDIT_RETENTION_OWNER:?APP_SECURITY_IAM_AUDIT_RETENTION_OWNER is required}
+      APP_SECURITY_IAM_AUDIT_ACCESS_OWNER: ${APP_SECURITY_IAM_AUDIT_ACCESS_OWNER:?APP_SECURITY_IAM_AUDIT_ACCESS_OWNER is required}
+      APP_SECURITY_IAM_AUDIT_PII_OWNER: ${APP_SECURITY_IAM_AUDIT_PII_OWNER:?APP_SECURITY_IAM_AUDIT_PII_OWNER is required}
+      APP_SECURITY_IAM_AUDIT_POLICY_REFERENCE: ${APP_SECURITY_IAM_AUDIT_POLICY_REFERENCE:?APP_SECURITY_IAM_AUDIT_POLICY_REFERENCE is required}
+      APP_FILE_STORAGE_UPLOAD_DIR: /app/uploads
+      APP_AGENT_WORKFLOW_ARTIFACT_STORE_PATH: /app/runtime-artifacts
+    volumes:
+      - upload-data:/app/uploads
+      - runtime-artifact-data:/app/runtime-artifacts
+      - log-data:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    deploy:
+      replicas: 1
+    networks:
+      - runtime-validation
+
+  edge:
+    image: nginx:1.27-alpine
+    command:
+      - /bin/sh
+      - -ec
+      - >-
+        apk add --no-cache openssl >/dev/null &&
+        openssl req -x509 -nodes -newkey rsa:2048
+        -keyout /tmp/local-runtime.key -out /tmp/local-runtime.crt -days 1
+        -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1
+        >/dev/null 2>&1 && nginx -g 'daemon off;'
+    ports:
+      - "${IAM_RUNTIME_HTTPS_PORT:-18443}:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - rag-app
+    networks:
+      - runtime-validation
+
+volumes:
+  postgres-data:
+  neo4j-data:
+  upload-data:
+  runtime-artifact-data:
+  log-data:
+
+networks:
+  runtime-validation:
+    driver: bridge

@@ -23,6 +23,7 @@ interface UseKnowledgeEditorReturn {
     isSaving: boolean;
     isDirty: boolean;
     error: string | null;
+    hasLoadFailure: boolean;
     itemType: 'page' | 'file';
     
     // Методы
@@ -72,7 +73,7 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
     }, []);
     
     // Загрузка страницы
-    const { data: loadedPage, isLoading: isPageLoading } = useQuery({
+    const { data: loadedPage, isLoading: isPageLoading, isError: isPageError } = useQuery({
         queryKey: ['knowledgePage', pageId],
         queryFn: async () => {
             if (!pageId || itemType !== 'page') return null;
@@ -83,7 +84,7 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
     const page = pageId && itemType === 'page' ? loadedPage ?? null : null;
     
     // Загрузка контента файла
-    const { data: fileContent, isLoading: isFileLoading } = useQuery({
+    const { data: fileContent, isLoading: isFileLoading, isError: isFileError } = useQuery({
         queryKey: ['knowledgeFileContent', fileId],
         queryFn: async () => {
             if (!fileId || itemType !== 'file') return null;
@@ -93,6 +94,8 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
     });
     
     const isLoading = isPageLoading || isFileLoading;
+    const hasLoadFailure = (itemType === 'page' && Boolean(pageId) && isPageError)
+        || (itemType === 'file' && Boolean(fileId) && isFileError);
     
     // Инициализация состояния при загрузке страницы
     useEffect(() => {
@@ -280,6 +283,7 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
         isSaving: savePageMutation.isPending || saveFileMutation.isPending || createMutation.isPending,
         isDirty,
         error,
+        hasLoadFailure,
         itemType,
         setTitle: handleTitleChange,
         setContent: handleContentChange,

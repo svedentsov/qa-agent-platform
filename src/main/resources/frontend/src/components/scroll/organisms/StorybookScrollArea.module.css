@@ -1,0 +1,63 @@
+.root {
+  --storybook-scrollbar-size: 9px;
+  --storybook-scrollbar-thumb-color: #5c6870;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+:global(html[data-color-mode="dark"]) .root {
+  --storybook-scrollbar-thumb-color: #798186;
+}
+
+.viewport {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.scrollbar {
+  display: flex;
+  box-sizing: border-box;
+  user-select: none;
+  touch-action: none;
+  background: transparent;
+  transition: all 0.2s ease-out;
+  border-radius: var(--storybook-scrollbar-size);
+  z-index: 1;
+}
+
+.scrollbar[data-orientation="vertical"] {
+  width: var(--storybook-scrollbar-size);
+  padding-left: 3px;
+  padding-right: 0;
+  margin-top: 3px;
+  margin-bottom: 3px;
+}
+
+.thumb {
+  position: relative;
+  flex: 1;
+  box-sizing: border-box;
+  background: var(--storybook-scrollbar-thumb-color);
+  opacity: 0.5;
+  border-radius: var(--storybook-scrollbar-size);
+  transition: opacity 0.2s ease-out;
+}
+
+.thumb:hover {
+  opacity: 0.8;
+}
+
+.thumb::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, -50%);
+}

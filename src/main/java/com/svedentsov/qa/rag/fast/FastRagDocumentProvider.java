@@ -7,6 +7,8 @@ import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.domain.retrieval.DocumentFtsRepository;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.application.service.FileContentService;
+import com.svedentsov.qa.web.domain.model.FileMetadata;
+import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import org.springframework.ai.document.Document;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,6 +25,7 @@ import java.util.stream.Collectors;
 public class FastRagDocumentProvider {
 
     private static final String USER_FILE_DOC_TYPE = "user_file";
+    private static final int MAX_FILE_INVENTORY_SIZE = 100;
     private static final Pattern IDENTIFIER_TOKEN_PATTERN = Pattern.compile("\\b[A-Za-z][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+\\b");
     private static final Pattern USER_LABEL_PATTERN = Pattern.compile("(?i)\\buser\\s+([A-Za-z0-9_-]+)\\b");
 
@@ -31,6 +34,7 @@ public class FastRagDocumentProvider {
     private final FileContentService fileContentService;
     private final DocumentFtsRepository ftsRepository;
     private final SecurityContextAccessor securityContextAccessor;
+    private final FileMetadataRepository fileMetadataRepository;
     private final AssistantSourceFailureFactory sourceFailures;
     private final boolean indexedSearchEnabled;
     private final int maxIndexedDocuments;
@@ -53,6 +57,32 @@ public class FastRagDocumentProvider {
                 ftsRepository,
                 securityContextAccessor,
                 AssistantSourceFailureFactory.standalone(),
+                null,
+                indexedSearchEnabled,
+                maxIndexedDocuments,
+                indexedDocTypes
+        );
+    }
+
+    public FastRagDocumentProvider(
+        FastRagEligibilityPolicy eligibilityPolicy,
+        KnowledgeBaseService knowledgeBaseService,
+        FileContentService fileContentService,
+        DocumentFtsRepository ftsRepository,
+        SecurityContextAccessor securityContextAccessor,
+        AssistantSourceFailureFactory sourceFailures,
+        @Value("${app.rag.fast-path.indexed-search.enabled:true}") boolean indexedSearchEnabled,
+        @Value("${app.rag.fast-path.indexed-search.max-documents:4}") int maxIndexedDocuments,
+        @Value("${app.rag.fast-path.indexed-search.allowed-doc-types:knowledge_page,confluence_page,external_research}") String indexedDocTypes
+    ) {
+        this(
+                eligibilityPolicy,
+                knowledgeBaseService,
+                fileContentService,
+                ftsRepository,
+                securityContextAccessor,
+                sourceFailures,
+                null,
                 indexedSearchEnabled,
                 maxIndexedDocuments,
                 indexedDocTypes
@@ -67,6 +97,7 @@ public class FastRagDocumentProvider {
         DocumentFtsRepository ftsRepository,
         SecurityContextAccessor securityContextAccessor,
         AssistantSourceFailureFactory sourceFailures,
+        FileMetadataRepository fileMetadataRepository,
         @Value("${app.rag.fast-path.indexed-search.enabled:true}") boolean indexedSearchEnabled,
         @Value("${app.rag.fast-path.indexed-search.max-documents:4}") int maxIndexedDocuments,
         @Value("${app.rag.fast-path.indexed-search.allowed-doc-types:knowledge_page,confluence_page,external_research}") String indexedDocTypes
@@ -77,12 +108,16 @@ public class FastRagDocumentProvider {
         this.ftsRepository = ftsRepository;
         this.securityContextAccessor = securityContextAccessor;
         this.sourceFailures = sourceFailures;
+        this.fileMetadataRepository = fileMetadataRepository;
         this.indexedSearchEnabled = indexedSearchEnabled;
         this.maxIndexedDocuments = maxIndexedDocuments;
         this.indexedDocTypes = parseDocTypes(indexedDocTypes);
     }
 
     public Mono<FastRagDocumentSet> resolve(RagQueryRequest request) {
+        if (request != null && FastRagFileInventoryIntent.matches(request.query())) {
+            return resolveFileInventory(request);
+        }
         if (eligibilityPolicy.isExplicitSourceEligible(request)) {
             List<UUID> knowledgePageIds = safeIds(request.knowledgePageIds());
             if (knowledgePageIds.stream().anyMatch(Objects::isNull)) {
@@ -149,6 +184,118 @@ public class FastRagDocumentProvider {
                 .map(documents -> new FastRagDocumentSet(documents, FastRagDocumentSet.Mode.INDEXED));
         }
         return Mono.empty();
+    }
+
+    private Mono<FastRagDocumentSet> resolveFileInventory(RagQueryRequest request) {
+        if (fileMetadataRepository == null) {
+            return Mono.empty();
+        }
+        int resultLimit = Math.min(
+            MAX_FILE_INVENTORY_SIZE,
+            FastRagFileInventoryIntent.requestedLimit(request.query())
+                .orElse(MAX_FILE_INVENTORY_SIZE)
+        );
+        Mono<String> currentUsername = securityContextAccessor.getCurrentUsername();
+        if (currentUsername == null) {
+            currentUsername = Mono.empty();
+        }
+
+        return Mono.zip(currentUsername, inventoryExclusions(request))
+            .flatMap(tuple -> fileMetadataRepository
+                .findByUserNameOrderByCreatedAtDesc(tuple.getT1())
+                .filter(file -> file != null && file.getId() != null && !tuple.getT2().contains(file.getId()))
+                .take(resultLimit + 1L)
+                .map(this::inventoryDocument)
+                .collectList())
+            .map(documents -> {
+                boolean truncated = documents.size() > resultLimit;
+                List<Document> visibleDocuments = truncated
+                    ? List.copyOf(documents.subList(0, resultLimit))
+                    : documents;
+                return new FastRagDocumentSet(
+                    visibleDocuments,
+                    FastRagDocumentSet.Mode.FILE_INVENTORY,
+                    truncated
+                );
+            });
+    }
+
+    private Mono<Set<UUID>> inventoryExclusions(RagQueryRequest request) {
+        if (!FastRagFileInventoryIntent.excludesSelectedSources(request.query())) {
+            return Mono.just(Set.of());
+        }
+        List<UUID> requestedPageIds = safeIds(request.knowledgePageIds());
+        if (requestedPageIds.stream().anyMatch(Objects::isNull)) {
+            return Mono.error(sourceFailures.failure(AssistantSourceFailureCode.SOURCE_NOT_FOUND, null));
+        }
+        List<UUID> requestedFileIds = safeIds(request.fileIds());
+        Mono<KnowledgeBaseService.AuthorizedKnowledgePages> authorizedPages =
+            knowledgeBaseService.authorizeExplicitPages(requestedPageIds);
+        Mono<FileContentService.AuthorizedFiles> authorizedFiles = requestedFileIds.isEmpty()
+            ? Mono.just(new FileContentService.AuthorizedFiles(null, List.of()))
+            : fileContentService.authorizeExplicitFiles(requestedFileIds);
+        return Mono.zip(authorizedPages, authorizedFiles)
+            .flatMap(tuple -> mergeAuthorizedSources(tuple.getT1(), tuple.getT2()))
+            .flatMap(selection -> excludedInventoryFileIds(request.query(), selection));
+    }
+
+    private Mono<Set<UUID>> excludedInventoryFileIds(
+        String query,
+        AuthorizedExplicitSources selection
+    ) {
+        if (!FastRagFileInventoryIntent.excludesSelectedSources(query)) {
+            return Mono.just(Set.of());
+        }
+        LinkedHashSet<UUID> excluded = new LinkedHashSet<>(selection.files().fileIds());
+        if (selection.pages().pageIds().isEmpty()) {
+            return Mono.just(Set.copyOf(excluded));
+        }
+        return knowledgeBaseService.getDocuments(selection.pages().pageIds())
+            .map(this::sourceFileId)
+            .filter(Objects::nonNull)
+            .collect(() -> excluded, Set::add)
+            .map(Set::copyOf);
+    }
+
+    private UUID sourceFileId(Document document) {
+        if (document == null || document.getMetadata() == null) {
+            return null;
+        }
+        String value = firstNonBlankMetadata(document.getMetadata(), "source_file_id", "file_id", "fileId");
+        try {
+            return value == null ? null : UUID.fromString(value);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    private String firstNonBlankMetadata(Map<String, Object> metadata, String... keys) {
+        for (String key : keys) {
+            String value = metadataValue(metadata, key);
+            if (!value.isBlank()) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private Document inventoryDocument(FileMetadata file) {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("source", file.getFileName());
+        metadata.put("source_file_id", file.getId().toString());
+        metadata.put("chunkId", "file-inventory-" + file.getId());
+        metadata.put("doc_type", "file_inventory");
+        metadata.put("fast_mode", "FILE_INVENTORY");
+        if (file.getMimeType() != null) {
+            metadata.put("mime_type", file.getMimeType());
+        }
+        if (file.getFileSize() != null) {
+            metadata.put("file_size", file.getFileSize());
+        }
+        if (file.getCreatedAt() != null) {
+            metadata.put("created_at", file.getCreatedAt().toString());
+        }
+        return new Document(file.getId().toString(), "Доступный файл: " + file.getFileName(), metadata);
     }
 
     public int maxIndexedDocuments() {

@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test';
 
 export const E2E_AUTH_PROFILE = {
-  username: 'svedentsov@gmail.com',
+  username: 'demo-admin',
   userId: '1',
-  displayName: 'Игорь Сведенцов',
-  email: 'svedentsov@gmail.com',
+  displayName: 'Демо-администратор',
+  email: 'demo-admin@example.invalid',
   initials: 'ИС',
   roles: ['ROLE_ADMIN'],
   permissions: ['AGENTOPS_MANAGE'],

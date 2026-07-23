@@ -1,6 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  Menu,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  Select,
+  Textarea,
+  tokens,
+} from '@fluentui/react-components';
+import {
   Activity,
   AlertTriangle,
   BellRing,
@@ -53,12 +67,22 @@ import {
 } from '../types';
 import { getCurrentActor } from '../utils/currentActor';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { AppDialog } from '../../../../components/fluent/AppDialog';
+import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
+import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
 
 const PERIODS = [
   { value: '15m', label: 'Последние 15 минут' },
   { value: '1h', label: 'Последний час' },
   { value: '24h', label: 'Последние 24 часа' },
   { value: '7d', label: 'Последние 7 дней' },
+];
+const DOMAIN_CHART_COLORS = [
+  tokens.colorBrandBackground,
+  tokens.colorPaletteGreenBackground3,
+  tokens.colorPaletteMarigoldBackground3,
+  tokens.colorPalettePurpleBackground2,
+  tokens.colorPaletteTealBackground2,
 ];
 
 const SAVED_VIEWS_STORAGE_KEY = 'agentops:evaluation-alerts:saved-views';
@@ -255,6 +279,19 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
   }));
   const hasTrendData = trendData.some((bucket) => bucket.total > 0);
   const hasDomainDistribution = domainDistribution.some((domain) => domain.count > 0);
+  const trendSummary = trendData.reduce(
+    (summary, bucket) => ({
+      total: summary.total + bucket.total,
+      critical: summary.critical + bucket.critical,
+      warning: summary.warning + bucket.warning,
+      info: summary.info + bucket.info,
+      hardGate: summary.hardGate + bucket.hardGate,
+    }),
+    { total: 0, critical: 0, warning: 0, info: 0, hardGate: 0 },
+  );
+  const domainSummary = domainDistribution.length
+    ? domainDistribution.map((domain) => `${domain.domainName}: ${domain.percent}%`).join('; ')
+    : 'нет данных';
   const selectedBulkAlerts = useMemo(
     () => safeBulkAlerts.filter((alert) => selectedAlertIds.includes(alert.id)),
     [safeBulkAlerts, selectedAlertIds]
@@ -344,9 +381,14 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
     toast.success('Оповещение подтверждено');
   };
 
+  const openAlertAction = (type: NonNullable<AlertActionState>['type'], alert: EvaluationAlertsActiveAlertDto) => {
+    setSelectedAlert(null);
+    window.setTimeout(() => setAlertAction({ type, alert }), 0);
+  };
+
   const handleResolve = async (alert: EvaluationAlertsActiveAlertDto) => {
     if (alert.hardGate || alert.severity === 'critical') {
-      setAlertAction({ type: 'resolve', alert });
+      openAlertAction('resolve', alert);
       return;
     }
     await resolveAlert.mutateAsync({
@@ -400,6 +442,111 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
       query.status ||
       query.responsible
   );
+  const alertColumns: AppDataGridColumn<EvaluationAlertsActiveAlertDto>[] = [
+    {
+      columnId: 'selection',
+      label: 'Выбор',
+      minWidth: 72,
+      renderCell: (alert) => (
+        <Checkbox
+          checked={selectedAlertIds.includes(alert.id)}
+          disabled={!isSafeBulkAlert(alert)}
+          aria-label={`Выбрать оповещение ${readLabel(alert.metricName ?? alert.metricCode)}`}
+          onChange={() => toggleAlertSelection(alert)}
+        />
+      ),
+    },
+    {
+      columnId: 'alert',
+      label: 'Оповещение',
+      minWidth: 210,
+      compare: (a, b) => readLabel(a.metricName ?? a.metricCode).localeCompare(readLabel(b.metricName ?? b.metricCode), 'ru'),
+      renderCell: (alert) => (
+        <div className={styles.alertsRouteCell}>
+          <StatusPill value={alert.hardGate ? 'critical' : alert.severity} />
+          <strong>{readLabel(alert.metricName ?? alert.metricCode)}</strong>
+          <small>{readLabel(alert.title, alert.metricCode ?? '-')}</small>
+        </div>
+      ),
+    },
+    {
+      columnId: 'value',
+      label: 'Порог и значение',
+      minWidth: 160,
+      renderCell: (alert) => (
+        <div className={styles.alertsRouteCell}>
+          <span>{formatNumber(alert.observedValue)}</span>
+          <small>{readLabel(alert.thresholdLabel)}: {formatNumber(alert.thresholdValue)}</small>
+        </div>
+      ),
+    },
+    {
+      columnId: 'context',
+      label: 'Контекст',
+      minWidth: 240,
+      renderCell: (alert) => (
+        <div className={styles.alertsRouteCell}>
+          <strong>{contextDisplayValue(alert, 'domainCode', alert.domainName ?? alert.domainCode)}</strong>
+          <span>{readLabel(alert.agentName)} · {contextDisplayValue(alert, 'environment', alert.environment)}</span>
+          <small>{contextDisplayValue(alert, 'scenarioPackageCode', alert.scenarioPackageName ?? alert.scenarioPackageCode)}</small>
+        </div>
+      ),
+    },
+    {
+      columnId: 'route',
+      label: 'Маршрут',
+      minWidth: 180,
+      renderCell: (alert) => (
+        <div className={styles.alertsRouteCell}>
+          <strong>{alert.escalationStage}</strong>
+          <span>{readLabel(alert.responsible)}</span>
+          <small>{readLabel(alert.escalationStepTitle, 'Ожидает маршрута')}</small>
+        </div>
+      ),
+    },
+    {
+      columnId: 'timing',
+      label: 'Время и SLA',
+      minWidth: 160,
+      compare: (a, b) => a.ageSeconds - b.ageSeconds,
+      renderCell: (alert) => (
+        <div className={styles.alertsRouteCell}>
+          <strong>{formatAge(alert.ageSeconds)}</strong>
+          <span>{slaRiskLabel(alert.slaRisk)}</span>
+          <small>Повторов: {alert.repeatCount ?? 1}</small>
+        </div>
+      ),
+    },
+    {
+      columnId: 'actions',
+      label: 'Действия',
+      minWidth: 210,
+      renderCell: (alert) => (
+        <div className={styles.alertsAlertActions}>
+          <Button appearance="secondary" icon={<Info size={14} />} onClick={() => setSelectedAlert(alert)}>
+            Открыть
+          </Button>
+          <Menu>
+            <MenuTrigger disableButtonEnhancement>
+              <Button appearance="subtle" aria-label={`Действия для ${readLabel(alert.metricName ?? alert.metricCode)}`}>
+                Действия
+              </Button>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <MenuItem disabled={actionPending || alert.status === 'resolved'} onClick={() => openAlertAction('assign', alert)}>Назначить</MenuItem>
+                <MenuItem disabled={actionPending || alert.status === 'resolved'} onClick={() => openAlertAction('snooze', alert)}>Отложить</MenuItem>
+                <MenuItem disabled={actionPending} onClick={() => openAlertAction('comment', alert)}>Добавить комментарий</MenuItem>
+                <MenuItem disabled={actionPending} onClick={() => openAlertAction('incident', alert)}>Создать инцидент</MenuItem>
+                <MenuItem disabled={actionPending || alert.status === 'acknowledged'} onClick={() => void handleAcknowledge(alert)}>Подтвердить</MenuItem>
+                <MenuItem disabled={actionPending} onClick={() => void handleResolve(alert)}>Закрыть</MenuItem>
+              </MenuList>
+            </MenuPopover>
+          </Menu>
+        </div>
+      ),
+    },
+  ];
 
   return (
     <AgentOpsGovernanceTemplate
@@ -414,30 +561,26 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
       }
       toolbar={
         <>
-          <label className={styles.filterControl}>
-            Период
-            <select
-              className={styles.select}
+          <Field label="Период" className={styles.filterControl}>
+            <Select
               value={query.period ?? '15m'}
-              onChange={(event) => updateQuery('period', event.target.value)}
+              onChange={(_, selectData) => updateQuery('period', selectData.value)}
             >
               {PERIODS.map((period) => (
                 <option key={period.value} value={period.value}>
                   {period.label}
                 </option>
               ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className={styles.secondaryButton}
+            </Select>
+          </Field>
+          <Button
+            appearance="secondary"
+            icon={<RefreshCw size={15} />}
             onClick={() => void dashboardQuery.refetch()}
             disabled={dashboardQuery.isFetching}
-            title="Обновить данные"
           >
-            <RefreshCw size={15} />
-            Обновить
-          </button>
+            {dashboardQuery.isFetching ? 'Обновляем…' : 'Обновить'}
+          </Button>
         </>
       }
     >
@@ -465,15 +608,13 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
             facets={data?.filters.domains ?? []}
             onChange={(value) => updateQuery('domain', value)}
           />
-          <label className={styles.filterControl}>
-            Агент
-            <input
-              className={styles.input}
+          <Field label="Агент" className={styles.filterControl}>
+            <Input
               value={query.agentName ?? ''}
-              onChange={(event) => updateQuery('agentName', event.target.value)}
+              onChange={(_, inputData) => updateQuery('agentName', inputData.value)}
               placeholder="Название агента"
             />
-          </label>
+          </Field>
           <FacetSelect
             label="Среда"
             value={query.environment}
@@ -499,45 +640,39 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
             onChange={(value) => updateQuery('status', value)}
           />
           {hasActiveFilters ? (
-            <button type="button" className={styles.ghostButton} onClick={clearFilters}>
+            <Button appearance="subtle" onClick={clearFilters}>
               Сбросить
-            </button>
+            </Button>
           ) : null}
-          <label className={styles.filterControl}>
-            Сохранить вид
-            <input
-              className={styles.input}
+          <Field label="Сохранить вид" className={styles.filterControl}>
+            <Input
               value={viewName}
-              onChange={(event) => setViewName(event.target.value)}
+              onChange={(_, inputData) => setViewName(inputData.value)}
               placeholder="Название"
             />
-          </label>
-          <button type="button" className={styles.secondaryButton} onClick={saveCurrentView}>
-            <Save size={14} />
+          </Field>
+          <Button appearance="secondary" icon={<Save size={14} />} onClick={saveCurrentView}>
             Сохранить
-          </button>
+          </Button>
           {savedViews.length ? (
-            <label className={styles.filterControl}>
-              Сохраненные виды
-              <select className={styles.select} value="" onChange={(event) => applySavedView(event.target.value)}>
+            <Field label="Сохраненные виды" className={styles.filterControl}>
+              <Select value="" onChange={(_, selectData) => applySavedView(selectData.value)}>
                 <option value="">Выбрать</option>
                 {savedViews.map((view) => (
                   <option key={view.id} value={view.id}>
                     {view.name}
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
           ) : null}
           {savedViews.length ? (
-            <button
-              type="button"
-              className={styles.ghostButton}
+            <Button
+              appearance="subtle"
+              icon={<X size={14} />}
+              aria-label="Удалить последний сохраненный вид"
               onClick={() => deleteSavedView(savedViews[0].id)}
-              title="Удалить последний сохраненный вид"
-            >
-              <X size={14} />
-            </button>
+            />
           ) : null}
         </section>
 
@@ -549,7 +684,7 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
         ) : null}
 
         <div className={styles.evaluationAlertsWorkspaceGrid}>
-          <main className={styles.mainColumn}>
+          <div className={styles.mainColumn}>
             <SectionPanel
               title={`Активные оповещения (${pageMeta?.total ?? 0})`}
               subtitle="Метрика, порог, наблюдаемое значение, домен, агент, среда, сценарный пакет и текущая ответственность."
@@ -567,239 +702,127 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
               </div>
 
               <div className={styles.evaluationAlertsBulkBar}>
-                <label className={styles.alertsToggle}>
-                  <input
-                    type="checkbox"
-                    checked={allSafeSelected}
-                    disabled={!safeBulkAlerts.length}
-                    onChange={toggleAllSafeAlerts}
-                  />
-                  Безопасные warning/info: {safeBulkAlerts.length}
-                </label>
+                <Checkbox
+                  checked={allSafeSelected}
+                  disabled={!safeBulkAlerts.length}
+                  onChange={toggleAllSafeAlerts}
+                  label={`Безопасные warning/info: ${safeBulkAlerts.length}`}
+                />
                 <span>Выбрано: {selectedBulkAlerts.length}</span>
-                <button
-                  type="button"
-                  className={styles.secondaryButton}
+                <Button
+                  appearance="secondary"
+                  icon={<CheckCircle2 size={14} />}
                   disabled={actionPending || selectedBulkAlerts.length === 0}
                   onClick={() => void handleBulkAcknowledge()}
                 >
-                  <CheckCircle2 size={14} />
                   Подтвердить
-                </button>
-                <button
-                  type="button"
-                  className={styles.ghostButton}
+                </Button>
+                <Button
+                  appearance="subtle"
+                  icon={<Clock size={14} />}
                   disabled={actionPending || selectedBulkAlerts.length === 0}
                   onClick={() => void handleBulkSnooze()}
                 >
-                  <Clock size={14} />
                   Отложить на 30 мин
-                </button>
+                </Button>
               </div>
 
-              <div className={styles.tableWrap}>
-                <table className={`${styles.dataTable} ${styles.evaluationAlertsTable}`}>
-                  <thead>
-                    <tr>
-                      <th>
-                        <input
-                          type="checkbox"
-                          checked={allSafeSelected}
-                          disabled={!safeBulkAlerts.length}
-                          onChange={toggleAllSafeAlerts}
-                          aria-label="Выбрать безопасные оповещения"
-                        />
-                      </th>
-                      <th>Тип</th>
-                      <th>Метрика</th>
-                      <th>Порог</th>
-                      <th>Значение</th>
-                      <th>Домен</th>
-                      <th>Агент</th>
-                      <th>Среда</th>
-                      <th>Пак сценариев</th>
-                      <th>Этап</th>
-                      <th>Ответственный</th>
-                      <th>С момента срабатывания</th>
-                      <th>Действия</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(data?.activeAlerts ?? []).map((alert) => (
-                      <tr key={alert.id}>
-                        <td>
-                          <input
-                            type="checkbox"
-                            checked={selectedAlertIds.includes(alert.id)}
-                            disabled={!isSafeBulkAlert(alert)}
-                            onChange={() => toggleAlertSelection(alert)}
-                            aria-label="Выбрать оповещение"
-                          />
-                        </td>
-                        <td>
-                          <StatusPill value={alert.hardGate ? 'critical' : alert.severity} />
-                        </td>
-                        <td>
-                          <div className={styles.alertsRouteCell}>
-                            <span>{readLabel(alert.metricName ?? alert.metricCode)}</span>
-                            <small>{readLabel(alert.title, alert.metricCode ?? '-')}</small>
-                          </div>
-                        </td>
-                        <td>{readLabel(alert.thresholdLabel)}</td>
-                        <td>{formatNumber(alert.observedValue)}</td>
-                        <td>{contextDisplayValue(alert, 'domainCode', alert.domainName ?? alert.domainCode)}</td>
-                        <td>{readLabel(alert.agentName)}</td>
-                        <td>
-                          <span className={isContextKeyMissing(alert, 'environment') ? styles.contextMissingPill : styles.groupPill}>
-                            {contextDisplayValue(alert, 'environment', alert.environment)}
-                          </span>
-                        </td>
-                        <td>{contextDisplayValue(alert, 'scenarioPackageCode', alert.scenarioPackageName ?? alert.scenarioPackageCode)}</td>
-                        <td>
-                          <div className={styles.alertsRouteCell}>
-                            <span>{alert.escalationStage}</span>
-                            <small>{readLabel(alert.escalationStepTitle, 'Ожидает маршрута')}</small>
-                          </div>
-                        </td>
-                        <td>{readLabel(alert.responsible)}</td>
-                        <td>
-                          <div className={styles.alertsRouteCell}>
-                            <span>{formatAge(alert.ageSeconds)}</span>
-                            <small>{slaRiskLabel(alert.slaRisk)} · повторов: {alert.repeatCount ?? 1}</small>
-                          </div>
-                        </td>
-                        <td>
-                          <div className={styles.alertsAlertActions}>
-                            <button
-                              type="button"
-                              className={styles.ghostButton}
-                              onClick={() => setSelectedAlert(alert)}
-                              title="Открыть детали"
-                            >
-                              <Info size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.secondaryButton}
-                              onClick={() => setAlertAction({ type: 'assign', alert })}
-                              disabled={actionPending || alert.status === 'resolved'}
-                            >
-                              <UserPlus size={14} />
-                              Назначить
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.secondaryButton}
-                              onClick={() => setAlertAction({ type: 'snooze', alert })}
-                              disabled={actionPending || alert.status === 'resolved'}
-                            >
-                              <Clock size={14} />
-                              Отложить
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.ghostButton}
-                              onClick={() => setAlertAction({ type: 'comment', alert })}
-                              disabled={actionPending}
-                            >
-                              <MessageSquare size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.ghostButton}
-                              onClick={() => setAlertAction({ type: 'incident', alert })}
-                              disabled={actionPending}
-                              title="Создать инцидент"
-                            >
-                              <PlusCircle size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.secondaryButton}
-                              onClick={() => void handleAcknowledge(alert)}
-                              disabled={actionPending || alert.status === 'acknowledged'}
-                            >
-                              <CheckCircle2 size={14} />
-                              Подтвердить
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.ghostButton}
-                              onClick={() => void handleResolve(alert)}
-                              disabled={actionPending}
-                            >
-                              Закрыть
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {!dashboardQuery.isLoading && (data?.activeAlerts.length ?? 0) === 0 ? (
-                <p className={styles.emptyInline}>Активных оповещений по выбранным фильтрам нет.</p>
-              ) : null}
+              <AppDataGrid
+                items={activeAlerts}
+                columns={alertColumns}
+                getRowId={(alert) => alert.id}
+                getRowLabel={(alert) => `${readLabel(alert.metricName ?? alert.metricCode)}, ${alert.severity}, ${alert.status}`}
+                ariaLabel="Активные оповещения об оценках"
+                loading={dashboardQuery.isLoading}
+                emptyTitle="Активных оповещений нет"
+                emptyDescription={hasActiveFilters ? 'По выбранным фильтрам ничего не найдено. Сбросьте часть условий.' : 'Нарушений, требующих действий, сейчас нет.'}
+                pageSize={25}
+                pageResetKey={JSON.stringify(query)}
+                responsiveCards
+              />
             </SectionPanel>
 
             <div className={styles.evaluationAlertsChartsGrid}>
               <SectionPanel title="Динамика оповещений" subtitle="Распределение срабатываний по критичности внутри выбранного периода.">
-                <div className={styles.evaluationAlertsChart}>
+                <div
+                  className={styles.evaluationAlertsChart}
+                  role="img"
+                  aria-label={`Динамика оповещений: всего ${trendSummary.total}, критичных ${trendSummary.critical}, предупреждений ${trendSummary.warning}, информационных ${trendSummary.info}, жестких гейтов ${trendSummary.hardGate}.`}
+                >
                   {hasTrendData ? (
-                    <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-                    <BarChart data={trendData} barCategoryGap={3}>
-                      <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="label" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} width={34} />
-                      <Tooltip />
-                      <Bar dataKey="info" name="Информационные" stackId="alerts" fill="#3b82f6" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="warning" name="Предупреждения" stackId="alerts" fill="#f59e0b" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="critical" name="Критичные" stackId="alerts" fill="#ef4444" radius={[3, 3, 0, 0]} />
-                      <Bar dataKey="hardGate" name="Жесткие гейты" stackId="hardGate" fill="#8b5cf6" radius={[3, 3, 0, 0]} />
-                    </BarChart>
-                    </ResponsiveContainer>
+                    <div aria-hidden="true" style={{ width: '100%', height: '100%' }}>
+                      <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
+                      <BarChart data={trendData} barCategoryGap={3}>
+                        <CartesianGrid stroke={tokens.colorNeutralStroke2} vertical={false} />
+                        <XAxis dataKey="label" tick={{ fill: tokens.colorNeutralForeground3, fontSize: 12 }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fill: tokens.colorNeutralForeground3, fontSize: 12 }} axisLine={false} tickLine={false} width={34} />
+                        <Tooltip />
+                        <Bar dataKey="info" name="Информационные" stackId="alerts" fill={tokens.colorBrandBackground} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                        <Bar dataKey="warning" name="Предупреждения" stackId="alerts" fill={tokens.colorPaletteMarigoldBackground3} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                        <Bar dataKey="critical" name="Критичные" stackId="alerts" fill={tokens.colorPaletteRedBackground3} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                        <Bar dataKey="hardGate" name="Жесткие гейты" stackId="hardGate" fill={tokens.colorPalettePurpleBackground2} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+                      </BarChart>
+                      </ResponsiveContainer>
+                    </div>
                   ) : (
                     <p className={styles.emptyInline}>{'Нет данных за выбранный период.'}</p>
                   )}
                 </div>
+                <p className={styles.smallText}>
+                  Всего {trendSummary.total}; критичных {trendSummary.critical}; предупреждений {trendSummary.warning}; информационных {trendSummary.info}.
+                </p>
+                <table className={styles.visuallyHidden}>
+                  <caption>Динамика оповещений по периодам</caption>
+                  <thead><tr><th>Период</th><th>Информационные</th><th>Предупреждения</th><th>Критичные</th><th>Жесткие гейты</th></tr></thead>
+                  <tbody>{trendData.map((bucket) => <tr key={bucket.bucketStart}><th>{bucket.label}</th><td>{bucket.info}</td><td>{bucket.warning}</td><td>{bucket.critical}</td><td>{bucket.hardGate}</td></tr>)}</tbody>
+                </table>
               </SectionPanel>
 
               <SectionPanel title="Оповещения по доменам" subtitle="Доля доменов в текущем окне наблюдения.">
-                <div className={styles.evaluationAlertsDomainPanel}>
+                <div className={styles.evaluationAlertsDomainPanel} role="img" aria-label={`Оповещения по доменам: ${domainSummary}.`}>
                   {hasDomainDistribution ? (
-                    <ResponsiveContainer width="100%" height={190} minWidth={1} minHeight={1}>
-                    <PieChart>
-                      <Pie
-                        data={domainDistributionData}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={52}
-                        outerRadius={80}
-                        paddingAngle={2}
-                      >
-                        {domainDistribution.map((domain) => (
-                          <Cell key={domain.domainCode} fill={domain.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                    </PieChart>
-                    </ResponsiveContainer>
+                    <div aria-hidden="true">
+                      <ResponsiveContainer width="100%" height={190} minWidth={1} minHeight={1}>
+                      <PieChart>
+                        <Pie
+                          data={domainDistributionData}
+                          dataKey="value"
+                          nameKey="name"
+                          innerRadius={52}
+                          outerRadius={80}
+                          paddingAngle={2}
+                          isAnimationActive={false}
+                        >
+                          {domainDistribution.map((domain, index) => (
+                            <Cell key={domain.domainCode} fill={DOMAIN_CHART_COLORS[index % DOMAIN_CHART_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                      </PieChart>
+                      </ResponsiveContainer>
+                    </div>
                   ) : (
                     <p className={styles.emptyInline}>{'Нет данных по доменам.'}</p>
                   )}
                   <div className={styles.evaluationAlertsDomainLegend}>
-                    {domainDistribution.map((domain) => (
+                    {domainDistribution.map((domain, index) => (
                       <div key={domain.domainCode}>
-                        <span style={{ backgroundColor: domain.color }} />
+                        <span style={{ backgroundColor: DOMAIN_CHART_COLORS[index % DOMAIN_CHART_COLORS.length] }} />
                         <strong>{domain.domainName}</strong>
                         <small>{domain.percent}% ({domain.count})</small>
                       </div>
                     ))}
                   </div>
                 </div>
+                <p className={styles.smallText}>{domainSummary}.</p>
+                <table className={styles.visuallyHidden}>
+                  <caption>Распределение оповещений по доменам</caption>
+                  <thead><tr><th>Домен</th><th>Количество</th><th>Доля</th></tr></thead>
+                  <tbody>{domainDistribution.map((domain) => <tr key={domain.domainCode}><th>{domain.domainName}</th><td>{domain.count}</td><td>{domain.percent}%</td></tr>)}</tbody>
+                </table>
               </SectionPanel>
             </div>
-          </main>
+          </div>
 
           <aside className={styles.sideColumn}>
             <SectionPanel title="Текущий маршрут эскалации" subtitle={readLabel(data?.escalationRoute.chainName)}>
@@ -941,10 +964,10 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
         <EvaluationAlertDetailsModal
           alert={selectedAlert}
           onClose={() => setSelectedAlert(null)}
-          onAssign={(alert) => setAlertAction({ type: 'assign', alert })}
-          onSnooze={(alert) => setAlertAction({ type: 'snooze', alert })}
-          onComment={(alert) => setAlertAction({ type: 'comment', alert })}
-          onIncident={(alert) => setAlertAction({ type: 'incident', alert })}
+          onAssign={(alert) => openAlertAction('assign', alert)}
+          onSnooze={(alert) => openAlertAction('snooze', alert)}
+          onComment={(alert) => openAlertAction('comment', alert)}
+          onIncident={(alert) => openAlertAction('incident', alert)}
         />
       ) : null}
     </AgentOpsGovernanceTemplate>
@@ -996,55 +1019,46 @@ const EvaluationAlertActionModal: React.FC<{
   };
 
   return (
-    <div className={styles.modalBackdrop} role="presentation">
-      <section className={styles.metricFormModal} role="dialog" aria-modal="true" aria-label={title}>
-        <header className={styles.modalHeader}>
-          <div>
-            <h2>{title}</h2>
-            <p>{readLabel(state.alert.title, state.alert.metricName ?? state.alert.metricCode ?? 'Оповещение')}</p>
-          </div>
-          <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть">
-            <X size={18} />
-          </button>
-        </header>
+    <AppDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={title}
+      actions={(
+        <>
+          <Button appearance="secondary" onClick={onClose} disabled={isSaving}>Отмена</Button>
+          <Button appearance="primary" icon={<Save size={16} />} disabled={isSaving} onClick={submit}>
+            {isSaving ? 'Сохраняем…' : 'Сохранить'}
+          </Button>
+        </>
+      )}
+    >
+        <p>{readLabel(state.alert.title, state.alert.metricName ?? state.alert.metricCode ?? 'Оповещение')}</p>
         <div className={styles.metricFormGrid}>
           {state.type === 'assign' ? (
-            <label className={styles.formWide}>
-              Ответственный
-              <input className={styles.input} value={assignee} onChange={(event) => setAssignee(event.target.value)} />
-            </label>
+            <Field label="Ответственный" className={styles.formWide} required>
+              <Input value={assignee} onChange={(_, inputData) => setAssignee(inputData.value)} />
+            </Field>
           ) : null}
           {state.type === 'snooze' ? (
-            <label className={styles.formWide}>
-              Отложить до
-              <input
-                className={styles.input}
+            <Field label="Отложить до" className={styles.formWide} required>
+              <Input
                 type="datetime-local"
                 value={snoozeUntil}
-                onChange={(event) => setSnoozeUntil(event.target.value)}
+                onChange={(_, inputData) => setSnoozeUntil(inputData.value)}
               />
-            </label>
+            </Field>
           ) : null}
-          <label className={styles.formWide}>
-            Комментарий
-            <textarea
-              className={styles.input}
+          <Field label="Комментарий" className={styles.formWide} required={state.type === 'comment' || state.type === 'resolve'}>
+            <Textarea
+              resize="vertical"
               value={comment}
-              onChange={(event) => setComment(event.target.value)}
+              onChange={(_, textareaData) => setComment(textareaData.value)}
               placeholder={state.type === 'incident' ? 'Контекст инцидента' : 'Что произошло и что делаем'}
             />
-          </label>
+          </Field>
         </div>
         {error ? <div className={styles.fieldHintError} role="alert">{error}</div> : null}
-        <footer className={styles.modalFooter}>
-          <button type="button" className={styles.secondaryButton} onClick={onClose}>Отмена</button>
-          <button type="button" className={styles.primaryButton} disabled={isSaving} onClick={submit}>
-            <Save size={16} />
-            Сохранить
-          </button>
-        </footer>
-      </section>
-    </div>
+    </AppDialog>
   );
 };
 
@@ -1066,17 +1080,14 @@ const EvaluationAlertDetailsModal: React.FC<{
   ];
 
   return (
-  <div className={styles.modalBackdrop} role="presentation">
-    <section className={styles.metricFormModal} role="dialog" aria-modal="true" aria-label="Детали оповещения">
-      <header className={styles.modalHeader}>
-        <div>
-          <h2>{readLabel(alert.metricName ?? alert.metricCode, 'Оповещение')}</h2>
-          <p>{readLabel(alert.message ?? alert.title, 'Нет описания')}</p>
-        </div>
-        <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть">
-          <X size={18} />
-        </button>
-      </header>
+  <AppDetailsDrawer
+    open
+    onOpenChange={(open) => !open && onClose()}
+    title={readLabel(alert.metricName ?? alert.metricCode, 'Оповещение')}
+    ariaLabel={`Детали оповещения ${readLabel(alert.metricName ?? alert.metricCode, 'Оповещение')}`}
+    size="large"
+  >
+      <p>{readLabel(alert.message ?? alert.title, 'Нет описания')}</p>
       <dl className={styles.evaluationAlertsDefinitionList}>
         <div>
           <dt>SLA</dt>
@@ -1144,13 +1155,12 @@ const EvaluationAlertDetailsModal: React.FC<{
             Трасса
           </a>
         ) : null}
-        <button type="button" className={styles.secondaryButton} onClick={() => onAssign(alert)}>Назначить</button>
-        <button type="button" className={styles.secondaryButton} onClick={() => onSnooze(alert)}>Отложить</button>
-        <button type="button" className={styles.ghostButton} onClick={() => onComment(alert)}>Комментарий</button>
-        <button type="button" className={styles.primaryButton} onClick={() => onIncident(alert)}>Создать инцидент</button>
+        <Button appearance="secondary" onClick={() => onAssign(alert)}>Назначить</Button>
+        <Button appearance="secondary" onClick={() => onSnooze(alert)}>Отложить</Button>
+        <Button appearance="subtle" onClick={() => onComment(alert)}>Комментарий</Button>
+        <Button appearance="primary" onClick={() => onIncident(alert)}>Создать инцидент</Button>
       </div>
-    </section>
-  </div>
+  </AppDetailsDrawer>
   );
 };
 
@@ -1160,17 +1170,16 @@ const FacetSelect: React.FC<{
   facets: EvaluationAlertsFacetDto[];
   onChange: (value: string) => void;
 }> = ({ label, value, facets, onChange }) => (
-  <label className={styles.filterControl}>
-    {label}
-    <select className={styles.select} value={value ?? ''} onChange={(event) => onChange(event.target.value)}>
+  <Field label={label} className={styles.filterControl}>
+    <Select value={value ?? ''} onChange={(_, selectData) => onChange(selectData.value)}>
       <option value="">Все</option>
       {facets.map((facet) => (
         <option key={facet.value} value={facet.value}>
           {optionLabel(facet)}
         </option>
       ))}
-    </select>
-  </label>
+    </Select>
+  </Field>
 );
 
 const readDashboardQueryFromLocation = (): EvaluationAlertsDashboardQuery => {

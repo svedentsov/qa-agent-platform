@@ -1,10 +1,11 @@
 import React, { FC, useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { Button, Field, Textarea } from '@fluentui/react-components';
 import toast from 'react-hot-toast';
 import { api } from '../../../api';
 import type { AgentRuntimeJsonObject } from '../../../types';
 import type { AgentDefinition, AgentResult } from '../types';
-import { Modal } from '../../../components/Modal';
+import { AppDialog } from '../../../components/fluent/AppDialog';
 import { CodeBlock } from '../../chat/components/CodeBlock';
 import { agentRunArgumentsErrorMessage, parseAgentRunArguments } from '../agentRunArguments';
 import styles from './AgentTestModal.module.css';
@@ -113,40 +114,37 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
   if (!agent) return null;
 
   return (
-    <Modal
-        isOpen={isOpen}
-        onClose={onClose}
+    <AppDialog
+        open={isOpen}
+        onOpenChange={(open) => !open && !testMutation.isPending && onClose()}
         title={`Тестирование: ${agent.name}`}
-        maxWidth="800px"
+        width={800}
+        actions={(
+          <>
+            <Button appearance="secondary" onClick={onClose} disabled={testMutation.isPending}>Закрыть</Button>
+            <Button appearance="primary" type="submit" form="agent-test-form" disabled={testMutation.isPending}>
+              {testMutation.isPending ? 'Выполняем…' : 'Запустить'}
+            </Button>
+          </>
+        )}
     >
       <div className={styles.agentInfo}>
         <p className={styles.agentDescription}>{agent.description}</p>
         <code className={styles.agentClass}>{agent.implementationClass}</code>
       </div>
 
-      <form onSubmit={handleSubmit} className={styles.form}>
-        <div className={styles.formGroup}>
-          <label htmlFor="agent-args" className={styles.label}>
-            Аргументы (JSON)
-          </label>
-          <textarea
+      <form id="agent-test-form" onSubmit={handleSubmit} className={styles.form}>
+        <Field label="Аргументы (JSON)">
+          <Textarea
             id="agent-args"
             value={args}
             onChange={(e) => setArgs(e.target.value)}
             className={`${styles.textarea} customScrollbar`}
-            rows={5}
+            resize="vertical"
             placeholder='{ "key": "value" }'
             spellCheck={false}
           />
-        </div>
-
-        <button
-            type="submit"
-            disabled={testMutation.isPending}
-            className={styles.submitButton}
-        >
-          {testMutation.isPending ? 'Выполнение...' : 'Запустить'}
-        </button>
+        </Field>
       </form>
 
       {(result || testMutation.isPending) && (
@@ -155,6 +153,6 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
             {result && <ResultRenderer result={result} />}
         </div>
       )}
-    </Modal>
+    </AppDialog>
   );
 };

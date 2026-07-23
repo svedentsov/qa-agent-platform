@@ -28,6 +28,8 @@ interface SettingsShellProps {
     pageTitle: string;
     pageDescription?: string;
     hideSidebar?: boolean;
+    flushPageContent?: boolean;
+    pageContentAs?: 'main' | 'div';
     presentation?: SettingsPresentation;
     dialogTitle?: string;
     onClose?: () => void;
@@ -43,6 +45,8 @@ export const SettingsShell: FC<SettingsShellProps> = ({
     pageTitle,
     pageDescription,
     hideSidebar = false,
+    flushPageContent = false,
+    pageContentAs = 'main',
     presentation = 'page',
     dialogTitle = 'Настройки',
     onClose,
@@ -138,6 +142,7 @@ export const SettingsShell: FC<SettingsShellProps> = ({
     };
 
     if (presentation === 'page') {
+        const PageContent = pageContentAs;
         return (
             <div className={styles.pageContainer}>
                 {!hideSidebar && (
@@ -159,8 +164,8 @@ export const SettingsShell: FC<SettingsShellProps> = ({
                     </aside>
                 )}
 
-                <main className={`${styles.pageContentArea} customScrollbar`}>
-                    <div className={styles.pageContentWrapper}>
+                <PageContent className={`${styles.pageContentArea} customScrollbar`}>
+                    <div className={`${styles.pageContentWrapper} ${flushPageContent ? styles.pageContentWrapperFlush : ''}`.trim()}>
                         {(pageTitle || pageDescription) && (
                             <SectionHeader
                                 isPageHeader
@@ -170,7 +175,7 @@ export const SettingsShell: FC<SettingsShellProps> = ({
                         )}
                         {children}
                     </div>
-                </main>
+                </PageContent>
             </div>
         );
     }

@@ -90,6 +90,9 @@ import { getScenarioBuilderPath } from './features/ai-agent-testing/testingNavig
 
 import { RootSidebar } from './components/RootSidebar';
 import { ThemeApplier } from './components/ThemeApplier';
+import { FluentThemeProvider } from './components/fluent/FluentThemeProvider';
+import { AppToastProvider } from './components/fluent/AppToastProvider';
+import { isFluentMigrationPath } from './components/fluent/fluentMigrationRoutes';
 
 import { SettingsProvider } from './features/settings/SettingsContext';
 
@@ -97,6 +100,11 @@ import { RouterProvider, useRouter } from './hooks/useRouter';
 import { usePrefetchPages } from './hooks/usePrefetchPages';
 import { LoginPage, AuthLoadingScreen } from './features/auth/LoginPage';
 import { PasswordChangeGate } from './features/auth/PasswordChangeGate';
+import { isMetricsSectionPath, MetricsSectionShell } from './features/agentops/navigation/MetricsSectionShell';
+import {
+    AgentTestingSectionShell,
+    isAgentTestingSectionPath,
+} from './features/ai-agent-testing/AgentTestingSectionShell';
 import { AUTH_UNAUTHORIZED_EVENT } from './features/auth/authEvents';
 import { createLoginPath } from './features/auth/authNavigation';
 import { clearAuthenticatedClientState } from './features/auth/clearAuthenticatedState';
@@ -452,9 +460,12 @@ const PageRouter = () => {
 
     if (route && route.PageComponent) {
         const RoutePageComponent = route.PageComponent;
+        const routeContent = <RoutePageComponent />;
         return (
             <PageSuspense>
-                <RoutePageComponent />
+                {isMetricsSectionPath(pathname)
+                    ? <MetricsSectionShell>{routeContent}</MetricsSectionShell>
+                    : routeContent}
             </PageSuspense>
         );
     }
@@ -464,12 +475,23 @@ const PageRouter = () => {
 
 const PageContentBoundary = () => {
     const { pathname, search, navigate } = useRouter();
+    const pageContent = <PageSuspense><PageRouter /></PageSuspense>;
+    const isAgentTestingSection = isAgentTestingSectionPath(pathname);
+    const isScheduleSection = pathname === '/schedule' || pathname.startsWith('/schedule/');
+    const scopedPageContent = isAgentTestingSection
+        ? <AgentTestingSectionShell>{pageContent}</AgentTestingSectionShell>
+        : pageContent;
+    const boundaryKey = pathname === '/users' || isAgentTestingSection || isScheduleSection
+        ? pathname
+        : `${pathname}${search}`;
 
     return (
-        <AppErrorBoundary key={`${pathname}${search}`} onRecover={() => navigate('/knowledge')}>
-            <PageSuspense>
-                <PageRouter />
-            </PageSuspense>
+        <AppErrorBoundary key={boundaryKey} onRecover={() => navigate('/knowledge')}>
+            {isFluentMigrationPath(pathname) ? (
+                <FluentThemeProvider className="fluent-migration-scope">
+                    <AppToastProvider>{scopedPageContent}</AppToastProvider>
+                </FluentThemeProvider>
+            ) : scopedPageContent}
         </AppErrorBoundary>
     );
 };

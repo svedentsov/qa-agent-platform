@@ -23,10 +23,10 @@ export interface UserProfile {
 /** @deprecated Test fixture only. Runtime authentication never reads this value. */
 export const DEFAULT_USER_PROFILE: UserProfile = {
   id: '1',
-  username: 'svedentsov@gmail.com',
-  name: 'Игорь Сведенцов',
-  email: 'svedentsov@gmail.com',
-  initials: 'ИС',
+  username: 'demo-admin',
+  name: 'Демо-администратор',
+  email: 'demo-admin@example.invalid',
+  initials: 'ДА',
   roles: ['ADMIN'],
   permissions: ['AGENTOPS_MANAGE'],
 };

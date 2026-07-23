@@ -1,17 +1,17 @@
 .page {
   min-height: 100%;
   overflow: auto;
-  background: #f6f8fb;
+  background: var(--page-background-color);
   color: #111827;
 }
 
 .content {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1500px;
+  max-width: none;
   min-height: 100%;
-  margin: 0 auto;
-  padding: 18px;
+  margin: 0;
+  padding: 20px 24px 24px;
 }
 
 .header {
@@ -83,7 +83,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .stat {
@@ -110,10 +110,10 @@
 
 .toolbar {
   display: grid;
-  grid-template-columns: 170px 190px minmax(220px, 1fr) auto auto;
+  grid-template-columns: repeat(3, 150px) auto auto;
   gap: 10px;
   align-items: end;
-  margin-top: 14px;
+  margin-top: 12px;
   padding: 12px;
   border: 1px solid #d7dee8;
   border-radius: 8px;
@@ -137,9 +137,7 @@
 }
 
 .toolbar input,
-.toolbar select,
 .formGrid input,
-.formGrid select,
 .formGrid textarea,
 .singleField textarea {
   box-sizing: border-box;
@@ -152,6 +150,13 @@
   color: #111827;
   font: inherit;
   font-size: 13px;
+}
+
+.toolbar :global(.fui-Select),
+.formGrid :global(.fui-Select) {
+  width: 100%;
+  min-width: 0;
+  align-self: center;
 }
 
 .formGrid textarea,
@@ -177,7 +182,7 @@
   display: grid;
   grid-template-columns: minmax(280px, 390px) minmax(0, 1fr);
   gap: 14px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 .listPanel,

@@ -67,7 +67,7 @@ describe('CreateJobModal', () => {
     expect(screen.queryByText(/Export|Import|Экспорт|Импорт|Скачать|Загрузить файл/i)).toBeNull();
   });
 
-  it('отключает сохранение, когда серверная валидация возвращает ошибки', async () => {
+  it('показывает серверную ошибку рядом с полем и оставляет submit доступным для повторной проверки', async () => {
     vi.mocked(scheduleApi.previewJob).mockResolvedValue({
       ...preview,
       valid: false,
@@ -83,7 +83,8 @@ describe('CreateJobModal', () => {
     await waitFor(() => expect(screen.getAllByText('Недопустимое cron-выражение').length).toBeGreaterThan(0));
 
     const saveButton = screen.getByRole('button', { name: 'Сохранить' }) as HTMLButtonElement;
-    expect(saveButton.disabled).toBe(true);
+    expect(saveButton.disabled).toBe(false);
+    expect(screen.getByLabelText('Выражение расписания').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('запускает задачу при отправке через кнопку сохранить и запустить', async () => {
@@ -95,6 +96,8 @@ describe('CreateJobModal', () => {
 
     await waitFor(() => expect(scheduleApi.previewJob).toHaveBeenCalled());
 
+    fireEvent.change(screen.getByLabelText(/^Название/), { target: { value: 'Ночной анализ' } });
+    fireEvent.change(screen.getByLabelText(/^Класс обработчика/), { target: { value: 'com.example.NightlyJob' } });
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить и запустить' }));
 
     await waitFor(() => expect(scheduleApi.createJob).toHaveBeenCalled());
@@ -108,7 +111,7 @@ describe('CreateJobModal', () => {
 
     await waitFor(() => expect(scheduleApi.previewJob).toHaveBeenCalled());
 
-    fireEvent.click(screen.getByRole('button', { name: 'NO_AGENT' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'NO_AGENT' }));
     fireEvent.change(screen.getByPlaceholderText('com.example.DeterministicHandler'), {
       target: { value: 'com.example.NoAgentHandler' },
     });

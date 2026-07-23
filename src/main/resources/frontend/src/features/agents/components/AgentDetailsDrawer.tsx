@@ -1,4 +1,4 @@
-import React, { FC, useEffect, useMemo, useState } from 'react';
+import React, { FC, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, BarChart3, BookOpen, Code2, FlaskConical, Loader2, Play, Sparkles, Wrench, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -448,6 +448,8 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
   onResize,
 }) => {
   const { navigate } = useRouter();
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const isCustomAgent = isCustomAgentDefinition(agent);
   const detailsQuery = useQuery({
     queryKey: ['agent-drawer-details', agent?.name],
@@ -455,6 +457,25 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
     enabled: Boolean(agent && isOpen && !isCustomAgent),
     retry: false,
   });
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const activeElement = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    if (activeElement && !activeElement.closest(`.${styles.drawer}`)) {
+      openerRef.current = activeElement;
+    }
+    const focusTimer = window.setTimeout(() => closeButtonRef.current?.focus(), 0);
+    return () => {
+      window.clearTimeout(focusTimer);
+      const focusTarget = openerRef.current;
+      openerRef.current = null;
+      window.setTimeout(() => {
+        if (focusTarget?.isConnected) focusTarget.focus({ preventScroll: true });
+      }, 0);
+    };
+  }, [isOpen]);
 
   if (!isOpen || !agent) return null;
 
@@ -512,7 +533,7 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
                 </button>
               ) : null}
             </div>
-            <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Закрыть панель">
+            <button ref={closeButtonRef} type="button" className={styles.closeButton} onClick={onClose} aria-label="Закрыть панель">
               <X size={16} />
             </button>
           </div>

@@ -6,8 +6,12 @@ import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
+import com.svedentsov.qa.orchestration.runtime.source.SourceFileRetirementService;
+import com.svedentsov.qa.orchestration.runtime.source.SourceGrantService;
 import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
+import com.svedentsov.qa.orchestration.runtime.source.SourceTombstoneLookupService;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
+import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.application.service.FileContentService;
 import lombok.RequiredArgsConstructor;
@@ -44,13 +48,21 @@ public class KnowledgeBaseService {
     private final IndexingPipelineService indexingPipelineService;
     private final FileContentService fileContentService;
     private final SecurityContextAccessor securityContextAccessor;
+    private final SourceGrantService sourceGrantService;
+    private final SourceFileRetirementService sourceRetirementService;
+    private final SourceTombstoneLookupService sourceTombstoneLookupService;
 
     public Flux<KnowledgePage> getAllPages() {
-        return repository.findAllByOrderByUpdatedAtDesc();
+        return currentUiAccess()
+                .flatMapMany(access -> repository.findAllByOrderByUpdatedAtDesc()
+                        .filterWhen(page -> canReadPage(access, page)));
     }
 
     public Mono<KnowledgePage> getPage(UUID id) {
-        return repository.findById(id);
+        return currentUiAccess()
+                .flatMap(access -> repository.findById(id)
+                        .filterWhen(page -> canReadPage(access, page))
+                        .switchIfEmpty(pageNotFound(id)));
     }
 
     public Flux<Document> getDocuments(List<UUID> pageIds) {
@@ -103,9 +115,11 @@ public class KnowledgeBaseService {
         if (titlePattern == null || titlePattern.isBlank() || limit <= 0) {
             return Flux.empty();
         }
-        return repository.searchByTitle(titlePattern)
-                .take(limit)
-                .map(this::toDocument);
+        return currentUiAccess()
+                .flatMapMany(access -> repository.searchByTitle(titlePattern)
+                        .filterWhen(page -> canReadPage(access, page))
+                        .take(limit)
+                        .map(this::toDocument));
     }
 
     private Document toDocument(KnowledgePage page) {
@@ -132,10 +146,9 @@ public class KnowledgeBaseService {
     private Mono<List<KnowledgePage>> loadPagesInOrder(List<UUID> pageIds) {
         return Flux.fromIterable(pageIds)
                 .concatMap(pageId -> Mono.defer(() -> repository.findById(pageId))
-                        .switchIfEmpty(Mono.error(new SourceResolutionException(
-                                SourceFailureCode.SOURCE_NOT_FOUND,
-                                pageId
-                        )))
+                        .switchIfEmpty(sourceTombstoneLookupService
+                                .classifyMissingKnowledgePage(pageId)
+                                .flatMap(code -> Mono.error(new SourceResolutionException(code, pageId))))
                         .onErrorMap(error -> !(error instanceof SourceResolutionException),
                                 error -> new SourceResolutionException(
                                         SourceFailureCode.SOURCE_NOT_READY,
@@ -158,53 +171,50 @@ public class KnowledgeBaseService {
         }
 
         List<KnowledgePage> privatePages = pages.stream()
-                .filter(page -> hasText(page.getSourceOwnerId()))
+                .filter(page -> page.getOwnerUserId() != null || hasText(page.getSourceOwnerId()))
                 .toList();
         if (privatePages.isEmpty()) {
             return Mono.just(new PageAuthorization(null));
         }
 
         UUID firstPrivatePageId = privatePages.getFirst().getId();
-        return currentUsername(firstPrivatePageId)
-                .flatMap(owner -> {
-                    KnowledgePage foreignPage = privatePages.stream()
-                            .filter(page -> !owner.equals(page.getSourceOwnerId().trim()))
-                            .findFirst()
-                            .orElse(null);
-                    if (foreignPage != null) {
-                        return Mono.error(new SourceResolutionException(
-                                SourceFailureCode.SOURCE_FORBIDDEN,
-                                foreignPage.getId()
-                        ));
-                    }
+        return currentUiAccessForSource(firstPrivatePageId)
+                .flatMap(access -> Flux.fromIterable(privatePages)
+                        .concatMap(page -> canReadPage(access, page)
+                                .filter(Boolean::booleanValue)
+                                .switchIfEmpty(Mono.error(new SourceResolutionException(
+                                        SourceFailureCode.SOURCE_FORBIDDEN,
+                                        page.getId()
+                                )))
+                                .thenReturn(page))
+                        .then(Mono.defer(() -> {
+                            KnowledgePage gonePage = privatePages.stream()
+                                    .filter(page -> hasText(page.getSourceOwnerId()))
+                                    .filter(page -> page.getSourceFileId() == null)
+                                    .findFirst()
+                                    .orElse(null);
+                            if (gonePage != null) {
+                                return Mono.error(new SourceResolutionException(
+                                        SourceFailureCode.SOURCE_GONE,
+                                        gonePage.getId()
+                                ));
+                            }
 
-                    KnowledgePage gonePage = privatePages.stream()
-                            .filter(page -> page.getSourceFileId() == null)
-                            .findFirst()
-                            .orElse(null);
-                    if (gonePage != null) {
-                        return Mono.error(new SourceResolutionException(
-                                SourceFailureCode.SOURCE_GONE,
-                                gonePage.getId()
-                        ));
-                    }
-
-                    List<UUID> linkedFileIds = privatePages.stream()
-                            .map(KnowledgePage::getSourceFileId)
-                            .filter(Objects::nonNull)
-                            .collect(Collectors.collectingAndThen(
-                                    Collectors.toCollection(LinkedHashSet::new),
-                                    ArrayList::new
-                            ));
-                    return fileContentService.authorizeExplicitFiles(linkedFileIds)
-                            .flatMap(authorizedFiles -> owner.equals(authorizedFiles.owner())
-                                            && authorizedFiles.fileIds().equals(linkedFileIds)
-                                    ? Mono.just(new PageAuthorization(owner))
-                                    : Mono.error(new SourceResolutionException(
-                                            SourceFailureCode.SOURCE_FORBIDDEN,
-                                            firstPrivatePageId
-                                    )));
-                });
+                            List<UUID> linkedFileIds = privatePages.stream()
+                                    .map(KnowledgePage::getSourceFileId)
+                                    .filter(Objects::nonNull)
+                                    .collect(Collectors.collectingAndThen(
+                                            Collectors.toCollection(LinkedHashSet::new),
+                                            ArrayList::new
+                                    ));
+                            return fileContentService.authorizeExplicitFiles(linkedFileIds)
+                                    .flatMap(authorizedFiles -> authorizedFiles.fileIds().equals(linkedFileIds)
+                                            ? Mono.just(new PageAuthorization(access.username()))
+                                            : Mono.error(new SourceResolutionException(
+                                                    SourceFailureCode.SOURCE_FORBIDDEN,
+                                                    firstPrivatePageId
+                                            )));
+                        })));
     }
 
     private Mono<Void> verifyStableLineage(
@@ -231,7 +241,8 @@ public class KnowledgeBaseService {
             if (!Objects.equals(initial.getId(), rechecked.getId())
                     || !Objects.equals(initial.getSourceFileId(), rechecked.getSourceFileId())
                     || !Objects.equals(normalizeOwner(initial.getSourceOwnerId()),
-                    normalizeOwner(rechecked.getSourceOwnerId()))) {
+                    normalizeOwner(rechecked.getSourceOwnerId()))
+                    || !Objects.equals(initial.getOwnerUserId(), rechecked.getOwnerUserId())) {
                 return Mono.error(new SourceResolutionException(
                         SourceFailureCode.SOURCE_NOT_READY,
                         initial.getId()
@@ -241,13 +252,8 @@ public class KnowledgeBaseService {
         return Mono.empty();
     }
 
-    private Mono<String> currentUsername(UUID sourceId) {
-        return Mono.defer(() -> {
-                    Mono<String> username = securityContextAccessor.getCurrentUsername();
-                    return username == null ? Mono.empty() : username;
-                })
-                .filter(this::hasText)
-                .map(String::trim)
+    private Mono<UiAccess> currentUiAccessForSource(UUID sourceId) {
+        return currentUiAccess()
                 .switchIfEmpty(Mono.error(new SourceResolutionException(
                         SourceFailureCode.SOURCE_FORBIDDEN,
                         sourceId
@@ -270,17 +276,19 @@ public class KnowledgeBaseService {
 
     @Transactional
     public Mono<KnowledgePage> savePage(KnowledgePage page) {
-        return Mono.defer(() -> {
+        return currentUiAccess().flatMap(access -> Mono.defer(() -> {
             String normalizedTitle = normalizePageTitle(page.getTitle());
             Mono<KnowledgePage> pageToSave;
             if (page.getId() == null) {
                 page.setTitle(normalizedTitle);
+                page.setOwnerUserId(UUID.fromString(access.userId()));
                 page.setStatus(STATUS_PENDING);
                 page.setErrorMessage(null);
                 pageToSave = Mono.just(page);
             } else {
                 pageToSave = repository.findById(page.getId())
-                        .switchIfEmpty(Mono.error(new ResourceNotFoundException("Page not found: " + page.getId())))
+                        .switchIfEmpty(pageNotFound(page.getId()))
+                        .flatMap(existing -> requireWriteAccess(access, existing).thenReturn(existing))
                         .map(existing -> {
                             existing.setTitle(normalizedTitle);
                             existing.setContent(page.getContent());
@@ -303,36 +311,61 @@ public class KnowledgeBaseService {
             }
 
             return pageToSave
-                    .flatMap(repository::save);
-        });
+                    .flatMap(repository::save)
+                    .flatMap(saved -> registerManualSource(saved, access).thenReturn(saved));
+        }));
     }
 
     @Transactional
     public Mono<KnowledgePage> updatePageTitle(UUID id, String title) {
-        return Mono.defer(() -> {
+        return currentUiAccess().flatMap(access -> Mono.defer(() -> {
             String normalizedTitle = normalizePageTitle(title);
             return repository.findById(id)
-                    .switchIfEmpty(Mono.error(new ResourceNotFoundException("Page not found: " + id)))
+                    .switchIfEmpty(pageNotFound(id))
+                    .flatMap(existing -> requireWriteAccess(access, existing).thenReturn(existing))
                     .map(existing -> {
                         existing.setTitle(normalizedTitle);
                         existing.setStatus(STATUS_PENDING);
                         existing.setErrorMessage(null);
                         return existing;
                     })
-                    .flatMap(repository::save);
-        });
+                    .flatMap(repository::save)
+                    .flatMap(saved -> registerManualSource(saved, access).thenReturn(saved));
+        }));
+    }
+
+    private Mono<Void> registerManualSource(KnowledgePage page, UiAccess access) {
+        if (page == null
+                || page.getId() == null
+                || page.getOwnerUserId() == null
+                || page.getSourceFileId() != null
+                || hasText(page.getSourceOwnerId())) {
+            return Mono.empty();
+        }
+        return sourceGrantService.registerManualKnowledgePageSource(
+                page.getId(),
+                access.userId(),
+                access.username()
+        );
     }
 
     @Transactional
     public Mono<KnowledgePage> updatePageSpace(UUID id, UUID spaceId) {
-        return repository.findById(id)
-                .switchIfEmpty(Mono.error(new ResourceNotFoundException("Page not found: " + id)))
-                .flatMap(existing -> {
-                    existing.setSpaceId(spaceId);
-                    return repository.save(existing);
-                })
-                .flatMap(saved -> treeNodeRepository.deleteByItemTypeAndItemId("PAGE", id)
-                        .thenReturn(saved));
+        return currentUiAccess()
+                .flatMap(access -> repository.findById(id)
+                        .switchIfEmpty(pageNotFound(id))
+                        .flatMap(existing -> requireWriteAccess(access, existing).thenReturn(existing))
+                        .flatMap(existing -> {
+                            existing.setSpaceId(spaceId);
+                            return repository.save(existing);
+                        })
+                        .flatMap(saved -> sourceGrantService.syncKnowledgePageSpace(
+                                        id,
+                                        spaceId,
+                                        access.username()
+                                )
+                                .then(treeNodeRepository.deleteByItemTypeAndItemId("PAGE", id))
+                                .thenReturn(saved)));
     }
 
     private String normalizePageTitle(String title) {
@@ -385,12 +418,34 @@ public class KnowledgeBaseService {
 
     @Transactional
     public Mono<Void> deletePage(UUID id) {
-        String documentId = "kb::" + id;
-        indexingPipelineService.cancelIndexing(documentId);
-        return repository.deleteById(id)
-                .then(treeNodeRepository.deleteByItemTypeAndItemId("PAGE", id))
-                .then(indexingPipelineService.delete(List.of(documentId)))
-                .then();
+        return currentUiAccess()
+                .flatMap(access -> repository.findById(id)
+                        .switchIfEmpty(pageNotFound(id))
+                        .flatMap(existing -> requireWriteAccess(access, existing)
+                                .then(retireManualPageSource(existing, access)))
+                        .then(Mono.defer(() -> {
+                            String documentId = "kb::" + id;
+                            indexingPipelineService.cancelIndexing(documentId);
+                            return repository.deleteById(id)
+                                    .then(treeNodeRepository.deleteByItemTypeAndItemId("PAGE", id))
+                                    .then(indexingPipelineService.delete(List.of(documentId)))
+                                    .then();
+                        })));
+    }
+
+    private Mono<Void> retireManualPageSource(KnowledgePage page, UiAccess access) {
+        if (page.getSourceFileId() != null) {
+            return Mono.empty();
+        }
+        RequestIdentity identity = RequestIdentity.authenticated(
+                access.username(),
+                access.userId(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of()
+        );
+        return sourceRetirementService.retireKnowledgePage(page.getId(), identity);
     }
 
     @Transactional
@@ -398,20 +453,158 @@ public class KnowledgeBaseService {
         if (ids == null || ids.isEmpty()) {
             return Flux.empty();
         }
-        return repository.findAllById(ids)
-                .collectList()
-                .flatMapMany(pages -> {
-                    List<Mono<KnowledgePage>> updateMonos = pages.stream()
-                            .map(page -> {
-                                page.setStatus(STATUS_INDEXING);
-                                page.setErrorMessage(null);
-                                return repository.save(page);
-                            })
-                            .collect(Collectors.toList());
+        return currentUiAccess()
+                .flatMapMany(access -> Flux.fromIterable(ids)
+                        .concatMap(id -> repository.findById(id)
+                                .switchIfEmpty(pageNotFound(id))
+                                .flatMap(page -> requireWriteAccess(access, page).thenReturn(page)))
+                        .collectList()
+                        .flatMapMany(pages -> {
+                            List<Mono<KnowledgePage>> updateMonos = pages.stream()
+                                    .map(page -> {
+                                        page.setStatus(STATUS_INDEXING);
+                                        page.setErrorMessage(null);
+                                        return repository.save(page);
+                                    })
+                                    .collect(Collectors.toList());
 
-                    return Flux.concat(updateMonos)
-                            .concatMap(page -> indexPage(page).thenReturn(page));
-                });
+                            return Flux.concat(updateMonos)
+                                    .concatMap(page -> indexPage(page).thenReturn(page));
+                        }));
+    }
+
+    public Mono<Boolean> canEditPage(KnowledgePage page) {
+        return currentUiAccess().map(access -> hasWriteAccess(access, page));
+    }
+
+    public Mono<Boolean> canManagePageGrants(KnowledgePage page) {
+        if (page == null || page.getId() == null) {
+            return Mono.just(false);
+        }
+        return currentUiAccess()
+                .flatMap(access -> sourceGrantService.canManageKnowledgePage(page.getId(), access.username()));
+    }
+
+    public Flux<SourceGrantService.SourceGrantView> listPageGrants(UUID pageId) {
+        return currentUiAccess()
+                .flatMapMany(access -> repository.findById(pageId)
+                        .switchIfEmpty(pageNotFound(pageId))
+                        .flatMap(page -> requireGrantManagement(access, page).thenReturn(page))
+                        .flatMapMany(page -> sourceGrantService.listKnowledgePageGrants(
+                                pageId,
+                                access.username()
+                        )));
+    }
+
+    public Mono<SourceGrantService.SourceGrantView> grantPageRead(UUID pageId, String granteeUsername) {
+        return currentUiAccess()
+                .flatMap(access -> repository.findById(pageId)
+                        .switchIfEmpty(pageNotFound(pageId))
+                        .flatMap(page -> requireGrantManagement(access, page).thenReturn(page))
+                        .flatMap(page -> sourceGrantService.grantKnowledgePageRead(
+                                pageId,
+                                access.username(),
+                                access.userId(),
+                                granteeUsername
+                        )));
+    }
+
+    public Mono<Void> revokePageRead(UUID pageId, UUID granteeUserId) {
+        return currentUiAccess()
+                .flatMap(access -> repository.findById(pageId)
+                        .switchIfEmpty(pageNotFound(pageId))
+                        .flatMap(page -> requireGrantManagement(access, page).thenReturn(page))
+                        .flatMap(page -> sourceGrantService.revokeKnowledgePageRead(
+                                pageId,
+                                access.username(),
+                                access.userId(),
+                                granteeUserId
+                        )));
+    }
+
+    public Mono<SourceGrantService.OwnershipTransferView> transferPageOwnership(
+            UUID pageId,
+            String targetUsername
+    ) {
+        return currentUiAccess()
+                .flatMap(access -> repository.findById(pageId)
+                        .switchIfEmpty(pageNotFound(pageId))
+                        .flatMap(page -> requireWriteAccess(access, page)
+                                .then(requireGrantManagement(access, page))
+                                .thenReturn(page))
+                        .flatMap(page -> sourceGrantService.transferKnowledgePageOwnership(
+                                pageId,
+                                access.username(),
+                                access.userId(),
+                                targetUsername
+                        )));
+    }
+
+    private Mono<Boolean> canReadPage(UiAccess access, KnowledgePage page) {
+        if (page == null) {
+            return Mono.just(false);
+        }
+        UUID ownerUserId = page.getOwnerUserId();
+        String sourceOwner = normalizeOwner(page.getSourceOwnerId());
+        if (ownerUserId == null && sourceOwner == null) {
+            return Mono.just(true);
+        }
+        if (ownerUserId != null && ownerUserId.toString().equals(access.userId())) {
+            return Mono.just(true);
+        }
+        if (sourceOwner != null && sourceOwner.equals(access.username())) {
+            return Mono.just(true);
+        }
+        return sourceGrantService.canReadKnowledgePage(page.getId(), access.userId());
+    }
+
+    private Mono<Void> requireWriteAccess(UiAccess access, KnowledgePage page) {
+        return hasWriteAccess(access, page) ? Mono.empty() : pageNotFound(page == null ? null : page.getId());
+    }
+
+    private boolean hasWriteAccess(UiAccess access, KnowledgePage page) {
+        if (access == null || page == null) {
+            return false;
+        }
+        if (page.getOwnerUserId() != null) {
+            return page.getOwnerUserId().toString().equals(access.userId());
+        }
+        String sourceOwner = normalizeOwner(page.getSourceOwnerId());
+        if (sourceOwner != null) {
+            return sourceOwner.equals(access.username());
+        }
+        return access.admin();
+    }
+
+    private Mono<Void> requireGrantManagement(UiAccess access, KnowledgePage page) {
+        return sourceGrantService.canManageKnowledgePage(page.getId(), access.username())
+                .filter(Boolean::booleanValue)
+                .switchIfEmpty(pageNotFound(page.getId()))
+                .then();
+    }
+
+    private boolean hasAdminRole(List<String> roles) {
+        return roles != null && roles.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .anyMatch(role -> role.equalsIgnoreCase("ADMIN") || role.equalsIgnoreCase("ROLE_ADMIN"));
+    }
+
+    private Mono<UiAccess> currentUiAccess() {
+        return Mono.zip(
+                        securityContextAccessor.getCurrentUsername().filter(this::hasText).map(String::trim),
+                        securityContextAccessor.getCurrentUserId().filter(this::hasText).map(String::trim),
+                        securityContextAccessor.getCurrentRoles().defaultIfEmpty(List.of())
+                )
+                .map(tuple -> new UiAccess(
+                        tuple.getT1(),
+                        tuple.getT2(),
+                        hasAdminRole(tuple.getT3())
+                ));
+    }
+
+    private <T> Mono<T> pageNotFound(UUID id) {
+        return Mono.error(new ResourceNotFoundException("Page not found: " + id));
     }
 
     public record AuthorizedKnowledgePages(String owner, List<KnowledgePage> pages) {
@@ -429,5 +622,8 @@ public class KnowledgeBaseService {
         private PageAuthorization {
             owner = owner == null || owner.isBlank() ? null : owner.trim();
         }
+    }
+
+    private record UiAccess(String username, String userId, boolean admin) {
     }
 }

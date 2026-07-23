@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { Button, Checkbox, Field, Input, Select, Textarea } from '@fluentui/react-components';
 import {
   Activity,
   AlertTriangle,
@@ -12,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api';
+import { AppPageHeader } from '../../components/fluent';
 import { useUserStore, userAuditActor } from '../../state/useUserStore';
 import type {
   AgentDiagnosis,
@@ -24,6 +26,7 @@ import type {
   RepairReviewDecision,
 } from './agentDoctorApiTypes';
 import styles from './AgentDoctorHealthPage.module.css';
+import sectionStyles from '../agents/AgentSectionPage.module.css';
 
 const QUERY_KEY = ['agent-doctor-health'];
 
@@ -339,9 +342,8 @@ const ReasonForm = ({
       onSubmit();
     }}
   >
-    <label className={styles.reasonLabel}>
-      <span>Причина: {label}</span>
-      <textarea
+    <Field className={styles.reasonLabel} label={`Причина: ${label}`}>
+      <Textarea
         aria-label={`Причина: ${label}`}
         className={styles.reasonInput}
         disabled={busy}
@@ -349,15 +351,15 @@ const ReasonForm = ({
         rows={3}
         value={value}
       />
-    </label>
+    </Field>
     {error && <p className={styles.reasonError}>{error}</p>}
     <div className={styles.reasonActions}>
-      <button className={`${styles.button} ${styles.buttonPrimary}`} disabled={busy} type="submit">
+      <Button appearance="primary" className={`${styles.button} ${styles.buttonPrimary}`} disabled={busy} type="submit">
         {submitLabel}
-      </button>
-      <button className={styles.button} disabled={busy} onClick={onCancel} type="button">
+      </Button>
+      <Button appearance="secondary" className={styles.button} disabled={busy} onClick={onCancel}>
         Отмена
-      </button>
+      </Button>
     </div>
   </form>
 );
@@ -424,30 +426,30 @@ const RepairCard = ({
         </section>
       </div>
       <div className={styles.actionBar}>
-        <button
+        <Button
+          appearance="primary"
           className={`${styles.button} ${styles.buttonPrimary}`}
-          type="button"
           disabled={!canEdit || !canReview || busy}
           onClick={() => onReview(repair, 'APPROVE')}
         >
           <CheckCircle2 size={16} /> Одобрить
-        </button>
-        <button
+        </Button>
+        <Button
+          appearance="secondary"
           className={`${styles.button} ${styles.buttonDanger}`}
-          type="button"
           disabled={!canEdit || !canReview || busy}
           onClick={() => onReview(repair, 'REJECT')}
         >
           <XCircle size={16} /> Отклонить
-        </button>
-        <button
+        </Button>
+        <Button
+          appearance="secondary"
           className={styles.button}
-          type="button"
           disabled={!canEdit || !canApply || busy}
           onClick={() => onApply(repair)}
         >
           <Wrench size={16} /> Применить
-        </button>
+        </Button>
       </div>
       {pendingForRepair && (
         <ReasonForm
@@ -750,53 +752,44 @@ export const AgentDoctorHealthPage: React.FC = () => {
   const scanDiagnoses = scanDetailQuery.data?.diagnoses ?? [];
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.titleBlock}>
-          <p className={styles.eyebrow}>Среда выполнения агента</p>
-          <h1 className={styles.title}>Здоровье агентов</h1>
-          <p className={styles.subtitle}>
-            Сканы здоровья агентов, диагнозы с доказательствами и ремонтные предложения через подтверждение.
-          </p>
-        </div>
-        <div className={styles.headerActions}>
-          <button className={styles.button} type="button" onClick={invalidate} disabled={busy}>
+    <div className={`${styles.page} ${sectionStyles.page}`}>
+      <AppPageHeader
+        className={`${styles.header} ${sectionStyles.header}`}
+        title="Здоровье агентов"
+        description="Сканы здоровья агентов, диагнозы с доказательствами и ремонтные предложения через подтверждение."
+        actions={(
+          <Button appearance="secondary" className={styles.button} onClick={invalidate} disabled={busy}>
             <RefreshCw size={16} /> Обновить
-          </button>
-        </div>
-      </header>
+          </Button>
+        )}
+      />
 
       <HealthStats diagnostics={diagnosticsQuery.data} scans={scans} diagnoses={diagnoses} />
 
       <section className={styles.workflowBar}>
-        <label className={styles.field}>
-          <span>Агент</span>
-          <input value={agentId} onChange={(event) => setAgentId(event.target.value)} placeholder="id агента" />
-        </label>
-        <label className={styles.field}>
-          <span>Режим выполнения</span>
-          <input value={runtimeMode} onChange={(event) => setRuntimeMode(event.target.value)} placeholder="agent-default" />
-        </label>
-        <label className={styles.field}>
-          <span>Проект</span>
-          <input value={projectId} onChange={(event) => setProjectId(event.target.value)} placeholder="id проекта" />
-        </label>
-        <label className={styles.checkboxField}>
-          <input
+        <Field className={styles.field} label="Агент">
+          <Input value={agentId} onChange={(event) => setAgentId(event.target.value)} placeholder="id агента" />
+        </Field>
+        <Field className={styles.field} label="Режим выполнения">
+          <Input value={runtimeMode} onChange={(event) => setRuntimeMode(event.target.value)} placeholder="agent-default" />
+        </Field>
+        <Field className={styles.field} label="Проект">
+          <Input value={projectId} onChange={(event) => setProjectId(event.target.value)} placeholder="id проекта" />
+        </Field>
+        <Checkbox
+          className={styles.checkboxField}
             checked={includeRepairProposals}
-            onChange={(event) => setIncludeRepairProposals(event.target.checked)}
-            type="checkbox"
-          />
-          <span>Предлагать ремонт</span>
-        </label>
-        <button
+            onChange={(_, data) => setIncludeRepairProposals(data.checked === true)}
+            label="Предлагать ремонт"
+        />
+        <Button
+          appearance="primary"
           className={`${styles.button} ${styles.buttonPrimary}`}
-          type="button"
           disabled={!canEdit || busy || Boolean(scanInputError)}
           onClick={runScan}
         >
           <PlayCircle size={16} /> Запустить скан
-        </button>
+        </Button>
         {scanInputError && <p className={styles.reasonError}>{scanInputError}</p>}
       </section>
 
@@ -810,9 +803,9 @@ export const AgentDoctorHealthPage: React.FC = () => {
             {scans.length === 0 ? (
               <div className={styles.empty}>Нет сканов здоровья</div>
             ) : scans.map((scan) => (
-              <button
+              <Button
+                appearance="subtle"
                 key={scan.id}
-                type="button"
                 aria-label={`Открыть скан ${scan.agentId}`}
                 className={`${styles.itemRow} ${selectedScan?.id === scan.id ? styles.itemRowActive : ''}`}
                 onClick={() => setSelectedScanId(scan.id)}
@@ -826,7 +819,7 @@ export const AgentDoctorHealthPage: React.FC = () => {
                   </span>
                 </span>
                 <span className={styles.scorePill}>{pct(scan.score.overall)}</span>
-              </button>
+              </Button>
             ))}
           </div>
           <div className={styles.inlineDetail}>
@@ -844,23 +837,24 @@ export const AgentDoctorHealthPage: React.FC = () => {
         <section className={styles.panel}>
           <div className={styles.panelHeader}>
             <h2 className={styles.panelTitle}>Диагнозы</h2>
-            <select
+            <Select
               className={styles.select}
               value={status}
               onChange={(event) => setStatus(event.target.value as DiagnosisStatus | '')}
+              aria-label="Статус диагноза"
             >
               {statusOptions.map((option) => (
                 <option key={option.label} value={option.value}>{option.label}</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className={styles.itemList}>
             {diagnoses.length === 0 ? (
               <div className={styles.empty}>Нет диагнозов</div>
             ) : diagnoses.map((diagnosis) => (
-              <button
+              <Button
+                appearance="subtle"
                 key={diagnosis.id}
-                type="button"
                 aria-label={`Открыть диагноз ${diagnosis.title}`}
                 className={`${styles.itemRow} ${selectedDiagnosis?.id === diagnosis.id ? styles.itemRowActive : ''}`}
                 onClick={() => setSelectedDiagnosisId(diagnosis.id)}
@@ -874,7 +868,7 @@ export const AgentDoctorHealthPage: React.FC = () => {
                   </span>
                 </span>
                 <span className={styles.scorePill}>{pct(diagnosis.confidence)}</span>
-              </button>
+              </Button>
             ))}
           </div>
           {scanDiagnoses.length > 0 && (
@@ -882,14 +876,14 @@ export const AgentDoctorHealthPage: React.FC = () => {
               <h3 className={styles.sectionTitle}>Диагнозы выбранного скана</h3>
               <div className={styles.meta}>
                 {scanDiagnoses.slice(0, 6).map((diagnosis) => (
-                  <button
+                  <Button
+                    appearance="subtle"
                     className={styles.badgeButton}
                     key={diagnosis.id}
-                    type="button"
                     onClick={() => setSelectedDiagnosisId(diagnosis.id)}
                   >
                     {diagnosis.title}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -919,22 +913,22 @@ export const AgentDoctorHealthPage: React.FC = () => {
               </div>
 
               <div className={styles.actionBar}>
-                <button
+                <Button
+                  appearance="secondary"
                   className={styles.button}
-                  type="button"
                   disabled={!canEdit || ['DISMISSED', 'RESOLVED'].includes(selectedDiagnosis.status) || busy}
                   onClick={dismissDiagnosis}
                 >
                   <XCircle size={16} /> Закрыть
-                </button>
-                <button
+                </Button>
+                <Button
+                  appearance="primary"
                   className={`${styles.button} ${styles.buttonPrimary}`}
-                  type="button"
                   disabled={!canEdit || busy}
                   onClick={verifyDiagnosis}
                 >
                   <ShieldCheck size={16} /> Проверить
-                </button>
+                </Button>
               </div>
 
               {(pendingAction?.kind === 'diagnosis-dismiss' || pendingAction?.kind === 'diagnosis-verify')

@@ -6,6 +6,7 @@ import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Objects;
@@ -51,6 +52,25 @@ public class AgentChatBranchService {
      */
     @Transactional
     public Mono<UUID> forkForRegeneration(UUID sessionId, UUID forkPointTurnId, String actorId) {
+        return fork(sessionId, forkPointTurnId, actorId, true);
+    }
+
+    /**
+     * Creates a fork whose ancestor transcript ends immediately before the edited USER turn.
+     * Unlike regeneration, source bindings are not copied: the replacement turn must establish
+     * its own authorized source fingerprint.
+     */
+    @Transactional
+    public Mono<UUID> forkForEditedTurn(UUID sessionId, UUID forkPointTurnId, String actorId) {
+        return fork(sessionId, forkPointTurnId, actorId, false);
+    }
+
+    private Mono<UUID> fork(
+            UUID sessionId,
+            UUID forkPointTurnId,
+            String actorId,
+            boolean includeForkPoint
+    ) {
         Objects.requireNonNull(sessionId, "sessionId");
         Objects.requireNonNull(forkPointTurnId, "forkPointTurnId");
         String actor = safeActor(actorId);
@@ -64,13 +84,22 @@ public class AgentChatBranchService {
                 .switchIfEmpty(Mono.error(new ResourceNotFoundException(BRANCH_NOT_FOUND)))
                 .flatMap(parent -> {
                     UUID forkId = UUID.randomUUID();
-                    return repository.insertFork(
+                    Mono<AgentChatBranch> inserted = includeForkPoint
+                            ? repository.insertFork(
                                     forkId,
                                     sessionId,
                                     parent.branchId(),
                                     forkPointTurnId,
                                     actor
                             )
+                            : repository.insertEditedFork(
+                                    forkId,
+                                    sessionId,
+                                    parent.branchId(),
+                                    forkPointTurnId,
+                                    actor
+                            );
+                    return inserted
                             .switchIfEmpty(Mono.error(new IllegalStateException(
                                     "Durable fork insert returned no row"
                             )))
@@ -83,15 +112,24 @@ public class AgentChatBranchService {
                                                     "Fork activation failed CAS"
                                             )))
                                     )
-                                    .flatMap(activeFork -> repository.copyActiveBindings(
-                                                    sessionId,
-                                                    parent.branchId(),
-                                                    activeFork.branchId(),
-                                                    forkPointTurnId,
-                                                    actor
-                                            )
-                                            .thenReturn(activeFork.branchId())));
+                                    .flatMap(activeFork -> includeForkPoint
+                                            ? repository.copyActiveBindings(
+                                                            sessionId,
+                                                            parent.branchId(),
+                                                            activeFork.branchId(),
+                                                            forkPointTurnId,
+                                                            actor
+                                                    )
+                                                    .thenReturn(activeFork.branchId())
+                                            : Mono.just(activeFork.branchId())));
                 });
+    }
+
+    @Transactional(readOnly = true)
+    public Flux<AgentChatBranchOption> listBranches(UUID sessionId, String actorId) {
+        Objects.requireNonNull(sessionId, "sessionId");
+        return verifyOwnedSession(sessionId, actorId)
+                .thenMany(repository.listBranchOptions(sessionId));
     }
 
     /** Selects the durable branch recorded on an owned-session ASSISTANT message. */

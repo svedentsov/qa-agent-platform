@@ -2,6 +2,8 @@ import type {
     CreatePageTreeNodeRequest,
     KnowledgePage,
     KnowledgePageTreeNode,
+    KnowledgeOwnershipTransfer,
+    KnowledgeSourceGrant,
     MovePageTreeNodeRequest,
     UpdateKnowledgePageSpaceRequest,
     UpdateKnowledgePageTitleRequest,
@@ -40,6 +42,18 @@ export const createKnowledgeApi = ({apiClient, apiClientVoid, handleApi}: Knowle
     reindexKnowledgePages: (ids: string[]) => handleApi(() => apiClient<KnowledgePage[]>('/knowledge-base/reindex', {
         method: 'POST',
         body: JSON.stringify(ids)
+    })),
+    getKnowledgePageGrants: (id: string) => handleApi(() => apiClient<KnowledgeSourceGrant[]>(`/knowledge-base/${id}/grants`)),
+    grantKnowledgePageRead: (id: string, username: string) => handleApi(() => apiClient<KnowledgeSourceGrant>(`/knowledge-base/${id}/grants`, {
+        method: 'POST',
+        body: JSON.stringify({username})
+    })),
+    revokeKnowledgePageRead: (id: string, granteeUserId: string) => handleApi(() => apiClientVoid(`/knowledge-base/${id}/grants/${granteeUserId}`, {
+        method: 'DELETE'
+    })),
+    transferKnowledgePageOwnership: (id: string, username: string) => handleApi(() => apiClient<KnowledgeOwnershipTransfer>(`/knowledge-base/${id}/ownership-transfer`, {
+        method: 'POST',
+        body: JSON.stringify({username})
     })),
     getKnowledgePageTree: (spaceId?: string | null) => {
         const query = spaceId ? `?spaceId=${encodeURIComponent(spaceId)}` : '';

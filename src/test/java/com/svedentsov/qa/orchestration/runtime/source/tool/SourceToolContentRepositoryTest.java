@@ -9,6 +9,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SourceToolContentRepositoryTest {
 
     @Test
+    void liveAclPredicateIncludesRevocableSpaceMembership() throws Exception {
+        Class<?> aclSql = Class.forName(
+                "com.svedentsov.qa.orchestration.runtime.source.tool.SourceToolContentRepository$AclSql"
+        );
+        var factory = aclSql.getDeclaredMethod(
+                "from",
+                com.svedentsov.qa.shared.security.RequestIdentity.class
+        );
+        factory.setAccessible(true);
+        Object value = factory.invoke(null, com.svedentsov.qa.shared.security.RequestIdentity.authenticated(
+                "member", java.util.UUID.randomUUID().toString(), java.util.List.of(), java.util.List.of(),
+                java.util.List.of(), java.util.List.of()
+        ));
+        var predicate = aclSql.getDeclaredMethod("predicate");
+        predicate.setAccessible(true);
+
+        assertThat((String) predicate.invoke(value))
+                .contains("knowledge_space_memberships", "membership.revoked_at IS NULL");
+    }
+
+    @Test
     void utf8BoundNeverSplitsCodePointsOrExceedsByteAndCharacterBudgets() {
         String value = "A😀Б-C";
 

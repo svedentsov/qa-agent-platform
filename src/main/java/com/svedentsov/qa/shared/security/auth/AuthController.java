@@ -88,43 +88,75 @@ public class AuthController {
         UUID attemptId = UUID.randomUUID();
         String username = request.username().trim();
         String remoteAddress = remoteAddress(exchange);
-        LoginAttemptLimiter.LoginThrottleDecision throttle = loginAttemptLimiter.tryAcquire(username, remoteAddress);
-        if (!throttle.permitted()) {
-            auditLogger.loginThrottled(username, remoteAddress, throttle.retryAfterSeconds());
-            Instant occurredAt = Instant.now();
-            return runtimeReceipt("auth.login.throttled", "login_attempt", attemptId, occurredAt)
-                    .then(canonicalAudit.loginThrottled(attemptId, occurredAt))
-                    .then(Mono.error(new LoginRateLimitExceededException(throttle.retryAfterSeconds())));
-        }
+        return loginAttemptLimiter.tryAcquire(username, remoteAddress)
+                .flatMap(throttle -> {
+                    if (!throttle.permitted()) {
+                        auditLogger.loginThrottled(
+                                username, remoteAddress, throttle.retryAfterSeconds()
+                        );
+                        Instant occurredAt = Instant.now();
+                        return runtimeReceipt(
+                                        "auth.login.throttled", "login_attempt",
+                                        attemptId, occurredAt
+                                )
+                                .then(canonicalAudit.loginThrottled(attemptId, occurredAt))
+                                .then(Mono.error(new LoginRateLimitExceededException(
+                                        throttle.retryAfterSeconds()
+                                )));
+                    }
 
-        Authentication candidate = UsernamePasswordAuthenticationToken.unauthenticated(
-                username,
-                request.password()
-        );
-        return authenticationService.authenticate(candidate)
-                .switchIfEmpty(Mono.error(InvalidCredentialsException::new))
-                .onErrorMap(AuthenticationException.class, ignored -> new InvalidCredentialsException())
-                .flatMap(authentication -> loginLifecycleService == null
-                        ? Mono.just(authentication)
-                        : loginLifecycleService.completeSuccessfulAuthentication(authentication, request.password()))
-                .flatMap(authentication -> {
-                    Instant occurredAt = Instant.now();
-                    return runtimeReceipt("auth.login.succeeded", "login_attempt", attemptId, occurredAt)
-                        .then(canonicalAudit.loginSucceeded(attemptId, occurredAt, authentication))
-                        .then(establishSession(exchange, authentication))
-                        .thenReturn(authentication);
-                })
-                .map(authentication -> {
-                    loginAttemptLimiter.onAuthenticationSuccess(username, remoteAddress);
-                    auditLogger.loginSucceeded(authentication.getName(), remoteAddress, isAdministrator(authentication));
-                    return new AuthSessionResponse(AuthUser.from(authentication));
-                })
-                .onErrorResume(InvalidCredentialsException.class, failure -> {
-                    auditLogger.loginFailed(username, remoteAddress);
-                    Instant occurredAt = Instant.now();
-                    return runtimeReceipt("auth.login.failed", "login_attempt", attemptId, occurredAt)
-                            .then(canonicalAudit.loginFailed(attemptId, occurredAt))
-                            .then(Mono.error(failure));
+                    Authentication candidate = UsernamePasswordAuthenticationToken.unauthenticated(
+                            username,
+                            request.password()
+                    );
+                    return authenticationService.authenticate(candidate)
+                            .switchIfEmpty(Mono.error(InvalidCredentialsException::new))
+                            .onErrorMap(
+                                    AuthenticationException.class,
+                                    ignored -> new InvalidCredentialsException()
+                            )
+                            .flatMap(authentication -> loginLifecycleService == null
+                                    ? Mono.just(authentication)
+                                    : loginLifecycleService.completeSuccessfulAuthentication(
+                                            authentication, request.password()
+                                    ))
+                            .flatMap(authentication -> loginAttemptLimiter
+                                    .onAuthenticationSuccess(username, remoteAddress)
+                                    .then(Mono.defer(() -> {
+                                        Instant occurredAt = Instant.now();
+                                        return runtimeReceipt(
+                                                        "auth.login.succeeded", "login_attempt",
+                                                        attemptId, occurredAt
+                                                )
+                                                .then(canonicalAudit.loginSucceeded(
+                                                        attemptId, occurredAt, authentication
+                                                ))
+                                                .then(establishSession(exchange, authentication))
+                                                .thenReturn(authentication);
+                                    })))
+                            .map(authentication -> {
+                                auditLogger.loginSucceeded(
+                                        authentication.getName(), remoteAddress,
+                                        isAdministrator(authentication)
+                                );
+                                return new AuthSessionResponse(AuthUser.from(authentication));
+                            })
+                            .onErrorResume(InvalidCredentialsException.class, failure -> {
+                                auditLogger.loginFailed(username, remoteAddress);
+                                return loginAttemptLimiter
+                                        .onAuthenticationFailure(username, remoteAddress)
+                                        .then(Mono.defer(() -> {
+                                            Instant occurredAt = Instant.now();
+                                            return runtimeReceipt(
+                                                            "auth.login.failed", "login_attempt",
+                                                            attemptId, occurredAt
+                                                    )
+                                                    .then(canonicalAudit.loginFailed(
+                                                            attemptId, occurredAt
+                                                    ))
+                                                    .then(Mono.error(failure));
+                                        }));
+                            });
                 });
     }
 
@@ -140,54 +172,97 @@ public class AuthController {
                 .switchIfEmpty(Mono.error(AuthenticationRequiredException::new))
                 .flatMap(current -> {
                     String username = current.getName();
-                    LoginAttemptLimiter.LoginThrottleDecision throttle =
-                            loginAttemptLimiter.tryAcquire(username, remoteAddress);
-                    if (!throttle.permitted()) {
-                        auditLogger.loginThrottled(username, remoteAddress, throttle.retryAfterSeconds());
-                        Instant occurredAt = Instant.now();
-                        return runtimeReceipt(
-                                        "auth.login.throttled", "reauthentication_attempt",
-                                        attemptId, occurredAt
-                                )
-                                .then(canonicalAudit.reauthenticationThrottled(attemptId, occurredAt))
-                                .then(Mono.error(new LoginRateLimitExceededException(
-                                        throttle.retryAfterSeconds()
-                                )));
-                    }
-                    Authentication candidate = UsernamePasswordAuthenticationToken.unauthenticated(
-                            username, request.password()
-                    );
-                    return authenticationService.authenticate(candidate)
-                            .switchIfEmpty(Mono.error(InvalidCredentialsException::new))
-                            .onErrorMap(AuthenticationException.class,
-                                    ignored -> new InvalidCredentialsException())
-                            .flatMap(refreshed -> {
-                                Authentication rebound = bindReauthenticatedSession(current, refreshed);
-                                Instant occurredAt = Instant.now();
-                                return runtimeReceipt(
-                                                "auth.reauthentication.succeeded",
-                                                "reauthentication_attempt", attemptId, occurredAt
+                    return loginAttemptLimiter.tryAcquire(username, remoteAddress)
+                            .flatMap(throttle -> {
+                                if (!throttle.permitted()) {
+                                    auditLogger.loginThrottled(
+                                            username, remoteAddress, throttle.retryAfterSeconds()
+                                    );
+                                    Instant occurredAt = Instant.now();
+                                    return runtimeReceipt(
+                                                    "auth.login.throttled",
+                                                    "reauthentication_attempt",
+                                                    attemptId, occurredAt
+                                            )
+                                            .then(canonicalAudit.reauthenticationThrottled(
+                                                    attemptId, occurredAt
+                                            ))
+                                            .then(Mono.error(new LoginRateLimitExceededException(
+                                                    throttle.retryAfterSeconds()
+                                            )));
+                                }
+                                Authentication candidate =
+                                        UsernamePasswordAuthenticationToken.unauthenticated(
+                                                username, request.password()
+                                        );
+                                return authenticationService.authenticate(candidate)
+                                        .switchIfEmpty(Mono.error(InvalidCredentialsException::new))
+                                        .onErrorMap(
+                                                AuthenticationException.class,
+                                                ignored -> new InvalidCredentialsException()
                                         )
-                                    .then(canonicalAudit.reauthenticationSucceeded(
-                                            attemptId, occurredAt, rebound
-                                    ))
-                                    .then(establishSession(exchange, rebound))
-                                    .thenReturn(rebound);
-                            })
-                            .map(refreshed -> {
-                                loginAttemptLimiter.onAuthenticationSuccess(username, remoteAddress);
-                                auditLogger.reauthenticated(username, remoteAddress, isAdministrator(refreshed));
-                                return new AuthSessionResponse(AuthUser.from(refreshed));
-                            })
-                            .onErrorResume(InvalidCredentialsException.class, failure -> {
-                                auditLogger.loginFailed(username, remoteAddress);
-                                Instant occurredAt = Instant.now();
-                                return runtimeReceipt(
-                                                "auth.login.failed", "reauthentication_attempt",
-                                                attemptId, occurredAt
-                                        )
-                                        .then(canonicalAudit.reauthenticationFailed(attemptId, occurredAt))
-                                        .then(Mono.error(failure));
+                                        .flatMap(refreshed -> {
+                                            Authentication rebound = bindReauthenticatedSession(
+                                                    current, refreshed
+                                            );
+                                            return loginAttemptLimiter
+                                                    .onAuthenticationSuccess(
+                                                            username, remoteAddress
+                                                    )
+                                                    .then(Mono.defer(() -> {
+                                                        Instant occurredAt = Instant.now();
+                                                        return runtimeReceipt(
+                                                                        "auth.reauthentication.succeeded",
+                                                                        "reauthentication_attempt",
+                                                                        attemptId, occurredAt
+                                                                )
+                                                                .then(canonicalAudit
+                                                                        .reauthenticationSucceeded(
+                                                                                attemptId,
+                                                                                occurredAt,
+                                                                                rebound
+                                                                        ))
+                                                                .then(establishSession(
+                                                                        exchange, rebound
+                                                                ))
+                                                                .thenReturn(rebound);
+                                                    }));
+                                        })
+                                        .map(refreshed -> {
+                                            auditLogger.reauthenticated(
+                                                    username, remoteAddress,
+                                                    isAdministrator(refreshed)
+                                            );
+                                            return new AuthSessionResponse(
+                                                    AuthUser.from(refreshed)
+                                            );
+                                        })
+                                        .onErrorResume(
+                                                InvalidCredentialsException.class,
+                                                failure -> {
+                                                    auditLogger.loginFailed(
+                                                            username, remoteAddress
+                                                    );
+                                                    return loginAttemptLimiter
+                                                            .onAuthenticationFailure(
+                                                                    username, remoteAddress
+                                                            )
+                                                            .then(Mono.defer(() -> {
+                                                                Instant occurredAt = Instant.now();
+                                                                return runtimeReceipt(
+                                                                                "auth.login.failed",
+                                                                                "reauthentication_attempt",
+                                                                                attemptId, occurredAt
+                                                                        )
+                                                                        .then(canonicalAudit
+                                                                                .reauthenticationFailed(
+                                                                                        attemptId,
+                                                                                        occurredAt
+                                                                                ))
+                                                                        .then(Mono.error(failure));
+                                                            }));
+                                                }
+                                        );
                             });
                 });
     }

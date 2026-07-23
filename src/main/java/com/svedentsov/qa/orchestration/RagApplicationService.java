@@ -2,6 +2,7 @@ package com.svedentsov.qa.orchestration;
 
 import com.svedentsov.qa.agent.routing.QueryIntent;
 import com.svedentsov.qa.assistant.contract.AssistantErrorCode;
+import com.svedentsov.qa.assistant.contract.AssistantError;
 import com.svedentsov.qa.assistant.contract.AssistantQueryStep;
 import com.svedentsov.qa.assistant.contract.AssistantSourceCitation;
 import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
@@ -10,6 +11,7 @@ import com.svedentsov.qa.chat.domain.ChatHistoryService;
 import com.svedentsov.qa.orchestration.conversation.AcceptTurnCommand;
 import com.svedentsov.qa.orchestration.conversation.AcceptedUserTurn;
 import com.svedentsov.qa.orchestration.conversation.AssistantPayload;
+import com.svedentsov.qa.orchestration.conversation.AssistantFailureDetails;
 import com.svedentsov.qa.orchestration.conversation.ConversationSessionService;
 import com.svedentsov.qa.orchestration.conversation.ModelUsage;
 import com.svedentsov.qa.orchestration.conversation.SaveTurnCommand;
@@ -19,7 +21,10 @@ import com.svedentsov.qa.orchestration.compatibility.UniversalAssistantContractM
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.handlers.AssistantIntentHandler;
 import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
 import com.svedentsov.qa.orchestration.runtime.TurnOutcome;
+import com.svedentsov.qa.orchestration.runtime.evidence.DirectRagEvidenceCommitService;
+import com.svedentsov.qa.orchestration.stream.AssistantFailureDiagnosticCapture;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.api.dto.RagQueryResponse;
 import com.svedentsov.qa.rag.api.dto.StreamingResponsePart;
@@ -28,6 +33,7 @@ import com.svedentsov.qa.rag.domain.RagResponseProcessor;
 import com.svedentsov.qa.rag.domain.model.RagAnswer;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import com.svedentsov.qa.rag.fast.FastRagAnswerService;
+import com.svedentsov.qa.rag.fast.FastRagFileInventoryIntent;
 import com.svedentsov.qa.rag.fast.RagRouteDecisionService;
 import com.svedentsov.qa.rag.observability.RagFastRouteMetrics;
 import com.svedentsov.qa.rag.pipeline.steps.RagPipelineOrchestrator;
@@ -71,6 +77,8 @@ public class RagApplicationService implements AssistantIntentHandler {
     private final RagFastRouteMetrics routeMetrics;
     private final RagRouteDecisionService routeDecisionService;
     private final OrchestrationBackgroundProcessSupervisor backgroundSupervisor;
+    private final DirectRagEvidenceCommitService directRagEvidenceCommitService;
+    private final RagProvenanceFollowUpService provenanceFollowUpService;
 
     @Override
     public QueryIntent intent() {
@@ -116,6 +124,33 @@ public class RagApplicationService implements AssistantIntentHandler {
     }
 
     /**
+     * Executes RAG for a USER turn that was already accepted by another intent handler.
+     *
+     * <p>Source inheritance is resolved transactionally during acceptance, which is later than
+     * the transport-level intent decision. Agent mode therefore hands a canonically grounded
+     * turn to this method instead of accepting the same USER message a second time.</p>
+     */
+    Mono<RagQueryResponse> processAcceptedTurnAsync(
+        AcceptedUserTurn acceptedTurn,
+        AssistantTurnRequest effectiveRequest,
+        UUID taskId
+    ) {
+        return prepareAccepted(acceptedTurn, effectiveRequest)
+            .flatMap(prepared -> processPreparedAsync(prepared, taskId));
+    }
+
+    /** Streaming counterpart of {@link #processAcceptedTurnAsync}. */
+    Flux<AssistantStreamEvent> processAcceptedTurnStream(
+        AcceptedUserTurn acceptedTurn,
+        AssistantTurnRequest effectiveRequest,
+        UUID taskId
+    ) {
+        return prepareAccepted(acceptedTurn, effectiveRequest)
+            .flatMapMany(prepared -> processPreparedStream(prepared, taskId))
+            .map(this::toAssistantEvent);
+    }
+
+    /**
      * An accepted USER turn must never be left without its canonical assistant terminal.
      * Wire errors and task status are separate projections and cannot close the conversation
      * journal on their own.
@@ -133,6 +168,18 @@ public class RagApplicationService implements AssistantIntentHandler {
         TurnOutcome outcome = publicError.code() == AssistantErrorCode.POLICY_DENIED
             ? TurnOutcome.BLOCKED
             : TurnOutcome.FAILED;
+        AssistantFailureDetails failureDetails = new AssistantFailureDetails(
+            new AssistantError(
+                publicError.code(),
+                publicError.message(),
+                publicError.diagnosticReference()
+            ),
+            AssistantFailureDiagnosticCapture.captured(
+                error,
+                acceptedTurn.interactionMode(),
+                publicError
+            )
+        );
         return saveConversation(
             acceptedTurn,
             taskId,
@@ -142,7 +189,8 @@ public class RagApplicationService implements AssistantIntentHandler {
             null,
             null,
             List.of(),
-            outcome
+            outcome,
+            failureDetails
         );
     }
 
@@ -151,7 +199,7 @@ public class RagApplicationService implements AssistantIntentHandler {
         AcceptedUserTurn acceptedTurn = prepared.acceptedTurn();
         long startedNanos = routeMetrics.start();
 
-        return fastRagAnswerService.answer(request)
+        return directAnswer(prepared)
             .flatMap(fastAnswer -> {
                 routeMetrics.recordRoute(
                     request,
@@ -169,7 +217,7 @@ public class RagApplicationService implements AssistantIntentHandler {
                         fastAnswer.durationMs(),
                         fastAnswer.sourceCitations()
                     )
-                    .then(cacheResponse(request, fastAnswer))
+                    .then(cacheReusableResponse(request, fastAnswer))
                     .thenReturn(response);
             })
             .switchIfEmpty(Mono.defer(() -> {
@@ -254,7 +302,7 @@ public class RagApplicationService implements AssistantIntentHandler {
         AcceptedUserTurn acceptedTurn = prepared.acceptedTurn();
         long startedNanos = routeMetrics.start();
 
-        return fastRagAnswerService.answer(request)
+        return directAnswer(prepared)
             .flatMapMany(answer -> streamFastAnswer(
                 acceptedTurn,
                 request,
@@ -415,7 +463,7 @@ public class RagApplicationService implements AssistantIntentHandler {
                     answer.durationMs(),
                     answer.sourceCitations()
                 )
-                .then(cacheResponse(request, answer))
+                .then(cacheReusableResponse(request, answer))
                 .thenReturn(new StreamingResponsePart.Done("Быстрый RAG-ответ сохранен.")))
         );
     }
@@ -558,19 +606,91 @@ public class RagApplicationService implements AssistantIntentHandler {
         List<SourceCitation> sourceCitations,
         TurnOutcome outcome
     ) {
-        return turnWriter.save(SaveTurnCommand.conversation(
-                acceptedTurn,
-                taskId,
-                new AssistantPayload(
-                    answer,
-                    finalPrompt,
-                    new ModelUsage(modelName, null, null, totalTokens, durationMs),
-                    List.of()
-                ),
-                sourceCitations == null ? List.of() : sourceCitations,
-                outcome
-            ))
-            .then();
+        return saveConversation(
+            acceptedTurn, taskId, answer, finalPrompt, modelName, totalTokens,
+            durationMs, sourceCitations, outcome, null
+        );
+    }
+
+    private Mono<Void> saveConversation(
+        AcceptedUserTurn acceptedTurn,
+        UUID taskId,
+        String answer,
+        String finalPrompt,
+        String modelName,
+        Integer totalTokens,
+        Long durationMs,
+        List<SourceCitation> sourceCitations,
+        TurnOutcome outcome,
+        AssistantFailureDetails failureDetails
+    ) {
+        List<SourceCitation> citations = sourceCitations == null ? List.of() : sourceCitations;
+        AssistantPayload payload = new AssistantPayload(
+            answer,
+            finalPrompt,
+            new ModelUsage(modelName, null, null, totalTokens, durationMs),
+            List.of(),
+            failureDetails
+        );
+        boolean fullFileInventory = FastRagFileInventoryIntent.matches(acceptedTurn.userContent())
+                && !FastRagFileInventoryIntent.excludesSelectedSources(acceptedTurn.userContent());
+        boolean directRag = !fullFileInventory
+                && DirectRagEvidenceCommitService.supports(acceptedTurn, citations);
+        boolean provenanceFollowUp = DirectRagEvidenceCommitService.supportsFollowUp(acceptedTurn, citations);
+        if (outcome != TurnOutcome.SUCCEEDED
+                || failureDetails != null
+                || !directRag && !provenanceFollowUp) {
+            return turnWriter.save(SaveTurnCommand.conversation(
+                    acceptedTurn,
+                    taskId,
+                    payload,
+                    citations,
+                    outcome
+                ))
+                .then();
+        }
+        Mono<DirectRagEvidenceCommitService.PreparedEvidenceCommit> preparation = directRag
+                ? directRagEvidenceCommitService.prepare(acceptedTurn, taskId, citations)
+                : directRagEvidenceCommitService.prepareFollowUp(acceptedTurn, taskId, citations);
+        return preparation
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                        "Eligible direct RAG turn did not produce an evidence manifest"
+                )))
+                .flatMap(prepared -> turnWriter.save(SaveTurnCommand.runtime(
+                        acceptedTurn,
+                        taskId,
+                        payload,
+                        prepared.correlation(),
+                        prepared.evidenceIds(),
+                        AgentRuntimeStatus.COMPLETED,
+                        false
+                )))
+                .then();
+    }
+
+    private Mono<Void> ensureSourcesReady(PreparedRagTurn prepared) {
+        return Mono.defer(() -> {
+            String query = prepared.request().query();
+            if (FastRagFileInventoryIntent.matches(query)
+                    && !FastRagFileInventoryIntent.excludesSelectedSources(query)) {
+                return Mono.empty();
+            }
+            com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException failure =
+                    prepared.acceptedTurn().sourceContext().runtimeReadinessFailure();
+            return failure == null ? Mono.empty() : Mono.error(failure);
+        });
+    }
+
+    private Mono<RagAnswer> directAnswer(PreparedRagTurn prepared) {
+        return provenanceFollowUpService.answer(prepared.acceptedTurn())
+                .switchIfEmpty(ensureSourcesReady(prepared)
+                        .then(fastRagAnswerService.answer(prepared.request())));
+    }
+
+    private Mono<Void> cacheReusableResponse(RagQueryRequest request, RagAnswer answer) {
+        return RagProvenanceFollowUpService.PROMPT_MARKER.equals(answer.finalPrompt())
+                ? Mono.empty()
+                : cacheResponse(request, answer);
     }
 
     private Mono<PreparedRagTurn> prepare(AssistantTurnRequest request) {
@@ -590,6 +710,40 @@ public class RagApplicationService implements AssistantIntentHandler {
                             );
                         }));
             });
+    }
+
+    private Mono<PreparedRagTurn> prepareAccepted(
+        AcceptedUserTurn acceptedTurn,
+        AssistantTurnRequest request
+    ) {
+        AcceptedUserTurn accepted = Objects.requireNonNull(acceptedTurn, "acceptedTurn");
+        AssistantTurnRequest original = Objects.requireNonNull(request, "request");
+        if (!Objects.equals(accepted.sessionId(), original.sessionId())) {
+            return Mono.error(new IllegalArgumentException(
+                "Accepted turn and RAG request must belong to the same session"
+            ));
+        }
+        AssistantTurnRequest effective = accepted.effectiveRequest(original);
+        return chatHistoryService.getLastNMessages(accepted.sessionId(), 11)
+            .map(history -> history == null ? List.<Message>of() : priorHistory(history, accepted))
+            .map(history -> new PreparedRagTurn(
+                ragRequest(effective),
+                accepted,
+                history
+            ));
+    }
+
+    private List<Message> priorHistory(List<Message> history, AcceptedUserTurn acceptedTurn) {
+        List<Message> prior = new ArrayList<>(history);
+        for (int index = prior.size() - 1; index >= 0; index--) {
+            Message message = prior.get(index);
+            if (message instanceof UserMessage
+                    && Objects.equals(message.getText(), acceptedTurn.userContent())) {
+                prior.remove(index);
+                break;
+            }
+        }
+        return List.copyOf(prior);
     }
 
     private AcceptTurnCommand acceptCommand(AssistantTurnRequest request) {
@@ -633,9 +787,27 @@ public class RagApplicationService implements AssistantIntentHandler {
             ? null
             : request.ragOptions().similarityThreshold();
         return new RagQueryRequest(
-            request.query(), request.sessionId(), request.parentMessageId(), topK, threshold,
+            effectiveRagQuery(request), request.sessionId(), request.parentMessageId(), topK, threshold,
             request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
             request.modelName(), request.clientTurnId());
+    }
+
+    private String effectiveRagQuery(AssistantTurnRequest request) {
+        if (request.query() != null && !request.query().isBlank()) {
+            return request.query();
+        }
+        int fileCount = request.fileIds() == null ? 0 : request.fileIds().size();
+        int pageCount = request.knowledgePageIds() == null ? 0 : request.knowledgePageIds().size();
+        int sourceCount = fileCount + pageCount;
+        if (sourceCount == 0) {
+            return request.query();
+        }
+        if (sourceCount == 1) {
+            return fileCount == 1
+                ? "Что содержится в выбранном файле?"
+                : "Что содержится на выбранной странице?";
+        }
+        return "Что содержится в выбранных источниках?";
     }
 
     private AssistantStreamEvent toAssistantEvent(StreamingResponsePart part) {

@@ -17,7 +17,8 @@ public record AcceptedTurnSourceContext(
         List<UUID> fileIds,
         List<UUID> knowledgePageIds,
         List<SourceHandle> sourceHandles,
-        boolean registryApplied
+        boolean registryApplied,
+        SourceResolutionException resolutionFailure
 ) {
 
     public static final String CONTEXT_BOUND_SOURCES = "agentRuntimeBoundSources";
@@ -31,15 +32,38 @@ public record AcceptedTurnSourceContext(
         ));
     }
 
+    public AcceptedTurnSourceContext(
+            List<UUID> fileIds,
+            List<UUID> knowledgePageIds,
+            List<SourceHandle> sourceHandles,
+            boolean registryApplied
+    ) {
+        this(fileIds, knowledgePageIds, sourceHandles, registryApplied, null);
+    }
+
     public static AcceptedTurnSourceContext disabled(
             List<UUID> fileIds,
             List<UUID> knowledgePageIds
     ) {
-        return new AcceptedTurnSourceContext(fileIds, knowledgePageIds, List.of(), false);
+        return new AcceptedTurnSourceContext(fileIds, knowledgePageIds, List.of(), false, null);
+    }
+
+    public static AcceptedTurnSourceContext rejected(
+            List<UUID> fileIds,
+            List<UUID> knowledgePageIds,
+            SourceResolutionException failure
+    ) {
+        return new AcceptedTurnSourceContext(
+                fileIds,
+                knowledgePageIds,
+                List.of(),
+                true,
+                Objects.requireNonNull(failure, "failure")
+        );
     }
 
     public static AcceptedTurnSourceContext empty(boolean registryApplied) {
-        return new AcceptedTurnSourceContext(List.of(), List.of(), List.of(), registryApplied);
+        return new AcceptedTurnSourceContext(List.of(), List.of(), List.of(), registryApplied, null);
     }
 
     public boolean groundingRequired() {
@@ -52,6 +76,9 @@ public record AcceptedTurnSourceContext(
      * durable by the time this is evaluated.
      */
     public SourceResolutionException runtimeReadinessFailure() {
+        if (resolutionFailure != null) {
+            return resolutionFailure;
+        }
         for (SourceHandle handle : sourceHandles) {
             if (handle.status() == SourceLifecycleStatus.READY) {
                 continue;

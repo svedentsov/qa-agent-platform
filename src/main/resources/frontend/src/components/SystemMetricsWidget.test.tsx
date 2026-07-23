@@ -87,4 +87,32 @@ describe('SystemMetricsWidget', () => {
             expect(screen.getByText('30.4%')).toBeTruthy();
         });
     });
+
+    it('shows GPU utilization, temperature, memory, and model', async () => {
+        window.localStorage.setItem('systemMetricsWidget_collapsed', 'false');
+        vi.mocked(api.getSystemMetrics).mockResolvedValue({
+            cpuUsage: 30.4,
+            memory: {
+                usedMb: 1024,
+                totalMb: 2048,
+                usagePercent: 50,
+            },
+            gpu: {
+                name: 'NVIDIA GeForce RTX 5080',
+                usagePercent: 7,
+                usedMb: 2048,
+                totalMb: 16384,
+                temperature: 42,
+            },
+        });
+
+        render(<SystemMetricsWidget />);
+
+        await waitFor(() => {
+            expect(screen.getByText('GPU')).toBeTruthy();
+            expect(screen.getByText('7% 42°C')).toBeTruthy();
+            expect(screen.getByText('2.0/16.0 GB')).toBeTruthy();
+            expect(screen.getByText('NVIDIA GeForce RTX 5080')).toBeTruthy();
+        });
+    });
 });

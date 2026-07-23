@@ -6,6 +6,7 @@ import com.svedentsov.qa.knowledge.dto.KnowledgePageDto;
 import com.svedentsov.qa.knowledge.dto.UpdateKnowledgePageSpaceRequest;
 import com.svedentsov.qa.knowledge.dto.UpdateKnowledgePageTitleRequest;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
+import com.svedentsov.qa.orchestration.runtime.source.SourceGrantService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -27,38 +28,38 @@ public class KnowledgeBaseController {
     @GetMapping
     public Flux<KnowledgePageDto> list() {
         return service.getAllPages()
-                .map(this::toDto);
+                .concatMap(this::toDto);
     }
 
     @GetMapping("/{id}")
     public Mono<KnowledgePageDto> get(@PathVariable UUID id) {
         return service.getPage(id)
-                .map(this::toDto);
+                .flatMap(this::toDto);
     }
 
     @PostMapping
     public Mono<KnowledgePageDto> save(@RequestBody KnowledgePage page) {
         return service.savePage(page)
-                .map(this::toDto);
+                .flatMap(this::toDto);
     }
 
     @PutMapping("/{id}")
     public Mono<KnowledgePageDto> update(@PathVariable UUID id, @RequestBody KnowledgePage page) {
         page.setId(id);
         return service.savePage(page)
-                .map(this::toDto);
+                .flatMap(this::toDto);
     }
 
     @PatchMapping("/{id}/title")
     public Mono<KnowledgePageDto> updateTitle(@PathVariable UUID id, @RequestBody UpdateKnowledgePageTitleRequest request) {
         return service.updatePageTitle(id, request == null ? null : request.getTitle())
-                .map(this::toDto);
+                .flatMap(this::toDto);
     }
 
     @PatchMapping("/{id}/space")
     public Mono<KnowledgePageDto> updateSpace(@PathVariable UUID id, @RequestBody UpdateKnowledgePageSpaceRequest request) {
         return service.updatePageSpace(id, request == null ? null : request.spaceId())
-                .map(this::toDto);
+                .flatMap(this::toDto);
     }
 
     @DeleteMapping("/{id}")
@@ -69,10 +70,48 @@ public class KnowledgeBaseController {
     @PostMapping("/reindex")
     public Flux<KnowledgePageDto> reindexMultiple(@RequestBody List<UUID> ids) {
         return service.reindexPages(ids)
-                .map(this::toDto);
+                .concatMap(this::toDto);
     }
 
-    private KnowledgePageDto toDto(KnowledgePage page) {
-        return KnowledgePageDto.from(page, objectMapper);
+    @GetMapping("/{id}/grants")
+    public Flux<SourceGrantService.SourceGrantView> listGrants(@PathVariable UUID id) {
+        return service.listPageGrants(id);
+    }
+
+    @PostMapping("/{id}/grants")
+    public Mono<SourceGrantService.SourceGrantView> grantRead(
+            @PathVariable UUID id,
+            @RequestBody ReadGrantRequest request
+    ) {
+        return service.grantPageRead(id, request == null ? null : request.username());
+    }
+
+    @DeleteMapping("/{id}/grants/{granteeUserId}")
+    public Mono<Void> revokeRead(@PathVariable UUID id, @PathVariable UUID granteeUserId) {
+        return service.revokePageRead(id, granteeUserId);
+    }
+
+    @PostMapping("/{id}/ownership-transfer")
+    public Mono<SourceGrantService.OwnershipTransferView> transferOwnership(
+            @PathVariable UUID id,
+            @RequestBody OwnershipTransferRequest request
+    ) {
+        return service.transferPageOwnership(id, request == null ? null : request.username());
+    }
+
+    private Mono<KnowledgePageDto> toDto(KnowledgePage page) {
+        return Mono.zip(service.canEditPage(page), service.canManagePageGrants(page))
+                .map(access -> KnowledgePageDto.from(
+                        page,
+                        objectMapper,
+                        access.getT1(),
+                        access.getT2()
+                ));
+    }
+
+    public record ReadGrantRequest(String username) {
+    }
+
+    public record OwnershipTransferRequest(String username) {
     }
 }

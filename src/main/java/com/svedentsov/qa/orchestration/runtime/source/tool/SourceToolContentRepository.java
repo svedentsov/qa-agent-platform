@@ -510,6 +510,26 @@ class SourceToolContentRepository {
             List<String> clauses = new ArrayList<>();
             if (userId != null) {
                 clauses.add("source.owner_id = :aclUserId");
+                clauses.add("""
+                        EXISTS (
+                            SELECT 1
+                              FROM agent_source_grants grant_row
+                             WHERE grant_row.source_id = source.source_id
+                               AND grant_row.grantee_user_id::text = :aclUserId
+                               AND grant_row.permission = 'READ'
+                               AND grant_row.revoked_at IS NULL
+                        )
+                        """.strip());
+                clauses.add("""
+                        EXISTS (
+                            SELECT 1
+                              FROM knowledge_space_memberships membership
+                             WHERE membership.space_id = source.space_id
+                               AND membership.user_id::text = :aclUserId
+                               AND membership.permission = 'READ'
+                               AND membership.revoked_at IS NULL
+                        )
+                        """.strip());
             }
             if (username != null && !username.equals(userId)) {
                 clauses.add("source.owner_id = :aclUsername");

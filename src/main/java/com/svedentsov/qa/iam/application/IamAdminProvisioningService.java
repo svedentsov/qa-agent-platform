@@ -52,7 +52,12 @@ public class IamAdminProvisioningService {
         NormalizedIdentity identity = normalize(
                 command.username(), command.displayName(), command.email()
         );
-        passwordPolicy.validate(command.password(), identity.normalizedUsername(), identity.normalizedEmail());
+        passwordPolicy.validateBootstrap(
+                command.password(),
+                identity.normalizedUsername(),
+                identity.normalizedEmail(),
+                properties.getBootstrap().isAllowInsecureLocalDefault()
+        );
         return encode(command.password()).flatMap(passwordHash ->
                 identityRepository.acquireBootstrapLock()
                         .then(identityRepository.countUsers())

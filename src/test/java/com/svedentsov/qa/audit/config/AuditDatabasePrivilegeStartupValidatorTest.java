@@ -43,7 +43,7 @@ class AuditDatabasePrivilegeStartupValidatorTest {
 
     @Test
     void sanitizesDatabaseErrorsAndMissingAssessments() {
-        String secret = "r2dbc://qa_runtime:do-not-log-this@database.internal/audit";
+        String secret = "r2dbc://qa_runtime:do-not-log-this@database.example.test/audit";
 
         assertThatThrownBy(() -> validator(
                 () -> Mono.error(new IllegalStateException(secret))

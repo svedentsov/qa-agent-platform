@@ -94,6 +94,79 @@ class AgentFollowUpContextResolverTest {
     }
 
     @Test
+    void inheritsKnowledgeAttachmentForImmediateTopicalQuestion() {
+        UUID sessionId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        UniversalRequest request = request("Какой основной продукт компании?", sessionId);
+        when(repository.findLatestBySessionId(sessionId, 20))
+                .thenReturn(Flux.just(
+                        message(MessageRole.ASSISTANT, null),
+                        message(MessageRole.USER, List.of(Map.of(
+                                "id", pageId.toString(),
+                                "name", "source_text_1.txt",
+                                "type", "KNOWLEDGE"
+                        )))
+                ));
+
+        StepVerifier.create(resolver.resolve(request))
+                .assertNext(resolved -> {
+                    assertThat(resolved.fileIds()).isNull();
+                    assertThat(resolved.knowledgePageIds()).containsExactly(pageId);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void implicitQuestionDoesNotReachPastLatestAttachmentFreeUserTurn() {
+        UUID sessionId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        UniversalRequest request = request("Какой основной продукт компании?", sessionId);
+        when(repository.findLatestBySessionId(sessionId, 20))
+                .thenReturn(Flux.just(
+                        message(MessageRole.ASSISTANT, null),
+                        message(MessageRole.USER, null),
+                        message(MessageRole.ASSISTANT, null),
+                        message(MessageRole.USER, List.of(Map.of(
+                                "id", pageId.toString(),
+                                "name", "source_text_1.txt",
+                                "type", "KNOWLEDGE"
+                        )))
+                ));
+
+        StepVerifier.create(resolver.resolve(request))
+                .assertNext(resolved -> {
+                    assertThat(resolved).isSameAs(request);
+                    assertThat(resolved.knowledgePageIds()).isNull();
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void explicitFileReferenceWithInformationWordingCanReuseOlderUniqueAttachment() {
+        UUID sessionId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        UniversalRequest request = request("Эта информация должна быть в файле.", sessionId);
+        when(repository.findLatestBySessionId(sessionId, 20))
+                .thenReturn(Flux.just(
+                        message(MessageRole.ASSISTANT, null),
+                        message(MessageRole.USER, null),
+                        message(MessageRole.ASSISTANT, null),
+                        message(MessageRole.USER, List.of(Map.of(
+                                "id", pageId.toString(),
+                                "name", "source_text_1.txt",
+                                "type", "KNOWLEDGE"
+                        )))
+                ));
+
+        StepVerifier.create(resolver.resolve(request))
+                .assertNext(resolved -> {
+                    assertThat(resolved.fileIds()).isNull();
+                    assertThat(resolved.knowledgePageIds()).containsExactly(pageId);
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void doesNotInheritOnlyRecentFileWhenDifferentFilenameIsMentioned() {
         UUID sessionId = UUID.randomUUID();
         UUID fileId = UUID.randomUUID();
@@ -132,11 +205,11 @@ class AgentFollowUpContextResolverTest {
         UniversalRequest request = request("show file " + fileName, sessionId);
         FileMetadata metadata = FileMetadata.builder()
                 .id(fileId)
-                .userName("svedentsov@gmail.com")
+                .userName("demo-admin")
                 .fileName(fileName)
                 .build();
-        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("svedentsov@gmail.com"));
-        when(fileRepository.findFirstByUserNameAndFileNameOrderByCreatedAtDesc("svedentsov@gmail.com", fileName))
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("demo-admin"));
+        when(fileRepository.findFirstByUserNameAndFileNameOrderByCreatedAtDesc("demo-admin", fileName))
                 .thenReturn(Mono.just(metadata));
 
         StepVerifier.create(resolver.resolve(request))
@@ -166,11 +239,11 @@ class AgentFollowUpContextResolverTest {
         );
         FileMetadata metadata = FileMetadata.builder()
                 .id(fileId)
-                .userName("svedentsov@gmail.com")
+                .userName("demo-admin")
                 .fileName(fileName)
                 .build();
-        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("svedentsov@gmail.com"));
-        when(fileRepository.findFirstByUserNameAndFileNameOrderByCreatedAtDesc("svedentsov@gmail.com", fileName))
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("demo-admin"));
+        when(fileRepository.findFirstByUserNameAndFileNameOrderByCreatedAtDesc("demo-admin", fileName))
                 .thenReturn(Mono.just(metadata));
 
         StepVerifier.create(resolver.resolve(request))
@@ -233,6 +306,82 @@ class AgentFollowUpContextResolverTest {
                     assertThat(resolved.fileIds()).isNull();
                     assertThat(resolved.knowledgePageIds()).containsExactly(pageId);
                 })
+                .verifyComplete();
+    }
+
+    @Test
+    void marksMalformedLoopbackKnowledgeRouteForDurableFailClosedResolution() {
+        UUID sessionId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "read http://localhost:8080/knowledge/not-a-uuid and http://localhost:8080/knowledge/123",
+                sessionId
+        );
+
+        StepVerifier.create(resolver.resolve(request))
+                .assertNext(resolved -> {
+                    assertThat(resolved).isNotSameAs(request);
+                    assertThat(resolved.knowledgePageIds())
+                            .containsExactly(AgentSourceUrlParser.MALFORMED_SOURCE_ID);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void neverPromotesExternalKnowledgeLikeUrlToLocalSourceId() {
+        UUID sessionId = UUID.randomUUID();
+        UUID localPageId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "read https://example.invalid/knowledge/" + localPageId,
+                sessionId
+        );
+
+        StepVerifier.create(resolver.resolve(request))
+                .assertNext(resolved -> {
+                    assertThat(resolved).isNotSameAs(request);
+                    assertThat(resolved.knowledgePageIds())
+                            .containsExactly(AgentSourceUrlParser.MALFORMED_SOURCE_ID);
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void ignoresKnowledgeUrlInsideMarkdownCodeLiteral() {
+        UUID sessionId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "Explain this example:\n```text\nhttp://localhost:8080/knowledge/" + pageId + "\n```",
+                sessionId
+        );
+
+        StepVerifier.create(resolver.resolve(request))
+                .assertNext(resolved -> assertThat(resolved).isSameAs(request))
+                .verifyComplete();
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void decodesPercentEncodedUuidHyphensButRejectsEncodedSlash() {
+        UUID sessionId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        String encodedHyphenId = pageId.toString().replace("-", "%2D");
+        UniversalRequest supported = request(
+                "read http://localhost:8080/knowledge/" + encodedHyphenId,
+                sessionId
+        );
+        UniversalRequest rejected = request(
+                "read http://localhost:8080/knowledge/" + pageId + "%2Fchild",
+                sessionId
+        );
+
+        StepVerifier.create(resolver.resolve(supported))
+                .assertNext(resolved -> assertThat(resolved.knowledgePageIds()).containsExactly(pageId))
+                .verifyComplete();
+        StepVerifier.create(resolver.resolve(rejected))
+                .assertNext(resolved -> assertThat(resolved.knowledgePageIds())
+                        .containsExactly(AgentSourceUrlParser.MALFORMED_SOURCE_ID))
                 .verifyComplete();
     }
 

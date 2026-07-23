@@ -4,6 +4,7 @@ import { EfficiencyRecommendationDto } from '../../types';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface EfficiencyRecommendationsCardProps {
   recommendations: EfficiencyRecommendationDto[];
@@ -48,9 +49,9 @@ export const EfficiencyRecommendationsCard: React.FC<EfficiencyRecommendationsCa
         <div className={styles.errorState}>
           <div>Ошибка загрузки рекомендаций: {errorMessage}</div>
           {onRetry && (
-            <button type="button" className={styles.secondaryButton} onClick={onRetry}>
+            <Button type="button" className={styles.secondaryButton} onClick={onRetry}>
               Повторить
-            </button>
+            </Button>
           )}
         </div>
       </Panel>
@@ -61,21 +62,21 @@ export const EfficiencyRecommendationsCard: React.FC<EfficiencyRecommendationsCa
     <Panel
       title="Рекомендации по эффективности"
       action={
-        <button
+        <Button
           type="button"
           className={styles.linkButton}
           aria-label={showAllRecommendations ? 'Свернуть рекомендации' : 'Смотреть все рекомендации'}
           onClick={() => setShowAllRecommendations((prev) => !prev)}
         >
           {showAllRecommendations ? 'Свернуть' : `Смотреть все (${recommendations.length})`}
-        </button>
+        </Button>
       }
     >
       <ul className={styles.insightList}>
         {recommendations.length === 0 && <li className={styles.emptyHint}>Рекомендаций пока нет.</li>}
         {visibleRecommendations.map((recommendation) => (
           <li key={recommendation.title} className={styles.insightItem}>
-            <button
+            <Button
               type="button"
               className={styles.insightButton}
               onClick={() => onDrillDown?.(recommendation)}
@@ -94,7 +95,7 @@ export const EfficiencyRecommendationsCard: React.FC<EfficiencyRecommendationsCa
                   </strong>
                 </div>
               </div>
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

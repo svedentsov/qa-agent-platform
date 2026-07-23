@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '@fluentui/react-components';
 import toast from 'react-hot-toast';
 import { Copy, FileText, GitCompare, Pencil, TriangleAlert } from 'lucide-react';
 import type {
@@ -75,12 +76,12 @@ export const JsonPanel: React.FC<{
         <h2>{title}</h2>
         <div className={styles.panelTools}>
           <span className={styles.selectLike}>JSON</span>
-          <button type="button" className={styles.iconButton} onClick={copy} aria-label={`Скопировать ${title}`}>
+          <Button type="button" className={styles.iconButton} onClick={copy} aria-label={`Скопировать ${title}`}>
             <Copy size={15} />
-          </button>
-          <button type="button" className={styles.iconButton} aria-label={`Редактировать ${title}`}>
+          </Button>
+          <Button type="button" className={styles.iconButton} aria-label={`Редактировать ${title}`}>
             <Pencil size={15} />
-          </button>
+          </Button>
         </div>
       </div>
       <div className={styles.panelBody}>
@@ -105,9 +106,9 @@ export const BulletPanel: React.FC<{ title: string; items: string[] }> = ({ titl
   <section className={styles.panel}>
     <div className={styles.panelHeader}>
       <h2>{title}</h2>
-      <button type="button" className={styles.iconButton} aria-label={`Редактировать ${title}`}>
+      <Button type="button" className={styles.iconButton} aria-label={`Редактировать ${title}`}>
         <Pencil size={15} />
-      </button>
+      </Button>
     </div>
     <div className={styles.panelBody}>
       {items.length === 0 ? (
@@ -182,9 +183,9 @@ export const ExpectedResultPanel: React.FC<{ expected: ScenarioExpectedResultDto
           {expected.schemaLabel && <span>{toRussianLabel(expected.schemaLabel)}</span>}
         </div>
       </div>
-      <button type="button" className={styles.iconButton} aria-label="Редактировать ожидаемый результат">
+      <Button type="button" className={styles.iconButton} aria-label="Редактировать ожидаемый результат">
         <Pencil size={15} />
-      </button>
+      </Button>
     </div>
     <div className={styles.panelBody}>
       <div className={styles.statGrid}>
@@ -294,7 +295,7 @@ export const VersionHistoryPanel: React.FC<{
 );
 
 export const SkeletonPage = () => (
-  <main className={styles.page}>
+  <div className={styles.page}>
     <div className={styles.content}>
       <div className={`${styles.skeleton} ${styles.skeletonTitle}`} />
       <div className={`${styles.skeleton} ${styles.skeletonMeta}`} />
@@ -309,5 +310,5 @@ export const SkeletonPage = () => (
         </div>
       </div>
     </div>
-  </main>
+  </div>
 );

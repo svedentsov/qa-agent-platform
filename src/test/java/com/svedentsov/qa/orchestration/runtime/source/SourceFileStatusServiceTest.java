@@ -104,6 +104,7 @@ class SourceFileStatusServiceTest {
                 "requirements.md",
                 "requirements.md",
                 List.of(),
+                List.of(),
                 currentVersionId,
                 CREATED_AT,
                 CREATED_AT,

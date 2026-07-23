@@ -71,9 +71,11 @@ export const MessageActions: FC<MessageActionsProps> = ({
         <CopyIcon size={18} />
       </ActionButton>
 
-      <ActionButton onClick={onStartEdit} tooltip="Редактировать" aria-label="Редактировать">
-        <Edit size={18} />
-      </ActionButton>
+      {isUser && (
+        <ActionButton onClick={onStartEdit} tooltip="Редактировать" aria-label="Редактировать">
+          <Edit size={18} />
+        </ActionButton>
+      )}
 
       <ActionButton onClick={onDelete} tooltip="Удалить" aria-label="Удалить">
         <Trash size={18} />

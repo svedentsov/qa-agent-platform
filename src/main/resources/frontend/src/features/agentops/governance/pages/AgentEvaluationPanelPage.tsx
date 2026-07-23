@@ -44,6 +44,7 @@ import {
   VerdictRail,
 } from './AgentEvaluationPanelPage.sections';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button } from '@fluentui/react-components';
 
 const panelTitle = 'Универсальная панель оценки';
 
@@ -94,22 +95,22 @@ const RunCommandBar: React.FC<{
           <small>/100</small>
         </strong>
         <span className={`${styles.evaluationStatusPill} ${toneClass(status)}`}>{statusLabel(status)}</span>
-        <button type="button" onClick={onRefresh} disabled={refreshing}>
+        <Button type="button" onClick={onRefresh} disabled={refreshing}>
           <RefreshCw size={15} />
           <span>{refreshing ? 'Обновляем' : 'Обновить'}</span>
-        </button>
-        <button type="button" onClick={onOpenInspector}>
+        </Button>
+        <Button type="button" onClick={onOpenInspector}>
           <BarChart3 size={15} />
           <span>Инспектор</span>
-        </button>
-        <button type="button" onClick={onOpenLineage}>
+        </Button>
+        <Button type="button" onClick={onOpenLineage}>
           <GitBranch size={15} />
           <span>Трасса</span>
-        </button>
-        <button type="button" onClick={onOpenEvidence}>
+        </Button>
+        <Button type="button" onClick={onOpenEvidence}>
           <FileText size={15} />
           <span>Доказательства</span>
-        </button>
+        </Button>
       </div>
     </header>
   );
@@ -292,7 +293,7 @@ export const AgentEvaluationPanelPage: React.FC = () => {
 
         <div className={styles.evaluationPanelLayout}>
           <AgentRail data={data} onSelectAgent={selectAgent} />
-          <main className={styles.evaluationMainColumn}>
+          <div className={styles.evaluationMainColumn}>
             <KpiStrip data={data} />
             <SecondaryStrip data={data} />
 
@@ -327,23 +328,23 @@ export const AgentEvaluationPanelPage: React.FC = () => {
               <ScenarioCoveragePanel data={data} />
               <RelatedEntitiesPanel data={data} />
             </div>
-          </main>
+          </div>
           <VerdictRail data={data} />
         </div>
 
         <footer className={styles.evaluationFooterActions}>
-          <button type="button" onClick={() => panel.refetch()}>
+          <Button type="button" onClick={() => panel.refetch()}>
             <Activity size={15} />
             <span>Обновить панель</span>
-          </button>
-          <button type="button" onClick={openInspector}>
+          </Button>
+          <Button type="button" onClick={openInspector}>
             <BarChart3 size={15} />
             <span>Инспектор</span>
-          </button>
-          <button type="button" onClick={openLineage}>
+          </Button>
+          <Button type="button" onClick={openLineage}>
             <GitBranch size={15} />
             <span>Трассировка</span>
-          </button>
+          </Button>
         </footer>
       </div>
     </AgentOpsGovernanceTemplate>

@@ -1,7 +1,6 @@
 import React from 'react';
 import { KpiCardDto } from '../../types';
-import { DeltaBadge } from '../atoms/DeltaBadge';
-import styles from '../../styles/ObservabilityDashboard.module.css';
+import { MetricCard, type MetricValueState } from '../../../metrics/components';
 
 interface KpiCardProps {
   kpi: KpiCardDto;
@@ -68,24 +67,23 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi, deltaContextLabel }) => {
   const value = resolveValue(kpi);
   const secondaryValue = kpi.secondaryValue?.trim();
   const secondaryLabel = kpi.secondaryLabel?.trim();
-  const hasDelta = kpi.deltaPercent !== undefined && kpi.deltaPercent !== null;
+  const state: MetricValueState = kpi.value == null || Number.isNaN(kpi.value)
+    ? 'no-data'
+    : kpi.value === 0
+      ? 'zero'
+      : 'value';
 
   return (
-    <article className={styles.kpiCard}>
-      <h4 className={styles.kpiTitle}>{title}</h4>
-      <div className={styles.kpiValue}>{value}</div>
-      {secondaryValue ? (
-        <div className={styles.kpiSecondary}>
-          {secondaryLabel ? <span className={styles.kpiSecondaryLabel}>{secondaryLabel}</span> : null}
-          <span>{secondaryValue}</span>
-        </div>
-      ) : null}
-      {hasDelta ? (
-        <div className={styles.kpiDelta}>
-          <DeltaBadge value={kpi.deltaPercent} direction={kpi.deltaDirection} />
-          {deltaContextLabel ? <span className={styles.deltaContext}>{deltaContextLabel}</span> : null}
-        </div>
-      ) : null}
-    </article>
+    <MetricCard
+      title={title}
+      value={value}
+      state={state}
+      meta={secondaryValue ? `${secondaryLabel ? `${secondaryLabel}: ` : ''}${secondaryValue}` : undefined}
+      delta={kpi.deltaPercent}
+      deltaDirection={kpi.deltaDirection}
+      deltaContext={deltaContextLabel}
+      betterWhen={kpi.key.includes('cost') || kpi.key.includes('latency') || kpi.key.includes('failed') ? 'down' : 'up'}
+      definition={`Показатель «${title}» за выбранный период.`}
+    />
   );
 };

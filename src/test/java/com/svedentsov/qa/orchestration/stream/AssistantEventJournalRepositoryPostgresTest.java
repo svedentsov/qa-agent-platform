@@ -37,7 +37,12 @@ class AssistantEventJournalRepositoryPostgresTest {
         try (var connection = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
              var statement = connection.createStatement()) {
             statement.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto");
-            statement.execute("CREATE TABLE chat_sessions (session_id UUID PRIMARY KEY)");
+            statement.execute("""
+                    CREATE TABLE chat_sessions (
+                        session_id UUID PRIMARY KEY,
+                        user_name VARCHAR(255) NOT NULL DEFAULT 'qa-owner'
+                    )
+                    """);
             statement.execute(Files.readString(Path.of(
                     "src/main/resources/db/migration/V343__Create_assistant_event_stream_journal.sql"
             )));
@@ -82,6 +87,10 @@ class AssistantEventJournalRepositoryPostgresTest {
         );
         UUID streamId = UUID.randomUUID();
         UUID commandId = UUID.randomUUID();
+
+        assertThat(repository.isSessionOwnedBy(sessionId, "qa-owner").block()).isTrue();
+        assertThat(repository.isSessionOwnedBy(sessionId, "another-owner").block()).isFalse();
+        assertThat(repository.isSessionOwnedBy(UUID.randomUUID(), "qa-owner").block()).isFalse();
 
         AssistantStreamCursor cursor = repository.create(
                 streamId, commandId, sessionId, "qa-owner", "a".repeat(64)

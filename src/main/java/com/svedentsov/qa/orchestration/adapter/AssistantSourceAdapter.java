@@ -11,6 +11,7 @@ import com.svedentsov.qa.assistant.contract.AssistantSourceLifecycleStatus;
 import com.svedentsov.qa.assistant.contract.AssistantSourceRegistryPort;
 import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
 import com.svedentsov.qa.orchestration.runtime.source.SourceFileStatus;
+import com.svedentsov.qa.orchestration.runtime.source.SourceFileRetirementService;
 import com.svedentsov.qa.orchestration.runtime.source.SourceFileStatusService;
 import com.svedentsov.qa.orchestration.runtime.source.SourceHandle;
 import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
@@ -31,13 +32,16 @@ import java.util.concurrent.Flow;
 final class AssistantSourceAdapter implements AssistantSourceRegistryPort, AssistantSourceFailureFactory {
     private final SourceFileStatusService fileStatusService;
     private final FileSourceUploadWriter uploadWriter;
+    private final SourceFileRetirementService retirementService;
 
     AssistantSourceAdapter(
         SourceFileStatusService fileStatusService,
-        FileSourceUploadWriter uploadWriter
+        FileSourceUploadWriter uploadWriter,
+        SourceFileRetirementService retirementService
     ) {
         this.fileStatusService = Objects.requireNonNull(fileStatusService, "fileStatusService");
         this.uploadWriter = Objects.requireNonNull(uploadWriter, "uploadWriter");
+        this.retirementService = Objects.requireNonNull(retirementService, "retirementService");
     }
 
     @Override
@@ -70,6 +74,19 @@ final class AssistantSourceAdapter implements AssistantSourceRegistryPort, Assis
         );
         return JdkFlowAdapter.publisherToFlowPublisher(
             uploadWriter.register(upload).map(AssistantSourceAdapter::toContract)
+        );
+    }
+
+    @Override
+    public Flow.Publisher<Void> retireFile(
+        UUID fileId,
+        AssistantSourceAccessContext accessContext
+    ) {
+        RequestIdentity identity = RequestIdentity.authenticated(
+            accessContext.username(), accessContext.userId(),
+            List.of(), List.of(), accessContext.projectIds(), accessContext.tenantIds());
+        return JdkFlowAdapter.publisherToFlowPublisher(
+            retirementService.retire(fileId, identity)
         );
     }
 

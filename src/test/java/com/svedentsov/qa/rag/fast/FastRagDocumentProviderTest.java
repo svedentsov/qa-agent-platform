@@ -10,6 +10,8 @@ import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.domain.retrieval.DocumentFtsRepository;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.application.service.FileContentService;
+import com.svedentsov.qa.web.domain.model.FileMetadata;
+import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +47,8 @@ class FastRagDocumentProviderTest {
     private DocumentFtsRepository ftsRepository;
     @Mock
     private SecurityContextAccessor securityContextAccessor;
+    @Mock
+    private FileMetadataRepository fileMetadataRepository;
 
     private FastRagDocumentProvider provider;
 
@@ -57,6 +61,7 @@ class FastRagDocumentProviderTest {
                 ftsRepository,
                 securityContextAccessor,
                 TestSourceFailureFactory.INSTANCE,
+                fileMetadataRepository,
                 true,
                 4,
                 "knowledge_page,confluence_page,external_research"
@@ -64,6 +69,82 @@ class FastRagDocumentProviderTest {
         lenient().when(knowledgeBaseService.authorizeExplicitPages(List.of())).thenReturn(Mono.just(
                 new KnowledgeBaseService.AuthorizedKnowledgePages(null, List.of())
         ));
+    }
+
+    @Test
+    void fullFileInventoryIgnoresDeletedInheritedSource() {
+        UUID deletedFileId = UUID.randomUUID();
+        UUID deletedPageId = UUID.randomUUID();
+        UUID currentFileId = UUID.randomUUID();
+        RagQueryRequest request = new RagQueryRequest(
+                "какие файлы есть в системе?",
+                UUID.randomUUID(),
+                null,
+                4,
+                null,
+                List.of(deletedFileId),
+                List.of(deletedPageId),
+                null,
+                null
+        );
+        FileMetadata currentFile = FileMetadata.builder()
+                .id(currentFileId)
+                .userName("admin")
+                .fileName("source_text_4.txt")
+                .filePath("uploads/" + currentFileId)
+                .mimeType("text/plain")
+                .build();
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("admin"));
+        when(fileMetadataRepository.findByUserNameOrderByCreatedAtDesc("admin"))
+                .thenReturn(Flux.just(currentFile));
+
+        StepVerifier.create(provider.resolve(request))
+                .assertNext(result -> {
+                    assertThat(result.mode()).isEqualTo(FastRagDocumentSet.Mode.FILE_INVENTORY);
+                    assertThat(result.documents()).singleElement().satisfies(document -> {
+                        assertThat(document.getText()).isEqualTo("Доступный файл: source_text_4.txt");
+                        assertThat(document.getMetadata())
+                                .containsEntry("source_file_id", currentFileId.toString());
+                    });
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(knowledgeBaseService, fileContentService, ftsRepository);
+    }
+
+    @Test
+    void marksFileInventoryAsTruncatedWithoutReturningMoreThanOneHundredDocuments() {
+        RagQueryRequest request = new RagQueryRequest(
+                "какие файлы есть в системе?",
+                UUID.randomUUID(),
+                null,
+                4,
+                null,
+                List.of(),
+                List.of(),
+                null,
+                null
+        );
+        List<FileMetadata> files = java.util.stream.IntStream.rangeClosed(1, 101)
+                .mapToObj(index -> FileMetadata.builder()
+                        .id(UUID.randomUUID())
+                        .userName("admin")
+                        .fileName("scale-" + index + ".txt")
+                        .filePath("uploads/scale-" + index)
+                        .mimeType("text/plain")
+                        .build())
+                .toList();
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("admin"));
+        when(fileMetadataRepository.findByUserNameOrderByCreatedAtDesc("admin"))
+                .thenReturn(Flux.fromIterable(files));
+
+        StepVerifier.create(provider.resolve(request))
+                .assertNext(result -> {
+                    assertThat(result.mode()).isEqualTo(FastRagDocumentSet.Mode.FILE_INVENTORY);
+                    assertThat(result.documents()).hasSize(100);
+                    assertThat(result.truncated()).isTrue();
+                })
+                .verifyComplete();
     }
 
     @Test

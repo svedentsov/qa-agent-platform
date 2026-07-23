@@ -5,6 +5,7 @@ import { formatScore } from '../../utils';
 import { metricNameLabel, relationTypeLabel } from '../../metricRelationLabels';
 import { StatusPill } from '../atoms/StatusPill';
 import styles from '../../styles/AgentOpsGovernance.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface MetricRelationsGraphProps {
   nodes: MetricRelationNodeDto[];
@@ -519,7 +520,7 @@ export const MetricRelationsGraph: React.FC<MetricRelationsGraphProps> = ({
           const isDragging = draggedMetricCode === node.metricCode;
 
           return (
-            <button
+            <Button
               key={node.metricCode}
               type="button"
               data-button-height="auto"
@@ -555,7 +556,7 @@ export const MetricRelationsGraph: React.FC<MetricRelationsGraphProps> = ({
                 {node.hardGate ? <ShieldAlert size={13} /> : null}
                 <StatusPill value={node.status ?? 'no_data'} />
               </span>
-            </button>
+            </Button>
           );
         })}
 

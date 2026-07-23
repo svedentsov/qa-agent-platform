@@ -347,8 +347,8 @@ describe('JobDetailPanel', () => {
 
     expect(screen.getByText('DailySalesReportJob')).toBeTruthy();
     expect(screen.getAllByText('Предупреждение').length).toBeGreaterThan(0);
-    expect(screen.getByText('История запусков')).toBeTruthy();
-    expect(screen.getByText('Аудит')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'История запусков' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Аудит' })).toBeTruthy();
     expect(screen.getByText('sales_report_2026-05-19.xlsx')).toBeTruthy();
     expect(screen.getByText('1.14.3 (a1b2c3d)')).toBeTruthy();
     expect(screen.queryByText(/Export|Import|Экспорт|Импорт|Скачать|Download/i)).toBeNull();
@@ -394,7 +394,7 @@ describe('JobDetailPanel', () => {
     const user = userEvent.setup();
     renderPanel();
 
-    await user.click(screen.getByRole('button', { name: 'История запусков' }));
+    await user.click(screen.getByRole('tab', { name: 'История запусков' }));
     expect(screen.getAllByText('Предупреждение').length).toBeGreaterThan(0);
 
     await user.selectOptions(screen.getByRole('combobox'), 'WARNING');
@@ -404,17 +404,17 @@ describe('JobDetailPanel', () => {
       size: 10,
     }));
 
-    await user.click(screen.getByRole('button', { name: 'Параметры' }));
+    await user.click(screen.getByRole('tab', { name: 'Параметры' }));
     expect(screen.getByText('{"department":"sales"}')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Логи' }));
+    await user.click(screen.getByRole('tab', { name: 'Логи' }));
     expect(screen.getByText('Некоторые данные отсутствуют')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Ошибки' }));
+    await user.click(screen.getByRole('tab', { name: 'Ошибки' }));
     expect(screen.getByText('Активных ошибок нет')).toBeTruthy();
     expect(screen.getByText('Попытка 1')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Аудит' }));
+    await user.click(screen.getByRole('tab', { name: 'Аудит' }));
     expect(screen.getByText('Запуск завершен с предупреждениями')).toBeTruthy();
   });
 
@@ -437,10 +437,10 @@ describe('JobDetailPanel', () => {
       </QueryClientProvider>
     );
 
-    await user.click(screen.getByTitle('Запустить повторно'));
+    await user.click(screen.getByRole('button', { name: 'Запустить задачу повторно' }));
     expect(scheduleApi.executeJob).toHaveBeenCalledWith(10);
 
-    await user.click(screen.getByTitle('Отключить'));
+    await user.click(screen.getByRole('button', { name: 'Отключить задачу' }));
     expect(scheduleApi.disableJob).toHaveBeenCalledWith(10);
   });
 
@@ -448,7 +448,7 @@ describe('JobDetailPanel', () => {
     const user = userEvent.setup();
     renderPanel();
 
-    await user.click(screen.getByRole('button', { name: 'Расписание' }));
+    await user.click(screen.getByRole('tab', { name: 'Расписание' }));
     await user.clear(screen.getByLabelText('Cron-выражение'));
     await user.type(screen.getByLabelText('Cron-выражение'), '0 7 * * *');
     await user.click(screen.getByRole('button', { name: 'Сохранить перенос' }));
@@ -468,10 +468,10 @@ describe('JobDetailPanel', () => {
     const user = userEvent.setup();
     renderPanel();
 
-    await user.click(screen.getByRole('button', { name: 'Ресурсы' }));
+    await user.click(screen.getByRole('tab', { name: 'Ресурсы' }));
     expect(screen.getByText('Требования к ресурсам')).toBeTruthy();
 
-    const unitsInput = screen.getByLabelText('Единицы ресурса');
+    const unitsInput = screen.getByLabelText(/^Единицы ресурса/);
     await user.clear(unitsInput);
     await user.type(unitsInput, '2');
     await user.click(screen.getByRole('button', { name: 'Сохранить ресурсы' }));

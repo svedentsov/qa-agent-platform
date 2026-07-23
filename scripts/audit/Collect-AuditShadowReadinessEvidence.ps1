@@ -82,7 +82,7 @@ if ($GraceSeconds -ge [long]$window.TotalSeconds) {
 
 $psql = Get-Command psql -ErrorAction Stop
 $sqlFile = [System.IO.Path]::GetFullPath((
-    Join-Path $PSScriptRoot '..\..\docker\postgres\maintenance\report-audit-shadow-readiness.sql'
+    Join-Path $PSScriptRoot '..\postgres\maintenance\report-audit-shadow-readiness.sql'
 ))
 $volumeValidator = Join-Path $PSScriptRoot 'Test-AuditVolumeBaselineEvidence.ps1'
 $runtimeValidator = Join-Path $PSScriptRoot 'Test-AuditShadowRuntimeEvidence.ps1'
@@ -128,10 +128,10 @@ $temporaryOutput = Join-Path $outputDirectory (
 $previousPassword = $env:PGPASSWORD
 try {
     if ([string]::IsNullOrWhiteSpace($env:PGPASSWORD)) {
-        if ([string]::IsNullOrWhiteSpace($env:QA_DB_AUDIT_QUERY_PASSWORD)) {
-            throw 'Set PGPASSWORD or QA_DB_AUDIT_QUERY_PASSWORD from the secret manager.'
+        if ([string]::IsNullOrWhiteSpace($env:APP_DB_AUDIT_QUERY_PASSWORD)) {
+            throw 'Set PGPASSWORD or APP_DB_AUDIT_QUERY_PASSWORD from the secret manager.'
         }
-        $env:PGPASSWORD = $env:QA_DB_AUDIT_QUERY_PASSWORD
+        $env:PGPASSWORD = $env:APP_DB_AUDIT_QUERY_PASSWORD
     }
 
     $arguments = @(

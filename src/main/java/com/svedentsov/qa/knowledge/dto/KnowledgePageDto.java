@@ -22,13 +22,24 @@ public record KnowledgePageDto(
         UUID sourceFileId,
         Map<String, Object> artifactPayload,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        boolean editable,
+        boolean shareManageable
 ) {
 
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
     };
 
     public static KnowledgePageDto from(KnowledgePage page, ObjectMapper objectMapper) {
+        return from(page, objectMapper, true, false);
+    }
+
+    public static KnowledgePageDto from(
+            KnowledgePage page,
+            ObjectMapper objectMapper,
+            boolean editable,
+            boolean shareManageable
+    ) {
         return new KnowledgePageDto(
                 page.getId(),
                 page.getTitle(),
@@ -42,7 +53,9 @@ public record KnowledgePageDto(
                 page.getSourceFileId(),
                 artifactPayload(page.getArtifactPayloadJson(), objectMapper),
                 page.getCreatedAt(),
-                page.getUpdatedAt()
+                page.getUpdatedAt(),
+                editable,
+                shareManageable
         );
     }
 

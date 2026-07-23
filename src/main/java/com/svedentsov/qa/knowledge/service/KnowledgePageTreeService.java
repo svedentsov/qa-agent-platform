@@ -11,6 +11,7 @@ import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
+import com.svedentsov.qa.web.application.service.FileContentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +42,8 @@ public class KnowledgePageTreeService {
     private final KnowledgePageTreeNodeRepository treeRepository;
     private final KnowledgePageRepository pageRepository;
     private final FileMetadataRepository fileRepository;
+    private final KnowledgeBaseService knowledgeBaseService;
+    private final FileContentService fileContentService;
 
     @Transactional
     public Flux<KnowledgePageTreeNodeDto> getTree(UUID spaceId) {
@@ -227,16 +230,17 @@ public class KnowledgePageTreeService {
                 .filter(id -> id != null)
                 .collect(Collectors.toSet());
 
-        Mono<Map<UUID, KnowledgePage>> pages = pageIds.isEmpty()
-                ? Mono.just(Collections.emptyMap())
-                : pageRepository.findAllById(pageIds).collectMap(KnowledgePage::getId);
-        Mono<Map<UUID, FileMetadata>> files = fileIds.isEmpty()
-                ? Mono.just(Collections.emptyMap())
-                : fileRepository.findAllById(fileIds).collectMap(FileMetadata::getId);
+        Mono<Map<UUID, KnowledgePage>> pages = loadAuthorizedPages(pageIds);
+        Mono<Map<UUID, FileMetadata>> files = loadAuthorizedFiles(fileIds);
 
         return Mono.zip(pages, files)
                 .flatMapMany(tuple -> {
-                    List<KnowledgePageTreeNode> sortedNodes = nodes.stream()
+                    List<KnowledgePageTreeNode> visibleNodes = visibleNodes(
+                            nodes,
+                            tuple.getT1().keySet(),
+                            tuple.getT2().keySet()
+                    );
+                    List<KnowledgePageTreeNode> sortedNodes = visibleNodes.stream()
                             .sorted(treeNodeComparator())
                             .toList();
                     Map<UUID, KnowledgePageTreeNodeDto> dtoById = new LinkedHashMap<>();
@@ -260,6 +264,63 @@ public class KnowledgePageTreeService {
 
                     return Flux.fromIterable(roots);
                 });
+    }
+
+    private Mono<Map<UUID, KnowledgePage>> loadAuthorizedPages(Set<UUID> pageIds) {
+        if (pageIds.isEmpty()) {
+            return Mono.just(Collections.emptyMap());
+        }
+        return Flux.fromIterable(pageIds)
+                .concatMap(pageId -> knowledgeBaseService.getPage(pageId)
+                        .onErrorResume(ignored -> Mono.empty()))
+                .collectMap(KnowledgePage::getId);
+    }
+
+    private Mono<Map<UUID, FileMetadata>> loadAuthorizedFiles(Set<UUID> fileIds) {
+        if (fileIds.isEmpty()) {
+            return Mono.just(Collections.emptyMap());
+        }
+        return Flux.fromIterable(fileIds)
+                .concatMap(fileId -> fileContentService.authorizeExplicitFiles(List.of(fileId))
+                        .filter(authorized -> authorized.fileIds().equals(List.of(fileId)))
+                        .flatMap(ignored -> fileRepository.findById(fileId))
+                        .onErrorResume(ignored -> Mono.empty()))
+                .collectMap(FileMetadata::getId);
+    }
+
+    private List<KnowledgePageTreeNode> visibleNodes(
+            List<KnowledgePageTreeNode> nodes,
+            Set<UUID> authorizedPageIds,
+            Set<UUID> authorizedFileIds
+    ) {
+        Map<UUID, KnowledgePageTreeNode> byId = nodes.stream()
+                .collect(Collectors.toMap(KnowledgePageTreeNode::getId, node -> node));
+        Set<UUID> visibleNodeIds = nodes.stream()
+                .filter(node -> (TYPE_PAGE.equals(node.getItemType())
+                        && authorizedPageIds.contains(node.getItemId()))
+                        || (TYPE_FILE.equals(node.getItemType())
+                        && authorizedFileIds.contains(node.getItemId())))
+                .map(KnowledgePageTreeNode::getId)
+                .collect(Collectors.toSet());
+
+        List<UUID> visibleItems = new ArrayList<>(visibleNodeIds);
+        for (UUID visibleItemId : visibleItems) {
+            KnowledgePageTreeNode current = byId.get(visibleItemId);
+            while (current != null && current.getParentId() != null) {
+                KnowledgePageTreeNode parent = byId.get(current.getParentId());
+                if (parent == null) {
+                    break;
+                }
+                if (TYPE_FOLDER.equals(parent.getItemType())) {
+                    visibleNodeIds.add(parent.getId());
+                }
+                current = parent;
+            }
+        }
+
+        return nodes.stream()
+                .filter(node -> visibleNodeIds.contains(node.getId()))
+                .toList();
     }
 
     private Mono<KnowledgePageTreeNodeDto> toSingleDto(KnowledgePageTreeNode node) {

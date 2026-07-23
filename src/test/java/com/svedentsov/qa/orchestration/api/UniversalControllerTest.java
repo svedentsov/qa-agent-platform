@@ -12,6 +12,7 @@ import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.stream.AssistantEventStreamService;
 import com.svedentsov.qa.orchestration.stream.AssistantJournalEvent;
 import com.svedentsov.qa.orchestration.stream.AssistantStreamCursor;
+import com.svedentsov.qa.orchestration.stream.AssistantStreamFaultInjector;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +29,7 @@ import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
 import java.util.UUID;
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
@@ -156,7 +158,12 @@ class UniversalControllerTest {
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.addMixIn(AssistantStreamEvent.class, TestAssistantStreamEventMixin.class);
         return new UniversalController(
-                assistantTurnPort, objectMapper, assistantEventStreamService, securityContextAccessor);
+                assistantTurnPort,
+                objectMapper,
+                assistantEventStreamService,
+                securityContextAccessor,
+                new AssistantStreamFaultInjector(false, Duration.ofSeconds(1))
+        );
     }
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")

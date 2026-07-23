@@ -1,11 +1,185 @@
 .pageWrapper {
+    --schedule-side-padding: 24px;
+    --page-side-padding: var(--schedule-side-padding);
+    --density-gap: 12px;
     display: flex;
+    box-sizing: border-box;
     flex-direction: column;
     height: 100%;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    gap: 12px;
+    padding: 0 !important;
     overflow: hidden;
     position: relative;
     background-color: transparent;
+}
+
+:global(main.page-content) > :global(.fluent-migration-scope):has(> .pageWrapper) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    padding-inline: 0 !important;
+}
+
+.pageWrapper .pageHeader {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 20px var(--schedule-side-padding) 0;
+    border-bottom: 0;
+    background: transparent;
+}
+
+.sectionContent {
+    display: flex;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 var(--schedule-side-padding) 12px;
+    overflow: hidden;
+}
+
+.viewNavigation {
+    flex: 0 0 auto;
+    width: 100%;
+    padding: 0;
+    overflow-x: auto;
+    border-bottom: 0;
+    background: transparent;
+}
+
+.viewNavigation :global(.fui-TabList) {
+    min-width: max-content;
+}
+
+.pageWrapper :global([data-schedule-view]) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.pageWrapper :global([data-schedule-view='list']) {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pageWrapper :global([data-app-filter-bar]),
+.pageWrapper :global([data-schedule-filter]) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.pageWrapper :global([data-app-filter-result-count]) {
+    display: none;
+}
+
+.pageWrapper :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-Select)),
+.pageWrapper :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-SearchBox)),
+.pageWrapper :global([data-schedule-filter]) :global(.fui-Field):has(:global(.fui-Select)),
+.pageWrapper :global([data-schedule-filter]) :global(.fui-Field):has(:global(.fui-SearchBox)),
+.pageWrapper :global([data-schedule-filter-control]),
+.pageWrapper :global([data-schedule-period-toolbar]) :global(.fui-Field):has(:global(.fui-Select)),
+.dashboardToolbar :global(.fui-Field):has(:global(.fui-Select)) {
+    box-sizing: border-box;
+    width: 150px;
+    min-width: 150px;
+    max-width: 150px;
+    flex: 0 0 150px;
+}
+
+.pageWrapper :global([data-app-filter-bar]) :global(.fui-Select),
+.pageWrapper :global([data-app-filter-bar]) :global(.fui-SearchBox),
+.pageWrapper :global([data-schedule-filter]) :global(.fui-Select),
+.pageWrapper :global([data-schedule-filter]) :global(.fui-SearchBox),
+.pageWrapper :global([data-schedule-period-toolbar]) :global(.fui-Select),
+.dashboardToolbar :global(.fui-Select) {
+    box-sizing: border-box;
+    width: 150px;
+    min-width: 150px;
+    max-width: 150px;
+    flex: 0 0 150px;
+}
+
+.pageWrapper :global([data-app-filter-bar]) :global(.fui-SearchBox),
+.pageWrapper :global([data-schedule-filter]) :global(.fui-SearchBox) {
+    padding-right: 8px;
+}
+
+.pageWrapper :global([data-app-filter-bar]) :global(.fui-SearchBox__input),
+.pageWrapper :global([data-schedule-filter]) :global(.fui-SearchBox__input) {
+    min-width: 0;
+    padding-right: 0;
+}
+
+.pageWrapper :global([data-app-filter-bar]) :global(.fui-SearchBox__contentAfter),
+.pageWrapper :global([data-schedule-filter]) :global(.fui-SearchBox__contentAfter) {
+    flex: 0 0 24px;
+    box-sizing: border-box;
+    width: 24px;
+    min-width: 24px;
+    max-width: 24px;
+    height: 24px;
+    padding: 0;
+    overflow: visible;
+    visibility: visible;
+}
+
+.pageWrapper :global([data-app-filter-bar])
+    :global(.fui-SearchBox__input:placeholder-shown)
+    ~ :global(.fui-SearchBox__contentAfter),
+.pageWrapper :global([data-schedule-filter])
+    :global(.fui-SearchBox__input:placeholder-shown)
+    ~ :global(.fui-SearchBox__contentAfter) {
+    visibility: hidden;
+}
+
+.jobCell {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+}
+
+.jobCell > :global(.fui-Text) {
+    overflow: hidden;
+    color: var(--colorNeutralForeground3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jobLink {
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
+    justify-content: flex-start;
+    padding: 0;
+    color: var(--colorBrandForegroundLink);
+    font-weight: var(--fontWeightSemibold);
+}
+
+.jobLink :global(.fui-Button__content) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fluentNumberInput {
+    box-sizing: border-box;
+    width: 100%;
 }
 
 .header {
@@ -193,6 +367,8 @@
 .layout {
     display: flex;
     flex: 1;
+    min-width: 0;
+    min-height: 0;
     overflow: hidden;
     position: relative;
 }
@@ -200,7 +376,7 @@
 .content {
     flex: 1;
     overflow: auto;
-    padding: var(--density-gap) var(--page-side-padding);
+    padding: 0;
     min-width: 0;
 }
 
@@ -345,7 +521,7 @@
 .failureMain {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 12px;
     min-width: 0;
 }
 
@@ -463,6 +639,18 @@
     color: hsl(var(--muted-foreground));
     font-size: 0.75rem;
     white-space: nowrap;
+}
+
+.visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 .sideStack {
@@ -1279,6 +1467,9 @@
 }
 
 .mappingMain {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     min-width: 0;
     overflow: auto;
 }
@@ -1372,6 +1563,52 @@
     100% { transform: translateX(100%); }
 }
 
+@media (min-width: 768px) {
+    .pageWrapper :global([data-schedule-table]) :global([role='row']),
+    .pageWrapper :global([data-schedule-table]) :global([role='columnheader']),
+    .pageWrapper :global([data-schedule-table]) :global([role='gridcell']),
+    .pageWrapper :global([data-schedule-table]) table tr,
+    .pageWrapper :global([data-schedule-table]) table th,
+    .pageWrapper :global([data-schedule-table]) table td {
+        box-sizing: border-box;
+        height: 32px;
+        min-height: 32px;
+        max-height: 32px;
+    }
+
+    .pageWrapper :global([data-schedule-table]) :global([role='columnheader']),
+    .pageWrapper :global([data-schedule-table]) :global([role='gridcell']),
+    .pageWrapper :global([data-schedule-table]) table th,
+    .pageWrapper :global([data-schedule-table]) table td {
+        min-width: 0;
+        overflow: hidden;
+        padding-block: 0;
+        text-overflow: ellipsis;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+    .pageWrapper :global([data-schedule-table]) :global([role='columnheader']) > *,
+    .pageWrapper :global([data-schedule-table]) :global([role='gridcell']) > *,
+    .pageWrapper :global([data-schedule-table]) table th > *,
+    .pageWrapper :global([data-schedule-table]) table td > * {
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .pageWrapper :global([data-schedule-table]) table td :global(.fui-Button),
+    .pageWrapper :global([data-schedule-table]) table td button {
+        box-sizing: border-box;
+        height: 24px;
+        min-height: 24px;
+        max-height: 24px;
+        padding-block: 0;
+    }
+}
+
 @media (max-width: 1200px) {
     .header {
         height: auto;
@@ -1462,5 +1699,38 @@
 
     .dashboardControls {
         justify-content: flex-start;
+    }
+}
+
+@media (max-width: 767px) {
+    .pageWrapper {
+        --schedule-side-padding: 16px;
+    }
+
+    .pageWrapper .pageHeader {
+        padding: 16px var(--schedule-side-padding) 0;
+    }
+
+    .sectionContent {
+        padding: 0 var(--schedule-side-padding) 12px;
+    }
+
+    .pageWrapper :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-Select)),
+    .pageWrapper :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-SearchBox)),
+    .pageWrapper :global([data-schedule-filter]) :global(.fui-Field):has(:global(.fui-Select)),
+    .pageWrapper :global([data-schedule-filter]) :global(.fui-Field):has(:global(.fui-SearchBox)),
+    .pageWrapper :global([data-schedule-filter-control]),
+    .pageWrapper :global([data-schedule-period-toolbar]) :global(.fui-Field):has(:global(.fui-Select)),
+    .dashboardToolbar :global(.fui-Field):has(:global(.fui-Select)),
+    .pageWrapper :global([data-app-filter-bar]) :global(.fui-Select),
+    .pageWrapper :global([data-app-filter-bar]) :global(.fui-SearchBox),
+    .pageWrapper :global([data-schedule-filter]) :global(.fui-Select),
+    .pageWrapper :global([data-schedule-filter]) :global(.fui-SearchBox),
+    .pageWrapper :global([data-schedule-period-toolbar]) :global(.fui-Select),
+    .dashboardToolbar :global(.fui-Select) {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        flex: 0 0 auto;
     }
 }

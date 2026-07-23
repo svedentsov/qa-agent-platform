@@ -27,6 +27,7 @@ import {
 } from './knowledgeTreeSidebarModel';
 import projectSidebarStyles from '../../../components/project-sidebar/styles/ProjectSidebar.module.css';
 import styles from './KnowledgeTreeSidebar.module.css';
+import { getKnowledgeItemEditHref } from '../utils/knowledgeItemRoutes';
 
 interface KnowledgeTreeSidebarProps {
   currentSpaceId?: string | null;
@@ -114,16 +115,8 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
   }, [pageBySourceFileId]);
 
   const getEditHref = useCallback((item: UnifiedItem) => {
-    if (item.type === 'folder') {
-      return '/knowledge';
-    }
-    if (item.type === 'page') {
-      return `/knowledge/${item.id}/edit`;
-    }
-
-    const importedPage = pageBySourceFileId.get(item.id);
-    return importedPage ? `/knowledge/${importedPage.id}/edit` : `/knowledge/files/${item.id}/edit`;
-  }, [pageBySourceFileId]);
+    return getKnowledgeItemEditHref(item);
+  }, []);
 
   const warmTreeItem = useCallback((item: UnifiedItem) => {
     if (item.type === 'folder') {

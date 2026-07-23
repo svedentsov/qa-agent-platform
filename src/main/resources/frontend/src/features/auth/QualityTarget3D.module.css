@@ -20,6 +20,10 @@
   touch-action: pan-y;
 }
 
+.canvas[data-center-hovered='true'] {
+  cursor: pointer;
+}
+
 .fallback {
   position: absolute;
   top: 50%;

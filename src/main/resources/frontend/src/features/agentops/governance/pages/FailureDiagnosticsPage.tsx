@@ -19,6 +19,7 @@ import { useFailureDiagnostics, useRetryFailureDiagnosticsRun } from '../hooks/u
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { FailureDiagnosticsOption, FailureDiagnosticsQuery, FailureDiagnosticsResponse } from '../types';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Label, Select } from '@fluentui/react-components';
 
 type Diagnostics = FailureDiagnosticsResponse;
 type TextBlock = NonNullable<Diagnostics['failedStep']['expected']>;
@@ -205,14 +206,14 @@ const TextBlockCard: React.FC<{ title: string; block?: TextBlock | null; fallbac
       <div className={styles.failureBlockHeader}>
         <h4>{localizeTitle(block?.title ?? title)}</h4>
         {text ? (
-          <button
+          <Button
             type="button"
             className={styles.failureIconButton}
             onClick={() => void copyToClipboard(text)}
             aria-label={`Скопировать: ${localizeTitle(title)}`}
           >
             <Copy size={15} />
-          </button>
+          </Button>
         ) : null}
       </div>
       {text ? <p>{text}</p> : <EmptyLine>Текст не зафиксирован.</EmptyLine>}
@@ -242,16 +243,16 @@ const RetrySelect: React.FC<{
   options: FailureDiagnosticsOption[];
   onChange: (value: string) => void;
 }> = ({ label, value, options, onChange }) => (
-  <label className={styles.failureRetryField}>
+  <Label className={styles.failureRetryField}>
     <span>{label}</span>
-    <select className={styles.failureSelect} value={value} onChange={(event) => onChange(event.target.value)}>
+    <Select className={styles.fluentFailureSelect} value={value} onChange={(event) => onChange(event.target.value)}>
       {options.map((option) => (
         <option key={option.value} value={option.value} disabled={option.disabled}>
           {option.label}
         </option>
       ))}
-    </select>
-  </label>
+    </Select>
+  </Label>
 );
 
 const LogsPanel: React.FC<{ lines: LogLine[]; truncated: boolean }> = ({ lines, truncated }) => {
@@ -346,9 +347,9 @@ export const FailureDiagnosticsPage: React.FC = () => {
             <AlertTriangle size={28} />
             <h2>Откройте упавший прогон</h2>
             <p>Передайте ID запуска в адресе, чтобы посмотреть диагностику падения.</p>
-            <button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
+            <Button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
               Открыть результаты запусков
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -376,31 +377,31 @@ export const FailureDiagnosticsPage: React.FC = () => {
                 </div>
               </div>
               <div className={styles.failureActions}>
-                <button type="button" className={styles.failureButton} onClick={() => navigateWithContext(diagnostics.navigation.inspectorPath)}>
+                <Button type="button" className={styles.failureButton} onClick={() => navigateWithContext(diagnostics.navigation.inspectorPath)}>
                   <ArrowUpRight size={16} />
                   Инспектор
-                </button>
-                <button type="button" className={styles.failureButton} onClick={() => navigateWithContext(diagnostics.navigation.lineagePath)}>
+                </Button>
+                <Button type="button" className={styles.failureButton} onClick={() => navigateWithContext(diagnostics.navigation.lineagePath)}>
                   <GitBranch size={16} />
                   Трассировка
-                </button>
-                <button type="button" className={styles.failurePrimaryButton} disabled={retryDisabled} onClick={() => void handleRetry()}>
+                </Button>
+                <Button type="button" className={styles.failurePrimaryButton} disabled={retryDisabled} onClick={() => void handleRetry()}>
                   <RefreshCw size={16} className={retryMutation.isPending ? styles.failureSpin : ''} />
                   Повторить
-                </button>
+                </Button>
               </div>
             </header>
 
             <nav className={styles.failureTabRail} aria-label="Разделы диагностики падения">
               {['Диагностика падения', 'Таймлайн выполнения', 'Шаги теста', 'Артефакты', 'Производительность', 'Конфигурация'].map((label, index) => (
-                <button
+                <Button
                   key={label}
                   type="button"
                   className={`${styles.failureTab} ${index === 0 ? styles.failureTabActive : ''}`}
                   onClick={() => index === 0 ? undefined : navigateWithContext(diagnostics.navigation.inspectorPath)}
                 >
                   {label}
-                </button>
+                </Button>
               ))}
             </nav>
 
@@ -409,10 +410,10 @@ export const FailureDiagnosticsPage: React.FC = () => {
                 <h2>Тест-кейс</h2>
                 <strong>{display(diagnostics.testCase.testCaseId ?? diagnostics.testCase.scenarioId, 'Сценарий')}</strong>
                 <p>{display(diagnostics.testCase.title ?? diagnostics.testCase.description, 'Описание сценария не зафиксировано.')}</p>
-                <button type="button" className={styles.failureTextLink} onClick={() => navigateWithContext(diagnostics.navigation.reviewDetailsPath)}>
+                <Button type="button" className={styles.failureTextLink} onClick={() => navigateWithContext(diagnostics.navigation.reviewDetailsPath)}>
                   Открыть детали ревью
                   <ArrowUpRight size={14} />
-                </button>
+                </Button>
               </article>
 
               <article className={styles.failureCard}>
@@ -529,14 +530,14 @@ export const FailureDiagnosticsPage: React.FC = () => {
                       <FileText size={18} />
                       Логи и трасса
                     </h2>
-                    <button
+                    <Button
                       type="button"
                       className={styles.failureIconButton}
                       onClick={() => void copyToClipboard(diagnostics.logsTrace.lines.map((line) => line.message).join('\n'))}
                       aria-label="Скопировать логи"
                     >
                       <Copy size={15} />
-                    </button>
+                    </Button>
                   </div>
                   <LogsPanel lines={diagnostics.logsTrace.lines} truncated={diagnostics.logsTrace.truncated} />
                 </article>
@@ -547,14 +548,14 @@ export const FailureDiagnosticsPage: React.FC = () => {
                       <ClipboardCheck size={18} />
                       Стек-трейс
                     </h2>
-                    <button
+                    <Button
                       type="button"
                       className={styles.failureIconButton}
                       onClick={() => void copyToClipboard(diagnostics.stackTrace.frames.join('\n'))}
                       aria-label="Скопировать стек-трейс"
                     >
                       <Copy size={15} />
-                    </button>
+                    </Button>
                   </div>
                   {diagnostics.stackTrace.available ? (
                     <>
@@ -597,9 +598,9 @@ export const FailureDiagnosticsPage: React.FC = () => {
                         {diagnostics.relatedFailures.map((failure) => (
                           <tr key={failure.runId}>
                             <td>
-                              <button type="button" onClick={() => navigateWithContext(failure.diagnosticsPath)}>
+                              <Button type="button" onClick={() => navigateWithContext(failure.diagnosticsPath)}>
                                 {display(failure.displayRunId, compactId(failure.runId))}
-                              </button>
+                              </Button>
                             </td>
                             <td>{display(failure.testCaseTitle ?? failure.testCaseId)}</td>
                             <td>{display(failure.failedStep)}</td>
@@ -630,10 +631,10 @@ export const FailureDiagnosticsPage: React.FC = () => {
                 <div className={styles.failureRetryControls}>
                   <RetrySelect label="Повторить с" value={retryFrom} options={retryFromOptions} onChange={setRetryFrom} />
                   <RetrySelect label="Режим повтора" value={retryMode} options={retryModeOptions} onChange={setRetryMode} />
-                  <button type="button" className={styles.failurePrimaryButton} disabled={retryDisabled} onClick={() => void handleRetry()}>
+                  <Button type="button" className={styles.failurePrimaryButton} disabled={retryDisabled} onClick={() => void handleRetry()}>
                     <RefreshCw size={16} className={retryMutation.isPending ? styles.failureSpin : ''} />
                     {retryMutation.isPending ? 'Запуск...' : 'Повторить'}
-                  </button>
+                  </Button>
                 </div>
                 {!diagnostics.retryOptions.canRetry ? <p className={styles.failureMuted}>{display(diagnostics.retryOptions.disabledReason)}</p> : null}
                 {diagnostics.pageMeta.warnings.length ? (

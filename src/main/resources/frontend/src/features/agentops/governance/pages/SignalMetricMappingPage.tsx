@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Edit3, GitBranch, Plus, Search, X } from 'lucide-react';
+import { Button, Checkbox, Field, Input, SearchBox, Select } from '@fluentui/react-components';
+import { Edit3, GitBranch, Plus } from 'lucide-react';
 import { FilterBar } from '../components/molecules/FilterBar';
 import { KpiTile } from '../components/molecules/KpiTile';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
@@ -21,6 +22,9 @@ import {
   useSignalMetricMappings,
 } from '../hooks/useAgentOpsGovernanceQueries';
 import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
+import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
+import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
+import { AppDialog } from '../../../../components/fluent/AppDialog';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 type MappingModalMode = 'create' | 'edit' | null;
@@ -176,6 +180,7 @@ export const SignalMetricMappingPage: React.FC = () => {
   const [includeInactive, setIncludeInactive] = useState(false);
   const [modelVersionId, setModelVersionId] = useState('');
   const [selectedMappingId, setSelectedMappingId] = useState('');
+  const [detailsDrawerOpen, setDetailsDrawerOpen] = useState(false);
   const [modalMode, setModalMode] = useState<MappingModalMode>(null);
   const [signalSearch, setSignalSearch] = useState('');
   const [metricSearch, setMetricSearch] = useState('');
@@ -221,7 +226,7 @@ export const SignalMetricMappingPage: React.FC = () => {
   const data = mappingsQuery.data;
   const filters = data?.filters ?? filtersQuery.data;
   const selectedChain = data?.selectedChain ?? null;
-  const effectiveSelectedMappingId = selectedChain?.mappingId ?? selectedMappingId;
+  const effectiveSelectedMappingId = selectedMappingId || selectedChain?.mappingId || '';
   const selectedRow = data?.items.find((row) => row.mappingId === effectiveSelectedMappingId) ?? data?.items[0] ?? null;
 
   const openCreateModal = () => {
@@ -285,6 +290,82 @@ export const SignalMetricMappingPage: React.FC = () => {
   const canSaveMapping = Boolean(selectedSignalId && selectedMetricId && mappingRole.trim() && !saveMappingMutation.isPending);
   const signalOptions = signalOptionsQuery.data?.items ?? [];
   const metricOptions = metricOptionsQuery.data?.items ?? [];
+  const mappingColumns: AppDataGridColumn<SignalMetricMappingRowDto>[] = [
+    {
+      columnId: 'signals',
+      label: 'Цепочка сигналов',
+      minWidth: 230,
+      renderCell: (row) => (
+        <div className={styles.metricNameCell}>
+          <div className={styles.mappingCodeList}>
+            {row.rawSignals.map((signal) => (
+              <span key={signal.code} className={styles.signalPill}>{signal.code}</span>
+            ))}
+          </div>
+          <span>→ {row.derivedSignal?.code ?? 'без производного сигнала'}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'metric',
+      label: 'Итоговая метрика',
+      minWidth: 220,
+      compare: (a, b) => metricNameLabel(a.finalMetric.code, a.finalMetric.name)
+        .localeCompare(metricNameLabel(b.finalMetric.code, b.finalMetric.name), 'ru'),
+      renderCell: (row) => (
+        <div className={styles.metricNameCell}>
+          <strong className={styles.metricName}>{metricNameLabel(row.finalMetric.code, row.finalMetric.name)}</strong>
+          <span className={styles.metricCode}>{row.finalMetric.code}</span>
+          <small>{metricGroupLabel(row.metricGroup?.name ?? row.metricGroup?.code)}</small>
+        </div>
+      ),
+    },
+    {
+      columnId: 'calculation',
+      label: 'Преобразование',
+      minWidth: 230,
+      renderCell: (row) => (
+        <div className={styles.metricNameCell}>
+          <strong>{row.transformation?.label ?? row.transformation?.type ?? 'Без преобразования'}</strong>
+          <span className={styles.mappingFormulaCell}>{row.formula ?? 'Формула не задана'}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'scope',
+      label: 'Вес и домены',
+      minWidth: 180,
+      compare: (a, b) => (a.weight ?? 0) - (b.weight ?? 0),
+      renderCell: (row) => (
+        <div className={styles.metricNameCell}>
+          <strong>Вес {formatWeight(row.weight)}</strong>
+          <span>{row.domains.map((item) => domainLabel(item)).join(', ') || 'Домены не назначены'}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'impact',
+      label: 'Влияние и действия',
+      minWidth: 240,
+      renderCell: (row) => (
+        <div className={styles.metricNameCell}>
+          <span className={impactTone(row.hardGateImpact?.level)}>
+            {row.hardGateImpact?.label ?? 'Низкое'}
+          </span>
+          <span>{row.hardGateImpact?.effect ?? 'Нет блокирующего влияния'}</span>
+          <Button
+            appearance="subtle"
+            onClick={() => {
+              setSelectedMappingId(row.mappingId);
+              setDetailsDrawerOpen(true);
+            }}
+          >
+            Открыть детали «{metricNameLabel(row.finalMetric.code, row.finalMetric.name)}»
+          </Button>
+        </div>
+      ),
+    },
+  ];
 
   return (
     <AgentOpsGovernanceTemplate
@@ -292,33 +373,26 @@ export const SignalMetricMappingPage: React.FC = () => {
       subtitle="Как сырые сигналы преобразуются в производные сигналы и итоговые метрики, влияющие на оценку агента."
       toolbar={
         <>
-          <button type="button" className={styles.secondaryButton} onClick={openEditModal} disabled={!selectedRow}>
-            <Edit3 size={16} />
+          <Button appearance="secondary" icon={<Edit3 size={16} />} onClick={openEditModal} disabled={!selectedRow}>
             Редактировать
-          </button>
-          <button type="button" className={styles.primaryButton} onClick={openCreateModal}>
-            <Plus size={16} />
+          </Button>
+          <Button appearance="primary" icon={<Plus size={16} />} onClick={openCreateModal}>
             Добавить маппинг
-          </button>
+          </Button>
         </>
       }
     >
       <FilterBar isRefreshing={mappingsQuery.isFetching} onRefresh={() => void mappingsQuery.refetch()}>
-        <label className={styles.filterControl}>
-          Поиск
-          <span className={styles.inputWithIcon}>
-            <Search size={15} />
-            <input
-              className={styles.input}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Сигнал, метрика, формула"
-            />
-          </span>
-        </label>
-        <label className={styles.filterControl}>
-          Модель
-          <select className={styles.select} value={modelVersionId} onChange={(event) => setModelVersionId(event.target.value)}>
+        <Field label="Поиск" className={styles.filterControl}>
+          <SearchBox
+            aria-label="Поиск"
+            value={query}
+            onChange={(_, data) => setQuery(data.value)}
+            placeholder="Сигнал, метрика, формула"
+          />
+        </Field>
+        <Field label="Модель" className={styles.filterControl}>
+          <Select value={modelVersionId} onChange={(event) => setModelVersionId(event.target.value)}>
             <option value="">Авто / опубликованная</option>
             {(modelsQuery.data ?? [])
               .filter((model) => model.publishedVersionId || model.draftVersionId)
@@ -327,49 +401,44 @@ export const SignalMetricMappingPage: React.FC = () => {
                   {model.name}
                 </option>
               ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
-          Группа метрик
-          <select className={styles.select} value={metricGroup} onChange={(event) => setMetricGroup(event.target.value)}>
+          </Select>
+        </Field>
+        <Field label="Группа метрик" className={styles.filterControl}>
+          <Select value={metricGroup} onChange={(event) => setMetricGroup(event.target.value)}>
             <option value="all">Все</option>
             {(filters?.metricGroups ?? []).map((facet) => (
               <option key={facet.value} value={facet.value}>
                 {metricGroupLabel(facet.label || facet.value)} ({facet.count})
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
-          Домен
-          <select className={styles.select} value={domain} onChange={(event) => setDomain(event.target.value)}>
+          </Select>
+        </Field>
+        <Field label="Домен" className={styles.filterControl}>
+          <Select value={domain} onChange={(event) => setDomain(event.target.value)}>
             <option value="all">Все</option>
             {(filters?.domains ?? []).map((facet) => (
               <option key={canonicalDomainCode(facet.value)} value={canonicalDomainCode(facet.value)}>
                 {domainLabel(facet.value, facet.label)} ({facet.count})
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.filterControl}>
-          Статус
-          <select className={styles.select} value={status} onChange={(event) => setStatus(event.target.value)}>
+          </Select>
+        </Field>
+        <Field label="Статус" className={styles.filterControl}>
+          <Select value={status} onChange={(event) => setStatus(event.target.value)}>
             <option value="all">Все</option>
             {(filters?.statuses ?? []).map((facet) => (
               <option key={facet.value} value={facet.value}>
                 {lifecycleStatusLabel(facet.label || facet.value)} ({facet.count})
               </option>
             ))}
-          </select>
-        </label>
-        <label className={`${styles.switchLabel} ${styles.metricRelationsToggle}`}>
-          <input
-            type="checkbox"
+          </Select>
+        </Field>
+        <Checkbox
+            className={styles.metricRelationsToggle}
             checked={includeInactive}
-            onChange={(event) => setIncludeInactive(event.target.checked)}
-          />
-          Показывать неактивные
-        </label>
+            onChange={(_, data) => setIncludeInactive(Boolean(data.checked))}
+            label="Показывать неактивные"
+        />
       </FilterBar>
 
       <div className={styles.kpiGrid}>
@@ -379,7 +448,7 @@ export const SignalMetricMappingPage: React.FC = () => {
         <KpiTile title="Суммарный вес" value={formatWeight(data?.summary.totalWeight)} meta="по текущей модели" />
       </div>
 
-      <div className={styles.signalMappingLayout}>
+      <div>
         <section className={styles.panel}>
           <div className={styles.panelHeader}>
             <div>
@@ -390,93 +459,87 @@ export const SignalMetricMappingPage: React.FC = () => {
             </div>
           </div>
 
-          {mappingsQuery.isLoading ? (
-            <div className={styles.emptyState}>Загрузка маппингов...</div>
-          ) : mappingsQuery.error instanceof Error ? (
+          {mappingsQuery.error instanceof Error ? (
             <div className={styles.emptyState}>{mappingsQuery.error.message}</div>
           ) : (
-            <div className={styles.tableWrap}>
-              <table className={`${styles.dataTable} ${styles.signalMetricMappingTable}`}>
-                <thead>
-                  <tr>
-                    <th>Сырой сигнал</th>
-                    <th>Преобразование</th>
-                    <th>Производный сигнал</th>
-                    <th>Формула</th>
-                    <th>Итоговая метрика</th>
-                    <th>Группа метрик</th>
-                    <th>Вес</th>
-                    <th>Домены</th>
-                    <th>Влияние блокирующего порога</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data?.items ?? []).length === 0 ? (
-                    <tr>
-                      <td colSpan={9}>
-                        <div className={styles.emptyInline}>Маппинги не найдены</div>
-                      </td>
-                    </tr>
-                  ) : (
-                    data?.items.map((row) => (
-                      <tr
-                        key={row.mappingId}
-                        className={effectiveSelectedMappingId === row.mappingId ? styles.selectedTableRow : undefined}
-                        onClick={() => setSelectedMappingId(row.mappingId)}
-                      >
-                        <td>
-                          <div className={styles.mappingCodeList}>
-                            {row.rawSignals.map((signal) => (
-                              <span key={signal.code} className={styles.signalPill}>{signal.code}</span>
-                            ))}
-                          </div>
-                        </td>
-                        <td>{row.transformation?.label ?? row.transformation?.type ?? '-'}</td>
-                        <td>
-                          {row.derivedSignal ? (
-                            <span className={styles.signalPill}>{row.derivedSignal.code}</span>
-                          ) : (
-                            <span className={styles.emptyInline}>Без производного сигнала</span>
-                          )}
-                        </td>
-                        <td className={styles.mappingFormulaCell}>{row.formula ?? '-'}</td>
-                        <td>
-                          <div className={styles.metricNameCell}>
-                            <span className={styles.metricName}>{metricNameLabel(row.finalMetric.code, row.finalMetric.name)}</span>
-                            <span className={styles.metricCode}>{row.finalMetric.code}</span>
-                          </div>
-                        </td>
-                        <td>{metricGroupLabel(row.metricGroup?.name ?? row.metricGroup?.code)}</td>
-                        <td>{formatWeight(row.weight)}</td>
-                        <td>
-                          <div className={styles.mappingCodeList}>
-                            {row.domains.map((item) => (
-                              <span key={item} className={styles.signalPill}>{domainLabel(item)}</span>
-                            ))}
-                          </div>
-                        </td>
-                        <td>
-                          <span className={impactTone(row.hardGateImpact?.level)}>
-                            {row.hardGateImpact?.label ?? 'Низкое'}
-                          </span>
-                          <div className={styles.smallText}>{row.hardGateImpact?.effect ?? '-'}</div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <AppDataGrid
+              items={data?.items ?? []}
+              columns={mappingColumns}
+              getRowId={(row) => row.mappingId}
+              getRowLabel={(row) => `${metricNameLabel(row.finalMetric.code, row.finalMetric.name)}: ${row.rawSignals.map((signal) => signal.code).join(', ')}`}
+              ariaLabel="Маппинги сигналов и метрик"
+              loading={mappingsQuery.isLoading}
+              emptyTitle="Маппинги не найдены"
+              emptyDescription="Измените фильтры или добавьте новый маппинг."
+              onRowClick={(row) => {
+                setSelectedMappingId(row.mappingId);
+                setDetailsDrawerOpen(true);
+              }}
+              getRowProps={(row) => ({
+                className: effectiveSelectedMappingId === row.mappingId ? styles.selectedTableRow : undefined,
+              })}
+              pageSize={25}
+              pageResetKey={`${query}:${modelVersionId}:${metricGroup}:${domain}:${status}:${includeInactive}`}
+              responsiveCards
+            />
           )}
         </section>
-
-        <SignalMetricMappingDetails chain={selectedChain} />
       </div>
 
+      {detailsDrawerOpen ? (
+        <AppDetailsDrawer
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setDetailsDrawerOpen(false);
+              setSelectedMappingId('');
+            }
+          }}
+          title={selectedChain ? `Цепочка ${selectedChain.mappingId}` : 'Детали маппинга'}
+          ariaLabel="Детали маппинга сигналов и метрик"
+          size="large"
+          actions={selectedRow ? (
+            <Button
+              appearance="primary"
+              icon={<Edit3 size={16} />}
+              onClick={() => {
+                setDetailsDrawerOpen(false);
+                window.setTimeout(openEditModal, 0);
+              }}
+            >
+              Редактировать маппинг
+            </Button>
+          ) : undefined}
+        >
+          {selectedChain ? (
+            <SignalMetricMappingDetails chain={selectedChain} />
+          ) : (
+            <div className={styles.emptyState}>Загружаем выбранную цепочку…</div>
+          )}
+        </AppDetailsDrawer>
+      ) : null}
+
       {modalMode ? (
-        <div className={styles.modalBackdrop} role="presentation">
+        <AppDialog
+          open
+          onOpenChange={(open) => !open && !saveMappingMutation.isPending && closeModal()}
+          title={modalMode === 'edit' ? 'Редактировать маппинг' : 'Добавить маппинг'}
+          width={760}
+          actions={(
+            <>
+              <Button appearance="secondary" onClick={closeModal} disabled={saveMappingMutation.isPending}>
+                Отмена
+              </Button>
+              <Button appearance="primary" type="submit" form="signal-metric-mapping-form" disabled={!canSaveMapping}>
+                {saveMappingMutation.isPending ? 'Сохраняем…' : 'Сохранить'}
+              </Button>
+            </>
+          )}
+        >
+          <p>Свяжите существующий сигнал с финальной метрикой.</p>
           <form
-            className={styles.metricFormModal}
+            id="signal-metric-mapping-form"
+            className={styles.metricFormGrid}
             onSubmit={(event) => {
               event.preventDefault();
               if (canSaveMapping) {
@@ -484,47 +547,32 @@ export const SignalMetricMappingPage: React.FC = () => {
               }
             }}
           >
-            <div className={styles.modalHeader}>
-              <div>
-                <h2>{modalMode === 'edit' ? 'Редактировать маппинг' : 'Добавить маппинг'}</h2>
-                <p>Свяжите существующий сигнал с финальной метрикой.</p>
-              </div>
-              <button type="button" className={styles.iconButton} onClick={closeModal} disabled={saveMappingMutation.isPending}>
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className={styles.metricFormGrid}>
-              <label>
-                Поиск сигнала
-                <input
+              <Field label="Поиск сигнала">
+                <SearchBox
                   value={signalSearch}
-                  onChange={(event) => setSignalSearch(event.target.value)}
+                  onChange={(_, data) => setSignalSearch(data.value)}
                   placeholder="hallucination_rate"
                 />
-              </label>
-              <label>
-                Сигнал
-                <select value={selectedSignalId} onChange={(event) => setSelectedSignalId(event.target.value)} required>
+              </Field>
+              <Field label="Сигнал" required>
+                <Select value={selectedSignalId} onChange={(event) => setSelectedSignalId(event.target.value)} required>
                   <option value="">Выберите сигнал</option>
                   {signalOptions.map((signal) => (
                     <option key={signal.id} value={signal.id}>
                       {signalOptionLabel(signal)}
                     </option>
                   ))}
-                </select>
-              </label>
-              <label>
-                Поиск метрики
-                <input
+                </Select>
+              </Field>
+              <Field label="Поиск метрики">
+                <SearchBox
                   value={metricSearch}
-                  onChange={(event) => setMetricSearch(event.target.value)}
+                  onChange={(_, data) => setMetricSearch(data.value)}
                   placeholder="hallucination_risk"
                 />
-              </label>
-              <label>
-                Метрика
-                <select value={selectedMetricId} onChange={(event) => setSelectedMetricId(event.target.value)} required>
+              </Field>
+              <Field label="Метрика" required>
+                <Select value={selectedMetricId} onChange={(event) => setSelectedMetricId(event.target.value)} required>
                   <option value="">Выберите метрику</option>
                   {metricOptions.map((metric) => (
                     <option key={metric.id} value={metric.id}>
@@ -534,19 +582,17 @@ export const SignalMetricMappingPage: React.FC = () => {
                   {selectedRow?.finalMetric.id && !metricOptions.some((metric) => metric.id === selectedRow.finalMetric.id) ? (
                     <option value={selectedRow.finalMetric.id}>{metricNameLabel(selectedRow.finalMetric.code, selectedRow.finalMetric.name)} · {selectedRow.finalMetric.code}</option>
                   ) : null}
-                </select>
-              </label>
-              <label>
-                Роль
-                <select value={mappingRole} onChange={(event) => setMappingRole(event.target.value)} required>
+                </Select>
+              </Field>
+              <Field label="Роль" required>
+                <Select value={mappingRole} onChange={(event) => setMappingRole(event.target.value)} required>
                   <option value="primary">Основная</option>
                   <option value="supporting">Поддерживающая</option>
                   <option value="derived">Производная</option>
-                </select>
-              </label>
-              <label>
-                Доверие
-                <input
+                </Select>
+              </Field>
+              <Field label="Доверие" hint="Значение от 0 до 1">
+                <Input
                   type="number"
                   min="0"
                   max="1"
@@ -554,19 +600,9 @@ export const SignalMetricMappingPage: React.FC = () => {
                   value={mappingConfidence}
                   onChange={(event) => setMappingConfidence(event.target.value)}
                 />
-              </label>
-            </div>
-
-            <div className={styles.modalFooter}>
-              <button type="button" className={styles.secondaryButton} onClick={closeModal} disabled={saveMappingMutation.isPending}>
-                Отмена
-              </button>
-              <button type="submit" className={styles.primaryButton} disabled={!canSaveMapping}>
-                Сохранить
-              </button>
-            </div>
+              </Field>
           </form>
-        </div>
+        </AppDialog>
       ) : null}
     </AgentOpsGovernanceTemplate>
   );
@@ -578,18 +614,14 @@ interface DetailsProps {
 
 const SignalMetricMappingDetails: React.FC<DetailsProps> = ({ chain }) => {
   if (!chain) {
-    return (
-      <aside className={styles.metricDetailDrawer}>
-        <div className={styles.emptyState}>Выберите строку маппинга</div>
-      </aside>
-    );
+    return null;
   }
 
   const scoreStatus = chain.scoreImpact?.status ?? 'NO_DATA';
   const parameters = Object.entries(chain.runExample?.parameters ?? {});
 
   return (
-    <aside className={styles.metricDetailDrawer}>
+    <div>
       <div className={styles.metricDrawerHeader}>
         <div>
           <h2>Выбранная цепочка</h2>
@@ -676,6 +708,6 @@ const SignalMetricMappingDetails: React.FC<DetailsProps> = ({ chain }) => {
           ))}
         </ul>
       </section>
-    </aside>
+    </div>
   );
 };

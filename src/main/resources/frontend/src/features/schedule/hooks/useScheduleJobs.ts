@@ -5,7 +5,7 @@ import { JobStatus, RescheduleJobRequest, ScheduleResourceRequirementRequest } f
 
 export const useScheduleJobs = () => {
     const queryClient = useQueryClient();
-    const { searchTerm, statusFilter, setSelectedJobId } = useScheduleStore();
+    const { searchTerm, statusFilter, triggerTypeFilter, setSelectedJobId } = useScheduleStore();
 
     const { data: jobs = [], isLoading } = useQuery({
         queryKey: ['scheduleJobs'],
@@ -61,6 +61,7 @@ export const useScheduleJobs = () => {
 
     const filteredJobs = jobs.filter((job) => {
         if (statusFilter && job.status !== statusFilter) return false;
+        if (triggerTypeFilter && job.triggerType !== triggerTypeFilter) return false;
         if (searchTerm && !job.name.toLowerCase().includes(searchTerm.toLowerCase())) return false;
         return true;
     });
@@ -84,6 +85,7 @@ export const useScheduleTimeline = (params: api.ScheduleTimelineParams) => {
     return useQuery({
         queryKey: ['scheduleTimeline', params],
         queryFn: () => api.getScheduleTimeline(params),
+        placeholderData: (previousData) => previousData,
         refetchInterval: 30_000,
     });
 };
@@ -197,6 +199,7 @@ export const useScheduleReliabilityLoadDashboard = (window: string) => {
     return useQuery({
         queryKey: ['scheduleReliabilityLoadDashboard', window],
         queryFn: () => api.getReliabilityLoadDashboard({ window, limit: 8 }),
+        placeholderData: (previousData) => previousData,
         refetchInterval: 30_000,
     });
 };
@@ -205,6 +208,7 @@ export const useScheduleFailureDashboard = (params: api.FailureDashboardParams) 
     return useQuery({
         queryKey: ['scheduleFailureDashboard', params],
         queryFn: () => api.getFailureDashboard(params),
+        placeholderData: (previousData) => previousData,
         refetchInterval: 30_000,
     });
 };
@@ -257,6 +261,7 @@ export const useScheduleMappings = (params: api.ScheduleMappingsParams) => {
     return useQuery({
         queryKey: ['scheduleMappings', params],
         queryFn: () => api.getScheduleMappings(params),
+        placeholderData: (previousData) => previousData,
         refetchInterval: 30_000,
     });
 };

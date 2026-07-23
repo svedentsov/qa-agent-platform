@@ -191,3 +191,13 @@ export interface ChatSession {
   activeBranchId?: string;
   activeBranches?: Record<string, string>;
 }
+
+export interface ChatBranchOption {
+  branchId: string;
+  parentBranchId?: string;
+  forkPointTurnId?: string;
+  forkPointInclusive: boolean;
+  active: boolean;
+  assistantMessageId: string;
+  createdAt: string;
+}

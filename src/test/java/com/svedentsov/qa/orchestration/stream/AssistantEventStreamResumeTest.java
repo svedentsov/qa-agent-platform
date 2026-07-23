@@ -131,7 +131,9 @@ class AssistantEventStreamResumeTest {
                 namespace -> UUID.randomUUID(),
                 OrchestrationTelemetry.noop(),
                 mock(BackgroundAuthorizationService.class),
-                new AssistantTurnAuthorizationLeaseRegistry()
+                com.svedentsov.qa.iam.security.AuthorizationDeniedCanonicalAuditProducer.disabledForIsolatedTests(),
+                new AssistantTurnAuthorizationLeaseRegistry(),
+                mock(com.svedentsov.qa.shared.task.TaskLifecycleService.class)
         );
     }
 

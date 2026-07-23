@@ -97,10 +97,10 @@ class IamMigrationContractTest {
                 .contains("REVOKE ALL ON TABLE iam_legacy_identity_mappings FROM qa_runtime");
 
         String legacyReport = Files.readString(Path.of(
-                "docker/postgres/maintenance/report-legacy-identities.sql"
+                "scripts/postgres/maintenance/report-legacy-identities.sql"
         ));
         String legacyApply = Files.readString(Path.of(
-                "docker/postgres/maintenance/apply-legacy-identity-backfill.sql"
+                "scripts/postgres/maintenance/apply-legacy-identity-backfill.sql"
         ));
         assertThat(legacyReport)
                 .contains("iam_legacy_identity_backfill_report")
@@ -113,10 +113,10 @@ class IamMigrationContractTest {
                 .contains("resolved_user_id::text");
 
         String roleBootstrap = Files.readString(Path.of(
-                "docker/postgres/init/001-create-application-roles.sh"
+                "scripts/postgres/init/001-create-application-roles.sh"
         ));
         String retentionPurge = Files.readString(Path.of(
-                "docker/postgres/maintenance/purge-iam-audit.sql"
+                "scripts/postgres/maintenance/purge-iam-audit.sql"
         ));
         assertThat(roleBootstrap)
                 .contains("ALTER ROLE qa_audit_retention")

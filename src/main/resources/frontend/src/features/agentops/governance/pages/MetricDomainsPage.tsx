@@ -1,6 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  SearchBox,
+  Select,
+  Tab,
+  TabList,
+  Textarea,
+} from '@fluentui/react-components';
+import {
   BookOpen,
   CheckCircle2,
   CircleGauge,
@@ -11,11 +22,9 @@ import {
   Pencil,
   Plus,
   RefreshCw,
-  Search,
   ShieldCheck,
   SlidersHorizontal,
   Wrench,
-  X,
 } from 'lucide-react';
 import {
   useCreateMetricDomain,
@@ -42,6 +51,7 @@ import {
   MetricDomainOption,
 } from '../utils/metricDomains';
 import { useRouter } from '../../../../hooks/useRouter';
+import { AppDialog } from '../../../../components/fluent/AppDialog';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 type InspectorTab = 'overview' | 'configuration' | 'inheritance' | 'history';
@@ -317,7 +327,7 @@ const InspectorOverview: React.FC<{
       <section className={styles.metricDomainsSection}>
         <div className={styles.metricDomainsSectionHeader}>
           <h3>Симуляция итоговой модели</h3>
-          <button
+          <Button
             type="button"
             className={styles.secondaryButton}
             onClick={onRunSimulation}
@@ -325,7 +335,7 @@ const InspectorOverview: React.FC<{
           >
             <FlaskConical size={16} />
             {simulationPending ? 'Запускается…' : 'Запустить симуляцию'}
-          </button>
+          </Button>
         </div>
         {simulation ? (
           <div className={styles.metricDomainsSimulationResult}>
@@ -676,10 +686,9 @@ export const MetricDomainsPage: React.FC = () => {
       title="Домены метрик"
       subtitle="Каталог доменов оценки, профилей, групп метрик, порогов и наследования."
       toolbar={(
-        <button type="button" className={styles.primaryButton} onClick={openCreateEditor}>
-          <Plus size={16} />
+        <Button appearance="primary" icon={<Plus size={16} />} onClick={openCreateEditor}>
           Создать домен
-        </button>
+        </Button>
       )}
     >
       <div className={styles.metricDomainsShell}>
@@ -691,7 +700,7 @@ export const MetricDomainsPage: React.FC = () => {
           </div>
           <div className={styles.metricDomainsDomainList}>
             {visibleDomains.map((domain) => (
-              <button
+              <Button
                 type="button"
                 key={domain.domainCode}
                 className={`${styles.metricDomainsDomainButton} ${selectedDomainCode === domain.domainCode ? styles.metricDomainsDomainButtonActive : ''}`}
@@ -702,30 +711,32 @@ export const MetricDomainsPage: React.FC = () => {
                   <strong>{displayDomainName(domain.domainCode, domain.domainName)}</strong>
                   <small>{domain.activeMetricCount} метрик · {domain.domainTypeLabel || domain.domainType}</small>
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
         </aside>
 
         <section className={styles.metricDomainsMain}>
           <div className={styles.metricDomainsToolbar}>
-            <label className={styles.metricDomainsSearch}>
-              <Search size={16} />
-              <input
+            <SearchBox
+              className={styles.metricDomainsSearch}
+              aria-label="Поиск доменов и профилей"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(_, data) => setSearch(data.value)}
                 placeholder="Поиск доменов и профилей..."
-              />
-            </label>
-            <select className={styles.select} value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+            />
+            <Select aria-label="Тип домена" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
               {DOMAIN_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-            <select className={styles.select} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            </Select>
+            <Select aria-label="Статус домена" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
               {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-            <button type="button" className={styles.iconButton} onClick={() => overviewQuery.refetch()} title="Обновить">
-              <RefreshCw size={16} />
-            </button>
+            </Select>
+            <Button
+              appearance="subtle"
+              icon={<RefreshCw size={16} />}
+              aria-label="Обновить домены"
+              onClick={() => overviewQuery.refetch()}
+            />
           </div>
 
           <div className={styles.metricDomainsTableWrap}>
@@ -809,24 +820,25 @@ export const MetricDomainsPage: React.FC = () => {
                   <span className={`${styles.metricDomainsPill} ${badgeTone(selectedDomain.status)}`}>
                     {STATUS_LABELS[normalize(selectedDomain.status)] ?? selectedDomain.status}
                   </span>
-                  <button type="button" className={styles.iconButton} onClick={openEditEditor} title="Редактировать домен">
-                    <Pencil size={16} />
-                  </button>
+                  <Button
+                    appearance="subtle"
+                    icon={<Pencil size={16} />}
+                    aria-label="Редактировать домен"
+                    onClick={openEditEditor}
+                  />
                 </div>
               </header>
 
-              <nav className={styles.tabs} aria-label="Разделы домена">
+              <TabList
+                className={styles.tabs}
+                aria-label="Разделы домена"
+                selectedValue={activeTab}
+                onTabSelect={(_, data) => setActiveTab(data.value as InspectorTab)}
+              >
                 {(Object.keys(TAB_LABELS) as InspectorTab[]).map((tab) => (
-                  <button
-                    type="button"
-                    key={tab}
-                    className={`${styles.tabButton} ${activeTab === tab ? styles.tabButtonActive : ''}`}
-                    onClick={() => setActiveTab(tab)}
-                  >
-                    <span className={styles.tabButtonLabel}>{TAB_LABELS[tab]}</span>
-                  </button>
+                  <Tab key={tab} value={tab}>{TAB_LABELS[tab]}</Tab>
                 ))}
-              </nav>
+              </TabList>
 
               {inspectorRefreshing ? (
                 <div className={styles.metricDomainsInspectorLoading} aria-live="polite">
@@ -860,63 +872,66 @@ export const MetricDomainsPage: React.FC = () => {
       </div>
 
       {editor ? (
-        <div className={styles.metricDomainsModalBackdrop} role="presentation">
-          <div className={styles.metricDomainsModal} role="dialog" aria-modal="true" aria-label="Редактор домена">
-            <header>
-              <div>
-                <h2>{editor.mode === 'edit' ? 'Редактировать домен' : 'Создать домен'}</h2>
-                <p>Заполните основные параметры домена метрик.</p>
-              </div>
-              <button type="button" className={styles.iconButton} onClick={() => setEditor(null)} title="Закрыть">
-                <X size={16} />
-              </button>
-            </header>
-            <div className={styles.metricDomainsFormGrid}>
-              <label>
-                <span>Код</span>
-                <input
-                  className={styles.input}
+        <AppDialog
+          open
+          onOpenChange={(open) => !open && !isSaving && setEditor(null)}
+          title={editor.mode === 'edit' ? 'Редактировать домен' : 'Создать домен'}
+          width={820}
+          actions={(
+            <>
+              <Button appearance="secondary" onClick={() => setEditor(null)} disabled={isSaving}>Отмена</Button>
+              <Button appearance="primary" type="submit" form="metric-domain-editor-form" disabled={isSaving}>
+                {isSaving ? 'Сохраняем…' : 'Сохранить'}
+              </Button>
+            </>
+          )}
+        >
+            <p>Заполните основные параметры домена метрик.</p>
+            <form
+              id="metric-domain-editor-form"
+              className={styles.metricDomainsFormGrid}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveEditor();
+              }}
+            >
+              <Field label="Код" required={editor.mode === 'create'}>
+                <Input
                   value={editor.code}
                   onChange={(event) => setEditor({ ...editor, code: event.target.value })}
                   disabled={editor.mode === 'edit'}
                   placeholder="customer-support"
+                  required={editor.mode === 'create'}
                 />
-              </label>
-              <label>
-                <span>Название</span>
-                <input
-                  className={styles.input}
+              </Field>
+              <Field label="Название" required>
+                <Input
                   value={editor.name}
                   onChange={(event) => setEditor({ ...editor, name: event.target.value })}
                   placeholder="Поддержка клиентов"
+                  required
                 />
-              </label>
-              <label>
-                <span>Тип домена</span>
-                <select
-                  className={styles.select}
+              </Field>
+              <Field label="Тип домена">
+                <Select
                   value={editor.domainType}
                   onChange={(event) => setEditor({ ...editor, domainType: event.target.value })}
                 >
                   {EDIT_DOMAIN_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select>
-              </label>
-              <label>
-                <span>Статус</span>
-                <select
-                  className={styles.select}
+                </Select>
+              </Field>
+              <Field label="Статус">
+                <Select
                   value={editor.status}
                   onChange={(event) => setEditor({ ...editor, status: event.target.value })}
                 >
                   {STATUS_OPTIONS.filter((option) => option.value).map((option) => (
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
-                </select>
-              </label>
-              <label>
-                <span>Родительский домен</span>
-                <select
-                  className={styles.select}
+                </Select>
+              </Field>
+              <Field label="Родительский домен">
+                <Select
                   value={editor.parentCode}
                   onChange={(event) => setEditor({ ...editor, parentCode: event.target.value })}
                 >
@@ -926,79 +941,61 @@ export const MetricDomainsPage: React.FC = () => {
                     .map((option) => (
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
-                </select>
-              </label>
-              <label>
-                <span>Порядок</span>
-                <input
-                  className={styles.input}
+                </Select>
+              </Field>
+              <Field label="Порядок">
+                <Input
                   type="number"
                   value={editor.sortOrder}
                   onChange={(event) => setEditor({ ...editor, sortOrder: event.target.value })}
                   placeholder="0"
                 />
-              </label>
-              <label className={styles.metricDomainsFormWide}>
-                <span>Описание</span>
-                <textarea
+              </Field>
+              <Field label="Описание" className={styles.metricDomainsFormWide}>
+                <Textarea
                   value={editor.description}
                   onChange={(event) => setEditor({ ...editor, description: event.target.value })}
-                  rows={3}
+                  resize="vertical"
                   placeholder="Краткое описание назначения домена"
                 />
-              </label>
+              </Field>
               {editor.mode === 'create' ? (
                 <>
-                  <label className={styles.metricDomainsCheckLine}>
-                    <input
-                      type="checkbox"
+                  <Checkbox
+                    className={`${styles.metricDomainsCheckLine} ${styles.metricDomainsFormWide}`}
                       checked={editor.createProfile}
-                      onChange={(event) => setEditor({ ...editor, createProfile: event.target.checked })}
-                    />
-                    Создать базовый профиль оценки
-                  </label>
+                      onChange={(_, data) => setEditor({ ...editor, createProfile: Boolean(data.checked) })}
+                      label="Создать базовый профиль оценки"
+                  />
                   {editor.createProfile ? (
                     <>
-                      <label>
-                        <span>Код профиля</span>
-                        <input
-                          className={styles.input}
+                      <Field label="Код профиля">
+                        <Input
                           value={editor.profileCode}
                           onChange={(event) => setEditor({ ...editor, profileCode: event.target.value })}
                           placeholder="customer-support-default"
                         />
-                      </label>
-                      <label>
-                        <span>Название профиля</span>
-                        <input
-                          className={styles.input}
+                      </Field>
+                      <Field label="Название профиля">
+                        <Input
                           value={editor.profileName}
                           onChange={(event) => setEditor({ ...editor, profileName: event.target.value })}
                           placeholder="Качество поддержки клиентов"
                         />
-                      </label>
-                      <label className={styles.metricDomainsFormWide}>
-                        <span>Типы агентов через запятую</span>
-                        <input
-                          className={styles.input}
+                      </Field>
+                      <Field label="Типы агентов через запятую" className={styles.metricDomainsFormWide}>
+                        <Input
                           value={editor.supportedAgentTypes}
                           onChange={(event) => setEditor({ ...editor, supportedAgentTypes: event.target.value })}
                           placeholder="chat-agent, ticket-triage-agent"
                         />
-                      </label>
+                      </Field>
                     </>
                   ) : null}
                 </>
               ) : null}
-            </div>
-            <footer>
-              <button type="button" className={styles.secondaryButton} onClick={() => setEditor(null)}>Отмена</button>
-              <button type="button" className={styles.primaryButton} onClick={saveEditor} disabled={isSaving}>
-                {isSaving ? 'Сохранение…' : 'Сохранить'}
-              </button>
-            </footer>
-          </div>
-        </div>
+            </form>
+        </AppDialog>
       ) : null}
     </AgentOpsGovernanceTemplate>
   );

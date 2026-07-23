@@ -1,5 +1,6 @@
 // Cost Analytics Charts Component
 import React from 'react';
+import { tokens } from '@fluentui/react-components';
 import { 
   Card, 
   Row, 
@@ -31,7 +32,26 @@ import { CostMetricsDto, DailyCost, AgentCostBreakdown } from '../types';
 const { Title, Text } = Typography;
 
 // Цвета для графиков
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
+const COLORS = [
+  tokens.colorBrandBackground,
+  tokens.colorPaletteTealBackground2,
+  tokens.colorPaletteMarigoldBackground3,
+  tokens.colorPaletteRedBackground3,
+  tokens.colorPalettePurpleBackground2,
+  tokens.colorPaletteGreenBackground3,
+];
+
+const visuallyHiddenStyle: React.CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0, 0, 0, 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
 
 interface CostChartsProps {
   costMetrics: CostMetricsDto | null;
@@ -79,7 +99,7 @@ export const CostCharts: React.FC<CostChartsProps> = ({ costMetrics, isLoading }
               value={costMetrics.totalCostUsd}
               precision={4}
               prefix="$"
-              valueStyle={{ color: '#faad14' }}
+              valueStyle={{ color: tokens.colorPaletteMarigoldForeground2 }}
             />
           </Card>
         </Col>
@@ -116,6 +136,7 @@ export const CostCharts: React.FC<CostChartsProps> = ({ costMetrics, isLoading }
         {/* Daily Cost Trend */}
         <Col xs={24} lg={16}>
           <Card title="Cost Trend (Daily)">
+            <div role="img" aria-label={`Ежедневный тренд стоимости и запусков: ${dailyCostData.length} периодов.`}>
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={dailyCostData}>
                 <CartesianGrid strokeDasharray="3 3" />
@@ -134,27 +155,36 @@ export const CostCharts: React.FC<CostChartsProps> = ({ costMetrics, isLoading }
                   yAxisId="left"
                   type="monotone" 
                   dataKey="cost" 
-                  stroke="#faad14" 
+                  stroke={tokens.colorPaletteMarigoldForeground2}
                   strokeWidth={2}
-                  dot={{ fill: '#faad14' }}
+                  dot={{ fill: tokens.colorPaletteMarigoldForeground2 }}
                   name="Cost ($)"
+                  isAnimationActive={false}
                 />
                 <Line 
                   yAxisId="right"
                   type="monotone" 
                   dataKey="executions" 
-                  stroke="#1890ff" 
+                  stroke={tokens.colorBrandForeground1}
                   strokeWidth={2}
                   name="Executions"
+                  isAnimationActive={false}
                 />
               </LineChart>
             </ResponsiveContainer>
+            </div>
+            <table style={visuallyHiddenStyle}>
+              <caption>Данные ежедневной стоимости</caption>
+              <thead><tr><th>Дата</th><th>Стоимость</th><th>Токены</th><th>Запуски</th></tr></thead>
+              <tbody>{dailyCostData.map((point) => <tr key={point.date}><th scope="row">{point.date}</th><td>{point.cost}</td><td>{point.tokens}</td><td>{point.executions}</td></tr>)}</tbody>
+            </table>
           </Card>
         </Col>
 
         {/* Cost by Agent Pie Chart */}
         <Col xs={24} lg={8}>
           <Card title="Стоимость по агентам">
+            <div role="img" aria-label={`Распределение стоимости по агентам: ${pieData.map((item) => `${item.name} — $${item.value.toFixed(4)}`).join(', ')}.`}>
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
                 <Pie
@@ -166,6 +196,7 @@ export const CostCharts: React.FC<CostChartsProps> = ({ costMetrics, isLoading }
                   paddingAngle={2}
                   dataKey="value"
                   label={({ name, percent }: { name?: string; percent?: number }) => `${name ?? 'Неизвестно'} ${((percent ?? 0) * 100).toFixed(0)}%`}
+                  isAnimationActive={false}
                 >
                   {pieData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />
@@ -174,21 +205,29 @@ export const CostCharts: React.FC<CostChartsProps> = ({ costMetrics, isLoading }
                 <Tooltip formatter={(value: number) => `$${value.toFixed(4)}`} />
               </PieChart>
             </ResponsiveContainer>
+            </div>
           </Card>
         </Col>
 
         {/* Cost by Model Bar Chart */}
         <Col xs={24}>
           <Card title="Стоимость по моделям">
+            <div role="img" aria-label={`Стоимость по ${modelData.length} моделям.`}>
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={modelData} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis type="number" tickFormatter={(v) => `$${v.toFixed(2)}`} />
                 <YAxis dataKey="model" type="category" width={150} />
                 <Tooltip formatter={(value: number) => `$${value.toFixed(4)}`} />
-                <Bar dataKey="cost" fill="#82ca9d" name="Стоимость ($)" />
+                <Bar dataKey="cost" fill={tokens.colorPaletteGreenBackground3} name="Стоимость ($)" isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
+            </div>
+            <table style={visuallyHiddenStyle}>
+              <caption>Стоимость по моделям</caption>
+              <thead><tr><th>Модель</th><th>Стоимость</th></tr></thead>
+              <tbody>{modelData.map((point) => <tr key={point.model}><th scope="row">{point.model}</th><td>{point.cost}</td></tr>)}</tbody>
+            </table>
           </Card>
         </Col>
 

@@ -63,7 +63,7 @@ $snapshotValidator = Join-Path $PSScriptRoot 'Test-AuditRollbackReplaySnapshot.p
 $stateValidator = Join-Path $PSScriptRoot 'Test-AuditRollbackRuntimeState.ps1'
 $evidenceValidator = Join-Path $PSScriptRoot 'Test-AuditRollbackReplayEvidence.ps1'
 $sqlFile = [System.IO.Path]::GetFullPath((
-    Join-Path $PSScriptRoot '..\..\docker\postgres\maintenance\report-audit-rollback-replay.sql'
+    Join-Path $PSScriptRoot '..\postgres\maintenance\report-audit-rollback-replay.sql'
 ))
 foreach ($requiredPath in @($snapshotValidator, $stateValidator, $evidenceValidator, $sqlFile)) {
     if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {

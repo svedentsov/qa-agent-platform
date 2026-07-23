@@ -140,4 +140,40 @@ describe('mergeTransientMessageState', () => {
       cachedMessages,
     )).toEqual([persistedUserOnly[0], canonicalAssistant]);
   });
+
+  it('keeps a terminal source error while the canonical failed projection is delayed', () => {
+    const optimisticUser: Message = {
+      id: 'client-turn-source',
+      type: 'user',
+      text: 'Return the selected knowledge page',
+      createdAt: '2026-07-19T10:00:00.000Z',
+    };
+    const optimisticFailure: Message = {
+      id: 'local-source-failure',
+      parentId: optimisticUser.id,
+      type: 'assistant',
+      text: '',
+      error: 'The selected source is unavailable.',
+      assistantOutcome: 'FAILED',
+      errorCode: 'INTEGRITY_FAILURE',
+      createdAt: '2026-07-19T10:00:01.000Z',
+      isStreaming: false,
+    };
+
+    expect(mergeTransientMessageState([], [optimisticUser, optimisticFailure]))
+      .toEqual([optimisticUser, optimisticFailure]);
+
+    const canonicalFailure: Message = {
+      id: 'server-source-failure',
+      parentId: optimisticUser.id,
+      type: 'assistant',
+      text: 'The selected source is unavailable.',
+      createdAt: '2026-07-19T10:00:02.000Z',
+      isStreaming: false,
+    };
+    expect(mergeTransientMessageState(
+      [optimisticUser, canonicalFailure],
+      [optimisticUser, optimisticFailure],
+    )).toEqual([optimisticUser, canonicalFailure]);
+  });
 });

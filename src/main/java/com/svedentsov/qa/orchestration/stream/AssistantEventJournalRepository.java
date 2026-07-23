@@ -28,6 +28,30 @@ public class AssistantEventJournalRepository {
     private final OrchestrationIdSource idSource;
     private final OrchestrationTimeSource timeSource;
 
+    /**
+     * Resolves session ownership without distinguishing a missing session from a foreign one.
+     * The stream admission boundary deliberately consumes only this boolean so callers cannot
+     * turn FK failures or different HTTP statuses into a session-enumeration oracle.
+     */
+    public Mono<Boolean> isSessionOwnedBy(UUID sessionId, String ownerUsername) {
+        if (sessionId == null || ownerUsername == null || ownerUsername.isBlank()) {
+            return Mono.just(false);
+        }
+        return databaseClient.sql("""
+                SELECT EXISTS (
+                    SELECT 1
+                      FROM chat_sessions
+                     WHERE session_id = :sessionId
+                       AND user_name = :ownerUsername
+                ) AS owned
+                """)
+                .bind("sessionId", sessionId)
+                .bind("ownerUsername", ownerUsername.trim())
+                .map((row, metadata) -> Boolean.TRUE.equals(row.get("owned", Boolean.class)))
+                .one()
+                .defaultIfEmpty(false);
+    }
+
     public Mono<AssistantStreamRegistration> createOrLoad(
             UUID streamId, UUID commandId, UUID sessionId, String ownerUserId, String requestFingerprint
     ) {

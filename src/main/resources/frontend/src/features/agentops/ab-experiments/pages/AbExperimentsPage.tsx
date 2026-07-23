@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Button as FluentButton, tokens } from '@fluentui/react-components';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -13,7 +14,6 @@ import {
   Search,
   Settings2,
   StopCircle,
-  X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -26,6 +26,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useRouter } from '../../../../hooks/useRouter';
+import { AppDialog } from '../../../../components/fluent/AppDialog';
 import { useUserStore } from '../../../../state/useUserStore';
 import {
   useCreateAbExperiment,
@@ -44,6 +45,7 @@ import {
   AbVariantPane,
 } from '../types';
 import styles from '../styles/AbExperimentsPage.module.css';
+import { Button, Input, Label, Textarea } from '@fluentui/react-components';
 
 const STATUS_LABELS: Record<string, string> = {
   COMPLETED: 'Завершён',
@@ -322,17 +324,16 @@ const AbExperimentsList: React.FC = () => {
   };
 
   return (
-    <main className={styles.listPage}>
+    <div className={styles.listPage}>
       <header className={styles.listHeader}>
         <div>
-          <p className={styles.eyebrow}>AgentOps</p>
           <h1>A/B-эксперименты</h1>
           <p>Сравнение базовой и экспериментальной версий промптов, метрик качества, проблемных кейсов и решений по продвижению.</p>
         </div>
-        <button type="button" className={styles.listCreateButton} onClick={() => setCreateOpen(true)}>
+        <Button type="button" className={styles.listCreateButton} onClick={() => setCreateOpen(true)}>
           <PlusCircle size={18} />
           Создать эксперимент
-        </button>
+        </Button>
       </header>
 
       <section className={styles.listPanel}>
@@ -341,7 +342,6 @@ const AbExperimentsList: React.FC = () => {
             <Search size={16} />
             <span>Все эксперименты</span>
           </div>
-          <span className={styles.countBadge}>{data?.total ?? 0}</span>
         </div>
         {isLoading ? <div className={styles.emptyState}>Загрузка A/B-экспериментов...</div> : null}
         {listError ? <div className={styles.emptyState}>{listError}</div> : null}
@@ -352,104 +352,115 @@ const AbExperimentsList: React.FC = () => {
           <div className={styles.listTable}>
             <div className={styles.listHead}>
               <span>Эксперимент</span>
+              <span>Описание</span>
               <span>Статус</span>
               <span>Период</span>
               <span>Уверенность</span>
               <span />
             </div>
             {data.items.map((item) => (
-              <button
+              <Button
                 type="button"
                 key={item.id}
                 className={styles.listRow}
                 onClick={() => navigate(`/agentops/ab-experiments/${item.id}`)}
               >
-                <span>
-                  <strong>{item.name}</strong>
-                  <small>{item.description ?? item.code}</small>
-                </span>
+                <span><strong>{item.name}</strong></span>
+                <span className={styles.listDescription}>{item.description ?? item.code ?? '—'}</span>
                 <span className={`${styles.statusPill} ${cssTone(item.status)}`}>{statusLabel(item.status)}</span>
                 <span>{formatDate(item.periodStart)} - {formatDate(item.periodEnd)}</span>
                 <span>{formatPercent(item.confidence)}</span>
                 <ChevronRight size={18} />
-              </button>
+              </Button>
             ))}
           </div>
         ) : null}
       </section>
 
       {isCreateOpen ? (
-        <div className={styles.modalBackdrop} role="presentation">
-          <form className={styles.createDialog} onSubmit={handleCreateSubmit} aria-labelledby="ab-create-title" aria-modal="true" role="dialog">
-            <div className={styles.createDialogHeader}>
-              <div>
-                <p className={styles.eyebrow}>Новый A/B</p>
-                <h2 id="ab-create-title">Создать эксперимент</h2>
-              </div>
-              <button type="button" className={styles.iconOnlyButton} onClick={closeCreateDialog} title="Закрыть">
-                <X size={17} />
-              </button>
-            </div>
-
+        <AppDialog
+          open
+          width={1080}
+          title="Создать A/B-эксперимент"
+          onOpenChange={(open) => !open && closeCreateDialog()}
+          actions={(
+            <>
+              <FluentButton appearance="secondary" onClick={closeCreateDialog} disabled={createExperiment.isPending}>
+                Отмена
+              </FluentButton>
+              <FluentButton
+                appearance="primary"
+                type="submit"
+                form="ab-create-form"
+                icon={<PlusCircle size={18} />}
+                disabled={createExperiment.isPending}
+              >
+                {createExperiment.isPending ? 'Создание…' : 'Создать'}
+              </FluentButton>
+            </>
+          )}
+        >
+          <form id="ab-create-form" className={styles.createDialogForm} onSubmit={handleCreateSubmit}>
+            <p className={styles.eyebrow}>Новый эксперимент: задайте контекст и две версии промпта для сравнения.</p>
             <div className={styles.createFormGrid}>
-              <label>
+              <Label>
                 <span>Название</span>
-                <input value={createForm.name} onChange={updateCreateField('name')} required />
-              </label>
-              <label>
+                <Input value={createForm.name} onChange={updateCreateField('name')} required />
+              </Label>
+              <Label>
                 <span>Код</span>
-                <input value={createForm.code} onChange={updateCreateField('code')} placeholder="Если пусто, будет создан из названия" />
-              </label>
-              <label className={styles.wideField}>
+                <Input value={createForm.code} onChange={updateCreateField('code')} placeholder="Если пусто, будет создан из названия" />
+              </Label>
+              <Label className={styles.wideField}>
                 <span>Описание</span>
-                <input value={createForm.description} onChange={updateCreateField('description')} />
-              </label>
-              <label>
+                <Input value={createForm.description} onChange={updateCreateField('description')} />
+              </Label>
+              <Label>
                 <span>Сценарий</span>
-                <input value={createForm.scenarioName} onChange={updateCreateField('scenarioName')} />
-              </label>
-              <label>
+                <Input value={createForm.scenarioName} onChange={updateCreateField('scenarioName')} />
+              </Label>
+              <Label>
                 <span>Пакет сценариев</span>
-                <input value={createForm.packageCode} onChange={updateCreateField('packageCode')} />
-              </label>
-              <label>
+                <Input value={createForm.packageCode} onChange={updateCreateField('packageCode')} />
+              </Label>
+              <Label>
                 <span>Агент</span>
-                <input value={createForm.agentName} onChange={updateCreateField('agentName')} />
-              </label>
-              <label>
+                <Input value={createForm.agentName} onChange={updateCreateField('agentName')} />
+              </Label>
+              <Label>
                 <span>Уровень</span>
-                <input value={createForm.agentLevel} onChange={updateCreateField('agentLevel')} />
-              </label>
-              <label>
+                <Input value={createForm.agentLevel} onChange={updateCreateField('agentLevel')} />
+              </Label>
+              <Label>
                 <span>Среда</span>
-                <input value={createForm.environment} onChange={updateCreateField('environment')} />
-              </label>
-              <label>
+                <Input value={createForm.environment} onChange={updateCreateField('environment')} />
+              </Label>
+              <Label>
                 <span>Язык</span>
-                <input value={createForm.language} onChange={updateCreateField('language')} />
-              </label>
-              <label>
+                <Input value={createForm.language} onChange={updateCreateField('language')} />
+              </Label>
+              <Label>
                 <span>Модель</span>
-                <input value={createForm.modelName} onChange={updateCreateField('modelName')} />
-              </label>
-              <label>
+                <Input value={createForm.modelName} onChange={updateCreateField('modelName')} />
+              </Label>
+              <Label>
                 <span>Температура</span>
-                <input value={createForm.temperature} onChange={updateCreateField('temperature')} inputMode="decimal" />
-              </label>
-              <label>
+                <Input value={createForm.temperature} onChange={updateCreateField('temperature')} inputMode="decimal" />
+              </Label>
+              <Label>
                 <span>Владелец</span>
-                <input value={createForm.ownerName} onChange={updateCreateField('ownerName')} />
-              </label>
+                <Input value={createForm.ownerName} onChange={updateCreateField('ownerName')} />
+              </Label>
             </div>
 
             <div className={styles.promptCreateGrid}>
               <section>
                 <div className={styles.promptCreateHeader}>
                   <strong>Базовая версия</strong>
-                  <input value={createForm.baselineVersionLabel} onChange={updateCreateField('baselineVersionLabel')} placeholder="Версия" />
+                  <Input value={createForm.baselineVersionLabel} onChange={updateCreateField('baselineVersionLabel')} placeholder="Версия" />
                 </div>
-                <input value={createForm.baselineLabel} onChange={updateCreateField('baselineLabel')} placeholder="Название версии" />
-                <textarea
+                <Input value={createForm.baselineLabel} onChange={updateCreateField('baselineLabel')} placeholder="Название версии" />
+                <Textarea
                   value={createForm.baselinePromptContent}
                   onChange={updateCreateField('baselinePromptContent')}
                   required
@@ -459,10 +470,10 @@ const AbExperimentsList: React.FC = () => {
               <section>
                 <div className={styles.promptCreateHeader}>
                   <strong>Вариант</strong>
-                  <input value={createForm.variantVersionLabel} onChange={updateCreateField('variantVersionLabel')} placeholder="Версия" />
+                  <Input value={createForm.variantVersionLabel} onChange={updateCreateField('variantVersionLabel')} placeholder="Версия" />
                 </div>
-                <input value={createForm.variantLabel} onChange={updateCreateField('variantLabel')} placeholder="Название версии" />
-                <textarea
+                <Input value={createForm.variantLabel} onChange={updateCreateField('variantLabel')} placeholder="Название версии" />
+                <Textarea
                   value={createForm.variantPromptContent}
                   onChange={updateCreateField('variantPromptContent')}
                   required
@@ -472,20 +483,10 @@ const AbExperimentsList: React.FC = () => {
             </div>
 
             {createError ? <div className={styles.formError}>{createError}</div> : null}
-
-            <div className={styles.createDialogFooter}>
-              <button type="button" className={styles.secondaryButton} onClick={closeCreateDialog} disabled={createExperiment.isPending}>
-                Отмена
-              </button>
-              <button type="submit" className={styles.primaryButton} disabled={createExperiment.isPending}>
-                <PlusCircle size={18} />
-                {createExperiment.isPending ? 'Создание...' : 'Создать'}
-              </button>
-            </div>
           </form>
-        </div>
+        </AppDialog>
       ) : null}
-    </main>
+    </div>
   );
 };
 
@@ -507,13 +508,13 @@ const PromptPane: React.FC<{
           {variant.authorName ? <span className={styles.authorText}>{variant.authorName}</span> : null}
         </div>
         <div className={styles.promptActions}>
-          <button type="button" title="Переменные" className={styles.iconButton}>
+          <Button type="button" title="Переменные" className={styles.iconButton}>
             <Settings2 size={16} />
             <span>Переменные</span>
-          </button>
-          <button type="button" className={styles.secondaryButtonSmall} disabled={isActionBusy} onClick={onRun}>
+          </Button>
+          <Button type="button" className={styles.secondaryButtonSmall} disabled={isActionBusy} onClick={onRun}>
             Проверить
-          </button>
+          </Button>
         </div>
       </div>
       <div className={styles.codeBox}>
@@ -575,38 +576,57 @@ const TrendPanel: React.FC<{ data: AbExperimentDetailsResponse }> = ({ data }) =
     variant: point.variant,
   }));
 
+  const baselineLabel = displayVariantLabel(data.trend.baselineLabel, 'BASELINE');
+  const variantLabel = displayVariantLabel(data.trend.variantLabel, 'VARIANT');
+  const latestPoint = chartData.at(-1);
+  const chartSummary = latestPoint
+    ? `${latestPoint.label}: ${baselineLabel} — ${formatNumber(latestPoint.baseline, 3)}, ${variantLabel} — ${formatNumber(latestPoint.variant, 3)}.`
+    : 'Данных для тренда пока нет.';
+
   return (
     <section className={styles.panel}>
       <div className={styles.panelHeader}>
         <h2>{data.trend.title}</h2>
         <span className={styles.segmentControl}>По дням</span>
       </div>
-      <div className={styles.chartWrap}>
+      <div className={styles.chartWrap} role="img" aria-label={`${data.trend.title}. ${chartSummary}`}>
         <ResponsiveContainer width="100%" height={190}>
           <LineChart data={chartData} margin={{ top: 12, right: 18, bottom: 0, left: -14 }}>
-            <CartesianGrid stroke="#e5e7eb" strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-            <YAxis domain={[0, 1]} tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
+            <CartesianGrid stroke={tokens.colorNeutralStroke2} strokeDasharray="3 3" vertical={false} />
+            <XAxis dataKey="label" tick={{ fontSize: 12, fill: tokens.colorNeutralForeground3 }} axisLine={false} tickLine={false} />
+            <YAxis domain={[0, 1]} tick={{ fontSize: 12, fill: tokens.colorNeutralForeground3 }} axisLine={false} tickLine={false} />
             <Tooltip />
             <Line
               type="monotone"
               dataKey="baseline"
-              name={displayVariantLabel(data.trend.baselineLabel, 'BASELINE')}
-              stroke="#2563eb"
+              name={baselineLabel}
+              stroke={tokens.colorBrandForeground1}
               strokeWidth={2}
               dot={{ r: 3 }}
+              isAnimationActive={false}
             />
             <Line
               type="monotone"
               dataKey="variant"
-              name={displayVariantLabel(data.trend.variantLabel, 'VARIANT')}
-              stroke="#16a34a"
+              name={variantLabel}
+              stroke={tokens.colorPaletteGreenForeground1}
               strokeWidth={2}
               dot={{ r: 3 }}
+              isAnimationActive={false}
             />
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <p className={styles.chartCaption}>{chartSummary}</p>
+      <table className={styles.visuallyHidden}>
+        <caption>Значения графика «{data.trend.title}»</caption>
+        <thead><tr><th>Период</th><th>{baselineLabel}</th><th>{variantLabel}</th></tr></thead>
+        <tbody>
+          {chartData.map((point) => (
+            <tr key={point.label}><th>{point.label}</th><td>{formatNumber(point.baseline, 3)}</td><td>{formatNumber(point.variant, 3)}</td></tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 };
@@ -718,6 +738,7 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
   const launchRun = useLaunchAbRun();
   const promoteVariant = usePromoteAbVariant();
   const cancelRun = useCancelAbRun();
+  const [promoteConfirmOpen, setPromoteConfirmOpen] = useState(false);
 
   const baseline = useMemo(() => (data ? variantByRole(data.variants, 'BASELINE') : undefined), [data]);
   const variant = useMemo(() => (data ? variantByRole(data.variants, 'VARIANT') : undefined), [data]);
@@ -749,19 +770,19 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
     }
   };
 
-  const handlePromote = async () => {
+  const handlePromote = () => {
     if (!variant) {
       return;
     }
-    const confirmed = window.confirm(
-      `Сделать вариант "${displayVariantLabel(variant.label, variant.role)}" основной версией для эксперимента "${data?.header.name ?? experimentId}"?`
-    );
-    if (!confirmed) {
-      return;
-    }
+    setPromoteConfirmOpen(true);
+  };
+
+  const confirmPromote = async () => {
+    if (!variant) return;
     try {
       await promoteVariant.mutateAsync({ experimentId, payload: { variantId: variant.id, requestedBy: userIdentity(currentUser) } });
       toast.success('Вариант назначен основной версией');
+      setPromoteConfirmOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Не удалось назначить вариант основным');
     }
@@ -785,12 +806,12 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
   }
 
   return (
-    <main className={styles.detailsPage}>
+    <div className={styles.detailsPage}>
       <header className={styles.topBar}>
         <div className={styles.breadcrumbs}>
-          <button type="button" onClick={() => navigate('/agentops/ab-experiments')} className={styles.backLink}>
+          <Button type="button" onClick={() => navigate('/agentops/ab-experiments')} className={styles.backLink}>
             <ArrowLeft size={16} />
-          </button>
+          </Button>
           <span>A/B-эксперименты</span>
           <ChevronRight size={15} />
           <strong>{data.header.name}</strong>
@@ -802,9 +823,9 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
             <CalendarDays size={16} />
             {formatDate(data.header.periodStart)} - {formatDate(data.header.periodEnd)}
           </span>
-          <button type="button" className={styles.iconOnlyButton} title="Обновить" onClick={() => void detailsQuery.refetch()}>
+          <Button type="button" className={styles.iconOnlyButton} title="Обновить" onClick={() => void detailsQuery.refetch()}>
             <RefreshCw size={17} />
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -839,22 +860,22 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
       <ProgressPanel progress={data.runProgress} />
 
       <footer className={styles.actionBar}>
-        <button type="button" className={styles.secondaryButton} onClick={() => navigate('/agentops/ab-experiments')}>
+        <Button type="button" className={styles.secondaryButton} onClick={() => navigate('/agentops/ab-experiments')}>
           <ArrowLeft size={17} />
           Назад к экспериментам
-        </button>
+        </Button>
         <div className={styles.actionCluster}>
           {data.actions.canCancelRun ? (
-            <button type="button" className={styles.dangerButton} disabled={isActionBusy} onClick={handleCancel}>
+            <Button type="button" className={styles.dangerButton} disabled={isActionBusy} onClick={handleCancel}>
               <StopCircle size={18} />
               Отменить запуск
-            </button>
+            </Button>
           ) : null}
-          <button type="button" className={styles.primaryButton} disabled={!data.actions.canLaunchRun || isActionBusy} onClick={handleLaunch}>
+          <Button type="button" className={styles.primaryButton} disabled={!data.actions.canLaunchRun || isActionBusy} onClick={handleLaunch}>
             <PlayCircle size={18} />
             Запустить A/B
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             className={styles.successButton}
             disabled={!data.actions.canPromoteVariant || isActionBusy}
@@ -863,10 +884,31 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
           >
             <CheckCircle2 size={18} />
             Сделать вариант основным
-          </button>
+          </Button>
         </div>
       </footer>
-    </main>
+      {promoteConfirmOpen && variant ? (
+        <AppDialog
+          open
+          modalType="alert"
+          title="Сделать вариант основным?"
+          onOpenChange={(open) => !open && !promoteVariant.isPending && setPromoteConfirmOpen(false)}
+          actions={(
+            <>
+              <FluentButton appearance="secondary" onClick={() => setPromoteConfirmOpen(false)} disabled={promoteVariant.isPending}>Отмена</FluentButton>
+              <FluentButton appearance="primary" onClick={() => void confirmPromote()} disabled={promoteVariant.isPending}>
+                {promoteVariant.isPending ? 'Назначаем…' : 'Сделать основным'}
+              </FluentButton>
+            </>
+          )}
+        >
+          <p>
+            Вариант «{displayVariantLabel(variant.label, variant.role)}» станет основной версией
+            для эксперимента «{data.header.name}». Текущая базовая версия будет заменена.
+          </p>
+        </AppDialog>
+      ) : null}
+    </div>
   );
 };
 

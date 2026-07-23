@@ -1,19 +1,70 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, RefreshCw, Search, Users } from 'lucide-react';
-import { Modal } from '../../../components/Modal';
+import {
+  Avatar,
+  Button,
+  Field,
+  Input,
+  Link,
+  Menu,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  MessageBar,
+  MessageBarBody,
+  SearchBox,
+  Select,
+  Text,
+  Textarea,
+} from '@fluentui/react-components';
+import {
+  Add20Regular,
+  ChevronLeft20Regular,
+  ChevronRight20Regular,
+  MoreHorizontal20Regular,
+  Open20Regular,
+  Person20Regular,
+  Search20Regular,
+  ArrowClockwise20Regular,
+} from '@fluentui/react-icons';
+import {
+  AppDataGrid,
+  AppDialog,
+  AppFilterBar,
+  AppPageHeader,
+  AppPageState,
+  AppStatusBadge,
+  type AppDataGridColumn,
+  type AppStatusTone,
+} from '../../../components/fluent';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { useRouter } from '../../../hooks/useRouter';
 import { queryClient } from '../../../queryClient';
 import { iamApi, IamApiError } from '../api/iamApi';
-import type { CreatedIamUser, IamUserStatus, IamUsersQuery } from '../api/iamApiTypes';
+import type {
+  CreatedIamUser,
+  IamUserStatus,
+  IamUserSummary,
+  IamUsersQuery,
+} from '../api/iamApiTypes';
 import { OneTimeCredentialDialog } from '../components/OneTimeCredentialDialog';
-import styles from '../IamManagement.module.css';
+import styles from './UsersPage.module.css';
 
 const STATUS_LABELS: Record<IamUserStatus, string> = {
   ACTIVE: 'Активен',
   DISABLED: 'Отключён',
   LOCKED: 'Заблокирован',
+};
+const STATUS_TONES: Record<IamUserStatus, AppStatusTone> = {
+  ACTIVE: 'success',
+  DISABLED: 'neutral',
+  LOCKED: 'danger',
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: 'Администратор',
+  USER: 'Пользователь',
 };
 
 const dateTime = (value?: string | null) => value
@@ -24,6 +75,14 @@ const numberParam = (params: URLSearchParams, name: string, fallback: number) =>
   const value = Number(params.get(name));
   return Number.isInteger(value) && value >= 0 ? value : fallback;
 };
+
+const shouldUseClientNavigation = (event: ReactMouseEvent<HTMLAnchorElement>) => (
+  event.button === 0
+  && !event.metaKey
+  && !event.ctrlKey
+  && !event.shiftKey
+  && !event.altKey
+);
 
 export const UsersPage = ({ canManage }: { canManage: boolean }) => {
   const { search, navigate } = useRouter();
@@ -52,6 +111,11 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
     navigate(`/users${next.toString() ? `?${next}` : ''}`);
   };
 
+  const resetFilters = () => {
+    setSearchInput('');
+    navigate('/users');
+  };
+
   useEffect(() => {
     const current = params.get('search') ?? '';
     if (debouncedSearch !== current) updateQuery({ search: debouncedSearch || null, page: null });
@@ -66,54 +130,200 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
   const usersQuery = useQuery({
     queryKey: ['iam', 'users', query],
     queryFn: ({ signal }) => iamApi.listUsers(query, signal),
+    placeholderData: (previousData) => previousData,
     staleTime: 10_000,
   });
 
+  const openUser = (userId: string) => navigate(`/users/${userId}`);
+  const userHref = (userId: string) => `/users/${userId}`;
+  const columns = useMemo<AppDataGridColumn<IamUserSummary>[]>(() => [
+    {
+      columnId: 'user',
+      label: 'Пользователь',
+      minWidth: 180,
+      idealWidth: 220,
+      renderCell: (user) => (
+        <div className={styles.userIdentity}>
+          <Avatar name={user.displayName} color="colorful" size={24} />
+          <Link
+            href={userHref(user.id)}
+            title={user.displayName}
+            onClick={(event) => {
+              if (!shouldUseClientNavigation(event)) return;
+              event.preventDefault();
+              openUser(user.id);
+            }}
+          >
+            {user.displayName}
+          </Link>
+        </div>
+      ),
+    },
+    {
+      columnId: 'username',
+      label: 'Логин',
+      minWidth: 100,
+      idealWidth: 130,
+      renderCell: (user) => <Text className={styles.cellValue} title={user.username}>{user.username}</Text>,
+    },
+    {
+      columnId: 'email',
+      label: 'Email',
+      minWidth: 180,
+      idealWidth: 220,
+      renderCell: (user) => (
+        <Text className={styles.cellValue} title={user.email ?? undefined}>{user.email || '—'}</Text>
+      ),
+    },
+    {
+      columnId: 'status',
+      label: 'Статус',
+      minWidth: 110,
+      idealWidth: 120,
+      renderCell: (user) => (
+        <AppStatusBadge tone={STATUS_TONES[user.status]}>{STATUS_LABELS[user.status]}</AppStatusBadge>
+      ),
+    },
+    {
+      columnId: 'passwordChange',
+      label: 'Смена пароля',
+      minWidth: 120,
+      idealWidth: 130,
+      renderCell: (user) => (
+        <Text className={styles.cellValue}>{user.mustChangePassword ? 'Требуется' : 'Не требуется'}</Text>
+      ),
+    },
+    {
+      columnId: 'roles',
+      label: 'Роли',
+      minWidth: 140,
+      idealWidth: 180,
+      renderCell: (user) => (
+        <div className={styles.badges} title={user.roles.map((role) => ROLE_LABELS[role] ?? role).join(', ')}>
+          {user.roles.map((role) => (
+            <AppStatusBadge key={role} tone={role === 'ADMIN' ? 'brand' : 'neutral'} title={role}>
+              {ROLE_LABELS[role] ?? role}
+            </AppStatusBadge>
+          ))}
+        </div>
+      ),
+    },
+    {
+      columnId: 'effectivePermissions',
+      label: 'Все права',
+      minWidth: 120,
+      idealWidth: 140,
+      renderCell: (user) => <Text weight="semibold">{user.effectivePermissionCount}</Text>,
+    },
+    {
+      columnId: 'directPermissions',
+      label: 'Индивид. права',
+      minWidth: 130,
+      idealWidth: 150,
+      renderCell: (user) => <Text>{user.directPermissionCount}</Text>,
+    },
+    {
+      columnId: 'lastLogin',
+      label: 'Последний вход',
+      minWidth: 145,
+      idealWidth: 160,
+      renderCell: (user) => <Text className={styles.cellValue}>{dateTime(user.lastLoginAt)}</Text>,
+    },
+    {
+      columnId: 'lastActivity',
+      label: 'Активность',
+      minWidth: 145,
+      idealWidth: 160,
+      renderCell: (user) => <Text className={styles.cellValue}>{dateTime(user.lastActivityAt)}</Text>,
+    },
+    {
+      columnId: 'actions',
+      label: 'Действия',
+      minWidth: 70,
+      idealWidth: 80,
+      renderCell: (user) => (
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
+            <Button
+              size="small"
+              appearance="subtle"
+              icon={<MoreHorizontal20Regular />}
+              aria-label={`Действия для пользователя ${user.displayName}`}
+            />
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem icon={<Open20Regular />} onClick={() => openUser(user.id)}>
+                Открыть пользователя
+              </MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+      ),
+    },
+  ], [navigate]);
+
+  const filtered = Boolean(query.search || query.status || query.role);
+  const totalElements = usersQuery.data?.totalElements ?? 0;
+  const pageStart = totalElements === 0 ? 0 : (query.page ?? 0) * (query.size ?? 25) + 1;
+  const pageEnd = Math.min(totalElements, pageStart + (usersQuery.data?.items.length ?? 0) - 1);
+
   return (
     <div className={styles.page}>
-      <header className={styles.pageHeader}>
-        <div>
-          <p className={styles.eyebrow}>Управление доступом</p>
-          <h1>Пользователи</h1>
-          <p>Учетные записи людей, их статус, роли и индивидуальные права.</p>
-        </div>
-        {canManage && (
-          <button type="button" className={styles.primaryButton} onClick={() => setCreateOpen(true)}>
-            <Plus size={17} /> Создать пользователя
-          </button>
-        )}
-      </header>
+      <AppPageHeader
+        title="Пользователи"
+        description="Учётные записи людей, их статус, роли и индивидуальные права."
+        className={styles.headerWithoutDivider}
+        actions={canManage ? (
+          <Button appearance="primary" icon={<Add20Regular />} onClick={() => setCreateOpen(true)}>
+            Создать пользователя
+          </Button>
+        ) : undefined}
+      />
 
-      <section className={styles.toolbar} aria-label="Фильтры пользователей">
-        <label className={styles.searchField}>
-          <Search size={17} aria-hidden="true" />
-          <span className={styles.srOnly}>Поиск</span>
-          <input
+      <AppFilterBar
+        label="Фильтры пользователей"
+        className={styles.filtersWithoutDivider}
+        actions={(
+          <>
+            {filtered && <Button appearance="subtle" onClick={resetFilters}>Сбросить</Button>}
+            <Button
+              appearance="secondary"
+              icon={<ArrowClockwise20Regular />}
+              onClick={() => void usersQuery.refetch()}
+              disabled={usersQuery.isFetching}
+            >
+              Обновить
+            </Button>
+          </>
+        )}
+      >
+        <Field label="Поиск">
+          <SearchBox
+            className={styles.searchBox}
             value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
+            onChange={(_, data) => setSearchInput(data.value)}
             placeholder="Имя, логин или email"
+            contentBefore={<Search20Regular />}
           />
-        </label>
-        <label>
-          <span className={styles.srOnly}>Статус</span>
-          <select value={query.status} onChange={(event) => updateQuery({ status: event.target.value, page: null })}>
+        </Field>
+        <Field label="Статус">
+          <Select value={query.status} onChange={(event) => updateQuery({ status: event.target.value, page: null })}>
             <option value="">Все статусы</option>
             <option value="ACTIVE">Активные</option>
             <option value="DISABLED">Отключённые</option>
             <option value="LOCKED">Заблокированные</option>
-          </select>
-        </label>
-        <label>
-          <span className={styles.srOnly}>Роль</span>
-          <select value={query.role} onChange={(event) => updateQuery({ role: event.target.value, page: null })}>
+          </Select>
+        </Field>
+        <Field label="Роль">
+          <Select value={query.role} onChange={(event) => updateQuery({ role: event.target.value, page: null })}>
             <option value="">Все роли</option>
-            <option value="ADMIN">ADMIN</option>
-            <option value="USER">USER</option>
-          </select>
-        </label>
-        <label>
-          <span className={styles.srOnly}>Сортировка</span>
-          <select value={`${query.sort}:${query.direction}`} onChange={(event) => {
+            <option value="ADMIN">Администратор</option>
+            <option value="USER">Пользователь</option>
+          </Select>
+        </Field>
+        <Field label="Сортировка">
+          <Select value={`${query.sort}:${query.direction}`} onChange={(event) => {
             const [sort, direction] = event.target.value.split(':');
             updateQuery({ sort, direction, page: null });
           }}>
@@ -122,74 +332,68 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
             <option value="last_login_at:desc">Недавний вход</option>
             <option value="last_activity_at:desc">Недавняя активность</option>
             <option value="status:asc">Статус</option>
-          </select>
-        </label>
-        <button type="button" className={styles.iconButton} onClick={() => usersQuery.refetch()} aria-label="Обновить список">
-          <RefreshCw size={17} />
-        </button>
-      </section>
+          </Select>
+        </Field>
+      </AppFilterBar>
 
-      {usersQuery.isLoading ? (
-        <div className={styles.loadingState} role="status">Загружаем пользователей…</div>
-      ) : usersQuery.isError ? (
-        <div className={styles.errorPanel} role="alert">
-          <strong>Не удалось загрузить пользователей</strong>
-          <span>{usersQuery.error instanceof Error ? usersQuery.error.message : 'Неизвестная ошибка'}</span>
-          <button type="button" className={styles.secondaryButton} onClick={() => usersQuery.refetch()}>Повторить</button>
-        </div>
-      ) : usersQuery.data?.items.length === 0 ? (
-        <div className={styles.emptyState}>
-          <Users size={36} />
-          <h2>{query.search || query.status || query.role ? 'Ничего не найдено' : 'Пользователей пока нет'}</h2>
-          <p>{query.search || query.status || query.role ? 'Измените поиск или фильтры.' : 'Создайте первую учетную запись.'}</p>
-        </div>
-      ) : (
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Пользователь</th>
-                <th>Статус</th>
-                <th>Роли</th>
-                <th>Права</th>
-                <th>Последний вход</th>
-                <th><span className={styles.srOnly}>Действия</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {usersQuery.data?.items.map((user) => (
-                <tr key={user.id}>
-                  <td>
-                    <button type="button" className={styles.userLink} onClick={() => navigate(`/users/${user.id}`)}>
-                      <span className={styles.avatar} aria-hidden="true">{user.displayName.slice(0, 2).toUpperCase()}</span>
-                      <span><strong>{user.displayName}</strong><small>{user.username}{user.email ? ` · ${user.email}` : ''}</small></span>
-                    </button>
-                  </td>
-                  <td>
-                    <span className={`${styles.statusBadge} ${styles[`status${user.status}`]}`}>{STATUS_LABELS[user.status]}</span>
-                    {user.mustChangePassword && <small className={styles.inlineWarning}>Требуется смена пароля</small>}
-                  </td>
-                  <td><div className={styles.chips}>{user.roles.map((role) => <span key={role}>{role}</span>)}</div></td>
-                  <td><strong>{user.effectivePermissionCount}</strong><small className={styles.blockHint}>{user.directPermissionCount} индивидуальных</small></td>
-                  <td>{dateTime(user.lastLoginAt)}<small className={styles.blockHint}>Активность: {dateTime(user.lastActivityAt)}</small></td>
-                  <td><button type="button" className={styles.textButton} onClick={() => navigate(`/users/${user.id}`)}>Открыть</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div className={styles.content}>
+        {usersQuery.isError ? (
+          <AppPageState
+            kind="error"
+            title="Не удалось загрузить пользователей"
+            description={usersQuery.error instanceof Error ? usersQuery.error.message : 'Неизвестная ошибка'}
+            actionLabel="Повторить"
+            onAction={() => void usersQuery.refetch()}
+          />
+        ) : usersQuery.isLoading ? (
+          <AppPageState kind="loading" title="Загружаем пользователей…" />
+        ) : usersQuery.data?.items.length === 0 ? (
+          <AppPageState
+            kind={filtered ? 'no-results' : 'empty'}
+            title={filtered ? 'Пользователи не найдены' : 'Пользователей пока нет'}
+            description={filtered
+              ? 'Измените поиск или фильтры.'
+              : 'Создайте первую учётную запись.'}
+            action={filtered
+              ? <Button onClick={resetFilters}>Сбросить фильтры</Button>
+              : canManage
+                ? <Button appearance="primary" icon={<Person20Regular />} onClick={() => setCreateOpen(true)}>Создать пользователя</Button>
+                : undefined}
+          />
+        ) : (
+          <AppDataGrid
+            className={styles.usersGrid}
+            ariaLabel="Список пользователей"
+            items={usersQuery.data?.items ?? []}
+            columns={columns}
+            getRowId={(user) => user.id}
+            getRowLabel={(user) => `пользователя ${user.displayName}`}
+          />
+        )}
 
-      {usersQuery.data && usersQuery.data.totalPages > 0 && (
-        <nav className={styles.pagination} aria-label="Пагинация пользователей">
-          <span>{usersQuery.data.totalElements.toLocaleString('ru-RU')} пользователей</span>
-          <div>
-            <button type="button" className={styles.iconButton} disabled={query.page === 0} onClick={() => updateQuery({ page: Math.max(0, (query.page ?? 0) - 1) })} aria-label="Предыдущая страница"><ChevronLeft size={17} /></button>
-            <span>Страница {(query.page ?? 0) + 1} из {usersQuery.data.totalPages}</span>
-            <button type="button" className={styles.iconButton} disabled={(query.page ?? 0) + 1 >= usersQuery.data.totalPages} onClick={() => updateQuery({ page: (query.page ?? 0) + 1 })} aria-label="Следующая страница"><ChevronRight size={17} /></button>
-          </div>
-        </nav>
-      )}
+        {usersQuery.data && usersQuery.data.totalPages > 0 && (
+          <nav className={styles.pagination} aria-label="Страницы пользователей">
+            <Text size={200} aria-live="polite">
+              {pageStart}–{pageEnd} из {totalElements.toLocaleString('ru-RU')}
+            </Text>
+            <Button
+              appearance="subtle"
+              icon={<ChevronLeft20Regular />}
+              disabled={query.page === 0}
+              onClick={() => updateQuery({ page: Math.max(0, (query.page ?? 0) - 1) })}
+              aria-label="Предыдущая страница"
+            />
+            <Text size={200}>Страница {(query.page ?? 0) + 1} из {usersQuery.data.totalPages}</Text>
+            <Button
+              appearance="subtle"
+              icon={<ChevronRight20Regular />}
+              disabled={(query.page ?? 0) + 1 >= usersQuery.data.totalPages}
+              onClick={() => updateQuery({ page: (query.page ?? 0) + 1 })}
+              aria-label="Следующая страница"
+            />
+          </nav>
+        )}
+      </div>
 
       <CreateUserDialog
         open={createOpen}
@@ -245,29 +449,57 @@ const CreateUserDialog = ({
     setError('');
     setSubmitting(true);
     try {
-      const result = await iamApi.createUser({ displayName, username, email: email || undefined, reason: reason || undefined });
+      const result = await iamApi.createUser({
+        displayName,
+        username,
+        email: email || undefined,
+        reason: reason || undefined,
+      });
       onCreated(result);
     } catch (requestError) {
-      setError(requestError instanceof IamApiError ? requestError.message : 'Не удалось создать пользователя.');
+      setError(requestError instanceof IamApiError
+        ? requestError.message
+        : 'Не удалось создать пользователя.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <Modal isOpen={open} onClose={onClose} title="Новый пользователь" maxWidth="560px">
-      <form className={styles.modalForm} onSubmit={submit}>
-        <p className={styles.formIntro}>Роль <strong>USER</strong> назначается автоматически. Временный пароль сгенерирует сервер.</p>
-        <label className={styles.field}>Имя<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={200} required /></label>
-        <label className={styles.field}>Логин<input value={username} onChange={(event) => setUsername(event.target.value)} maxLength={100} autoCapitalize="none" required /></label>
-        <label className={styles.field}>Email <span className={styles.optional}>(необязательно)</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={320} /></label>
-        <label className={styles.field}>Причина <span className={styles.optional}>(для аудита)</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} /></label>
-        <div className={styles.errorText} role="alert" aria-live="assertive">{error}</div>
-        <div className={styles.modalActions}>
-          <button type="button" className={styles.secondaryButton} onClick={onClose} disabled={submitting}>Отмена</button>
-          <button type="submit" className={styles.primaryButton} disabled={submitting}>{submitting ? 'Создаём…' : 'Создать'}</button>
-        </div>
+    <AppDialog
+      open={open}
+      onOpenChange={(nextOpen) => { if (!nextOpen && !submitting) onClose(); }}
+      title="Новый пользователь"
+      width={560}
+      actions={(
+        <>
+          <Button type="button" appearance="secondary" onClick={onClose} disabled={submitting}>Отмена</Button>
+          <Button type="submit" form="create-iam-user" appearance="primary" disabled={submitting}>
+            {submitting ? 'Создаём…' : 'Создать'}
+          </Button>
+        </>
+      )}
+    >
+      <form id="create-iam-user" className={styles.form} onSubmit={submit}>
+        <Text>Роль <strong>Пользователь</strong> назначается автоматически. Временный пароль сгенерирует сервер.</Text>
+        <Field label="Имя" required>
+          <Input value={displayName} onChange={(_, data) => setDisplayName(data.value)} maxLength={200} required autoFocus />
+        </Field>
+        <Field label="Логин" required>
+          <Input value={username} onChange={(_, data) => setUsername(data.value)} maxLength={100} autoCapitalize="none" required />
+        </Field>
+        <Field label="Email" hint="Необязательно">
+          <Input type="email" value={email} onChange={(_, data) => setEmail(data.value)} maxLength={320} />
+        </Field>
+        <Field label="Причина" hint="Будет записана в аудит">
+          <Textarea value={reason} onChange={(_, data) => setReason(data.value)} maxLength={500} resize="vertical" />
+        </Field>
+        {error && (
+          <MessageBar intent="error">
+            <MessageBarBody>{error}</MessageBarBody>
+          </MessageBar>
+        )}
       </form>
-    </Modal>
+    </AppDialog>
   );
 };

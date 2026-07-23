@@ -6,7 +6,10 @@ import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
+import com.svedentsov.qa.orchestration.runtime.source.SourceFileRetirementService;
+import com.svedentsov.qa.orchestration.runtime.source.SourceGrantService;
 import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
+import com.svedentsov.qa.orchestration.runtime.source.SourceTombstoneLookupService;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.application.service.FileContentService;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,12 +22,15 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -49,6 +55,15 @@ class KnowledgeBaseServiceTest {
     @Mock
     private SecurityContextAccessor securityContextAccessor;
 
+    @Mock
+    private SourceGrantService sourceGrantService;
+
+    @Mock
+    private SourceFileRetirementService sourceRetirementService;
+
+    @Mock
+    private SourceTombstoneLookupService sourceTombstoneLookupService;
+
     private KnowledgeBaseService service;
 
     @BeforeEach
@@ -58,8 +73,158 @@ class KnowledgeBaseServiceTest {
                 treeNodeRepository,
                 indexingPipelineService,
                 fileContentService,
-                securityContextAccessor
+                securityContextAccessor,
+                sourceGrantService,
+                sourceRetirementService,
+                sourceTombstoneLookupService
         );
+        lenient().when(securityContextAccessor.getCurrentUsername())
+                .thenReturn(Mono.just("owner@example.test"));
+        lenient().when(securityContextAccessor.getCurrentUserId())
+                .thenReturn(Mono.just("5dc53597-b4a5-498c-a39c-964affb284e4"));
+        lenient().when(securityContextAccessor.getCurrentRoles())
+                .thenReturn(Mono.just(List.of("ROLE_ADMIN")));
+        lenient().when(sourceGrantService.canReadKnowledgePage(any(), any()))
+                .thenReturn(Mono.just(false));
+        lenient().when(sourceGrantService.canManageKnowledgePage(any(), any()))
+                .thenReturn(Mono.just(false));
+        lenient().when(sourceGrantService.syncKnowledgePageSpace(any(), any(), any()))
+                .thenReturn(Mono.empty());
+        lenient().when(sourceGrantService.registerManualKnowledgePageSource(any(), any(), any()))
+                .thenReturn(Mono.empty());
+        lenient().when(sourceRetirementService.retireKnowledgePage(any(), any()))
+                .thenReturn(Mono.empty());
+        lenient().when(sourceTombstoneLookupService.classifyMissingKnowledgePage(any()))
+                .thenReturn(Mono.just(SourceFailureCode.SOURCE_NOT_FOUND));
+        lenient().when(indexingPipelineService.delete(any()))
+                .thenReturn(Mono.empty());
+    }
+
+    @Test
+    void uiListAndReadHidePrivatePagesOwnedByAnotherPrincipal() {
+        UUID ownedId = UUID.randomUUID();
+        UUID foreignId = UUID.randomUUID();
+        UUID globalId = UUID.randomUUID();
+        KnowledgePage owned = KnowledgePage.builder()
+                .id(ownedId).title("Owned").sourceOwnerId("owner@example.test").build();
+        KnowledgePage foreign = KnowledgePage.builder()
+                .id(foreignId).title("Foreign secret title").sourceOwnerId("foreign@example.test").build();
+        KnowledgePage global = KnowledgePage.builder()
+                .id(globalId).title("Legacy global").build();
+        when(repository.findAllByOrderByUpdatedAtDesc()).thenReturn(Flux.just(foreign, owned, global));
+        when(repository.findById(foreignId)).thenReturn(Mono.just(foreign));
+
+        StepVerifier.create(service.getAllPages())
+                .expectNext(owned, global)
+                .verifyComplete();
+        StepVerifier.create(service.getPage(foreignId))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(com.svedentsov.qa.shared.exception.ResourceNotFoundException.class)
+                        .hasMessageNotContaining("Foreign secret title"))
+                .verify();
+    }
+
+    @Test
+    void spaceMembershipAllowsReadOnlyAccessToPrivateManualPage() {
+        UUID pageId = UUID.randomUUID();
+        UUID spaceId = UUID.randomUUID();
+        KnowledgePage page = KnowledgePage.builder()
+                .id(pageId)
+                .spaceId(spaceId)
+                .ownerUserId(UUID.randomUUID())
+                .title("Space member page")
+                .content("membership content")
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(page));
+        when(sourceGrantService.canReadKnowledgePage(
+                pageId,
+                "5dc53597-b4a5-498c-a39c-964affb284e4"
+        )).thenReturn(Mono.just(true));
+
+        StepVerifier.create(service.getPage(pageId))
+                .expectNext(page)
+                .verifyComplete();
+
+        StepVerifier.create(service.canEditPage(page))
+                .expectNext(false)
+                .verifyComplete();
+    }
+
+    @Test
+    void newManualPageIsPrivateToAuthenticatedCreator() {
+        KnowledgePage page = KnowledgePage.builder()
+                .title("Private manual page")
+                .content("private content")
+                .build();
+        when(repository.save(any(KnowledgePage.class)))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(service.savePage(page))
+                .assertNext(saved -> assertThat(saved.getOwnerUserId())
+                        .isEqualTo(UUID.fromString("5dc53597-b4a5-498c-a39c-964affb284e4")))
+                .verifyComplete();
+    }
+
+    @Test
+    void foreignPrincipalCannotMutateOrDeletePrivatePage() {
+        UUID pageId = UUID.randomUUID();
+        KnowledgePage foreign = KnowledgePage.builder()
+                .id(pageId)
+                .title("Foreign")
+                .content("secret")
+                .sourceOwnerId("foreign@example.test")
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(foreign));
+
+        StepVerifier.create(service.updatePageTitle(pageId, "stolen"))
+                .expectError(com.svedentsov.qa.shared.exception.ResourceNotFoundException.class)
+                .verify();
+        StepVerifier.create(service.deletePage(pageId))
+                .expectError(com.svedentsov.qa.shared.exception.ResourceNotFoundException.class)
+                .verify();
+
+        verify(repository, never()).save(any(KnowledgePage.class));
+        verify(repository, never()).deleteById(pageId);
+        verify(indexingPipelineService, never()).cancelIndexing(any());
+    }
+
+    @Test
+    void deletingManualPageRetiresCanonicalSourceBeforeRemovingPage() {
+        UUID pageId = UUID.randomUUID();
+        KnowledgePage page = KnowledgePage.builder()
+                .id(pageId)
+                .title("Manual page")
+                .content("content")
+                .ownerUserId(UUID.fromString("5dc53597-b4a5-498c-a39c-964affb284e4"))
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(page));
+        when(repository.deleteById(pageId)).thenReturn(Mono.empty());
+        when(treeNodeRepository.deleteByItemTypeAndItemId("PAGE", pageId)).thenReturn(Mono.just(1));
+
+        StepVerifier.create(service.deletePage(pageId)).verifyComplete();
+
+        verify(sourceRetirementService).retireKnowledgePage(eq(pageId), any());
+        verify(repository).deleteById(pageId);
+    }
+
+    @Test
+    void deletingDerivedPageDoesNotRetireItsFileBackedSource() {
+        UUID pageId = UUID.randomUUID();
+        KnowledgePage page = KnowledgePage.builder()
+                .id(pageId)
+                .title("Derived page")
+                .content("content")
+                .sourceFileId(UUID.randomUUID())
+                .sourceOwnerId("owner@example.test")
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(page));
+        when(repository.deleteById(pageId)).thenReturn(Mono.empty());
+        when(treeNodeRepository.deleteByItemTypeAndItemId("PAGE", pageId)).thenReturn(Mono.just(1));
+
+        StepVerifier.create(service.deletePage(pageId)).verifyComplete();
+
+        verify(sourceRetirementService, never()).retireKnowledgePage(any(), any());
+        verify(repository).deleteById(pageId);
     }
 
     @Test
@@ -84,6 +249,12 @@ class KnowledgeBaseServiceTest {
                     assertThat(saved.getErrorMessage()).isNull();
                 })
                 .verifyComplete();
+
+        verify(sourceGrantService).registerManualKnowledgePageSource(
+                page.getId(),
+                "5dc53597-b4a5-498c-a39c-964affb284e4",
+                "owner@example.test"
+        );
 
         verify(indexingPipelineService, never()).process(any());
     }
@@ -143,6 +314,7 @@ class KnowledgeBaseServiceTest {
         ArgumentCaptor<KnowledgePage> savedCaptor = ArgumentCaptor.forClass(KnowledgePage.class);
         verify(repository).save(savedCaptor.capture());
         assertThat(savedCaptor.getValue().getStatus()).isEqualTo("PENDING");
+        verify(sourceGrantService, never()).registerManualKnowledgePageSource(any(), any(), any());
         verify(indexingPipelineService, never()).process(any());
     }
 
@@ -167,6 +339,7 @@ class KnowledgeBaseServiceTest {
                 .verifyComplete();
 
         verify(treeNodeRepository).deleteByItemTypeAndItemId("PAGE", pageId);
+        verify(sourceGrantService).syncKnowledgePageSpace(pageId, newSpaceId, "owner@example.test");
         verify(indexingPipelineService, never()).process(any());
     }
 
@@ -357,6 +530,22 @@ class KnowledgeBaseServiceTest {
     }
 
     @Test
+    void missingDeletedPageUsesDurableTombstoneClassification() {
+        UUID deletedPageId = UUID.randomUUID();
+        when(repository.findById(deletedPageId)).thenReturn(Mono.empty());
+        when(sourceTombstoneLookupService.classifyMissingKnowledgePage(deletedPageId))
+                .thenReturn(Mono.just(SourceFailureCode.SOURCE_GONE));
+
+        StepVerifier.create(service.authorizeExplicitPages(List.of(deletedPageId)))
+                .expectErrorSatisfies(error -> {
+                    SourceResolutionException sourceError = (SourceResolutionException) error;
+                    assertThat(sourceError.internalCode()).isEqualTo(SourceFailureCode.SOURCE_GONE);
+                    assertThat(sourceError.sourceId()).isEqualTo(deletedPageId);
+                })
+                .verify();
+    }
+
+    @Test
     void pageLineageChangeBetweenAuthorizationReadsFailsRetryably() {
         UUID pageId = UUID.randomUUID();
         UUID firstFileId = UUID.randomUUID();
@@ -434,7 +623,7 @@ class KnowledgeBaseServiceTest {
                 .sourceOwnerId("owner@example.test")
                 .build();
 
-        when(repository.findAllById(java.util.List.of(pageId))).thenReturn(Flux.just(page));
+        when(repository.findById(pageId)).thenReturn(Mono.just(page));
         when(repository.save(any(KnowledgePage.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
         when(indexingPipelineService.process(any(IndexingRequest.class))).thenReturn(Mono.empty());
         when(repository.updateStatus(pageId, "SUCCESS", null)).thenReturn(Mono.just(1));
@@ -462,7 +651,7 @@ class KnowledgeBaseServiceTest {
                 .content("Manual content")
                 .build();
 
-        when(repository.findAllById(java.util.List.of(pageId))).thenReturn(Flux.just(page));
+        when(repository.findById(pageId)).thenReturn(Mono.just(page));
         when(repository.save(any(KnowledgePage.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
         when(indexingPipelineService.process(any(IndexingRequest.class))).thenReturn(Mono.empty());
         when(repository.updateStatus(pageId, "SUCCESS", null)).thenReturn(Mono.just(1));
@@ -476,5 +665,66 @@ class KnowledgeBaseServiceTest {
         assertThat(requestCaptor.getValue().metadata())
                 .containsEntry("doc_type", "knowledge_page")
                 .doesNotContainKey("source_file_id");
+    }
+
+    @Test
+    void ownerCanTransferAFileBackedPageUsingImmutableActorIdentity() {
+        UUID pageId = UUID.randomUUID();
+        UUID actorUserId = UUID.fromString("5dc53597-b4a5-498c-a39c-964affb284e4");
+        UUID targetUserId = UUID.randomUUID();
+        KnowledgePage page = KnowledgePage.builder()
+                .id(pageId)
+                .title("Transfer source")
+                .sourceFileId(UUID.randomUUID())
+                .sourceOwnerId("owner@example.test")
+                .ownerUserId(actorUserId)
+                .build();
+        SourceGrantService.OwnershipTransferView transferred =
+                new SourceGrantService.OwnershipTransferView(
+                        targetUserId,
+                        "target@example.test",
+                        "Target",
+                        OffsetDateTime.parse("2026-07-20T12:45:00Z")
+                );
+
+        when(repository.findById(pageId)).thenReturn(Mono.just(page));
+        when(sourceGrantService.canManageKnowledgePage(pageId, "owner@example.test"))
+                .thenReturn(Mono.just(true));
+        when(sourceGrantService.transferKnowledgePageOwnership(
+                pageId,
+                "owner@example.test",
+                actorUserId.toString(),
+                "target@example.test"
+        )).thenReturn(Mono.just(transferred));
+
+        StepVerifier.create(service.transferPageOwnership(pageId, "target@example.test"))
+                .expectNext(transferred)
+                .verifyComplete();
+
+        verify(sourceGrantService).transferKnowledgePageOwnership(
+                pageId,
+                "owner@example.test",
+                actorUserId.toString(),
+                "target@example.test"
+        );
+    }
+
+    @Test
+    void nonOwnerCannotProbeOrTransferAFileBackedPage() {
+        UUID pageId = UUID.randomUUID();
+        KnowledgePage page = KnowledgePage.builder()
+                .id(pageId)
+                .title("Foreign private source")
+                .sourceFileId(UUID.randomUUID())
+                .sourceOwnerId("foreign@example.test")
+                .ownerUserId(UUID.randomUUID())
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(page));
+
+        StepVerifier.create(service.transferPageOwnership(pageId, "target@example.test"))
+                .expectError(com.svedentsov.qa.shared.exception.ResourceNotFoundException.class)
+                .verify();
+
+        verify(sourceGrantService, never()).transferKnowledgePageOwnership(any(), any(), any(), any());
     }
 }

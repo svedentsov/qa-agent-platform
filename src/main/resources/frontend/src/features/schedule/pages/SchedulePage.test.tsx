@@ -341,6 +341,30 @@ describe('Дашборд сбоев расписаний', () => {
     vi.clearAllMocks();
   });
 
+  it('показывает полноширинную оболочку без служебной подписи и верхнего счётчика', async () => {
+    vi.mocked(scheduleApi.getJobs).mockResolvedValue([]);
+    vi.mocked(scheduleApi.getStats).mockResolvedValue({
+      totalJobs: 0,
+      enabledJobs: 0,
+      runningJobs: 0,
+      completedToday: 0,
+      failedToday: 0,
+    });
+    vi.mocked(scheduleApi.getScheduleTimeline).mockResolvedValue(timelineDashboard);
+    vi.mocked(scheduleApi.getReliabilityLoadDashboard).mockResolvedValue(reliabilityDashboard);
+    vi.mocked(scheduleApi.getFailureDashboard).mockResolvedValue(failureDashboard);
+
+    const { container } = renderPage();
+
+    await waitFor(() => expect(scheduleApi.getScheduleTimeline).toHaveBeenCalled());
+
+    expect(screen.getByRole('heading', { name: 'Расписание задач' })).toBeTruthy();
+    expect(screen.queryByText('Планирование и выполнение')).toBeNull();
+    expect(screen.queryByText(/0 всего/)).toBeNull();
+    expect(container.querySelector('[data-schedule-page="true"]')).toBeTruthy();
+    expect(container.querySelector('[data-schedule-content="true"]')).toBeTruthy();
+  });
+
   it('показывает triage сбоев без действий импорта и экспорта', async () => {
     vi.mocked(scheduleApi.getJobs).mockResolvedValue([]);
     vi.mocked(scheduleApi.getStats).mockResolvedValue({

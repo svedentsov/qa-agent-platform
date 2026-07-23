@@ -8,11 +8,13 @@ import {
 import type {
   AssistantArtifact,
   AssistantStreamEventMetadata,
+  SourceCitation,
   UniversalStreamResponse,
 } from '../types/chatTypes';
 import type { AgentRuntimeJsonObject } from '../types/agentRuntimeTypes';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SHA_256_PATTERN = /^[0-9a-f]{64}$/i;
 const DATE_TIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/;
 const KNOWN_EVENT_TYPES = new Set<AssistantEventType>([
   'run_started',
@@ -215,6 +217,70 @@ const artifact = (value: unknown): AssistantArtifact => {
   };
 };
 
+const citationMetadataText = (
+  metadata: Record<string, unknown>,
+  camelKey: string,
+  snakeKey: string,
+): string | undefined => {
+  const camel = metadata[camelKey];
+  const snake = metadata[snakeKey];
+  if (camel !== undefined && (typeof camel !== 'string' || !camel.trim())) {
+    fail(`Assistant citation metadata ${camelKey} must be a non-empty string`);
+  }
+  if (snake !== undefined && (typeof snake !== 'string' || !snake.trim())) {
+    fail(`Assistant citation metadata ${snakeKey} must be a non-empty string`);
+  }
+  if (typeof camel === 'string' && typeof snake === 'string' && camel.trim() !== snake.trim()) {
+    fail(`Assistant citation metadata ${camelKey} disagrees with ${snakeKey}`);
+  }
+  return typeof camel === 'string' ? camel.trim() : typeof snake === 'string' ? snake.trim() : undefined;
+};
+
+const sourceCitation = (value: unknown, index: number): SourceCitation => {
+  if (!isRecord(value)) fail(`Assistant source citation ${index} must be an object`);
+  const record = value as Record<string, unknown>;
+  if (!isRecord(record.metadata)) {
+    fail(`Assistant source citation ${index} metadata must be an object`);
+  }
+  const metadata = record.metadata as Record<string, unknown>;
+  const citationId = citationMetadataText(metadata, 'citationId', 'citation_id');
+  const evidenceId = citationMetadataText(metadata, 'evidenceId', 'evidence_id');
+  const sourceId = citationMetadataText(metadata, 'sourceId', 'source_id');
+  const versionId = citationMetadataText(metadata, 'versionId', 'version_id');
+  const contentHash = citationMetadataText(metadata, 'contentHash', 'content_hash');
+  const lineage = [citationId, evidenceId, sourceId, versionId, contentHash];
+  const lineageFields = lineage.filter((item) => item !== undefined).length;
+  if (lineageFields !== 0 && lineageFields !== lineage.length) {
+    fail(`Assistant source citation ${index} must contain complete lineage metadata`);
+  }
+  if (lineageFields === lineage.length) {
+    uuid(citationId, `payload.sources[${index}].metadata.citationId`);
+    uuid(evidenceId, `payload.sources[${index}].metadata.evidenceId`);
+    uuid(sourceId, `payload.sources[${index}].metadata.sourceId`);
+    uuid(versionId, `payload.sources[${index}].metadata.versionId`);
+    if (!contentHash || !SHA_256_PATTERN.test(contentHash)) {
+      fail(`Assistant source citation ${index} contentHash must be a SHA-256 hash`);
+    }
+  }
+  const similarityScore = finiteNumberOrNull(
+    record.similarityScore,
+    `payload.sources[${index}].similarityScore`,
+  );
+  if (similarityScore !== null && similarityScore < 0) {
+    fail(`payload.sources[${index}].similarityScore must be non-negative`);
+  }
+  return {
+    sourceName: requiredString(record, 'sourceName'),
+    textSnippet: requiredString(record, 'textSnippet'),
+    chunkId: requiredString(record, 'chunkId'),
+    ...(similarityScore === null ? {} : { similarityScore }),
+    metadata: {
+      ...metadata,
+      transportValidationStatus: 'UNVERIFIED',
+    } as AgentRuntimeJsonObject,
+  };
+};
+
 const legacyEvent = (value: unknown): UniversalStreamResponse => {
   if (!isRecord(value) || typeof value.type !== 'string') {
     fail('Legacy SSE payload must contain a known type');
@@ -260,15 +326,21 @@ const envelopeEvent = (envelope: AssistantTurnEventEnvelope): UniversalStreamRes
     case 'content':
       return { type: 'content', text: stringValue(payload, 'text') };
     case 'sources':
-      if (!Array.isArray(payload.sources) || !Array.isArray(payload.querySteps)) {
+      {
+      const rawSources = payload.sources;
+      const rawQuerySteps = payload.querySteps;
+      if (!Array.isArray(rawSources) || !Array.isArray(rawQuerySteps)) {
         fail('Assistant sources payload must contain sources and querySteps arrays');
       }
+      const sources = rawSources as unknown[];
+      const querySteps = rawQuerySteps as unknown[];
       return {
         type: 'sources',
-        sources: payload.sources as never[],
-        queryFormationHistory: payload.querySteps as never[],
+        sources: sources.map(sourceCitation),
+        queryFormationHistory: querySteps as never[],
         finalPrompt: optionalString(payload, 'finalPrompt'),
       };
+      }
     case 'code':
       return {
         type: 'code',

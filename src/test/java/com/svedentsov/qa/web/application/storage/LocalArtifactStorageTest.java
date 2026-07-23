@@ -75,6 +75,32 @@ class LocalArtifactStorageTest {
     }
 
     @Test
+    void enforcesInclusiveByteLimitAtLimitMinusOneLimitAndLimitPlusOne() throws Exception {
+        int limit = 64;
+        byte[] belowLimit = contentWithExactTail(limit - 1, "W5-LIMIT-MINUS-ONE");
+        byte[] atLimit = contentWithExactTail(limit, "W5-LIMIT-EXACT");
+        byte[] aboveLimit = contentWithExactTail(limit + 1, "W5-LIMIT-PLUS-ONE");
+        String belowLocation = storage.allocate("limit-minus-one.txt");
+        String exactLocation = storage.allocate("limit-exact.txt");
+        String aboveLocation = storage.allocate("limit-plus-one.txt");
+
+        StepVerifier.create(storage.create(belowLocation, buffers(belowLimit, 11), limit))
+                .assertNext(result -> assertThat(result.byteSize()).isEqualTo(limit - 1))
+                .verifyComplete();
+        StepVerifier.create(storage.create(exactLocation, buffers(atLimit, 11), limit))
+                .assertNext(result -> assertThat(result.byteSize()).isEqualTo(limit))
+                .verifyComplete();
+        StepVerifier.create(storage.create(aboveLocation, buffers(aboveLimit, 11), limit))
+                .expectError(PayloadTooLargeException.class)
+                .verify();
+
+        assertThat(Files.readAllBytes(Path.of(belowLocation))).isEqualTo(belowLimit);
+        assertThat(Files.readAllBytes(Path.of(exactLocation))).isEqualTo(atLimit);
+        assertThat(Files.exists(Path.of(aboveLocation))).isFalse();
+        assertNoTemporaryArtifacts();
+    }
+
+    @Test
     void oversizedLegacyReplacePreservesOldContentAndDeletesPartial() throws Exception {
         Path destination = Path.of(storage.allocate("existing.txt"));
         Files.writeString(destination, "old-content", StandardCharsets.UTF_8);
@@ -182,6 +208,14 @@ class LocalArtifactStorageTest {
                         return factory.wrap(Arrays.copyOfRange(content, start, end));
                     });
         });
+    }
+
+    private byte[] contentWithExactTail(int byteSize, String tail) {
+        byte[] content = new byte[byteSize];
+        Arrays.fill(content, (byte) 'x');
+        byte[] tailBytes = tail.getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(tailBytes, 0, content, content.length - tailBytes.length, tailBytes.length);
+        return content;
     }
 
     private String sha256(byte[] content) throws Exception {

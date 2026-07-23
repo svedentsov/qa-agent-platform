@@ -152,6 +152,20 @@
   padding: 0 10px;
 }
 
+.select {
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+}
+
+@media (max-width: 720px) {
+  .select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+}
+
 .checkboxField {
   display: inline-flex;
   align-items: center;

@@ -28,7 +28,7 @@ class AuditRollbackReplayEvidencePostgresTest {
             .withUsername("qa")
             .withPassword("qa")
             .withCopyFileToContainer(MountableFile.forHostPath(Path.of(
-                    "docker/postgres/maintenance/report-audit-rollback-replay.sql"
+                    "scripts/postgres/maintenance/report-audit-rollback-replay.sql"
             ).toAbsolutePath()), CONTAINER_SCRIPT);
 
     @BeforeAll

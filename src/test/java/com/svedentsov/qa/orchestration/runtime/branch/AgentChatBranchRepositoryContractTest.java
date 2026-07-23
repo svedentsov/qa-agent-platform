@@ -48,4 +48,13 @@ class AgentChatBranchRepositoryContractTest {
                 .contains("optimistic_version = :optimisticVersion", "active = FALSE")
                 .contains("optimistic_version = optimistic_version + 1");
     }
+
+    @Test
+    void forkInsertCarriesExplicitInclusiveModeAndOptionsUsePersistedAssistantCoordinates() {
+        assertThat(AgentChatBranchRepository.INSERT_FORK_SQL)
+                .contains("fork_point_inclusive", ":forkPointInclusive");
+        assertThat(AgentChatBranchRepository.LIST_BRANCH_OPTIONS_SQL)
+                .contains("representative.id AS assistant_message_id", "message.branch_id = branch.branch_id")
+                .contains("message.role = 'ASSISTANT'");
+    }
 }

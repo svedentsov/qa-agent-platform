@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Lightbulb } from 'lucide-react';
 import { RecommendationResponse } from '../../types';
 import { StatusPill } from '../atoms/StatusPill';
 import styles from '../../styles/AgentOpsGovernance.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface InsightListProps {
   recommendations: RecommendationResponse[];
@@ -39,15 +40,15 @@ export const InsightList: React.FC<InsightListProps> = ({
               ) : null}
               {onStatusChange ? (
                 <div className={styles.cardMeta}>
-                  <button type="button" className={styles.ghostButton} onClick={() => onStatusChange(recommendation, 'in_progress')}>
+                  <Button type="button" className={styles.ghostButton} onClick={() => onStatusChange(recommendation, 'in_progress')}>
                     В работу
-                  </button>
-                  <button type="button" className={styles.ghostButton} onClick={() => onStatusChange(recommendation, 'done')}>
+                  </Button>
+                  <Button type="button" className={styles.ghostButton} onClick={() => onStatusChange(recommendation, 'done')}>
                     Готово
-                  </button>
-                  <button type="button" className={styles.ghostButton} onClick={() => onStatusChange(recommendation, 'dismissed')}>
+                  </Button>
+                  <Button type="button" className={styles.ghostButton} onClick={() => onStatusChange(recommendation, 'dismissed')}>
                     Скрыть
-                  </button>
+                  </Button>
                 </div>
               ) : null}
             </div>

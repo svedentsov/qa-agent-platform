@@ -15,6 +15,20 @@
           if (sidebarState && sidebarState.state && sidebarState.state.isCollapsed === true) {
             document.documentElement.classList.add('sidebar-collapsed', 'sidebar-initial-collapsed');
           }
+          var savedSidebarWidth = sidebarState && sidebarState.state
+            ? sidebarState.state.expandedWidth
+            : null;
+          if (typeof savedSidebarWidth === 'number' && Number.isFinite(savedSidebarWidth)) {
+            var viewportSidebarMaximum = Math.max(220, Math.min(480, window.innerWidth - 420));
+            var clampedSidebarWidth = Math.max(
+              220,
+              Math.min(viewportSidebarMaximum, Math.round(savedSidebarWidth))
+            );
+            document.documentElement.style.setProperty(
+              '--root-sidebar-expanded-width',
+              clampedSidebarWidth + 'px'
+            );
+          }
         } catch (error) {
           document.documentElement.classList.remove('sidebar-collapsed', 'sidebar-initial-collapsed');
         }

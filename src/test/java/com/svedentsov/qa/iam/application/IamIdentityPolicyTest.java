@@ -48,6 +48,21 @@ class IamIdentityPolicyTest {
     }
 
     @Test
+    void permitsOnlyExplicitAdminLocalBootstrapToBypassPasswordPolicy() {
+        passwordPolicy.validateBootstrap("admin", "admin", "admin@localhost.test", true);
+
+        assertThatThrownBy(() -> passwordPolicy.validateBootstrap(
+                "admin", "admin", "admin@localhost.test", false
+        )).isInstanceOf(IamValidationException.class);
+        assertThatThrownBy(() -> passwordPolicy.validateBootstrap(
+                "admin", "another-admin", "admin@localhost.test", true
+        )).isInstanceOf(IamValidationException.class);
+        assertThatThrownBy(() -> passwordPolicy.validateBootstrap(
+                "root", "admin", "admin@localhost.test", true
+        )).isInstanceOf(IamValidationException.class);
+    }
+
+    @Test
     void generatedTemporaryCredentialAlwaysMeetsStructuralPolicy() {
         String credential = new TemporaryCredentialGenerator().generate();
         assertThat(credential).hasSize(24);

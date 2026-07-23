@@ -11,6 +11,7 @@ import com.svedentsov.qa.chat.mappers.ChatHistoryMapper;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeCorrelationIds;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
+import com.svedentsov.qa.orchestration.runtime.TurnOutcome;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeAssistantPersistenceService;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeSavedAssistant;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
@@ -165,6 +166,56 @@ class TurnWriterTest {
         assertThat(message.getValue().getRuntimeStatus()).isEqualTo(AssistantRuntimeStatus.COMPLETED);
         assertThat(message.getValue().getSourceCitations()).isNull();
         verify(messageRepository, never()).save(any());
+    }
+
+    @Test
+    void cancelledConversationPersistsExplicitAssistantRuntimeStatus() {
+        successfulOwnership();
+        SaveTurnCommand command = SaveTurnCommand.conversation(
+                acceptedTurn,
+                taskId,
+                AssistantPayload.of("partial answer"),
+                List.of(),
+                TurnOutcome.CANCELLED
+        );
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(invocation -> {
+            ChatMessage message = invocation.getArgument(0);
+            message.setId(UUID.randomUUID());
+            return Mono.just(message);
+        });
+
+        StepVerifier.create(writer.save(command))
+                .expectNextCount(1)
+                .verifyComplete();
+
+        ArgumentCaptor<ChatMessage> message = ArgumentCaptor.forClass(ChatMessage.class);
+        verify(messageRepository).save(message.capture());
+        assertThat(message.getValue().getRuntimeStatus()).isEqualTo(AssistantRuntimeStatus.CANCELLED);
+    }
+
+    @Test
+    void failedConversationPersistsCanonicalAssistantRuntimeStatus() {
+        successfulOwnership();
+        SaveTurnCommand command = SaveTurnCommand.conversation(
+                acceptedTurn,
+                taskId,
+                AssistantPayload.of("The selected source is unavailable."),
+                List.of(),
+                TurnOutcome.FAILED
+        );
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(invocation -> {
+            ChatMessage message = invocation.getArgument(0);
+            message.setId(UUID.randomUUID());
+            return Mono.just(message);
+        });
+
+        StepVerifier.create(writer.save(command))
+                .expectNextCount(1)
+                .verifyComplete();
+
+        ArgumentCaptor<ChatMessage> message = ArgumentCaptor.forClass(ChatMessage.class);
+        verify(messageRepository).save(message.capture());
+        assertThat(message.getValue().getRuntimeStatus()).isEqualTo(AssistantRuntimeStatus.FAILED);
     }
 
     @Test

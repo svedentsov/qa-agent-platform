@@ -9,9 +9,9 @@ import {
   MoreHorizontal,
   Plus,
   Save,
-  Search,
   Trash2,
 } from 'lucide-react';
+import { SearchInput } from '../../components';
 import { Button } from '../../components/elements';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useRouter } from '../../hooks/useRouter';
@@ -767,10 +767,13 @@ export const SkillsPage: React.FC = () => {
   const renderListPage = () => (
     <main className="data-table-page-shell">
       <div className="data-table-toolbar">
-        <label className="data-table-search-control">
-          <Search size={16} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Поиск скилов..." aria-label="Поиск скилов" />
-        </label>
+        <SearchInput
+          wrapperClassName={styles.listSearch}
+          value={query}
+          onChange={setQuery}
+          placeholder="Поиск скилов..."
+          aria-label="Поиск скилов"
+        />
         <div className="data-table-toolbar-actions">
           <label className="data-table-filter-control">
             <Filter size={15} />
@@ -794,6 +797,7 @@ export const SkillsPage: React.FC = () => {
         <div className="data-table-grid" role="table" aria-label="Скилы">
           <div className="data-table-grid-header data-table-grid--skills" role="row">
             <span role="columnheader">Название</span>
+            <span role="columnheader">Описание</span>
             <span role="columnheader">Используется</span>
             <span role="columnheader">Добавил</span>
             <span role="columnheader">Обновлено</span>
@@ -809,8 +813,8 @@ export const SkillsPage: React.FC = () => {
             >
               <span className="data-table-primary-cell" role="cell">
                 <strong>{skill.name}</strong>
-                {skill.description && <small>{skill.description}</small>}
               </span>
+              <span className="data-table-muted-cell" role="cell">{skill.description || '—'}</span>
               <span className="data-table-muted-cell" role="cell">{agentsLabel(skill.attachedAgentsCount)}</span>
               <span className="data-table-inline-cell" role="cell">
                 <span className="data-table-avatar">Р</span>
@@ -1034,9 +1038,7 @@ export const SkillsPage: React.FC = () => {
     <div className={`${styles.page} ${isDetailRoute ? styles.pageDetail : ''}`}>
       <header className={styles.topBar}>
         <div className={styles.titleCluster}>
-          <BookOpen size={17} />
-          <strong>Скилы</strong>
-          <span className={styles.titleCount}>{skills.length}</span>
+          <h1>Скилы</h1>
           <span className={styles.topSubtitle}>Инструкции, которые можно подключать к агентам и использовать в чате.</span>
         </div>
         <button type="button" className={styles.newSkillButton} onClick={() => openCreate('manual')}>

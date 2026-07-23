@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@fluentui/react-components';
 import toast from 'react-hot-toast';
 import {
   Activity,
@@ -99,29 +100,39 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
   );
 
   if (detailQuery.isLoading) {
-    return <main className={styles.page}><div className={styles.content}><LoadingState /></div></main>;
+    return (
+      <div className={styles.page} data-agent-testing-page="run-detail">
+        <div className={styles.content}>
+          <div className={styles.pageBody} data-agent-testing-body>
+            <LoadingState />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (detailQuery.isError || !detail) {
     return (
-      <main className={styles.page}>
+      <div className={styles.page} data-agent-testing-page="run-detail">
         <div className={styles.content}>
-          <ErrorState onBack={() => navigate('/ai-agent-testing')} onRetry={() => detailQuery.refetch()} />
+          <div className={styles.pageBody} data-agent-testing-body>
+            <ErrorState onBack={() => navigate('/ai-agent-testing')} onRetry={() => detailQuery.refetch()} />
+          </div>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page} data-agent-testing-page="run-detail">
       <div className={styles.content}>
-        <header className={styles.header}>
+        <header className={styles.header} data-app-page-header="true">
           <div className={styles.titleStack}>
             <div className={styles.eyebrow}>
-              <button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing')}>
+              <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing')}>
                 <ArrowLeft size={15} />
                 Обзор
-              </button>
+              </Button>
               <span className={`${styles.badge} ${statusTone(detail.run.status)}`}>{statusLabel(detail.run.status)}</span>
               <span className={`${styles.badge} ${statusTone(detail.risk.level)}`}>Риск: {riskLabel(detail.risk.level)}</span>
             </div>
@@ -140,20 +151,20 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
           </div>
           <div className={styles.headerActions}>
             {detail.scenario?.id ? (
-              <button type="button" className={styles.actionButton} onClick={() => navigate(getScenarioDetailPath(detail.scenario?.id || ''))}>
+              <Button type="button" className={styles.actionButton} onClick={() => navigate(getScenarioDetailPath(detail.scenario?.id || ''))}>
                 <ClipboardCheck size={16} />
                 Сценарий
-              </button>
+              </Button>
             ) : null}
-            <button type="button" className={styles.actionButton} disabled={!comparePath} onClick={() => comparePath && navigate(comparePath)}>
+            <Button type="button" className={styles.actionButton} disabled={!comparePath} onClick={() => comparePath && navigate(comparePath)}>
               <GitCompare size={16} />
               Сравнить
-            </button>
-            <button type="button" className={styles.actionButton} onClick={() => navigate(getRunDiagnosticsPath(detail.run.id))}>
+            </Button>
+            <Button type="button" className={styles.actionButton} onClick={() => navigate(getRunDiagnosticsPath(detail.run.id))}>
               <Activity size={16} />
               Диагностика
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className={styles.actionButton}
               onClick={() => baselineMutation.mutate()}
@@ -162,11 +173,11 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
             >
               <ShieldCheck size={16} />
               {detail.baseline?.runId ? 'Утвердить эталон' : 'Первый эталон'}
-            </button>
-            <button type="button" className={styles.primaryButton} onClick={() => rerunMutation.mutate()} disabled={rerunMutation.isPending}>
+            </Button>
+            <Button type="button" className={styles.primaryButton} onClick={() => rerunMutation.mutate()} disabled={rerunMutation.isPending}>
               <RotateCcw size={16} />
               Повторить прогон
-            </button>
+            </Button>
             {baselineBlocker && (
               <span className={styles.baselineGuard} role="status">
                 {baselineBlocker}
@@ -175,45 +186,47 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
           </div>
         </header>
 
-        <SummaryBand detail={detail} />
+        <div className={styles.pageBody} data-agent-testing-body>
+          <SummaryBand detail={detail} />
 
-        <ResultDecisionPanel
-          detail={detail}
-          comparePath={comparePath}
-          baselineBlocker={baselineBlocker}
-          baselinePending={baselineMutation.isPending}
-          rerunPending={rerunMutation.isPending}
-          onApproveBaseline={() => baselineMutation.mutate()}
-          onRerun={() => rerunMutation.mutate()}
-          onNavigate={navigate}
-        />
+          <ResultDecisionPanel
+            detail={detail}
+            comparePath={comparePath}
+            baselineBlocker={baselineBlocker}
+            baselinePending={baselineMutation.isPending}
+            rerunPending={rerunMutation.isPending}
+            onApproveBaseline={() => baselineMutation.mutate()}
+            onRerun={() => rerunMutation.mutate()}
+            onNavigate={navigate}
+          />
 
-        <DecisionRecommendationsPanel
-          recommendations={decisionRecommendations}
-          baselinePending={baselineMutation.isPending}
-          rerunPending={rerunMutation.isPending}
-          onApproveBaseline={() => baselineMutation.mutate()}
-          onRerun={() => rerunMutation.mutate()}
-          onNavigate={navigate}
-        />
+          <DecisionRecommendationsPanel
+            recommendations={decisionRecommendations}
+            baselinePending={baselineMutation.isPending}
+            rerunPending={rerunMutation.isPending}
+            onApproveBaseline={() => baselineMutation.mutate()}
+            onRerun={() => rerunMutation.mutate()}
+            onNavigate={navigate}
+          />
 
-        <section className={styles.workbench}>
-          <InputPayloadPanel detail={detail} />
-          <ResponsePanel detail={detail} />
-          <aside className={styles.rightStack}>
-            <ScorecardPanel detail={detail} showWeights={showWeights} onToggleWeights={() => setShowWeights((value) => !value)} />
-            <RiskPanel risk={detail.risk} />
-            <ChecksPanel checks={detail.qualityChecks} runId={detail.run.id} onNavigate={navigate} />
-            <RecommendationPanel recommendation={detail.recommendation} />
-          </aside>
-        </section>
+          <section className={styles.workbench}>
+            <InputPayloadPanel detail={detail} />
+            <ResponsePanel detail={detail} />
+            <aside className={styles.rightStack}>
+              <ScorecardPanel detail={detail} showWeights={showWeights} onToggleWeights={() => setShowWeights((value) => !value)} />
+              <RiskPanel risk={detail.risk} />
+              <ChecksPanel checks={detail.qualityChecks} runId={detail.run.id} onNavigate={navigate} />
+              <RecommendationPanel recommendation={detail.recommendation} />
+            </aside>
+          </section>
 
-        <BreakdownPanel detail={detail} />
+          <BreakdownPanel detail={detail} />
 
-        <Panel title="Трасса выполнения" icon={<History size={16} />} className={styles.bottomPanel}>
-          <TraceList trace={detail.trace} />
-        </Panel>
+          <Panel title="Трасса выполнения" icon={<History size={16} />} className={styles.bottomPanel}>
+            <TraceList trace={detail.trace} />
+          </Panel>
+        </div>
       </div>
-    </main>
+    </div>
   );
 };

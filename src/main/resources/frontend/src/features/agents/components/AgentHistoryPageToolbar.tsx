@@ -1,4 +1,5 @@
 import React, { FC } from 'react';
+import { Button } from '@fluentui/react-components';
 import { X } from 'lucide-react';
 import { SearchInput } from '../../../components';
 import styles from '../AgentHistoryPage.module.css';
@@ -19,14 +20,15 @@ export const AgentHistoryPageToolbar: FC<AgentHistoryPageToolbarProps> = ({
     return (
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', width: '100%' }}>
             {testCaseIdParam && (
-                <button
+                <Button
+                    appearance="secondary"
                     className={styles.clearFilterButton}
                     onClick={onClearFilter}
                     title="Сбросить фильтр"
+                    icon={<X size={14} />}
                 >
-                    <X size={14} />
                     Сбросить фильтр
-                </button>
+                </Button>
             )}
             <div style={{ marginLeft: 'auto' }}>
                 <SearchInput

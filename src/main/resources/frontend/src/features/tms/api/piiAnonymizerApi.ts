@@ -117,12 +117,12 @@ export const PII_TYPES_INFO: Record<PiiType, { name: string; description: string
   EMAIL: {
     name: 'Email',
     description: 'Адреса электронной почты',
-    example: 'user@domain.com'
+    example: 'user@example.com'
   },
   PHONE_RU: {
     name: 'Телефон (РФ)',
     description: 'Российские номера телефонов',
-    example: '+7 (999) 123-45-67'
+    example: '+7 (000) 000-00-00'
   },
   FULL_NAME: {
     name: 'ФИО',

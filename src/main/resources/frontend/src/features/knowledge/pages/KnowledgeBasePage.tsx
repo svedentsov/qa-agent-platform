@@ -24,6 +24,7 @@ import { UnifiedItem } from '../types';
 import type { FileDto } from '../types/fileApiTypes';
 import sharedStyles from '../styles/shared.module.css';
 import styles from './KnowledgeBasePage.module.css';
+import { getKnowledgeItemEditHref } from '../utils/knowledgeItemRoutes';
 
 export const KnowledgeBasePage: FC = () => {
     const { navigateWithTransition } = useKnowledgeRouteTransition();
@@ -214,13 +215,8 @@ export const KnowledgeBasePage: FC = () => {
 
     // Edit handler - открывает редактор для страниц и файлов
     const handleEdit = useCallback((item: UnifiedItem) => {
-        if (item.type === 'page') {
-            navigateWithTransition(`/knowledge/${item.id}/edit`);
-        } else if (item.type === 'file') {
-            const importedPage = getEditablePageForFile(item.id);
-            navigateWithTransition(importedPage ? `/knowledge/${importedPage.id}/edit` : `/knowledge/files/${item.id}/edit`);
-        }
-    }, [getEditablePageForFile, navigateWithTransition]);
+        navigateWithTransition(getKnowledgeItemEditHref(item));
+    }, [navigateWithTransition]);
 
     const containerClass = sharedStyles.pageContainer;
 

@@ -1,4 +1,5 @@
 import React, { FC, useState, useEffect, useRef, useCallback } from 'react';
+import { Button, Tab, TabList, Textarea } from '@fluentui/react-components';
 import { Sparkles, Wrench, Book, Loader2, AlertCircle, Send, Bot, CheckCircle, XCircle, Clock, BarChart3 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api';
@@ -8,6 +9,7 @@ import toast from 'react-hot-toast';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { agentRunArgumentsErrorMessage, parseAgentRunArguments } from './agentRunArguments';
 import { AgentDetailsToolbar } from './components/AgentDetailsToolbar';
+import { AppDialog } from '../../components/fluent/AppDialog';
 import styles from './AgentDetails.module.css';
 
 const PromptView: FC<{
@@ -17,6 +19,7 @@ const PromptView: FC<{
     const queryClient = useQueryClient();
     const [content, setContent] = useState('');
     const [isDirty, setIsDirty] = useState(false);
+    const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
     const initialContentRef = useRef('');
 
     const { data: serverContent, isLoading, isError, refetch } = useQuery({
@@ -53,7 +56,7 @@ const PromptView: FC<{
     });
 
     const handleSave = useCallback(() => saveMutation.mutate(), [saveMutation]);
-    const handleReset = useCallback(() => confirm('Сбросить промпт?') && resetMutation.mutate(), [resetMutation]);
+    const handleReset = useCallback(() => setResetConfirmOpen(true), []);
 
     useEffect(() => {
         onStateChange({
@@ -74,9 +77,11 @@ const PromptView: FC<{
     );
 
     return (
+      <>
         <div className={styles.promptContainer}>
             <div className={styles.editorBox}>
-                <textarea
+                <Textarea
+                    aria-label={`Промпт агента ${agent.name}`}
                     className={styles.codeTextarea}
                     value={content}
                     onChange={(e) => { setContent(e.target.value); setIsDirty(e.target.value !== initialContentRef.current); }}
@@ -84,6 +89,29 @@ const PromptView: FC<{
                 />
             </div>
         </div>
+        {resetConfirmOpen ? (
+          <AppDialog
+            open
+            modalType="alert"
+            title="Сбросить промпт?"
+            onOpenChange={(open) => !open && !resetMutation.isPending && setResetConfirmOpen(false)}
+            actions={(
+              <>
+                <Button appearance="secondary" onClick={() => setResetConfirmOpen(false)} disabled={resetMutation.isPending}>Отмена</Button>
+                <Button
+                  appearance="primary"
+                  disabled={resetMutation.isPending}
+                  onClick={() => resetMutation.mutate(undefined, { onSettled: () => setResetConfirmOpen(false) })}
+                >
+                  {resetMutation.isPending ? 'Сбрасываем…' : 'Сбросить'}
+                </Button>
+              </>
+            )}
+          >
+            <p>Текущие изменения промпта будут удалены, а содержимое восстановится из исходной версии.</p>
+          </AppDialog>
+        ) : null}
+      </>
     );
 };
 
@@ -257,8 +285,15 @@ const RunView: FC<{ agent: AgentDefinition }> = ({ agent }) => {
             </div>
             <div className={styles.inputArea}>
                 <div className={styles.inputWrapper}>
-                    <textarea className={styles.runInput} value={input} onChange={e => setInput(e.target.value)} placeholder='Аргументы...' />
-                    <button className={styles.runButton} onClick={handleRun} disabled={testMutation.isPending}><Send size={16} /></button>
+                    <Textarea aria-label="Аргументы запуска агента" className={styles.runInput} value={input} onChange={e => setInput(e.target.value)} placeholder="Аргументы..." />
+                    <Button
+                      appearance="primary"
+                      className={styles.runButton}
+                      onClick={handleRun}
+                      disabled={testMutation.isPending}
+                      aria-label="Запустить агента"
+                      icon={<Send size={16} />}
+                    />
                 </div>
             </div>
         </div>
@@ -290,22 +325,27 @@ export const AgentDetails: FC<{ agent: AgentDefinition; onBack: () => void }> = 
         <div className={styles.container}>
             {viewMode === 'build' && (
                 <div className={styles.sidebar}>
-                    <div className={styles.menuList}>
+                    <TabList
+                        className={styles.menuList}
+                        vertical
+                        selectedValue={activeTab}
+                        onTabSelect={(_, data) => setActiveTab(data.value as string)}
+                        aria-label="Раздел настройки агента"
+                    >
                         {[
                             { id: 'prompt', label: 'Промпт', icon: Sparkles, desc: 'Логика' },
                             { id: 'stats', label: 'Статистика', icon: BarChart3, desc: 'Метрики' },
                             { id: 'tools', label: 'Инструменты', icon: Wrench, desc: 'Функции' },
                             { id: 'knowledge', label: 'Знания', icon: Book, desc: 'Контекст' }
                         ].map(item => (
-                            <button key={item.id} className={`${styles.menuItem} ${activeTab === item.id ? styles.active : ''}`} onClick={() => setActiveTab(item.id)}>
-                                <item.icon className={styles.menuIcon} />
+                            <Tab key={item.id} value={item.id} className={`${styles.menuItem} ${activeTab === item.id ? styles.active : ''}`} icon={<item.icon className={styles.menuIcon} />}>
                                 <div style={{display:'flex', flexDirection:'column'}}>
                                     <span>{item.label}</span>
                                     <span style={{fontSize:'0.7rem', opacity:0.7}}>{item.desc}</span>
                                 </div>
-                            </button>
+                            </Tab>
                         ))}
-                    </div>
+                    </TabList>
                 </div>
             )}
             <div className={styles.content}>

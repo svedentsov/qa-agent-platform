@@ -119,6 +119,14 @@ export const MarkdownRenderer: FC<MarkdownRendererProps> = React.memo(({
     a: ({ children, href, node, ...anchorProps }) => {
       void node;
       const safeHref = sanitizeUrl(href);
+      if (!safeHref) {
+        return (
+          <span title="Небезопасная ссылка отключена">
+            <TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter>
+            {' (небезопасная ссылка)'}
+          </span>
+        );
+      }
       const isExternal = Boolean(safeHref && /^https?:\/\//i.test(safeHref));
       return (
         <a

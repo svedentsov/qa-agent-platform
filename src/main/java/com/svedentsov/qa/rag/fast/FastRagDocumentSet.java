@@ -6,8 +6,13 @@ import java.util.List;
 
 public record FastRagDocumentSet(
     List<Document> documents,
-    Mode mode
+    Mode mode,
+    boolean truncated
 ) {
+    public FastRagDocumentSet(List<Document> documents, Mode mode) {
+        this(documents, mode, false);
+    }
+
     public boolean isIndexed() {
         return mode == Mode.INDEXED || mode == Mode.EXPLICIT_INDEXED;
     }
@@ -16,9 +21,14 @@ public record FastRagDocumentSet(
         return mode == Mode.EXPLICIT || mode == Mode.EXPLICIT_INDEXED;
     }
 
+    public boolean isFileInventory() {
+        return mode == Mode.FILE_INVENTORY;
+    }
+
     public enum Mode {
         EXPLICIT,
         EXPLICIT_INDEXED,
-        INDEXED
+        INDEXED,
+        FILE_INVENTORY
     }
 }

@@ -1,7 +1,11 @@
 import React, { FC } from 'react';
 import { FileText } from 'lucide-react';
 import { Message, SourceCitation } from '../../../types';
-import { abbreviatedIdentity, sourceCitationIdentity } from './sourceCitationIdentity';
+import {
+    abbreviatedIdentity,
+    sourceCitationIdentity,
+    sourceCitationTransportStatus,
+} from './sourceCitationIdentity';
 import styles from './Sources.module.css';
 
 interface SourcesProps {
@@ -18,6 +22,26 @@ const getScoreColor = (score?: number) => {
 
 const SourceCard: FC<{ source: SourceCitation; index: number; onClick: () => void; }> = ({ source, index, onClick }) => {
     const percentage = source.similarityScore ? Math.round(source.similarityScore * 100) : null;
+    if (sourceCitationTransportStatus(source) === 'UNVERIFIED') {
+        return (
+            <div
+                className={`${styles.sourceCard} ${styles.sourceCardUnverified}`}
+                role="status"
+                aria-live="polite"
+                data-testid={`chat-citation-${index}`}
+                data-validation-status="unverified"
+            >
+                <div className={styles.sourceHeader}>
+                    <div className={styles.sourceIndex}>?</div>
+                    <div className={styles.sourceNameWrapper}>
+                        <FileText size={14} className={styles.sourceIcon} />
+                        <span className={styles.sourceName}>Источник ожидает канонической проверки</span>
+                    </div>
+                </div>
+                <p className={styles.sourceSnippet}>Координаты и содержимое источника пока не считаются проверенным доказательством.</p>
+            </div>
+        );
+    }
     const identity = sourceCitationIdentity(source);
     const visibleVersion = abbreviatedIdentity(identity.versionId);
 

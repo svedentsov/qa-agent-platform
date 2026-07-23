@@ -39,4 +39,20 @@ public final class FastRagSourceScopeExtractor {
         }
         return List.copyOf(sourceNames);
     }
+
+    public static boolean isStandaloneSourceName(String query) {
+        if (query == null || query.isBlank()) {
+            return false;
+        }
+        List<String> names = sourceNames(query);
+        if (names.size() != 1) {
+            return false;
+        }
+        String normalized = query.trim();
+        String sourceName = names.getFirst();
+        return normalized.equalsIgnoreCase(sourceName)
+            || normalized.equalsIgnoreCase("\"" + sourceName + "\"")
+            || normalized.equalsIgnoreCase("«" + sourceName + "»")
+            || normalized.equalsIgnoreCase("`" + sourceName + "`");
+    }
 }

@@ -79,6 +79,14 @@ class SourceToolContentRepositoryPostgresTest {
                     )
                     """);
             execute(connection, """
+                    CREATE TABLE agent_source_grants (
+                        source_id UUID NOT NULL,
+                        grantee_user_id UUID NOT NULL,
+                        permission TEXT NOT NULL,
+                        revoked_at TIMESTAMPTZ
+                    )
+                    """);
+            execute(connection, """
                     CREATE TABLE agent_source_extraction_results (
                         source_id UUID NOT NULL,
                         version_id UUID NOT NULL,
@@ -129,6 +137,7 @@ class SourceToolContentRepositoryPostgresTest {
         database.sql("""
                         TRUNCATE vector_store,
                                  agent_source_extraction_results,
+                                 agent_source_grants,
                                  agent_session_artifact_bindings,
                                  agent_chat_branches,
                                  agent_source_versions,
@@ -172,6 +181,58 @@ class SourceToolContentRepositoryPostgresTest {
         assertThat(repository.readRaw(
                 fixture.correlation(), ALICE, stale, 0, 200, 200
         ).block(TIMEOUT)).isNull();
+    }
+
+    @Test
+    void explicitGrantAllowsReadAndImmediateRevocationClosesEveryContentPath() {
+        Fixture fixture = fixture(
+                "shared",
+                "alice-id",
+                "7".repeat(64),
+                "shared service tier is aurora-read",
+                true,
+                true
+        );
+        UUID granteeId = UUID.randomUUID();
+        RequestIdentity grantee = new RequestIdentity(
+                "renamed-grantee", granteeId.toString(), List.of(), List.of(), List.of(), List.of()
+        );
+        database.sql("""
+                        INSERT INTO agent_source_grants(source_id, grantee_user_id, permission)
+                        VALUES (:sourceId, :granteeUserId, 'READ')
+                        """)
+                .bind("sourceId", fixture.sourceId())
+                .bind("granteeUserId", granteeId)
+                .then()
+                .block(TIMEOUT);
+
+        assertThat(repository.readRaw(
+                fixture.correlation(), grantee, fixture.handle(), 0, 200, 200
+        ).block(TIMEOUT)).isNotNull();
+        assertThat(repository.searchFts(
+                fixture.correlation(), grantee, fixture.handle(), "aurora read", 3, 200, 200
+        ).block(TIMEOUT)).isNotEmpty();
+
+        database.sql("""
+                        UPDATE agent_source_grants
+                           SET revoked_at = now()
+                         WHERE source_id = :sourceId
+                           AND grantee_user_id = :granteeUserId
+                        """)
+                .bind("sourceId", fixture.sourceId())
+                .bind("granteeUserId", granteeId)
+                .then()
+                .block(TIMEOUT);
+
+        assertThat(repository.readRaw(
+                fixture.correlation(), grantee, fixture.handle(), 0, 200, 200
+        ).block(TIMEOUT)).isNull();
+        assertThat(repository.searchRaw(
+                fixture.correlation(), grantee, fixture.handle(), "aurora read", 3, 200, 200
+        ).block(TIMEOUT)).isEmpty();
+        assertThat(repository.searchFts(
+                fixture.correlation(), grantee, fixture.handle(), "aurora read", 3, 200, 200
+        ).block(TIMEOUT)).isEmpty();
     }
 
     @Test

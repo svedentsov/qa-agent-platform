@@ -113,6 +113,22 @@ class ProductionSecurityStartupValidatorTest {
     }
 
     @Test
+    void rejectsDisabledThrottleAndPlaceholderFingerprintSecret() {
+        MockEnvironment environment = hardenedEnvironment()
+                .withProperty("app.security.auth.login-throttle.enabled", "false")
+                .withProperty(
+                        "app.security.auth.login-throttle.hmac-secret",
+                        "local-development-only-login-throttle-hmac-key"
+                );
+
+        assertThatThrownBy(() -> new ProductionSecurityStartupValidator(environment).afterPropertiesSet())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("login throttling must be enabled")
+                .hasMessageContaining("Login throttle HMAC secret")
+                .hasMessageNotContaining("local-development-only-login-throttle-hmac-key");
+    }
+
+    @Test
     void acceptsForwardedHeaderProcessingWithSanitizingProxyAttestation() {
         MockEnvironment environment = hardenedEnvironment()
                 .withProperty("server.forward-headers-strategy", "framework")
@@ -137,6 +153,11 @@ class ProductionSecurityStartupValidatorTest {
                 .withProperty("app.security.identity.fallback-tenant-ids", "")
                 .withProperty("app.security.auth.session-cookie.secure", "true")
                 .withProperty("app.security.auth.csrf-cookie.secure", "true")
+                .withProperty("app.security.auth.login-throttle.enabled", "true")
+                .withProperty(
+                        "app.security.auth.login-throttle.hmac-secret",
+                        "Production-Login-Throttle-HMAC-Secret-2026-07"
+                )
                 .withProperty("app.security.iam.bootstrap.fail-on-empty", "true")
                 .withProperty("app.security.iam.bootstrap.enabled", "false")
                 .withProperty("app.security.iam.recovery.enabled", "false")

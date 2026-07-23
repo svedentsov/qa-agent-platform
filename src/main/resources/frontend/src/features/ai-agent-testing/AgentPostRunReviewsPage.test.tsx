@@ -174,6 +174,7 @@ describe('AgentPostRunReviewsPage', () => {
 
     expect((await screen.findAllByText('Ревью после прогона')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('review-1')).length).toBeGreaterThan(0);
+    fireEvent.click(await screen.findByRole('button', { name: 'review-1' }));
     expect(await screen.findByText('Есть сигнал TASK_BLOCKED, создан learning candidate.')).toBeTruthy();
     expect(await screen.findByText('Контур качества и диагностика')).toBeTruthy();
     expect(await screen.findByText('Auto-apply выключен')).toBeTruthy();
@@ -215,14 +216,13 @@ describe('AgentPostRunReviewsPage', () => {
     vi.mocked(api.listAgentPostRunReviews).mockResolvedValue([retryableReview]);
     vi.mocked(api.getAgentPostRunReview).mockResolvedValue(retryableReview);
     vi.mocked(api.retryAgentPostRunReview).mockResolvedValue({ ...retryableReview, retryCount: 2 });
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
-
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Повторить/i }));
+    fireEvent.click(await screen.findByRole('row', { name: 'Ревью review-retryable' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Повторить' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Повторить ревью' }));
 
     await waitFor(() => expect(api.retryAgentPostRunReview).toHaveBeenCalledWith('review-retryable'));
-    expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('Повторить ревью?'));
     expect(toast.success).toHaveBeenCalledWith('Ревью повторено');
   });
 });

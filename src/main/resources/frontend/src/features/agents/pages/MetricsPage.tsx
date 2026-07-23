@@ -1,5 +1,6 @@
 // Страница аналитики метрик
 import React, { useState } from 'react';
+import { tokens } from '@fluentui/react-components';
 import { 
   Card, 
   Row, 
@@ -179,7 +180,7 @@ export const MetricsPage: React.FC = () => {
                   precision={1}
                   suffix="%"
                   prefix={<CheckCircleOutlined />}
-                  valueStyle={{ color: '#52c41a' }}
+                  valueStyle={{ color: tokens.colorPaletteGreenForeground1 }}
                 />
               </Card>
             </Col>
@@ -200,6 +201,7 @@ export const MetricsPage: React.FC = () => {
             {/* Сравнение выполнений */}
             <Col xs={24} lg={12}>
               <Card title="Выполнения по агентам">
+                <div role="img" aria-label={`Выполнения и доля успеха для ${executionTrendData.slice(0, 8).length} агентов. Подробные значения приведены в таблице ниже.`}>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={executionTrendData.slice(0, 8)}>
                     <CartesianGrid strokeDasharray="3 3" />
@@ -207,25 +209,28 @@ export const MetricsPage: React.FC = () => {
                     <YAxis />
                     <Tooltip />
                     <Legend />
-                    <Bar dataKey="executions" fill="#1890ff" name="Выполнения" />
-                    <Bar dataKey="successRate" fill="#52c41a" name="Доля успеха, %" />
+                    <Bar dataKey="executions" fill={tokens.colorBrandBackground} name="Выполнения" isAnimationActive={false} />
+                    <Bar dataKey="successRate" fill={tokens.colorPaletteGreenBackground3} name="Доля успеха, %" isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
+                </div>
               </Card>
             </Col>
 
             {/* Производительность по агентам */}
             <Col xs={24} lg={12}>
               <Card title="Средняя длительность по агентам (секунды)">
+                <div role="img" aria-label={`Средняя длительность для ${performanceData.slice(0, 8).length} агентов. Подробные значения приведены в таблице ниже.`}>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={performanceData.slice(0, 8)} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis type="number" />
                     <YAxis dataKey="name" type="category" width={100} tick={{ fontSize: 10 }} />
                     <Tooltip formatter={(value: number) => `${value} с`} />
-                    <Bar dataKey="duration" fill="#faad14" name="Средняя длительность (с)" />
+                    <Bar dataKey="duration" fill={tokens.colorPaletteMarigoldBackground3} name="Средняя длительность (с)" isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
+                </div>
               </Card>
             </Col>
           </Row>

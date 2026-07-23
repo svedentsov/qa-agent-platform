@@ -243,7 +243,7 @@ describe('AgentDoctorHealthPage', () => {
 
     await waitFor(() => {
       expect(apiMock.reviewAgentDoctorRepair).toHaveBeenCalledWith('repair-1', {
-        reviewer: DEFAULT_USER_PROFILE.email,
+        reviewer: DEFAULT_USER_PROFILE.username,
         decision: 'APPROVE',
         reason: 'reviewed in doctor UI',
       });
@@ -279,7 +279,7 @@ describe('AgentDoctorHealthPage', () => {
 
     await waitFor(() => {
       expect(apiMock.applyAgentDoctorRepair).toHaveBeenCalledWith('repair-1', {
-        reviewer: DEFAULT_USER_PROFILE.email,
+        reviewer: DEFAULT_USER_PROFILE.username,
         reason: 'safe to record apply',
       });
     });
@@ -292,7 +292,7 @@ describe('AgentDoctorHealthPage', () => {
 
     await waitFor(() => {
       expect(apiMock.verifyAgentDoctorDiagnosis).toHaveBeenCalledWith('diagnosis-1', {
-        reviewer: DEFAULT_USER_PROFILE.email,
+        reviewer: DEFAULT_USER_PROFILE.username,
         reason: 'safe to record verify',
       });
     });

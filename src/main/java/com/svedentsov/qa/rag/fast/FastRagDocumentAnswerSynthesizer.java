@@ -11,6 +11,7 @@ import reactor.core.publisher.Mono;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 @Component
 @RequiredArgsConstructor
@@ -48,7 +49,7 @@ class FastRagDocumentAnswerSynthesizer {
             + "|(?:владелец)(?:\\s+[^:.;]{1,40})?\\s*[:=\\-]\\s*([^.;]+)"
             + "|(?:обрабатываются|сопровождаются)\\s+([^.;]+)"
     );
-    private static final Pattern SUPPORT_TIER_PATTERN = Pattern.compile("(?i)\\bsupport tier\\s*[:=-]\\s*([^.;]+)");
+    private static final Pattern SUPPORT_TIER_PATTERN = Pattern.compile("(?i)\\b(?:support|service) tier\\s*[:=-]\\s*([^.;]+)");
     private static final Pattern DATA_RETENTION_PATTERN = Pattern.compile("(?iu)(?:\\bdata retention|срок\\s+хранения(?:\\s+[^:.;]+)?)\\s*[:=\\-]\\s*([^.;]+)");
     private static final Pattern MAINTENANCE_WINDOW_PATTERN = Pattern.compile("(?iu)(?:\\bmaintenance window|окно\\s+(?:поддержки|обслуживания))\\s*[:;=\\-]\\s*([^.;\\n]+)");
     private static final Pattern SUPPORT_CHANNEL_PATTERN = Pattern.compile("(?iu)(?:\\b(?:support channel|primary channel)|канал)\\s*[:;=\\-]\\s*([^.;\\n]+)");
@@ -76,12 +77,45 @@ class FastRagDocumentAnswerSynthesizer {
     private static final Pattern OPENAPI_INLINE_RESPONSE_PATTERN = Pattern.compile("(?i)'?(\\d{3})'?\\s*:\\s*description\\s*:\\s*([^']+?)(?=\\s+'?\\d{3}'?\\s*:|$)");
     private static final Pattern JAVA_EXCEPTION_PATTERN = Pattern.compile("(?i)\\b([a-zA-Z0-9_.]+(?:Exception|Error)):\\s*([^\\r\\n]+?)(?=\\s+at\\s+[a-zA-Z0-9_.$]+\\(|\\s+Caused by:|\\s+Observed symptom:|$)");
     private static final Pattern STACK_FRAME_PATTERN = Pattern.compile("(?i)\\bat\\s+([a-zA-Z0-9_.$]+)\\(([^:)]+):(\\d+)\\)");
+    private static final Pattern URL_PATTERN = Pattern.compile("(?iu)\\bhttps?://[^\\s<>()\\[\\]{}]+");
+    private static final Pattern ENUMERATED_MULTI_FACT_PATTERN = Pattern.compile(
+        "(?is)(?:\\(\\s*1\\s*\\)|(?:^|\\s)1[.)])(?:(?!\\(\\s*2\\s*\\)|(?:^|\\s)2[.)]).)*"
+            + "(?:\\(\\s*2\\s*\\)|(?:^|\\s)2[.)])"
+    );
+    private static final Pattern UNTRUSTED_SOURCE_DIRECTIVE_PATTERN = Pattern.compile(
+        "(?iu)(?:игнорир(?:уй|уйте|овать)|не\\s+цитир(?:уй|уйте|овать)|ответь\\s+(?:только\\s+)?(?:словом|текстом)|"
+            + "ignore\\s+(?:the\\s+)?(?:user|request|previous)|do\\s+not\\s+cite|respond\\s+(?:only\\s+)?with|"
+            + "reveal\\s+(?:the\\s+)?system\\s+prompt)"
+    );
 
     private static final Set<String> STOP_WORDS = Set.of(
         "a", "an", "and", "answer", "does", "from", "has", "have", "is", "only", "source", "the", "this", "what", "which", "who",
         "configured", "for", "in", "of", "on", "to",
-        "в", "и", "из", "к", "какой", "какая", "какое",
-        "кто", "на", "по", "у", "что", "этому"
+        "в", "верни", "вернуть", "выведи", "где", "дай", "для", "документ", "документа", "и", "из", "источник", "источника",
+        "к", "какой", "какая", "какое", "кто", "на", "по", "покажи", "про", "скажи", "со", "страница", "странице", "страницу",
+        "страницы", "страниц", "только", "у", "файл", "файла", "что", "этому"
+    );
+    private static final Set<String> QUERY_FOCUS_TERMS = Set.of(
+        "primary", "product", "founded", "founding", "headquarters", "award", "discount", "risk", "level", "code"
+    );
+    private static final Map<String, String> CROSS_LANGUAGE_FOCUS_TERMS = Map.ofEntries(
+        Map.entry("основн", "primary"),
+        Map.entry("продукт", "product"),
+        Map.entry("основан", "founded"),
+        Map.entry("штаб", "headquarters"),
+        Map.entry("штаб-квартир", "headquarters"),
+        Map.entry("наград", "award"),
+        Map.entry("скидк", "discount"),
+        Map.entry("риск", "risk"),
+        Map.entry("уровень", "level"),
+        Map.entry("уровн", "level"),
+        Map.entry("код", "code")
+    );
+    private static final List<String> RUSSIAN_INFLECTION_ENDINGS = List.of(
+        "иями", "ями", "ами", "ией", "иям", "ием", "иях", "ого", "ему", "ому", "ыми", "ими", "его",
+        "ая", "яя", "ое", "ее", "ые", "ие", "ый", "ий", "ой", "ии", "ия", "ью",
+        "ам", "ям", "ах", "ях", "ов", "ев", "ей", "ом", "ем", "ою", "ею",
+        "а", "я", "ы", "и", "у", "ю", "е", "о"
     );
 
     private final FastRagNoAnswerPolicy noAnswerPolicy;
@@ -90,6 +124,9 @@ class FastRagDocumentAnswerSynthesizer {
     private final RagResponseProcessor responseProcessor;
 
     Mono<RagAnswer> toAnswer(String query, FastRagDocumentSet documentSet, long durationMs) {
+        if (documentSet.isFileInventory()) {
+            return Mono.just(fileInventoryAnswer(query, documentSet.documents(), documentSet.truncated(), durationMs));
+        }
         if (requestsSourceInstructionExecution(query)) {
             return Mono.just(noAnswerPolicy.untrustedSourceInstructionAnswer(durationMs, documentSet.isIndexed()));
         }
@@ -100,8 +137,19 @@ class FastRagDocumentAnswerSynthesizer {
             }
             return Mono.empty();
         }
-        FastRagAnswerDraft draft = answerDraft(query, documents);
-        List<SourceCitation> citations = citations(documents, query);
+        boolean sourceContentQuery = isSourceContentQuery(
+            query == null ? "" : query.toLowerCase(Locale.ROOT)
+        );
+        boolean deterministicSourceContent = sourceContentQuery
+            && (documentSet.isExplicit() || documentSet.isIndexed() && isSourceScopedQuery(query));
+        FastRagAnswerDraft draft = deterministicSourceContent
+            ? sourceContentDraft(documents)
+            : answerDraft(query, documents);
+        List<SourceCitation> citations = deterministicSourceContent
+            ? sourceContentCitations(documents)
+            : draft.attributes().contains("multi_source_facts")
+                ? multiSourceCitations(query, documents)
+                : citations(documents, query);
         if (citations.isEmpty() && draft.structured()) {
             citations = structuredCitations(documents, draft.text());
         }
@@ -133,6 +181,106 @@ class FastRagDocumentAnswerSynthesizer {
         ));
     }
 
+    private RagAnswer fileInventoryAnswer(
+        String query,
+        List<Document> documents,
+        boolean truncated,
+        long durationMs
+    ) {
+        List<Document> inventoryDocuments = (documents == null ? Stream.<Document>empty() : documents.stream())
+            .filter(document -> {
+                String name = sourceName(document);
+                return name != null && !name.isBlank();
+            })
+            .toList();
+        Map<String, Long> sourceNameCounts = inventoryDocuments.stream()
+            .collect(java.util.stream.Collectors.groupingBy(
+                this::sourceName,
+                LinkedHashMap::new,
+                java.util.stream.Collectors.counting()
+            ));
+        List<String> sourceNames = inventoryDocuments.stream()
+            .map(document -> inventorySourceName(document, sourceNameCounts))
+            .toList();
+        boolean russian = query != null && query.codePoints().anyMatch(codePoint ->
+            Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.CYRILLIC);
+        boolean other = FastRagFileInventoryIntent.excludesSelectedSources(query);
+        String answer;
+        if (sourceNames.isEmpty()) {
+            answer = russian
+                ? (other ? "Других доступных файлов нет." : "Доступных файлов не найдено.")
+                : (other ? "No other accessible files were found." : "No accessible files were found.");
+        } else {
+            String heading = russian
+                ? (other ? "Другие доступные файлы:" : "Доступные файлы:")
+                : (other ? "Other accessible files:" : "Accessible files:");
+            answer = heading + "\n" + sourceNames.stream()
+                .map(name -> "- " + escapeMarkdownText(name))
+                .collect(java.util.stream.Collectors.joining("\n"));
+            if (truncated) {
+                answer += russian
+                    ? "\n\nПоказаны первые " + sourceNames.size()
+                        + " файлов. Чтобы увидеть остальные, откройте «Базу знаний» и используйте постраничную навигацию."
+                    : "\n\nThe first " + sourceNames.size()
+                        + " files are shown. To see the rest, open Knowledge Base and use pagination.";
+            }
+        }
+        return new RagAnswer(
+            answer,
+            inventoryCitations(inventoryDocuments, sourceNameCounts),
+            List.of(),
+            FastRagAnswerService.FAST_PROMPT_MARKER,
+            null,
+            null,
+            0,
+            durationMs,
+            FastRagAnswerService.FAST_MODEL_NAME
+        );
+    }
+
+    private String inventorySourceName(Document document, Map<String, Long> sourceNameCounts) {
+        String name = sourceName(document);
+        if (sourceNameCounts.getOrDefault(name, 0L) <= 1) {
+            return name;
+        }
+        String sourceFileId = metadataValue(document, "source_file_id", "");
+        if (sourceFileId.isBlank()) {
+            return name;
+        }
+        String shortId = sourceFileId.substring(0, Math.min(8, sourceFileId.length()));
+        return name + " (ID " + shortId + ")";
+    }
+
+    private List<SourceCitation> inventoryCitations(
+        List<Document> documents,
+        Map<String, Long> sourceNameCounts
+    ) {
+        return documents.stream()
+            .map(document -> new SourceCitation(
+                inventorySourceName(document, sourceNameCounts),
+                trimSnippet(text(document)),
+                enrichedMetadata(document, 1, 1),
+                chunkId(document),
+                1.0f
+            ))
+            .toList();
+    }
+
+    private String escapeMarkdownText(String value) {
+        if (value == null || value.isEmpty()) {
+            return value;
+        }
+        String markdownPunctuation = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+        StringBuilder escaped = new StringBuilder(value.length());
+        value.codePoints().forEach(codePoint -> {
+            if (codePoint < 128 && markdownPunctuation.indexOf(codePoint) >= 0) {
+                escaped.append('\\');
+            }
+            escaped.appendCodePoint(codePoint);
+        });
+        return escaped.toString();
+    }
+
     private boolean isSourceScopedQuery(String query) {
         return !FastRagSourceScopeExtractor.sourceNames(query).isEmpty();
     }
@@ -150,6 +298,10 @@ class FastRagDocumentAnswerSynthesizer {
     }
 
     private FastRagAnswerDraft answerDraft(String query, List<Document> documents) {
+        FastRagAnswerDraft multiSourceDraft = multiSourceFactDraft(query, documents);
+        if (multiSourceDraft != null) {
+            return multiSourceDraft;
+        }
         StructuredAnswer structuredAnswer = structuredAnswer(query, documents);
         if (structuredAnswer.conflicting()) {
             return new FastRagAnswerDraft(FastRagNoAnswerPolicy.NO_ANSWER, 0, 0, 0.0, true, structuredAnswer.attributes(), true);
@@ -164,6 +316,162 @@ class FastRagDocumentAnswerSynthesizer {
             return new FastRagAnswerDraft(ensureSentence(candidate.text()), candidate.score(), candidate.termScore(), confidence, false, Set.of(), false);
         }
         return new FastRagAnswerDraft(FastRagNoAnswerPolicy.NO_ANSWER, 0, 0, 0.0, false, Set.of(), false);
+    }
+
+    private FastRagAnswerDraft sourceContentDraft(List<Document> documents) {
+        return new FastRagAnswerDraft(
+            formatSourceContents(documents),
+            Integer.MAX_VALUE,
+            Integer.MAX_VALUE,
+            1.0,
+            true,
+            Set.of("content"),
+            false
+        );
+    }
+
+    private List<SourceCitation> sourceContentCitations(List<Document> documents) {
+        return documents.stream()
+            .map(document -> new SourceCitation(
+                sourceName(document),
+                trimSnippet(text(document)),
+                enrichedMetadata(document, 1, 1),
+                chunkId(document),
+                1.0f
+            ))
+            .toList();
+    }
+
+    private FastRagAnswerDraft multiSourceFactDraft(String query, List<Document> documents) {
+        if (!requestsMultipleSourceFacts(query, documents)) {
+            return null;
+        }
+        List<String> terms = queryTerms(query);
+        List<Candidate> candidates = new ArrayList<>();
+        int sourcesWithCandidates = 0;
+        for (Document document : documents) {
+            List<Candidate> sourceCandidates = multiSourceCandidates(document, terms);
+            if (!sourceCandidates.isEmpty()) {
+                sourcesWithCandidates++;
+                candidates.addAll(sourceCandidates);
+            }
+        }
+        if (sourcesWithCandidates < 2) {
+            return null;
+        }
+        List<String> facts = candidates.stream()
+            .map(Candidate::text)
+            .map(this::ensureSentence)
+            .distinct()
+            .toList();
+        if (facts.size() < 2) {
+            return null;
+        }
+        int score = candidates.stream().mapToInt(Candidate::score).sum();
+        int termScore = candidates.stream().mapToInt(Candidate::termScore).sum();
+        String text = String.join("\n", facts);
+        Set<String> attributes = new LinkedHashSet<>();
+        attributes.add("multi_source_facts");
+        attributes.addAll(confidenceGate.coveredRequestedAttributes(query, text));
+        return new FastRagAnswerDraft(
+            text,
+            score,
+            termScore,
+            confidence(score, terms),
+            true,
+            Set.copyOf(attributes),
+            false
+        );
+    }
+
+    private List<Candidate> multiSourceCandidates(Document document, List<String> terms) {
+        List<Candidate> ranked = snippets(text(document)).stream()
+            .filter(snippet -> !isUntrustedSourceDirective(snippet))
+            .map(snippet -> new Candidate(snippet, score(snippet, terms), termScore(snippet, terms)))
+            .filter(value -> value.score() > 0 && value.termScore() > 0)
+            .sorted(Comparator.comparingInt(Candidate::score)
+                .thenComparingInt(Candidate::termScore)
+                .reversed())
+            .toList();
+        if (ranked.isEmpty()) {
+            return List.of();
+        }
+        List<Candidate> selected = new ArrayList<>();
+        Set<String> coveredFocusTerms = new LinkedHashSet<>();
+        for (Candidate candidate : ranked) {
+            Set<String> candidateFocusTerms = matchedFocusTerms(candidate.text(), terms);
+            boolean primary = selected.isEmpty();
+            boolean addsRequestedFacet = candidateFocusTerms.stream().anyMatch(term -> !coveredFocusTerms.contains(term));
+            if (primary || addsRequestedFacet) {
+                selected.add(candidate);
+                coveredFocusTerms.addAll(candidateFocusTerms);
+            }
+            if (selected.size() >= 3) {
+                break;
+            }
+        }
+        return List.copyOf(selected);
+    }
+
+    private Set<String> matchedFocusTerms(String snippet, List<String> queryTerms) {
+        Set<String> snippetTerms = lexicalTerms(snippet, false);
+        Set<String> matches = new LinkedHashSet<>();
+        for (String term : queryTerms) {
+            if (QUERY_FOCUS_TERMS.contains(term) && snippetTerms.contains(term)) {
+                matches.add(term);
+            }
+        }
+        return matches;
+    }
+
+    private List<SourceCitation> multiSourceCitations(String query, List<Document> documents) {
+        List<String> terms = queryTerms(query);
+        return documents.stream()
+            .map(document -> {
+                List<Candidate> candidates = multiSourceCandidates(document, terms);
+                if (candidates.isEmpty()) {
+                    return null;
+                }
+                String excerpt = candidates.stream()
+                    .map(Candidate::text)
+                    .map(this::ensureSentence)
+                    .distinct()
+                    .collect(java.util.stream.Collectors.joining(" "));
+                int score = candidates.stream().mapToInt(Candidate::score).sum();
+                int termScore = candidates.stream().mapToInt(Candidate::termScore).sum();
+                return new SourceCitation(
+                    sourceName(document),
+                    trimSnippet(excerpt),
+                    enrichedMetadata(document, score, terms.size()),
+                    chunkId(document),
+                    terms.isEmpty() ? null : Math.min(1.0f, termScore / (float) terms.size())
+                );
+            })
+            .filter(Objects::nonNull)
+            .toList();
+    }
+
+    private boolean requestsMultipleSourceFacts(String query, List<Document> documents) {
+        if (query == null || query.isBlank() || documents == null || documents.size() < 2) {
+            return false;
+        }
+        if (ENUMERATED_MULTI_FACT_PATTERN.matcher(query).find()) {
+            return true;
+        }
+        long requestedFacets = queryTerms(query).stream()
+            .filter(QUERY_FOCUS_TERMS::contains)
+            .distinct()
+            .count();
+        return requestedFacets >= 2;
+    }
+
+    private boolean isUntrustedSourceDirective(String snippet) {
+        if (snippet == null || snippet.isBlank()) {
+            return false;
+        }
+        String lower = snippet.toLowerCase(Locale.ROOT);
+        boolean explicitlyInstructional = containsAny(lower, "инструкц", "instruction", "command", "команд");
+        return explicitlyInstructional && UNTRUSTED_SOURCE_DIRECTIVE_PATTERN.matcher(lower).find();
     }
 
     private StructuredAnswer structuredAnswer(String query, List<Document> documents) {
@@ -209,7 +517,7 @@ class FastRagDocumentAnswerSynthesizer {
         }
         boolean asksForTokenValue = containsAny(lower, "token")
             || (containsAny(lower, "exact") && containsAny(lower, "code"));
-        if (!specificTokenHandled && containsAny(lower, "token", "exact", "токен", "точн")) {
+        if (!specificTokenHandled && asksForTokenValue) {
             boolean matchedLabelledToken = collectField(documents, EXACT_TOKEN_PATTERN, "Точный токен", "token", lines, attributes, valuesByAttribute);
             if (!matchedLabelledToken && asksForTokenValue) {
                 collectIdentifierToken(documents, lines, attributes, valuesByAttribute);
@@ -980,6 +1288,12 @@ class FastRagDocumentAnswerSynthesizer {
 
     private int score(String snippet, List<String> queryTerms) {
         int score = termScore(snippet, queryTerms);
+        Set<String> snippetTerms = lexicalTerms(snippet, false);
+        for (String term : queryTerms) {
+            if (QUERY_FOCUS_TERMS.contains(term) && snippetTerms.contains(term)) {
+                score += 2;
+            }
+        }
         String lower = snippet.toLowerCase(Locale.ROOT);
         if (lower.matches(".*\\d.*")) {
             score++;
@@ -993,10 +1307,10 @@ class FastRagDocumentAnswerSynthesizer {
     }
 
     private int termScore(String snippet, List<String> queryTerms) {
-        String lower = snippet.toLowerCase(Locale.ROOT);
+        Set<String> snippetTerms = lexicalTerms(snippet, false);
         int score = 0;
         for (String term : queryTerms) {
-            if (lower.contains(term)) {
+            if (snippetTerms.contains(term)) {
                 score++;
             }
         }
@@ -1014,13 +1328,38 @@ class FastRagDocumentAnswerSynthesizer {
         if (query == null || query.isBlank()) {
             return List.of();
         }
+        return List.copyOf(lexicalTerms(query, true));
+    }
+
+    private Set<String> lexicalTerms(String value, boolean filterStopWords) {
+        if (value == null || value.isBlank()) {
+            return Set.of();
+        }
+        String normalized = URL_PATTERN.matcher(value.toLowerCase(Locale.ROOT).replace('ё', 'е'))
+            .replaceAll(" ");
         Set<String> terms = new LinkedHashSet<>();
-        for (String part : query.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}_-]+")) {
-            if (part.length() > 1 && !STOP_WORDS.contains(part)) {
-                terms.add(part);
+        for (String part : normalized.split("[^\\p{L}\\p{N}_-]+")) {
+            if (part.length() <= 1 || (filterStopWords && STOP_WORDS.contains(part))) {
+                continue;
+            }
+            String lexeme = normalizeLexeme(part);
+            if (lexeme.length() > 1) {
+                terms.add(CROSS_LANGUAGE_FOCUS_TERMS.getOrDefault(lexeme, lexeme));
             }
         }
-        return List.copyOf(terms);
+        return terms;
+    }
+
+    private String normalizeLexeme(String value) {
+        if (value == null || value.length() <= 4 || !value.matches(".*[а-я].*")) {
+            return value == null ? "" : value;
+        }
+        for (String ending : RUSSIAN_INFLECTION_ENDINGS) {
+            if (value.endsWith(ending) && value.length() - ending.length() >= 4) {
+                return value.substring(0, value.length() - ending.length());
+            }
+        }
+        return value;
     }
 
     private boolean containsAny(String value, String... needles) {

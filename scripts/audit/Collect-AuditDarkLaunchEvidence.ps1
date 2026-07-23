@@ -64,7 +64,7 @@ $runtimeValidator = Join-Path $PSScriptRoot 'Test-AuditDarkLaunchRuntimeState.ps
 $shadowValidator = Join-Path $PSScriptRoot 'Test-AuditShadowReadinessEvidence.ps1'
 $darkLaunchValidator = Join-Path $PSScriptRoot 'Test-AuditDarkLaunchEvidence.ps1'
 $shadowSql = [System.IO.Path]::GetFullPath((
-    Join-Path $PSScriptRoot '..\..\docker\postgres\maintenance\report-audit-shadow-readiness.sql'
+    Join-Path $PSScriptRoot '..\postgres\maintenance\report-audit-shadow-readiness.sql'
 ))
 foreach ($requiredPath in @($runtimeValidator, $shadowValidator, $darkLaunchValidator, $shadowSql)) {
     if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {

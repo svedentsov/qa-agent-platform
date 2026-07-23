@@ -66,6 +66,7 @@ describe('AuditFiltersBar', () => {
       />,
     );
 
+    await user.click(screen.getByRole('button', { name: /Точные фильтры и период/ }));
     await user.type(screen.getByLabelText('ID проекта'), 'not-a-uuid');
     await user.click(screen.getByRole('button', { name: 'Применить фильтры' }));
     expect(screen.getByRole('alert').textContent).toContain('ID проекта должен быть UUID');
@@ -91,6 +92,7 @@ describe('AuditFiltersBar', () => {
       />,
     );
 
+    await user.click(screen.getByRole('button', { name: /Точные фильтры и период/ }));
     fireEvent.input(screen.getByLabelText('От (локальное время)'), { target: { value: '2026-07-17T12:00' } });
     fireEvent.input(screen.getByLabelText('До (локальное время)'), { target: { value: '2026-07-17T11:00' } });
     await user.click(screen.getByRole('button', { name: 'Применить фильтры' }));

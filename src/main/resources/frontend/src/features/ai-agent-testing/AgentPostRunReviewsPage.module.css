@@ -1,17 +1,30 @@
 .page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
   min-height: 100%;
   overflow: auto;
-  background: #f7f8fb;
+  background: var(--page-background-color);
   color: #111827;
 }
 
 .content {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1440px;
+  max-width: none;
   min-height: 100%;
-  margin: 0 auto;
-  padding: var(--density-gap);
+  margin: 0;
+  padding: 0;
+}
+
+.pageBody {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 24px;
+  padding: 12px 24px 24px;
 }
 
 .header {
@@ -157,8 +170,7 @@
   font-weight: 740;
 }
 
-.toolbar input,
-.toolbar select {
+.toolbar input {
   box-sizing: border-box;
   width: 100%;
   min-height: 34px;
@@ -346,6 +358,22 @@
   margin-top: 12px;
 }
 
+.reviewListLayout {
+  display: block;
+  margin-top: 12px;
+}
+
+.reviewCell {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.reviewCell > :first-child {
+  justify-self: start;
+  max-width: 100%;
+}
+
 .panel {
   min-width: 0;
   border: 1px solid #d9e2ef;
@@ -402,8 +430,7 @@
   font-weight: 760;
 }
 
-.tableControls input,
-.tableControls select {
+.tableControls input {
   box-sizing: border-box;
   width: 100%;
   min-height: 34px;
@@ -734,5 +761,109 @@
   .detailGrid,
   .candidateItem {
     grid-template-columns: 1fr;
+  }
+}
+
+.content > :global([data-app-page-header]) {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 20px 24px 12px;
+  border-bottom: 0;
+}
+
+.pageBody > * {
+  min-width: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+:global([data-agent-testing-filter]) {
+  min-width: 0;
+}
+
+:global([data-agent-testing-filter]) :global([data-app-filter-bar]) {
+  padding: 0;
+  border-bottom: 0;
+}
+
+:global([data-agent-testing-filter]) :global(.fui-Select),
+:global([data-agent-testing-filter]) :global(.fui-SearchBox) {
+  box-sizing: border-box;
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+  flex: 0 0 150px;
+}
+
+:global([data-agent-testing-filter]) :global(.fui-SearchBox) {
+  padding-right: 8px;
+}
+
+:global([data-agent-testing-filter]) :global(.fui-SearchBox__input) {
+  padding-right: 0;
+}
+
+:global([data-agent-testing-filter]) :global(.fui-SearchBox__contentAfter) {
+  width: auto;
+  height: auto;
+  max-width: 32px;
+  padding-left: 12px;
+  overflow: visible;
+}
+
+:global([data-agent-testing-filter]) :global(.fui-SearchBox__input:placeholder-shown) ~ :global(.fui-SearchBox__contentAfter) {
+  visibility: hidden;
+}
+
+:global([data-agent-testing-table]) {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  :global([data-agent-testing-table]) :global([role='row']),
+  :global([data-agent-testing-table]) :global([role='columnheader']),
+  :global([data-agent-testing-table]) :global([role='gridcell']) {
+    box-sizing: border-box;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
+  }
+
+  :global([data-agent-testing-table]) :global([role='columnheader']),
+  :global([data-agent-testing-table]) :global([role='gridcell']) {
+    min-width: 0;
+    overflow: hidden;
+    padding-block: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global([data-agent-testing-table]) :global([role='columnheader']) > *,
+  :global([data-agent-testing-table]) :global([role='gridcell']) > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 767px) {
+  .content > :global([data-app-page-header]) {
+    padding: 16px 16px 8px;
+  }
+
+  .pageBody {
+    gap: 16px;
+    padding: 8px 16px 20px;
+  }
+
+  :global([data-agent-testing-filter]) :global(.fui-Select),
+  :global([data-agent-testing-filter]) :global(.fui-SearchBox) {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex-basis: auto;
   }
 }

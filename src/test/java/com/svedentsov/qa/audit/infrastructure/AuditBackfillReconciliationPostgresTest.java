@@ -26,7 +26,7 @@ class AuditBackfillReconciliationPostgresTest {
             .withUsername("qa")
             .withPassword("qa")
             .withCopyFileToContainer(MountableFile.forHostPath(Path.of(
-                    "docker/postgres/maintenance/report-audit-backfill-reconciliation.sql"
+                    "scripts/postgres/maintenance/report-audit-backfill-reconciliation.sql"
             ).toAbsolutePath()), CONTAINER_SCRIPT);
 
     @BeforeAll

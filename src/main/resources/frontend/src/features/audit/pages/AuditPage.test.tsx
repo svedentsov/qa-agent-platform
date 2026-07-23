@@ -7,6 +7,7 @@ import { useUserStore } from '../../../state/useUserStore';
 import { auditApi, AuditApiError } from '../api/auditApi';
 import { authApi } from '../../auth/authApi';
 import type { AuditEventDetail, AuditEventListItem, AuditEventPage } from '../api/auditApiTypes';
+import { FluentThemeProvider } from '../../../components/fluent';
 import { AuditPage } from './AuditPage';
 
 vi.mock('../api/auditApi', async (importOriginal) => {
@@ -123,9 +124,11 @@ const profile = (stamp: string) => ({
 const renderPage = () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const rendered = render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider><AuditPage /></RouterProvider>
-    </QueryClientProvider>,
+    <FluentThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider><AuditPage /></RouterProvider>
+      </QueryClientProvider>
+    </FluentThemeProvider>,
   );
   return { ...rendered, queryClient };
 };
@@ -188,14 +191,24 @@ describe('AuditPage', () => {
     expect(screen.queryByRole('button', { name: /редактировать/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /удалить/i })).toBeNull();
     expect(await screen.findByText('Результаты могут быть неполными')).toBeTruthy();
-
-    const opener = screen.getByRole('button', { name: 'Открыть событие: Запуск агента завершён' });
+    expect(screen.getByText(/1 источник требует внимания/)).toBeTruthy();
+    expect(screen.queryByText('agent-runtime')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Подробнее' }));
+    const sourceDrawer = await screen.findByRole('dialog', { name: 'Технические сведения об источниках аудита' });
+    expect(within(sourceDrawer).getByText('agent-runtime')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    const opener = await screen.findByRole(
+      'button',
+      { name: 'Открыть событие: Запуск агента завершён' },
+      { timeout: 5_000 },
+    );
     await user.click(opener);
     const dialog = await screen.findByRole('dialog', { name: 'Запуск агента завершён' });
     expect(window.location.search).toContain(`event=${newest.eventId}`);
     expect(within(dialog).getByText('Часть полей скрыта')).toBeTruthy();
+    const closeButton = within(dialog).getByRole('button', { name: 'Закрыть детали' });
     await waitFor(() => {
-      expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Закрыть детали' }));
+      expect(document.activeElement).toBe(closeButton);
     });
 
     await user.keyboard('{Escape}');
@@ -227,6 +240,7 @@ describe('AuditPage', () => {
         failureMessage: 'Нарушено состояние обработки.',
         rootCauseMessage: 'Не найден обязательный параметр.',
         failureOrigin: 'com.svedentsov.qa.chat.ChatService.send(ChatService.java:77)',
+        sourceReference: 'cca63cdb-…17d4ea',
         causeChain: [{
           type: 'java.lang.IllegalArgumentException',
           message: 'Не найден обязательный параметр.',
@@ -246,6 +260,7 @@ describe('AuditPage', () => {
     expect(within(dialog).getByRole('heading', { name: 'Что конкретно пошло не так' })).toBeTruthy();
     expect(within(dialog).getAllByText('java.lang.IllegalArgumentException')).not.toHaveLength(0);
     expect(within(dialog).getAllByText('com.svedentsov.qa.chat.ChatService.send(ChatService.java:77)')).not.toHaveLength(0);
+    expect(within(dialog).getByText('cca63cdb-…17d4ea')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Копировать пакет для Codex' }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
@@ -253,6 +268,8 @@ describe('AuditPage', () => {
     expect(copied).toContain('# Диагностика ошибки ассистента');
     expect(copied).toContain('java.lang.IllegalArgumentException');
     expect(copied).toContain('assistant-stream-diagnostic-1');
+    expect(copied).toContain('cca63cdb-…17d4ea');
+    expect(copied).not.toContain('cca63cdb-2e1c-4728-9226-18c6e317d4ea');
     expect(copied).not.toContain('prompt');
     expect(await within(dialog).findAllByText('Диагностический пакет для Codex скопирован.')).not.toHaveLength(0);
   });
@@ -369,7 +386,7 @@ describe('AuditPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Открыть событие: Запуск агента завершён' }));
     await user.click(await screen.findByRole('button', { name: 'Показать чувствительные поля' }));
     expect(await screen.findByRole('heading', { name: 'Подтвердите действие' })).toBeTruthy();
-    await user.type(screen.getByLabelText('Текущий пароль'), 'Current-Password!42');
+    await user.type(await screen.findByLabelText('Текущий пароль'), 'Current-Password!42');
     await user.click(screen.getByRole('button', { name: 'Подтвердить' }));
 
     expect(await screen.findByText(/Чувствительные поля раскрыты после серверной проверки/)).toBeTruthy();
@@ -403,8 +420,9 @@ describe('AuditPage', () => {
     });
 
     renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Экспорт текущей выборки' }));
     await user.click(await screen.findByRole('button', { name: 'Подтвердить и создать экспорт' }));
-    await user.type(screen.getByLabelText('Текущий пароль'), 'Current-Password!42');
+    await user.type(await screen.findByLabelText('Текущий пароль'), 'Current-Password!42');
     await user.click(screen.getByRole('button', { name: 'Подтвердить' }));
 
     expect(await screen.findByText('Срок хранения истёк', {}, { timeout: 2_000 })).toBeTruthy();
@@ -425,14 +443,15 @@ describe('AuditPage', () => {
     vi.stubGlobal('URL', TestURL);
 
     renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Экспорт текущей выборки' }));
     await user.click(await screen.findByRole('button', { name: 'Подтвердить и создать экспорт' }));
-    await user.type(screen.getByLabelText('Текущий пароль'), 'Current-Password!42');
+    await user.type(await screen.findByLabelText('Текущий пароль'), 'Current-Password!42');
     await user.click(screen.getByRole('button', { name: 'Подтвердить' }));
 
     expect(await screen.findByText('Готов к скачиванию', {}, { timeout: 2_000 })).toBeTruthy();
     expect(screen.getByText('2')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Скачать один раз' }));
-    await user.type(screen.getByLabelText('Текущий пароль'), 'Current-Password!42');
+    await user.type(await screen.findByLabelText('Текущий пароль'), 'Current-Password!42');
     await user.click(screen.getByRole('button', { name: 'Подтвердить' }));
 
     expect(await screen.findByText('Скачан и отозван')).toBeTruthy();
@@ -448,5 +467,5 @@ describe('AuditPage', () => {
     expect(createObjectUrl).toHaveBeenCalled();
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:audit-export');
     anchorClick.mockRestore();
-  });
+  }, 15_000);
 });

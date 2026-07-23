@@ -36,4 +36,28 @@ describe('IAM API client', () => {
       message: 'Changed concurrently',
     }));
   });
+
+  it('resets login protection without requesting throttle state or exposing a count', async () => {
+    const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(
+      new Response(null, { status: 204 }),
+    );
+
+    await expect(iamApi.resetLoginThrottle(
+      'demo-operator',
+      'Подтверждено обращением SUP-42',
+    )).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/admin/login-throttle/reset',
+      expect.objectContaining({
+        method: 'POST',
+        cache: 'no-store',
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          username: 'demo-operator',
+          reason: 'Подтверждено обращением SUP-42',
+        }),
+      }),
+    );
+  });
 });

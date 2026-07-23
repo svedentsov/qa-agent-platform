@@ -1,0 +1,8 @@
+.git
+.gradle
+.idea
+.env
+.env.*
+build
+src/main/resources/frontend/node_modules
+src/main/resources/frontend/test-results

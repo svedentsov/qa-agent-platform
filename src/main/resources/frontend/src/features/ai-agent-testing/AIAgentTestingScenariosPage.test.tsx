@@ -84,8 +84,8 @@ describe('AIAgentTestingScenariosPage', () => {
     expect(await screen.findByText('Качество поддержки')).toBeTruthy();
     expect(await screen.findByText('Проверка политики возврата')).toBeTruthy();
     expect(await screen.findByText(/refund-valid-order/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Готовы 1/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Без эталона 0/i })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Готовы 1/i })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Без эталона 0/i })).toBeTruthy();
     expect(screen.queryByText(/Импорт|Экспорт|Export|Import|Download|Upload/i)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Открыть сценарий/i }));
@@ -94,13 +94,13 @@ describe('AIAgentTestingScenariosPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Посмотреть результат/i }));
     expect(routerState.navigate).toHaveBeenCalledWith('/ai-agent-testing/runs/run-1');
 
-    fireEvent.click(screen.getByRole('button', { name: /Доработать 0/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Доработать 0/i }));
     expect(await screen.findByText(/не найдены/i)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Все$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Все 1/i }));
     expect(await screen.findByText('Проверка политики возврата')).toBeTruthy();
 
-    fireEvent.change(screen.getAllByRole('textbox')[1], { target: { value: 'not-present' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Поиск' }), { target: { value: 'not-present' } });
     expect(await screen.findByText(/не найдены/i)).toBeTruthy();
   });
 });

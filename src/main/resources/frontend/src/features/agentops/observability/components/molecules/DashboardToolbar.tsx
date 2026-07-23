@@ -1,5 +1,7 @@
 import React from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Button } from '@fluentui/react-components';
+import { ArrowClockwise20Regular } from '@fluentui/react-icons';
+import { DataFreshness } from '../../../metrics/components';
 import styles from '../../styles/ObservabilityDashboard.module.css';
 
 interface DashboardToolbarProps {
@@ -16,16 +18,17 @@ export const DashboardToolbar: React.FC<DashboardToolbarProps> = ({
   return (
     <div className={styles.toolbar}>
       <div className={styles.filters}>
-        <div className={styles.freshnessChip}>
-          <span className={styles.freshnessDot} />
-          {freshnessLabel}
-        </div>
+        <DataFreshness label={freshnessLabel} prefix="Свежесть" />
       </div>
       <div className={styles.actions}>
-        <button className={styles.primaryButton} onClick={onRefresh} type="button" disabled={isRefreshing}>
-          <RefreshCw size={14} className={isRefreshing ? styles.spin : ''} />
-          Обновить
-        </button>
+        <Button
+          appearance="primary"
+          icon={<ArrowClockwise20Regular />}
+          onClick={onRefresh}
+          disabled={isRefreshing}
+        >
+          {isRefreshing ? 'Обновляем…' : 'Обновить'}
+        </Button>
       </div>
     </div>
   );

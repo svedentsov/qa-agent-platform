@@ -3,6 +3,7 @@ package com.svedentsov.qa.web.application.service;
 import com.svedentsov.qa.ingestion.ContentExtractionService;
 import com.svedentsov.qa.assistant.contract.AssistantSourceFailureCode;
 import com.svedentsov.qa.assistant.contract.AssistantSourceFailureFactory;
+import com.svedentsov.qa.orchestration.runtime.source.SourceGrantService;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.application.storage.ArtifactStorage;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
@@ -29,6 +30,7 @@ public class FileContentService {
     private final ContentExtractionService contentExtractionService;
     private final ArtifactStorage artifactStorage;
     private final AssistantSourceFailureFactory sourceFailures;
+    private final SourceGrantService sourceGrantService;
 
     @Autowired
     public FileContentService(
@@ -36,13 +38,33 @@ public class FileContentService {
             SecurityContextAccessor securityContextAccessor,
             ContentExtractionService contentExtractionService,
             ArtifactStorage artifactStorage,
-            AssistantSourceFailureFactory sourceFailures
+            AssistantSourceFailureFactory sourceFailures,
+            SourceGrantService sourceGrantService
     ) {
         this.fileMetadataRepository = fileMetadataRepository;
         this.securityContextAccessor = securityContextAccessor;
         this.contentExtractionService = contentExtractionService;
         this.artifactStorage = artifactStorage;
         this.sourceFailures = sourceFailures;
+        this.sourceGrantService = sourceGrantService;
+    }
+
+    /** Compatibility constructor for focused tests and non-Spring embedding. */
+    public FileContentService(
+            FileMetadataRepository fileMetadataRepository,
+            SecurityContextAccessor securityContextAccessor,
+            ContentExtractionService contentExtractionService,
+            ArtifactStorage artifactStorage,
+            AssistantSourceFailureFactory sourceFailures
+    ) {
+        this(
+                fileMetadataRepository,
+                securityContextAccessor,
+                contentExtractionService,
+                artifactStorage,
+                sourceFailures,
+                null
+        );
     }
 
     /** Compatibility constructor for focused tests and non-Spring embedding. */
@@ -57,7 +79,8 @@ public class FileContentService {
                 securityContextAccessor,
                 contentExtractionService,
                 artifactStorage,
-                AssistantSourceFailureFactory.standalone()
+                AssistantSourceFailureFactory.standalone(),
+                null
         );
     }
 
@@ -91,33 +114,51 @@ public class FileContentService {
             return Mono.error(sourceFailures.failure(AssistantSourceFailureCode.SOURCE_NOT_FOUND, null));
         }
 
-        return currentUsername()
-                .flatMap(owner -> Flux.fromIterable(requestedIds)
-                        .concatMap(fileId -> authorizedMetadata(fileId, owner))
+        return currentAccess()
+                .flatMap(access -> Flux.fromIterable(requestedIds)
+                        .concatMap(fileId -> authorizedMetadata(fileId, access))
                         .collectList()
-                        .map(files -> new ResolvedFiles(owner, files)));
+                        .map(files -> new ResolvedFiles(access.username(), files)));
     }
 
-    private Mono<String> currentUsername() {
-        return Mono.defer(() -> {
-                    Mono<String> username = securityContextAccessor.getCurrentUsername();
-                    return username == null ? Mono.empty() : username;
+    private Mono<FileAccess> currentAccess() {
+        Mono<String> username = Mono.defer(() -> {
+            Mono<String> current = securityContextAccessor.getCurrentUsername();
+            return current == null ? Mono.empty() : current;
+        }).filter(value -> !value.isBlank()).map(String::trim);
+        return username.flatMap(currentUsername -> Mono.defer(() -> {
+                    Mono<String> current = securityContextAccessor.getCurrentUserId();
+                    return current == null ? Mono.empty() : current;
                 })
-                .filter(username -> !username.isBlank())
+                .filter(value -> !value.isBlank())
+                .map(String::trim)
+                .defaultIfEmpty(currentUsername)
+                .map(userId -> new FileAccess(currentUsername, userId)))
                 .switchIfEmpty(Mono.error(sourceFailures.failure(AssistantSourceFailureCode.SOURCE_FORBIDDEN, null)))
                 .onErrorMap(error -> !sourceFailures.isSourceFailure(error),
                         error -> sourceFailures.failure(AssistantSourceFailureCode.SOURCE_FORBIDDEN, null, error));
     }
 
-    private Mono<FileMetadata> authorizedMetadata(UUID fileId, String owner) {
+    private Mono<FileMetadata> authorizedMetadata(UUID fileId, FileAccess access) {
         return Mono.defer(() -> {
                     Mono<FileMetadata> lookup = fileMetadataRepository.findById(fileId);
                     return lookup == null ? Mono.empty() : lookup;
                 })
                 .switchIfEmpty(Mono.error(sourceFailures.failure(AssistantSourceFailureCode.SOURCE_NOT_FOUND, fileId)))
-                .flatMap(metadata -> Objects.equals(owner, metadata.getUserName())
-                        ? Mono.just(metadata)
-                        : Mono.error(sourceFailures.failure(AssistantSourceFailureCode.SOURCE_FORBIDDEN, fileId)))
+                .flatMap(metadata -> {
+                    if (Objects.equals(access.username(), metadata.getUserName())) {
+                        return Mono.just(metadata);
+                    }
+                    Mono<Boolean> granted = sourceGrantService == null
+                            ? Mono.just(false)
+                            : sourceGrantService.canReadFile(fileId, access.userId());
+                    return granted.filter(Boolean::booleanValue)
+                            .map(ignored -> metadata)
+                            .switchIfEmpty(Mono.error(sourceFailures.failure(
+                                    AssistantSourceFailureCode.SOURCE_FORBIDDEN,
+                                    fileId
+                            )));
+                })
                 .onErrorMap(error -> !sourceFailures.isSourceFailure(error),
                         error -> sourceFailures.failure(AssistantSourceFailureCode.SOURCE_NOT_READY, fileId, error));
     }
@@ -164,5 +205,8 @@ public class FileContentService {
         private ResolvedFiles {
             files = List.copyOf(files);
         }
+    }
+
+    private record FileAccess(String username, String userId) {
     }
 }

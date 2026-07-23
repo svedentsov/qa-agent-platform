@@ -251,6 +251,136 @@ describe('useChatInteraction', () => {
         );
     });
 
+    it('does not replay an internal fast-route label as an explicit model override', () => {
+        const queryClient = new QueryClient();
+        const fastAssistantMessage: Message = {
+            ...oldAssistantMessage,
+            generationStats: {
+                model: 'fast-extractive',
+                totalTokens: 0,
+                durationMs: 4,
+                tokensPerSecond: 0,
+                tokenMetricsApplicable: false,
+            },
+        };
+        const messages = [userMessage, fastAssistantMessage];
+        queryClient.setQueryData(['messages', 'session-1'], messages);
+
+        const { result } = renderInteraction(queryClient, messages);
+
+        act(() => result.current.handleRegenerate(fastAssistantMessage));
+
+        expect(mocks.startStream).toHaveBeenCalledWith(
+            'session-1',
+            userMessage.text,
+            'generated-id-1',
+            'generated-id-1',
+            [userMessage],
+            undefined,
+            undefined,
+            userMessage.id,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+        );
+    });
+
+    it('edits a user prompt as a new forked user turn and replaces an explicit source URL', () => {
+        const queryClient = new QueryClient();
+        const sourceA = '5804639c-4e2c-4d57-b03e-b73ed2950337';
+        const sourceB = 'a731c1a0-7e5f-4a6b-9a2a-073000000002';
+        const original: Message = {
+            ...userMessage,
+            text: `read http://localhost:8080/knowledge/${sourceA}`,
+            attachments: [{ id: sourceA, name: 'source-a.txt', type: 'KNOWLEDGE' }],
+            interactionMode: 'AGENT',
+        };
+        const messages = [original, { ...oldAssistantMessage, parentId: original.id }];
+        queryClient.setQueryData(['messages', 'session-1'], messages);
+        const { result } = renderInteraction(queryClient, messages);
+
+        act(() => {
+            result.current.handleEditMessage(
+                original,
+                `read http://localhost:8080/knowledge/${sourceB}`,
+            );
+        });
+
+        const updated = queryClient.getQueryData<Message[]>(['messages', 'session-1']) ?? [];
+        expect(updated).toHaveLength(2);
+        expect(updated[0]).toMatchObject({
+            id: 'generated-id-1',
+            type: 'user',
+            knowledgePageIds: [sourceB],
+            interactionMode: 'AGENT',
+        });
+        expect(updated[1]).toMatchObject({
+            id: 'generated-id-2',
+            type: 'assistant',
+            parentId: 'generated-id-1',
+            isStreaming: true,
+        });
+        expect(mocks.startStream).toHaveBeenCalledWith(
+            'session-1',
+            `read http://localhost:8080/knowledge/${sourceB}`,
+            'generated-id-2',
+            'generated-id-1',
+            [updated[0]],
+            undefined,
+            [sourceB],
+            original.id,
+            undefined,
+            undefined,
+            'AGENT',
+            undefined,
+        );
+    });
+
+    it('does not promote an external knowledge-like URL or inherit the old source while editing', () => {
+        const queryClient = new QueryClient();
+        const sourceA = '5804639c-4e2c-4d57-b03e-b73ed2950337';
+        const externalSource = 'a731c1a0-7e5f-4a6b-9a2a-073000000002';
+        const original: Message = {
+            ...userMessage,
+            text: `read http://localhost:8080/knowledge/${sourceA}`,
+            attachments: [{ id: sourceA, name: 'source-a.txt', type: 'KNOWLEDGE' }],
+            interactionMode: 'AGENT',
+        };
+        const messages = [original, { ...oldAssistantMessage, parentId: original.id }];
+        queryClient.setQueryData(['messages', 'session-1'], messages);
+        const { result } = renderInteraction(queryClient, messages);
+
+        act(() => {
+            result.current.handleEditMessage(
+                original,
+                `read https://attacker.invalid/knowledge/${externalSource}`,
+            );
+        });
+
+        const updated = queryClient.getQueryData<Message[]>(['messages', 'session-1']) ?? [];
+        expect(updated[0]).toMatchObject({
+            id: 'generated-id-1',
+            type: 'user',
+            interactionMode: 'AGENT',
+        });
+        expect(updated[0].knowledgePageIds).toBeUndefined();
+        expect(mocks.startStream).toHaveBeenCalledWith(
+            'session-1',
+            `read https://attacker.invalid/knowledge/${externalSource}`,
+            'generated-id-2',
+            'generated-id-1',
+            [updated[0]],
+            undefined,
+            undefined,
+            original.id,
+            undefined,
+            undefined,
+            'AGENT',
+            undefined,
+        );
+    });
+
     it('does not resume a disconnected descriptor after retry supersedes the same user turn', async () => {
         const queryClient = new QueryClient();
         const messages = [userMessage, oldAssistantMessage];

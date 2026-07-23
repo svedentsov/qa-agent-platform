@@ -1,5 +1,6 @@
 // Страница управления оповещениями
 import React, { useState } from 'react';
+import { Button as FluentButton } from '@fluentui/react-components';
 import { 
   Card, 
   Table, 
@@ -12,7 +13,6 @@ import {
   Statistic, 
   Select, 
   Input,
-  Modal,
   Form,
   InputNumber,
   Switch,
@@ -21,6 +21,7 @@ import {
   Badge,
   Alert
 } from 'antd';
+import { AppDialog } from '../../../components/fluent/AppDialog';
 import { 
   AlertOutlined, 
   CheckCircleOutlined, 
@@ -401,17 +402,28 @@ export const AlertsPage: React.FC = () => {
       </Card>
 
       {/* Модальное окно создания правила */}
-      <Modal
+      <AppDialog
         title="Создать правило оповещения"
         open={isRuleModalOpen}
-        onCancel={() => {
-          setIsRuleModalOpen(false);
-          form.resetFields();
+        onOpenChange={(open) => {
+          if (!open) {
+            setIsRuleModalOpen(false);
+            form.resetFields();
+          }
         }}
-        footer={null}
         width={600}
+        actions={(
+          <>
+            <FluentButton appearance="secondary" onClick={() => {
+              setIsRuleModalOpen(false);
+              form.resetFields();
+            }}>Отмена</FluentButton>
+            <FluentButton appearance="primary" type="submit" form="alert-rule-form">Создать правило</FluentButton>
+          </>
+        )}
       >
         <Form
+          id="alert-rule-form"
           form={form}
           layout="vertical"
           onFinish={handleCreateRule}
@@ -499,18 +511,8 @@ export const AlertsPage: React.FC = () => {
             <Switch /> <span style={{ marginLeft: 8 }}>Отправлять WebSocket-уведомления</span>
           </Form.Item>
 
-          <Form.Item>
-            <Space>
-              <Button type="primary" htmlType="submit">
-                Создать правило
-              </Button>
-              <Button onClick={() => setIsRuleModalOpen(false)}>
-                Отмена
-              </Button>
-            </Space>
-          </Form.Item>
         </Form>
-      </Modal>
+      </AppDialog>
     </div>
   );
 };

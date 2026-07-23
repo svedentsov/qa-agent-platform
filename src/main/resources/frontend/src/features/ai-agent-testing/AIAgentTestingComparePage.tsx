@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@fluentui/react-components';
 import {
   Activity,
   ArrowLeft,
@@ -85,7 +86,7 @@ export const AIAgentTestingComparePage: React.FC = () => {
 
   if (!params.candidateRunId) {
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <StateCard
           icon={<TriangleAlert size={22} />}
           title="Не выбран запуск-кандидат"
@@ -93,25 +94,25 @@ export const AIAgentTestingComparePage: React.FC = () => {
           actionLabel="Открыть обзор"
           onAction={() => navigate('/ai-agent-testing')}
         />
-      </main>
+      </div>
     );
   }
 
   if (comparisonQuery.isLoading) {
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <StateCard
           icon={<GitCompare size={22} />}
           title="Собираем сравнение"
           message="Загружаем кандидата, эталон, метрики, проверки, историю итогового балла и рекомендацию."
         />
-      </main>
+      </div>
     );
   }
 
   if (comparisonQuery.isError || !comparisonQuery.data) {
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <StateCard
           icon={<TriangleAlert size={22} />}
           title="Сравнение недоступно"
@@ -119,7 +120,7 @@ export const AIAgentTestingComparePage: React.FC = () => {
           actionLabel="Повторить"
           onAction={() => comparisonQuery.refetch()}
         />
-      </main>
+      </div>
     );
   }
 
@@ -170,31 +171,31 @@ export const AIAgentTestingComparePage: React.FC = () => {
   ];
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.content}>
         <header className={styles.header}>
           <div className={styles.titleStack}>
             <nav className={styles.breadcrumbs} aria-label="Навигация">
               {data.breadcrumbs.map((crumb) => (
-                <button
+                <Button
                   key={crumb.label}
                   type="button"
                   disabled={crumb.current || !crumb.path}
                   onClick={() => crumb.path && navigate(crumb.path)}
                 >
                   {crumb.label}
-                </button>
+                </Button>
               ))}
             </nav>
             <div className={styles.titleRow}>
-              <button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing')}>
+              <Button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing')}>
                 <ArrowLeft size={17} />
-              </button>
+              </Button>
               <h1>Сравнение с эталоном</h1>
             </div>
           </div>
           <div className={styles.headerActions}>
-            <button
+            <Button
               type="button"
               className={styles.secondaryButton}
               disabled={!inspectorAction?.path}
@@ -202,8 +203,8 @@ export const AIAgentTestingComparePage: React.FC = () => {
             >
               <ExternalLink size={16} />
               Открыть инспектор
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className={styles.secondaryButton}
               disabled={!diagnosticsAction?.path}
@@ -211,8 +212,8 @@ export const AIAgentTestingComparePage: React.FC = () => {
             >
               <Activity size={16} />
               Открыть диагностику
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className={styles.primaryButton}
               disabled={rerunMutation.isPending}
@@ -220,15 +221,15 @@ export const AIAgentTestingComparePage: React.FC = () => {
             >
               <Play size={16} />
               {rerunMutation.isPending ? 'Запускаем' : 'Запустить повторно'}
-            </button>
+            </Button>
           </div>
         </header>
 
         <div className={styles.tabs} role="tablist" aria-label="Разделы сравнения">
           {data.tabs.map((tab) => (
-            <button key={tab.key} type="button" className={tab.active ? styles.tabActive : ''} disabled={!tab.enabled}>
+            <Button key={tab.key} type="button" className={tab.active ? styles.tabActive : ''} disabled={!tab.enabled}>
               {tab.label}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -250,7 +251,7 @@ export const AIAgentTestingComparePage: React.FC = () => {
         {noBaseline && !localNotice ? (
           <div className={`${styles.warningNotice} ${styles.baselineNotice}`}>
             <span>Для этого сценария еще нет эталона. Если кандидат корректен, завершите маршрут принятием первого эталона.</span>
-            <button
+            <Button
               type="button"
               className={styles.primaryButton}
               disabled={!baselinePrimaryEnabled || promoteMutation.isPending}
@@ -258,7 +259,7 @@ export const AIAgentTestingComparePage: React.FC = () => {
             >
               <ShieldCheck size={16} />
               {promoteMutation.isPending ? 'Сохраняем' : 'Принять как первый эталон'}
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -317,6 +318,6 @@ export const AIAgentTestingComparePage: React.FC = () => {
         <CompareFooter data={data} />
         <MobileSummary candidate={candidate} />
       </div>
-    </main>
+    </div>
   );
 };

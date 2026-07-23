@@ -41,7 +41,7 @@ class LlmUsageTrackerTest {
                 .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
 
         RequestIdentity identity = new RequestIdentity(
-                "svedentsov@gmail.com",
+                "demo-admin",
                 "user-1",
                 List.of(),
                 List.of()
@@ -53,7 +53,7 @@ class LlmUsageTrackerTest {
 
         ArgumentCaptor<LlmUsageLog> captor = ArgumentCaptor.forClass(LlmUsageLog.class);
         org.mockito.Mockito.verify(usageLogRepository).save(captor.capture());
-        assertThat(captor.getValue().getUsername()).isEqualTo("svedentsov@gmail.com");
+        assertThat(captor.getValue().getUsername()).isEqualTo("demo-admin");
         assertThat(captor.getValue().getTotalTokens()).isEqualTo(18);
     }
 

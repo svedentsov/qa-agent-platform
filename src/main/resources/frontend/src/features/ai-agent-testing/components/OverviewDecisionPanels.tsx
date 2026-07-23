@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import { Button, Link, Text } from '@fluentui/react-components';
+import { AppDataGrid, type AppDataGridColumn } from '../../../components/fluent';
 import {
   Activity,
   ArrowRight,
@@ -21,7 +23,7 @@ import {
   isRunFailed,
   statusLabel,
 } from './overviewPageState';
-import { statusClass } from './overviewPageUi';
+import { RunStatusBadge } from './RunStatusBadge';
 
 const relatedRouteLinks = [
   { label: 'Библиотека сценариев', path: '/ai-agent-testing/scenario-library', icon: <BookOpen size={15} /> },
@@ -77,33 +79,37 @@ export const DecisionRail: React.FC<{
       </div>
       <div className={styles.decisionActions}>
         {!hasRun ? (
-          <button type="button" className={styles.primaryButton} onClick={onOpenScenarios} disabled={!hasAgent}>
-            <Target size={16} />
+          <Button appearance="primary" icon={<Target size={16} />} onClick={onOpenScenarios} disabled={!hasAgent}>
             Открыть сценарии
-          </button>
+          </Button>
         ) : (
-          <button type="button" className={styles.primaryButton} onClick={onOpenResult}>
-            <ClipboardCheck size={16} />
+          <Button appearance="primary" icon={<ClipboardCheck size={16} />} onClick={onOpenResult}>
             Разобрать результат
-          </button>
+          </Button>
         )}
-        <button type="button" className={styles.secondaryButton} onClick={onOpenDiagnostics} disabled={!hasRun}>
-          <Activity size={16} />
+        <Button appearance="secondary" icon={<Activity size={16} />} onClick={onOpenDiagnostics} disabled={!hasRun}>
           Диагностика
-        </button>
-        <button type="button" className={styles.secondaryButton} onClick={onOpenCompare} disabled={!hasRun}>
-          <ShieldCheck size={16} />
+        </Button>
+        <Button appearance="secondary" icon={<ShieldCheck size={16} />} onClick={onOpenCompare} disabled={!hasRun}>
           Эталон
-        </button>
+        </Button>
       </div>
       <div className={styles.linkPanel}>
         <span>Библиотека и доменные оценки</span>
         {relatedRouteLinks.map((link) => (
-          <button key={link.path} type="button" onClick={() => onNavigatePath(link.path)}>
+          <Link
+            key={link.path}
+            href={link.path}
+            onClick={(event) => {
+              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              onNavigatePath(link.path);
+            }}
+          >
             {link.icon}
             <span>{link.label}</span>
             <ArrowRight size={13} />
-          </button>
+          </Link>
         ))}
       </div>
     </aside>
@@ -120,6 +126,35 @@ export const RecentRunsPanel: React.FC<{
     ? runs.filter((run) => run.agentName === selectedAgentName)
     : runs;
   const rows = visibleRuns.length > 0 ? visibleRuns : runs;
+  const columns = useMemo<AppDataGridColumn<AIAgentTestingRun>[]>(() => [
+    {
+      columnId: 'scenario',
+      label: 'Сценарий',
+      minWidth: 240,
+      renderCell: (run) => (
+        <Button appearance="transparent" className={styles.runLink} onClick={() => onOpenRun(run)}>
+          {run.title || run.id}
+        </Button>
+      ),
+    },
+    { columnId: 'agent', label: 'Агент', minWidth: 180, renderCell: (run) => <Text>{run.agentName}</Text> },
+    {
+      columnId: 'status',
+      label: 'Статус',
+      minWidth: 130,
+      renderCell: (run) => <RunStatusBadge status={run.status} label={statusLabel(run.status)} />,
+    },
+    { columnId: 'verdict', label: 'Вердикт', minWidth: 130, renderCell: (run) => statusLabel(run.verdict) },
+    { columnId: 'duration', label: 'Длительность', minWidth: 130, renderCell: (run) => formatDuration(run.durationMs) },
+    {
+      columnId: 'action',
+      label: 'Действия',
+      minWidth: 82,
+      renderCell: (run) => (
+        <Button appearance="subtle" icon={<ArrowRight size={15} />} aria-label={`Открыть результат ${run.title || run.id}`} onClick={() => onOpenRun(run)} />
+      ),
+    },
+  ], [onOpenRun]);
 
   return (
     <section className={styles.resultsPanel}>
@@ -128,40 +163,24 @@ export const RecentRunsPanel: React.FC<{
           <span className={styles.panelKicker}>Итоги</span>
           <h2>Последние результаты</h2>
         </div>
-        <button type="button" className={styles.ghostButton} onClick={onOpenHistory}>
-          <ExternalLink size={15} />
+        <Button appearance="subtle" icon={<ExternalLink size={15} />} onClick={onOpenHistory}>
           История
-        </button>
+        </Button>
       </div>
-      {rows.length === 0 ? (
-        <div className={styles.emptyState}>Результатов пока нет</div>
-      ) : (
-        <div className={styles.runTable}>
-          <div className={styles.runTableHeader}>
-            <span>Сценарий</span>
-            <span>Агент</span>
-            <span>Статус</span>
-            <span>Вердикт</span>
-            <span>Время</span>
-            <span />
-          </div>
-          {rows.slice(0, 8).map((run) => (
-            <button
-              key={`${run.source}-${run.id}`}
-              type="button"
-              className={styles.runTableRow}
-              onClick={() => onOpenRun(run)}
-            >
-              <span className={styles.runTitle}>{run.title || run.id}</span>
-              <span>{run.agentName}</span>
-              <span className={`${styles.statusPill} ${statusClass(run.status)}`}>{statusLabel(run.status)}</span>
-              <span>{statusLabel(run.verdict)}</span>
-              <span>{formatDuration(run.durationMs)}</span>
-              <span><ArrowRight size={15} /></span>
-            </button>
-          ))}
-        </div>
-      )}
+      <div className={styles.recentRunsGrid} data-agent-testing-table>
+        <AppDataGrid
+          items={rows}
+          columns={columns}
+          getRowId={(run) => `${run.source}-${run.id}`}
+          ariaLabel="Последние результаты тестирования"
+          getRowLabel={(run) => run.title || run.id}
+          onRowClick={onOpenRun}
+          pageSize={8}
+          responsiveCards
+          emptyTitle="Результатов пока нет"
+          emptyDescription="Запустите первый сценарий для выбранного агента."
+        />
+      </div>
     </section>
   );
 };

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button, Field, SearchBox, Select } from '@fluentui/react-components';
 import {
   Activity,
   ChevronLeft,
@@ -10,8 +11,8 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
-  X,
 } from 'lucide-react';
+import { AppDetailsDrawer } from '../../../components/fluent/AppDetailsDrawer';
 import type {
   RuntimeDiagnosticsChart,
   RuntimeDiagnosticsEventFilter,
@@ -42,24 +43,23 @@ const SelectFilter: React.FC<{
   options: RuntimeDiagnosticsFilterOption[];
   onChange: (value: string) => void;
 }> = ({ label, value, options, onChange }) => (
-  <label className={styles.filterSelect}>
-    <span>{label}</span>
-    <select value={value} onChange={(event) => onChange(event.target.value)}>
+  <Field className={styles.filterSelect} label={label}>
+    <Select value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="all">Все</option>
       {options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label} ({option.count})
         </option>
       ))}
-    </select>
-  </label>
+    </Select>
+  </Field>
 );
 
 export const KpiCard: React.FC<{
   card: RuntimeDiagnosticsKpiCard;
   onApplyFilter: (filter?: RuntimeDiagnosticsEventFilter | null) => void;
 }> = ({ card, onApplyFilter }) => (
-  <button
+  <Button
     type="button"
     className={`${styles.kpiCard} ${toneClass(card.severity)}`}
     onClick={() => onApplyFilter(card.eventFilter)}
@@ -73,7 +73,7 @@ export const KpiCard: React.FC<{
     <strong>{card.value}{card.unit ? <small>{card.unit}</small> : null}</strong>
     <p>{card.subtitle || card.expectedText || 'Порог не задан'}</p>
     {card.baselineDelta ? <em className={toneClass(card.baselineDelta.tone)}>{card.baselineDelta.deltaText}</em> : null}
-  </button>
+  </Button>
 );
 
 const TimelineStep: React.FC<{
@@ -92,7 +92,7 @@ const TimelineStep: React.FC<{
   const left = count <= 1 ? 50 : 8 + (index / (count - 1)) * 84;
   const clickable = hasEventFilter(step.eventFilter) || Boolean(step.inspectorPath);
   return (
-    <button
+    <Button
       type="button"
       className={styles.timelineStep}
       style={{ left: `${left}%` }}
@@ -104,7 +104,7 @@ const TimelineStep: React.FC<{
       <span className={styles.planMarker} title={`План: ${step.plannedLabel || '-'}`} />
       <span className={`${styles.factMarker} ${toneClass(step.severity)}`} title={`Факт: ${step.actualLabel || '-'}`} />
       <span className={`${styles.deviation} ${toneClass(step.severity)}`}>{step.deviationText || '-'}</span>
-    </button>
+    </Button>
   );
 };
 
@@ -119,9 +119,9 @@ export const PlanFactTimeline: React.FC<{
         <h2>План и факт: выполнение сценария</h2>
         <p>Плановая линия сравнивается с фактическими событиями трассы выполнения.</p>
       </div>
-      <button className={styles.iconButton} type="button" aria-label="Развернуть таймлайн" title="Развернуть таймлайн">
+      <Button className={styles.iconButton} type="button" aria-label="Развернуть таймлайн" title="Развернуть таймлайн">
         <SlidersHorizontal size={16} />
-      </button>
+      </Button>
     </div>
     <div className={styles.timelineScroll}>
       <div className={styles.timelineCanvas}>
@@ -163,24 +163,23 @@ export const EventTable: React.FC<{
           <p>{events.pagination.totalElements} событий после фильтрации</p>
         </div>
         <div className={styles.eventHeaderActions}>
-          <button className={styles.secondaryButton} type="button" onClick={() => onFilterChange({ page: 0 })}>
+          <Button className={styles.secondaryButton} type="button" onClick={() => onFilterChange({ page: 0 })}>
             <RefreshCw size={15} />
             Обновить
-          </button>
-          <button className={styles.iconButton} type="button" aria-label="Настроить колонки" title="Настроить колонки">
+          </Button>
+          <Button className={styles.iconButton} type="button" aria-label="Настроить колонки" title="Настроить колонки">
             <Columns3 size={16} />
-          </button>
+          </Button>
         </div>
       </div>
       <div className={styles.filtersRow}>
-        <label className={styles.searchBox}>
-          <Search size={16} />
-          <input
+        <SearchBox
+            className={styles.searchBox}
             value={filters.search}
-            onChange={(event) => onFilterChange({ search: event.target.value, page: 0 })}
+            onChange={(_, data) => onFilterChange({ search: data.value, page: 0 })}
             placeholder="Поиск по событиям..."
-          />
-        </label>
+            aria-label="Поиск по событиям"
+        />
         <SelectFilter
           label="Источник"
           value={filters.eventSource}
@@ -241,9 +240,9 @@ export const EventTable: React.FC<{
                   </div>
                 </td>
                 <td>
-                  <button className={styles.iconButton} type="button" aria-label="Открыть детали события" onClick={() => onSelectEvent(event)}>
+                  <Button className={styles.iconButton} type="button" aria-label="Открыть детали события" onClick={() => onSelectEvent(event)}>
                     <MoreVertical size={15} />
-                  </button>
+                  </Button>
                 </td>
               </tr>
             ))}
@@ -254,12 +253,12 @@ export const EventTable: React.FC<{
       <div className={styles.pagination}>
         <span>{events.pagination.totalElements ? `${events.pagination.page + 1} / ${Math.max(1, events.pagination.totalPages)}` : '0 / 0'}</span>
         <div>
-          <button className={styles.iconButton} type="button" disabled={events.pagination.first} onClick={() => onFilterChange({ page: Math.max(0, filters.page - 1) })} aria-label="Предыдущая страница">
+          <Button className={styles.iconButton} type="button" disabled={events.pagination.first} onClick={() => onFilterChange({ page: Math.max(0, filters.page - 1) })} aria-label="Предыдущая страница">
             <ChevronLeft size={16} />
-          </button>
-          <button className={styles.iconButton} type="button" disabled={events.pagination.last} onClick={() => onFilterChange({ page: filters.page + 1 })} aria-label="Следующая страница">
+          </Button>
+          <Button className={styles.iconButton} type="button" disabled={events.pagination.last} onClick={() => onFilterChange({ page: filters.page + 1 })} aria-label="Следующая страница">
             <ChevronRight size={16} />
-          </button>
+          </Button>
         </div>
       </div>
     </section>
@@ -291,49 +290,54 @@ export const DetailsDrawer: React.FC<{
   onClose: () => void;
   onOpenPath: (path?: string | null) => void;
 }> = ({ event, onClose, onOpenPath }) => {
-  if (!event) return null;
+  const lastEventRef = React.useRef<RuntimeDiagnosticsEventRow | null>(event);
+  if (event) {
+    lastEventRef.current = event;
+  }
+  const displayedEvent = event ?? lastEventRef.current;
+
   return (
-    <div className={styles.drawerBackdrop} role="presentation">
-      <aside className={styles.drawer} aria-label="Детали события">
-        <div className={styles.drawerHeader}>
-          <div>
-            <h2>{event.eventType}</h2>
-            <p>{event.source} · {event.timeText || '-'}</p>
-          </div>
-          <button className={styles.iconButton} type="button" onClick={onClose} aria-label="Закрыть детали события">
-            <X size={17} />
-          </button>
-        </div>
+    <AppDetailsDrawer
+      open={Boolean(event)}
+      size="medium"
+      title={displayedEvent?.eventType ?? 'Детали события'}
+      ariaLabel="Детали события"
+      onOpenChange={(open) => !open && onClose()}
+    >
+      {displayedEvent ? (
+        <>
+        <p>{displayedEvent.source} · {displayedEvent.timeText || '-'}</p>
         <dl className={styles.metaList}>
-          <div><dt>ID трассы</dt><dd>{compact(event.traceId)}</dd></div>
-          <div><dt>ID спана</dt><dd>{compact(event.spanId)}</dd></div>
-          <div><dt>Родительский спан</dt><dd>{compact(event.parentSpanId)}</dd></div>
-          <div><dt>Статус</dt><dd>{event.payloadStatusLabel}</dd></div>
+          <div><dt>ID трассы</dt><dd>{compact(displayedEvent.traceId)}</dd></div>
+          <div><dt>ID спана</dt><dd>{compact(displayedEvent.spanId)}</dd></div>
+          <div><dt>Родительский спан</dt><dd>{compact(displayedEvent.parentSpanId)}</dd></div>
+          <div><dt>Статус</dt><dd>{displayedEvent.payloadStatusLabel}</dd></div>
         </dl>
-        {event.maskedPayload ? (
+        {displayedEvent.maskedPayload ? (
           <div className={styles.maskedNotice}>
             <ShieldCheck size={16} />
-            <span>Чувствительные поля скрыты: {(event.redactedFields || []).join(', ') || 'payload'}</span>
+            <span>Чувствительные поля скрыты: {(displayedEvent.redactedFields || []).join(', ') || 'payload'}</span>
           </div>
         ) : null}
-        {event.inspectorPath ? (
-          <button type="button" className={styles.secondaryButton} onClick={() => onOpenPath(event.inspectorPath)}>
+        {displayedEvent.inspectorPath ? (
+          <Button type="button" className={styles.secondaryButton} onClick={() => onOpenPath(displayedEvent.inspectorPath)}>
             <ExternalLink size={16} />
             Открыть событие в инспекторе
-          </button>
+          </Button>
         ) : null}
-        <pre className={styles.payloadBlock}>{jsonPreview(event.payload)}</pre>
-      </aside>
-    </div>
+        <pre className={styles.payloadBlock}>{jsonPreview(displayedEvent.payload)}</pre>
+        </>
+      ) : null}
+    </AppDetailsDrawer>
   );
 };
 
 export const LoadingState = () => (
-  <main className={styles.page}>
+  <div className={styles.page}>
     <div className={styles.content}>
       <div className={styles.loadingGrid}>
         {Array.from({ length: 12 }).map((_, index) => <span key={index} />)}
       </div>
     </div>
-  </main>
+  </div>
 );

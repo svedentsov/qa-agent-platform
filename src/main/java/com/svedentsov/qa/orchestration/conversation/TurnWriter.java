@@ -10,6 +10,7 @@ import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.chat.mappers.ChatHistoryMapper;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
+import com.svedentsov.qa.orchestration.runtime.TurnOutcome;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeAssistantPersistenceService;
 import io.r2dbc.postgresql.codec.Json;
 import org.springframework.stereotype.Service;
@@ -131,8 +132,27 @@ public class TurnWriter {
         message.setDurationMs(usage.durationMs());
         if (command.commitMode() instanceof TurnCommitMode.Runtime runtime) {
             message.setRuntimeStatus(AssistantRuntimeStatus.valueOf(runtime.runtimeStatus().name()));
+        } else {
+            message.setRuntimeStatus(conversationRuntimeStatus(command.outcome()));
         }
         return message;
+    }
+
+    private AssistantRuntimeStatus conversationRuntimeStatus(TurnOutcome outcome) {
+        if (outcome == null || outcome == TurnOutcome.SUCCEEDED) {
+            return null;
+        }
+        return switch (outcome) {
+            case FAILED, BLOCKED -> AssistantRuntimeStatus.FAILED;
+            case SKIPPED, PARTIAL -> AssistantRuntimeStatus.INCOMPLETE;
+            case TIMED_OUT -> AssistantRuntimeStatus.TIMEOUT;
+            case CANCELLED -> AssistantRuntimeStatus.CANCELLED;
+            case PENDING_APPROVAL -> AssistantRuntimeStatus.PENDING_APPROVAL;
+            case CONTROLLED_STOP -> AssistantRuntimeStatus.CONTROLLED_STOP;
+            case PROVIDER_ERROR -> AssistantRuntimeStatus.PROVIDER_ERROR;
+            case BUDGET_EXHAUSTED -> AssistantRuntimeStatus.BUDGET_EXHAUSTED;
+            case SUCCEEDED -> null;
+        };
     }
 
     private Json traceJson(List<Map<String, Object>> trace) {

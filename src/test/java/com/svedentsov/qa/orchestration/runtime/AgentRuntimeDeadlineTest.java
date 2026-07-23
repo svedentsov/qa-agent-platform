@@ -4,13 +4,13 @@ import com.svedentsov.qa.agent.AgentContext;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.publisher.Signal;
 import reactor.test.StepVerifier;
+import reactor.test.scheduler.VirtualTimeScheduler;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -84,19 +84,23 @@ class AgentRuntimeDeadlineTest {
 
     @Test
     void fluxSignalsDoNotResetTheAbsoluteDeadline() {
-        AgentRuntimeDeadline deadline = new AgentRuntimeDeadline(Instant.now().plusMillis(100));
+        Instant startedAt = Instant.parse("2026-07-20T00:00:00Z");
 
-        List<Signal<Long>> signals = deadline.enforce(
-                        Flux.interval(Duration.ofMillis(20)),
-                        "stream-stage"
-                )
-                .materialize()
-                .collectList()
-                .block(Duration.ofSeconds(2));
-
-        assertThat(signals).isNotNull().isNotEmpty();
-        assertThat(signals.getLast().getThrowable())
-                .isInstanceOf(AgentRuntimeDeadlineExceededException.class);
-        assertThat(signals.stream().filter(Signal::hasValue).count()).isBetween(1L, 8L);
+        StepVerifier.withVirtualTime(() -> {
+                    VirtualTimeScheduler scheduler = VirtualTimeScheduler.get();
+                    AgentRuntimeDeadline deadline = new AgentRuntimeDeadline(startedAt.plusMillis(100));
+                    return deadline.enforce(
+                            Flux.interval(Duration.ofMillis(30), scheduler),
+                            "stream-stage",
+                            () -> startedAt.plusMillis(scheduler.now(TimeUnit.MILLISECONDS))
+                    );
+                })
+                .expectSubscription()
+                .thenAwait(Duration.ofMillis(99))
+                .expectNext(0L, 1L, 2L)
+                .thenAwait(Duration.ofMillis(1))
+                .expectErrorSatisfies(error ->
+                        assertThat(error).isInstanceOf(AgentRuntimeDeadlineExceededException.class))
+                .verify();
     }
 }

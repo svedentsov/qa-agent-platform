@@ -22,6 +22,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -120,7 +121,7 @@ class AcceptedTurnSourceBindingServiceTest {
     }
 
     @Test
-    void attachmentFreeTurnInheritsPinnedVersionRatherThanMovingToCurrentVersion() {
+    void attachmentFreeTurnKeepsPinnedVersionButFailsClosedWhenCurrentVersionMoved() {
         Fixture pinned = fixture("pinned", SourceLifecycleStatus.READY, null);
         UUID newerVersion = id("newer-version");
         AgentSourceRecord sourceWithNewCurrent = new AgentSourceRecord(
@@ -133,6 +134,7 @@ class AcceptedTurnSourceBindingServiceTest {
                 pinned.source().displayName(),
                 pinned.source().normalizedName(),
                 pinned.source().aliases(),
+                pinned.source().readerIds(),
                 newerVersion,
                 NOW,
                 NOW,
@@ -148,15 +150,46 @@ class AcceptedTurnSourceBindingServiceTest {
         when(repository.upsertBinding(any())).thenReturn(Mono.just(pinned.binding()));
 
         StepVerifier.create(call(List.of(), List.of()))
-                .assertNext(context -> assertThat(context.sourceHandles())
-                        .singleElement()
-                        .satisfies(handle -> assertThat(handle.versionId()).isEqualTo(pinned.version().versionId())))
+                .assertNext(context -> {
+                    assertThat(context.sourceHandles())
+                            .singleElement()
+                            .satisfies(handle -> assertThat(handle.versionId())
+                                    .isEqualTo(pinned.version().versionId()));
+                    assertCode(
+                            context.runtimeReadinessFailure(),
+                            SourceFailureCode.STALE_SOURCE_VERSION
+                    );
+                })
                 .verifyComplete();
 
         ArgumentCaptor<SourceBindingInsert> insert = ArgumentCaptor.forClass(SourceBindingInsert.class);
         verify(repository).upsertBinding(insert.capture());
         assertThat(insert.getValue().bindingType()).isEqualTo(SourceBindingType.INHERITED);
         assertThat(insert.getValue().versionId()).isEqualTo(pinned.version().versionId());
+    }
+
+    @Test
+    void attachmentFreeTurnPreservesTypedFailureWhenInheritedSourceAccessWasRevoked() {
+        Fixture revoked = fixture("revoked", SourceLifecycleStatus.READY, null, "former-reader");
+        AgentSourceBindingRecord prior = binding(id("revoked-prior-binding"), id("revoked-prior-turn"), revoked);
+        when(repository.lockActiveBranchBindings(SESSION, BRANCH)).thenReturn(Flux.just(prior));
+        when(repository.lockSourceById(revoked.source().sourceId())).thenReturn(Mono.just(revoked.source()));
+
+        StepVerifier.create(call(List.of(), List.of()))
+                .assertNext(context -> {
+                    assertThat(context.registryApplied()).isTrue();
+                    assertThat(context.sourceHandles()).isEmpty();
+                    assertThat(context.fileIds()).isEmpty();
+                    assertThat(context.knowledgePageIds()).isEmpty();
+                    assertCode(
+                            context.runtimeReadinessFailure(),
+                            SourceFailureCode.SOURCE_FORBIDDEN
+                    );
+                })
+                .verifyComplete();
+
+        verify(repository, never()).upsertBinding(any());
+        verify(repository, never()).deactivateActiveBranchBindings(any(), any(), any());
     }
 
     @Test
@@ -212,8 +245,10 @@ class AcceptedTurnSourceBindingServiceTest {
                 .thenReturn(Mono.just(forbiddenOrigin));
         when(repository.lockSourceById(forbidden.source().sourceId())).thenReturn(Mono.just(forbidden.source()));
         StepVerifier.create(call(List.of(FILE), List.of()))
-                .expectErrorSatisfies(error -> assertCode(error, SourceFailureCode.SOURCE_FORBIDDEN))
-                .verify();
+                .assertNext(context -> assertCode(
+                        context.runtimeReadinessFailure(), SourceFailureCode.SOURCE_FORBIDDEN
+                ))
+                .verifyComplete();
 
         Fixture uploaded = fixture("uploaded", SourceLifecycleStatus.UPLOADED, null);
         stubOrigin(origin(FILE, uploaded, "MIGRATED"), uploaded);
@@ -227,21 +262,42 @@ class AcceptedTurnSourceBindingServiceTest {
         Fixture deleted = fixture("deleted", SourceLifecycleStatus.DELETED, NOW.plusSeconds(3));
         stubOrigin(origin(FILE, deleted, "MIGRATED"), deleted);
         StepVerifier.create(call(List.of(FILE), List.of()))
-                .expectErrorSatisfies(error -> assertCode(error, SourceFailureCode.SOURCE_GONE))
-                .verify();
+                .assertNext(context -> assertCode(
+                        context.runtimeReadinessFailure(), SourceFailureCode.SOURCE_GONE
+                ))
+                .verifyComplete();
 
         Fixture stale = fixture("stale", SourceLifecycleStatus.READY, null);
         AgentSourceRecord moved = new AgentSourceRecord(
                 stale.source().sourceId(), "alice-id", null, null, null, SourceAccessScope.OWNER,
-                stale.source().displayName(), stale.source().normalizedName(), List.of(), id("new-current"),
+                stale.source().displayName(), stale.source().normalizedName(), List.of(), List.of(), id("new-current"),
                 NOW, NOW, null
         );
         when(repository.findLegacyOrigin(SourceOriginType.FILE_METADATA, FILE))
                 .thenReturn(Mono.just(origin(FILE, stale, "MIGRATED")));
         when(repository.lockSourceById(stale.source().sourceId())).thenReturn(Mono.just(moved));
         StepVerifier.create(call(List.of(FILE), List.of()))
-                .expectErrorSatisfies(error -> assertCode(error, SourceFailureCode.STALE_SOURCE_VERSION))
-                .verify();
+                .assertNext(context -> assertCode(
+                        context.runtimeReadinessFailure(), SourceFailureCode.STALE_SOURCE_VERSION
+                ))
+                .verifyComplete();
+    }
+
+    @Test
+    void missingRegistryOriginReturnsTypedFailureContextBeforeBindingWrites() {
+        when(repository.findLegacyOrigin(SourceOriginType.FILE_METADATA, FILE)).thenReturn(Mono.empty());
+
+        StepVerifier.create(call(List.of(FILE), List.of()))
+                .assertNext(context -> {
+                    assertThat(context.registryApplied()).isTrue();
+                    assertThat(context.fileIds()).containsExactly(FILE);
+                    assertThat(context.sourceHandles()).isEmpty();
+                    assertCode(context.runtimeReadinessFailure(), SourceFailureCode.SOURCE_NOT_FOUND);
+                })
+                .verifyComplete();
+
+        verify(repository).deactivateActiveBranchBindings(eq(SESSION), eq(BRANCH), any());
+        verify(repository, never()).upsertBinding(any());
     }
 
     @Test
@@ -346,7 +402,7 @@ class AcceptedTurnSourceBindingServiceTest {
         );
         AgentSourceRecord source = new AgentSourceRecord(
                 sourceId, owner, null, null, null, SourceAccessScope.OWNER,
-                label + ".txt", label + ".txt", List.of(), versionId, NOW, NOW, null
+                label + ".txt", label + ".txt", List.of(), List.of(), versionId, NOW, NOW, null
         );
         AgentSourceBindingRecord binding = binding(id("binding-" + label), TURN, new Fixture(source, version, null));
         return new Fixture(source, version, binding);

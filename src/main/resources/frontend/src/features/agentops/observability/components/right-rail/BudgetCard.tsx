@@ -4,6 +4,7 @@ import { formatCurrency, formatNumber } from '../../utils/formatters';
 import { ProgressBar } from '../atoms/ProgressBar';
 import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
+import { Button } from '@fluentui/react-components';
 
 type ProgressTone = 'default' | 'success' | 'warning' | 'danger';
 
@@ -54,9 +55,9 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({ budget, isLoading = fals
         <div className={styles.errorState}>
           <div>Ошибка загрузки бюджетов: {errorMessage}</div>
           {onRetry && (
-            <button type="button" className={styles.secondaryButton} onClick={onRetry}>
+            <Button type="button" className={styles.secondaryButton} onClick={onRetry}>
               Повторить
-            </button>
+            </Button>
           )}
         </div>
       </Panel>
@@ -81,14 +82,14 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({ budget, isLoading = fals
     <Panel
       title="Бюджеты"
       action={
-        <button
+        <Button
           type="button"
           className={styles.linkButton}
           aria-label={showDetails ? 'Скрыть настройки бюджетов' : 'Показать настройки бюджетов'}
           onClick={() => setShowDetails((prev) => !prev)}
         >
           {showDetails ? 'Скрыть' : 'Подробнее'}
-        </button>
+        </Button>
       }
     >
       <div className={styles.stack}>

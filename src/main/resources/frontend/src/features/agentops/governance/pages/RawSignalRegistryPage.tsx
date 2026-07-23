@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Archive, CheckCircle2, DatabaseZap, Edit3, Filter, GitBranch, Plus, Search, X } from 'lucide-react';
+import { AlertTriangle, Archive, CheckCircle2, DatabaseZap, Edit3, Filter, Plus } from 'lucide-react';
+import { Button, Checkbox, Field, Input, SearchBox, Select, Tab, TabList, Textarea } from '@fluentui/react-components';
 import { FilterSidebar } from '../../../../components';
 import { useRouter } from '../../../../hooks/useRouter';
 import {
@@ -23,6 +24,10 @@ import { formatCompactNumber, formatDateTime, formatSeconds } from '../utils';
 import { withChangedBy } from '../utils/currentActor';
 import { canonicalDomainCode, canonicalDomainCodes, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
+import { AppDialog } from '../../../../components/fluent/AppDialog';
+import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
+import { MetricsFilterBar } from '../../metrics/components/MetricsFilterBar';
 
 const filterValue = (value: string): string | undefined => {
   const trimmed = value.trim();
@@ -577,6 +582,7 @@ export const RawSignalRegistryPage: React.FC = () => {
   const [usedInMetrics, setUsedInMetrics] = useState<'all' | 'true' | 'false'>('all');
   const [sort, setSort] = useState('code');
   const [selectedSignalId, setSelectedSignalId] = useState('');
+  const [detailsDrawerOpen, setDetailsDrawerOpen] = useState(false);
   const [signalModalMode, setSignalModalMode] = useState<'create' | 'edit' | null>(null);
   const [signalForm, setSignalForm] = useState<SignalFormState>(() => defaultSignalForm(''));
   const [savingSignal, setSavingSignal] = useState(false);
@@ -610,17 +616,14 @@ export const RawSignalRegistryPage: React.FC = () => {
   const totalSignalsCount =
     registry?.pageMeta.total ??
     (registry ? signals.length : sources.reduce((sum, source) => sum + source.signalsCount, 0));
-  const selectedSignal = signals.find((signal) => signal.id === selectedSignalId) ?? signals[0] ?? null;
+  const selectedSignal = signals.find((signal) => signal.id === selectedSignalId) ?? null;
   const detailQuery = useRawSignalDetail(selectedSignal?.id);
   const selectedDetail = detailQuery.data?.signal.id === selectedSignal?.id ? detailQuery.data : undefined;
 
   useEffect(() => {
-    if (!signals.length) {
+    if (selectedSignalId && !signals.some((signal) => signal.id === selectedSignalId)) {
       setSelectedSignalId('');
-      return;
-    }
-    if (!selectedSignalId || !signals.some((signal) => signal.id === selectedSignalId)) {
-      setSelectedSignalId(signals[0].id);
+      setDetailsDrawerOpen(false);
     }
   }, [selectedSignalId, signals]);
 
@@ -660,6 +663,7 @@ export const RawSignalRegistryPage: React.FC = () => {
 
   const openCreateSignal = () => {
     const defaultCategory = facets?.categories?.find((facet) => Boolean(facet.value.trim()))?.value ?? '';
+    setDetailsDrawerOpen(false);
     setSignalForm(defaultSignalForm(defaultSourceId, defaultCategory));
     setSignalModalMode('create');
   };
@@ -673,7 +677,11 @@ export const RawSignalRegistryPage: React.FC = () => {
       derivedSignalCodes: (selectedDetail?.derivedSignals ?? []).join(', '),
       sourceSignalCodes: (selectedDetail?.sourceSignals ?? []).join(', '),
     });
-    setSignalModalMode('edit');
+    setDetailsDrawerOpen(false);
+    // Mount the dialog after the drawer-triggering click has finished
+    // bubbling. Otherwise Fluent can interpret that same click as an
+    // outside click on the newly mounted modal and immediately close it.
+    window.setTimeout(() => setSignalModalMode('edit'), 50);
   };
 
   const closeSignalModal = () => {
@@ -728,6 +736,7 @@ export const RawSignalRegistryPage: React.FC = () => {
       setSignalType(detail.signal.signalType || signalForm.signalType || 'all');
       setSelectedSignalId(detail.signal.id);
       setSignalModalMode(null);
+      window.setTimeout(() => setDetailsDrawerOpen(true), 0);
       await invalidateSignalRegistry();
       toast.success(signalModalMode === 'edit' ? 'Сигнал обновлен' : 'Сигнал создан');
     } catch (error) {
@@ -753,24 +762,100 @@ export const RawSignalRegistryPage: React.FC = () => {
       toast.error(error instanceof Error ? error.message : 'Не удалось обновить статус');
     }
   };
+  const signalColumns: AppDataGridColumn<RawSignalSummaryDto>[] = [
+    {
+      columnId: 'signal',
+      label: 'Сигнал',
+      minWidth: 210,
+      compare: (a, b) => displaySignalName(a).localeCompare(displaySignalName(b), 'ru'),
+      renderCell: (signal) => (
+        <div className={styles.metricNameCell}>
+          <strong className={styles.metricName}>{displaySignalName(signal)}</strong>
+          <span className={styles.metricCode}>{signal.code}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'classification',
+      label: 'Классификация',
+      minWidth: 180,
+      renderCell: (signal) => (
+        <div className={styles.metricNameCell}>
+          <span>{displaySignalType(signal.signalType)} · {displayCategory(signal.category)}</span>
+          <span>{displaySignalStatus(signal.status)}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'source',
+      label: 'Источник и данные',
+      minWidth: 180,
+      renderCell: (signal) => (
+        <div className={styles.metricNameCell}>
+          <strong>{displaySourceName(signal.source)}</strong>
+          <span>{displayDataType(signal.dataType)} · {displayUnit(signal.unit)}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'calculation',
+      label: 'Расчёт и связи',
+      minWidth: 210,
+      renderCell: (signal) => (
+        <div className={styles.metricNameCell}>
+          <span>{displayFormula(signal)}</span>
+          <small>Связей: {signal.signalType === 'derived' ? signal.sourceSignalCount ?? 0 : signal.derivedSignalCount}</small>
+        </div>
+      ),
+    },
+    {
+      columnId: 'scope',
+      label: 'Использование',
+      minWidth: 200,
+      renderCell: (signal) => (
+        <div className={styles.metricNameCell}>
+          <strong>Метрик: {signal.usedInMetricsCount}</strong>
+          <span>{displayDomains(signal.domains)}</span>
+          <small>{signal.owner || 'Владелец не назначен'}</small>
+        </div>
+      ),
+    },
+    {
+      columnId: 'quality',
+      label: 'Качество',
+      minWidth: 190,
+      compare: (a, b) => (a.quality.missingRate ?? 0) - (b.quality.missingRate ?? 0),
+      renderCell: (signal) => (
+        <div className={styles.metricNameCell}>
+          <StatusPill value={signal.quality.status} />
+          <span>Пропуски: {formatRate(signal.quality.missingRate)}</span>
+          <small>Свежесть: {formatSeconds(signal.quality.freshnessSeconds)}</small>
+        </div>
+      ),
+    },
+    {
+      columnId: 'volume',
+      label: 'Объём',
+      minWidth: 150,
+      compare: (a, b) => (a.quality.volume24h ?? a.quality.volume7d ?? 0) - (b.quality.volume24h ?? b.quality.volume7d ?? 0),
+      renderCell: (signal) => (
+        <div className={styles.metricNameCell}>
+          <strong>{formatCompactNumber(signal.quality.volume24h ?? signal.quality.volume7d)}</strong>
+          <span>Изменение: {formatDeltaPercent(signal.quality.volumeDeltaPercent)}</span>
+        </div>
+      ),
+    },
+  ];
 
   return (
     <AgentOpsGovernanceTemplate
       title="Реестр сигналов"
       subtitle="Единый реестр сырых и производных сигналов, используемых при расчете метрик оценки агентов."
       toolbar={
-        <>
-          <button type="button" className={styles.primaryButton} onClick={openCreateSignal}>
-            <Plus size={16} />
-            Добавить сигнал
-          </button>
-          <span className={styles.catalogCount}>
-            <GitBranch size={14} />
-            {totalSignalsCount} сигналов
-          </span>
-        </>
+        <Button appearance="primary" icon={<Plus size={16} />} onClick={openCreateSignal}>
+          Добавить сигнал
+        </Button>
       }
-      hideHeader
     >
       <div className={styles.catalogShell}>
         <FilterSidebar
@@ -782,262 +867,157 @@ export const RawSignalRegistryPage: React.FC = () => {
         />
 
         <div className={styles.catalogWorkspace}>
-          <header className={styles.pageHeader}>
-            <div className={styles.titleBlock}>
-              <h1 className={styles.pageTitle}>Реестр сигналов</h1>
-              <p className={styles.pageSubtitle}>Единый реестр сырых и производных сигналов, используемых при расчете метрик оценки агентов.</p>
-            </div>
-            <div className={styles.toolbar}>
-              <button type="button" className={styles.primaryButton} onClick={openCreateSignal}>
-                <Plus size={16} />
-                Добавить сигнал
-              </button>
-              <span className={styles.catalogCount}>
-                <GitBranch size={14} />
-                {totalSignalsCount} сигналов
-              </span>
-            </div>
-          </header>
-
           <div className={styles.catalogWorkspaceGrid}>
-        <main className={styles.catalogMain}>
-          <div className={styles.tabs}>
+        <div className={styles.catalogMain}>
+          <TabList
+            className={styles.tabs}
+            selectedValue={signalType}
+            onTabSelect={(_, data) => setSignalType(String(data.value))}
+            aria-label="Вид сигнала"
+          >
             {signalTypeTabs.map((tab) => (
-              <button
-                type="button"
+              <Tab
                 key={tab.id}
-                className={`${styles.tabButton} ${signalType === tab.id ? styles.tabButtonActive : ''}`}
-                onClick={() => setSignalType(tab.id)}
+                value={tab.id}
               >
-                {tab.label}
-                <span className={styles.groupPill}>{tab.count}</span>
-              </button>
+                {tab.label} ({tab.count})
+              </Tab>
             ))}
-          </div>
+          </TabList>
 
-          <div className={styles.catalogToolbar}>
-            <label className={styles.searchControl}>
-              <Search size={16} />
-              <input
-                id="raw-signal-search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Поиск сигналов"
-                aria-label="Поиск сигналов"
-              />
-            </label>
-            <div className={styles.compactSelect}>
-              <label htmlFor="raw-signal-category">Категория</label>
-              <select id="raw-signal-category" value={category} onChange={(event) => setCategory(event.target.value)}>
+          <MetricsFilterBar
+            isRefreshing={registryQuery.isFetching}
+            onRefresh={() => void registryQuery.refetch()}
+            onReset={() => {
+              setSearch('');
+              setCategory('all');
+              setDomain('all');
+              setQualityStatus('all');
+              setStatus('active');
+              setHasWarnings('all');
+              setRequired('all');
+              setUsedInMetrics('all');
+              setSort('code');
+            }}
+            appliedFilters={<span>{selectedSource ? displaySourceName(selectedSource) : 'Все источники'}</span>}
+            advancedFilters={(
+              <>
+                <Field label="Домен">
+                  <Select value={domain} onChange={(_, data) => setDomain(data.value)}>
+                    <option value="all">Все</option>
+                    {(facets?.domains ?? []).map((facet) => (
+                      <option key={canonicalDomainCode(facet.value)} value={canonicalDomainCode(facet.value)}>{displayDomain(facet.value)}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Статус">
+                  <Select value={status} onChange={(_, data) => setStatus(data.value)}>
+                    <option value="active">Активен</option><option value="draft">Черновик</option><option value="archived">Архив</option><option value="all">Все</option>
+                  </Select>
+                </Field>
+                <Field label="Предупреждения">
+                  <Select value={hasWarnings} onChange={(_, data) => setHasWarnings(data.value as typeof hasWarnings)}>
+                    <option value="all">Все</option><option value="true">Есть</option><option value="false">Нет</option>
+                  </Select>
+                </Field>
+                <Field label="Обязательный">
+                  <Select value={required} onChange={(_, data) => setRequired(data.value as typeof required)}>
+                    <option value="all">Все</option><option value="true">Да</option><option value="false">Нет</option>
+                  </Select>
+                </Field>
+                <Field label="Используется в метриках">
+                  <Select value={usedInMetrics} onChange={(_, data) => setUsedInMetrics(data.value as typeof usedInMetrics)}>
+                    <option value="all">Все</option><option value="true">Да</option><option value="false">Нет</option>
+                  </Select>
+                </Field>
+                <Field label="Сортировка">
+                  <Select value={sort} onChange={(_, data) => setSort(data.value)}>
+                    <option value="code">Код</option><option value="source">Источник</option><option value="category">Категория</option>
+                    <option value="quality">Качество</option><option value="missingRate">Доля пропусков</option>
+                    <option value="lastSeen">Последнее наблюдение</option><option value="usedInMetrics">Использование в метриках</option>
+                  </Select>
+                </Field>
+              </>
+            )}
+          >
+            <Field label="Поиск сигналов">
+              <SearchBox value={search} onChange={(_, data) => setSearch(data.value)} placeholder="Поиск сигналов" />
+            </Field>
+            <Field label="Категория">
+              <Select value={category} onChange={(_, data) => setCategory(data.value)}>
                 <option value="all">Все</option>
                 {(facets?.categories ?? []).map((facet) => (
                   <option key={facet.value} value={facet.value}>
                     {displayCategory(facet.value)}
                   </option>
                 ))}
-              </select>
-            </div>
-            <div className={styles.compactSelect}>
-              <label htmlFor="raw-signal-domain">Домен</label>
-              <select id="raw-signal-domain" value={domain} onChange={(event) => setDomain(event.target.value)}>
-                <option value="all">Все</option>
-                {(facets?.domains ?? []).map((facet) => (
-                  <option key={canonicalDomainCode(facet.value)} value={canonicalDomainCode(facet.value)}>
-                    {displayDomain(facet.value)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className={styles.compactSelect}>
-              <label htmlFor="raw-signal-quality">Качество</label>
-              <select id="raw-signal-quality" value={qualityStatus} onChange={(event) => setQualityStatus(event.target.value)}>
+              </Select>
+            </Field>
+            <Field label="Качество">
+              <Select value={qualityStatus} onChange={(_, data) => setQualityStatus(data.value)}>
                 <option value="all">Все</option>
                 <option value="excellent">Отлично</option>
                 <option value="good">Хорошо</option>
                 <option value="good_with_warnings">Есть предупреждения</option>
                 <option value="attention">Требует внимания</option>
                 <option value="critical">Критично</option>
-              </select>
-            </div>
-            <div className={styles.compactSelect}>
-              <label htmlFor="raw-signal-status">Статус</label>
-              <select id="raw-signal-status" value={status} onChange={(event) => setStatus(event.target.value)}>
-                <option value="active">Активен</option>
-                <option value="draft">Черновик</option>
-                <option value="archived">Архив</option>
-                <option value="all">Все</option>
-              </select>
-            </div>
-            <div className={styles.compactSelect}>
-              <label htmlFor="raw-signal-warnings">Предупреждения</label>
-              <select
-                id="raw-signal-warnings"
-                value={hasWarnings}
-                onChange={(event) => setHasWarnings(event.target.value as typeof hasWarnings)}
-              >
-                <option value="all">Все</option>
-                <option value="true">Есть</option>
-                <option value="false">Нет</option>
-              </select>
-            </div>
-            <div className={styles.compactSelect}>
-              <label htmlFor="raw-signal-required">Обязательный</label>
-              <select
-                id="raw-signal-required"
-                value={required}
-                onChange={(event) => setRequired(event.target.value as typeof required)}
-              >
-                <option value="all">Все</option>
-                <option value="true">Да</option>
-                <option value="false">Нет</option>
-              </select>
-            </div>
-            <div className={styles.compactSelect}>
-              <label htmlFor="raw-signal-used-in-metrics">В метриках</label>
-              <select
-                id="raw-signal-used-in-metrics"
-                value={usedInMetrics}
-                onChange={(event) => setUsedInMetrics(event.target.value as typeof usedInMetrics)}
-              >
-                <option value="all">Все</option>
-                <option value="true">Да</option>
-                <option value="false">Нет</option>
-              </select>
-            </div>
-            <div className={styles.compactSelect}>
-              <label htmlFor="raw-signal-sort">Сортировка</label>
-              <select id="raw-signal-sort" value={sort} onChange={(event) => setSort(event.target.value)}>
-                <option value="code">Код</option>
-                <option value="source">Источник</option>
-                <option value="category">Категория</option>
-                <option value="quality">Качество</option>
-                <option value="missingRate">Доля пропусков</option>
-                <option value="lastSeen">Последнее наблюдение</option>
-                <option value="usedInMetrics">Использование в метриках</option>
-              </select>
-            </div>
-            <span className={styles.catalogCount}>
-              <Filter size={14} />
-              {selectedSource ? displaySourceName(selectedSource) : 'Все источники'}
-            </span>
-          </div>
+              </Select>
+            </Field>
+          </MetricsFilterBar>
 
           {registryQuery.isLoading && !registry ? (
             <div className={styles.loadingState}>Загружаем реестр сигналов...</div>
           ) : registryQuery.error instanceof Error ? (
             <div className={styles.errorState}>Не удалось загрузить реестр: {registryQuery.error.message}</div>
           ) : (
-            <div className={styles.tableWrap}>
-              <table className={`${styles.dataTable} ${styles.rawSignalTable}`}>
-                <thead>
-                  <tr>
-                    <th>Сигнал</th>
-                    <th>Вид</th>
-                    <th>Статус</th>
-                    <th>Категория</th>
-                    <th>Источник</th>
-                    <th>Тип данных</th>
-                    <th>Ед.</th>
-                    <th>Формула</th>
-                    <th>Связи</th>
-                    <th>Метрики</th>
-                    <th>Домены</th>
-                    <th>Качество данных</th>
-                    <th>Доля пропусков</th>
-                    <th>Свежесть</th>
-                    <th>Объем 24ч</th>
-                    <th>Δ объема</th>
-                    <th>Владелец</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {signals.length === 0 ? (
-                    <tr>
-                      <td colSpan={17}>
-                        <div className={styles.emptyState}>Сигналы по текущим фильтрам не найдены.</div>
-                      </td>
-                    </tr>
-                  ) : (
-                    signals.map((signal) => (
-                      <tr
-                        key={signal.id}
-                        className={selectedSignal?.id === signal.id ? styles.selectedTableRow : undefined}
-                        onClick={() => setSelectedSignalId(signal.id)}
-                      >
-                        <td>
-                          <div className={styles.metricNameCell}>
-                            <span className={styles.metricName}>{displaySignalName(signal)}</span>
-                            <span className={styles.metricCode}>{signal.code}</span>
-                          </div>
-                        </td>
-                        <td>
-                          <span className={styles.groupPill}>{displaySignalType(signal.signalType)}</span>
-                        </td>
-                        <td>
-                          <span className={`${styles.statusPill} ${signalStatusToneClass(signal.status)}`}>
-                            {displaySignalStatus(signal.status)}
-                          </span>
-                        </td>
-                        <td>{displayCategory(signal.category)}</td>
-                        <td>{displaySourceName(signal.source)}</td>
-                        <td>{displayDataType(signal.dataType)}</td>
-                        <td>{displayUnit(signal.unit)}</td>
-                        <td className={styles.catalogFormulaCell}>{displayFormula(signal)}</td>
-                        <td>{signal.signalType === 'derived' ? signal.sourceSignalCount ?? 0 : signal.derivedSignalCount}</td>
-                        <td>{signal.usedInMetricsCount}</td>
-                        <td className={styles.catalogTextCell}>{displayDomains(signal.domains)}</td>
-                        <td>
-                          <span className={`${styles.statusPill} ${qualityToneClass(signal.quality.status)}`}>
-                            {qualityLabel(signal)}
-                          </span>
-                        </td>
-                        <td>{formatRate(signal.quality.missingRate)}</td>
-                        <td>{formatSeconds(signal.quality.freshnessSeconds)}</td>
-                        <td>{formatCompactNumber(signal.quality.volume24h ?? signal.quality.volume7d)}</td>
-                        <td className={Math.abs(signal.quality.volumeDeltaPercent ?? 0) >= 20 ? styles.warnValue : undefined}>
-                          {formatDeltaPercent(signal.quality.volumeDeltaPercent)}
-                        </td>
-                        <td>{signal.owner || '-'}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <AppDataGrid
+              items={signals}
+              columns={signalColumns}
+              getRowId={(signal) => signal.id}
+              getRowLabel={(signal) => `${displaySignalName(signal)}, ${displaySignalStatus(signal.status)}, ${qualityLabel(signal)}`}
+              ariaLabel="Реестр сигналов"
+              emptyTitle="Сигналы не найдены"
+              emptyDescription="Измените фильтры или добавьте новый сигнал."
+              onRowClick={(signal) => {
+                setSelectedSignalId(signal.id);
+                setDetailsDrawerOpen(true);
+              }}
+              pageSize={25}
+              pageResetKey={`${search}:${sourceId}:${signalType}:${category}:${domain}:${qualityStatus}:${status}:${hasWarnings}:${required}:${usedInMetrics}:${sort}`}
+              responsiveCards
+            />
           )}
-        </main>
+        </div>
 
-        <aside className={styles.metricDetailDrawer}>
+        <AppDetailsDrawer
+          open={detailsDrawerOpen && Boolean(selectedSignal)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setDetailsDrawerOpen(false);
+              setSelectedSignalId('');
+            }
+          }}
+          title={selectedSignal ? displaySignalName(selectedSignal) : 'Детали сигнала'}
+          ariaLabel="Детали сигнала"
+          size="large"
+          actions={selectedSignal ? (
+            <>
+              <Button appearance="secondary" icon={<Edit3 size={16} />} onClick={openEditSignal}>Редактировать</Button>
+              {selectedSignal.status === 'archived' ? (
+                <Button appearance="primary" icon={<CheckCircle2 size={16} />} onClick={() => handleSignalStatus('active')}>Активировать</Button>
+              ) : (
+                <Button appearance="secondary" icon={<Archive size={16} />} onClick={() => handleSignalStatus('archived')}>Архивировать</Button>
+              )}
+            </>
+          ) : undefined}
+        >
           {selectedSignal ? (
             <>
-              <div className={styles.metricDrawerHeader}>
-                <div>
-                  <h2>{displaySignalName(selectedSignal)}</h2>
-                  <div className={styles.cardMeta}>
-                    <span className={styles.groupPill}>{selectedSignal.code}</span>
-                    <span className={styles.groupPill}>{displaySignalType(selectedSignal.signalType)}</span>
-                    <span className={`${styles.statusPill} ${signalStatusToneClass(selectedSignal.status)}`}>
-                      {displaySignalStatus(selectedSignal.status)}
-                    </span>
-                    <span className={`${styles.statusPill} ${qualityToneClass(selectedSignal.quality.status)}`}>
-                      {qualityLabel(selectedSignal)}
-                    </span>
-                  </div>
-                </div>
-                <div className={styles.drawerActions}>
-                  <button type="button" className={styles.iconButton} onClick={openEditSignal} title="Редактировать">
-                    <Edit3 size={16} />
-                  </button>
-                  {selectedSignal.status === 'archived' ? (
-                    <button type="button" className={styles.iconButton} onClick={() => handleSignalStatus('active')} title="Активировать">
-                      <CheckCircle2 size={16} />
-                    </button>
-                  ) : (
-                    <button type="button" className={styles.iconButton} onClick={() => handleSignalStatus('archived')} title="Архивировать">
-                      <Archive size={16} />
-                    </button>
-                  )}
-                </div>
+              <div className={styles.cardMeta}>
+                <span className={styles.groupPill}>{selectedSignal.code}</span>
+                <span className={styles.groupPill}>{displaySignalType(selectedSignal.signalType)}</span>
+                <StatusPill value={selectedSignal.status} />
+                <StatusPill value={selectedSignal.quality.status} />
               </div>
 
               <section className={styles.drawerSection}>
@@ -1057,13 +1037,13 @@ export const RawSignalRegistryPage: React.FC = () => {
                   </div>
                   <div className={styles.detailRow}>
                     <span>Источник</span>
-                    <button
+                    <Button
                       type="button"
                       className={styles.ghostButton}
                       onClick={() => navigate('/agentops/source-health')}
                     >
                       {displaySourceName(selectedSignal.source)}
-                    </button>
+                    </Button>
                   </div>
                   <div className={styles.detailRow}>
                     <span>Тип данных</span>
@@ -1150,13 +1130,13 @@ export const RawSignalRegistryPage: React.FC = () => {
                 <div className={styles.detailList}>
                   {(selectedDetail?.metrics ?? []).map((metric) => (
                     <div className={styles.detailRow} key={metric.metricId}>
-                      <button
+                      <Button
                         type="button"
                         className={styles.ghostButton}
                         onClick={() => navigate('/agentops/metric-catalog')}
                       >
                         {displayMetricName(metric)}
-                      </button>
+                      </Button>
                       <strong>{displayMetricRole(metric.role)} · {formatConfidence(metric.confidence)}</strong>
                     </div>
                   ))}
@@ -1320,67 +1300,61 @@ export const RawSignalRegistryPage: React.FC = () => {
                 </div>
               </section>
             </>
-          ) : registryQuery.isLoading ? (
-            <div className={styles.loadingState}>Выбираем сигнал...</div>
-          ) : (
-            <div className={styles.emptyState}>Выберите сигнал в таблице.</div>
-          )}
-        </aside>
+          ) : null}
+        </AppDetailsDrawer>
           </div>
         </div>
       </div>
 
       {signalModalMode ? (
-        <div className={styles.modalBackdrop} role="presentation">
-          <form className={styles.metricFormModal} onSubmit={handleSaveSignal}>
-            <div className={styles.modalHeader}>
-              <div>
-                <h2>{signalModalMode === 'edit' ? 'Редактировать сигнал' : 'Новый сигнал'}</h2>
-                <p>Опишите источник, формулу, качество и связи сигнала с метриками.</p>
-              </div>
-              <button type="button" className={styles.iconButton} onClick={closeSignalModal} disabled={savingSignal}>
-                <X size={18} />
-              </button>
-            </div>
-
+        <AppDialog
+          open
+          onOpenChange={(open) => !open && closeSignalModal()}
+          title={signalModalMode === 'edit' ? 'Редактировать сигнал' : 'Новый сигнал'}
+          width={900}
+          actions={(
+            <>
+              <Button appearance="secondary" onClick={closeSignalModal} disabled={savingSignal}>Отмена</Button>
+              <Button appearance="primary" type="submit" form="raw-signal-form" disabled={savingSignal}>
+                {savingSignal ? 'Сохраняем…' : 'Сохранить'}
+              </Button>
+            </>
+          )}
+        >
+          <p>Опишите источник, формулу, качество и связи сигнала с метриками.</p>
+          <form id="raw-signal-form" onSubmit={handleSaveSignal}>
             <div className={styles.metricFormGrid}>
-              <label>
-                Код
-                <input className={styles.input} value={signalForm.code} onChange={(event) => setSignalForm({ ...signalForm, code: event.target.value })} />
-              </label>
-              <label>
-                Название
-                <input className={styles.input} value={signalForm.displayName} onChange={(event) => setSignalForm({ ...signalForm, displayName: event.target.value })} />
-              </label>
-              <label>
-                Вид
-                <select className={styles.select} value={signalForm.signalType} onChange={(event) => setSignalForm({ ...signalForm, signalType: event.target.value })}>
+              <Field label="Код" required>
+                <Input value={signalForm.code} onChange={(_, data) => setSignalForm({ ...signalForm, code: data.value })} />
+              </Field>
+              <Field label="Название" required>
+                <Input value={signalForm.displayName} onChange={(_, data) => setSignalForm({ ...signalForm, displayName: data.value })} />
+              </Field>
+              <Field label="Вид">
+                <Select value={signalForm.signalType} onChange={(_, data) => setSignalForm({ ...signalForm, signalType: data.value })}>
                   <option value="raw">Сырой</option>
                   <option value="derived">Производный</option>
-                </select>
-              </label>
-              <label>
-                Статус
-                <select className={styles.select} value={signalForm.status} onChange={(event) => setSignalForm({ ...signalForm, status: event.target.value })}>
+                </Select>
+              </Field>
+              <Field label="Статус">
+                <Select value={signalForm.status} onChange={(_, data) => setSignalForm({ ...signalForm, status: data.value })}>
                   <option value="draft">Черновик</option>
                   <option value="active">Активен</option>
                   <option value="archived">Архив</option>
-                </select>
-              </label>
-              <label>
-                Источник
-                <select className={styles.select} value={signalForm.sourceId} onChange={(event) => setSignalForm({ ...signalForm, sourceId: event.target.value })}>
+                </Select>
+              </Field>
+              <Field label="Источник" required>
+                <Select value={signalForm.sourceId} onChange={(_, data) => setSignalForm({ ...signalForm, sourceId: data.value })}>
                   <option value="">Выберите источник</option>
                   {sources.map((source) => (
                     <option key={source.id} value={source.id}>
                       {displaySourceName(source)}
                     </option>
                   ))}
-                </select>
-              </label>
-              <label>
-                Категория
-                <select className={styles.select} value={signalForm.category} onChange={(event) => setSignalForm({ ...signalForm, category: event.target.value })}>
+                </Select>
+              </Field>
+              <Field label="Категория" required>
+                <Select value={signalForm.category} onChange={(_, data) => setSignalForm({ ...signalForm, category: data.value })}>
                   <option value="">Выберите категорию</option>
                   {(facets?.categories ?? []).map((facet) => (
                     <option key={facet.value} value={facet.value}>
@@ -1390,77 +1364,55 @@ export const RawSignalRegistryPage: React.FC = () => {
                   {signalForm.category && !(facets?.categories ?? []).some((facet) => facet.value === signalForm.category) ? (
                     <option value={signalForm.category}>{displayCategory(signalForm.category)}</option>
                   ) : null}
-                </select>
-              </label>
-              <label>
-                Тип данных
-                <select className={styles.select} value={signalForm.dataType} onChange={(event) => setSignalForm({ ...signalForm, dataType: event.target.value })}>
+                </Select>
+              </Field>
+              <Field label="Тип данных">
+                <Select value={signalForm.dataType} onChange={(_, data) => setSignalForm({ ...signalForm, dataType: data.value })}>
                   <option value="integer">Целое</option>
                   <option value="decimal">Дробное</option>
                   <option value="boolean">Булево</option>
                   <option value="string">Строка</option>
-                </select>
-              </label>
-              <label>
-                Единица
-                <input className={styles.input} value={signalForm.unit} onChange={(event) => setSignalForm({ ...signalForm, unit: event.target.value })} />
-              </label>
-              <label>
-                Частота
-                <select className={styles.select} value={signalForm.frequency} onChange={(event) => setSignalForm({ ...signalForm, frequency: event.target.value })}>
+                </Select>
+              </Field>
+              <Field label="Единица">
+                <Input value={signalForm.unit} onChange={(_, data) => setSignalForm({ ...signalForm, unit: data.value })} />
+              </Field>
+              <Field label="Частота">
+                <Select value={signalForm.frequency} onChange={(_, data) => setSignalForm({ ...signalForm, frequency: data.value })}>
                   <option value="per_run">на запуск</option>
                   <option value="per_query">на запрос</option>
                   <option value="per_scenario">на сценарий</option>
-                </select>
-              </label>
-              <label className={styles.checkboxLine}>
-                <input type="checkbox" checked={signalForm.required} onChange={(event) => setSignalForm({ ...signalForm, required: event.target.checked })} />
-                Обязательный сигнал
-              </label>
-              <label className={styles.formWide}>
-                Описание
-                <textarea className={styles.input} rows={3} value={signalForm.description} onChange={(event) => setSignalForm({ ...signalForm, description: event.target.value })} />
-              </label>
-              <label>
-                Владелец
-                <input className={styles.input} value={signalForm.owner} onChange={(event) => setSignalForm({ ...signalForm, owner: event.target.value })} />
-              </label>
-              <label>
-                Домены
-                <input className={styles.input} value={signalForm.domains} onChange={(event) => setSignalForm({ ...signalForm, domains: event.target.value })} placeholder="RAG, Финансы, Безопасность" />
-              </label>
-              <label className={styles.formWide}>
-                Формула
-                <input className={styles.input} value={signalForm.formula} onChange={(event) => setSignalForm({ ...signalForm, formula: event.target.value })} placeholder="prompt_tokens + completion_tokens" />
-              </label>
-              <label>
-                Исходные сигналы
-                <input className={styles.input} value={signalForm.sourceSignalCodes} onChange={(event) => setSignalForm({ ...signalForm, sourceSignalCodes: event.target.value })} placeholder="prompt_tokens, completion_tokens" />
-              </label>
-              <label>
-                Производные сигналы
-                <input className={styles.input} value={signalForm.derivedSignalCodes} onChange={(event) => setSignalForm({ ...signalForm, derivedSignalCodes: event.target.value })} placeholder="total_tokens, token_waste_rate" />
-              </label>
-              <label className={styles.formWide}>
-                Конфигурация формулы JSON
-                <textarea className={styles.input} rows={4} value={signalForm.formulaConfig} onChange={(event) => setSignalForm({ ...signalForm, formulaConfig: event.target.value })} />
-              </label>
-              <label className={styles.formWide}>
-                Пороги качества JSON
-                <textarea className={styles.input} rows={4} value={signalForm.qualityThresholds} onChange={(event) => setSignalForm({ ...signalForm, qualityThresholds: event.target.value })} placeholder='{"missingRateWarning":0.0002,"freshnessWarningSeconds":300}' />
-              </label>
+                </Select>
+              </Field>
+              <Checkbox checked={signalForm.required} onChange={(_, data) => setSignalForm({ ...signalForm, required: data.checked === true })} label="Обязательный сигнал" />
+              <Field label="Описание" className={styles.formWide}>
+                <Textarea resize="vertical" rows={3} value={signalForm.description} onChange={(_, data) => setSignalForm({ ...signalForm, description: data.value })} />
+              </Field>
+              <Field label="Владелец">
+                <Input value={signalForm.owner} onChange={(_, data) => setSignalForm({ ...signalForm, owner: data.value })} />
+              </Field>
+              <Field label="Домены" hint="Перечислите коды через запятую">
+                <Input value={signalForm.domains} onChange={(_, data) => setSignalForm({ ...signalForm, domains: data.value })} placeholder="RAG, Финансы, Безопасность" />
+              </Field>
+              <Field label="Формула" className={styles.formWide}>
+                <Input value={signalForm.formula} onChange={(_, data) => setSignalForm({ ...signalForm, formula: data.value })} placeholder="prompt_tokens + completion_tokens" />
+              </Field>
+              <Field label="Исходные сигналы">
+                <Input value={signalForm.sourceSignalCodes} onChange={(_, data) => setSignalForm({ ...signalForm, sourceSignalCodes: data.value })} placeholder="prompt_tokens, completion_tokens" />
+              </Field>
+              <Field label="Производные сигналы">
+                <Input value={signalForm.derivedSignalCodes} onChange={(_, data) => setSignalForm({ ...signalForm, derivedSignalCodes: data.value })} placeholder="total_tokens, token_waste_rate" />
+              </Field>
+              <Field label="Конфигурация формулы JSON" className={styles.formWide}>
+                <Textarea resize="vertical" rows={4} value={signalForm.formulaConfig} onChange={(_, data) => setSignalForm({ ...signalForm, formulaConfig: data.value })} />
+              </Field>
+              <Field label="Пороги качества JSON" className={styles.formWide}>
+                <Textarea resize="vertical" rows={4} value={signalForm.qualityThresholds} onChange={(_, data) => setSignalForm({ ...signalForm, qualityThresholds: data.value })} placeholder='{"missingRateWarning":0.0002,"freshnessWarningSeconds":300}' />
+              </Field>
             </div>
 
-            <div className={styles.modalFooter}>
-              <button type="button" className={styles.secondaryButton} onClick={closeSignalModal} disabled={savingSignal}>
-                Отмена
-              </button>
-              <button type="submit" className={styles.primaryButton} disabled={savingSignal}>
-                {savingSignal ? 'Сохраняем...' : 'Сохранить'}
-              </button>
-            </div>
           </form>
-        </div>
+        </AppDialog>
       ) : null}
     </AgentOpsGovernanceTemplate>
   );

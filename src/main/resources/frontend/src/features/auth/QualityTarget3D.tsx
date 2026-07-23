@@ -325,12 +325,18 @@ const createStoneTextures = (lightMode: boolean) => {
 
 type QualityTarget3DProps = {
   colorMode?: 'light' | 'dark';
+  onCenterClick?: () => void;
 };
 
-export const QualityTarget3D = ({ colorMode = 'dark' }: QualityTarget3DProps) => {
+export const QualityTarget3D = ({ colorMode = 'dark', onCenterClick }: QualityTarget3DProps) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const onCenterClickRef = useRef(onCenterClick);
   const lightMode = colorMode === 'light';
+
+  useEffect(() => {
+    onCenterClickRef.current = onCenterClick;
+  }, [onCenterClick]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -536,7 +542,7 @@ export const QualityTarget3D = ({ colorMode = 'dark' }: QualityTarget3DProps) =>
         { parent: innerRingGroup, wireMaterial: innerRingWireMaterial },
       ));
     }
-    addTargetPiece(
+    const centerShellIndex = addTargetPiece(
       centerBezel,
       new THREE.Vector3(0, 0, 0.02),
       new THREE.Euler(0, 0, 0),
@@ -619,21 +625,35 @@ export const QualityTarget3D = ({ colorMode = 'dark' }: QualityTarget3DProps) =>
     const nextAmbientRandom = () => pseudoRandom(9_173 + ambientRandomStep++ * 17.31);
     let nextAmbientWaveAt = AMBIENT_WAVE_MIN_INTERVAL_SECONDS
       + nextAmbientRandom() * (AMBIENT_WAVE_MAX_INTERVAL_SECONDS - AMBIENT_WAVE_MIN_INTERVAL_SECONDS);
-    const handlePointerMove = (event: PointerEvent) => {
+    const updatePointer = (event: MouseEvent | PointerEvent) => {
       const bounds = canvas.getBoundingClientRect();
       pointer.set(
         ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
         -((event.clientY - bounds.top) / bounds.height) * 2 + 1,
       );
+    };
+    const handlePointerMove = (event: PointerEvent) => {
+      updatePointer(event);
       pointerInside = true;
     };
     const handlePointerLeave = () => {
       pointerInside = false;
       hoveredShell = -1;
       pointer.set(-2, -2);
+      delete canvas.dataset.centerHovered;
+    };
+    const handleClick = (event: MouseEvent) => {
+      if (!onCenterClickRef.current) return;
+      updatePointer(event);
+      scene.updateMatrixWorld(true);
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(raycastTargets, false)[0];
+      const shellIndex = Number(hit?.object.userData.qualityShell ?? -1);
+      if (shellIndex === centerShellIndex) onCenterClickRef.current();
     };
     canvas.addEventListener('pointermove', handlePointerMove);
     canvas.addEventListener('pointerleave', handlePointerLeave);
+    canvas.addEventListener('click', handleClick);
 
     const scrollRoot = stage.closest<HTMLElement>('[data-auth-scroll]');
     const landing = scrollRoot?.querySelector<HTMLElement>('[data-quality-landing]') ?? null;
@@ -775,6 +795,11 @@ export const QualityTarget3D = ({ colorMode = 'dark' }: QualityTarget3DProps) =>
 
       if (hoveredShell >= 0) hoverActive = Math.min(hoverActive + delta * 5, 1);
       else hoverActive = Math.max(hoverActive - delta * 2.5, 0);
+      if (onCenterClickRef.current && hoveredShell === centerShellIndex) {
+        canvas.dataset.centerHovered = 'true';
+      } else {
+        delete canvas.dataset.centerHovered;
+      }
 
       if (
         !prefersReducedMotion
@@ -874,6 +899,7 @@ export const QualityTarget3D = ({ colorMode = 'dark' }: QualityTarget3DProps) =>
       resizeObserver.disconnect();
       canvas.removeEventListener('pointermove', handlePointerMove);
       canvas.removeEventListener('pointerleave', handlePointerLeave);
+      canvas.removeEventListener('click', handleClick);
       scrollRoot?.removeEventListener('scroll', updateScrollProgress);
       composer.dispose();
       renderer.dispose();

@@ -110,6 +110,7 @@ public class IamSecurityProperties {
     public static class Bootstrap {
         private boolean enabled;
         private boolean failOnEmpty;
+        private boolean allowInsecureLocalDefault;
         private String username = "";
         private String displayName = "";
         private String email = "";
@@ -119,6 +120,10 @@ public class IamSecurityProperties {
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
         public boolean isFailOnEmpty() { return failOnEmpty; }
         public void setFailOnEmpty(boolean failOnEmpty) { this.failOnEmpty = failOnEmpty; }
+        public boolean isAllowInsecureLocalDefault() { return allowInsecureLocalDefault; }
+        public void setAllowInsecureLocalDefault(boolean allowInsecureLocalDefault) {
+            this.allowInsecureLocalDefault = allowInsecureLocalDefault;
+        }
         public String getUsername() { return username; }
         public void setUsername(String username) { this.username = username; }
         public String getDisplayName() { return displayName; }

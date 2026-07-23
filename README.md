@@ -111,19 +111,24 @@ graph TD
 2. **Запустите всю инфраструктуру:**
    Эта команда соберет Docker-образ приложения и запустит все необходимые сервисы, включая автоматическую загрузку
    LLM-моделей.
+   Создайте единый локальный `.env`. Он одновременно используется Docker Compose и Spring Boot/IntelliJ.
+   Для базового Compose обязательны следующие секреты:
+   ```dotenv
+   POSTGRES_SUPERUSER_PASSWORD=replace-with-strong-secret
+   APP_DB_MIGRATION_PASSWORD=replace-with-distinct-strong-secret
+   APP_DB_RUNTIME_PASSWORD=replace-with-distinct-strong-secret
+   APP_DB_AUDIT_QUERY_PASSWORD=replace-with-distinct-strong-secret
+   APP_DB_AUDIT_RETENTION_PASSWORD=replace-with-distinct-strong-secret
+   APP_AUDIT_CURSOR_HMAC_SECRET=replace-with-at-least-32-byte-secret
+   APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET=replace-with-an-independent-random-32-byte-secret
+   APP_INTEGRATIONS_NEO4J_PASSWORD=replace-with-delimiter-safe-hex-or-base64url-secret
+   ```
+   Затем запустите стек:
    ```bash
-   cp .env.example .env
-   # Замените все replace-with-* значения уникальными секретами.
    docker compose up --build -d
    ```
    **Внимание:** Первый запуск может занять 10-30 минут для скачивания моделей. Следите за процессом:
    `docker logs -f rag-ollama-init`. Последующие запуски будут быстрыми благодаря идемпотентному скрипту.
-
-   Для production добавьте hardened override. При первой инициализации также
-   раскомментируйте одноразовый IAM bootstrap-блок в `.env`:
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.production.yml --env-file .env up --build -d
-   ```
 
 3. **Проверьте состояние:**
    ```bash

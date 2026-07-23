@@ -36,6 +36,7 @@ export const useScenarioLibrary = (query: ScenarioLibraryQuery = {}) =>
   useQuery({
     queryKey: scenarioLibraryQueryKey(query),
     queryFn: () => scenarioLibraryApi.getLibrary(query),
+    placeholderData: (previousData) => previousData,
   });
 
 export const useScenarioPackageDetail = (packageId?: string, projectId?: string) =>

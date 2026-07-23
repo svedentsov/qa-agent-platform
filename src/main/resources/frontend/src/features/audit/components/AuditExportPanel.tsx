@@ -1,5 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, FileDown, LoaderCircle, ShieldAlert } from 'lucide-react';
+import {
+  Accordion,
+  AccordionHeader,
+  AccordionItem,
+  AccordionPanel,
+  Button,
+  Field,
+  MessageBar,
+  MessageBarBody,
+  Select,
+  Spinner,
+} from '@fluentui/react-components';
+import {
+  ArrowDownload20Regular,
+  DocumentArrowDown20Regular,
+  ShieldError20Regular,
+} from '@fluentui/react-icons';
+import { AppStatusBadge } from '../../../components/fluent';
 import { ReauthenticateDialog } from '../../iam/components/ReauthenticateDialog';
 import { auditApi, AuditApiError } from '../api/auditApi';
 import type {
@@ -168,72 +185,86 @@ export const AuditExportPanel = ({ filters }: { filters: AuditListFilters }) => 
   }, [createExport, downloadExport, reauthAction]);
 
   return (
-    <section className={styles.exportPanel} aria-labelledby="audit-export-title">
-      <div className={styles.exportHeading}>
-        <div>
-          <p className={styles.eyebrow}><FileDown size={15} aria-hidden="true" /> Защищённая выгрузка</p>
-          <h2 id="audit-export-title">Экспорт текущей выборки</h2>
-        </div>
-        <label className={styles.exportFormat}>
-          <span>Формат</span>
-          <select value={format} onChange={(event) => setFormat(event.target.value as AuditExportFormat)} disabled={busy || Boolean(job && ACTIVE_STATUSES.has(job.status))}>
-            <option value="CSV">CSV</option>
-            <option value="JSON">JSON</option>
-          </select>
-        </label>
-      </div>
+    <section className={styles.exportPanel} aria-label="Экспорт аудита">
+      <Accordion collapsible>
+        <AccordionItem value="audit-export">
+          <AccordionHeader icon={<DocumentArrowDown20Regular />}>
+            Экспорт текущей выборки{job ? ` · ${STATUS_LABELS[job.status] || job.status}` : ''}
+          </AccordionHeader>
+          <AccordionPanel>
+            <div className={styles.exportContent}>
+              <Field label="Формат" className={styles.exportFormat}>
+                <Select
+                  value={format}
+                  onChange={(_, data) => setFormat(data.value as AuditExportFormat)}
+                  disabled={busy || Boolean(job && ACTIVE_STATUSES.has(job.status))}
+                >
+                  <option value="CSV">CSV</option>
+                  <option value="JSON">JSON</option>
+                </Select>
+              </Field>
 
-      <p>
-        Будут применены текущие server-side фильтры: {filterSummary(filters)}. Часовой пояс файла: <code>{timezone}</code>.
-      </p>
-      <p className={styles.exportPeriod}>
-        Период: {filters.from ? formatLocalTime(filters.from) : 'начало серверного периода'} — {filters.to ? formatLocalTime(filters.to) : 'текущее время'}.
-      </p>
+              <p>
+                Будут применены текущие server-side фильтры: {filterSummary(filters)}. Часовой пояс файла: <code>{timezone}</code>.
+              </p>
+              <p className={styles.exportPeriod}>
+                Период: {filters.from ? formatLocalTime(filters.from) : 'начало серверного периода'} — {filters.to ? formatLocalTime(filters.to) : 'текущее время'}.
+              </p>
 
-      {!job && (
-        <button type="button" className={styles.secondaryButton} disabled={busy} onClick={() => setReauthAction('create')}>
-          {busy ? <LoaderCircle className={styles.spinner} size={16} aria-hidden="true" /> : <FileDown size={16} aria-hidden="true" />}
-          Подтвердить и создать экспорт
-        </button>
-      )}
+              {!job && (
+                <Button
+                  appearance="secondary"
+                  icon={busy ? <Spinner size="tiny" /> : <DocumentArrowDown20Regular />}
+                  disabled={busy}
+                  onClick={() => setReauthAction('create')}
+                >
+                  Подтвердить и создать экспорт
+                </Button>
+              )}
 
-      {job && (
-        <div className={styles.exportJob} aria-live="polite">
-          <div>
-            <span>Статус</span>
-            <strong>{STATUS_LABELS[job.status] || job.status}</strong>
-          </div>
-          <div><span>Строки</span><strong>{job.rowCount.toLocaleString('ru-RU')}</strong></div>
-          <div><span>Размер</span><strong>{byteLabel(job.byteCount)}</strong></div>
-          <div>
-            <span>Доступен до</span>
-            <strong>{formatLocalTime(job.expiresAt)}</strong>
-            <span className={styles.srOnly}>UTC {formatUtcTime(job.expiresAt)}</span>
-          </div>
-          {job.failureCode && <p className={styles.sensitiveError} role="alert">Код ошибки: <code>{job.failureCode}</code></p>}
-          {ACTIVE_STATUSES.has(job.status) && <p className={styles.muted}><LoaderCircle className={styles.spinner} size={15} aria-hidden="true" /> Сервер формирует файл асинхронно…</p>}
-          {job.status === 'COMPLETED' && (
-            <button type="button" className={styles.primaryButton} disabled={busy} onClick={() => setReauthAction('download')}>
-              <Download size={16} aria-hidden="true" /> Скачать один раз
-            </button>
-          )}
-          {job.status === 'DOWNLOADED' && (
-            <p className={styles.exportNotice}><ShieldAlert size={16} aria-hidden="true" /> Одноразовый токен очищен, artifact отозван.</p>
-          )}
-          {['FAILED', 'CANCELLED', 'EXPIRED', 'DOWNLOADED'].includes(job.status) && (
-            <button type="button" className={styles.linkButton} onClick={() => {
-              downloadTokenRef.current = undefined;
-              setJob(undefined);
-              setError('');
-            }}>Создать новый экспорт</button>
-          )}
-        </div>
-      )}
+              {job && (
+                <div className={styles.exportJob} aria-live="polite">
+                  <div>
+                    <span>Статус</span>
+                    <AppStatusBadge tone={job.status === 'COMPLETED' ? 'success' : ACTIVE_STATUSES.has(job.status) ? 'informative' : 'neutral'}>
+                      {STATUS_LABELS[job.status] || job.status}
+                    </AppStatusBadge>
+                  </div>
+                  <div><span>Строки</span><strong>{job.rowCount.toLocaleString('ru-RU')}</strong></div>
+                  <div><span>Размер</span><strong>{byteLabel(job.byteCount)}</strong></div>
+                  <div>
+                    <span>Доступен до</span>
+                    <strong>{formatLocalTime(job.expiresAt)}</strong>
+                    <span className={styles.srOnly}>UTC {formatUtcTime(job.expiresAt)}</span>
+                  </div>
+                  {job.failureCode && <MessageBar intent="error" role="alert"><MessageBarBody>Код ошибки: <code>{job.failureCode}</code></MessageBarBody></MessageBar>}
+                  {ACTIVE_STATUSES.has(job.status) && <div className={styles.muted}><Spinner size="tiny" /> Сервер формирует файл асинхронно…</div>}
+                  {job.status === 'COMPLETED' && (
+                    <Button appearance="primary" icon={<ArrowDownload20Regular />} disabled={busy} onClick={() => setReauthAction('download')}>
+                      Скачать один раз
+                    </Button>
+                  )}
+                  {job.status === 'DOWNLOADED' && (
+                    <p className={styles.exportNotice}><ShieldError20Regular aria-hidden="true" /> Одноразовый токен очищен, артефакт отозван.</p>
+                  )}
+                  {['FAILED', 'CANCELLED', 'EXPIRED', 'DOWNLOADED'].includes(job.status) && (
+                    <Button appearance="subtle" onClick={() => {
+                      downloadTokenRef.current = undefined;
+                      setJob(undefined);
+                      setError('');
+                    }}>Создать новый экспорт</Button>
+                  )}
+                </div>
+              )}
 
-      {error && <p className={styles.sensitiveError} role="alert">{error}</p>}
-      <p className={styles.exportSecurityNote}>
-        Создание и скачивание требуют повторной аутентификации. Одноразовый токен хранится только в памяти этой страницы и не попадает в URL или browser storage.
-      </p>
+              {error && <MessageBar intent="error" role="alert"><MessageBarBody>{error}</MessageBarBody></MessageBar>}
+              <p className={styles.exportSecurityNote}>
+                Создание и скачивание требуют повторной аутентификации. Одноразовый токен хранится только в памяти этой страницы и не попадает в URL или browser storage.
+              </p>
+            </div>
+          </AccordionPanel>
+        </AccordionItem>
+      </Accordion>
 
       <ReauthenticateDialog
         open={Boolean(reauthAction)}

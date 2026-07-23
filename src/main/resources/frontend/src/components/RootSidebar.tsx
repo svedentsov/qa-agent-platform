@@ -43,11 +43,22 @@ import {
 import { useRouter } from '../hooks/useRouter';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
 import { useTestCasesStore } from '../features/tms/useTestCasesStore';
-import { useSidebarStore } from '../state/useSidebarStore';
+import {
+  clampRootSidebarWidth,
+  getCompactRootSidebarMaximumWidth,
+  getRootSidebarDragWidth,
+  getRootSidebarMaximumWidth,
+  ROOT_SIDEBAR_COLLAPSE_THRESHOLD,
+  ROOT_SIDEBAR_DEFAULT_WIDTH,
+  ROOT_SIDEBAR_KEYBOARD_STEP,
+  ROOT_SIDEBAR_MIN_WIDTH,
+  syncSidebarWidth,
+  useSidebarStore,
+} from '../state/useSidebarStore';
 import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
 import { SidebarHeader } from './SidebarHeader';
-import { ScrollOverlay } from './scroll/organisms/ScrollOverlay';
+import { StorybookScrollArea } from './scroll/organisms/StorybookScrollArea';
 import { useUserStore } from '../state/useUserStore';
 import { useAuditNavigationCapability } from '../features/audit/hooks/useAuditNavigationCapability';
 import { canUseAdminControlPlane, PERMISSIONS } from '../features/iam/permissions/permissionSelectors';
@@ -74,6 +85,16 @@ const isPrimaryMousePointer = (event: ReactPointerEvent<HTMLElement>) => (
   (!event.pointerType || event.pointerType === 'mouse') && (event.button === 0 || event.button === undefined)
 );
 
+interface SidebarResizeSession {
+  pointerId: number;
+  startX: number;
+  sidebarLeft: number;
+  startRenderedWidth: number;
+  startedCollapsed: boolean;
+  currentPointerWidth: number;
+  currentWidth: number;
+}
+
 interface NavItemProps extends NavLeaf {
   isActive: boolean;
   isKeyboardHidden?: boolean;
@@ -94,11 +115,11 @@ const NavItem = ({ href, label, icon, isActive, isKeyboardHidden, isSubItem }: N
     }, 0);
   }, []);
 
-  const navigateFromPress = useCallback((e: ReactMouseEvent<HTMLButtonElement> | ReactPointerEvent<HTMLButtonElement>) => {
-    const button = e.button ?? 0;
+  const navigateFromPress = useCallback((event: ReactMouseEvent<HTMLButtonElement> | ReactPointerEvent<HTMLButtonElement>) => {
+    const button = event.button ?? 0;
 
-    if (e.ctrlKey || e.metaKey || button === 1) {
-      e.preventDefault();
+    if (event.ctrlKey || event.metaKey || button === 1) {
+      event.preventDefault();
       window.open(href, '_blank');
       return true;
     }
@@ -118,44 +139,31 @@ const NavItem = ({ href, label, icon, isActive, isKeyboardHidden, isSubItem }: N
     return true;
   }, [href, isOnTestCaseEditPage, isTestCaseFormDirty, navigate]);
 
-  const handlePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (e.pointerType && e.pointerType !== 'mouse') {
-      return;
-    }
-
-    if (e.button !== 0 && e.button !== 1 && e.button !== undefined) {
-      return;
-    }
-
-    suppressNextClickRef.current = navigateFromPress(e);
+  const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType && event.pointerType !== 'mouse') return;
+    if (event.button !== 0 && event.button !== 1 && event.button !== undefined) return;
+    suppressNextClickRef.current = navigateFromPress(event);
   };
 
-  const handlePointerUp = () => {
-    clearSuppressedClick();
-  };
-
+  const handlePointerUp = () => clearSuppressedClick();
   const handlePointerCancel = () => {
     suppressNextClickRef.current = false;
   };
-
-  const handleClick = (e: ReactMouseEvent<HTMLButtonElement>) => {
+  const handleClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (suppressNextClickRef.current) {
-      e.preventDefault();
+      event.preventDefault();
       suppressNextClickRef.current = false;
       return;
     }
-
-    navigateFromPress(e);
+    navigateFromPress(event);
   };
-
-  const handleAuxClick = (e: ReactMouseEvent<HTMLButtonElement>) => {
+  const handleAuxClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (suppressNextClickRef.current) {
-      e.preventDefault();
+      event.preventDefault();
       suppressNextClickRef.current = false;
       return;
     }
-
-    navigateFromPress(e);
+    navigateFromPress(event);
   };
 
   return (
@@ -188,41 +196,27 @@ interface NavGroupItemProps {
 
 const NavGroupItem = ({ group, isActive, isOpen, isCollapsed, activeNavId, onToggle }: NavGroupItemProps) => {
   const suppressNextClickRef = useRef(false);
-
   const clearSuppressedClick = useCallback(() => {
     window.setTimeout(() => {
       suppressNextClickRef.current = false;
     }, 0);
   }, []);
-
-  const triggerToggleFromPress = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!isPrimaryMousePointer(e)) {
-      return;
-    }
-
+  const triggerToggleFromPress = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!isPrimaryMousePointer(event)) return;
     suppressNextClickRef.current = true;
     onToggle();
   };
-
-  const handlePointerUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (e.pointerType === 'mouse') {
-      e.currentTarget.blur();
-    }
-
+  const handlePointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === 'mouse') event.currentTarget.blur();
     clearSuppressedClick();
   };
-
-  const handlePointerCancel = () => {
-    clearSuppressedClick();
-  };
-
-  const handleClick = (e: ReactMouseEvent<HTMLButtonElement>) => {
+  const handlePointerCancel = () => clearSuppressedClick();
+  const handleClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (suppressNextClickRef.current) {
-      e.preventDefault();
+      event.preventDefault();
       suppressNextClickRef.current = false;
       return;
     }
-
     onToggle();
   };
 
@@ -262,12 +256,101 @@ export const RootSidebar = () => {
   const canViewUsers = canUseAdminControlPlane(user, PERMISSIONS.IAM_USERS_VIEW);
   const canViewRoles = canUseAdminControlPlane(user, PERMISSIONS.IAM_ROLES_VIEW);
   const isCollapsed = useSidebarStore((state) => state.isCollapsed);
+  const expandedWidth = useSidebarStore((state) => state.expandedWidth);
+  const setExpandedWidth = useSidebarStore((state) => state.setExpandedWidth);
+  const resetExpandedWidth = useSidebarStore((state) => state.resetExpandedWidth);
   const openGroupIds = useSidebarStore((state) => state.openGroupIds);
   const toggleSidebarGroup = useSidebarStore((state) => state.toggleGroup);
   const openSidebarGroups = useSidebarStore((state) => state.openGroups);
+  const collapseSidebar = useSidebarStore((state) => state.collapse);
+  const expandSidebar = useSidebarStore((state) => state.expand);
+  const rootSidebarRef = useRef<HTMLElement>(null);
   const navScrollRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLUListElement>(null);
+  const resizeSessionRef = useRef<SidebarResizeSession | null>(null);
+  const previousCompactViewportRef = useRef<boolean | null>(null);
+  const [viewportWidth, setViewportWidth] = useState(() => (
+    typeof window === 'undefined' ? 1440 : window.innerWidth
+  ));
+  const [draftSidebarWidth, setDraftSidebarWidth] = useState<number | null>(null);
+  const [draftSidebarValue, setDraftSidebarValue] = useState<number | null>(null);
   const [navScrollEdges, setNavScrollEdges] = useState({ top: false, bottom: false });
+  const isCompactViewport = viewportWidth < 1024;
+  const maximumExpandedWidth = isCompactViewport
+    ? getCompactRootSidebarMaximumWidth(viewportWidth)
+    : getRootSidebarMaximumWidth(viewportWidth);
+  const effectiveExpandedWidth = clampRootSidebarWidth(
+    expandedWidth,
+    maximumExpandedWidth
+  );
+  const displayedSidebarWidth = draftSidebarValue ?? (isCollapsed ? 0 : effectiveExpandedWidth);
+  const resizeIntent = draftSidebarValue === null
+    ? (isCollapsed ? 'expand' : 'resize')
+    : draftSidebarValue <= ROOT_SIDEBAR_COLLAPSE_THRESHOLD
+      ? 'collapse'
+      : draftSidebarValue < ROOT_SIDEBAR_MIN_WIDTH
+        ? 'snap-back'
+        : 'resize';
+
+  useLayoutEffect(() => {
+    syncSidebarWidth(effectiveExpandedWidth);
+  }, [effectiveExpandedWidth]);
+
+  useLayoutEffect(() => {
+    if (draftSidebarWidth === null) {
+      document.documentElement.style.removeProperty('--root-sidebar-drag-width');
+      return;
+    }
+
+    document.documentElement.style.setProperty('--root-sidebar-drag-width', `${draftSidebarWidth}px`);
+  }, [draftSidebarWidth]);
+
+  useLayoutEffect(() => {
+    const handleWindowResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', handleWindowResize);
+    return () => window.removeEventListener('resize', handleWindowResize);
+  }, []);
+
+  useLayoutEffect(() => {
+    const enteredCompactViewport = isCompactViewport && previousCompactViewportRef.current !== true;
+    previousCompactViewportRef.current = isCompactViewport;
+    if (enteredCompactViewport) {
+      collapseSidebar();
+    }
+  }, [collapseSidebar, isCompactViewport]);
+
+  useLayoutEffect(() => () => {
+    document.documentElement.classList.remove('sidebar-resizing');
+    document.documentElement.style.removeProperty('--root-sidebar-drag-width');
+  }, []);
+
+  const focusSidebarToggle = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      rootSidebarRef.current
+        ?.querySelector<HTMLButtonElement>('[aria-label="Развернуть панель"]')
+        ?.focus();
+    });
+  }, []);
+
+  const closeCompactSidebar = useCallback(() => {
+    collapseSidebar();
+    focusSidebarToggle();
+  }, [collapseSidebar, focusSidebarToggle]);
+
+  useLayoutEffect(() => {
+    if (!isCompactViewport || isCollapsed) {
+      return undefined;
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      closeCompactSidebar();
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [closeCompactSidebar, isCollapsed, isCompactViewport]);
+
   const navItems: NavEntry[] = useMemo(() => [
     { href: '/chat', label: 'Чаты', icon: <MessageSquare size={20} /> },
     { href: '/knowledge', label: 'База знаний', icon: <BookOpen size={20} /> },
@@ -511,44 +594,229 @@ export const RootSidebar = () => {
     nextButton.scrollIntoView({ block: 'nearest' });
   }, [getKeyboardNavButtons]);
 
+  const handleResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 && event.button !== undefined) {
+      return;
+    }
+
+    event.preventDefault();
+    const sidebarRect = rootSidebarRef.current?.getBoundingClientRect();
+    const measuredWidth = sidebarRect?.width ?? 0;
+    const startRenderedWidth = measuredWidth > 0
+      ? measuredWidth
+      : (isCollapsed ? 0 : effectiveExpandedWidth);
+
+    resizeSessionRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      sidebarLeft: sidebarRect?.left ?? 0,
+      startRenderedWidth,
+      startedCollapsed: isCollapsed,
+      currentPointerWidth: isCollapsed ? 0 : startRenderedWidth,
+      currentWidth: isCollapsed ? 0 : startRenderedWidth,
+    };
+    setDraftSidebarWidth(startRenderedWidth);
+    setDraftSidebarValue(isCollapsed ? 0 : startRenderedWidth);
+    document.documentElement.classList.add('sidebar-resizing');
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const session = resizeSessionRef.current;
+    if (!session || session.pointerId !== event.pointerId) {
+      return;
+    }
+
+    if (event.buttons === 0) {
+      finishResize(event, false);
+      return;
+    }
+
+    const pointerWidth = Math.max(
+      0,
+      Math.min(maximumExpandedWidth, event.clientX - session.sidebarLeft)
+    );
+    const remainsCollapsed = session.startedCollapsed
+      && event.clientX - session.startX <= ROOT_SIDEBAR_COLLAPSE_THRESHOLD;
+    const nextPointerWidth = remainsCollapsed ? 0 : pointerWidth;
+    const nextWidth = getRootSidebarDragWidth(nextPointerWidth, maximumExpandedWidth);
+
+    session.currentPointerWidth = nextPointerWidth;
+    session.currentWidth = nextWidth;
+    setDraftSidebarWidth(remainsCollapsed ? session.startRenderedWidth : nextWidth);
+    setDraftSidebarValue(nextWidth);
+
+    if (nextWidth === 0) {
+      collapseSidebar();
+    } else {
+      expandSidebar();
+    }
+  };
+
+  const finishResize = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const session = resizeSessionRef.current;
+    if (!session || session.pointerId !== event.pointerId) {
+      return;
+    }
+
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture?.(event.pointerId);
+    }
+    resizeSessionRef.current = null;
+    const shouldCollapse = session.currentPointerWidth <= ROOT_SIDEBAR_COLLAPSE_THRESHOLD;
+    const shouldSnapBack = session.currentWidth < ROOT_SIDEBAR_MIN_WIDTH && !shouldCollapse;
+
+    if (cancelled) {
+      if (session.startedCollapsed) {
+        collapseSidebar();
+      } else {
+        expandSidebar();
+      }
+    } else if (shouldCollapse) {
+      collapseSidebar();
+    } else if (shouldSnapBack) {
+      expandSidebar();
+      setExpandedWidth(ROOT_SIDEBAR_MIN_WIDTH);
+    } else {
+      expandSidebar();
+      setExpandedWidth(session.currentWidth);
+    }
+
+    document.documentElement.classList.remove('sidebar-resizing');
+    setDraftSidebarWidth(null);
+    setDraftSidebarValue(null);
+  };
+
+  const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+      return;
+    }
+
+    event.preventDefault();
+
+    if (event.key === 'Home') {
+      collapseSidebar();
+      return;
+    }
+
+    if (event.key === 'End') {
+      expandSidebar();
+      setExpandedWidth(maximumExpandedWidth);
+      return;
+    }
+
+    if (isCollapsed) {
+      if (event.key === 'ArrowRight') {
+        expandSidebar();
+      }
+      return;
+    }
+
+    if (event.key === 'ArrowLeft' && effectiveExpandedWidth <= ROOT_SIDEBAR_MIN_WIDTH) {
+      collapseSidebar();
+      return;
+    }
+
+    const nextWidth = event.key === 'ArrowLeft'
+      ? effectiveExpandedWidth - ROOT_SIDEBAR_KEYBOARD_STEP
+      : effectiveExpandedWidth + ROOT_SIDEBAR_KEYBOARD_STEP;
+    setExpandedWidth(clampRootSidebarWidth(nextWidth, maximumExpandedWidth));
+  };
+
+  const handleResizeReset = () => {
+    const shouldCollapse = !isCollapsed && effectiveExpandedWidth === ROOT_SIDEBAR_DEFAULT_WIDTH;
+    resizeSessionRef.current = null;
+    setDraftSidebarWidth(null);
+    setDraftSidebarValue(null);
+    document.documentElement.classList.remove('sidebar-resizing');
+
+    if (shouldCollapse) {
+      collapseSidebar();
+      return;
+    }
+
+    expandSidebar();
+    resetExpandedWidth();
+  };
+
   return (
-    <aside className={styles.rootSidebar}>
-      <SidebarHeader />
-      <nav
-        className={`${styles.nav} ${navScrollEdges.top ? styles.navScrolledTop : ''} ${navScrollEdges.bottom ? styles.navScrolledBottom : ''}`}
-      >
-        <ScrollOverlay
-          ref={navScrollRef}
-          className={styles.navScroll}
-          hideHorizontalScrollbar
-          hideScrollbarsWhenIdle
-          onScroll={updateNavScrollEdges}
-          verticalOverlayOffsetX={0}
-          verticalOverlayScope="parent"
+    <aside
+      ref={rootSidebarRef}
+      className={styles.rootSidebar}
+      role={isCompactViewport && !isCollapsed ? 'dialog' : undefined}
+      aria-modal={isCompactViewport && !isCollapsed ? true : undefined}
+      aria-label={isCompactViewport && !isCollapsed ? 'Главное меню' : undefined}
+    >
+      {isCompactViewport && !isCollapsed && (
+        <button
+          type="button"
+          className={styles.compactBackdrop}
+          aria-label="Закрыть главное меню"
+          onClick={closeCompactSidebar}
+        />
+      )}
+      <div className={styles.sidebarContent} data-root-sidebar-content="true">
+        <SidebarHeader />
+        <nav
+          aria-label="Основная навигация"
+          className={`${styles.nav} ${navScrollEdges.top ? styles.navScrolledTop : ''} ${navScrollEdges.bottom ? styles.navScrolledBottom : ''}`}
         >
-          <ul ref={navRef} className={styles.navList} onKeyDown={handleNavKeyDown}>
-            <li className={styles.highlight} style={highlightStyle} aria-hidden="true" />
-            {navItems.map((item) => (
-              isGroup(item) ? (
-                <NavGroupItem
-                  key={item.id}
-                  group={item}
-                  isActive={activeGroupIds.includes(item.id)}
-                  isOpen={openGroups.has(item.id)}
-                  isCollapsed={isCollapsed}
-                  activeNavId={activeNavId}
-                  onToggle={() => toggleGroup(item.id)}
-                />
-              ) : (
-                <NavItem key={item.href} {...item} isActive={activeNavId === item.href} />
-              )
-            ))}
-          </ul>
-        </ScrollOverlay>
-      </nav>
-      <div className={styles.sidebarFooter}>
-        <UserMenu />
+          <StorybookScrollArea
+            ref={navScrollRef}
+            rootClassName={styles.navScrollRoot}
+            className={styles.navScroll}
+            onScroll={updateNavScrollEdges}
+          >
+            <ul ref={navRef} className={styles.navList} onKeyDown={handleNavKeyDown}>
+              <li className={styles.highlight} style={highlightStyle} aria-hidden="true" />
+              {navItems.map((item) => (
+                isGroup(item) ? (
+                  <NavGroupItem
+                    key={item.id}
+                    group={item}
+                    isActive={activeGroupIds.includes(item.id)}
+                    isOpen={openGroups.has(item.id)}
+                    isCollapsed={isCollapsed}
+                    activeNavId={activeNavId}
+                    onToggle={() => toggleGroup(item.id)}
+                  />
+                ) : (
+                  <NavItem key={item.href} {...item} isActive={activeNavId === item.href} />
+                )
+              ))}
+            </ul>
+          </StorybookScrollArea>
+        </nav>
+        <div className={styles.sidebarFooter}>
+          <UserMenu />
+        </div>
       </div>
+      <div
+        className={styles.resizeHandle}
+        role="separator"
+        aria-label="Изменить ширину главного меню"
+        aria-orientation="vertical"
+        aria-valuemin={0}
+        aria-valuemax={maximumExpandedWidth}
+        aria-valuenow={displayedSidebarWidth}
+        aria-valuetext={resizeIntent === 'collapse'
+          ? 'Отпустите, чтобы свернуть меню'
+          : resizeIntent === 'snap-back'
+            ? 'Ширина слишком мала — меню вернётся назад'
+            : isCollapsed
+              ? 'Меню свёрнуто'
+              : `${displayedSidebarWidth} пикселей`}
+        tabIndex={0}
+        title="Перетащите для изменения ширины или сворачивания. Стрелки — изменить, Home — свернуть, End — раскрыть полностью, двойной клик — сбросить ширину или свернуть"
+        onPointerDown={handleResizePointerDown}
+        onPointerMove={handleResizePointerMove}
+        onPointerUp={(event) => finishResize(event, false)}
+        onPointerCancel={(event) => finishResize(event, true)}
+        onKeyDown={handleResizeKeyDown}
+        onDoubleClick={handleResizeReset}
+        data-resize-intent={resizeIntent}
+        data-sidebar-resize-handle="true"
+      />
     </aside>
   );
 };

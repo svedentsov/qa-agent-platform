@@ -304,3 +304,196 @@
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
 }
+
+.shareOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgb(15 23 42 / 48%);
+}
+
+.shareDialog {
+    width: min(560px, 100%);
+    max-height: min(680px, calc(100vh - 48px));
+    overflow: auto;
+    border: 1px solid hsl(var(--border));
+    border-radius: 12px;
+    background: hsl(var(--background));
+    box-shadow: 0 20px 55px rgb(15 23 42 / 28%);
+    padding: 20px;
+}
+
+.shareHeader {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.shareHeader h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.shareHeader p {
+    margin: 6px 0 0;
+    color: hsl(var(--muted-foreground));
+    font-size: 13px;
+}
+
+.shareClose,
+.revokeButton {
+    display: inline-grid;
+    place-items: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+}
+
+.shareClose {
+    width: 34px;
+    height: 34px;
+}
+
+.shareClose:hover,
+.revokeButton:hover:not(:disabled) {
+    background: hsl(var(--muted));
+    color: hsl(var(--foreground));
+}
+
+.grantForm {
+    margin-top: 20px;
+}
+
+.grantForm label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.grantFormRow {
+    display: flex;
+    gap: 10px;
+}
+
+.grantFormRow input {
+    min-width: 0;
+    flex: 1;
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    padding: 9px 11px;
+}
+
+.grantError {
+    margin-top: 12px;
+    border-radius: 8px;
+    background: hsl(var(--destructive) / 12%);
+    color: hsl(var(--destructive));
+    padding: 9px 11px;
+    font-size: 13px;
+}
+
+.grantList {
+    display: grid;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.grantRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 9px;
+    padding: 10px 12px;
+}
+
+.grantRow strong,
+.grantRow span {
+    display: block;
+}
+
+.grantRow span,
+.grantEmpty {
+    color: hsl(var(--muted-foreground));
+    font-size: 13px;
+}
+
+.revokeButton {
+    width: 32px;
+    height: 32px;
+    color: hsl(var(--destructive));
+}
+
+.grantEmpty {
+    padding: 14px 0;
+    text-align: center;
+}
+
+.transferSection {
+    margin-top: 22px;
+    border-top: 1px solid hsl(var(--border));
+    padding-top: 18px;
+}
+
+.transferHeading {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.transferHeading > svg {
+    flex: 0 0 auto;
+    margin-top: 2px;
+    color: hsl(var(--destructive));
+}
+
+.transferHeading h3 {
+    margin: 0;
+    font-size: 15px;
+}
+
+.transferHeading p,
+.transferConfirmation p {
+    margin: 5px 0 0;
+    color: hsl(var(--muted-foreground));
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.transferSection > label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.transferConfirmation {
+    margin-top: 12px;
+    border: 1px solid hsl(var(--destructive) / 36%);
+    border-radius: 9px;
+    background: hsl(var(--destructive) / 7%);
+    padding: 12px;
+}
+
+.transferConfirmation p {
+    margin: 0;
+    color: hsl(var(--foreground));
+}
+
+.transferActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+}

@@ -50,6 +50,14 @@ final class ConversationContractSupport {
         return Collections.unmodifiableList(snapshot);
     }
 
+    static Map<String, Object> immutableMap(Map<String, Object> values, String name) {
+        if (values == null || values.isEmpty()) {
+            return Map.of();
+        }
+        Objects.requireNonNull(name, "name");
+        return immutableStringMap(values);
+    }
+
     private static Map<String, Object> immutableStringMap(Map<String, Object> source) {
         LinkedHashMap<String, Object> snapshot = new LinkedHashMap<>();
         source.forEach((key, value) -> snapshot.put(key, immutableValue(value)));

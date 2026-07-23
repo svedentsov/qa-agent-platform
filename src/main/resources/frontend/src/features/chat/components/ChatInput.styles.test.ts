@@ -8,6 +8,13 @@ const chatInputCss = readFileSync(
 );
 
 describe('ChatInput style contracts', () => {
+    it('keeps the composer frame identical on hover, active press, and focus', () => {
+        expect(chatInputCss).not.toMatch(/\.inputWrapper:(?:hover|active|focus-within)/);
+        expect(chatInputCss).not.toContain('--composer-border-color-hover');
+        expect(chatInputCss).not.toContain('--composer-border-color-active');
+        expect(chatInputCss).not.toContain('--composer-shadow-hover');
+    });
+
     it('keeps selection popovers unclipped at the 720px breakpoint', () => {
         expect(chatInputCss).toMatch(/\.inputWrapper\s*\{[^}]*overflow:\s*visible;/s);
         expect(chatInputCss).not.toMatch(/\.inputWrapper\s*\{[^}]*overflow:\s*hidden;/s);

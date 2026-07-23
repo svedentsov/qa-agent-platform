@@ -10,6 +10,8 @@ import {
 } from 'recharts';
 import { ObservabilityGranularity, TrendPointDto } from '../../types';
 import styles from '../../styles/ObservabilityDashboard.module.css';
+import metricStyles from '../../../metrics/components/MetricsFluent.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface LatencyTrendChartProps {
   points: TrendPointDto[];
@@ -68,9 +70,9 @@ export const LatencyTrendChart: React.FC<LatencyTrendChartProps> = ({
       <div className={styles.errorState}>
         <div>Не удалось загрузить график задержек: {errorMessage}</div>
         {onRetry && (
-          <button type="button" className={styles.secondaryButton} onClick={onRetry}>
+          <Button type="button" className={styles.secondaryButton} onClick={onRetry}>
             Повторить
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -83,6 +85,11 @@ export const LatencyTrendChart: React.FC<LatencyTrendChartProps> = ({
 
   const yTicks = buildLatencyTicks(data);
   const yMax = yTicks[yTicks.length - 1];
+  const firstValue = data[0]?.value ?? 0;
+  const lastValue = data[data.length - 1]?.value ?? 0;
+  const direction = lastValue > firstValue ? 'выросла' : lastValue < firstValue ? 'снизилась' : 'не изменилась';
+  const maxValue = Math.max(...data.map((point) => Math.max(point.value, point.secondaryValue ?? 0)));
+  const summary = `Средняя задержка ${direction}: с ${firstValue.toFixed(2)} до ${lastValue.toFixed(2)} секунды. Максимальное значение с учётом P95 — ${maxValue.toFixed(2)} секунды.`;
 
   return (
     <>
@@ -96,19 +103,19 @@ export const LatencyTrendChart: React.FC<LatencyTrendChartProps> = ({
           <span className={styles.legendLabel}>P95 задержка</span>
         </span>
       </div>
-      <div className={styles.chartCanvas}>
+      <div className={styles.chartCanvas} role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={180} initialDimension={{ width: 320, height: 180 }}>
           <LineChart
             key={`${granularity}:${data[0]?.date ?? ''}:${data[data.length - 1]?.date ?? ''}:${data.length}`}
             data={data}
             margin={{ top: 4, right: 10, left: 0, bottom: 2 }}
           >
-            <CartesianGrid stroke="#e2e8f0" vertical={false} />
-            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} tickMargin={8} />
+            <CartesianGrid stroke="var(--colorNeutralStroke2)" vertical={false} />
+            <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }} tickMargin={8} />
             <YAxis
               axisLine={false}
               tickLine={false}
-              tick={{ fontSize: 11, fill: '#64748b' }}
+              tick={{ fontSize: 11, fill: 'var(--colorNeutralForeground3)' }}
               tickFormatter={formatSecondsTick}
               tickMargin={8}
               width={40}
@@ -119,19 +126,19 @@ export const LatencyTrendChart: React.FC<LatencyTrendChartProps> = ({
             <Line
               type="linear"
               dataKey="value"
-              stroke="#0f9d58"
+              stroke="var(--colorPaletteGreenBorderActive)"
               strokeWidth={2}
-              dot={{ r: 3, fill: '#0f9d58', strokeWidth: 0 }}
+              dot={{ r: 3, fill: 'var(--colorPaletteGreenBackground3)', strokeWidth: 0 }}
               activeDot={{ r: 4 }}
               isAnimationActive={false}
             />
             <Line
               type="linear"
               dataKey="secondaryValue"
-              stroke="#16a34a"
+              stroke="var(--colorPaletteGreenForeground1)"
               strokeWidth={2}
               strokeDasharray="4 4"
-              dot={{ r: 2.5, fill: '#ffffff', stroke: '#16a34a', strokeWidth: 1.5 }}
+              dot={{ r: 2.5, fill: 'var(--colorNeutralBackground1)', stroke: 'var(--colorPaletteGreenForeground1)', strokeWidth: 1.5 }}
               activeDot={{ r: 4 }}
               connectNulls
               isAnimationActive={false}
@@ -139,6 +146,20 @@ export const LatencyTrendChart: React.FC<LatencyTrendChartProps> = ({
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <p className={metricStyles.chartSummary}>{summary}</p>
+      <table className={metricStyles.visuallyHidden}>
+        <caption>Табличные данные графика задержки</caption>
+        <thead><tr><th>Период</th><th>Средняя задержка</th><th>P95</th></tr></thead>
+        <tbody>
+          {data.map((point) => (
+            <tr key={point.date}>
+              <th>{point.date}</th>
+              <td>{point.value.toFixed(2)} с</td>
+              <td>{point.secondaryValue == null ? 'Нет данных' : `${point.secondaryValue.toFixed(2)} с`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </>
   );
 };

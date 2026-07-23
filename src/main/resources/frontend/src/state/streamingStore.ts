@@ -64,6 +64,10 @@ export interface TaskState {
   generationStats?: GenerationStats;
   artifacts?: AssistantArtifact[];
   workflowTrace: WorkflowTraceEvent[];
+  error?: Message['error'];
+  assistantOutcome?: Message['assistantOutcome'];
+  errorCode?: Message['errorCode'];
+  errorDiagnosticReference?: Message['errorDiagnosticReference'];
 }
 
 interface StreamingState {
@@ -195,6 +199,10 @@ export const useStreamingStore = create<StreamingState>((set, get) => ({
         generationStats: draft?.generationStats,
         artifacts: draft?.artifacts,
         workflowTrace: draft?.workflowTrace ?? [],
+        error: draft?.error,
+        assistantOutcome: draft?.assistantOutcome,
+        errorCode: draft?.errorCode,
+        errorDiagnosticReference: draft?.errorDiagnosticReference,
       });
       const newControllers = new Map(state.abortControllers);
       newControllers.set(assistantMessageId, newController);

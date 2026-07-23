@@ -46,7 +46,7 @@ const journeyItem: LearningJourneyItem = {
   artifactStatus: 'ACTIVE',
   targetRef: 'skill-1',
   gateVerdict: 'PASSED',
-  actor: 'svedentsov@gmail.com',
+  actor: 'demo-admin',
   reason: 'Replay passed',
   summary: 'Патч навыка продвинут после успешного replay',
   evidenceRefs: ['trajectory:22222222-2222-2222-2222-222222222222'],
@@ -214,7 +214,7 @@ describe('LearningJourneyPage', () => {
     await waitFor(() => expect(apiMock.createLearningJourneyFollowUp).toHaveBeenCalledWith(
       journeyItem.artifactRef,
       expect.objectContaining({
-        actor: DEFAULT_USER_PROFILE.email,
+        actor: DEFAULT_USER_PROFILE.username,
         title: 'Уточнить область скилла',
         reason: 'Нужно уточнить разрешенные режимы выполнения',
       })
@@ -274,7 +274,7 @@ describe('LearningJourneyPage', () => {
     await waitFor(() => expect(apiMock.archiveLearningJourneyArtifact).toHaveBeenCalledWith(
       journeyItem.artifactRef,
       expect.objectContaining({
-        actor: DEFAULT_USER_PROFILE.email,
+        actor: DEFAULT_USER_PROFILE.username,
         reason: 'Знание устарело после изменения workflow',
       })
     ));
@@ -297,7 +297,7 @@ describe('LearningJourneyPage', () => {
     await waitFor(() => expect(apiMock.rollbackLearningJourneyArtifact).toHaveBeenCalledWith(
       journeyItem.artifactRef,
       expect.objectContaining({
-        actor: DEFAULT_USER_PROFILE.email,
+        actor: DEFAULT_USER_PROFILE.username,
         reason: 'После promotion выросли regression failures',
       })
     ));

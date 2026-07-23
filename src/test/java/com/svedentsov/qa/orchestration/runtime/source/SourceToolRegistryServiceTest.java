@@ -142,7 +142,7 @@ class SourceToolRegistryServiceTest {
         AgentSourceRecord source = new AgentSourceRecord(
                 sourceId, owner, null, null, null, SourceAccessScope.OWNER,
                 label + ".txt", SourceNameNormalizer.normalize(label + ".txt"),
-                List.of(label), versionId, NOW, NOW, null
+                List.of(label), List.of(), versionId, NOW, NOW, null
         );
         AgentSourceVersionRecord version = new AgentSourceVersionRecord(
                 versionId, sourceId, 1, "a".repeat(64), "SHA-256",

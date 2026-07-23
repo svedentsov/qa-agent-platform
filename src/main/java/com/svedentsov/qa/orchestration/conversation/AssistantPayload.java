@@ -9,7 +9,8 @@ public record AssistantPayload(
         String content,
         String finalPrompt,
         ModelUsage modelUsage,
-        List<Map<String, Object>> workflowTrace
+        List<Map<String, Object>> workflowTrace,
+        AssistantFailureDetails failureDetails
 ) {
 
     public AssistantPayload {
@@ -20,7 +21,16 @@ public record AssistantPayload(
         workflowTrace = ConversationContractSupport.immutableTrace(workflowTrace);
     }
 
+    public AssistantPayload(
+            String content,
+            String finalPrompt,
+            ModelUsage modelUsage,
+            List<Map<String, Object>> workflowTrace
+    ) {
+        this(content, finalPrompt, modelUsage, workflowTrace, null);
+    }
+
     public static AssistantPayload of(String content) {
-        return new AssistantPayload(content, null, ModelUsage.empty(), List.of());
+        return new AssistantPayload(content, null, ModelUsage.empty(), List.of(), null);
     }
 }

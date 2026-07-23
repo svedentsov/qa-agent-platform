@@ -144,7 +144,7 @@ test.describe('Schedule NO_AGENT mode', () => {
     await installScheduleMocks(page, captured);
 
     await page.goto('/schedule/list');
-    await page.getByRole('button', { name: 'Создать задачу' }).click();
+    await page.locator('header').getByRole('button', { name: 'Создать задачу' }).click();
 
     const form = page.locator('form#create-job-form');
     await form.locator('input').first().fill('No-agent heartbeat');
@@ -152,7 +152,7 @@ test.describe('Schedule NO_AGENT mode', () => {
     await page.getByPlaceholder('com.svedentsov.qa.schedule.handlers.MyJobHandler').fill(
       'com.svedentsov.qa.orchestration.runtime.schedule.ScheduledAgentRuntimeJobHandler'
     );
-    await page.getByRole('button', { name: 'NO_AGENT' }).click();
+    await page.getByRole('radio', { name: 'NO_AGENT' }).click();
     await page.getByPlaceholder('com.example.DeterministicHandler').fill('com.example.NoAgentHandler');
 
     await expect.poll(() => captured.previewRequests.some((request) =>

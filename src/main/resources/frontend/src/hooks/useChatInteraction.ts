@@ -10,6 +10,55 @@ import { useFileUpload } from '../features/knowledge/hooks/useFileUpload';
 import { cleanLlmResponse } from '../utils/formatters';
 import { sortChatSessionsByActivity } from '../features/chat/utils/chatSessionSorting';
 
+const SOURCE_UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+const KNOWLEDGE_PAGE_URL = new RegExp(`(?:https?://[^\\s"'<>/]+)?/knowledge/(?!files/)(${SOURCE_UUID})(?=$|[^0-9a-fA-F-])`, 'gi');
+const SOURCE_FILE_URL = new RegExp(`(?:https?://[^\\s"'<>/]+)?/(?:knowledge/files|api/v1/files)/(${SOURCE_UUID})(?=$|[^0-9a-fA-F-])`, 'gi');
+const INTERNAL_EXECUTION_MODELS = new Set([
+    'fast-extractive',
+    'fast-indexed-extractive',
+    'fast-fact-index',
+    'exact-cache',
+    'semantic-cache',
+]);
+
+const regenerationModelName = (userModelName?: string, generatedModelName?: string): string | undefined => {
+    if (userModelName) return userModelName;
+    const normalizedGeneratedModel = generatedModelName?.trim();
+    return normalizedGeneratedModel && !INTERNAL_EXECUTION_MODELS.has(normalizedGeneratedModel)
+        ? normalizedGeneratedModel
+        : undefined;
+};
+
+interface ExplicitSourceSelection {
+    ids: string[];
+    hasSourceLikeUrl: boolean;
+}
+
+const trustedSourceOrigin = (rawUrl: string): boolean => {
+    if (rawUrl.startsWith('/')) return true;
+    try {
+        const candidate = new URL(rawUrl, window.location.origin);
+        const currentOrigin = window.location.origin;
+        const host = candidate.hostname.toLowerCase();
+        return candidate.origin === currentOrigin
+            || host === 'localhost'
+            || host === '127.0.0.1'
+            || host === '[::1]';
+    } catch {
+        return false;
+    }
+};
+
+const explicitSourceSelection = (text: string, pattern: RegExp): ExplicitSourceSelection => {
+    pattern.lastIndex = 0;
+    const matches = Array.from(text.matchAll(pattern));
+    const ids = matches
+        .filter(match => trustedSourceOrigin(match[0]))
+        .map(match => match[1].toLowerCase())
+        .filter((value, index, values) => values.indexOf(value) === index);
+    return { ids, hasSourceLikeUrl: matches.length > 0 };
+};
+
 const useFileAttachment = (sessionId: string) => {
     const { uploads, uploadFilesAsync, dismissUpload, isUploading } = useFileUpload();
     const { toggleSelection, getSelectedIds } = useFileSelectionStore();
@@ -173,7 +222,10 @@ const useMessageSender = (sessionId: string) => {
         // still comes from the server; keeping old siblings here would make legacy activeBranches
         // hide the streaming answer and would leak inactive descendants into the visible transcript.
         queryClient.setQueryData<Message[]>(['messages', sessionId], [...historySlice, newAssistantMessage]);
-        const modelName = userMessage.modelName ?? (messageToRegenerate.type === 'assistant' ? messageToRegenerate.generationStats?.model : undefined);
+        const modelName = regenerationModelName(
+            userMessage.modelName,
+            messageToRegenerate.type === 'assistant' ? messageToRegenerate.generationStats?.model : undefined,
+        );
         // Regeneration must reproduce the immutable source fingerprint of the original USER turn.
         // Fresh optimistic messages keep explicit ids; messages loaded from the server expose the
         // same trusted ids as display attachments.
@@ -184,9 +236,73 @@ const useMessageSender = (sessionId: string) => {
         startStream(sessionId, userMessage.text, newAssistantMessage.id, newAssistantMessage.id, historySlice, fileIds, knowledgePageIds, parentMessageId, userMessage.promptUsages, modelName, userMessage.interactionMode, userMessage.agentMentions);
     }, [queryClient, sessionId, startStream]);
 
+    const editMessage = useCallback((messageToEdit: Message, newContent: string, currentMessages: Message[]) => {
+        if (messageToEdit.type !== 'user') {
+            toast.error('Редактировать можно только пользовательский запрос.');
+            return;
+        }
+        const editedIndex = currentMessages.findIndex(message => message.id === messageToEdit.id);
+        if (editedIndex < 0 || !newContent.trim() || newContent.trim() === messageToEdit.text.trim()) {
+            return;
+        }
+
+        const explicitKnowledge = explicitSourceSelection(newContent, KNOWLEDGE_PAGE_URL);
+        const explicitFiles = explicitSourceSelection(newContent, SOURCE_FILE_URL);
+        const explicitKnowledgeIds = explicitKnowledge.ids;
+        const explicitFileIds = explicitFiles.ids;
+        const hasExplicitUrl = explicitKnowledge.hasSourceLikeUrl || explicitFiles.hasSourceLikeUrl;
+        const inheritedFileIds = messageToEdit.fileIds
+            ?? messageToEdit.attachments?.filter(attachment => attachment.type === 'FILE').map(attachment => attachment.id);
+        const inheritedKnowledgeIds = messageToEdit.knowledgePageIds
+            ?? messageToEdit.attachments?.filter(attachment => attachment.type === 'KNOWLEDGE').map(attachment => attachment.id);
+        const fileIds = hasExplicitUrl ? (explicitFileIds.length > 0 ? explicitFileIds : undefined) : inheritedFileIds;
+        const knowledgePageIds = hasExplicitUrl
+            ? (explicitKnowledgeIds.length > 0 ? explicitKnowledgeIds : undefined)
+            : inheritedKnowledgeIds;
+        const historyPrefix = currentMessages.slice(0, editedIndex);
+        const userMessage: Message = {
+            id: uuidv4(),
+            type: 'user',
+            text: newContent.trim(),
+            createdAt: new Date().toISOString(),
+            fileIds,
+            knowledgePageIds,
+            promptUsages: messageToEdit.promptUsages,
+            agentMentions: messageToEdit.agentMentions,
+            modelName: messageToEdit.modelName,
+            interactionMode: messageToEdit.interactionMode,
+        };
+        const assistantMessage: Message = {
+            id: uuidv4(),
+            type: 'assistant',
+            text: '',
+            parentId: userMessage.id,
+            isStreaming: true,
+            createdAt: new Date().toISOString(),
+            interactionMode: messageToEdit.interactionMode,
+        };
+        const editedHistory = [...historyPrefix, userMessage];
+        queryClient.setQueryData<Message[]>(['messages', sessionId], [...editedHistory, assistantMessage]);
+        startStream(
+            sessionId,
+            userMessage.text,
+            assistantMessage.id,
+            userMessage.id,
+            editedHistory,
+            fileIds,
+            knowledgePageIds,
+            messageToEdit.id,
+            userMessage.promptUsages,
+            userMessage.modelName,
+            userMessage.interactionMode,
+            userMessage.agentMentions,
+        );
+    }, [queryClient, sessionId, startStream]);
+
     return {
         sendMessage,
         regenerateMessage,
+        editMessage,
         resumePersistedStream,
         stopStream,
         requestStreamStatus,
@@ -200,6 +316,7 @@ export function useChatInteraction(sessionId: string, messages: Message[]) {
     const {
         sendMessage,
         regenerateMessage,
+        editMessage,
         resumePersistedStream,
         stopStream,
         requestStreamStatus,
@@ -265,6 +382,11 @@ export function useChatInteraction(sessionId: string, messages: Message[]) {
         regenerateMessage(message, currentMessages);
     }, [queryClient, sessionId, regenerateMessage]);
 
+    const handleEditMessage = useCallback((message: Message, newContent: string) => {
+        const currentMessages = queryClient.getQueryData<Message[]>(['messages', sessionId]) || [];
+        editMessage(message, newContent, currentMessages);
+    }, [editMessage, queryClient, sessionId]);
+
     const handleStopGenerating = useCallback(() => {
         const streamingMessageId = getActiveStreamingMessageId();
         if (streamingMessageId) {
@@ -298,6 +420,7 @@ export function useChatInteraction(sessionId: string, messages: Message[]) {
     return {
         handleSendMessage: sendMessage,
         handleRegenerate,
+        handleEditMessage,
         handleStopGenerating,
         handleRequestRuntimeStatus,
         handleSteerRuntime,

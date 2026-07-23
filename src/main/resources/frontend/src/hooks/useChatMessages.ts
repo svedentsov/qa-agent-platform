@@ -74,9 +74,9 @@ export const mergeTransientMessageState = (serverMessages: Message[], cachedMess
         };
     });
 
-    // A cancellation request can complete just before the canonical assistant projection is
-    // visible to the messages query. Preserve only the terminal local cancellation paired with
-    // an already-persisted user turn; the next refetch replaces it through the shared parent id.
+    // A terminal stream can finish just before the canonical assistant projection is visible to
+    // the messages query. Preserve the locally terminal assistant and its optimistic USER parent;
+    // the next refetch replaces both through their stable ids/parent id.
     const serverUserIds = new Set(
         serverMessages.filter(message => message.type === 'user').map(message => message.id),
     );
@@ -85,16 +85,27 @@ export const mergeTransientMessageState = (serverMessages: Message[], cachedMess
             .filter(message => message.type === 'assistant' && Boolean(message.parentId))
             .map(message => message.parentId),
     );
-    const pendingCancellationProjections = cachedMessages.filter(message =>
+    const cachedUserIds = new Set(
+        cachedMessages.filter(message => message.type === 'user').map(message => message.id),
+    );
+    const pendingTerminalAssistantProjections = cachedMessages.filter(message =>
         message.type === 'assistant'
-        && message.runtimeStatus === 'CANCELLED'
         && message.isStreaming === false
         && Boolean(message.parentId)
-        && serverUserIds.has(message.parentId as string)
-        && !serverAssistantParentIds.has(message.parentId),
+        && (serverUserIds.has(message.parentId as string) || cachedUserIds.has(message.parentId as string))
+        && !serverAssistantParentIds.has(message.parentId)
+        && (message.runtimeStatus === 'CANCELLED' || Boolean(message.error))
+    );
+    const pendingParentIds = new Set(
+        pendingTerminalAssistantProjections.map(message => message.parentId as string),
+    );
+    const pendingUserProjections = cachedMessages.filter(message =>
+        message.type === 'user'
+        && pendingParentIds.has(message.id)
+        && !serverUserIds.has(message.id),
     );
 
-    return [...mergedServerMessages, ...pendingCancellationProjections]
+    return [...mergedServerMessages, ...pendingUserProjections, ...pendingTerminalAssistantProjections]
         .sort((left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime());
 };
 

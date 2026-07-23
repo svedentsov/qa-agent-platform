@@ -2,7 +2,19 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Copy, FileText, Play, Plus, Save, Square, TimerReset, Trash2, X } from 'lucide-react';
+import { Button, Checkbox, Field, Input, Select, Tab, TabList } from '@fluentui/react-components';
+import {
+    Add20Regular,
+    CalendarClock20Regular,
+    Copy20Regular,
+    Delete20Regular,
+    Document20Regular,
+    Play20Regular,
+    Power20Regular,
+    Save20Regular,
+    Stop20Regular,
+} from '@fluentui/react-icons';
+import { AppDetailsDrawer, AppStatusBadge } from '../../../components/fluent';
 import {
     JobExecutionHistoryRow,
     JobExecutionResponse,
@@ -230,31 +242,36 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
     ], []);
 
     return (
-        <div className={styles.panel}>
-            <div className={styles.panelHeader}>
-                <div>
-                    <h3 className={styles.panelTitle}>{overview?.name ?? job.name}</h3>
-                    <span className={`${styles.badge} ${styles[(overview?.status ?? job.status).toLowerCase()]}`}>
+        <AppDetailsDrawer
+            open
+            onOpenChange={(open) => { if (!open) onClose(); }}
+            title={(
+                <span className={styles.drawerTitle}>
+                    <span>{overview?.name ?? job.name}</span>
+                    <AppStatusBadge tone={(overview?.status ?? job.status) === 'COMPLETED' ? 'success' : (overview?.status ?? job.status) === 'FAILED' ? 'danger' : (overview?.status ?? job.status) === 'WARNING' ? 'warning' : 'neutral'}>
                         {statusLabels[overview?.status ?? job.status]}
-                    </span>
-                </div>
-                <button className={styles.iconButton} onClick={onClose} title="Закрыть">
-                    <X size={18} />
-                </button>
-            </div>
-
-            <div className={styles.tabList}>
+                    </AppStatusBadge>
+                </span>
+            )}
+            ariaLabel={`Детали задачи ${overview?.name ?? job.name}`}
+            closeLabel="Закрыть детали задачи"
+            size="large"
+        >
+            <nav className={styles.tabList} aria-label="Разделы задачи">
+                <TabList
+                    selectedValue={activeTab}
+                    onTabSelect={(_, data) => setActiveTab(data.value as DetailTab)}
+                >
                 {tabs.map(tab => (
-                    <button
+                    <Tab
                         key={tab.id}
-                        type="button"
-                        className={`${styles.tabButton} ${activeTab === tab.id ? styles.tabButtonActive : ''}`}
-                        onClick={() => setActiveTab(tab.id)}
+                        value={tab.id}
                     >
                         {tab.label}
-                    </button>
+                    </Tab>
                 ))}
-            </div>
+                </TabList>
+            </nav>
 
             <div className={styles.panelContent}>
                 {activeTab === 'overview' && (
@@ -296,18 +313,10 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                         <section className={styles.panelSection}>
                             <h4 className={styles.panelSectionTitle}>Действия</h4>
                             <div className={styles.actionButtons}>
-                                <button className={styles.iconButton} onClick={() => executeMutation.mutate()} disabled={executeMutation.isPending || job.status === 'RUNNING'} title="Запустить повторно">
-                                    <Play size={16} />
-                                </button>
-                                <button className={styles.iconButton} onClick={() => cancelMutation.mutate()} disabled={cancelMutation.isPending || job.status !== 'RUNNING'} title="Остановить">
-                                    <Square size={16} />
-                                </button>
-                                <button className={styles.iconButton} onClick={() => enableMutation.mutate()} disabled={enableMutation.isPending} title={job.enabled ? 'Отключить' : 'Включить'}>
-                                    {job.enabled ? 'Вкл' : 'Выкл'}
-                                </button>
-                                <button className={styles.iconButton} onClick={copyParameters} disabled={summaryActions.copyParametersMutation.isPending || !job.parameters} title="Скопировать параметры">
-                                    <Copy size={16} />
-                                </button>
+                                <Button appearance="subtle" icon={<Play20Regular />} onClick={() => executeMutation.mutate()} disabled={executeMutation.isPending || job.status === 'RUNNING'} aria-label="Запустить задачу повторно" />
+                                <Button appearance="subtle" icon={<Stop20Regular />} onClick={() => cancelMutation.mutate()} disabled={cancelMutation.isPending || job.status !== 'RUNNING'} aria-label="Остановить выполняющуюся задачу" />
+                                <Button appearance="subtle" icon={<Power20Regular />} onClick={() => enableMutation.mutate()} disabled={enableMutation.isPending} aria-label={job.enabled ? 'Отключить задачу' : 'Включить задачу'} />
+                                <Button appearance="subtle" icon={<Copy20Regular />} onClick={copyParameters} disabled={summaryActions.copyParametersMutation.isPending || !job.parameters} aria-label="Скопировать параметры задачи" />
                             </div>
                         </section>
 
@@ -319,7 +328,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                                 <div className={styles.executionList}>
                                     {artifacts.map(artifact => (
                                         <div key={artifact.id} className={styles.executionItem}>
-                                            <span><FileText size={14} /> {artifact.fileName}</span>
+                                            <span><Document20Regular /> {artifact.fileName}</span>
                                             <span className={styles.executionDuration}>{formatBytes(artifact.sizeBytes)}</span>
                                         </div>
                                     ))}
@@ -333,92 +342,82 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                     <section className={styles.panelSection}>
                         <div className={styles.sectionToolbar}>
                             <h4 className={styles.panelSectionTitle}>Быстрый перенос</h4>
-                            <button
-                                className={styles.iconButton}
+                            <Button
+                                appearance="subtle"
+                                icon={<CalendarClock20Regular />}
                                 onClick={saveReschedule}
                                 disabled={resourceActions.rescheduleMutation.isPending}
-                                title="Сохранить расписание"
-                                type="button"
-                            >
-                                <TimerReset size={16} />
-                            </button>
+                                aria-label="Сохранить расписание"
+                            />
                         </div>
                         <div className={styles.formStack}>
-                            <label className={styles.formField}>
-                                <span>Тип триггера</span>
-                                <select
+                            <Field label="Тип триггера" className={styles.formField}>
+                                <Select
                                     className={styles.compactSelect}
                                     value={rescheduleForm.triggerType}
-                                    onChange={(event) => setRescheduleForm(current => ({
+                                    onChange={(_, data) => setRescheduleForm(current => ({
                                         ...current,
-                                        triggerType: event.target.value as JobTriggerType,
+                                        triggerType: data.value as JobTriggerType,
                                     }))}
                                 >
                                     <option value="CRON">Расписание</option>
                                     <option value="INTERVAL">Интервал</option>
                                     <option value="ONE_TIME">Один раз</option>
                                     <option value="EVENT">Событие</option>
-                                </select>
-                            </label>
+                                </Select>
+                            </Field>
                             {rescheduleForm.triggerType === 'CRON' && (
-                                <label className={styles.formField}>
-                                    <span>Cron-выражение</span>
-                                    <input
+                                <Field label="Cron-выражение" className={styles.formField}>
+                                    <Input
                                         className={styles.compactInput}
                                         value={rescheduleForm.cronExpression}
-                                        onChange={(event) => setRescheduleForm(current => ({ ...current, cronExpression: event.target.value }))}
+                                        onChange={(_, data) => setRescheduleForm(current => ({ ...current, cronExpression: data.value }))}
                                         placeholder="0 3 * * *"
                                     />
-                                </label>
+                                </Field>
                             )}
                             {rescheduleForm.triggerType === 'INTERVAL' && (
-                                <label className={styles.formField}>
-                                    <span>Интервал, мс</span>
-                                    <input
+                                <Field label="Интервал, мс" className={styles.formField}>
+                                    <Input
                                         className={styles.compactInput}
                                         type="number"
                                         min={1000}
-                                        value={rescheduleForm.intervalMs}
-                                        onChange={(event) => setRescheduleForm(current => ({ ...current, intervalMs: Number(event.target.value) }))}
+                                        value={String(rescheduleForm.intervalMs)}
+                                        onChange={(_, data) => setRescheduleForm(current => ({ ...current, intervalMs: Number(data.value) }))}
                                     />
-                                </label>
+                                </Field>
                             )}
                             {rescheduleForm.triggerType === 'ONE_TIME' && (
-                                <label className={styles.formField}>
-                                    <span>Дата запуска</span>
-                                    <input
+                                <Field label="Дата запуска" className={styles.formField}>
+                                    <Input
                                         className={styles.compactInput}
                                         type="datetime-local"
                                         value={rescheduleForm.executeAt}
-                                        onChange={(event) => setRescheduleForm(current => ({ ...current, executeAt: event.target.value }))}
+                                        onChange={(_, data) => setRescheduleForm(current => ({ ...current, executeAt: data.value }))}
                                     />
-                                </label>
+                                </Field>
                             )}
-                            <label className={styles.formField}>
-                                <span>Часовой пояс</span>
-                                <input
+                            <Field label="Часовой пояс" className={styles.formField}>
+                                <Input
                                     className={styles.compactInput}
                                     value={rescheduleForm.timeZone}
-                                    onChange={(event) => setRescheduleForm(current => ({ ...current, timeZone: event.target.value }))}
+                                    onChange={(_, data) => setRescheduleForm(current => ({ ...current, timeZone: data.value }))}
                                 />
-                            </label>
-                            <label className={styles.checkboxRow}>
-                                <input
-                                    type="checkbox"
-                                    checked={rescheduleForm.enabled}
-                                    onChange={(event) => setRescheduleForm(current => ({ ...current, enabled: event.target.checked }))}
-                                />
-                                <span>Задача активна</span>
-                            </label>
-                            <button
-                                type="button"
-                                className={styles.primaryAction}
+                            </Field>
+                            <Checkbox
+                                className={styles.checkboxRow}
+                                checked={rescheduleForm.enabled}
+                                onChange={(_, data) => setRescheduleForm(current => ({ ...current, enabled: data.checked === true }))}
+                                label="Задача активна"
+                            />
+                            <Button
+                                appearance="primary"
+                                icon={<Save20Regular />}
                                 onClick={saveReschedule}
                                 disabled={resourceActions.rescheduleMutation.isPending}
                             >
-                                <Save size={15} />
                                 Сохранить перенос
-                            </button>
+                            </Button>
                         </div>
                     </section>
                 )}
@@ -427,25 +426,24 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                     <section className={styles.panelSection}>
                         <div className={styles.sectionToolbar}>
                             <h4 className={styles.panelSectionTitle}>Требования к ресурсам</h4>
-                            <button
-                                className={styles.iconButton}
+                            <Button
+                                appearance="subtle"
+                                icon={<Add20Regular />}
                                 onClick={addResourceRequirement}
                                 disabled={resourcePools.length > 0 && resourceDraft.length >= resourcePools.length}
-                                title="Добавить ресурс"
-                                type="button"
-                            >
-                                <Plus size={16} />
-                            </button>
+                                aria-label="Добавить требование к ресурсу"
+                            />
                         </div>
                         <div className={styles.resourceEditorList}>
                             {resourceDraft.length === 0 ? (
                                 <p className={styles.emptyText}>Используется резервное требование: `WORKER_POOL = 1`.</p>
                             ) : resourceDraft.map((requirement, index) => (
                                 <div key={`${requirement.resourceCode}-${index}`} className={styles.resourceEditorItem}>
-                                    <select
+                                    <Select
                                         className={styles.compactSelect}
                                         value={requirement.resourceCode}
-                                        onChange={(event) => updateResourceRequirement(index, { resourceCode: event.target.value })}
+                                        onChange={(_, data) => updateResourceRequirement(index, { resourceCode: data.value })}
+                                        aria-label={`Ресурс ${index + 1}`}
                                     >
                                         {resourcePools.map(pool => (
                                             <option key={pool.code} value={pool.code}>
@@ -453,50 +451,49 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                                             </option>
                                         ))}
                                         {resourcePools.length === 0 && <option value={requirement.resourceCode}>{requirement.resourceCode}</option>}
-                                    </select>
-                                    <input
+                                    </Select>
+                                    <Input
                                         className={styles.compactInput}
                                         type="number"
                                         min={1}
-                                        value={requirement.requiredUnits ?? 1}
-                                        onChange={(event) => updateResourceRequirement(index, { requiredUnits: Number(event.target.value) })}
-                                        aria-label="Единицы ресурса"
+                                        value={String(requirement.requiredUnits ?? 1)}
+                                        onChange={(_, data) => updateResourceRequirement(index, { requiredUnits: Number(data.value) })}
+                                        aria-label={`Единицы ресурса ${index + 1}`}
                                     />
-                                    <select
+                                    <Select
                                         className={styles.compactSelect}
                                         value={requirement.usageMode ?? 'SHARED'}
-                                        onChange={(event) => updateResourceRequirement(index, { usageMode: event.target.value })}
+                                        onChange={(_, data) => updateResourceRequirement(index, { usageMode: data.value })}
+                                        aria-label={`Режим использования ресурса ${index + 1}`}
                                     >
                                         <option value="SHARED">Общий</option>
                                         <option value="EXCLUSIVE">Эксклюзивный</option>
-                                    </select>
-                                    <input
+                                    </Select>
+                                    <Input
                                         className={styles.compactInput}
                                         value={requirement.notes ?? ''}
-                                        onChange={(event) => updateResourceRequirement(index, { notes: event.target.value })}
+                                        onChange={(_, data) => updateResourceRequirement(index, { notes: data.value })}
                                         placeholder="Комментарий"
+                                        aria-label={`Комментарий к ресурсу ${index + 1}`}
                                     />
-                                    <button
-                                        type="button"
-                                        className={styles.iconButton}
+                                    <Button
+                                        appearance="subtle"
+                                        icon={<Delete20Regular />}
                                         onClick={() => removeResourceRequirement(index)}
-                                        title="Удалить ресурс"
-                                    >
-                                        <Trash2 size={15} />
-                                    </button>
+                                        aria-label={`Удалить ресурс ${index + 1}`}
+                                    />
                                 </div>
                             ))}
                         </div>
                         {resourceValidationError && <p className={styles.errorText}>{resourceValidationError}</p>}
-                        <button
-                            type="button"
-                            className={styles.primaryAction}
+                        <Button
+                            appearance="primary"
+                            icon={<Save20Regular />}
                             onClick={saveResourceRequirements}
                             disabled={resourceActions.replaceRequirementsMutation.isPending || !!resourceValidationError}
                         >
-                            <Save size={15} />
                             Сохранить ресурсы
-                        </button>
+                        </Button>
                     </section>
                 )}
 
@@ -504,13 +501,13 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                     <section className={styles.panelSection}>
                         <div className={styles.sectionToolbar}>
                             <h4 className={styles.panelSectionTitle}>История запусков</h4>
-                            <select className={styles.compactSelect} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                            <Select className={styles.compactSelect} value={statusFilter} onChange={(_, data) => setStatusFilter(data.value)} aria-label="Фильтр истории по статусу">
                                 <option value="">Все</option>
                                 <option value="COMPLETED">Успешно</option>
                                 <option value="WARNING">Предупреждение</option>
                                 <option value="FAILED">Ошибка</option>
                                 <option value="CANCELLED">Отменено</option>
-                            </select>
+                            </Select>
                         </div>
                         {historyRows.length === 0 ? (
                             <p className={styles.emptyText}>Нет запусков</p>
@@ -604,7 +601,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                     </section>
                 )}
             </div>
-        </div>
+        </AppDetailsDrawer>
     );
 };
 

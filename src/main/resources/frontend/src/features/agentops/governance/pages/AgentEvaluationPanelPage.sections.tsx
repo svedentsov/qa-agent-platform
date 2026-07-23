@@ -41,6 +41,7 @@ import {
   tabLabels,
   toneClass,
 } from './AgentEvaluationPanelPage.utils';
+import { Button, Input, Label } from '@fluentui/react-components';
 
 const secondaryMetricValue = (value?: string | null, unit?: string | null) => {
   if (!value) {
@@ -243,21 +244,21 @@ export const AgentRail: React.FC<{ data: PanelData; onSelectAgent: (agent: Agent
           <strong>Каталог агентов</strong>
           <SlidersHorizontal size={15} />
         </div>
-        <label className={styles.evaluationSearch}>
+        <Label className={styles.evaluationSearch}>
           <Search size={14} />
-          <input
+          <Input
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
             placeholder={displayValue(data.header.agentName, 'Найти агента')}
             aria-label="Поиск агента"
           />
-        </label>
+        </Label>
         <div className={styles.evaluationAgentTree}>
           {visibleCatalog.length ? visibleCatalog.map((group) => (
             <div key={group.level} className={styles.evaluationTreeGroup}>
               <span>{group.level} {group.title} ({group.total})</span>
               {group.agents.map((agent) => (
-                <button
+                <Button
                   type="button"
                   key={`${group.level}-${agent.name}`}
                   className={agent.selected ? styles.evaluationTreeItemActive : styles.evaluationTreeItem}
@@ -269,7 +270,7 @@ export const AgentRail: React.FC<{ data: PanelData; onSelectAgent: (agent: Agent
                   <Bot size={13} />
                   <span>{agent.name}</span>
                   {agent.selected ? <CheckCircle2 size={13} /> : null}
-                </button>
+                </Button>
               ))}
               {group.hiddenCount ? (
                 <small className={styles.evaluationTreeMore}>Еще {group.hiddenCount}: уточните поиск</small>
@@ -544,15 +545,15 @@ export const DataTabs: React.FC<{
     <PanelCard title="Вкладки данных" subtitle="Вход, выход, сигналы, метрики, трасса, артефакты">
       <div className={styles.evaluationTabs}>
         {(['input', 'output', 'signals', 'metrics', 'trace', 'artifacts'] as const).map((item) => (
-          <button key={item} type="button" className={tab === item ? styles.evaluationTabActive : styles.evaluationTab} onClick={() => setTab(item)}>
+          <Button key={item} type="button" className={tab === item ? styles.evaluationTabActive : styles.evaluationTab} onClick={() => setTab(item)}>
             {tabLabels[item]}
-          </button>
+          </Button>
         ))}
       </div>
       {tab === 'signals' ? (
         <div className={styles.evaluationSelectorList}>
           {signalRows.slice(0, 10).map((signal) => (
-            <button
+            <Button
               key={signal.code}
               type="button"
               className={`${styles.evaluationSelectorRow} ${selectedSignalCode === signal.code ? styles.evaluationSelectorActive : ''}`}
@@ -564,14 +565,14 @@ export const DataTabs: React.FC<{
               </span>
               <em>{signal.value}</em>
               <StatusPill value={signal.status} compact />
-            </button>
+            </Button>
           ))}
           {!signalRows.length ? <div className={styles.evaluationEmptyInline}>Нет сигналов</div> : null}
         </div>
       ) : tab === 'metrics' ? (
         <div className={styles.evaluationSelectorList}>
           {data.dataTabs.metricsImpact.slice(0, 10).map((metric) => (
-            <button
+            <Button
               key={metric.metricCode}
               type="button"
               className={`${styles.evaluationSelectorRow} ${selectedMetricCode === metric.metricCode ? styles.evaluationSelectorActive : ''}`}
@@ -583,7 +584,7 @@ export const DataTabs: React.FC<{
               </span>
               <em>{compactNumber(metric.normalizedScore ?? metric.rawValue)}</em>
               <StatusPill value={metric.status} compact />
-            </button>
+            </Button>
           ))}
           {!data.dataTabs.metricsImpact.length && hasPayload ? <pre className={styles.evaluationJsonPreview}>{JSON.stringify(payload, null, 2)}</pre> : null}
           {!data.dataTabs.metricsImpact.length && !hasPayload ? <div className={styles.evaluationEmptyPanel}><strong>Метрики не рассчитаны</strong><span>Для этого прогона нет вкладов метрик.</span></div> : null}
@@ -665,7 +666,7 @@ export const FailedAssertionsPanel: React.FC<{
   <PanelCard title="Провалившиеся ассерты" subtitle={`${data.failedAssertions.length} найдено`}>
     <div className={styles.evaluationAssertionList}>
       {data.failedAssertions.slice(0, 8).map((assertion) => (
-        <button
+        <Button
           key={assertion.code}
           type="button"
           className={`${styles.evaluationAssertionRow} ${selectedAssertionCode === assertion.code ? styles.evaluationSelectorActive : ''}`}
@@ -677,10 +678,10 @@ export const FailedAssertionsPanel: React.FC<{
             <span>{assertion.metricCode ?? assertion.signalCode ?? assertion.scenarioCode ?? assertion.source}</span>
           </div>
           <small>{preview(assertion.actualValue)}</small>
-        </button>
+        </Button>
       ))}
       {data.failedAssertions.length ? (
-        <button
+        <Button
           type="button"
           className={styles.evaluationPanelAction}
           onClick={onCreateRecommendation}
@@ -688,7 +689,7 @@ export const FailedAssertionsPanel: React.FC<{
         >
           <PlusCircle size={14} />
           <span>{creatingRecommendation ? 'Создаем...' : 'Создать рекомендацию'}</span>
-        </button>
+        </Button>
       ) : null}
       {!data.failedAssertions.length ? <div className={styles.evaluationEmptyInline}>Нет проваленных ассертов</div> : null}
     </div>

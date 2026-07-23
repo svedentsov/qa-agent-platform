@@ -4,6 +4,7 @@ import { EfficiencyIndexDto } from '../../types';
 import { ProgressBar } from '../atoms/ProgressBar';
 import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
+import { Button } from '@fluentui/react-components';
 
 interface EfficiencyIndexCardProps {
   efficiencyIndex?: EfficiencyIndexDto | null;
@@ -53,9 +54,9 @@ export const EfficiencyIndexCard: React.FC<EfficiencyIndexCardProps> = ({
         <div className={styles.errorState}>
           <div>Ошибка загрузки индекса: {errorMessage}</div>
           {onRetry && (
-            <button type="button" className={styles.secondaryButton} onClick={onRetry}>
+            <Button type="button" className={styles.secondaryButton} onClick={onRetry}>
               Повторить
-            </button>
+            </Button>
           )}
         </div>
       </Panel>

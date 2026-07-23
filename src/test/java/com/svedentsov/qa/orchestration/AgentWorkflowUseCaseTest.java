@@ -3,6 +3,8 @@ package com.svedentsov.qa.orchestration;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.routing.QueryIntent;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTurnRequest;
 import com.svedentsov.qa.chat.domain.model.ChatSession;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.conversation.AcceptTurnCommand;
@@ -25,6 +27,7 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeService;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
 import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
 import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
+import com.svedentsov.qa.orchestration.runtime.evidence.DirectRagEvidenceCommitService;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeCitation;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeCitationProjector;
 import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
@@ -33,6 +36,9 @@ import com.svedentsov.qa.orchestration.runtime.source.AcceptedTurnSourceContext;
 import com.svedentsov.qa.orchestration.runtime.source.SourceHandle;
 import com.svedentsov.qa.orchestration.runtime.source.SourceLifecycleStatus;
 import com.svedentsov.qa.orchestration.runtime.transcript.AgentRuntimeTranscriptService;
+import com.svedentsov.qa.rag.domain.model.RagAnswer;
+import com.svedentsov.qa.rag.domain.model.SourceCitation;
+import com.svedentsov.qa.rag.api.dto.RagQueryResponse;
 import com.svedentsov.qa.shared.task.TaskLifecycleService;
 import com.svedentsov.qa.shared.task.TaskStatus;
 import org.junit.jupiter.api.Test;
@@ -98,6 +104,15 @@ class AgentWorkflowUseCaseTest {
 
     @Mock
     private AgentRuntimeTranscriptService transcriptService;
+
+    @Mock
+    private RagProvenanceFollowUpService provenanceFollowUpService;
+
+    @Mock
+    private RagApplicationService ragApplicationService;
+
+    @Mock
+    private DirectRagEvidenceCommitService directRagEvidenceCommitService;
 
     private final AtomicReference<AcceptedUserTurn> acceptedTurn = new AtomicReference<>();
     private final AtomicReference<AcceptTurnCommand> acceptedCommand = new AtomicReference<>();
@@ -246,6 +261,113 @@ class AgentWorkflowUseCaseTest {
         assertAcceptedRequest(request);
         assertPersistedCorrelation(correlationIds, persisted.assistant().workflowTrace());
         verifyNoInteractions(orchestratorService);
+    }
+
+    @Test
+    void handleSyncInterceptsProvenanceFollowUpBeforeNativeRuntime() {
+        AgentWorkflowUseCase handler = handler();
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UUID evidenceId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "Сколько уникальных источников было использовано в предыдущем ответе?",
+                sessionId,
+                null,
+                null
+        );
+        SourceCitation citation = provenanceCitation("source-a.txt");
+        RagAnswer answer = provenanceAnswer(
+                "В предыдущем ответе использован 1 уникальный источник: source-a.txt.",
+                citation
+        );
+
+        when(conversationSessionService.findOrCreateSession(sessionId))
+                .thenReturn(Mono.just(ChatSession.builder().sessionId(sessionId).build()));
+        when(provenanceFollowUpService.answer(any(AcceptedUserTurn.class)))
+                .thenReturn(Mono.just(answer));
+        when(directRagEvidenceCommitService.prepareFollowUp(
+                any(AcceptedUserTurn.class), eq(taskId), eq(List.of(citation))))
+                .thenAnswer(invocation -> Mono.just(preparedProvenanceCommit(
+                        invocation.getArgument(0), taskId, evidenceId, citation
+                )));
+        doAnswer(invocation -> {
+            SaveTurnCommand command = invocation.getArgument(0);
+            savedCommand.set(command);
+            return Mono.just(TurnWriteResult.from(command, UUID.randomUUID(), List.of(citation)));
+        }).when(turnWriter).save(any(SaveTurnCommand.class));
+
+        StepVerifier.create(handler.handleSync(request, taskId))
+                .assertNext(response -> {
+                    assertThat(response.answer()).isEqualTo(answer.answer());
+                    assertThat(response.runtimeStatus()).isEqualTo(AgentRuntimeStatus.COMPLETED);
+                    assertThat(response.sourceCitations()).containsExactly(citation);
+                })
+                .verifyComplete();
+
+        TurnCommitMode.Runtime runtime = runtimeCommit(savedCommand.get());
+        assertThat(runtime.evidenceIds()).containsExactly(evidenceId);
+        assertThat(runtime.nativeTranscriptBacked()).isFalse();
+        verifyNoInteractions(runtimeService, contextEnricher, orchestratorService);
+    }
+
+    @Test
+    void handleStreamInterceptsProvenanceFollowUpAndEmitsDurableSources() {
+        AgentWorkflowUseCase handler = handler();
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UUID evidenceId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "Какие источники использованы в последнем ответе?",
+                sessionId,
+                null,
+                null
+        );
+        SourceCitation citation = provenanceCitation("source-b.txt");
+        RagAnswer answer = provenanceAnswer(
+                "В предыдущем ответе использован 1 уникальный источник: source-b.txt.",
+                citation
+        );
+
+        when(conversationSessionService.findOrCreateSession(sessionId))
+                .thenReturn(Mono.just(ChatSession.builder().sessionId(sessionId).build()));
+        when(provenanceFollowUpService.answer(any(AcceptedUserTurn.class)))
+                .thenReturn(Mono.just(answer));
+        when(directRagEvidenceCommitService.prepareFollowUp(
+                any(AcceptedUserTurn.class), eq(taskId), eq(List.of(citation))))
+                .thenAnswer(invocation -> Mono.just(preparedProvenanceCommit(
+                        invocation.getArgument(0), taskId, evidenceId, citation
+                )));
+        doAnswer(invocation -> {
+            SaveTurnCommand command = invocation.getArgument(0);
+            savedCommand.set(command);
+            return Mono.just(TurnWriteResult.from(command, UUID.randomUUID(), List.of(citation)));
+        }).when(turnWriter).save(any(SaveTurnCommand.class));
+
+        StepVerifier.create(handler.handleStream(request, taskId).collectList())
+                .assertNext(events -> {
+                    assertThat(events)
+                            .filteredOn(UniversalResponse.Sources.class::isInstance)
+                            .singleElement()
+                            .isEqualTo(new UniversalResponse.Sources(
+                                    List.of(citation), List.of(), "PROVENANCE_FOLLOW_UP"
+                            ));
+                    assertThat(events)
+                            .filteredOn(UniversalResponse.Content.class::isInstance)
+                            .extracting(event -> ((UniversalResponse.Content) event).text())
+                            .asString()
+                            .contains("source-b.txt");
+                    assertThat(events).anySatisfy(event -> {
+                        assertThat(event).isInstanceOf(UniversalResponse.Done.class);
+                        assertThat(((UniversalResponse.Done) event).runtimeStatus())
+                                .isEqualTo(AgentRuntimeStatus.COMPLETED);
+                    });
+                })
+                .verifyComplete();
+
+        TurnCommitMode.Runtime runtime = runtimeCommit(savedCommand.get());
+        assertThat(runtime.evidenceIds()).containsExactly(evidenceId);
+        assertThat(runtime.nativeTranscriptBacked()).isFalse();
+        verifyNoInteractions(runtimeService, contextEnricher, orchestratorService);
     }
 
     @Test
@@ -423,6 +545,51 @@ class AgentWorkflowUseCaseTest {
         assertRuntimeSave("final answer", taskId, AgentRuntimeStatus.COMPLETED);
         verify(orchestratorService, never()).cancelExecution(taskId);
         verify(transcriptService, never()).cancel(any(AgentRuntimeCorrelationIds.class), any());
+    }
+
+    @Test
+    void handleStreamTerminalizesTaskBeforeChunksAndPreservesCommitWhenClientClosesAfterContent() {
+        AgentWorkflowUseCase handler = handler();
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UniversalRequest request = request(sessionId, null, null);
+        AgentContext enrichedContext = new AgentContext(Map.of("query", request.query(), "mode", "AGENT"));
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        String answer = "x".repeat(240);
+        AtomicBoolean contentDelivered = new AtomicBoolean(false);
+
+        when(conversationSessionService.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
+        when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
+        when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
+                .thenReturn(Mono.just(runtimeAnswer(answer)));
+        when(taskLifecycleService.completeTask(taskId)).thenReturn(Mono.empty());
+        when(taskLifecycleService.getTaskStatus(taskId)).thenReturn(Mono.just(TaskStatus.COMPLETED));
+
+        handler.handleStream(request, taskId).subscribe(new BaseSubscriber<>() {
+            @Override
+            protected void hookOnSubscribe(Subscription subscription) {
+                request(1);
+            }
+
+            @Override
+            protected void hookOnNext(UniversalResponse response) {
+                if (response instanceof UniversalResponse.Content) {
+                    contentDelivered.set(true);
+                    cancel();
+                    return;
+                }
+                request(1);
+            }
+        });
+
+        org.awaitility.Awaitility.await()
+                .atMost(Duration.ofSeconds(1))
+                .untilTrue(contentDelivered);
+        assertRuntimeSave(answer, taskId, AgentRuntimeStatus.COMPLETED);
+        verify(taskLifecycleService).completeTask(taskId);
+        verify(orchestratorService, never()).cancelExecution(taskId);
+        verify(transcriptService, never()).cancel(any(AgentRuntimeCorrelationIds.class), any());
+        verify(taskLifecycleService, never()).acknowledgeCancellation(taskId);
     }
 
     @Test
@@ -609,7 +776,8 @@ class AgentWorkflowUseCaseTest {
         assertThat(persistedTrace).hasSize(2);
         assertThat(runtimeStatusDetails(persistedTrace.getLast()))
                 .containsEntry("runtimeStatus", "COMPLETED");
-        verifyNoInteractions(orchestratorService, taskLifecycleService);
+        verifyNoInteractions(orchestratorService);
+        verify(taskLifecycleService).completeTask(taskId);
     }
 
     @Test
@@ -1191,6 +1359,203 @@ class AgentWorkflowUseCaseTest {
     }
 
     @Test
+    void handleSyncHandsInheritedCanonicalSourceToRagBeforeNativePlanner() {
+        AgentWorkflowUseCase handler = handler();
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        UUID sourceId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "Which canonical token does it define?",
+                sessionId,
+                null,
+                null
+        );
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        AcceptedUserTurn accepted = new AcceptedUserTurn(
+                sessionId,
+                request.clientTurnId(),
+                request.query(),
+                request.mode()
+        ).withSourceContext(new AcceptedTurnSourceContext(
+                List.of(),
+                List.of(pageId),
+                List.of(new SourceHandle(
+                        sourceId,
+                        versionId,
+                        "policy.txt",
+                        List.of(),
+                        "b".repeat(64),
+                        "text/plain",
+                        42,
+                        SourceLifecycleStatus.READY,
+                        null,
+                        null,
+                        Instant.parse("2026-07-10T08:00:00Z"),
+                        Instant.parse("2026-07-10T08:00:01Z")
+                )),
+                true
+        ));
+        SourceCitation citation = new SourceCitation(
+                "policy.txt",
+                "Canonical token: CANONICAL-42",
+                Map.of("sourceId", sourceId.toString(), "versionId", versionId.toString()),
+                "chunk-1",
+                0.99f
+        );
+        RagQueryResponse ragResponse = new RagQueryResponse(
+                "CANONICAL-42",
+                List.of(citation),
+                sessionId,
+                List.of(),
+                "grounded prompt",
+                null,
+                null,
+                3,
+                5L,
+                "fast-extractive"
+        );
+
+        when(conversationSessionService.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
+        acceptedTurn.set(accepted);
+        doReturn(Mono.just(accepted))
+                .when(turnAcceptanceService).accept(eq(expectedAcceptCommand(request)));
+        when(ragApplicationService.processAcceptedTurnAsync(
+                same(accepted), any(AssistantTurnRequest.class), eq(taskId)))
+                .thenReturn(Mono.just(ragResponse));
+
+        StepVerifier.create(handler.handleSync(request, taskId))
+                .assertNext(response -> {
+                    assertThat(response.answer()).isEqualTo("CANONICAL-42");
+                    assertThat(response.sourceCitations()).containsExactly(citation);
+                    assertThat(response.runtimeStatus()).isEqualTo(AgentRuntimeStatus.COMPLETED);
+                })
+                .verifyComplete();
+
+        ArgumentCaptor<AssistantTurnRequest> effective = ArgumentCaptor.forClass(AssistantTurnRequest.class);
+        verify(ragApplicationService).processAcceptedTurnAsync(
+                same(accepted), effective.capture(), eq(taskId));
+        assertThat(effective.getValue().knowledgePageIds()).containsExactly(pageId);
+        verifyNoInteractions(contextEnricher, runtimeService, orchestratorService);
+    }
+
+    @Test
+    void handleSyncHandsUnscopedFileInventoryToRagBeforeNativePlanner() {
+        AgentWorkflowUseCase handler = handler();
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "какие файлы еще есть в системе?",
+                sessionId,
+                null,
+                null
+        );
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        RagQueryResponse ragResponse = new RagQueryResponse(
+                "Другие доступные файлы:\n- policy.txt",
+                List.of(),
+                sessionId,
+                List.of(),
+                "file inventory",
+                null,
+                null,
+                0,
+                5L,
+                "fast-extractive"
+        );
+
+        when(conversationSessionService.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
+        when(ragApplicationService.processAcceptedTurnAsync(
+                any(AcceptedUserTurn.class), any(AssistantTurnRequest.class), eq(taskId)))
+                .thenReturn(Mono.just(ragResponse));
+
+        StepVerifier.create(handler.handleSync(request, taskId))
+                .assertNext(response -> {
+                    assertThat(response.answer()).isEqualTo("Другие доступные файлы:\n- policy.txt");
+                    assertThat(response.runtimeStatus()).isEqualTo(AgentRuntimeStatus.COMPLETED);
+                })
+                .verifyComplete();
+
+        verify(ragApplicationService).processAcceptedTurnAsync(
+                same(acceptedTurn.get()), any(AssistantTurnRequest.class), eq(taskId));
+        verifyNoInteractions(contextEnricher, runtimeService, orchestratorService);
+    }
+
+    @Test
+    void handleStreamHandsUnscopedFileInventoryToRagBeforeNativePlanner() {
+        AgentWorkflowUseCase handler = handler();
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "какие файлы еще есть в системе?",
+                sessionId,
+                null,
+                null
+        );
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+
+        when(conversationSessionService.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
+        when(ragApplicationService.processAcceptedTurnStream(
+                any(AcceptedUserTurn.class), any(AssistantTurnRequest.class), eq(taskId)))
+                .thenReturn(Flux.just(
+                        new AssistantStreamEvent.Content("Другие доступные файлы:\n- policy.txt"),
+                        new AssistantStreamEvent.Done("done")
+                ));
+
+        StepVerifier.create(handler.handleStream(request, taskId).collectList())
+                .assertNext(events -> {
+                    assertThat(events).contains(new UniversalResponse.Content(
+                            "Другие доступные файлы:\n- policy.txt"
+                    ));
+                    assertThat(events).anyMatch(UniversalResponse.Done.class::isInstance);
+                })
+                .verifyComplete();
+
+        verify(ragApplicationService).processAcceptedTurnStream(
+                same(acceptedTurn.get()), any(AssistantTurnRequest.class), eq(taskId));
+        verifyNoInteractions(contextEnricher, runtimeService, orchestratorService);
+    }
+
+    @Test
+    void handleSyncHandsStandaloneFileNameToRagBeforeNativePlanner() {
+        AgentWorkflowUseCase handler = handler();
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        String fileName = "scale-028-очень-длинное-unicode-имя-ёж-über-проверка.txt";
+        UniversalRequest request = request(fileName, sessionId, null, null);
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        RagQueryResponse ragResponse = new RagQueryResponse(
+                "Fixture 028: deterministic scale inventory content.",
+                List.of(),
+                sessionId,
+                List.of(),
+                "file content",
+                null,
+                null,
+                0,
+                5L,
+                "fast-indexed-extractive"
+        );
+
+        when(conversationSessionService.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
+        when(ragApplicationService.processAcceptedTurnAsync(
+                any(AcceptedUserTurn.class), any(AssistantTurnRequest.class), eq(taskId)))
+                .thenReturn(Mono.just(ragResponse));
+
+        StepVerifier.create(handler.handleSync(request, taskId))
+                .assertNext(response -> {
+                    assertThat(response.answer()).contains("Fixture 028");
+                    assertThat(response.runtimeStatus()).isEqualTo(AgentRuntimeStatus.COMPLETED);
+                })
+                .verifyComplete();
+
+        verify(ragApplicationService).processAcceptedTurnAsync(
+                same(acceptedTurn.get()), any(AssistantTurnRequest.class), eq(taskId));
+        verifyNoInteractions(contextEnricher, runtimeService, orchestratorService);
+    }
+
+    @Test
     void handleStreamMapsRetryableSourceReadFailureToIncomplete() {
         AgentWorkflowUseCase handler = handler();
         UUID sessionId = UUID.randomUUID();
@@ -1438,6 +1803,59 @@ class AgentWorkflowUseCaseTest {
         return request("Build regression tests", sessionId, fileIds, knowledgePageIds);
     }
 
+    private SourceCitation provenanceCitation(String sourceName) {
+        return new SourceCitation(
+                sourceName,
+                "Authoritative excerpt",
+                Map.of(
+                        "retrievalPath", "PROVENANCE_FOLLOW_UP",
+                        "sourceId", UUID.randomUUID().toString(),
+                        "versionId", UUID.randomUUID().toString(),
+                        "contentHash", "a".repeat(64)
+                ),
+                "chunk-1",
+                0.91f
+        );
+    }
+
+    private RagAnswer provenanceAnswer(String content, SourceCitation citation) {
+        return new RagAnswer(
+                content,
+                List.of(citation),
+                List.of(),
+                "PROVENANCE_FOLLOW_UP",
+                null,
+                null,
+                0,
+                1L,
+                "evidence-ledger-provenance"
+        );
+    }
+
+    private DirectRagEvidenceCommitService.PreparedEvidenceCommit preparedProvenanceCommit(
+            AcceptedUserTurn turn,
+            UUID taskId,
+            UUID evidenceId,
+            SourceCitation citation
+    ) {
+        AgentRuntimeCorrelationIds correlation = AgentRuntimeCorrelationIds.forAcceptedTurn(
+                new AgentRuntimeCorrelationIds.AcceptedTurnCoordinates(
+                        new AgentRuntimeCorrelationIds.SessionId(turn.sessionId()),
+                        new AgentRuntimeCorrelationIds.BranchId(turn.branchId()),
+                        new AgentRuntimeCorrelationIds.TurnId(turn.turnId())
+                ),
+                new AgentRuntimeCorrelationIds.TaskId(taskId),
+                new AgentRuntimeCorrelationIds.RunId(UUID.randomUUID()),
+                null,
+                null
+        );
+        return new DirectRagEvidenceCommitService.PreparedEvidenceCommit(
+                correlation,
+                List.of(evidenceId),
+                List.of(citation)
+        );
+    }
+
     private UniversalRequest request(String query, UUID sessionId, List<UUID> fileIds, List<UUID> knowledgePageIds) {
         return new UniversalRequest(
                 query,
@@ -1464,6 +1882,8 @@ class AgentWorkflowUseCaseTest {
         properties.setRolloutWarningsEnabled(false);
         lenient().when(transcriptService.enabled()).thenReturn(true);
         lenient().when(transcriptService.cancel(any(AgentRuntimeCorrelationIds.class), any()))
+                .thenReturn(Mono.empty());
+        lenient().when(provenanceFollowUpService.answer(any(AcceptedUserTurn.class)))
                 .thenReturn(Mono.empty());
         lenient().when(turnAcceptanceService.accept(any(AcceptTurnCommand.class)))
                 .thenAnswer(invocation -> {
@@ -1501,6 +1921,9 @@ class AgentWorkflowUseCaseTest {
                                 .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 taskLifecycleService,
                 backgroundSupervisor,
+                provenanceFollowUpService,
+                ragApplicationService,
+                directRagEvidenceCommitService,
                 transcriptService
         );
     }

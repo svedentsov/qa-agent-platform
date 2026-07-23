@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { tokens } from '@fluentui/react-components';
 import {
   Activity,
   AlertTriangle,
@@ -27,6 +28,7 @@ import { useSignalAnomalyDashboard } from '../hooks/useAgentOpsGovernanceQueries
 import { SignalAnomalyDashboardQuery, SignalAnomalyDashboardResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import { Button, Input, Label, Select } from '@fluentui/react-components';
 
 type SignalCard = SignalAnomalyDashboardResponse['signals'][number];
 
@@ -215,73 +217,73 @@ export const SignalAnomalyCenterPage: React.FC = () => {
     >
       <SectionPanel title="Фильтры">
         <div className={styles.filterBar}>
-          <label className={styles.filterControl}>
+          <Label className={styles.filterControl}>
             Начало
-            <input
+            <Input
               className={`${styles.input} ${!dateRangeValid ? styles.inputInvalid : ''}`}
               type="date"
               value={startDate}
               aria-invalid={!dateRangeValid}
               onChange={(event) => setStartDate(event.target.value)}
             />
-          </label>
-          <label className={styles.filterControl}>
+          </Label>
+          <Label className={styles.filterControl}>
             Конец
-            <input
+            <Input
               className={`${styles.input} ${!dateRangeValid ? styles.inputInvalid : ''}`}
               type="date"
               value={endDate}
               aria-invalid={!dateRangeValid}
               onChange={(event) => setEndDate(event.target.value)}
             />
-          </label>
-          <label className={styles.filterControl}>
+          </Label>
+          <Label className={styles.filterControl}>
             Сигнал
-            <select className={styles.select} value={selectedSignalCode} onChange={(event) => setSelectedSignalCode(event.target.value)}>
+            <Select value={selectedSignalCode} onChange={(event) => setSelectedSignalCode(event.target.value)}>
               <option value="">Все сигналы</option>
               {(data?.filters?.signalCodes ?? []).map((signalCode) => (
                 <option key={signalCode} value={signalCode}>{signalCode}</option>
               ))}
-            </select>
-          </label>
-          <label className={styles.filterControl}>
+            </Select>
+          </Label>
+          <Label className={styles.filterControl}>
             Критичность
-            <select className={styles.select} value={severity} onChange={(event) => setSeverity(event.target.value)}>
+            <Select value={severity} onChange={(event) => setSeverity(event.target.value)}>
               <option value="all">Все</option>
               {(data?.filters?.severities ?? ['critical', 'high', 'medium', 'low']).map((item) => (
                 <option key={item} value={item}>{statusLabel(item)}</option>
               ))}
-            </select>
-          </label>
-          <label className={styles.filterControl}>
+            </Select>
+          </Label>
+          <Label className={styles.filterControl}>
             Статус
-            <select className={styles.select} value={status} onChange={(event) => setStatus(event.target.value)}>
+            <Select value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="all">Все</option>
               {(data?.filters?.statuses ?? ['active', 'watching', 'resolved']).map((item) => (
                 <option key={item} value={item}>{statusLabel(item)}</option>
               ))}
-            </select>
-          </label>
-          <label className={styles.filterControl}>
+            </Select>
+          </Label>
+          <Label className={styles.filterControl}>
             Агент
             <div className={styles.inputWithIcon}>
               <Search size={16} />
-              <input className={styles.input} value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Исследовательский агент" />
+              <Input className={styles.input} value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Исследовательский агент" />
             </div>
-          </label>
-          <label className={styles.filterControl}>
+          </Label>
+          <Label className={styles.filterControl}>
             Уровень
-            <select className={styles.select} value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
+            <Select value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
               <option value="all">Все</option>
               {['L6', 'L5', 'L4', 'L3', 'L2'].map((level) => (
                 <option key={level} value={level}>{level}</option>
               ))}
-            </select>
-          </label>
-          <label className={styles.filterControl}>
+            </Select>
+          </Label>
+          <Label className={styles.filterControl}>
             Окружение
-            <input className={styles.input} value={environment} onChange={(event) => setEnvironment(event.target.value)} placeholder="окружение" />
-          </label>
+            <Input className={styles.input} value={environment} onChange={(event) => setEnvironment(event.target.value)} placeholder="окружение" />
+          </Label>
         </div>
         {!dateRangeValid ? <div className={styles.fieldHintError}>Дата начала не может быть позже даты окончания.</div> : null}
       </SectionPanel>
@@ -310,7 +312,12 @@ export const SignalAnomalyCenterPage: React.FC = () => {
             subtitle={selectedSignal ? `${selectedSignal.signalCode} · ${statusLabel(selectedSignal.status)} · ${readLabel(selectedSignal.formattedExpectedRange, 'ожидаемый диапазон не рассчитан')}` : 'Выберите сигнал в таблице аномалий'}
           >
             {signalChartData.length ? (
-              <div className={styles.signalAnomalyChart}>
+              <>
+              <div
+                className={styles.signalAnomalyChart}
+                role="img"
+                aria-label={`Временной ряд сигнала ${selectedSignal?.displayName ?? selectedSignal?.signalCode ?? ''}: ${signalChartData.length} точек, последнее наблюдаемое значение ${readLabel(signalChartData[signalChartData.length - 1]?.observed)}.`}
+              >
                 <ResponsiveContainer width="100%" height={280}>
                   <LineChart data={signalChartData} margin={{ top: 12, right: 20, bottom: 8, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -325,16 +332,31 @@ export const SignalAnomalyCenterPage: React.FC = () => {
                         key={`${window.startedAt}-${window.endedAt}`}
                         x1={formatDateTime(window.startedAt)}
                         x2={formatDateTime(window.endedAt)}
-                        fill="#fee2e2"
+                        fill={tokens.colorPaletteRedBackground1}
                         fillOpacity={0.5}
                       />
                     ))}
-                    <Line type="monotone" dataKey="expectedMax" stroke="#94a3b8" strokeDasharray="4 4" dot={false} strokeWidth={1.5} />
-                    <Line type="monotone" dataKey="expectedMin" stroke="#94a3b8" strokeDasharray="4 4" dot={false} strokeWidth={1.5} />
-                    <Line type="monotone" dataKey="observed" stroke="#2563eb" strokeWidth={2.2} dot={{ r: 2.5 }} activeDot={{ r: 5 }} />
+                    <Line type="monotone" dataKey="expectedMax" name="Верхняя граница" stroke={tokens.colorNeutralStrokeAccessible} strokeDasharray="4 4" dot={false} strokeWidth={1.5} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="expectedMin" name="Нижняя граница" stroke={tokens.colorNeutralStrokeAccessible} strokeDasharray="4 4" dot={false} strokeWidth={1.5} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="observed" name="Наблюдаемое значение" stroke={tokens.colorBrandForeground1} strokeWidth={2.2} dot={{ r: 2.5 }} activeDot={{ r: 5 }} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
+              <table className={styles.visuallyHidden}>
+                <caption>Данные временного ряда сигнала</caption>
+                <thead><tr><th>Время</th><th>Наблюдаемое</th><th>Минимум ожидания</th><th>Максимум ожидания</th></tr></thead>
+                <tbody>
+                  {signalChartData.map((point, index) => (
+                    <tr key={`${point.label}-${index}`}>
+                      <th scope="row">{point.label}</th>
+                      <td>{readLabel(point.observed)}</td>
+                      <td>{readLabel(point.expectedMin)}</td>
+                      <td>{readLabel(point.expectedMax)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </>
             ) : (
               <div className={styles.emptyState}>{isLoading ? 'Загрузка временного ряда...' : 'Нет точек сигнала за выбранный период'}</div>
             )}
@@ -371,7 +393,7 @@ export const SignalAnomalyCenterPage: React.FC = () => {
                         <td>
                           <div className={styles.signalAnomalyTags}>
                             {row.affectedMetrics.slice(0, 2).map((metric) => (
-                              <button
+                              <Button
                                 key={metric.metricCode ?? metric.metricName}
                                 className={styles.linkButton}
                                 type="button"
@@ -381,7 +403,7 @@ export const SignalAnomalyCenterPage: React.FC = () => {
                                 }}
                               >
                                 {readLabel(metric.metricCode)}
-                              </button>
+                              </Button>
                             ))}
                           </div>
                         </td>
@@ -449,14 +471,14 @@ export const SignalAnomalyCenterPage: React.FC = () => {
                       <strong>{readLabel(run.agentName)}</strong>
                       <small>{formatDateTime(run.startedAt)} · {readLabel(run.formattedSignalValue)}</small>
                     </span>
-                    <button
+                    <Button
                       className={styles.iconButton}
                       type="button"
                       title="Инспектор запуска"
                       onClick={() => openRunInspector(run.inspectorPath, run.runId)}
                     >
                       <Search size={15} />
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>

@@ -4,7 +4,7 @@
   min-height: 100%;
   overflow: auto;
   padding: var(--density-gap) var(--page-side-padding);
-  background: #f7f9fc;
+  background: var(--page-background-color);
   color: #101828;
 }
 
@@ -45,7 +45,6 @@
 
 .primaryButton,
 .secondaryButton,
-.actionButton,
 .iconButton {
   border: 1px solid var(--border-color);
   background: #ffffff;
@@ -80,14 +79,12 @@
 
 .primaryButton:hover,
 .secondaryButton:hover,
-.actionButton:hover,
 .iconButton:hover {
   border-color: #84adff;
 }
 
 .primaryButton:disabled,
 .secondaryButton:disabled,
-.actionButton:disabled,
 .iconButton:disabled {
   opacity: 0.48;
   cursor: not-allowed;
@@ -131,7 +128,6 @@
 }
 
 .searchBox,
-.filterSelect,
 .attentionFilter {
   height: 38px;
   border: 1px solid var(--border-color);
@@ -144,8 +140,7 @@
   min-width: 0;
 }
 
-.searchBox input,
-.filterSelect select {
+.searchBox input {
   height: 100%;
   width: 100%;
   min-width: 0;
@@ -157,7 +152,13 @@
 }
 
 .filterSelect {
-  padding: 0 4px 0 10px;
+  min-width: 0;
+}
+
+.filterSelect :global(.fui-Select) {
+  width: 100%;
+  min-width: 0;
+  align-self: center;
 }
 
 .attentionFilter {
@@ -224,6 +225,17 @@
   grid-template-columns: minmax(720px, 1fr) 440px;
   gap: var(--density-gap);
   align-items: start;
+}
+
+.workspaceSingle {
+  display: block;
+  min-width: 0;
+}
+
+.sortControls {
+  display: flex !important;
+  align-items: end;
+  gap: 8px !important;
 }
 
 .tablePanel,
@@ -668,6 +680,18 @@
   letter-spacing: 0;
 }
 
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .chartBand,
 .reasonBand,
 .analyticsBand,
@@ -799,36 +823,14 @@
   margin-bottom: 10px;
 }
 
-.qualityGrid label {
-  display: grid;
-  gap: 4px;
+.qualityGrid > * {
   min-width: 0;
-}
-
-.qualityGrid label > span {
-  color: #667085;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.qualityGrid input,
-.qualityGrid select {
-  height: 32px;
-  border: 1px solid var(--border-color);
-  border-radius: 7px;
-  padding: 0 8px;
-  min-width: 0;
-  font-size: 12px;
 }
 
 .checkboxLine {
   grid-template-columns: 16px minmax(0, 1fr);
   align-items: center;
   align-content: end;
-}
-
-.checkboxLine input {
-  height: 16px;
 }
 
 .sectionTitle {
@@ -921,13 +923,8 @@
   margin-bottom: 10px;
 }
 
-.runForm input {
-  height: 34px;
-  border: 1px solid var(--border-color);
-  border-radius: 7px;
-  padding: 0 10px;
-  font-size: 12px;
-  outline: 0;
+.runForm > * {
+  min-width: 0;
 }
 
 .actionGrid {
@@ -937,15 +934,11 @@
 }
 
 .actionButton {
+  width: 100%;
   min-height: 36px;
-  height: auto;
-  padding: 8px 10px;
   justify-content: flex-start;
   text-align: left;
-}
-
-.actionButton span {
-  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .scenarioItem,
@@ -1131,6 +1124,118 @@
   font-size: 13px;
   text-align: center;
   padding: 24px;
+}
+
+.page[data-agent-testing-page] {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+
+.page[data-agent-testing-page] > :global([data-app-page-header]) {
+  padding: 20px 24px 12px;
+  border-bottom: 0;
+}
+
+.pageBody {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 12px 24px 24px;
+}
+
+.pageBody .savedViews,
+.pageBody .kpiStrip {
+  margin: 0;
+}
+
+.pageBody :global([data-agent-testing-filter]) > :global([data-app-filter-bar]) {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.pageBody :global([data-agent-testing-filter]) :global(.fui-Field),
+.pageBody :global([data-agent-testing-filter]) :global(.fui-Select),
+.pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox),
+.pageBody :global([data-agent-testing-filter]) .filterSelect {
+  box-sizing: border-box;
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+  flex: 0 0 150px;
+}
+
+.pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox__contentAfter) {
+  width: auto;
+  height: auto;
+  max-width: 32px;
+  padding-left: 12px;
+  overflow: visible;
+}
+
+.pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox) {
+  padding-right: 8px;
+}
+
+.pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox__input) {
+  padding-right: 0;
+}
+
+.pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox__input:placeholder-shown) ~ :global(.fui-SearchBox__contentAfter) {
+  visibility: hidden;
+}
+
+@media (min-width: 768px) {
+  .pageBody :global([data-agent-testing-table]) :global([role='row']),
+  .pageBody :global([data-agent-testing-table]) :global([role='columnheader']),
+  .pageBody :global([data-agent-testing-table]) :global([role='gridcell']) {
+    box-sizing: border-box;
+    height: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
+  }
+
+  .pageBody :global([data-agent-testing-table]) :global([role='columnheader']),
+  .pageBody :global([data-agent-testing-table]) :global([role='gridcell']) {
+    min-width: 0;
+    overflow: hidden;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pageBody :global([data-agent-testing-table]) :global([role='columnheader']) > *,
+  .pageBody :global([data-agent-testing-table]) :global([role='gridcell']) > * {
+    min-width: 0;
+    max-height: 30px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 767px) {
+  .page[data-agent-testing-page] > :global([data-app-page-header]) {
+    padding: 16px 16px 8px;
+  }
+
+  .pageBody {
+    gap: 16px;
+    padding: 8px 16px 16px;
+  }
+
+  .pageBody :global([data-agent-testing-filter]) :global(.fui-Field),
+  .pageBody :global([data-agent-testing-filter]) :global(.fui-Select),
+  .pageBody :global([data-agent-testing-filter]) :global(.fui-SearchBox),
+  .pageBody :global([data-agent-testing-filter]) .filterSelect {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex-basis: 100%;
+  }
 }
 
 @media (max-width: 1420px) {

@@ -1,12 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Moon, Sun } from 'lucide-react';
+import { PlatformMark } from '../../components/PlatformMark';
 import { useRouter } from '../../hooks/useRouter';
 import { useThemeStore } from '../../state/useThemeStore';
 import { useAuthStore } from '../../state/useUserStore';
 import { AuthApiError } from './authApi';
 import { authReason, safeReturnTo } from './authNavigation';
 import { QualityTarget3D } from './QualityTarget3D';
-import { QualityTargetMark } from './QualityTargetMark';
 import styles from './LoginPage.module.css';
 
 type FieldErrors = Partial<Record<'username' | 'password', boolean>>;
@@ -50,7 +50,7 @@ const LOGIN_COPY = {
     welcomeTitle: 'С возвращением',
     welcomeDescription: 'Войдите в аккаунт, чтобы продолжить',
     usernameLabel: 'Логин',
-    usernamePlaceholder: 'name@company.ru',
+    usernamePlaceholder: 'Введите логин',
     passwordLabel: 'Пароль',
     passwordPlaceholder: 'Введите пароль',
     showPassword: 'Показать пароль',
@@ -100,6 +100,12 @@ const loginErrorMessage = (error: unknown): { key: LoginErrorKey; retryAfter?: n
       retryAfter: error.retryAfterSeconds ?? 30,
     };
   }
+  if (error.status === 503 && error.code === 'AUTH_PROTECTION_UNAVAILABLE') {
+    return {
+      key: 'service',
+      retryAfter: error.retryAfterSeconds ?? 5,
+    };
+  }
   if (error.isNetworkError) {
     return { key: 'network' };
   }
@@ -108,7 +114,7 @@ const loginErrorMessage = (error: unknown): { key: LoginErrorKey; retryAfter?: n
 
 export const AuthLoadingScreen = () => (
   <div className={styles.loadingScreen} role="status" aria-live="polite">
-    <span className={styles.brandMark} aria-hidden="true"><QualityTargetMark /></span>
+    <span className={styles.brandMark} aria-hidden="true"><PlatformMark /></span>
     <span className={styles.loadingSpinner} aria-hidden="true" />
     <span>{LOGIN_COPY.ru.loadingSession}</span>
   </div>
@@ -135,6 +141,9 @@ export const LoginPage = () => {
   const returnTo = useMemo(() => safeReturnTo(search), [search]);
   const reason = useMemo(() => authReason(search), [search]);
   const copy: LoginCopy = LOGIN_COPY.ru;
+  const toggleColorMode = useCallback(() => {
+    setColorMode(colorMode === 'dark' ? 'light' : 'dark');
+  }, [colorMode, setColorMode]);
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -389,7 +398,7 @@ export const LoginPage = () => {
       lang="ru"
     >
       <div className={styles.artwork} aria-hidden="true">
-        <QualityTarget3D colorMode={colorMode} />
+        <QualityTarget3D colorMode={colorMode} onCenterClick={toggleColorMode} />
       </div>
 
       <div className={styles.visualIndex} aria-hidden="true">
@@ -402,7 +411,7 @@ export const LoginPage = () => {
         <div className={styles.visualChrome}>
           <div className={styles.visualNav}>
             <div className={styles.brand}>
-              <span className={styles.brandMark} aria-hidden="true"><QualityTargetMark /></span>
+              <span className={styles.brandMark} aria-hidden="true"><PlatformMark /></span>
               <span className={styles.brandText}>
                 <strong>QA Agent Platform: Legion</strong>
                 <small>{copy.brandCaption}</small>
@@ -467,7 +476,7 @@ export const LoginPage = () => {
             className={styles.displayToggle}
             type="button"
             data-button-height="auto"
-            onClick={() => setColorMode(colorMode === 'dark' ? 'light' : 'dark')}
+            onClick={toggleColorMode}
             aria-label={colorMode === 'dark' ? copy.themeToLight : copy.themeToDark}
             aria-pressed={colorMode === 'dark'}
             title={colorMode === 'dark' ? copy.themeToLight : copy.themeToDark}
@@ -478,7 +487,7 @@ export const LoginPage = () => {
 
         <section ref={loginRef} className={styles.login} aria-labelledby="login-title">
           <div className={styles.mobileBrand}>
-            <span className={styles.brandMark} aria-hidden="true"><QualityTargetMark /></span>
+            <span className={styles.brandMark} aria-hidden="true"><PlatformMark /></span>
             <span>Legion</span>
           </div>
 
@@ -511,7 +520,7 @@ export const LoginPage = () => {
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck={false}
-                inputMode="email"
+                inputMode="text"
                 aria-invalid={Boolean(fieldErrors.username)}
                 aria-describedby={fieldErrors.username ? 'auth-username-error' : undefined}
                 disabled={bootstrapBusy || isSubmitting}

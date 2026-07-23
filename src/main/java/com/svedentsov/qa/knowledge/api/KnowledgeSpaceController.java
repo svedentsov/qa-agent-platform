@@ -3,10 +3,12 @@ package com.svedentsov.qa.knowledge.api;
 import com.svedentsov.qa.knowledge.dto.CreateSpaceRequest;
 import com.svedentsov.qa.knowledge.dto.KnowledgeSpaceDto;
 import com.svedentsov.qa.knowledge.service.KnowledgeSpaceService;
+import com.svedentsov.qa.knowledge.service.KnowledgeSpaceMembershipService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -30,6 +32,7 @@ import java.util.UUID;
 public class KnowledgeSpaceController {
 
     private final KnowledgeSpaceService spaceService;
+    private final KnowledgeSpaceMembershipService membershipService;
 
     @GetMapping
     @Operation(summary = "Получить все пространства")
@@ -107,5 +110,33 @@ public class KnowledgeSpaceController {
     public Flux<UUID> getFileIdsBySpace(
             @Parameter(description = "ID пространства") @PathVariable UUID id) {
         return spaceService.getFileIdsBySpace(id);
+    }
+
+    @GetMapping("/{id}/members")
+    @Operation(summary = "Получить активных участников пространства")
+    public Flux<KnowledgeSpaceMembershipService.SpaceMemberView> getMembers(
+            @Parameter(description = "ID пространства") @PathVariable UUID id) {
+        return membershipService.listMembers(id);
+    }
+
+    @PostMapping("/{id}/members")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Выдать участнику право чтения пространства")
+    public Mono<KnowledgeSpaceMembershipService.SpaceMemberView> addMember(
+            @Parameter(description = "ID пространства") @PathVariable UUID id,
+            @Valid @RequestBody SpaceMemberRequest request) {
+        return membershipService.grantRead(id, request.username());
+    }
+
+    @DeleteMapping("/{id}/members/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Отозвать право чтения пространства")
+    public Mono<Void> removeMember(
+            @Parameter(description = "ID пространства") @PathVariable UUID id,
+            @Parameter(description = "Immutable ID пользователя") @PathVariable UUID userId) {
+        return membershipService.revokeRead(id, userId);
+    }
+
+    public record SpaceMemberRequest(@NotBlank String username) {
     }
 }

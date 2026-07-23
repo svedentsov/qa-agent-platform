@@ -24,6 +24,7 @@ public class FastRagEligibilityPolicy {
         ELIGIBLE_EXPLICIT_FACT,
         ELIGIBLE_EXPLICIT_FACT_COMPARISON,
         ELIGIBLE_EXPLICIT_SOURCE_DRAFT,
+        ELIGIBLE_FILE_INVENTORY,
         ELIGIBLE_INDEXED_FACT,
         ELIGIBLE_INDEXED_EXACT_IDENTIFIER,
         ELIGIBLE_INDEXED_ACL_FILTERED_LOOKUP,
@@ -165,6 +166,9 @@ public class FastRagEligibilityPolicy {
             return Decision.rejected(Route.EXPLICIT_SOURCE, Reason.REJECTED_NO_EXPLICIT_SOURCE);
         }
         String lower = request.query().toLowerCase(Locale.ROOT);
+        if (FastRagFileInventoryIntent.matches(lower)) {
+            return Decision.eligible(Route.EXPLICIT_SOURCE, Reason.ELIGIBLE_FILE_INVENTORY);
+        }
         if (EMPTY_SOURCE_HINTS.stream().anyMatch(lower::contains)) {
             return Decision.eligible(Route.EXPLICIT_SOURCE, Reason.ELIGIBLE_EXPLICIT_EMPTY_SOURCE_HINT);
         }
@@ -196,6 +200,9 @@ public class FastRagEligibilityPolicy {
             return Decision.rejected(Route.INDEXED_LOOKUP, Reason.REJECTED_HAS_EXPLICIT_SOURCE);
         }
         String lower = request.query().toLowerCase(Locale.ROOT);
+        if (FastRagFileInventoryIntent.matches(lower)) {
+            return Decision.eligible(Route.INDEXED_LOOKUP, Reason.ELIGIBLE_FILE_INVENTORY);
+        }
         if (EXPENSIVE_INTENTS.stream().anyMatch(lower::contains)) {
             return Decision.rejected(Route.INDEXED_LOOKUP, Reason.REJECTED_EXPENSIVE_INTENT);
         }
@@ -336,7 +343,8 @@ public class FastRagEligibilityPolicy {
             return false;
         }
         String lower = request.query().toLowerCase(Locale.ROOT);
-        return isExactIdentifierSourceLookup(request.query(), lower);
+        return FastRagFileInventoryIntent.matches(lower)
+            || isExactIdentifierSourceLookup(request.query(), lower);
     }
 
     private Reason indexedEligibilityReason(String query, String lower) {
@@ -373,7 +381,8 @@ public class FastRagEligibilityPolicy {
     private boolean isExactIdentifierSourceLookup(String query, String lower) {
         return query != null
             && IDENTIFIER_TOKEN_PATTERN.matcher(query).find()
-            && SOURCE_LOOKUP_INTENTS.stream().anyMatch(lower::contains);
+            && (FastRagSourceScopeExtractor.isStandaloneSourceName(query)
+                || SOURCE_LOOKUP_INTENTS.stream().anyMatch(lower::contains));
     }
 
     private boolean isExplicitIndexedEvidenceLookup(String lower) {

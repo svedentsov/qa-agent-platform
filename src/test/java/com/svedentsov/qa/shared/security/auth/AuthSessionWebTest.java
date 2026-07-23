@@ -139,7 +139,7 @@ class AuthSessionWebTest {
         canonicalAudit.clear();
         runtimeReceipts.clear();
         userDetailsService.reset();
-        loginAttemptLimiter.onAuthenticationSuccess(USERNAME, "unknown");
+        loginAttemptLimiter.onAuthenticationSuccess(USERNAME, "unknown").block();
     }
 
     @Test
@@ -638,6 +638,11 @@ class AuthSessionWebTest {
         @Bean
         MeterRegistry authTestMeterRegistry() {
             return new SimpleMeterRegistry();
+        }
+
+        @Bean
+        LoginThrottleStore authTestLoginThrottleStore() {
+            return new InMemoryLoginThrottleStore();
         }
 
         @Bean

@@ -11,11 +11,25 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
 public class FastRagFactAnswerBuilder {
+
+    private static final Pattern DISTINCT_TOKEN_AND_CODE_PATTERN = Pattern.compile(
+        "(?iu)(?:(?:\\btoken\\b|(?<![\\p{L}\\p{N}_])токен[\\p{L}]*)"
+            + "(?:(?![.!?;\\n]).){0,80}(?:\\band\\b|(?<![\\p{L}\\p{N}_])и(?![\\p{L}\\p{N}_]))"
+            + "(?:(?![.!?;\\n]).){0,40}(?:\\bcode\\b|(?<![\\p{L}\\p{N}_])код[\\p{L}]*)"
+            + "|(?:\\bcode\\b|(?<![\\p{L}\\p{N}_])код[\\p{L}]*)"
+            + "(?:(?![.!?;\\n]).){0,80}(?:\\band\\b|(?<![\\p{L}\\p{N}_])и(?![\\p{L}\\p{N}_]))"
+            + "(?:(?![.!?;\\n]).){0,40}(?:\\btoken\\b|(?<![\\p{L}\\p{N}_])токен[\\p{L}]*))"
+    );
+    private static final Pattern OWNER_TOKEN_FIELD_PATTERN = Pattern.compile(
+        "(?iu)(?:\\bowner[\\s_-]+token\\b|\\btoken[\\s_-]+owner\\b"
+            + "|токен[\\p{L}]*\\s+владельц[\\p{L}]*|владельц[\\p{L}]*\\s+токен[\\p{L}]*)"
+    );
 
     private final RagResponseProcessor responseProcessor;
 
@@ -55,21 +69,26 @@ public class FastRagFactAnswerBuilder {
         String lower = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
         Set<String> attributes = new LinkedHashSet<>();
         if (lower.contains("sla")) attributes.add("sla");
-        if (lower.contains("owner") || lower.contains("who") || lower.contains("владел") || lower.contains("кто"))
+        boolean asksOwner = lower.contains("owner") || lower.contains("who")
+            || lower.contains("владел") || lower.contains("кто");
+        if (asksOwner && !OWNER_TOKEN_FIELD_PATTERN.matcher(lower).find())
             attributes.add("owner");
         if ((lower.contains("rate") && lower.contains("limit")) || lower.contains("лимит"))
             attributes.add("rate_limit");
+        boolean asksToken = lower.contains("token") || lower.contains("токен");
         boolean asksCodeBlock = lower.contains("code block");
-        boolean asksCode = (lower.contains("code") && !asksCodeBlock) || lower.contains("код");
-        boolean asksRollbackCode = (lower.contains("rollback") || lower.contains("откат")) && asksCode;
-        boolean asksCacheTestCode = lower.contains("cache") && asksCode;
+        boolean mentionsCode = (lower.contains("code") && !asksCodeBlock) || lower.contains("код");
+        boolean asksRollbackCode = (lower.contains("rollback") || lower.contains("откат")) && mentionsCode;
+        boolean asksCacheTestCode = lower.contains("cache") && mentionsCode;
+        boolean asksDistinctCode = mentionsCode
+            && (!asksToken || DISTINCT_TOKEN_AND_CODE_PATTERN.matcher(lower).find());
         if (asksRollbackCode) {
             attributes.add("rollback_code");
         }
-        if (asksCacheTestCode || (asksCode && !asksRollbackCode)) {
+        if (asksCacheTestCode || (asksDistinctCode && !asksRollbackCode)) {
             attributes.add("code");
         }
-        if (lower.contains("token") || lower.contains("токен")) attributes.add("token");
+        if (asksToken) attributes.add("token");
         if (lower.contains("flag") || lower.contains("флаг")) attributes.add("feature_flag");
         boolean asksMaintenanceWindow = (lower.contains("maintenance") && (lower.contains("window") || lower.contains("окно")))
             || (lower.contains("окно") && lower.contains("поддерж"));

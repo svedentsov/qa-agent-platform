@@ -1,0 +1,298 @@
+.metricCard {
+  min-width: 0;
+  min-height: 118px;
+  padding: 16px;
+  border: 1px solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground1);
+}
+
+.metricCardInteractive {
+  cursor: pointer;
+}
+
+.metricCardInteractive:hover {
+  background: var(--colorNeutralBackground1Hover);
+  border-color: var(--colorNeutralStroke1Hover);
+}
+
+.metricCardActive {
+  border-color: var(--colorBrandStroke1);
+  box-shadow: 0 0 0 1px var(--colorBrandStroke1);
+}
+
+.metricCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.metricTitle {
+  color: var(--colorNeutralForeground2);
+}
+
+.metricValueRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 10px;
+  min-height: 34px;
+}
+
+.metricValue {
+  color: var(--colorNeutralForeground1);
+  overflow-wrap: anywhere;
+}
+
+.metricUnit {
+  color: var(--colorNeutralForeground3);
+}
+
+.metricMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: auto;
+  padding-top: 10px;
+  color: var(--colorNeutralForeground3);
+}
+
+.metricStateValue {
+  color: var(--colorNeutralForeground3);
+  font-style: normal;
+}
+
+.metricStateError {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.deltaGood {
+  color: var(--colorPaletteGreenForeground1);
+}
+
+.deltaBad {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.deltaNeutral {
+  color: var(--colorNeutralForeground3);
+}
+
+.freshness {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+
+.freshnessText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.freshnessDot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: var(--colorPaletteGreenBackground3);
+}
+
+.freshnessStale .freshnessDot {
+  background: var(--colorPaletteMarigoldBackground3);
+}
+
+.freshnessError .freshnessDot,
+.freshnessNoData .freshnessDot {
+  background: var(--colorPaletteRedBackground3);
+}
+
+.freshnessUnknown .freshnessDot {
+  background: var(--colorNeutralForeground4);
+}
+
+.filterForm {
+  display: contents;
+}
+
+.filterFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 150px);
+  justify-content: start;
+  gap: 12px;
+  width: 100%;
+  align-items: start;
+}
+
+.filterFields :global(.fui-Field),
+.filterFields :global(.fui-SearchBox),
+.filterFields :global(.fui-Select) {
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+}
+
+.filterFields :global(.fui-SearchBox) {
+  padding-right: 8px;
+}
+
+.filterFields :global(.fui-SearchBox__input) {
+  padding-right: 0;
+}
+
+.filterFields :global(.fui-SearchBox__contentAfter) {
+  width: auto;
+  height: auto;
+  max-width: 32px;
+  padding-left: 12px;
+  overflow: visible;
+}
+
+.filterFields :global(.fui-SearchBox__input:placeholder-shown) ~ :global(.fui-SearchBox__contentAfter) {
+  visibility: hidden;
+}
+
+.filterActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawerFields {
+  display: grid;
+  gap: 16px;
+}
+
+.sectionCard {
+  padding: 16px;
+  border: 1px solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground1);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.sectionHeading {
+  display: grid;
+  gap: 3px;
+}
+
+.sectionSubtitle {
+  color: var(--colorNeutralForeground3);
+}
+
+.metricNameCell {
+  display: grid;
+  gap: 2px;
+}
+
+.metricCode {
+  color: var(--colorNeutralForeground3);
+  font-family: var(--fontFamilyMonospace);
+  overflow-wrap: anywhere;
+}
+
+.scoreCell {
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 128px;
+}
+
+.summaryTabs {
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+.summaryList {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summaryItem {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground2);
+}
+
+.summaryItemText {
+  display: grid;
+  gap: 3px;
+}
+
+.chartSummary {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--colorBrandStroke1);
+  background: var(--colorNeutralBackground2);
+  color: var(--colorNeutralForeground2);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 720px) {
+  .filterFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filterFields :global(.fui-Field),
+  .filterFields :global(.fui-SearchBox),
+  .filterFields :global(.fui-Select) {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .filterActions {
+    width: 100%;
+  }
+
+  .filterActions > * {
+    flex: 1 1 auto;
+  }
+
+  .sectionHeader {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metricCard,
+  .freshnessDot {
+    animation: none !important;
+    transition: none !important;
+  }
+}

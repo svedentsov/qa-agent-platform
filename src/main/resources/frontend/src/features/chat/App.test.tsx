@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
@@ -46,7 +46,11 @@ vi.mock('../../state/useChatPreferencesStore', () => ({
 }));
 
 vi.mock('./components/ChatMessage', () => ({
-  ChatMessage: () => null,
+  ChatMessage: () => (
+    <div data-chat-message-meta="true">
+      <div data-chat-message-actions="true" />
+    </div>
+  ),
 }));
 
 vi.mock('./components/ChatInput', () => ({
@@ -165,6 +169,30 @@ describe('App chat scroll controls', () => {
     const controls = document.querySelector('[class*="chatScrollControls"]');
     expect(controls).not.toBeNull();
     expect(controls?.querySelectorAll('button')).toHaveLength(2);
+  });
+
+  it('keeps the vertical scrollbar visible while message actions are hovered', async () => {
+    render(<App sessionId="session-1" />);
+
+    const scrollContainer = document.querySelector<HTMLElement>('[class*="chatMessageContainer"]');
+    const messageActions = document.querySelector<HTMLElement>('[data-chat-message-actions="true"]');
+    expect(scrollContainer).not.toBeNull();
+    expect(messageActions).not.toBeNull();
+    if (!scrollContainer || !messageActions) throw new Error('Expected chat scroll container and message actions');
+
+    Object.defineProperty(scrollContainer, 'scrollHeight', { configurable: true, value: 1_000 });
+    Object.defineProperty(scrollContainer, 'clientHeight', { configurable: true, value: 300 });
+    fireEvent.scroll(scrollContainer);
+
+    await waitFor(() => {
+      expect(document.querySelector('[class*="overlayVertical"]')).not.toBeNull();
+    });
+
+    fireEvent.pointerMove(messageActions, { clientX: 20, clientY: 20 });
+
+    await waitFor(() => {
+      expect(document.querySelector('[class*="overlayVertical"]')).not.toBeNull();
+    });
   });
 
   it('keeps fallback controls available when turn markers are not measured yet', () => {

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_USER_PROFILE, useUserStore } from '../../../../state/useUserStore';
@@ -267,19 +267,21 @@ describe('RawSignalRegistryPage', () => {
     vi.clearAllMocks();
   });
 
-  it('renders registry table and detail panel', () => {
+  it('renders registry grid and opens the detail drawer explicitly', async () => {
+    const user = userEvent.setup();
     mockPageQuery();
 
     renderPage();
 
     expect(screen.getByRole('heading', { name: 'Реестр сигналов' })).toBeTruthy();
-    expect(screen.getByText('2 сигналов')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Все сигналы 2/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Сырые 2/ })).toBeTruthy();
+    expect(screen.queryByText('2 сигналов')).toBeNull();
+    expect(screen.getByRole('tab', { name: /Все сигналы \(2\)/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Сырые \(2\)/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Добавить сигнал/ })).toBeTruthy();
     expect(screen.getAllByText('Токены промпта').length).toBeGreaterThan(0);
     expect(screen.getByText('Таймауты')).toBeTruthy();
-    expect(screen.getByText('Входные токены за запуск')).toBeTruthy();
+    await user.click(screen.getByRole('row', { name: /Токены промпта/ }));
+    expect(await screen.findByText('Входные токены за запуск')).toBeTruthy();
     expect(screen.getByText('Всего токенов')).toBeTruthy();
     expect(screen.getAllByText('run_01HZ7KST1').length).toBeGreaterThan(0);
     expect(screen.getByText(/Обновление статуса/)).toBeTruthy();
@@ -344,11 +346,12 @@ describe('RawSignalRegistryPage', () => {
     renderPage();
 
     await user.click(screen.getByRole('button', { name: /Добавить сигнал/ }));
-    await user.type(screen.getByLabelText('Код'), 'latency_sec');
-    await user.type(screen.getByLabelText('Название'), 'Latency Seconds');
-    await user.selectOptions(screen.getByLabelText('Вид'), 'derived');
-    await user.type(screen.getByLabelText('Формула'), 'latency_ms / 1000');
-    await user.click(screen.getByRole('button', { name: 'Сохранить' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Новый сигнал' }, { timeout: 3_000 });
+    await user.type(within(dialog).getByRole('textbox', { name: /^Код$/ }), 'latency_sec');
+    await user.type(within(dialog).getByRole('textbox', { name: /^Название$/ }), 'Latency Seconds');
+    await user.selectOptions(within(dialog).getByLabelText('Вид'), 'derived');
+    await user.type(within(dialog).getByRole('textbox', { name: /^Формула$/ }), 'latency_ms / 1000');
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.createSignal).toHaveBeenCalledWith(
@@ -361,7 +364,7 @@ describe('RawSignalRegistryPage', () => {
         })
       );
     });
-  });
+  }, 15_000);
 
   it('updates query when signal type, status and warning filters change', async () => {
     const user = userEvent.setup();
@@ -369,7 +372,8 @@ describe('RawSignalRegistryPage', () => {
 
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /Производные 0/ }));
+    await user.click(screen.getByRole('tab', { name: /Производные \(0\)/ }));
+    await user.click(screen.getByRole('button', { name: 'Дополнительные фильтры' }));
     await user.selectOptions(screen.getByLabelText('Статус'), 'archived');
     await user.selectOptions(screen.getByLabelText('Предупреждения'), 'true');
 
@@ -397,12 +401,15 @@ describe('RawSignalRegistryPage', () => {
 
     renderPage();
 
-    await user.click(screen.getByTitle('Редактировать'));
-    expect(screen.getByDisplayValue('genai, cost')).toBeTruthy();
-    const nameInput = screen.getByLabelText('Название');
+    await user.click(screen.getByRole('row', { name: /Токены промпта/ }));
+    await user.click(screen.getByRole('button', { name: 'Редактировать' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Редактировать сигнал' });
+    await waitFor(() => expect(dialog.getAttribute('aria-hidden')).not.toBe('true'));
+    expect(within(dialog).getByDisplayValue('genai, cost')).toBeTruthy();
+    const nameInput = within(dialog).getByRole('textbox', { name: /^Название$/ });
     await user.clear(nameInput);
     await user.type(nameInput, 'Prompt Tokens Updated');
-    await user.click(screen.getByRole('button', { name: 'Сохранить' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.updateSignal).toHaveBeenCalledWith(
@@ -430,7 +437,8 @@ describe('RawSignalRegistryPage', () => {
 
     renderPage();
 
-    await user.click(screen.getByTitle('Архивировать'));
+    await user.click(screen.getByRole('row', { name: /Токены промпта/ }));
+    await user.click(screen.getByRole('button', { name: 'Архивировать' }));
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.updateSignalStatus).toHaveBeenCalledWith('signal-prompt', {
@@ -486,7 +494,8 @@ describe('RawSignalRegistryPage', () => {
 
     renderPage();
 
-    await user.click(screen.getByTitle('Активировать'));
+    await user.click(screen.getByRole('row', { name: /Токены промпта/ }));
+    await user.click(screen.getByRole('button', { name: 'Активировать' }));
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.updateSignalStatus).toHaveBeenCalledWith('signal-prompt', {

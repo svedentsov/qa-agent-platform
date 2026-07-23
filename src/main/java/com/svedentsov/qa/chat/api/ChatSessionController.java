@@ -58,6 +58,11 @@ public class ChatSessionController {
                 ));
     }
 
+    @GetMapping("/{sessionId}/branches")
+    public Flux<ChatSessionDto.BranchOption> getBranches(@PathVariable UUID sessionId) {
+        return chatSessionService.getBranchOptions(sessionId);
+    }
+
     @PutMapping("/{sessionId}/pin")
     public Mono<ResponseEntity<Void>> setChatPinned(@PathVariable UUID sessionId, @Valid @RequestBody ChatSessionDto.PinRequest request) {
         return chatSessionService.setChatPinned(sessionId, request.pinned()).thenReturn(ResponseEntity.ok().build());

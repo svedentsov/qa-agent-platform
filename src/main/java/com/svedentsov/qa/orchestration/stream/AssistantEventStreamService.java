@@ -19,7 +19,10 @@ import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
 import com.svedentsov.qa.iam.security.AuthorizationResourceScope;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
+import com.svedentsov.qa.iam.security.AuthorizationDeniedCanonicalAuditProducer;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.shared.task.TaskLifecycleService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
@@ -32,6 +35,7 @@ import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Objects;
@@ -47,6 +51,7 @@ public class AssistantEventStreamService {
 
     private static final String USER_CANCELLED_MESSAGE = "Generation stopped by the user.";
     private static final Duration STREAM_PROJECTION_POLL_INTERVAL = Duration.ofMillis(150);
+    private static final Duration INITIAL_CONTENT_DELIVERY_INTERVAL = Duration.ofMillis(35);
     private static final Duration EXECUTION_TERMINAL_POLL_INTERVAL = Duration.ofMillis(150);
     private static final Duration CANCELLATION_REGISTRATION_RETRY_INTERVAL = Duration.ofMillis(50);
     private static final int CANCELLATION_REGISTRATION_MAX_RETRIES = 20;
@@ -59,7 +64,9 @@ public class AssistantEventStreamService {
     private final OrchestrationIdSource idSource;
     private final OrchestrationTelemetry telemetry;
     private final BackgroundAuthorizationService backgroundAuthorizationService;
+    private final AuthorizationDeniedCanonicalAuditProducer authorizationDeniedAudit;
     private final AssistantTurnAuthorizationLeaseRegistry authorizationLeaseRegistry;
+    private final TaskLifecycleService taskLifecycleService;
 
     public Mono<AssistantStreamCursor> start(AssistantTurnRequest request, RequestIdentity identity) {
         Mono<AssistantStreamCursor> operation = Mono.deferContextual(contextView -> {
@@ -67,10 +74,11 @@ public class AssistantEventStreamService {
             UUID commandId = requireClientTurnId(request);
             UUID streamId = commandId;
             AssistantTurnRequest effectiveRequest = request;
-            return backgroundAuthorizationService.captureLease(
+            return requireOwnedSession(effectiveRequest.sessionId(), commandId, identity)
+                    .then(Mono.defer(() -> backgroundAuthorizationService.captureLease(
                             IamPermissionCatalog.PLATFORM_USE,
                             assistantScope(effectiveRequest)
-                    )
+                    )))
                     .flatMap(lease -> repository.createOrLoad(
                                     streamId,
                                     commandId,
@@ -94,6 +102,20 @@ public class AssistantEventStreamService {
                             .map(AssistantStreamRegistration::cursor));
         });
         return telemetry.observeMono(OrchestrationTelemetry.Operation.INBOUND_TURN, correlation(request), operation);
+    }
+
+    private Mono<Void> requireOwnedSession(UUID sessionId, UUID decisionId, RequestIdentity identity) {
+        String username = identity == null ? null : identity.username();
+        return repository.isSessionOwnedBy(sessionId, username)
+                .flatMap(owned -> Boolean.TRUE.equals(owned)
+                        ? Mono.empty()
+                        : authorizationDeniedAudit.authorizationDenied(
+                                decisionId,
+                                Instant.now(),
+                                IamPermissionCatalog.ORCHESTRATION_EXECUTE
+                        ).then(Mono.error(new AccessDeniedException(
+                                "Assistant session is unavailable."
+                        ))));
     }
 
     public Mono<AssistantStreamCursor> resume(UUID lastEventId, UUID sessionId, RequestIdentity identity) {
@@ -144,22 +166,39 @@ public class AssistantEventStreamService {
                     if (cursor.terminal()) {
                         return Mono.empty();
                     }
-                    return repository.append(
-                                    cursor,
-                                    sessionId,
-                                    "CONTROL",
-                                    "completed",
-                                    payload,
-                                    true,
-                                    AssistantTurnOutcome.CANCELLED
+                    Mono<Void> transportCancellation = repository.append(
+                                            cursor,
+                                            sessionId,
+                                            "CONTROL",
+                                            "completed",
+                                            payload,
+                                            true,
+                                            AssistantTurnOutcome.CANCELLED
+                                    )
+                                    .then()
+                                    .onErrorResume(AssistantStreamNotWritableException.class, ignored ->
+                                            repository.isTerminal(cursor.streamId())
+                                                    .flatMap(closed -> closed
+                                                            ? Mono.empty()
+                                                            : Mono.error(ignored)));
+                    return Mono.when(
+                                    transportCancellation,
+                                    cancelActiveTask(sessionId)
                             )
-                            .then()
-                            .onErrorResume(AssistantStreamNotWritableException.class, ignored ->
-                                    repository.isTerminal(cursor.streamId())
-                                            .flatMap(closed -> closed
-                                                    ? Mono.empty()
-                                                    : Mono.error(ignored)));
+                            .then();
                 });
+    }
+
+    private Mono<Void> cancelActiveTask(UUID sessionId) {
+        return taskLifecycleService.getActiveTaskForSession(sessionId)
+                // Stream registration is committed before the detached runtime creates its
+                // lifecycle task. Stop must cover that short race or a provider failure can
+                // overwrite the optimistic CANCELLED UI state after history is reloaded.
+                .repeatWhenEmpty(attempts -> attempts
+                        .delayElements(CANCELLATION_REGISTRATION_RETRY_INTERVAL)
+                        .take(CANCELLATION_REGISTRATION_MAX_RETRIES))
+                .flatMap(task -> taskLifecycleService.cancel(task.getId()))
+                .then();
     }
 
     private Mono<AssistantStreamCursor> missingCursor(
@@ -210,6 +249,11 @@ public class AssistantEventStreamService {
                                 .doOnNext(event -> sequence.set(event.sequence())))
                 .repeatWhen(completions -> completions.delayElements(STREAM_PROJECTION_POLL_INTERVAL))
                 .takeUntil(AssistantJournalEvent::terminal);
+        if (cursor.sequence() < 0) {
+            projection = projection.concatMap(event -> "content".equals(event.eventType())
+                    ? Mono.just(event).delaySubscription(INITIAL_CONTENT_DELIVERY_INTERVAL)
+                    : Mono.just(event));
+        }
         OrchestrationTelemetry.Operation operation = cursor.sequence() < 0
                 ? OrchestrationTelemetry.Operation.STREAM_PROJECTION
                 : OrchestrationTelemetry.Operation.STREAM_REPLAY;
@@ -382,15 +426,20 @@ public class AssistantEventStreamService {
                 AssistantTurnOutcome.FAILED
         );
         var diagnostics = AssistantFailureDiagnosticCapture.captured(failure, request, classified);
-        log.error(
-                "Assistant execution failed: diagnosticReference={}, failureType={}, failureOrigin={}",
-                diagnosticReference,
-                diagnostics.get("failureType"),
-                diagnostics.get("failureOrigin")
-        );
         return repository.append(
                 cursor, request.sessionId(), "REAL", "failed", payload, true, payload.outcome(), diagnostics
-        ).then();
+        ).then()
+                .doOnSuccess(ignored -> log.error(
+                        "Assistant execution failed: diagnosticReference={}, failureType={}, failureOrigin={}",
+                        diagnosticReference,
+                        diagnostics.get("failureType"),
+                        diagnostics.get("failureOrigin")
+                ))
+                .onErrorResume(AssistantStreamNotWritableException.class, ignored ->
+                        repository.isTerminal(cursor.streamId())
+                                .flatMap(closed -> closed
+                                        ? Mono.empty()
+                                        : Mono.error(ignored)));
     }
 
     private AssistantTurnOutcome outcome(AssistantEventPayload payload) {
