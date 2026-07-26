@@ -28,7 +28,7 @@
     "@fluentui/react-datepicker-compat": "0.6.34",
     "@fluentui/react-icons": "2.0.333",
     "@lexical/clipboard": "^0.21.0",
-    "@lexical/code": "^0.21.0",
+    "@lexical/code": "^0.48.0",
     "@lexical/html": "^0.21.0",
     "@lexical/link": "^0.21.0",
     "@lexical/list": "^0.21.0",
