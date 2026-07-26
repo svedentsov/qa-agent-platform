@@ -61,7 +61,7 @@ RUN --mount=type=cache,id=qa-agent-platform-gradle,target=/home/gradle/.gradle,u
 # Используем минималистичный образ Eclipse Temurin JRE на базе Ubuntu Jammy.
 # Он не содержит компилятора и других инструментов для разработки, что уменьшает
 # размер образа и поверхность для атак.
-FROM eclipse-temurin:21-jre-jammy@sha256:d63bd8d9b171999cbed8576f2c76e874dd4856791a358536e5c4d407e77edc13
+FROM eclipse-temurin:25-jre-jammy@sha256:b8ba5fca9d88b6ecc3a46c8e75b744f84aca9a9d08587901b5ab480baf641ab5
 
 WORKDIR /app
 
