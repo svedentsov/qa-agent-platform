@@ -2,15 +2,22 @@ import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Heading, SearchInput, SectionHeader } from '../../../components';
+import { Heading, SectionHeader } from '../../../components';
 import {
     CHECKBOX_COLUMN_WIDTH,
     ColumnDef,
     DataTable,
     SortState,
+    TableColumnSettings,
     useTableSelection,
     useTableSettings
 } from '../../../components/table';
+import {
+    DataTableToolbar,
+    SearchInput,
+    TableToolbarButton,
+} from '../../../components/table-toolbar';
+import type { ContextMenuItem } from '../../../components/menu';
 import { formatFileSize } from '../../../utils/formatters';
 import { ModelWithRoles, PullProgress } from '../types';
 import * as modelsApi from '../api/modelsApi';
@@ -21,7 +28,7 @@ import styles from './ModelsPage.module.css';
 import sharedStyles from '../../knowledge/styles/shared.module.css';
 import tableStyles from '../../../components/table/styles/Table.module.css';
 
-const COLUMNS: ColumnDef<ModelWithRoles>[] = [
+export const MODEL_COLUMNS: ColumnDef<ModelWithRoles>[] = [
     { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
     { key: 'name', label: 'Модель', width: 'minmax(200px, 1fr)', sortable: true, visible: true, order: 1, hideSortIcon: true },
     { key: 'roles', label: 'Роли', width: '300px', sortable: true, visible: true, order: 2, hideSortIcon: true },
@@ -30,7 +37,6 @@ const COLUMNS: ColumnDef<ModelWithRoles>[] = [
     { key: 'quantization', label: 'Квантование', width: '130px', sortable: true, visible: true, order: 5, hideSortIcon: true },
     { key: 'size', label: 'Размер', width: '120px', sortable: true, visible: true, order: 6, align: 'right', hideSortIcon: true },
     { key: 'modified_at', label: 'Дата обновления', width: '170px', sortable: true, visible: true, order: 7, hideSortIcon: true },
-    { key: 'actions', label: '', width: '60px', sortable: false, visible: true, order: 8 }
 ];
 
 const getModelRoles = (modelName: string, settings: SystemSettingsMap | undefined): string[] => {
@@ -251,12 +257,12 @@ export const ModelsPage: FC = () => {
         toggleColumnVisibility,
         moveColumn,
         resetSettings
-    } = useTableSettings<ModelWithRoles>('models-table', COLUMNS);
+    } = useTableSettings<ModelWithRoles>('models-table', MODEL_COLUMNS);
 
     const columns = useMemo(
         (): ColumnDef<ModelWithRoles>[] =>
             configuredColumns.map((col) => {
-                if (col.key === 'checkbox' || col.key === 'actions') {
+                if (col.key === 'checkbox') {
                     return col;
                 }
 
@@ -371,49 +377,64 @@ export const ModelsPage: FC = () => {
         [deleteMutation]
     );
 
-    const renderActions = useCallback(
-        (model: ModelWithRoles) => {
-            if (model.isPulling) {
-                return (
-                    <button
-                        className={`${styles.actionBtn} ${styles.deleteBtn}`}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            handleCancelPull();
-                        }}
-                        title="Отменить загрузку"
-                    >
-                        <X size={14} />
-                    </button>
-                );
+    const handleBulkDelete = useCallback(
+        async (actionModels: ModelWithRoles[]) => {
+            const readyModels = actionModels.filter((model) => !model.isPulling);
+            const lockedModels = readyModels.filter((model) => model.activeRoles.length > 0);
+            if (lockedModels.length > 0) {
+                alert(`Невозможно удалить модели, используемые системой: ${lockedModels.map((model) => model.name).join(', ')}.`);
+                return;
+            }
+            if (readyModels.length === 0 || !confirm(`Удалить ${readyModels.length} моделей?`)) {
+                return;
             }
 
-            const isLocked = model.activeRoles.length > 0;
-            return (
-                <button
-                    className={`${styles.actionBtn} ${styles.deleteBtn}`}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(model);
-                    }}
-                    title={isLocked ? 'Модель используется системой' : 'Удалить модель'}
-                    disabled={isLocked}
-                >
-                    <Trash2 size={14} />
-                </button>
-            );
+            try {
+                await Promise.all(readyModels.map((model) => modelsApi.deleteModel(model.name)));
+                toast.success(`${readyModels.length} моделей удалено`);
+                refetch();
+            } catch (error) {
+                toast.error(error instanceof Error ? error.message : 'Не удалось удалить модели');
+            }
         },
-        [handleCancelPull, handleDelete]
+        [refetch]
     );
+    const getAdditionalContextMenuItems = useCallback((
+        model: ModelWithRoles,
+        actionModels: ModelWithRoles[],
+    ): ContextMenuItem[] => {
+        if (actionModels.length === 1 && model.isPulling) {
+            return [{
+                key: 'cancel-pull',
+                label: 'Отменить загрузку',
+                icon: <X size={14} />,
+                onClick: handleCancelPull,
+                variant: 'danger',
+            }];
+        }
 
-    const columnSettings = useMemo(
-        () => ({
-            allColumns: configuredColumns,
-            onToggleVisibility: toggleColumnVisibility,
-            onMoveColumn: moveColumn,
-            onReset: resetSettings
-        }),
-        [configuredColumns, moveColumn, resetSettings, toggleColumnVisibility]
+        const hasLockedModels = actionModels.some((currentModel) => currentModel.activeRoles.length > 0);
+        const countSuffix = actionModels.length > 1 ? ` (${actionModels.length})` : '';
+        return [{
+            key: 'delete-model',
+            label: hasLockedModels && actionModels.length === 1
+                ? 'Модель используется системой'
+                : `Удалить${countSuffix}`,
+            icon: <Trash2 size={14} />,
+            onClick: () => actionModels.length === 1
+                ? handleDelete(model)
+                : handleBulkDelete(actionModels),
+            variant: 'danger',
+            disabled: hasLockedModels || actionModels.some((currentModel) => currentModel.isPulling),
+        }];
+    }, [handleBulkDelete, handleCancelPull, handleDelete]);
+    const configurableColumns = useMemo(
+        () => configuredColumns.filter((column) => column.key !== 'checkbox' && column.key !== 'actions'),
+        [configuredColumns]
+    );
+    const visibleConfigurableColumnsCount = useMemo(
+        () => configurableColumns.filter((column) => column.visible).length,
+        [configurableColumns]
     );
 
     const containerClass = sharedStyles.pageContainer;
@@ -425,20 +446,37 @@ export const ModelsPage: FC = () => {
                     <SectionHeader
                         isPageHeader
                         title={<Heading level={2}>Модели</Heading>}
-                        actions={
-                            <>
-                                <SearchInput
-                                    value={searchTerm}
-                                    onChange={setSearchTerm}
-                                    placeholder="Найти модель..."
-                                    isAlwaysHighlighted={!!searchTerm}
-                                />
-                                <ModelsPageToolbar />
-                            </>
-                        }
+                        actions={<ModelsPageToolbar />}
                     />
 
                     <div className={sharedStyles.contentInner}>
+                        <DataTableToolbar
+                            left={(
+                                <SearchInput
+                                    value={searchTerm}
+                                    onChange={(event) => setSearchTerm(event.target.value)}
+                                    placeholder="Поиск моделей..."
+                                />
+                            )}
+                            right={isColumnsLoaded ? (
+                                <TableColumnSettings
+                                    columns={configuredColumns}
+                                    onToggleVisibility={toggleColumnVisibility}
+                                    onMoveColumn={moveColumn}
+                                    onReset={resetSettings}
+                                    trigger={(
+                                        <TableToolbarButton
+                                            type="button"
+                                            iconOnly={false}
+                                            tooltip="Настройка колонок"
+                                            aria-label={`Настройка колонок: ${visibleConfigurableColumnsCount} из ${configurableColumns.length}`}
+                                        >
+                                            Колонки {visibleConfigurableColumnsCount}/{configurableColumns.length}
+                                        </TableToolbarButton>
+                                    )}
+                                />
+                            ) : undefined}
+                        />
                         <DataTable<ModelWithRoles>
                             className={styles.tableWrapper}
                             data={displayedModels}
@@ -452,9 +490,8 @@ export const ModelsPage: FC = () => {
                             isIndeterminate={isIndeterminate}
                             sortState={sortState}
                             onSort={handleSort}
-                            onDelete={handleDelete}
-                            renderActions={renderActions}
-                            columnSettings={columnSettings}
+                            getAdditionalContextMenuItems={getAdditionalContextMenuItems}
+                            onBulkDelete={handleBulkDelete}
                             isLoading={isLoading || !isColumnsLoaded}
                             emptyMessage="Модели не найдены"
                         />

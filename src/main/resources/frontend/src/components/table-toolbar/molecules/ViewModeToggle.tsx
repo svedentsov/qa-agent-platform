@@ -1,6 +1,6 @@
 import React from 'react';
 import { LayoutList, LayoutGrid } from 'lucide-react';
-import { ToggleGroup, ToggleOption } from '../../toggle-group/molecules';
+import styles from './ViewModeToggle.module.css';
 
 export type ViewMode = 'list' | 'grid';
 
@@ -8,30 +8,36 @@ export interface ViewModeToggleProps {
     value: ViewMode;
     onChange: (mode: ViewMode) => void;
     className?: string;
+    listLabel?: string;
+    gridLabel?: string;
+    listActionLabel?: string;
+    gridActionLabel?: string;
 }
 
 export const ViewModeToggle: React.FC<ViewModeToggleProps> = ({
     value,
     onChange,
     className = '',
+    listLabel = 'таблица',
+    gridLabel = 'карточки',
+    listActionLabel = 'таблицу',
+    gridActionLabel = 'карточки',
 }) => {
-    const options: ToggleOption[] = [
-        { id: 'list', label: 'Вид списком', icon: <LayoutList size={16} />, iconOnly: true },
-        { id: 'grid', label: 'Вид карточками', icon: <LayoutGrid size={16} />, iconOnly: true },
-    ];
-
-    const handleChange = (id: string) => {
-        onChange(id as ViewMode);
-    };
+    const isListView = value === 'list';
+    const nextMode: ViewMode = isListView ? 'grid' : 'list';
+    const currentLabel = isListView ? listLabel : gridLabel;
+    const nextLabel = isListView ? gridActionLabel : listActionLabel;
 
     return (
-        <ToggleGroup
-            options={options}
-            activeOption={value}
-            onChange={handleChange}
-            className={className}
-            size="md"
-            noHover
-        />
+        <button
+            type="button"
+            className={`${styles.viewModeButton} ${className}`.trim()}
+            aria-label={`Текущий вид: ${currentLabel}. Переключить на ${nextLabel}`}
+            title={`Переключить на ${nextLabel}`}
+            data-view-mode={value}
+            onClick={() => onChange(nextMode)}
+        >
+            {isListView ? <LayoutList size={16} /> : <LayoutGrid size={16} />}
+        </button>
     );
 };

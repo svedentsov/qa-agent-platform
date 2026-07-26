@@ -244,6 +244,7 @@ export const ScrollBar: React.FC<ScrollBarProps> = ({
   return (
     <div
       className={`${styles.scrollBar} ${orientation === 'horizontal' ? styles.scrollBarHorizontal : styles.scrollBarVertical}`}
+      data-scrollbar-track="true"
       onClick={handleTrackClick}
       style={orientation === 'horizontal' ? { width: trackSize } : { height: trackSize }}
     >

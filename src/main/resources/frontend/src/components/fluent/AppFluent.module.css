@@ -10,6 +10,9 @@
 
 .pageHeading {
   display: flex;
+  width: 100%;
+  max-width: 100%;
+  flex: 1 1 auto;
   min-width: 0;
   flex-direction: column;
   gap: 4px;
@@ -28,8 +31,31 @@
 }
 
 .description {
-  max-width: 72ch;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
   color: var(--colorNeutralForeground2);
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.description > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 0,
+    #000 calc(100% - 40px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    #000 0,
+    #000 calc(100% - 40px),
+    transparent 100%
+  );
 }
 
 .pageActions,

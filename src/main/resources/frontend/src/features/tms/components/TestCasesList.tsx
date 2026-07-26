@@ -1,13 +1,18 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Copy, Trash2, Wand2, GitCompare, Merge, Link } from 'lucide-react';
+import { Plus, Wand2, GitCompare, Merge, Link } from 'lucide-react';
 import * as api from '../api/testCaseApi';
 import toast from 'react-hot-toast';
 import { TestCase } from '../types';
 import { useRouter } from '../../../hooks/useRouter';
-import { TestCasesTableNew } from './TestCasesTable';
+import { TEST_CASE_DEFAULT_COLUMNS, TestCasesTableNew } from './TestCasesTable';
 import { TestCasesGrid } from './TestCasesGrid';
-import { useTableSelection } from '../../../components/table';
+import {
+    TableColumnSettings,
+    TablePagination,
+    useTableSelection,
+    useTableSettings,
+} from '../../../components/table';
 import { useTestCasesStore } from '../useTestCasesStore';
 import { useEnrichmentProgress, EnrichmentProgressEvent } from '../hooks/useEnrichmentProgress';
 import { useGenerationHistory } from '../hooks/useGenerationHistory';
@@ -15,8 +20,8 @@ import { EnrichmentStatus } from '../../../components/table/molecules/MiniProgre
 import { DuplicateScanPanel } from './DuplicateScanPanel';
 import MergePreviewModal from './MergePreviewModal';
 import {
-    BulkActionButton,
     DataTableToolbar,
+    TableToolbarButton,
     ViewModeToggle,
     SearchInput,
     FilterButton,
@@ -60,6 +65,9 @@ const EMPTY_FILTERS: TestCasesFilters = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_PAGE_SIZE = 20;
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+const PAGE_SIZE_STORAGE_KEY = 'testCasesPageSize';
 
 const matchesDatePreset = (dateString: string | undefined, preset: string | null): boolean => {
     if (!preset) return true;
@@ -154,11 +162,35 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     }, []);
 
     const effectiveViewMode = isCompactViewport ? 'grid' : viewMode;
+    const {
+        columns: tableColumns,
+        isLoaded: areColumnSettingsLoaded,
+        toggleColumnVisibility,
+        moveColumn,
+        resetSettings,
+    } = useTableSettings<TestCase>('testcases-table', TEST_CASE_DEFAULT_COLUMNS);
+    const configurableColumns = useMemo(
+        () => tableColumns.filter(column => column.key !== 'checkbox' && column.key !== 'actions'),
+        [tableColumns],
+    );
+    const visibleConfigurableColumnsCount = useMemo(
+        () => configurableColumns.filter(column => column.visible).length,
+        [configurableColumns],
+    );
 
     const [searchQuery, setSearchQuery] = useState('');
     const [showFilters, setShowFilters] = useState(false);
 
     const [filters, setFilters] = useState<TestCasesFilters>(EMPTY_FILTERS);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(() => {
+        const savedPageSize = Number(localStorage.getItem(PAGE_SIZE_STORAGE_KEY));
+        return PAGE_SIZE_OPTIONS.includes(savedPageSize) ? savedPageSize : DEFAULT_PAGE_SIZE;
+    });
+
+    useEffect(() => {
+        localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(pageSize));
+    }, [pageSize]);
 
     const hasActiveFilters = Object.values(filters).some(Boolean);
     const activeFiltersCount = Object.values(filters).filter(Boolean).length;
@@ -450,11 +482,64 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         return result;
     }, [testCases, searchQuery, filters, sortField, sortDesc]);
 
+    const totalPages = Math.max(1, Math.ceil(filteredAndSortedTestCases.length / pageSize));
+    const safeCurrentPage = Math.min(currentPage, totalPages);
+    const paginatedTestCases = useMemo(() => {
+        const firstItemIndex = (safeCurrentPage - 1) * pageSize;
+        return filteredAndSortedTestCases.slice(firstItemIndex, firstItemIndex + pageSize);
+    }, [filteredAndSortedTestCases, pageSize, safeCurrentPage]);
+
     const testCaseIds = testCases.map(tc => tc.id);
     const {
-        selectedIds, clearSelection, isAllSelected, isIndeterminate,
-        selectAll, selectRow, setSelectedIds,
+        selectedIds, clearSelection, selectRow, setSelectedIds,
     } = useTableSelection(testCaseIds);
+
+    const paginatedTestCaseIds = useMemo(
+        () => paginatedTestCases.map(testCase => testCase.id),
+        [paginatedTestCases],
+    );
+    const isCurrentPageSelected = paginatedTestCaseIds.length > 0
+        && paginatedTestCaseIds.every(id => selectedIds.has(id));
+    const isCurrentPageIndeterminate = !isCurrentPageSelected
+        && paginatedTestCaseIds.some(id => selectedIds.has(id));
+
+    const selectCurrentPage = useCallback(() => {
+        setSelectedIds(previousIds => {
+            const nextIds = new Set(previousIds);
+            if (paginatedTestCaseIds.every(id => nextIds.has(id))) {
+                paginatedTestCaseIds.forEach(id => nextIds.delete(id));
+            } else {
+                paginatedTestCaseIds.forEach(id => nextIds.add(id));
+            }
+            return nextIds;
+        });
+    }, [paginatedTestCaseIds, setSelectedIds]);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [projectId, searchQuery, filters, sortField, sortDesc]);
+
+    useEffect(() => {
+        setCurrentPage(page => Math.min(page, totalPages));
+    }, [totalPages]);
+
+    useEffect(() => {
+        clearSelection();
+    }, [
+        clearSelection,
+        currentPage,
+        filters,
+        pageSize,
+        projectId,
+        searchQuery,
+        sortDesc,
+        sortField,
+    ]);
+
+    const handlePageSizeChange = useCallback((nextPageSize: number) => {
+        setPageSize(nextPageSize);
+        setCurrentPage(1);
+    }, []);
 
     const selectedCount = selectedIds.size;
 
@@ -502,11 +587,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         onError: (error: Error) => toast.error(`Ошибка обогащения: ${error.message}`),
     });
 
-    const handleEnrichSelected = async () => {
-        if (selectedCount === 0) return;
-        enrichMutation.mutate(Array.from(selectedIds));
-    };
-
     const deleteMutation = useMutation({
         mutationFn: (id: string) => api.deleteTestCase(id),
         onSuccess: () => {
@@ -553,23 +633,11 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         onError: (error: Error) => toast.error(`Ошибка копирования: ${error.message}`),
     });
 
-    const handleCloneSelected = async () => {
-        if (selectedCount === 0) return;
-        bulkCloneMutation.mutate(Array.from(selectedIds));
-    };
-
     const handleClone = async (tc: TestCase) => cloneMutation.mutate(tc.id);
 
     const handleDelete = async (tc: TestCase) => {
         if (confirm(`Удалить тест-кейс "${tc.title}"? Это действие нельзя отменить.`)) {
             deleteMutation.mutate(tc.id);
-        }
-    };
-
-    const handleDeleteSelected = async () => {
-        if (selectedCount === 0) return;
-        if (confirm(`Удалить ${selectedCount} выбранных тест-кейсов? Это действие нельзя отменить.`)) {
-            bulkDeleteMutation.mutate(Array.from(selectedIds));
         }
     };
 
@@ -609,13 +677,63 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
     });
 
-    const handleTraceabilityAnalysis = async () => {
-        if (selectedCount === 0) return;
-        traceabilityMutation.mutate({
-            testCaseIds: Array.from(selectedIds),
-            projectId,
-        });
-    };
+    const getAdditionalContextMenuItems = useCallback((_testCase: TestCase, actionTestCases: TestCase[]) => {
+        const actionIds = actionTestCases.map(testCase => testCase.id);
+        const actionCount = actionIds.length;
+        const countSuffix = actionCount > 1 ? ` (${actionCount})` : '';
+
+        return [
+            {
+                key: 'test-case-actions-divider',
+                label: 'Действия с тест-кейсами',
+                type: 'divider' as const,
+            },
+            {
+                key: 'enrich',
+                label: `Детализировать${countSuffix}`,
+                icon: <Wand2 size={14} />,
+                onClick: () => enrichMutation.mutate(actionIds),
+                disabled: enrichMutation.isPending,
+            },
+            {
+                key: 'find-similar',
+                label: `Найти похожие${countSuffix}`,
+                icon: <GitCompare size={14} />,
+                onClick: () => {
+                    setSelectedIds(new Set(actionIds));
+                    setShowDuplicateScan(true);
+                },
+                disabled: isDuplicateScanning,
+            },
+            {
+                key: 'merge',
+                label: `Объединить${countSuffix}`,
+                icon: <Merge size={14} />,
+                onClick: () => {
+                    setSelectedIds(new Set(actionIds));
+                    setShowMergeModal(true);
+                },
+                disabled: actionCount < 2 || isMergeLoading,
+            },
+            {
+                key: 'link-documents',
+                label: `Связать с документами${countSuffix}`,
+                icon: <Link size={14} />,
+                onClick: () => traceabilityMutation.mutate({
+                    testCaseIds: actionIds,
+                    projectId,
+                }),
+                disabled: traceabilityMutation.isPending,
+            },
+        ];
+    }, [
+        enrichMutation,
+        isDuplicateScanning,
+        isMergeLoading,
+        projectId,
+        setSelectedIds,
+        traceabilityMutation,
+    ]);
 
     const isLoading = isTestCasesLoading || deleteMutation.isPending || bulkDeleteMutation.isPending;
 
@@ -637,67 +755,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     visible={toolbarVisible}
                     left={
                         <>
-                            <BulkActionButton
-                                icon={<Copy size={18} />}
-                                selectedCount={selectedCount}
-                                tooltipWithSelection="Клонировать {count} выбранных"
-                                tooltipWithoutSelection="Выберите тест-кейсы для клонирования"
-                                onClick={handleCloneSelected}
-                                disabled={bulkCloneMutation.isPending}
-                            />
-                            <BulkActionButton
-                                icon={<Trash2 size={18} />}
-                                variant="danger"
-                                selectedCount={selectedCount}
-                                tooltipWithSelection="Удалить {count} выбранных"
-                                tooltipWithoutSelection="Выберите тест-кейсы для удаления"
-                                onClick={handleDeleteSelected}
-                                disabled={bulkDeleteMutation.isPending}
-                            />
-                            <BulkActionButton
-                                icon={<Wand2 size={18} />}
-                                selectedCount={selectedCount}
-                                tooltipWithSelection="Детализировать {count} выбранных"
-                                tooltipWithoutSelection="Выберите тест-кейсы для детализации"
-                                variant="ai"
-                                loading={enrichMutation.isPending}
-                                onClick={handleEnrichSelected}
-                                disabled={enrichMutation.isPending}
-                            />
-                            <BulkActionButton
-                                icon={<GitCompare size={18} />}
-                                selectedCount={selectedCount}
-                                tooltipWithSelection="Найти похожие для {count} выбранных"
-                                tooltipWithoutSelection="Выберите тест-кейсы для поиска похожих"
-                                variant="ai"
-                                loading={isDuplicateScanning}
-                                onClick={() => setShowDuplicateScan(true)}
-                                disabled={isDuplicateScanning}
-                            />
-                            <BulkActionButton
-                                icon={<Merge size={18} />}
-                                selectedCount={selectedCount}
-                                tooltipWithSelection="Объединить {count} выбранных"
-                                tooltipWithoutSelection="Выберите минимум 2 тест-кейса для объединения"
-                                variant="ai"
-                                loading={isMergeLoading}
-                                onClick={() => setShowMergeModal(true)}
-                                disabled={selectedCount < 2 || isMergeLoading}
-                            />
-                            <BulkActionButton
-                                icon={<Link size={18} />}
-                                selectedCount={selectedCount}
-                                tooltipWithSelection="Связать {count} с документами"
-                                tooltipWithoutSelection="Выберите тест-кейсы для связывания с документами"
-                                variant="ai"
-                                loading={traceabilityMutation.isPending}
-                                onClick={() => handleTraceabilityAnalysis()}
-                                disabled={traceabilityMutation.isPending}
-                            />
-                        </>
-                    }
-                    right={
-                        <>
                             <SearchInput
                                 placeholder="Поиск тест-кейсов..."
                                 value={searchQuery}
@@ -710,11 +767,31 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                 onClearFilters={clearFilters}
                                 onClick={() => setShowFilters(prev => !prev)}
                             />
-                            {!isCompactViewport && (
-                                <ViewModeToggle value={viewMode} onChange={setViewMode} />
-                            )}
                         </>
                     }
+                    right={!isCompactViewport ? (
+                        <>
+                            {viewMode === 'list' && areColumnSettingsLoaded && (
+                                <TableColumnSettings
+                                    columns={tableColumns}
+                                    onToggleVisibility={toggleColumnVisibility}
+                                    onMoveColumn={moveColumn}
+                                    onReset={resetSettings}
+                                    trigger={(
+                                        <TableToolbarButton
+                                            type="button"
+                                            iconOnly={false}
+                                            tooltip="Настройка колонок"
+                                            aria-label={`Настройка колонок: ${visibleConfigurableColumnsCount} из ${configurableColumns.length}`}
+                                        >
+                                            Колонки {visibleConfigurableColumnsCount}/{configurableColumns.length}
+                                        </TableToolbarButton>
+                                    )}
+                                />
+                            )}
+                            <ViewModeToggle value={viewMode} onChange={setViewMode} />
+                        </>
+                    ) : undefined}
                 />
 
                 {showFilters && (
@@ -739,12 +816,17 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                         </button>
                     </div>
                 ) : effectiveViewMode === 'grid' ? (
-                    <div className="data-table-grid-frame">
+                    <div className={`data-table-grid-frame ${styles.testCasesGridFrame}`}>
                         <TestCasesGrid
-                            testCases={filteredAndSortedTestCases}
+                            testCases={paginatedTestCases}
                             onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
                             onClone={handleClone}
                             onDelete={handleDelete}
+                            onBulkClone={handleBulkClone}
+                            onBulkDelete={handleBulkDelete}
+                            getAdditionalContextMenuItems={getAdditionalContextMenuItems}
+                            cloneDisabled={bulkCloneMutation.isPending}
+                            deleteDisabled={bulkDeleteMutation.isPending}
                             selectedIds={selectedIds}
                             onSelectRow={selectRow}
                             detailingIds={detailingIds}
@@ -754,22 +836,43 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     </div>
                 ) : (
                     <TestCasesTableNew
-                        className="data-table-frame"
-                        testCases={filteredAndSortedTestCases}
+                        className={`data-table-frame ${styles.testCasesTableFrame}`}
+                        testCases={paginatedTestCases}
                         onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
                         onClone={handleClone}
                         onDelete={handleDelete}
                         onBulkClone={handleBulkClone}
                         onBulkDelete={handleBulkDelete}
+                        getAdditionalContextMenuItems={getAdditionalContextMenuItems}
+                        cloneDisabled={bulkCloneMutation.isPending}
+                        deleteDisabled={bulkDeleteMutation.isPending}
                         selectedIds={selectedIds}
                         onSelectRow={selectRow}
-                        onSelectAll={selectAll}
+                        onSelectAll={selectCurrentPage}
                         onSelectIds={setSelectedIds}
-                        isAllSelected={isAllSelected}
-                        isIndeterminate={isIndeterminate}
+                        isAllSelected={isCurrentPageSelected}
+                        isIndeterminate={isCurrentPageIndeterminate}
+                        allColumns={tableColumns}
+                        areColumnSettingsLoaded={areColumnSettingsLoaded}
+                        onToggleColumnVisibility={toggleColumnVisibility}
+                        onMoveColumn={moveColumn}
+                        onResetSettings={resetSettings}
                         detailingIds={detailingIds}
                         enrichmentStates={enrichmentStates}
                         onFieldUpdateSuccess={() => queryClient.invalidateQueries({ queryKey: ['testCases', projectId] })}
+                    />
+                )}
+
+                {testCases.length > 0 && (
+                    <TablePagination
+                        currentPage={safeCurrentPage}
+                        totalPages={totalPages}
+                        pageSize={pageSize}
+                        pageSizeOptions={PAGE_SIZE_OPTIONS}
+                        selectedRowCount={selectedIds.size}
+                        totalRowCount={filteredAndSortedTestCases.length}
+                        onPageChange={setCurrentPage}
+                        onPageSizeChange={handlePageSizeChange}
                     />
                 )}
             </Content>

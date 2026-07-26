@@ -198,7 +198,7 @@ public class RunLineagePersistenceService {
                 .eventTime(eventTime)
                 .eventType(firstText(provenancePayload, "eventType", "sourceObjectType", "collectorType", provenance == null ? "metric_result" : provenance.collectorType()))
                 .eventStatus(normalizedStatus(score.status()))
-                .rawSignalCode(firstText(provenancePayload, "rawSignalCode", "sourceSignalCode", "signalCode", null))
+                .rawSignalCode(firstText(provenancePayload, "rawSignalCode", "sourceSignalCode", null, null))
                 .rawValue(jsonService.toJson(rawValuePayload(rawValue)))
                 .transformationRule(firstText(provenancePayload, "transformationRule", "expression", "formula", null))
                 .derivedSignalCode(firstText(provenancePayload, "derivedSignalCode", "metricCode", null, score.metricCode()))

@@ -12,5 +12,6 @@ export interface IntegrationDto {
     syncStartDate: string;
     customParams: string;
     accessRoles: string;
+    preserveToken: boolean;
     isActive?: boolean;
 }

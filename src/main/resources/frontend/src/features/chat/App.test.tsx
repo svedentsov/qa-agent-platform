@@ -81,7 +81,7 @@ const messages = [
 const createControllerState = (
   isScrollable: boolean,
   scrollOverrides: Partial<{ isAtTop: boolean; isAtBottom: boolean }> = {},
-  stateOverrides: Partial<{ isStreaming: boolean; messages: any[] }> = {}
+  stateOverrides: Partial<{ isStreaming: boolean; messages: any[]; branchOptions: any[] }> = {}
 ) => ({
   state: {
     messages: stateOverrides.messages ?? messages,
@@ -95,6 +95,7 @@ const createControllerState = (
     isUploading: false,
     uploadFailures: [],
     selectedFileIds: new Set<string>(),
+    branchOptions: stateOverrides.branchOptions ?? [],
   },
   actions: {
     handleDragEnter: vi.fn(),
@@ -110,6 +111,7 @@ const createControllerState = (
     sendFeedback: vi.fn(),
     sendMessage: vi.fn(),
     stopGenerating: vi.fn(),
+    selectBranchOption: vi.fn(),
     uploadFile: vi.fn(),
     retryUpload: vi.fn(),
     dismissUpload: vi.fn(),
@@ -236,6 +238,21 @@ describe('App chat scroll controls', () => {
     render(<App sessionId="session-1" />);
 
     expect(document.querySelector('[class*="chatScrollControls"]')).toBeNull();
+  });
+
+  it('does not render branch controls in the chat header', () => {
+    mocks.useChatController.mockReturnValue(createControllerState(false, {}, {
+      branchOptions: [
+        { assistantMessageId: 'assistant-1', active: true },
+        { assistantMessageId: 'assistant-2', active: false },
+      ],
+    }));
+
+    render(<App sessionId="session-1" />);
+
+    expect(screen.queryByLabelText('Навигация по веткам')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Предыдущая ветка' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Следующая ветка' })).toBeNull();
   });
 
   it('uses fast-route duration instead of a zero-token chip when only duration is available', () => {

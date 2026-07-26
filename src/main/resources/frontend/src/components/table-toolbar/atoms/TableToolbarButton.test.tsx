@@ -30,4 +30,18 @@ describe('TableToolbarButton', () => {
 
         expect(screen.getByRole('button', { name: 'Точное имя действия' })).toBeTruthy();
     });
+
+    it('supports a text-only toolbar action', () => {
+        const { container } = render(
+            <TableToolbarButton
+                iconOnly={false}
+                tooltip="Настройка колонок"
+            >
+                Колонки 10/10
+            </TableToolbarButton>
+        );
+
+        expect(screen.getByRole('button', { name: 'Колонки 10/10' })).toBeTruthy();
+        expect(container.querySelector('svg')).toBeNull();
+    });
 });

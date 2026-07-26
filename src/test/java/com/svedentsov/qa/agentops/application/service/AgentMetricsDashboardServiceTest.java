@@ -1,7 +1,6 @@
 package com.svedentsov.qa.agentops.application.service;
 
 import com.svedentsov.qa.agentops.api.dto.response.AgentMetricsDashboardResponse;
-import com.svedentsov.qa.agentops.api.dto.response.CostPerformanceDashboardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.RecommendationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
@@ -63,9 +62,6 @@ class AgentMetricsDashboardServiceTest {
     @Mock
     private AgentRegistryService agentRegistryService;
 
-    @Mock
-    private ObservabilityDashboardService observabilityDashboardService;
-
     private AgentMetricsDashboardService service;
 
     @BeforeEach
@@ -80,13 +76,9 @@ class AgentMetricsDashboardServiceTest {
                 coverageService,
                 new AgentMetricsDriftRiskService(),
                 new AgentMetricsRecommendationGenerator(),
-                agentRegistryService,
-                observabilityDashboardService,
-                new ScoreVerdictThresholdService(null, BigDecimal.valueOf(80), BigDecimal.valueOf(60), BigDecimal.valueOf(40))
+                agentRegistryService
         );
         when(agentRegistryService.getAllAgents()).thenReturn(List.of());
-        when(observabilityDashboardService.getCostPerformanceDashboard(org.mockito.ArgumentMatchers.any()))
-                .thenReturn(Mono.just(emptyObservability()));
         when(coverageService.calculate(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(Mono.just(AgentMetricsScenarioCoverageService.CoverageSnapshot.empty()));
         when(recommendationService.getRecommendations(
@@ -143,11 +135,11 @@ class AgentMetricsDashboardServiceTest {
         when(scorecardService.mapScorecard(currentEntity)).thenReturn(currentScorecard);
         when(scorecardService.mapScorecard(baselineEntity)).thenReturn(baselineScorecard);
         when(runReadModelRepository.findRuns(START, END, projectId, 5000)).thenReturn(Flux.just(
-                run("support-agent", "L3", "success", 2_000L, 1.0, 100, "2026-04-20T10:00:00Z"),
-                run("support-agent", "L3", "failed", 3_000L, 2.0, 200, "2026-04-20T11:00:00Z")
+                run(projectId, "support-agent", "L3", "success", 2_000L, 1.0, 100, "2026-04-20T10:00:00Z"),
+                run(projectId, "support-agent", "L3", "failed", 3_000L, 2.0, 200, "2026-04-20T11:00:00Z")
         ));
         when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 5000)).thenReturn(Flux.just(
-                run("support-agent", "L3", "success", 1_000L, 1.0, 100, "2026-04-14T10:00:00Z")
+                run(projectId, "support-agent", "L3", "success", 1_000L, 1.0, 100, "2026-04-14T10:00:00Z")
         ));
         when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.just(
                 RecommendationResponse.builder()
@@ -377,7 +369,7 @@ class AgentMetricsDashboardServiceTest {
         when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(COMPARE_START), offset(COMPARE_END), 5000))
                 .thenReturn(Flux.empty());
         when(runReadModelRepository.findRuns(START, END, projectId, 5000)).thenReturn(Flux.just(
-                run("bug-report-summarizer", "UNKNOWN", "success", 1_500L, 0.5, 250, "2026-04-20T10:00:00Z")
+                run(projectId, "bug-report-summarizer", "UNKNOWN", "success", 1_500L, 0.5, 250, "2026-04-20T10:00:00Z")
         ));
         when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 5000)).thenReturn(Flux.empty());
         when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.empty());
@@ -409,9 +401,15 @@ class AgentMetricsDashboardServiceTest {
                     assertEquals(1, response.pageMeta().total());
                     AgentMetricsDashboardResponse.AgentMetricsRowDto row = response.agents().getFirst();
                     assertEquals("L2", row.agentLevel());
-                    assertEquals(0, row.score().compareTo(BigDecimal.valueOf(100)));
-                    assertEquals("pass", row.verdict());
-                    assertEquals(1, row.scoreTrend().size());
+                    assertNull(row.score());
+                    assertEquals("no_data", row.verdict());
+                    assertEquals("not_evaluated", row.scoreSource());
+                    assertTrue(row.scoreTrend().isEmpty());
+                    assertEquals("success", row.executionStatus());
+                    assertEquals(1, row.runCount());
+                    assertEquals(1, row.knownOutcomeRunCount());
+                    assertEquals(1, row.successfulRunCount());
+                    assertEquals(0, row.technicalSuccessRate().compareTo(BigDecimal.valueOf(100)));
                     assertEquals(0, row.costUsd().compareTo(BigDecimal.valueOf(0.5).setScale(4)));
                 })
                 .verifyComplete();
@@ -428,7 +426,7 @@ class AgentMetricsDashboardServiceTest {
         when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(COMPARE_START), offset(COMPARE_END), 5000))
                 .thenReturn(Flux.empty());
         when(runReadModelRepository.findRuns(START, END, projectId, 5000)).thenReturn(Flux.just(
-                run("token-only-agent", "L2", "success", 1_500L, 0, 100_000, "2026-04-20T10:00:00Z")
+                run(projectId, "token-only-agent", "L2", "success", 1_500L, null, 100_000, "2026-04-20T10:00:00Z")
         ));
         when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 5000)).thenReturn(Flux.empty());
         when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.empty());
@@ -454,6 +452,87 @@ class AgentMetricsDashboardServiceTest {
                     assertNull(row.costUsd());
                     assertNull(kpi(response, "total_cost_usd").value());
                     assertEquals(0, kpi(response, "total_tokens").value().compareTo(BigDecimal.valueOf(100_000)));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldExposeActualRuntimeWithoutInventingQualityOrTelemetry() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        UUID executionId = UUID.fromString("f575c60d-1bb5-413c-8a24-ed270617ad2e");
+        AgentRunReadModel actualRun = AgentRunReadModel.builder()
+                .id(executionId)
+                .projectId(null)
+                .agentName("curation-action")
+                .agentLevel("L2")
+                .modelName(null)
+                .status("SUCCESS")
+                .durationMs(10L)
+                .costUsd(null)
+                .totalTokens(null)
+                .startedAt(OffsetDateTime.parse("2026-04-20T10:00:00Z"))
+                .build();
+
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.empty());
+        when(scorecardRepository.findForTrend(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.empty());
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(COMPARE_START), offset(COMPARE_END), 5000))
+                .thenReturn(Flux.empty());
+        when(runReadModelRepository.findRuns(START, END, projectId, 5000)).thenReturn(Flux.just(actualRun));
+        when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 5000)).thenReturn(Flux.empty());
+        when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        null,
+                        null,
+                        null,
+                        "lastRunAt",
+                        "desc",
+                        0,
+                        10
+                ))
+                .assertNext(response -> {
+                    assertNull(kpi(response, "overall_score").value());
+                    assertEquals(0, kpi(response, "success_rate").value().compareTo(BigDecimal.valueOf(100)));
+                    assertNull(kpi(response, "total_tokens").value());
+                    assertNull(kpi(response, "total_cost_usd").value());
+                    assertNull(kpi(response, "hard_gate_violations").value());
+
+                    assertEquals(1, response.headerMeta().runtimeRunCount());
+                    assertEquals(0, response.headerMeta().scorecardCount());
+                    assertEquals(0, response.headerMeta().tokenMeasuredRunCount());
+                    assertEquals(0, response.headerMeta().costMeasuredRunCount());
+                    assertEquals("partial_data", response.headerMeta().dataQualityStatus());
+                    assertTrue(response.headerMeta().dataQualityWarnings().contains("missing_scorecards"));
+                    assertTrue(response.headerMeta().dataQualityWarnings().contains("missing_token_measurements"));
+                    assertTrue(response.headerMeta().dataQualityWarnings().contains("missing_cost_measurements"));
+                    assertTrue(response.headerMeta().dataQualityWarnings().contains("missing_project_linkage"));
+                    assertTrue(response.headerMeta().dataQualityWarnings().contains("missing_model_metadata"));
+
+                    AgentMetricsDashboardResponse.AgentMetricsRowDto row = response.agents().getFirst();
+                    assertEquals(executionId, row.lastRunId());
+                    assertNull(row.score());
+                    assertEquals("no_data", row.verdict());
+                    assertEquals("not_evaluated", row.scoreSource());
+                    assertEquals("SUCCESS", row.executionStatus());
+                    assertEquals(1, row.runCount());
+                    assertEquals(1, row.knownOutcomeRunCount());
+                    assertEquals(1, row.successfulRunCount());
+                    assertEquals(0, row.technicalSuccessRate().compareTo(BigDecimal.valueOf(100)));
+                    assertNull(row.totalTokens());
+                    assertNull(row.costUsd());
+                    assertTrue(row.scoreTrend().isEmpty());
+
+                    assertEquals(0, response.hardGateSummary().evaluatedScorecardCount());
+                    assertEquals("not_evaluated", response.hardGateSummary().evaluationStatus());
                 })
                 .verifyComplete();
     }
@@ -618,28 +697,6 @@ class AgentMetricsDashboardServiceTest {
                 .orElseThrow();
     }
 
-    private CostPerformanceDashboardResponse emptyObservability() {
-        return CostPerformanceDashboardResponse.builder()
-                .headerMeta(CostPerformanceDashboardResponse.HeaderMetaDto.builder()
-                        .generatedAt(Instant.now())
-                        .autoRefreshSeconds(30)
-                        .dataFreshness("empty")
-                        .build())
-                .kpis(List.of())
-                .costTrend(List.of())
-                .latencyTrend(List.of())
-                .agentGroupCost(List.of())
-                .agentGroupCostTrend(List.of())
-                .modelComparison(List.of())
-                .runs(List.of())
-                .budget(CostPerformanceDashboardResponse.BudgetDto.builder().build())
-                .tokenCompliance(CostPerformanceDashboardResponse.TokenComplianceDto.builder().build())
-                .costAnomalies(List.of())
-                .efficiencyRecommendations(List.of())
-                .efficiencyIndex(CostPerformanceDashboardResponse.EfficiencyIndexDto.builder().build())
-                .build();
-    }
-
     private AgentOpsScorecard scorecardEntity() {
         return AgentOpsScorecard.builder()
                 .id(UUID.randomUUID())
@@ -707,16 +764,18 @@ class AgentMetricsDashboardServiceTest {
     }
 
     private AgentRunReadModel run(
+            UUID projectId,
             String agentName,
             String agentLevel,
             String status,
             Long durationMs,
-            double costUsd,
+            Double costUsd,
             int totalTokens,
             String startedAt
     ) {
         return AgentRunReadModel.builder()
                 .id(UUID.randomUUID())
+                .projectId(projectId)
                 .agentName(agentName)
                 .agentLevel(agentLevel)
                 .modelName("gpt-4.1")

@@ -3,7 +3,6 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import { installCsrfFetchInterceptor } from './security/csrfFetch';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Toaster } from 'react-hot-toast';
 import {
     AbExperimentsPage,
     AgentBuilderPage,
@@ -92,6 +91,7 @@ import { RootSidebar } from './components/RootSidebar';
 import { ThemeApplier } from './components/ThemeApplier';
 import { FluentThemeProvider } from './components/fluent/FluentThemeProvider';
 import { AppToastProvider } from './components/fluent/AppToastProvider';
+import { CspHotToaster } from './components/CspHotToaster';
 import { isFluentMigrationPath } from './components/fluent/fluentMigrationRoutes';
 
 import { SettingsProvider } from './features/settings/SettingsContext';
@@ -573,16 +573,7 @@ const AppRoot = () => {
         <QueryClientProvider client={queryClient}>
             <SettingsProvider>
                 <ThemeApplier />
-                <Toaster
-                    position="bottom-right"
-                    toastOptions={{
-                        style: {
-                            background: 'hsl(var(--background))',
-                            color: 'hsl(var(--foreground))',
-                            border: '1px solid hsl(var(--border))',
-                        },
-                    }}
-                />
+                <CspHotToaster />
                 <RouterProvider>
                     <AppShell />
                     <SettingsDialogHost />

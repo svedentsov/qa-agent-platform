@@ -17,47 +17,33 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--storybook-scrollbar-thumb-color) 55%, transparent) transparent;
 }
 
-.scrollbar {
-  display: flex;
-  box-sizing: border-box;
-  user-select: none;
-  touch-action: none;
-  background: transparent;
-  transition: all 0.2s ease-out;
-  border-radius: var(--storybook-scrollbar-size);
-  z-index: 1;
+.root[data-scrollbar-orientation="both"] .viewport {
+  overflow-x: auto;
 }
 
-.scrollbar[data-orientation="vertical"] {
+.viewport::-webkit-scrollbar {
   width: var(--storybook-scrollbar-size);
-  padding-left: 3px;
-  padding-right: 0;
-  margin-top: 3px;
-  margin-bottom: 3px;
+  height: var(--storybook-scrollbar-size);
 }
 
-.thumb {
-  position: relative;
-  flex: 1;
-  box-sizing: border-box;
-  background: var(--storybook-scrollbar-thumb-color);
-  opacity: 0.5;
+.viewport::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.viewport::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--storybook-scrollbar-thumb-color) 55%, transparent);
   border-radius: var(--storybook-scrollbar-size);
-  transition: opacity 0.2s ease-out;
+  border: 3px solid transparent;
+  background-clip: padding-box;
 }
 
-.thumb:hover {
-  opacity: 0.8;
-}
-
-.thumb::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 100%;
-  height: 100%;
-  transform: translate(-50%, -50%);
+.viewport::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--storybook-scrollbar-thumb-color) 80%, transparent);
+  background-clip: padding-box;
 }

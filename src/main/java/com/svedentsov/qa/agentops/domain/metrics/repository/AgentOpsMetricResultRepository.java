@@ -60,9 +60,14 @@ public interface AgentOpsMetricResultRepository extends ReactiveCrudRepository<A
             SELECT *
             FROM agentops_metric_results
             WHERE metric_code = :metricCode
+              AND scorecard_id IS NULL
               AND (:modelVersionId IS NULL OR model_version_id = :modelVersionId)
               AND (:projectId IS NULL OR project_id = :projectId)
               AND (:agentName IS NULL OR agent_name = :agentName)
+              AND (
+                    :runId IS NULL
+                    OR COALESCE(provenance ->> 'runId', provenance ->> 'run_id') = CAST(:runId AS VARCHAR)
+              )
               AND (:periodStart IS NULL OR calculated_at >= :periodStart OR period_end >= :periodStart)
               AND (:periodEnd IS NULL OR calculated_at <= :periodEnd OR period_start <= :periodEnd)
               AND raw_value IS NOT NULL
@@ -74,6 +79,7 @@ public interface AgentOpsMetricResultRepository extends ReactiveCrudRepository<A
             UUID modelVersionId,
             UUID projectId,
             String agentName,
+            UUID runId,
             OffsetDateTime periodStart,
             OffsetDateTime periodEnd
     );
@@ -82,10 +88,15 @@ public interface AgentOpsMetricResultRepository extends ReactiveCrudRepository<A
             SELECT *
             FROM agentops_metric_results
             WHERE metric_code = :metricCode
+              AND scorecard_id IS NULL
               AND collector_type = ANY(:collectorTypes)
               AND (:modelVersionId IS NULL OR model_version_id = :modelVersionId)
               AND (:projectId IS NULL OR project_id = :projectId)
               AND (:agentName IS NULL OR agent_name = :agentName)
+              AND (
+                    :runId IS NULL
+                    OR COALESCE(provenance ->> 'runId', provenance ->> 'run_id') = CAST(:runId AS VARCHAR)
+              )
               AND (:periodStart IS NULL OR calculated_at >= :periodStart OR period_end >= :periodStart)
               AND (:periodEnd IS NULL OR calculated_at <= :periodEnd OR period_start <= :periodEnd)
               AND raw_value IS NOT NULL
@@ -98,6 +109,7 @@ public interface AgentOpsMetricResultRepository extends ReactiveCrudRepository<A
             UUID modelVersionId,
             UUID projectId,
             String agentName,
+            UUID runId,
             OffsetDateTime periodStart,
             OffsetDateTime periodEnd
     );

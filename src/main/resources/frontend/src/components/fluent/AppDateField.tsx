@@ -53,6 +53,7 @@ export interface AppDateFieldProps {
   hint?: string;
   validationMessage?: string;
   timezone?: string;
+  showTimezoneHint?: boolean;
   placeholder?: string;
 }
 
@@ -69,6 +70,7 @@ export const AppDateField = ({
   hint,
   validationMessage,
   timezone = 'Europe/Moscow',
+  showTimezoneHint = true,
   placeholder = 'ДД.ММ.ГГГГ',
 }: AppDateFieldProps) => {
   const generatedId = useId();
@@ -85,7 +87,9 @@ export const AppDateField = ({
     <Field
       label={{ children: label, id: labelId }}
       required={required}
-      hint={effectiveValidationMessage ? undefined : (hint ?? `Часовой пояс: ${timezone}`)}
+      hint={effectiveValidationMessage
+        ? undefined
+        : (hint ?? (showTimezoneHint ? `Часовой пояс: ${timezone}` : undefined))}
       validationMessage={effectiveValidationMessage}
       validationState={effectiveValidationMessage ? 'error' : 'none'}
     >

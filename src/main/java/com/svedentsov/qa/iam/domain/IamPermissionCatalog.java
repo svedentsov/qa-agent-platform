@@ -29,6 +29,9 @@ public final class IamPermissionCatalog {
     public static final String AUDIT_VIEW_SENSITIVE = "AUDIT_VIEW_SENSITIVE";
     public static final String AUDIT_EXPORT = "AUDIT_EXPORT";
     public static final String AUDIT_ADMIN = "AUDIT_ADMIN";
+    public static final String INTEGRATION_VIEW = "INTEGRATION_VIEW";
+    public static final String INTEGRATION_MANAGE = "INTEGRATION_MANAGE";
+    public static final String INTEGRATION_RUN = "INTEGRATION_RUN";
 
     public static final String AGENTOPS_VIEW = "AGENTOPS_VIEW";
     public static final String AGENTOPS_MANAGE = "AGENTOPS_MANAGE";
@@ -141,6 +144,21 @@ public final class IamPermissionCatalog {
                 PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
                 PermissionGrantPolicy.ADMIN_ONLY, false, 530,
                 AUDIT_VIEW, AUDIT_VIEW_SENSITIVE, AUDIT_EXPORT));
+
+        definitions.add(permission(INTEGRATION_VIEW, "INTEGRATIONS", "Просмотр интеграций",
+                "Просмотр доступных пользователю конфигураций интеграций без секретов.",
+                PermissionRiskLevel.MEDIUM, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 600));
+        definitions.add(permission(INTEGRATION_RUN, "INTEGRATIONS", "Запуск интеграций",
+                "Запуск разрешённой синхронизации или crawler без изменения credentials.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 610,
+                INTEGRATION_VIEW));
+        definitions.add(permission(INTEGRATION_MANAGE, "INTEGRATIONS", "Управление интеграциями",
+                "Изменение URL, credentials, ролей доступа и удаление интеграций.",
+                PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ADMIN_ONLY, false, 620,
+                INTEGRATION_VIEW, INTEGRATION_RUN));
 
         definitions.add(permission(AGENTOPS_VIEW, "AGENTOPS", "Просмотр AgentOps",
                 "Просмотр моделей, запусков и метрик AgentOps.", PermissionRiskLevel.LOW,

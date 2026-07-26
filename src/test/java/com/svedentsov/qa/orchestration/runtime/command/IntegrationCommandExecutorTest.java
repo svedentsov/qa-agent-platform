@@ -128,6 +128,7 @@ class IntegrationCommandExecutorTest {
                 LocalDate.parse("2026-01-01"),
                 "{\"spaceKey\":\"QA\"}",
                 "QA,ADMIN",
+                true,
                 true
         );
     }

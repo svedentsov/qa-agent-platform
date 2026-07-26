@@ -25,4 +25,21 @@ describe('AppDateField', () => {
     expect(document.getElementById(calendarButtonLabelId!)?.textContent).toBeTruthy();
     expect(screen.getByText('Часовой пояс: Europe/Moscow')).toBeTruthy();
   });
+
+  it('can hide the automatic timezone hint without changing date formatting', () => {
+    render(
+      <FluentProvider theme={webLightTheme}>
+        <AppDateField
+          label="Дата периода"
+          value={new Date(2026, 6, 22)}
+          onChange={vi.fn()}
+          timezone="Europe/Moscow"
+          showTimezoneHint={false}
+        />
+      </FluentProvider>,
+    );
+
+    expect((screen.getByRole('combobox', { name: 'Дата периода' }) as HTMLInputElement).value).toBe('22.07.2026');
+    expect(screen.queryByText('Часовой пояс: Europe/Moscow')).toBeNull();
+  });
 });

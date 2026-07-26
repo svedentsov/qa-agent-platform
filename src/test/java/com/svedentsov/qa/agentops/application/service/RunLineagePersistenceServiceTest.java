@@ -26,6 +26,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -131,5 +132,53 @@ class RunLineagePersistenceServiceTest {
         assertEquals("obj_123", link.getObjectRef());
         assertEquals("partial", link.getRelationStatus());
         assertEquals(new BigDecimal("70.00"), link.getCoveragePercent());
+    }
+
+    @Test
+    void shouldNotTreatFormulaDependencySignalCodeAsRawObservation() {
+        UUID runId = UUID.randomUUID();
+        UUID scorecardId = UUID.randomUUID();
+        AgentOpsScorecard scorecard = AgentOpsScorecard.builder()
+                .id(scorecardId)
+                .runId(runId)
+                .calculatedAt(OffsetDateTime.parse("2026-04-28T10:00:00Z"))
+                .build();
+        ScoringSimulationResponse.MetricScoreDto score = ScoringSimulationResponse.MetricScoreDto.builder()
+                .metricCode("reliability_error_score")
+                .rawValue(BigDecimal.ONE)
+                .weightPercent(BigDecimal.ONE)
+                .effectiveWeightPercent(BigDecimal.ONE)
+                .contribution(BigDecimal.ONE)
+                .status("pass")
+                .build();
+        CollectedMetricValue provenance = new CollectedMetricValue(
+                "reliability_error_score",
+                BigDecimal.ONE,
+                "run_signal_derivation",
+                null,
+                null,
+                Map.of(
+                        "signalCode", "error_rate",
+                        "formula", "1 - error_rate"
+                )
+        );
+
+        when(evidenceArtifactRepository.save(any())).thenAnswer(invocation ->
+                Mono.just(invocation.getArgument(0)));
+        when(lineageEventRepository.save(any())).thenAnswer(invocation ->
+                Mono.just(invocation.getArgument(0)));
+        when(evidenceLinkRepository.findByRunIdAndMetricCodeAndObjectRef(any(), any(), any()))
+                .thenReturn(Flux.empty());
+        when(evidenceLinkRepository.save(any())).thenAnswer(invocation ->
+                Mono.just(invocation.getArgument(0)));
+
+        service.persistScorecardLineage(scorecard, List.of(score), Map.of(score.metricCode(), provenance)).block();
+
+        ArgumentCaptor<AgentOpsRunLineageEvent> eventCaptor = ArgumentCaptor.forClass(AgentOpsRunLineageEvent.class);
+        verify(lineageEventRepository).save(eventCaptor.capture());
+        AgentOpsRunLineageEvent event = eventCaptor.getValue();
+        assertNull(event.getRawSignalCode());
+        assertEquals("reliability_error_score", event.getDerivedSignalCode());
+        assertEquals(BigDecimal.ONE, event.getDerivedValue());
     }
 }

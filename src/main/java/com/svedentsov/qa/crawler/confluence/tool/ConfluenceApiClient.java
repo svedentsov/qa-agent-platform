@@ -2,6 +2,7 @@ package com.svedentsov.qa.crawler.confluence.tool;
 
 import com.svedentsov.qa.crawler.confluence.tool.dto.ConfluencePageDto;
 import com.svedentsov.qa.crawler.confluence.tool.dto.ConfluenceSearchResponse;
+import com.svedentsov.qa.shared.security.outbound.OutboundUriPolicy;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.reactor.circuitbreaker.operator.CircuitBreakerOperator;
@@ -28,6 +29,7 @@ public class ConfluenceApiClient {
     private final WebClient.Builder webClientBuilder;
     private final CircuitBreakerRegistry circuitBreakerRegistry;
     private final RetryRegistry retryRegistry;
+    private final OutboundUriPolicy outboundUriPolicy;
 
     private CircuitBreaker circuitBreaker;
     private Retry retry;
@@ -36,10 +38,12 @@ public class ConfluenceApiClient {
 
     public ConfluenceApiClient(WebClient.Builder webClientBuilder,
                                CircuitBreakerRegistry circuitBreakerRegistry,
-                               RetryRegistry retryRegistry) {
+                               RetryRegistry retryRegistry,
+                               OutboundUriPolicy outboundUriPolicy) {
         this.webClientBuilder = webClientBuilder;
         this.circuitBreakerRegistry = circuitBreakerRegistry;
         this.retryRegistry = retryRegistry;
+        this.outboundUriPolicy = outboundUriPolicy;
     }
 
     @PostConstruct
@@ -48,8 +52,8 @@ public class ConfluenceApiClient {
         this.retry = retryRegistry.retry("confluence");
     }
 
-    private WebClient createClient(String baseUrl, String username, String token) {
-        String cleanBaseUrl = baseUrl;
+    private WebClient createClient(URI baseUri, String username, String token) {
+        String cleanBaseUrl = baseUri.toString();
         if (cleanBaseUrl.endsWith("/")) {
             cleanBaseUrl = cleanBaseUrl.substring(0, cleanBaseUrl.length() - 1);
         }
@@ -72,14 +76,16 @@ public class ConfluenceApiClient {
     }
 
     public Flux<ConfluencePageDto> searchPages(String baseUrl, String username, String token, String cql) {
-        WebClient client = createClient(baseUrl, username, token);
-
-        return fetchPaginated(client, baseUrl, uriBuilder -> uriBuilder
-                .path("/wiki/rest/api/content/search")
-                .queryParam("cql", cql)
-                .queryParam("expand", "body.storage,version,space,ancestors")
-                .queryParam("limit", 25)
-                .build());
+        return outboundUriPolicy.requireAllowed(baseUrl, "Confluence base URL")
+                .flatMapMany(baseUri -> {
+                    WebClient client = createClient(baseUri, username, token);
+                    return fetchPaginated(client, baseUri, uriBuilder -> uriBuilder
+                            .path("/wiki/rest/api/content/search")
+                            .queryParam("cql", cql)
+                            .queryParam("expand", "body.storage,version,space,ancestors")
+                            .queryParam("limit", 25)
+                            .build());
+                });
     }
 
     public Flux<ConfluencePageDto> fetchPagesInSpace(String baseUrl, String username, String token, String spaceKey) {
@@ -88,32 +94,41 @@ public class ConfluenceApiClient {
     }
 
     public Mono<ConfluencePageDto> getPage(String baseUrl, String username, String token, String pageId) {
-        WebClient client = createClient(baseUrl, username, token);
-        return client.get()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/wiki/rest/api/content/{id}")
-                        .queryParam("expand", "body.storage,version,space,ancestors")
-                        .build(pageId))
-                .retrieve()
-                .bodyToMono(ConfluencePageDto.class)
-                .transformDeferred(RetryOperator.of(retry))
-                .transformDeferred(CircuitBreakerOperator.of(circuitBreaker));
+        return outboundUriPolicy.requireAllowed(baseUrl, "Confluence base URL")
+                .flatMap(baseUri -> createClient(baseUri, username, token)
+                        .get()
+                        .uri(uriBuilder -> uriBuilder
+                                .path("/wiki/rest/api/content/{id}")
+                                .queryParam("expand", "body.storage,version,space,ancestors")
+                                .build(pageId))
+                        .retrieve()
+                        .bodyToMono(ConfluencePageDto.class)
+                        .transformDeferred(RetryOperator.of(retry))
+                        .transformDeferred(CircuitBreakerOperator.of(circuitBreaker)));
     }
 
     public Flux<String> getAllPageIds(String baseUrl, String username, String token, String spaceKey) {
-        WebClient client = createClient(baseUrl, username, token);
         String cql = String.format("space = \"%s\" AND type = \"page\"", spaceKey);
 
-        return fetchPaginated(client, baseUrl, uriBuilder -> uriBuilder
-                .path("/wiki/rest/api/content/search")
-                .queryParam("cql", cql)
-                .queryParam("limit", 100)
-                .queryParam("expand", "version")
-                .build())
+        return outboundUriPolicy.requireAllowed(baseUrl, "Confluence base URL")
+                .flatMapMany(baseUri -> fetchPaginated(
+                        createClient(baseUri, username, token),
+                        baseUri,
+                        uriBuilder -> uriBuilder
+                                .path("/wiki/rest/api/content/search")
+                                .queryParam("cql", cql)
+                                .queryParam("limit", 100)
+                                .queryParam("expand", "version")
+                                .build()
+                ))
                 .map(ConfluencePageDto::id);
     }
 
-    private Flux<ConfluencePageDto> fetchPaginated(WebClient client, String baseUrl, java.util.function.Function<org.springframework.web.util.UriBuilder, URI> uriFunction) {
+    private Flux<ConfluencePageDto> fetchPaginated(
+            WebClient client,
+            URI baseUri,
+            java.util.function.Function<org.springframework.web.util.UriBuilder, URI> uriFunction
+    ) {
         return client.get()
                 .uri(uriFunction)
                 .exchangeToMono(response -> {
@@ -138,23 +153,31 @@ public class ConfluenceApiClient {
                     if (response.links() != null && response.links().next() != null) {
                         String nextUrl = response.links().next();
 
-                        return Flux.concat(currentBatch, fetchPaginatedUrlString(client, nextUrl));
+                        return Flux.concat(currentBatch, fetchPaginatedUrlString(client, baseUri, nextUrl));
                     }
                     return currentBatch;
                 });
     }
 
-    private Flux<ConfluencePageDto> fetchPaginatedUrlString(WebClient client, String uriStr) {
-        return client.get()
-                .uri(uriStr)
+    private Flux<ConfluencePageDto> fetchPaginatedUrlString(WebClient client, URI baseUri, String uriStr) {
+        return Mono.fromCallable(() -> outboundUriPolicy.requireSameOrigin(
+                        baseUri,
+                        uriStr,
+                        "Confluence pagination"
+                ))
+                .flatMap(uri -> client.get()
+                .uri(uri)
                 .retrieve()
                 .bodyToMono(ConfluenceSearchResponse.class)
                 .transformDeferred(RetryOperator.of(retry))
-                .transformDeferred(CircuitBreakerOperator.of(circuitBreaker))
+                .transformDeferred(CircuitBreakerOperator.of(circuitBreaker)))
                 .flatMapMany(response -> {
                     Flux<ConfluencePageDto> currentBatch = Flux.fromIterable(response.results());
                     if (response.links() != null && response.links().next() != null) {
-                        return Flux.concat(currentBatch, fetchPaginatedUrlString(client, response.links().next()));
+                        return Flux.concat(
+                                currentBatch,
+                                fetchPaginatedUrlString(client, baseUri, response.links().next())
+                        );
                     }
                     return currentBatch;
                 });

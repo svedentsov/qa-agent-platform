@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Button, Checkbox, Field, Input, Select, Textarea } from '@fluentui/react-components';
+import { Button, Checkbox, Field, Input, SearchBox, Select, Textarea } from '@fluentui/react-components';
 import {
   Archive,
   CheckCircle2,
@@ -15,7 +15,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api';
-import { SearchInput } from '../../components/SearchInput';
 import { AppPageHeader } from '../../components/fluent';
 import { useUserStore, userAuditActor } from '../../state/useUserStore';
 import type {
@@ -664,10 +663,10 @@ export const AgentExperienceMemoryPage: React.FC = () => {
         </div>
         <div className={styles.retrieveForm}>
           <Field className={`${styles.field} ${styles.searchField}`} label="Запрос">
-            <SearchInput
-              wrapperClassName={styles.searchControl}
+            <SearchBox
+              className={styles.searchControl}
               value={retrieveQuery}
-              onChange={setRetrieveQuery}
+              onChange={(_, data) => setRetrieveQuery(data.value)}
               aria-label="Запрос"
             />
           </Field>

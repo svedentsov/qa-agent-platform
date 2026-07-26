@@ -95,8 +95,7 @@ public class AuthController {
                                 username, remoteAddress, throttle.retryAfterSeconds()
                         );
                         Instant occurredAt = Instant.now();
-                        return runtimeReceipt(
-                                        "auth.login.throttled", "login_attempt",
+                        return runtimeReceipt("auth.login.throttled", "login_attempt",
                                         attemptId, occurredAt
                                 )
                                 .then(canonicalAudit.loginThrottled(attemptId, occurredAt))
@@ -124,8 +123,7 @@ public class AuthController {
                                     .onAuthenticationSuccess(username, remoteAddress)
                                     .then(Mono.defer(() -> {
                                         Instant occurredAt = Instant.now();
-                                        return runtimeReceipt(
-                                                        "auth.login.succeeded", "login_attempt",
+                                        return runtimeReceipt("auth.login.succeeded", "login_attempt",
                                                         attemptId, occurredAt
                                                 )
                                                 .then(canonicalAudit.loginSucceeded(

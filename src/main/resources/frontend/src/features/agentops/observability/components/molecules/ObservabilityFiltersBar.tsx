@@ -94,7 +94,7 @@ export const ObservabilityFiltersBar: React.FC<ObservabilityFiltersBarProps> = (
 
   return (
     <MetricsFilterBar
-      label="Фильтры стоимости и производительности"
+      label="Фильтры стоимости и скорости"
       advancedFilters={advancedFilters}
     >
       <Field label="Период">

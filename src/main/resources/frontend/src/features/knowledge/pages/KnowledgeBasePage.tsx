@@ -1,5 +1,6 @@
 import React, { FC, useState, useCallback, useEffect } from 'react';
-import { UploadCloud, Download, RefreshCw, Trash, FolderInput } from 'lucide-react';
+import { useMemo } from 'react';
+import { UploadCloud, Settings, Upload } from 'lucide-react';
 import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import { useFileUpload } from '../hooks/useFileUpload';
 import { useKnowledgeBase } from '../hooks/useKnowledgeBase';
@@ -8,17 +9,25 @@ import { useKnowledgeRouteTransition } from '../hooks/useKnowledgeRouteTransitio
 import { useDragAndDrop } from '../../../hooks/useDragAndDrop';
 import { KnowledgeConfigPanel } from '../components/KnowledgeConfigPanel';
 import { FileUploadProgress } from '../components/FileUploadProgress';
-import { PaginationControls } from '../components/PaginationControls';
+import {
+    TableColumnSettings,
+    TablePagination,
+    useTableSettings,
+} from '../../../components/table';
 import { FileViewerModal } from '../components/FileViewerModal';
-import { DataTableToolbar, BulkActionButton, FilterButton, SearchInput } from '../../../components/table-toolbar';
+import {
+    DataTableToolbar,
+    FilterButton,
+    SearchInput,
+    TableToolbarButton,
+} from '../../../components/table-toolbar';
 import { TypeFilter, DateFilter, SortBy, SortDirection } from '../types';
-import { KnowledgeDataTable } from '../components/KnowledgeDataTable';
+import { KNOWLEDGE_COLUMNS, KnowledgeDataTable } from '../components/KnowledgeDataTable';
 import { KnowledgeFilterPanel } from '../components/KnowledgeFilterPanel';
 import { GenerateTestsModal } from '../components/GenerateTestsModal';
 import { LinkToProjectModal } from '../components/LinkToProjectModal';
 import { MovePageToSpaceModal } from '../components/MovePageToSpaceModal';
 import { KnowledgeTreeSidebar } from '../components/KnowledgeTreeSidebar';
-import { KnowledgePageHeader } from '../components/KnowledgePageHeader';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
 import type { FileDto } from '../types/fileApiTypes';
@@ -117,20 +126,6 @@ export const KnowledgeBasePage: FC = () => {
         }
     }, [getEditablePageForFile, navigateWithTransition]);
 
-    // Bulk operations with current items
-    const onBulkDelete = useCallback(() => {
-        handleBulkDelete(filteredAndSortedItems);
-    }, [handleBulkDelete, filteredAndSortedItems]);
-
-    const onBulkDownload = useCallback(() => {
-        const selectedItems = filteredAndSortedItems.filter(i => selectedIds.has(i.id));
-        handleBulkDownload(selectedItems);
-    }, [handleBulkDownload, filteredAndSortedItems, selectedIds]);
-
-    const onBulkReindex = useCallback(() => {
-        handleBulkReindex(filteredAndSortedItems);
-    }, [handleBulkReindex, filteredAndSortedItems]);
-
     const resetFilePage = useCallback(() => {
         setFilePagination(prev => ({ ...prev, page: 0 }));
     }, [setFilePagination]);
@@ -182,6 +177,25 @@ export const KnowledgeBasePage: FC = () => {
         sortBy !== 'title' || sortDirection !== 'asc',
     ].filter(Boolean).length;
     const hasPagination = totalItems > 0;
+    const filteredSelectedRowCount = useMemo(
+        () => filteredAndSortedItems.filter(item => selectedIds.has(item.id)).length,
+        [filteredAndSortedItems, selectedIds],
+    );
+    const {
+        columns: tableColumns,
+        isLoaded: areColumnSettingsLoaded,
+        toggleColumnVisibility,
+        moveColumn,
+        resetSettings,
+    } = useTableSettings<UnifiedItem>('knowledge-table', KNOWLEDGE_COLUMNS);
+    const configurableColumns = useMemo(
+        () => tableColumns.filter(column => column.key !== 'checkbox' && column.key !== 'actions'),
+        [tableColumns],
+    );
+    const visibleConfigurableColumnsCount = useMemo(
+        () => configurableColumns.filter(column => column.visible).length,
+        [configurableColumns],
+    );
 
     const handleSelectSpace = useCallback((spaceId: string | null) => {
         setSelectedSpaceId(spaceId);
@@ -194,11 +208,10 @@ export const KnowledgeBasePage: FC = () => {
         setIsGenerateTestsModalOpen(true);
     }, []);
 
-    const handleBulkGenerateTests = useCallback(() => {
-        const selectedItems = filteredAndSortedItems.filter(i => selectedIds.has(i.id));
+    const handleBulkGenerateTests = useCallback((selectedItems: UnifiedItem[]) => {
         setGenerateTestsItems(selectedItems);
         setIsGenerateTestsModalOpen(true);
-    }, [filteredAndSortedItems, selectedIds]);
+    }, []);
 
     // Link to project handler
     const handleLinkToProject = useCallback((item: UnifiedItem) => {
@@ -233,6 +246,7 @@ export const KnowledgeBasePage: FC = () => {
                 <KnowledgeTreeSidebar
                     className={sharedStyles.knowledgeTransitionSidebar}
                     currentSpaceId={selectedSpaceId}
+                    onSelectSpace={handleSelectSpace}
                     items={treeItems}
                     isTreeLoading={isTreeLoading}
                     activeItemId={selectedIds.size === 1 ? Array.from(selectedIds)[0] : null}
@@ -253,53 +267,12 @@ export const KnowledgeBasePage: FC = () => {
                         </div>
                     )}
 
-                    <KnowledgePageHeader
-                        currentSpaceId={selectedSpaceId}
-                        onSelectSpace={handleSelectSpace}
-                        onConfigClick={() => setIsConfigOpen(true)}
-                        onCreatePage={() => navigateWithTransition('/knowledge/new')}
-                        onUploadFiles={handleUploadFile}
-                    />
-
                     <div className={sharedStyles.contentInner}>
                         <>
-                        {/* Toolbar with bulk actions */}
+                        {/* Unified table toolbar */}
                         <DataTableToolbar
                             visible={!isLoading}
                             left={
-                                <>
-                                    <BulkActionButton
-                                        icon={<Download size={18} />}
-                                        selectedCount={selectedIds.size}
-                                        tooltipWithSelection="Скачать {count} выбранных"
-                                        tooltipWithoutSelection="Выберите элементы для скачивания"
-                                        onClick={onBulkDownload}
-                                    />
-                                    <BulkActionButton
-                                        icon={<RefreshCw size={18} />}
-                                        selectedCount={selectedIds.size}
-                                        tooltipWithSelection="Переиндексировать {count} выбранных"
-                                        tooltipWithoutSelection="Выберите элементы для переиндексации"
-                                        onClick={onBulkReindex}
-                                    />
-                                    <BulkActionButton
-                                        icon={<Trash size={18} />}
-                                        variant="danger"
-                                        selectedCount={selectedIds.size}
-                                        tooltipWithSelection="Удалить {count} выбранных"
-                                        tooltipWithoutSelection="Выберите элементы для удаления"
-                                        onClick={onBulkDelete}
-                                    />
-                                    <BulkActionButton
-                                        icon={<FolderInput size={18} />}
-                                        selectedCount={selectedIds.size}
-                                        tooltipWithSelection="Импортировать {count} выбранных в проект"
-                                        tooltipWithoutSelection="Выберите элементы для импорта"
-                                        onClick={handleBulkGenerateTests}
-                                    />
-                                </>
-                            }
-                            right={
                                 <>
                                     <SearchInput
                                         placeholder="Поиск по базе знаний..."
@@ -313,6 +286,40 @@ export const KnowledgeBasePage: FC = () => {
                                         onClearFilters={handleClearConfiguredFilters}
                                         onClick={() => setShowFilters(prev => !prev)}
                                     />
+                                </>
+                            }
+                            right={
+                                <>
+                                    <TableToolbarButton
+                                        type="button"
+                                        icon={<Settings size={18} />}
+                                        tooltip="Конфигурация базы знаний"
+                                        onClick={() => setIsConfigOpen(true)}
+                                    />
+                                    <TableToolbarButton
+                                        type="button"
+                                        icon={<Upload size={18} />}
+                                        tooltip="Загрузить файлы"
+                                        onClick={handleUploadFile}
+                                    />
+                                    {areColumnSettingsLoaded && (
+                                        <TableColumnSettings
+                                            columns={tableColumns}
+                                            onToggleVisibility={toggleColumnVisibility}
+                                            onMoveColumn={moveColumn}
+                                            onReset={resetSettings}
+                                            trigger={(
+                                                <TableToolbarButton
+                                                    type="button"
+                                                    iconOnly={false}
+                                                    tooltip="Настройка колонок"
+                                                    aria-label={`Настройка колонок: ${visibleConfigurableColumnsCount} из ${configurableColumns.length}`}
+                                                >
+                                                    Колонки {visibleConfigurableColumnsCount}/{configurableColumns.length}
+                                                </TableToolbarButton>
+                                            )}
+                                        />
+                                    )}
                                 </>
                             }
                         />
@@ -351,16 +358,25 @@ export const KnowledgeBasePage: FC = () => {
                                     onEdit={handleEdit}
                                     onMoveToSpace={handleMovePageToSpace}
                                     onGenerateTests={handleGenerateTests}
+                                    onGenerateTestsItems={handleBulkGenerateTests}
                                     onLinkToProject={handleLinkToProject}
+                                    onDownloadItems={handleBulkDownload}
+                                    onReindexItems={handleBulkReindex}
+                                    onBulkDelete={handleBulkDelete}
+                                    allColumns={tableColumns}
+                                    areColumnSettingsLoaded={areColumnSettingsLoaded}
                                 />
                             </div>
 
                             {hasPagination && (
-                                <PaginationControls
-                                    page={currentPage}
+                                <TablePagination
+                                    className={styles.tablePagination}
+                                    currentPage={currentPage + 1}
                                     pageSize={filePagination.size}
-                                    totalPages={totalPages}
-                                    onPageChange={(p) => setFilePagination(prev => ({...prev, page: p}))}
+                                    totalPages={Math.max(1, totalPages)}
+                                    selectedRowCount={filteredSelectedRowCount}
+                                    totalRowCount={totalItems}
+                                    onPageChange={(p) => setFilePagination(prev => ({...prev, page: p - 1}))}
                                     onPageSizeChange={(size) => setFilePagination(prev => ({...prev, page: 0, size}))}
                                 />
                             )}

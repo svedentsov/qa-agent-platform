@@ -28,6 +28,7 @@ public class AgentOpsRunReadModelRepositoryImpl implements AgentOpsRunReadModelR
         String sql = """
                 SELECT
                     aeh.id,
+                    aeh.project_id,
                     aeh.agent_name,
                     aeh.input_payload,
                     aeh.output_result,
@@ -212,6 +213,7 @@ public class AgentOpsRunReadModelRepositoryImpl implements AgentOpsRunReadModelR
         String sql = """
                 SELECT
                     aeh.id,
+                    aeh.project_id,
                     aeh.agent_name,
                     aeh.input_payload,
                     aeh.output_result,
@@ -287,8 +289,14 @@ public class AgentOpsRunReadModelRepositoryImpl implements AgentOpsRunReadModelR
                     COALESCE(
                         NULLIF(aeh.output_result->>'inputTokens', '')::integer,
                         NULLIF(aeh.output_result->>'input_tokens', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,inputTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,input_tokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{metrics,inputTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{metrics,input_tokens}', '')::integer,
                         NULLIF(aeh.output_result#>>'{usage,inputTokens}', '')::integer,
                         NULLIF(aeh.output_result#>>'{usage,input_tokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,usage,promptTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,usage,prompt_tokens}', '')::integer,
                         NULLIF(aeh.output_result->>'promptTokens', '')::integer,
                         NULLIF(aeh.output_result->>'prompt_tokens', '')::integer,
                         atu_usage.atu_input_tokens
@@ -296,8 +304,14 @@ public class AgentOpsRunReadModelRepositoryImpl implements AgentOpsRunReadModelR
                     COALESCE(
                         NULLIF(aeh.output_result->>'outputTokens', '')::integer,
                         NULLIF(aeh.output_result->>'output_tokens', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,outputTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,output_tokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{metrics,outputTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{metrics,output_tokens}', '')::integer,
                         NULLIF(aeh.output_result#>>'{usage,outputTokens}', '')::integer,
                         NULLIF(aeh.output_result#>>'{usage,output_tokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,usage,completionTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,usage,completion_tokens}', '')::integer,
                         NULLIF(aeh.output_result->>'completionTokens', '')::integer,
                         NULLIF(aeh.output_result->>'completion_tokens', '')::integer,
                         atu_usage.atu_output_tokens
@@ -343,6 +357,7 @@ public class AgentOpsRunReadModelRepositoryImpl implements AgentOpsRunReadModelR
     private AgentRunReadModel mapRow(Row row, RowMetadata metadata) {
         return AgentRunReadModel.builder()
                 .id(row.get("id", UUID.class))
+                .projectId(row.get("project_id", UUID.class))
                 .agentName(row.get("agent_name", String.class))
                 .agentLevel(row.get("agent_level", String.class))
                 .status(row.get("status", String.class))

@@ -2,6 +2,7 @@ package com.svedentsov.qa.tms.agent.execution;
 
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.tms.agent.skills.AgentSkillResult;
 import com.svedentsov.qa.tms.agent.support.AgentResultBuilder;
 import lombok.extern.slf4j.Slf4j;
 
@@ -96,8 +97,20 @@ public abstract class AbstractExecutionStrategy implements ExecutionStrategy {
                 .analyzedAt();
 
         addMetricsFromSummary(summary, builder);
+        addRunTelemetryFromSummary(summary, builder);
 
-        return builder.buildWithTiming();
+        AgentResult result = builder.buildWithTiming();
+        int errorCount = ((Number) summary.getOrDefault("errorCount", 0)).intValue();
+        int totalSkills = ((Number) summary.getOrDefault("totalSkills", results.size())).intValue();
+        if (errorCount > 0) {
+            return new AgentResult(
+                    agentName,
+                    AgentResult.Status.FAILURE,
+                    errorCount + " of " + totalSkills + " skills failed",
+                    result.details()
+            );
+        }
+        return result;
     }
 
     /**
@@ -137,22 +150,67 @@ public abstract class AbstractExecutionStrategy implements ExecutionStrategy {
      */
     protected void extractKeyMetrics(String skillName, Map<String, Object> result, Map<String, Object> summary) {
         String lower = skillName.toLowerCase();
+        Map<String, Object> source = unwrapSkillData(result);
 
         if (lower.contains("priority")) {
-            copyToSummary(result, summary, "suggestedPriority", "contentScore", "businessImpact");
+            copyToSummary(source, summary, "suggestedPriority", "contentScore", "businessImpact");
         } else if (lower.contains("review") || lower.contains("quality")) {
-            copyToSummary(result, summary, "qualityScore", "qualityCategory", "issues");
+            copyToSummary(
+                    source,
+                    summary,
+                    "qualityScore",
+                    "qualityCategory",
+                    "issues",
+                    "overallScore",
+                    "passRate",
+                    "coverageScore",
+                    "automationScore",
+                    "releaseReadinessScore",
+                    "inputTokens",
+                    "outputTokens",
+                    "totalTokens",
+                    "modelName"
+            );
         } else if (lower.contains("tag")) {
-            copyToSummary(result, summary, "suggestedTags", "newTags", "tagCategories");
+            copyToSummary(source, summary, "suggestedTags", "newTags", "tagCategories");
         } else if (lower.contains("similarity")) {
-            copyToSummary(result, summary, "similarCasesCount", "highSimilarityCount", "potentialDuplicates");
+            copyToSummary(source, summary, "similarCasesCount", "highSimilarityCount", "potentialDuplicates");
         } else if (lower.contains("dedup")) {
-            copyToSummary(result, summary, "duplicateCount", "potentialCount", "needsAction");
+            copyToSummary(source, summary, "duplicateCount", "potentialCount", "needsAction");
         } else if (lower.contains("cluster")) {
-            copyToSummary(result, summary, "clusterCount", "avgClusterSize", "outliersCount");
+            copyToSummary(source, summary, "clusterCount", "avgClusterSize", "outliersCount");
         } else if (lower.contains("generation")) {
-            copyToSummary(result, summary, "totalCount", "positiveCount", "negativeCount", "edgeCaseCount");
+            copyToSummary(
+                    source,
+                    summary,
+                    "totalCount",
+                    "positiveCount",
+                    "negativeCount",
+                    "edgeCaseCount",
+                    "inputTokens",
+                    "outputTokens",
+                    "totalTokens",
+                    "modelName"
+            );
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> unwrapSkillData(Map<String, Object> result) {
+        if (result == null) {
+            return Map.of();
+        }
+        Object skillResult = result.get("skillResult");
+        if (skillResult instanceof AgentSkillResult typedResult && typedResult.getData() != null) {
+            return typedResult.getData();
+        }
+        if (skillResult instanceof Map<?, ?> skillResultMap) {
+            Object data = skillResultMap.get("data");
+            if (data instanceof Map<?, ?> dataMap) {
+                return (Map<String, Object>) dataMap;
+            }
+        }
+        return result;
     }
 
     private void copyToSummary(Map<String, Object> source, Map<String, Object> target, String... keys) {
@@ -168,6 +226,43 @@ public abstract class AbstractExecutionStrategy implements ExecutionStrategy {
             if (entry.getValue() instanceof Number) {
                 builder.metric(entry.getKey(), entry.getValue());
             }
+        }
+    }
+
+    private void addRunTelemetryFromSummary(Map<String, Object> summary, AgentResultBuilder builder) {
+        Object inputTokens = summary.get("inputTokens");
+        Object outputTokens = summary.get("outputTokens");
+        Object totalTokens = summary.get("totalTokens");
+        Object modelName = summary.get("modelName");
+
+        if (inputTokens != null) {
+            builder.data("inputTokens", inputTokens);
+        }
+        if (outputTokens != null) {
+            builder.data("outputTokens", outputTokens);
+        }
+        if (totalTokens != null) {
+            builder.data("totalTokens", totalTokens);
+        }
+        if (modelName != null) {
+            builder.data("modelName", modelName);
+        }
+
+        Map<String, Object> usage = new LinkedHashMap<>();
+        if (inputTokens != null) {
+            usage.put("promptTokens", inputTokens);
+        }
+        if (outputTokens != null) {
+            usage.put("completionTokens", outputTokens);
+        }
+        if (totalTokens != null) {
+            usage.put("totalTokens", totalTokens);
+        }
+        if (modelName != null) {
+            usage.put("modelName", modelName);
+        }
+        if (!usage.isEmpty()) {
+            builder.data("usage", usage);
         }
     }
 

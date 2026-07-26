@@ -44,7 +44,7 @@ import java.util.regex.Pattern;
 public class TestCaseGenerationSkill implements AgentSkill<TestCaseGenerationSkill.Context> {
 
     public static final String NAME = "test-case-generation";
-    private static final Duration LLM_GENERATION_TIMEOUT = Duration.ofSeconds(25);
+    private static final Duration LLM_GENERATION_TIMEOUT = Duration.ofMinutes(2);
     private static final Pattern STEP_PREFIX_PATTERN = Pattern.compile("^\\s*(\\d{1,3})[\\.)]?\\s*(.*)$");
     private static final Pattern MARKER_PATTERN = Pattern.compile("\\b[A-Z][A-Z0-9_\\-]{6,}\\b");
     private static final Pattern QUOTED_FUNCTIONALITY_PATTERN = Pattern.compile(
@@ -87,23 +87,59 @@ public class TestCaseGenerationSkill implements AgentSkill<TestCaseGenerationSki
     private Mono<AgentSkillResult> generateTestCases(Context context) {
         String prompt = buildGenerationPrompt(context);
 
-        return llmClient.callForJson(prompt, ModelCapability.BALANCED)
+        return llmClient.callForJsonWithTokenUsage(prompt, ModelCapability.BALANCED)
                 .timeout(LLM_GENERATION_TIMEOUT)
-                .map(response -> parseGeneratedTestCases(response, context))
-                .flatMap(testCases -> {
+                .flatMap(response -> {
+                    List<TestCaseGenerationResult> testCases = parseGeneratedTestCases(response.text(), context);
                     if (testCases.isEmpty() && context.count() > 0) {
                         if (!canFallbackGenerate(context)) {
-                            return Mono.just(AgentSkillResult.failure(NAME, "Generation produced zero test cases"));
+                            return Mono.just(withTokenUsage(
+                                    AgentSkillResult.failure(NAME, "Generation produced zero test cases"),
+                                    response
+                            ));
                         }
-                        return fallbackGenerationResult(context, "Generation produced zero test cases");
+                        return fallbackGenerationResult(context, "Generation produced zero test cases")
+                                .map(result -> withTokenUsage(result, response));
                     }
                     return persistGeneratedTestCases(testCases, context)
-                            .map(savedTestCases -> buildResult(testCases, savedTestCases));
+                            .map(savedTestCases -> withTokenUsage(
+                                    buildResult(testCases, savedTestCases),
+                                    response
+                            ));
                 })
                 .onErrorResume(e -> {
                     log.warn("Test case generation failed", e);
                     return fallbackGenerationResult(context, e);
                 });
+    }
+
+    private AgentSkillResult withTokenUsage(
+            AgentSkillResult result,
+            UnifiedLlmClient.TokenUsageResponse response
+    ) {
+        if (result == null || response == null) {
+            return result;
+        }
+        if (result.getData() == null) {
+            result.setData(new LinkedHashMap<>());
+        }
+
+        Map<String, Object> usage = new LinkedHashMap<>();
+        usage.put("promptTokens", response.promptTokens());
+        usage.put("completionTokens", response.completionTokens());
+        usage.put("totalTokens", response.totalTokens());
+        if (response.modelName() != null && !response.modelName().isBlank()) {
+            usage.put("modelName", response.modelName());
+            result.getData().put("modelName", response.modelName());
+        }
+
+        result.getData().put("usage", usage);
+        result.getData().put("promptTokens", response.promptTokens());
+        result.getData().put("completionTokens", response.completionTokens());
+        result.getData().put("inputTokens", response.promptTokens());
+        result.getData().put("outputTokens", response.completionTokens());
+        result.getData().put("totalTokens", response.totalTokens());
+        return result;
     }
 
     private Mono<AgentSkillResult> fallbackGenerationResult(Context context, Throwable error) {

@@ -48,10 +48,10 @@ class AuditDefaultConfigurationContractTest {
         assertThat(baseCompose)
                 .contains("APP_DB_AUDIT_QUERY_USERNAME=qa_audit_query")
                 .contains("APP_DB_AUDIT_RETENTION_USERNAME=qa_audit_retention_operator")
-                .contains("APP_AUDIT_CURSOR_HMAC_SECRET=${APP_AUDIT_CURSOR_HMAC_SECRET:?")
-                .contains("APP_DB_RUNTIME_PASSWORD=${APP_DB_RUNTIME_PASSWORD:?")
-                .contains("APP_DB_MIGRATION_PASSWORD=${APP_DB_MIGRATION_PASSWORD:?")
-                .contains("APP_INTEGRATIONS_NEO4J_PASSWORD=${APP_INTEGRATIONS_NEO4J_PASSWORD:?")
+                .contains("target: app.audit.cursor.hmac-secret")
+                .contains("target: spring.r2dbc.password")
+                .contains("target: spring.flyway.password")
+                .contains("target: app.integrations.neo4j.password")
                 .contains("APP_AUDIT_EXPORT_ARTIFACT_ROOT=/app/audit-exports")
                 .contains("SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-production}")
                 .contains("APP_SECURITY_IAM_AUDIT_ACCESS_OWNER=${APP_SECURITY_IAM_AUDIT_ACCESS_OWNER:-}")
@@ -60,6 +60,10 @@ class AuditDefaultConfigurationContractTest {
                 .contains("APP_SECURITY_IAM_AUDIT_POLICY_REFERENCE=${APP_SECURITY_IAM_AUDIT_POLICY_REFERENCE:-}")
                 .contains("APP_SECURITY_IAM_AUDIT_RETENTION_DAYS=${APP_SECURITY_IAM_AUDIT_RETENTION_DAYS:-365}")
                 .doesNotContain(
+                        "APP_AUDIT_CURSOR_HMAC_SECRET=${APP_AUDIT_CURSOR_HMAC_SECRET:?",
+                        "APP_DB_RUNTIME_PASSWORD=${APP_DB_RUNTIME_PASSWORD:?",
+                        "APP_DB_MIGRATION_PASSWORD=${APP_DB_MIGRATION_PASSWORD:?",
+                        "APP_INTEGRATIONS_NEO4J_PASSWORD=${APP_INTEGRATIONS_NEO4J_PASSWORD:?",
                         "APP_AUDIT_UI_ENABLED=",
                         "APP_AUDIT_CURSOR_TTL=",
                         "APP_AUDIT_QUERY_RATE_LIMIT_CAPACITY="

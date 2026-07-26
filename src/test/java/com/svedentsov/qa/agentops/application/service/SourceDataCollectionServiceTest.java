@@ -355,6 +355,123 @@ class SourceDataCollectionServiceTest {
         verify(rawSignalRepository, never()).save(any());
     }
 
+    @Test
+    void shouldNotReplaceMissingExplicitVerdictWithSuccessfulRunStatus() {
+        AgentOpsRawSignal scenarioPassFlag = signal(
+                "scenario_pass_flag",
+                Map.of("operator", "status_flag", "input", "verdict")
+        );
+        AgentRunReadModel run = AgentRunReadModel.builder()
+                .id(UUID.randomUUID())
+                .agentName("metrics-fetcher")
+                .status("SUCCESS")
+                .verdict(null)
+                .durationMs(80L)
+                .startedAt(OffsetDateTime.now())
+                .inputPayload(jsonService.toJson(Map.of()))
+                .outputResult(jsonService.toJson(Map.of("available", true)))
+                .build();
+        when(rawSignalRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(scenarioPassFlag));
+
+        StepVerifier.create(service.collectNumericSignalValues(run))
+                .assertNext(values -> assertTrue(values.isEmpty()))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldCollectOutputOnlySignalFromAgentResultAndIgnoreSameInputKey() {
+        AgentOpsRawSignal evaluatedActions = signal(
+                "planning_evaluated_action_count",
+                Map.of(
+                        "operator", "output_payload_value",
+                        "keys", List.of("planning_evaluated_action_count"),
+                        "valueType", "number"
+                )
+        );
+        AgentRunReadModel run = AgentRunReadModel.builder()
+                .id(UUID.randomUUID())
+                .agentName("executive-governor")
+                .status("SUCCESS")
+                .inputPayload(jsonService.toJson(Map.of("planning_evaluated_action_count", 999)))
+                .outputResult(jsonService.toJson(Map.of("planning_evaluated_action_count", 10)))
+                .build();
+        when(rawSignalRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(evaluatedActions));
+
+        StepVerifier.create(service.collectNumericSignalValues(run))
+                .assertNext(values -> assertEquals(
+                        0,
+                        new BigDecimal("10").compareTo(values.get("planning_evaluated_action_count"))
+                ))
+                .verifyComplete();
+
+        AgentRunReadModel inputOnly = AgentRunReadModel.builder()
+                .id(UUID.randomUUID())
+                .agentName("executive-governor")
+                .status("SUCCESS")
+                .inputPayload(jsonService.toJson(Map.of("planning_evaluated_action_count", 999)))
+                .outputResult(jsonService.toJson(Map.of()))
+                .build();
+
+        StepVerifier.create(service.collectNumericSignalValues(inputOnly))
+                .assertNext(values -> assertTrue(values.isEmpty()))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldDeriveFailedRunsFromTheAuthoritativeRunStatus() {
+        AgentOpsRawSignal failedRuns = signal(
+                "failed_runs",
+                Map.of("operator", "failure_status_flag")
+        );
+        AgentRunReadModel success = AgentRunReadModel.builder()
+                .id(UUID.randomUUID())
+                .agentName("performance-bottleneck-finder")
+                .status("SUCCESS")
+                .inputPayload(jsonService.toJson(Map.of()))
+                .outputResult(jsonService.toJson(Map.of()))
+                .build();
+        AgentRunReadModel failure = AgentRunReadModel.builder()
+                .id(UUID.randomUUID())
+                .agentName("performance-bottleneck-finder")
+                .status("FAILED")
+                .inputPayload(jsonService.toJson(Map.of()))
+                .outputResult(jsonService.toJson(Map.of()))
+                .build();
+        when(rawSignalRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(failedRuns));
+
+        StepVerifier.create(service.collectNumericSignalValues(success))
+                .assertNext(values -> assertEquals(BigDecimal.ZERO, values.get("failed_runs")))
+                .verifyComplete();
+        StepVerifier.create(service.collectNumericSignalValues(failure))
+                .assertNext(values -> assertEquals(BigDecimal.ONE, values.get("failed_runs")))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldMaterializeLongAnswerAsBooleanFlagInsteadOfResponseLength() {
+        AgentOpsRawSignal longAnswer = signal(
+                "long_answer",
+                Map.of(
+                        "operator", "threshold_flag",
+                        "input", "response_length",
+                        "condition", "gt",
+                        "threshold", 2000
+                )
+        );
+        AgentRunReadModel shortRun = AgentRunReadModel.builder()
+                .id(UUID.randomUUID())
+                .agentName("knowledge-consistency-guardian")
+                .status("SUCCESS")
+                .inputPayload(jsonService.toJson(Map.of("documents", List.of("a", "b"))))
+                .outputResult(jsonService.toJson(Map.of("response", "Короткий ответ")))
+                .build();
+        when(rawSignalRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(longAnswer));
+
+        StepVerifier.create(service.collectNumericSignalValues(shortRun))
+                .assertNext(values -> assertEquals(BigDecimal.ZERO, values.get("long_answer")))
+                .verifyComplete();
+    }
+
     private AgentOpsRawSignal savedSignal(List<AgentOpsRawSignal> signals, String code) {
         return signals.stream()
                 .filter(signal -> code.equals(signal.getCode()))

@@ -1,6 +1,7 @@
 package com.svedentsov.qa.tms.agent.skills;
 
 import com.svedentsov.qa.shared.llm.UnifiedLlmClient;
+import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.util.JsonExtractorUtil;
 import com.svedentsov.qa.tms.agent.tools.AgentTool;
 import com.svedentsov.qa.tms.agent.tools.QualityMetricsTool;
@@ -148,8 +149,17 @@ public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context> {
 
         String prompt = buildAIPrompt(context, stats, metrics);
 
-        return llmClient.call(prompt)
-                .map(this::parseAIResponse)
+        return llmClient.callForJsonWithTokenUsage(prompt, ModelCapability.BALANCED)
+                .map(response -> {
+                    Map<String, Object> result = new LinkedHashMap<>(parseAIResponse(response.text()));
+                    result.put("inputTokens", response.promptTokens());
+                    result.put("outputTokens", response.completionTokens());
+                    result.put("totalTokens", response.totalTokens());
+                    if (response.modelName() != null && !response.modelName().isBlank()) {
+                        result.put("modelName", response.modelName());
+                    }
+                    return result;
+                })
                 .onErrorResume(e -> {
                     log.warn("AI enhancement failed for quality gate", e);
                     return Mono.just(Map.of("aiError", e.getMessage()));
@@ -280,13 +290,53 @@ public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context> {
         data.put("passRate", metrics.passRate());
         data.put("coverageScore", metrics.coverageScore());
         data.put("automationScore", metrics.automationScore());
+        data.put("releaseReadinessScore", metrics.overallScore());
         data.put("riskAssessment", metrics.riskAssessment());
         data.put("recommendations", recommendations);
         data.put("blockers", blockers);
         data.put("statistics", stats.toMap());
         data.put("metrics", metrics.metrics());
         data.put("aiAnalysis", aiResult != null ? aiResult : Map.of());
+        data.put("qualityGateSignals", qualityGateSignals(context, stats, metrics));
+        copyUsage(aiResult, data);
         return AgentSkillResult.success(NAME, data);
+    }
+
+    private Map<String, Object> qualityGateSignals(
+            Context context,
+            StatisticsCalculatorTool.Output stats,
+            QualityMetricsTool.Output metrics) {
+        int passedTests = context.passedTests() > 0
+                ? context.passedTests()
+                : (int) (stats.totalTestCases() * 0.85);
+        int failedTests = context.failedTests() >= 0
+                ? context.failedTests()
+                : (int) (stats.totalTestCases() * 0.10);
+        int skippedTests = context.skippedTests() >= 0
+                ? context.skippedTests()
+                : (int) (stats.totalTestCases() * 0.05);
+        Map<String, Object> signals = new LinkedHashMap<>();
+        signals.put("total_test_cases", stats.totalTestCases());
+        signals.put("passed_tests", passedTests);
+        signals.put("failed_tests", failedTests);
+        signals.put("skipped_tests", skippedTests);
+        signals.put("pass_rate_percent", metrics.passRate());
+        signals.put("coverage_score_percent", metrics.coverageScore());
+        signals.put("automation_score_percent", metrics.automationScore());
+        signals.put("overall_quality_score", metrics.overallScore());
+        return signals;
+    }
+
+    private void copyUsage(Map<String, Object> aiResult, Map<String, Object> data) {
+        if (aiResult == null || aiResult.isEmpty()) {
+            return;
+        }
+        for (String key : List.of("inputTokens", "outputTokens", "totalTokens", "modelName")) {
+            Object value = aiResult.get(key);
+            if (value != null) {
+                data.put(key, value);
+            }
+        }
     }
 
     private String determineDecision(QualityMetricsTool.Output metrics, Map<String, Object> aiResult) {

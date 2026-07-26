@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.http.server.reactive.MockServerHttpResponse;
 import org.springframework.mock.web.server.MockServerWebExchange;
@@ -328,6 +329,27 @@ class SessionFreshnessWebFilterTest {
                 .then(() -> revocations.revokeUser(principal.userId()))
                 .expectError(SessionAuthorizationRevokedException.class)
                 .verify(Duration.ofSeconds(1));
+    }
+
+    @Test
+    void wildcardAcceptDoesNotTurnOrdinaryRequestIntoRevocationStream() {
+        IamUserPrincipal principal = principal(false, "stamp", Instant.now());
+        when(identities.findById(principal.userId())).thenReturn(Mono.just(user(principal.userId())));
+        when(identities.loadEffectiveAccess(any(IamUserRecord.class)))
+                .thenReturn(Mono.just(access("stamp")));
+        when(identities.recordActivity(any(), any(), any())).thenReturn(Mono.empty());
+        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
+                principal, null, principal.getAuthorities()
+        );
+        ServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest
+                        .post("/api/v1/auth/logout")
+                        .accept(MediaType.ALL)
+                        .build())
+                .mutate().principal(Mono.just(authentication)).build();
+
+        StepVerifier.create(filter.filter(exchange, ignored ->
+                        Mono.fromRunnable(() -> revocations.revokeUser(principal.userId()))))
+                .verifyComplete();
     }
 
     private ServerWebExchange exchange(HttpMethod method, String path, IamUserPrincipal principal) {

@@ -141,8 +141,8 @@ describe('MessageActions', () => {
 
         await waitFor(() => {
             expect(copyTooltip.className).toContain('visible');
-            expect(copyTooltip.style.top).toBe('132px');
-            expect(copyTooltip.style.left).toBe('18px');
+            expect(getComputedStyle(copyTooltip).top).toBe('132px');
+            expect(getComputedStyle(copyTooltip).left).toBe('18px');
         });
 
         getBoundingClientRect.mockRestore();

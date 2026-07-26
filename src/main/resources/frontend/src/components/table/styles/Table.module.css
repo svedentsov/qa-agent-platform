@@ -1,6 +1,30 @@
 /* ============================================
    TABLE CONTAINER (Organism)
    ============================================ */
+.tableScrollRoot.tableScrollRoot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: calc(100% - 16px);
+  max-width: calc(100% - 16px);
+  margin-inline: 8px;
+  margin-bottom: 0;
+  height: auto;
+  min-width: 0;
+  min-height: 200px;
+  overflow: hidden;
+}
+
+.tableUtilityBar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 32px;
+  margin: 8px 8px 0;
+}
+
 .tableContainer {
   position: relative;
   display: flex;
@@ -11,17 +35,11 @@
   border-radius: 0;
   overflow-x: auto;
   overflow-y: auto;
-  min-height: 200px;
-  margin-bottom: var(--density-gap);
+  min-height: 0;
+  margin-bottom: 0;
   min-width: 0;
   scrollbar-gutter: auto;
   overscroll-behavior: none;
-}
-
-.tableContainer::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
 }
 
 .loadingContainer,
@@ -946,6 +964,11 @@
   text-transform: none;
   white-space: nowrap;
   vertical-align: middle;
+}
+
+.statusBadge,
+.statusBadge.statusBadge {
+  color: hsl(222.2 84% 4.9%);
 }
 
 .borderlessPill,

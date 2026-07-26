@@ -79,6 +79,8 @@ public final class ProductionSecurityStartupValidator implements InitializingBea
         validateBootstrapAndRecovery(violations);
         validateAuditGovernance(violations);
         validateCanonicalAuditConfiguration(violations);
+        validateIntegrationEncryption(violations);
+        validateWebhookSecrets(violations);
 
         if (!violations.isEmpty()) {
             throw new IllegalStateException(
@@ -248,6 +250,20 @@ public final class ProductionSecurityStartupValidator implements InitializingBea
                 violations.add("Audit export requires a non-placeholder base64 256-bit encryption key");
             }
         }
+    }
+
+    private void validateIntegrationEncryption(List<String> violations) {
+        String keyFile = value("app.security.integration-encryption.key-file");
+        if (!hasText(keyFile) || isPlaceholder(keyFile)) {
+            violations.add("Integration encryption requires a mounted key file");
+        }
+    }
+
+    private void validateWebhookSecrets(List<String> violations) {
+        requireOperationalValues(List.of(
+                "app.integrations.github.webhook-secret-file",
+                "app.integrations.jira.webhook-secret-file"
+        ), violations, "Webhook HMAC secrets require mounted secret files");
     }
 
     private void requireOperationalValues(List<String> keys, List<String> violations, String message) {

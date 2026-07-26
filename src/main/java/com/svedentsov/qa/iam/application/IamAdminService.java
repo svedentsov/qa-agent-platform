@@ -1,6 +1,7 @@
 package com.svedentsov.qa.iam.application;
 
 import com.svedentsov.qa.iam.api.CreateUserRequest;
+import com.svedentsov.qa.iam.api.DeleteUserRequest;
 import com.svedentsov.qa.iam.api.IamAdminDtos;
 import com.svedentsov.qa.iam.api.IamApiException;
 import com.svedentsov.qa.iam.api.UpdateRolePermissionsRequest;
@@ -245,6 +246,78 @@ public class IamAdminService {
                         exception -> conflict(exception.code(), "The user was changed by another request."))
                 .onErrorMap(DataIntegrityViolationException.class, exception -> mapConstraint(exception))
                 .doOnSuccess(ignored -> revocations.revokeUser(userId));
+    }
+
+    public Mono<Void> deleteUser(
+            UUID userId,
+            DeleteUserRequest request,
+            Actor actor,
+            IamUserPrincipal principal
+    ) {
+        requireReason(request.reason(), "User deletion requires a reason.");
+        if (actor.userId().equals(userId)) {
+            return Mono.error(conflict(
+                    "IAM_SELF_DELETION_FORBIDDEN",
+                    "An administrator cannot delete their own account."
+            ));
+        }
+        requireFresh(principal);
+        return adminRepository.lockUserAndGetVersion(userId)
+                .switchIfEmpty(notFound("IAM_USER_NOT_FOUND", "User was not found."))
+                .flatMap(version -> checkVersion(version, request.version()))
+                .then(humanUser(userId))
+                .flatMap(user -> Mono.zip(
+                        identities.findRoles(userId).collectList(),
+                        adminRepository.findDirectPermissionCodes(userId).collectList()
+                ).flatMap(access -> {
+                    Set<String> roleCodes = access.getT1().stream()
+                            .map(role -> role.code())
+                            .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+                    Set<String> permissionCodes = Set.copyOf(access.getT2());
+                    return adminRepository.tombstoneUser(userId, request.version(), actor.userId())
+                            .then(adminRepository.replaceUserRoles(
+                                    userId, Set.of(), actor.userId(), request.reason()
+                            ))
+                            .then(adminRepository.replaceDirectPermissions(
+                                    userId, Set.of(), actor.userId(), request.reason()
+                            ))
+                            .then(Mono.defer(() -> {
+                                IamAuditEvent legacyEvent = event(
+                                        "USER_PROFILE_UPDATED", actor, userId, user.username(),
+                                        request.reason(), Map.of(
+                                                "operation", "DELETE",
+                                                "before", auditFields(
+                                                        "username", user.username(),
+                                                        "displayName", user.displayName(),
+                                                        "email", user.email(),
+                                                        "status", user.status().name(),
+                                                        "roles", roleCodes.stream().sorted().toList(),
+                                                        "directPermissions", permissionCodes.stream().sorted().toList()
+                                                ),
+                                                "after", auditFields(
+                                                        "displayName", "Удалённый пользователь",
+                                                        "email", null,
+                                                        "status", "DISABLED",
+                                                        "roles", List.of(),
+                                                        "directPermissions", List.of(),
+                                                        "interactiveLoginAllowed", false
+                                                )
+                                        )
+                                );
+                                return audit.appendReturningId(legacyEvent)
+                                        .flatMap(legacyAuditId -> canonicalAudit.userProfileUpdated(
+                                                legacyAuditId, userId, legacyEvent.occurredAt(),
+                                                Set.of("displayName", "email", "status"),
+                                                user.status().name(), "DISABLED"
+                                        ));
+                            }));
+                }))
+                .as(transactions::transactional)
+                .onErrorMap(IamAdminRepository.IamRepositoryConflictException.class,
+                        exception -> conflict(exception.code(), "The user was changed by another request."))
+                .onErrorMap(DataIntegrityViolationException.class, this::mapConstraint)
+                .doOnSuccess(ignored -> revocations.revokeUser(userId))
+                .then();
     }
 
     public Mono<IamAdminDtos.UserDetail> replaceAccess(
@@ -572,7 +645,14 @@ public class IamAdminService {
     private Mono<IamUserRecord> humanUser(UUID userId) {
         return identities.findById(userId)
                 .filter(user -> user.accountType() == IamAccountType.HUMAN)
+                .filter(user -> !isDeleted(user))
                 .switchIfEmpty(notFound("IAM_USER_NOT_FOUND", "User was not found."));
+    }
+
+    private boolean isDeleted(IamUserRecord user) {
+        return user.status().name().equals("DISABLED")
+                && !user.interactiveLoginAllowed()
+                && user.username().equals("deleted-" + user.id());
     }
 
     private NormalizedIdentity normalize(String username, String displayName, String email) {

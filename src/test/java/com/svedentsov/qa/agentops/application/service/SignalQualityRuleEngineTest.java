@@ -66,6 +66,30 @@ class SignalQualityRuleEngineTest {
     }
 
     @Test
+    void shouldNotReportComparisonViolationsWhenRequiredOperandsAreMissing() {
+        AgentOpsSignalQualityRule gteRule = rule(
+                "prompt_tokens_non_negative",
+                "prompt_tokens",
+                "gte",
+                Map.of("threshold", 0)
+        );
+        AgentOpsSignalQualityRule lteRule = rule(
+                "citation_count_lte_answer_claim_count",
+                "citation_count",
+                "lte_signal",
+                Map.of("otherSignal", "answer_claim_count")
+        );
+
+        List<SignalQualityRuleEngine.ViolationDraft> violations = engine.evaluate(
+                List.of(gteRule, lteRule),
+                List.of(signal("citation_count", BigDecimal.valueOf(7))),
+                Map.of()
+        );
+
+        assertTrue(violations.isEmpty());
+    }
+
+    @Test
     void shouldValidateModelPricingRange() {
         AgentOpsSignalQualityRule rule = rule(
                 "cost_per_run_matches_model_pricing",
@@ -82,6 +106,28 @@ class SignalQualityRuleEngineTest {
 
         assertEquals(1, violations.size());
         assertEquals(BigDecimal.valueOf(0.0234), violations.getFirst().actualValue());
+    }
+
+    @Test
+    void shouldNotReportPricingMismatchWhenPricingIsUnavailable() {
+        AgentOpsSignalQualityRule rule = rule(
+                "cost_per_run_matches_model_pricing",
+                "cost_per_run",
+                "matches_model_pricing",
+                Map.of()
+        );
+
+        List<SignalQualityRuleEngine.ViolationDraft> violations = engine.evaluate(
+                List.of(rule),
+                List.of(
+                        signal("cost_per_run", BigDecimal.valueOf(0.0234)),
+                        signal("prompt_tokens", BigDecimal.valueOf(589)),
+                        signal("completion_tokens", BigDecimal.valueOf(330))
+                ),
+                Map.of()
+        );
+
+        assertTrue(violations.isEmpty());
     }
 
     @Test

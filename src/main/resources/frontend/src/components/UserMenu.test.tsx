@@ -189,8 +189,8 @@ describe('UserMenu', () => {
     fireEvent.pointerDown(footerTrigger, { pointerType: 'mouse', button: 0 });
 
     const menu = screen.getByRole('menu');
-    expect(menu.style.left).toBe('8px');
-    expect(menu.style.top).toBe(`${700 - 162}px`);
+    expect(getComputedStyle(menu).left).toBe('8px');
+    expect(getComputedStyle(menu).top).toBe(`${700 - 162}px`);
   });
 
   it('shows either metrics or the user menu, never both at once', async () => {

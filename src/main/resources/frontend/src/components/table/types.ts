@@ -1,8 +1,15 @@
 import React from 'react';
 
+import type { ContextMenuItem } from '../menu/molecules';
+
 export interface SortState {
   field: string;
   desc: boolean;
+}
+
+export interface DataTablePaginationOptions {
+  initialPageSize?: number;
+  pageSizeOptions?: number[];
 }
 
 export interface ColumnDef<T = unknown> {
@@ -86,6 +93,10 @@ export interface TableRowProps<T = unknown> {
   onBulkClone?: (items: T[]) => void;
   /** Массовое удаление выбранных элементов */
   onBulkDelete?: (items: T[]) => void;
+  /** Дополнительные пункты контекстного меню строки */
+  getAdditionalContextMenuItems?: (item: T, actionItems: T[]) => ContextMenuItem[];
+  cloneDisabled?: boolean;
+  deleteDisabled?: boolean;
   renderActions?: (item: T) => React.ReactNode;
   getItemId: (item: T) => string;
   isDetailing?: boolean;
@@ -138,6 +149,10 @@ export interface DataTableProps<T = unknown> {
   onBulkClone?: (items: T[]) => void;
   /** Массовое удаление выбранных элементов */
   onBulkDelete?: (items: T[]) => void;
+  /** Дополнительные пункты контекстного меню строки */
+  getAdditionalContextMenuItems?: (item: T, actionItems: T[]) => ContextMenuItem[];
+  cloneDisabled?: boolean;
+  deleteDisabled?: boolean;
   /** Обработчик клика средней кнопкой мыши (открытие в новой вкладке) */
   onAuxClick?: (item: T) => void;
   selectedIds?: Set<string>;
@@ -158,6 +173,11 @@ export interface DataTableProps<T = unknown> {
     onMoveColumn: (key: string, direction: 'up' | 'down') => void;
     onReset: () => void;
   };
+  /**
+   * Client-side pagination is enabled by default. Disable it when a parent
+   * already owns server-side or externally controlled pagination.
+   */
+  pagination?: false | DataTablePaginationOptions;
   isLoading?: boolean;
   emptyMessage?: string;
   className?: string;

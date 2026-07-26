@@ -18,7 +18,7 @@ describe('Fluent application adapters', () => {
     renderFluent(<AppPageHeader title="Пользователи" description="Управление доступом" />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Пользователи' })).toBeTruthy();
-    expect(screen.getByText('Управление доступом')).toBeTruthy();
+    expect(screen.getByText('Управление доступом').parentElement?.getAttribute('title')).toBe('Управление доступом');
   });
 
   it('announces loading and renders recoverable errors', () => {

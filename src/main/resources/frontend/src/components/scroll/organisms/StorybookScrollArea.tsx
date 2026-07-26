@@ -1,13 +1,11 @@
-import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area';
 import React, { forwardRef } from 'react';
 import styles from './StorybookScrollArea.module.css';
 
-const STORYBOOK_SCROLL_HIDE_DELAY_MS = 600;
-
 interface StorybookScrollAreaProps
-  extends Omit<React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Viewport>, 'className'> {
+  extends Omit<React.HTMLAttributes<HTMLDivElement>, 'className'> {
   className?: string;
   rootClassName?: string;
+  showHorizontalScrollbar?: boolean;
 }
 
 /**
@@ -18,32 +16,22 @@ export const StorybookScrollArea = forwardRef<HTMLDivElement, StorybookScrollAre
   children,
   className = '',
   rootClassName = '',
+  showHorizontalScrollbar = false,
   ...viewportProps
 }, forwardedRef) => (
-  <ScrollAreaPrimitive.Root
+  <div
     className={`${styles.root} ${rootClassName}`}
-    type="hover"
-    scrollHideDelay={STORYBOOK_SCROLL_HIDE_DELAY_MS}
     data-storybook-scroll-area="true"
+    data-scrollbar-orientation={showHorizontalScrollbar ? 'both' : 'vertical'}
   >
-    <ScrollAreaPrimitive.Viewport
+    <div
       ref={forwardedRef}
       className={`${styles.viewport} ${className}`}
       {...viewportProps}
     >
       {children}
-    </ScrollAreaPrimitive.Viewport>
-    <ScrollAreaPrimitive.Scrollbar
-      className={styles.scrollbar}
-      orientation="vertical"
-      data-storybook-scrollbar="vertical"
-    >
-      <ScrollAreaPrimitive.Thumb
-        className={styles.thumb}
-        data-storybook-scroll-thumb="true"
-      />
-    </ScrollAreaPrimitive.Scrollbar>
-  </ScrollAreaPrimitive.Root>
+    </div>
+  </div>
 ));
 
 StorybookScrollArea.displayName = 'StorybookScrollArea';

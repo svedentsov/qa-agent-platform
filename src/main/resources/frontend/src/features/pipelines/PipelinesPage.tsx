@@ -1,5 +1,5 @@
 import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle, Clock, GitBranch, Loader2, Play, X } from 'lucide-react';
+import { AlertCircle, BarChart3, CheckCircle, Clock, Eye, GitBranch, Loader2, Play, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { PipelineDefinition, PipelineExecution, PipelineStats } from './types/pipelineApiTypes';
 import { api } from '../../api';
@@ -7,26 +7,28 @@ import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useFilteredPipelines, usePipelinesStore } from './usePipelinesStore';
 import { PipelineStatsChart } from './components/PipelineStatsChart';
 import { PipelineDetailPanel } from './components/PipelineDetailPanel';
-import { Heading, SearchInput, SectionHeader } from '../../components';
+import { Heading, SectionHeader } from '../../components';
 import {
   CHECKBOX_COLUMN_WIDTH,
   ColumnDef,
   DataTable,
   SortState,
+  TableColumnSettings,
   useTableSelection,
   useTableSettings,
 } from '../../components/table';
+import { DataTableToolbar, SearchInput, TableToolbarButton } from '../../components/table-toolbar';
+import type { ContextMenuItem } from '../../components/menu';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './PipelinesPage.module.css';
 import tableStyles from '../../components/table/styles/Table.module.css';
 
-const COLUMNS: ColumnDef<PipelineDefinition>[] = [
+export const PIPELINE_COLUMNS: ColumnDef<PipelineDefinition>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'name', label: 'Название', width: 'minmax(220px, 280px)', sortable: true, visible: true, order: 1 },
   { key: 'description', label: 'Описание', width: 'minmax(300px, 2fr)', sortable: true, visible: true, order: 2 },
   { key: 'stagesCount', label: 'Этапы', width: '100px', sortable: true, visible: true, order: 3, align: 'center' },
   { key: 'lastRun', label: 'Последний запуск', width: '140px', sortable: true, visible: false, order: 4 },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 5 },
 ];
 
 const formatPipelineStatus = (status: string): string => {
@@ -248,7 +250,7 @@ export const PipelinesPage: FC = () => {
     toggleColumnVisibility,
     moveColumn,
     resetSettings,
-  } = useTableSettings<PipelineDefinition>('pipelines-table', COLUMNS);
+  } = useTableSettings<PipelineDefinition>('pipelines-table', PIPELINE_COLUMNS);
 
   const columns = useMemo(
     (): ColumnDef<PipelineDefinition>[] =>
@@ -257,7 +259,6 @@ export const PipelinesPage: FC = () => {
         render: (pipeline: PipelineDefinition) => {
           switch (col.key) {
             case 'checkbox':
-            case 'actions':
               return null;
             case 'name':
               return (
@@ -276,7 +277,7 @@ export const PipelinesPage: FC = () => {
             case 'stagesCount':
               return (
                 <div className={styles.stagesCell}>
-                  <GitBranch size={14} style={{ marginRight: '0.25rem', opacity: 0.5 }} />
+                  <GitBranch size={14} className={styles.stagesIcon} />
                   <span className={`${tableStyles.tableText} ${tableStyles.tableNumeric}`}>{pipeline.stages?.length || 0}</span>
                 </div>
               );
@@ -327,14 +328,42 @@ export const PipelinesPage: FC = () => {
     }));
   }, []);
 
-  const columnSettings = useMemo(
-    () => ({
-      allColumns: configuredColumns,
-      onToggleVisibility: toggleColumnVisibility,
-      onMoveColumn: moveColumn,
-      onReset: resetSettings,
-    }),
-    [configuredColumns, toggleColumnVisibility, moveColumn, resetSettings]
+  const getAdditionalContextMenuItems = useCallback((
+    pipeline: PipelineDefinition,
+    actionPipelines: PipelineDefinition[],
+  ): ContextMenuItem[] => {
+    if (actionPipelines.length !== 1) {
+      return [];
+    }
+
+    return [
+      {
+        key: 'open-pipeline',
+        label: 'Открыть детали',
+        icon: <Eye size={14} />,
+        onClick: () => openDetailPanel(pipeline),
+      },
+      {
+        key: 'run-pipeline',
+        label: 'Запустить',
+        icon: <Play size={14} />,
+        onClick: () => setRunPipelineName(pipeline.name),
+      },
+      {
+        key: 'pipeline-stats',
+        label: 'Статистика и история',
+        icon: <BarChart3 size={14} />,
+        onClick: () => setStatsPipelineName(pipeline.name),
+      },
+    ];
+  }, [openDetailPanel]);
+  const configurableColumns = useMemo(
+    () => configuredColumns.filter((column) => column.key !== 'checkbox' && column.key !== 'actions'),
+    [configuredColumns]
+  );
+  const visibleConfigurableColumnsCount = useMemo(
+    () => configurableColumns.filter((column) => column.visible).length,
+    [configurableColumns]
   );
 
   const containerClass = sharedStyles.pageContainer;
@@ -346,11 +375,37 @@ export const PipelinesPage: FC = () => {
           <SectionHeader
             isPageHeader
             title={<Heading level={2}>Каталог пайплайнов</Heading>}
-            actions={<SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Найти пайплайн..." />}
           />
 
           <div className={styles.contentBody}>
             <div className={styles.tableContainer}>
+              <DataTableToolbar
+                left={(
+                  <SearchInput
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
+                    placeholder="Поиск пайплайнов..."
+                  />
+                )}
+                right={isColumnsLoaded ? (
+                  <TableColumnSettings
+                    columns={configuredColumns}
+                    onToggleVisibility={toggleColumnVisibility}
+                    onMoveColumn={moveColumn}
+                    onReset={resetSettings}
+                    trigger={(
+                      <TableToolbarButton
+                        type="button"
+                        iconOnly={false}
+                        tooltip="Настройка колонок"
+                        aria-label={`Настройка колонок: ${visibleConfigurableColumnsCount} из ${configurableColumns.length}`}
+                      >
+                        Колонки {visibleConfigurableColumnsCount}/{configurableColumns.length}
+                      </TableToolbarButton>
+                    )}
+                  />
+                ) : undefined}
+              />
               {error ? (
                 <div className={styles.centered}>
                   <div className={styles.errorAlert}>Не удалось загрузить пайплайны: {error.message}</div>
@@ -371,8 +426,7 @@ export const PipelinesPage: FC = () => {
                   isLoading={isLoading || !isColumnsLoaded}
                   sortState={sortState}
                   onSort={handleSort}
-                  renderActions={() => null}
-                  columnSettings={columnSettings}
+                  getAdditionalContextMenuItems={getAdditionalContextMenuItems}
                   emptyMessage={isAnyFilterActive ? 'По активным фильтрам пайплайны не найдены.' : 'Пайплайны не найдены.'}
                 />
               )}

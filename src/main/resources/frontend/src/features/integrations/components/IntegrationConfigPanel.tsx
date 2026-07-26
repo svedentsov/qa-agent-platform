@@ -27,6 +27,7 @@ const INITIAL_DATA: IntegrationDto = {
     syncStartDate: new Date().toISOString().split('T')[0],
     customParams: '{}',
     accessRoles: 'Все сотрудники',
+    preserveToken: false,
     isActive: true
 };
 
@@ -137,7 +138,9 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
     }, [customParamsState]);
 
     const handleChange = <K extends keyof IntegrationDto>(field: K, value: IntegrationDto[K]) => {
-        setFormData(prev => ({ ...prev, [field]: value }));
+        setFormData(prev => field === 'token'
+            ? { ...prev, token: String(value), preserveToken: false }
+            : { ...prev, [field]: value });
         if (field in validationErrors) {
             setValidationErrors(prev => {
                 const next = { ...prev };
@@ -167,7 +170,7 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                 errors.username = `Укажите ${userLabel.toLowerCase()}.`;
             }
 
-            if (!formData.token?.trim()) {
+            if (!formData.preserveToken && !formData.token?.trim()) {
                 errors.token = `Укажите ${tokenLabel.toLowerCase()}.`;
             }
         }
@@ -253,7 +256,7 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                         className={styles.input}
                         value={formData.token}
                         onChange={(e) => handleChange('token', e.target.value)}
-                        placeholder="********"
+                        placeholder={formData.preserveToken ? 'Сохранённый секрет не изменится' : ''}
                         autoComplete="new-password"
                         required
                         aria-invalid={!!validationErrors.token}

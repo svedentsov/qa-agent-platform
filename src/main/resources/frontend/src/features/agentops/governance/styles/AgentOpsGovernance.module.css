@@ -7918,6 +7918,12 @@
   white-space: nowrap;
 }
 
+@media (max-width: 1500px) {
+  .evaluationAlertsKpiGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1180px) {
   .alertsWorkspaceGrid,
   .evaluationAlertsWorkspaceGrid,
@@ -8542,6 +8548,8 @@
 }
 
 button.kpiTile {
+  display: block;
+  width: 100%;
   text-align: left;
 }
 
@@ -10048,6 +10056,7 @@ button.kpiTile {
 
 .referenceRuleTable {
   min-width: 1510px;
+  table-layout: fixed;
 }
 
 .referenceRuleTableHidden {
@@ -10056,6 +10065,7 @@ button.kpiTile {
 
 .groupRuleTable {
   min-width: 1420px;
+  table-layout: fixed;
   background: #ffffff;
 }
 
@@ -10179,6 +10189,7 @@ button.kpiTile {
 .groupChildTable {
   width: 100%;
   min-width: 1360px;
+  table-layout: fixed;
   border-collapse: collapse;
 }
 
@@ -13711,6 +13722,22 @@ button.kpiTile {
   align-items: start;
 }
 
+.complianceHeaderMeta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+}
+
+.complianceHeaderMeta > span:not(:last-child)::after {
+  margin-left: 8px;
+  color: var(--colorNeutralStroke1);
+  content: '·';
+}
+
 .complianceMainColumn,
 .complianceSideColumn {
   min-width: 0;
@@ -13885,7 +13912,7 @@ button.kpiTile {
   border-radius: 999px;
 }
 
-@media (max-width: 1320px) {
+@media (max-width: 1500px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -13964,7 +13991,7 @@ button.kpiTile {
   }
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1500px) {
   .modelConfigLayout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -14111,15 +14138,16 @@ button.kpiTile {
   display: flex;
   flex-direction: column;
   gap: var(--density-gap);
-  min-height: 100%;
-  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
   padding: var(--density-gap) var(--page-side-padding);
   background: hsl(var(--background));
 }
 
 .inspectorTopBar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 18px;
   min-height: 44px;
@@ -14127,6 +14155,7 @@ button.kpiTile {
 
 .inspectorTitleBlock {
   display: flex;
+  flex: 1 1 340px;
   flex-direction: column;
   min-width: 0;
 }
@@ -14139,23 +14168,44 @@ button.kpiTile {
 }
 
 .inspectorTitleRow h1 {
+  flex: 0 0 auto;
   margin: 0;
   color: hsl(var(--foreground));
   font-size: 20px;
   font-weight: 700;
   line-height: 28px;
+  white-space: nowrap;
 }
 
 .inspectorBreadcrumbs {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
   overflow: hidden;
   color: hsl(var(--muted-foreground));
   font-size: 13px;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.inspectorBreadcrumbs > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inspectorBreadcrumbLink {
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 4px;
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
 }
 
 .inspectorActions {
   display: flex;
+  flex: 0 1 650px;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -14205,12 +14255,12 @@ button.kpiTile {
 
 .inspectorMetaStrip {
   display: grid;
-  grid-template-columns: minmax(190px, 1.35fr) repeat(7, minmax(112px, 1fr));
-  gap: 14px;
-  min-height: 82px;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 12px 16px;
+  min-height: 72px;
   border: 1px solid hsl(var(--border));
   border-radius: 8px;
-  padding: 18px 20px;
+  padding: 14px 16px;
   background: hsl(var(--card));
 }
 
@@ -14223,7 +14273,7 @@ button.kpiTile {
 }
 
 .inspectorMetaCellWide {
-  min-width: 150px;
+  min-width: 0;
 }
 
 .inspectorMetaLabel {
@@ -14243,11 +14293,19 @@ button.kpiTile {
   white-space: nowrap;
 }
 
+.inspectorOverviewGrid,
 .inspectorGrid {
   display: grid;
-  grid-template-columns: 280px minmax(620px, 1fr) 340px;
   gap: 12px;
   align-items: start;
+}
+
+.inspectorOverviewGrid {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+}
+
+.inspectorGrid {
+  grid-template-columns: minmax(0, 1fr) 340px;
 }
 
 .inspectorCenterColumn,
@@ -14256,6 +14314,7 @@ button.kpiTile {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
 .inspectorPanel {
@@ -14292,16 +14351,27 @@ button.kpiTile {
 }
 
 .inspectorTimelinePanel {
-  position: sticky;
-  top: 0;
+  min-height: 100%;
 }
 
 .inspectorTimelineList {
-  display: flex;
-  flex-direction: column;
-  max-height: 690px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px 12px;
+  max-height: 224px;
   overflow: auto;
   padding: 10px 12px 14px;
+}
+
+.inspectorTimelineEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96px;
+  padding: 16px;
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
+  text-align: center;
 }
 
 .inspectorTimelineItem {
@@ -14309,18 +14379,15 @@ button.kpiTile {
   grid-template-columns: 58px 22px minmax(0, 1fr);
   gap: 8px;
   position: relative;
-  min-height: 58px;
+  min-height: 44px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 7px;
+  padding: 8px;
   color: hsl(var(--foreground));
 }
 
 .inspectorTimelineItem:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 25px;
-  bottom: -4px;
-  left: 68px;
-  width: 1px;
-  background: hsl(var(--border));
+  content: none;
 }
 
 .inspectorTimelineItem time {
@@ -14397,14 +14464,35 @@ button.kpiTile {
 
 .inspectorTableWrap {
   overflow: auto;
-  max-height: 430px;
+  max-height: clamp(280px, calc(100vh - 580px), 420px);
+  scrollbar-gutter: stable;
 }
 
 .inspectorSignalTable {
   width: 100%;
-  min-width: 980px;
+  min-width: 740px;
   border-collapse: collapse;
   table-layout: fixed;
+}
+
+.inspectorSignalTable th:nth-child(1) {
+  width: 190px;
+}
+
+.inspectorSignalTable th:nth-child(2) {
+  width: 150px;
+}
+
+.inspectorSignalTable th:nth-child(3) {
+  width: 170px;
+}
+
+.inspectorSignalTable th:nth-child(4) {
+  width: 80px;
+}
+
+.inspectorSignalTable th:nth-child(5) {
+  width: 150px;
 }
 
 .inspectorSignalTable th,
@@ -14439,10 +14527,10 @@ button.kpiTile {
 
 .inspectorSignalNameButton {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 7px;
   width: 100%;
-  min-height: 34px;
+  min-height: 38px;
   border: 0;
   padding: 0;
   background: transparent;
@@ -14454,12 +14542,16 @@ button.kpiTile {
 .inspectorSignalNameButton span {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   min-width: 0;
+  min-height: 34px;
 }
 
 .inspectorSignalNameButton strong,
 .inspectorSignalNameButton small {
+  display: block;
   overflow: hidden;
+  line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -14476,6 +14568,36 @@ button.kpiTile {
   white-space: nowrap;
 }
 
+.inspectorTableStack,
+.inspectorMetricImpact {
+  min-width: 0;
+}
+
+.inspectorTableStack strong,
+.inspectorTableStack small,
+.inspectorMetricImpact strong,
+.inspectorMetricImpact small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspectorTableStack strong,
+.inspectorMetricImpact strong {
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.inspectorTableStack small,
+.inspectorMetricImpact small {
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+}
+
 .inspectorQualityBadge {
   display: inline-flex;
   align-items: center;
@@ -14489,11 +14611,11 @@ button.kpiTile {
 }
 
 .inspectorPayloadPanel {
-  min-height: 210px;
+  min-height: 220px;
 }
 
 .inspectorCodeBlock {
-  max-height: 230px;
+  max-height: 320px;
   overflow: auto;
   margin: 0;
   padding: 14px 16px;
@@ -14503,6 +14625,16 @@ button.kpiTile {
   font-size: 12px;
   line-height: 18px;
   white-space: pre-wrap;
+}
+
+.inspectorPayloadEmpty {
+  display: grid;
+  min-height: 168px;
+  place-items: center;
+  padding: 20px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  text-align: center;
 }
 
 .inspectorScoreSummary {
@@ -14628,28 +14760,96 @@ button.kpiTile {
   width: fit-content;
 }
 
-@media (max-width: 1439px) {
+.inspectorShowMoreButton {
+  width: 100%;
+  min-height: 34px;
+  border-top: 1px solid hsl(var(--border));
+  border-radius: 0 0 8px 8px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+@media (min-width: 1700px) {
+  .inspectorCenterColumn {
+    display: grid;
+    grid-template-columns: minmax(720px, 1.35fr) minmax(360px, 0.65fr);
+    align-items: start;
+  }
+
+  .inspectorPayloadPanel {
+    position: sticky;
+    top: 12px;
+  }
+}
+
+@media (max-width: 1500px) {
+  .inspectorTopBar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .inspectorTitleBlock,
+  .inspectorActions {
+    flex: 0 1 auto;
+  }
+
+  .inspectorActions {
+    justify-content: flex-start;
+  }
+
+  .inspectorRunSearch {
+    flex: 1 1 280px;
+    max-width: 360px;
+  }
+
   .inspectorGrid {
-    grid-template-columns: 260px minmax(520px, 1fr) 320px;
+    grid-template-columns: minmax(0, 1fr) 300px;
   }
 
   .inspectorMetaStrip {
-    grid-template-columns: repeat(4, minmax(120px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  }
+
+  .inspectorTimelineList {
+    max-height: 224px;
+  }
+}
+
+@media (max-width: 1500px) and (min-width: 1200px) {
+  .inspectorSignalTable {
+    min-width: 740px;
+  }
+
+  .inspectorSignalTable th,
+  .inspectorSignalTable td {
+    padding: 9px 10px;
+  }
+
+  .inspectorSignalTable th {
+    line-height: 14px;
+    white-space: normal;
+  }
+
+  .inspectorSignalTable td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
 @media (max-width: 1100px) {
   .inspectorGrid {
-    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .inspectorTimelinePanel {
-    position: static;
-    grid-column: 1 / -1;
+  .inspectorSignalTable {
+    min-width: 740px;
   }
+}
 
-  .inspectorTimelineList {
-    max-height: 240px;
+@media (max-width: 900px) {
+  .inspectorOverviewGrid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -14667,6 +14867,7 @@ button.kpiTile {
   }
 
   .inspectorGrid,
+  .inspectorOverviewGrid,
   .inspectorMetaStrip {
     grid-template-columns: 1fr;
   }
@@ -14674,13 +14875,95 @@ button.kpiTile {
   .inspectorRunSearch input {
     width: 100%;
   }
-}
 
-@media (max-width: 1439px) and (min-width: 1321px) {
-  .trendsDriftLayout {
-    grid-template-columns: minmax(0, 1fr) 340px;
+  .inspectorRunSearch,
+  .inspectorSignalSearch {
+    flex: 0 0 auto;
+    max-width: none;
   }
 
+  .inspectorSegmentedControl {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .inspectorSegmentedControl button {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    padding-inline: 6px;
+  }
+
+  .inspectorSegmentedControl button svg {
+    display: none;
+  }
+
+  .inspectorMetaStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .inspectorMetaCellWide {
+    grid-column: 1 / -1;
+  }
+
+  .inspectorSignalTable {
+    display: block;
+    min-width: 0;
+  }
+
+  .inspectorSignalTable thead {
+    display: none;
+  }
+
+  .inspectorSignalTable tbody {
+    display: grid;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .inspectorSignalTable tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .inspectorSignalTable td {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    white-space: normal;
+  }
+
+  .inspectorSignalTable td::before {
+    content: attr(data-label);
+    color: hsl(var(--muted-foreground));
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 14px;
+  }
+
+  .inspectorSignalTable td:first-child,
+  .inspectorSignalTable td:nth-child(2),
+  .inspectorSignalTable td:nth-child(3),
+  .inspectorSignalTable td:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+
+  .inspectorSignalNameButton {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 1500px) and (min-width: 1321px) {
   .trendsKpiGrid {
     grid-template-columns: repeat(4, minmax(160px, 1fr));
   }
@@ -15495,7 +15778,7 @@ button.kpiTile {
 
 .domainProfilesTable {
   width: 100%;
-  min-width: 920px;
+  min-width: 820px;
   border-collapse: collapse;
 }
 
@@ -15864,7 +16147,7 @@ button.kpiTile {
 
 .formulaLabTable {
   width: 100%;
-  min-width: 620px;
+  min-width: 540px;
   border-collapse: collapse;
 }
 
@@ -16699,7 +16982,7 @@ button.kpiTile {
   font-size: 12px;
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1500px) {
   .domainProfilesShell {
     grid-template-columns: 230px minmax(0, 1fr);
   }
@@ -16792,6 +17075,11 @@ button.kpiTile {
   .formulaLabSavedState,
   .formulaLabPrimaryButton {
     grid-column: 1 / -1;
+  }
+
+  .formulaLabSavedState {
+    width: 100%;
+    margin-left: 0;
   }
 
   .formulaLabMetricRow,

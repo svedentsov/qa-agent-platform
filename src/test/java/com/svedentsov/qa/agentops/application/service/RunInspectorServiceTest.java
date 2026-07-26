@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -73,6 +74,8 @@ class RunInspectorServiceTest {
     private AgentOpsMetricDefinitionRepository metricDefinitionRepository;
     @Mock
     private SignalQualityCheckService signalQualityCheckService;
+    @Mock
+    private SourceDataCollectionService sourceDataCollectionService;
 
     private AgentOpsJsonService jsonService;
     private RunInspectorService service;
@@ -80,7 +83,13 @@ class RunInspectorServiceTest {
     @BeforeEach
     void setUp() {
         jsonService = new AgentOpsJsonService(new ObjectMapper().findAndRegisterModules());
-        RunSignalValueService signalValueService = new RunSignalValueService(runSignalValueRepository, rawSignalRepository, jsonService);
+        RunSignalValueService signalValueService = new RunSignalValueService(
+                runSignalValueRepository,
+                rawSignalRepository,
+                metricDefinitionRepository,
+                jsonService,
+                sourceDataCollectionService
+        );
         RunTraceEventService traceEventService = new RunTraceEventService(traceEventRepository, jsonService);
         MissingSignalService missingSignalService = new MissingSignalService(
                 rawSignalRepository,
@@ -224,7 +233,7 @@ class RunInspectorServiceTest {
         assertTrue(response.extractedSignals().stream().anyMatch(signal -> "response_time".equals(signal.signalCode())));
         assertNotNull(response.scoreSummary());
         assertTrue(response.anomalies().stream().anyMatch(anomaly -> "metric_responsiveness_risk".equals(anomaly.code())));
-        assertTrue(response.missingSignals().stream().anyMatch(signal -> "user_satisfaction".equals(signal.signalCode())));
+        assertFalse(response.missingSignals().stream().anyMatch(signal -> "user_satisfaction".equals(signal.signalCode())));
         assertEquals("response_time", response.selectedContext().selectedSignalCode());
         assertEquals("responsiveness", response.selectedContext().selectedMetricCode());
         assertNotNull(response.selectedContext().signal());
@@ -271,6 +280,7 @@ class RunInspectorServiceTest {
                 rawSignal("resolution_status", false, "runtime"),
                 rawSignal("confidence_score", false, "runtime")
         ));
+        when(metricDefinitionRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.empty());
         when(runSignalValueRepository.findByRunIdOrderByObservedAtAsc(runId)).thenReturn(Flux.empty());
         when(traceEventRepository.findByRunIdOrderByOffsetMsAscStartedAtAsc(runId)).thenReturn(Flux.empty());
         when(signalQualityCheckService.getLatestCheck(any(UUID.class))).thenReturn(Mono.empty());

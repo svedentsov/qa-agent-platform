@@ -447,6 +447,18 @@ public class MetricFormulaEvaluator {
                 BigDecimal max = arguments.get(2);
                 return value.max(min).min(max);
             }
+            if ("abs".equals(normalized) && arguments.size() == 1) {
+                return arguments.getFirst().abs(MATH_CONTEXT);
+            }
+            if (("percentile".equals(normalized)
+                    || "p50".equals(normalized)
+                    || "p95".equals(normalized)
+                    || "p99".equals(normalized))
+                    && !arguments.isEmpty()) {
+                // A single runtime run contributes one observation. At that
+                // granularity every percentile equals the observed value.
+                return arguments.getFirst();
+            }
             return null;
         }
 

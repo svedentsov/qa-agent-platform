@@ -117,7 +117,9 @@ public class UnifiedLlmClient {
                         .map(response -> new TokenUsageResponse(
                                 response.text(),
                                 response.promptTokens(),
-                                response.completionTokens()
+                                response.completionTokens(),
+                                null,
+                                response.modelName()
                         ));
         return llmResponse.doOnError(e -> log.error("LLM call with token usage through provider {} failed: {}",
                 safeOptions.effectiveProvider(), e.getMessage()));
@@ -203,7 +205,9 @@ public class UnifiedLlmClient {
                         .map(response -> new TokenUsageResponse(
                                 response.text(),
                                 response.promptTokens(),
-                                response.completionTokens()
+                                response.completionTokens(),
+                                null,
+                                response.modelName()
                         )))
                 .doOnError(e -> log.error("Шаблонный JSON-вызов LLM с учетом токенов завершился ошибкой для {}: {}", templateName, e.getMessage()));
     }
@@ -230,7 +234,9 @@ public class UnifiedLlmClient {
                                 .map(response -> new TokenUsageResponse(
                                         response.text(),
                                         response.promptTokens(),
-                                        response.completionTokens()
+                                        response.completionTokens(),
+                                        null,
+                                        response.modelName()
                                 )))
                 .doOnError(e -> log.error("Шаблонный JSON-вызов LLM через поставщика {} завершился ошибкой для {}: {}",
                         safeOptions.effectiveProvider(), templateName, e.getMessage()));
@@ -255,7 +261,8 @@ public class UnifiedLlmClient {
                                  response.text(),
                                  response.inputTokens(),
                                  response.outputTokens(),
-                                 response.responseId()
+                                 response.responseId(),
+                                 model
                          )));
     }
 
@@ -388,7 +395,9 @@ public class UnifiedLlmClient {
                 .map(response -> new TokenUsageResponse(
                         response.text(),
                         response.promptTokens(),
-                        response.completionTokens()
+                        response.completionTokens(),
+                        null,
+                        response.modelName()
                 ))
                 .doOnError(e -> log.error("Вызов LLM с учетом токенов завершился ошибкой: {}", e.getMessage()));
     }
@@ -417,10 +426,15 @@ public class UnifiedLlmClient {
             String text,
             long promptTokens,
             long completionTokens,
-            String providerResponseId
+            String providerResponseId,
+            String modelName
     ) {
         public TokenUsageResponse(String text, long promptTokens, long completionTokens) {
-            this(text, promptTokens, completionTokens, null);
+            this(text, promptTokens, completionTokens, null, null);
+        }
+
+        public TokenUsageResponse(String text, long promptTokens, long completionTokens, String providerResponseId) {
+            this(text, promptTokens, completionTokens, providerResponseId, null);
         }
 
         public long totalTokens() {

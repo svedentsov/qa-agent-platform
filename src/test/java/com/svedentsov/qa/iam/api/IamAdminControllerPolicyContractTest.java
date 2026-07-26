@@ -42,4 +42,17 @@ class IamAdminControllerPolicyContractTest {
 
         assertThat(endpoint.getAnnotation(IamAdminPermission.class).freshAuthentication()).isTrue();
     }
+
+    @Test
+    void userDeletionRequiresFreshAuthentication() throws Exception {
+        Method endpoint = IamAdminController.class.getDeclaredMethod(
+                "deleteUser",
+                java.util.UUID.class,
+                DeleteUserRequest.class,
+                org.springframework.security.core.Authentication.class,
+                org.springframework.web.server.ServerWebExchange.class
+        );
+
+        assertThat(endpoint.getAnnotation(IamAdminPermission.class).freshAuthentication()).isTrue();
+    }
 }

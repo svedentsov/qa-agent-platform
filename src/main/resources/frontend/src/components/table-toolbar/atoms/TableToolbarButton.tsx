@@ -6,7 +6,7 @@ export type TableToolbarButtonVariant = 'default' | 'primary' | 'danger' | 'warn
 
 export interface TableToolbarButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     /** Иконка кнопки */
-    icon: React.ReactNode;
+    icon?: React.ReactNode;
     /** Текст подсказки */
     tooltip?: string;
     /** Позиция подсказки */

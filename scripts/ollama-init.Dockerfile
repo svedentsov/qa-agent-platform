@@ -1,5 +1,5 @@
 # Используем легковесный и безопасный образ с curl
-FROM curlimages/curl:latest
+FROM curlimages/curl:8.16.0@sha256:463eaf6072688fe96ac64fa623fe73e1dbe25d8ad6c34404a669ad3ce1f104b6
 
 # Копируем наш скрипт инициализации в контейнер
 COPY init-models.sh /init-models.sh

@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Archive, CheckCircle2, DatabaseZap, Edit3, Filter, Plus } from 'lucide-react';
-import { Button, Checkbox, Field, Input, SearchBox, Select, Tab, TabList, Textarea } from '@fluentui/react-components';
-import { FilterSidebar } from '../../../../components';
+import { AlertTriangle, Archive, CheckCircle2, Edit3, Filter, Plus } from 'lucide-react';
+import { Button, Checkbox, Field, Input, SearchBox, Select, Textarea } from '@fluentui/react-components';
 import { useRouter } from '../../../../hooks/useRouter';
 import {
   RawSignalMetricUsageDto,
@@ -28,6 +27,7 @@ import { AppDataGrid, type AppDataGridColumn } from '../../../../components/flue
 import { AppDialog } from '../../../../components/fluent/AppDialog';
 import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
 import { MetricsFilterBar } from '../../metrics/components/MetricsFilterBar';
+import pageStyles from './RawSignalRegistryPage.module.css';
 
 const filterValue = (value: string): string | undefined => {
   const trimmed = value.trim();
@@ -627,16 +627,15 @@ export const RawSignalRegistryPage: React.FC = () => {
     }
   }, [selectedSignalId, signals]);
 
-  const sidebarItems = useMemo(
+  const sourceOptions = useMemo(
     () => [
       {
-        id: 'all',
+        value: 'all',
         label: 'Все источники',
-        icon: <DatabaseZap size={16} />,
         count: sources.reduce((sum, source) => sum + source.signalsCount, 0),
       },
       ...sources.map((source) => ({
-        id: source.id,
+        value: source.id,
         label: displaySourceName(source),
         count: source.signalsCount,
       })),
@@ -644,14 +643,24 @@ export const RawSignalRegistryPage: React.FC = () => {
     [sources]
   );
 
-  const selectedSource = sources.find((source) => source.id === sourceId);
   const defaultSourceId = sourceId !== 'all' ? sourceId : sources[0]?.id ?? '';
   const counts = registry?.counts;
-  const signalTypeTabs = [
+  const signalTypeOptions = [
     { id: 'all', label: 'Все сигналы', count: counts?.all ?? totalSignalsCount },
     { id: 'raw', label: 'Сырые', count: counts?.raw ?? facets?.signalTypes?.find((facet) => facet.value === 'raw')?.count ?? 0 },
     { id: 'derived', label: 'Производные', count: counts?.derived ?? facets?.signalTypes?.find((facet) => facet.value === 'derived')?.count ?? 0 },
   ];
+  const showFilterCounts =
+    !search.trim()
+    && sourceId === 'all'
+    && signalType === 'all'
+    && category === 'all'
+    && domain === 'all'
+    && qualityStatus === 'all'
+    && status === 'active'
+    && hasWarnings === 'all'
+    && required === 'all'
+    && usedInMetrics === 'all';
 
   const invalidateSignalRegistry = async () => {
     await Promise.all([
@@ -766,82 +775,75 @@ export const RawSignalRegistryPage: React.FC = () => {
     {
       columnId: 'signal',
       label: 'Сигнал',
-      minWidth: 210,
+      minWidth: 195,
       compare: (a, b) => displaySignalName(a).localeCompare(displaySignalName(b), 'ru'),
       renderCell: (signal) => (
-        <div className={styles.metricNameCell}>
-          <strong className={styles.metricName}>{displaySignalName(signal)}</strong>
-          <span className={styles.metricCode}>{signal.code}</span>
+        <div className={pageStyles.compactCell} title={`${displaySignalName(signal)} · ${signal.code}`}>
+          <strong>{displaySignalName(signal)}</strong>
+          <span className={pageStyles.code}>{signal.code}</span>
         </div>
       ),
     },
     {
       columnId: 'classification',
       label: 'Классификация',
-      minWidth: 180,
+      minWidth: 165,
       renderCell: (signal) => (
-        <div className={styles.metricNameCell}>
+        <div className={pageStyles.compactCell}>
           <span>{displaySignalType(signal.signalType)} · {displayCategory(signal.category)}</span>
-          <span>{displaySignalStatus(signal.status)}</span>
+          <span className={pageStyles.muted}>{displaySignalStatus(signal.status)}</span>
         </div>
       ),
     },
     {
       columnId: 'source',
       label: 'Источник и данные',
-      minWidth: 180,
+      minWidth: 165,
       renderCell: (signal) => (
-        <div className={styles.metricNameCell}>
+        <div className={pageStyles.compactCell}>
           <strong>{displaySourceName(signal.source)}</strong>
-          <span>{displayDataType(signal.dataType)} · {displayUnit(signal.unit)}</span>
-        </div>
-      ),
-    },
-    {
-      columnId: 'calculation',
-      label: 'Расчёт и связи',
-      minWidth: 210,
-      renderCell: (signal) => (
-        <div className={styles.metricNameCell}>
-          <span>{displayFormula(signal)}</span>
-          <small>Связей: {signal.signalType === 'derived' ? signal.sourceSignalCount ?? 0 : signal.derivedSignalCount}</small>
+          <span className={pageStyles.muted}>{displayDataType(signal.dataType)} · {displayUnit(signal.unit)}</span>
         </div>
       ),
     },
     {
       columnId: 'scope',
       label: 'Использование',
-      minWidth: 200,
+      minWidth: 185,
       renderCell: (signal) => (
-        <div className={styles.metricNameCell}>
-          <strong>Метрик: {signal.usedInMetricsCount}</strong>
-          <span>{displayDomains(signal.domains)}</span>
-          <small>{signal.owner || 'Владелец не назначен'}</small>
+        <div
+          className={pageStyles.compactCell}
+          title={`${displayDomains(signal.domains)} · ${signal.owner || 'Владелец не назначен'}`}
+        >
+          <strong>{signal.usedInMetricsCount} метрик</strong>
+          <span className={pageStyles.muted}>{displayDomains(signal.domains)}</span>
         </div>
       ),
     },
     {
       columnId: 'quality',
       label: 'Качество',
-      minWidth: 190,
+      minWidth: 175,
       compare: (a, b) => (a.quality.missingRate ?? 0) - (b.quality.missingRate ?? 0),
       renderCell: (signal) => (
-        <div className={styles.metricNameCell}>
+        <div
+          className={pageStyles.compactCell}
+          title={`Пропуски: ${formatRate(signal.quality.missingRate)} · Свежесть: ${formatSeconds(signal.quality.freshnessSeconds)}`}
+        >
           <StatusPill value={signal.quality.status} />
-          <span>Пропуски: {formatRate(signal.quality.missingRate)}</span>
-          <small>Свежесть: {formatSeconds(signal.quality.freshnessSeconds)}</small>
+          <span className={pageStyles.muted}>Пропуски {formatRate(signal.quality.missingRate)}</span>
         </div>
       ),
     },
     {
       columnId: 'volume',
       label: 'Объём',
-      minWidth: 150,
+      minWidth: 130,
       compare: (a, b) => (a.quality.volume24h ?? a.quality.volume7d ?? 0) - (b.quality.volume24h ?? b.quality.volume7d ?? 0),
       renderCell: (signal) => (
-        <div className={styles.metricNameCell}>
+        <div className={pageStyles.compactCell}>
           <strong>{formatCompactNumber(signal.quality.volume24h ?? signal.quality.volume7d)}</strong>
-          <span>Изменение: {formatDeltaPercent(signal.quality.volumeDeltaPercent)}</span>
+          <span className={pageStyles.muted}>{formatDeltaPercent(signal.quality.volumeDeltaPercent)}</span>
         </div>
       ),
     },
@@ -857,39 +859,14 @@ export const RawSignalRegistryPage: React.FC = () => {
         </Button>
       }
     >
-      <div className={styles.catalogShell}>
-        <FilterSidebar
-          title="Источники сигналов"
-          items={sidebarItems}
-          activeId={sourceId}
-          onSelect={setSourceId}
-          className={styles.catalogGroupSidebar}
-        />
-
-        <div className={styles.catalogWorkspace}>
-          <div className={styles.catalogWorkspaceGrid}>
-        <div className={styles.catalogMain}>
-          <TabList
-            className={styles.tabs}
-            selectedValue={signalType}
-            onTabSelect={(_, data) => setSignalType(String(data.value))}
-            aria-label="Вид сигнала"
-          >
-            {signalTypeTabs.map((tab) => (
-              <Tab
-                key={tab.id}
-                value={tab.id}
-              >
-                {tab.label} ({tab.count})
-              </Tab>
-            ))}
-          </TabList>
-
-          <MetricsFilterBar
+      <div className={pageStyles.content}>
+        <MetricsFilterBar
             isRefreshing={registryQuery.isFetching}
             onRefresh={() => void registryQuery.refetch()}
             onReset={() => {
               setSearch('');
+              setSourceId('all');
+              setSignalType('all');
               setCategory('all');
               setDomain('all');
               setQualityStatus('all');
@@ -899,7 +876,6 @@ export const RawSignalRegistryPage: React.FC = () => {
               setUsedInMetrics('all');
               setSort('code');
             }}
-            appliedFilters={<span>{selectedSource ? displaySourceName(selectedSource) : 'Все источники'}</span>}
             advancedFilters={(
               <>
                 <Field label="Домен">
@@ -943,6 +919,24 @@ export const RawSignalRegistryPage: React.FC = () => {
             <Field label="Поиск сигналов">
               <SearchBox value={search} onChange={(_, data) => setSearch(data.value)} placeholder="Поиск сигналов" />
             </Field>
+            <Field label="Источник">
+              <Select value={sourceId} onChange={(_, data) => setSourceId(data.value)}>
+                {sourceOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}{showFilterCounts ? ` (${option.count})` : ''}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Вид">
+              <Select value={signalType} onChange={(_, data) => setSignalType(data.value)}>
+                {signalTypeOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}{showFilterCounts ? ` (${option.count})` : ''}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <Field label="Категория">
               <Select value={category} onChange={(_, data) => setCategory(data.value)}>
                 <option value="all">Все</option>
@@ -963,14 +957,15 @@ export const RawSignalRegistryPage: React.FC = () => {
                 <option value="critical">Критично</option>
               </Select>
             </Field>
-          </MetricsFilterBar>
+        </MetricsFilterBar>
 
-          {registryQuery.isLoading && !registry ? (
+        {registryQuery.isLoading && !registry ? (
             <div className={styles.loadingState}>Загружаем реестр сигналов...</div>
           ) : registryQuery.error instanceof Error ? (
             <div className={styles.errorState}>Не удалось загрузить реестр: {registryQuery.error.message}</div>
           ) : (
             <AppDataGrid
+              className={pageStyles.grid}
               items={signals}
               columns={signalColumns}
               getRowId={(signal) => signal.id}
@@ -1302,9 +1297,6 @@ export const RawSignalRegistryPage: React.FC = () => {
             </>
           ) : null}
         </AppDetailsDrawer>
-          </div>
-        </div>
-      </div>
 
       {signalModalMode ? (
         <AppDialog

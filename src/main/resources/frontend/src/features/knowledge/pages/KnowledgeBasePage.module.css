@@ -51,6 +51,10 @@
     overflow: hidden;
 }
 
+.tablePagination {
+    margin: var(--density-gap) 0 0 !important;
+}
+
 /* Table Wrapper - как в TestCasesPage */
 .tableWrapper.tableWrapper {
     flex: 1;

@@ -1,6 +1,7 @@
 import type {
   CreatedIamUser,
   CreateIamUserRequest,
+  DeleteIamUserRequest,
   IamPermissionItem,
   IamRoleSummary,
   IamUserDetail,
@@ -96,6 +97,9 @@ export const iamApi = {
 
   createUser: (body: CreateIamUserRequest) =>
     request<CreatedIamUser>('/users', { method: 'POST', body: json(body) }),
+
+  deleteUser: (userId: string, body: DeleteIamUserRequest) =>
+    request<void>(`/users/${encodeURIComponent(userId)}`, { method: 'DELETE', body: json(body) }),
 
   updateUser: (userId: string, body: UpdateIamUserRequest) =>
     request<IamUserDetail>(`/users/${encodeURIComponent(userId)}`, { method: 'PATCH', body: json(body) }),

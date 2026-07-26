@@ -1,5 +1,5 @@
 import { Children } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 const TABLE_PIPE_PLACEHOLDER = '\uE000';
 
@@ -185,51 +185,6 @@ export const parseHtmlAttribute = (html: string, attribute: string): string | un
   const regex = new RegExp(`${attribute}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i');
   const match = regex.exec(html);
   return match?.[1] ?? match?.[2] ?? match?.[3];
-};
-
-export const parseSafeStyle = (styleValue?: string): CSSProperties | undefined => {
-  if (!styleValue) {
-    return undefined;
-  }
-
-  const allowedProperties = new Set([
-    'border',
-    'border-color',
-    'border-radius',
-    'border-style',
-    'border-width',
-    'color',
-    'background',
-    'background-color',
-    'font-weight',
-    'font-style',
-    'margin',
-    'margin-left',
-    'margin-right',
-    'margin-top',
-    'margin-bottom',
-    'padding',
-    'padding-left',
-    'padding-right',
-    'padding-top',
-    'padding-bottom',
-    'text-align',
-  ]);
-  const style: Record<string, string> = {};
-
-  styleValue.split(';').forEach((declaration) => {
-    const [rawProperty, ...rawValueParts] = declaration.split(':');
-    const property = rawProperty?.trim().toLowerCase();
-    const value = rawValueParts.join(':').trim();
-    if (!property || !value || !allowedProperties.has(property) || /url\s*\(|expression\s*\(/i.test(value)) {
-      return;
-    }
-
-    const camelProperty = property.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
-    style[camelProperty] = value;
-  });
-
-  return Object.keys(style).length > 0 ? style as CSSProperties : undefined;
 };
 
 export const stripHtmlTags = (html: string): string => html.replace(/<[^>]+>/g, '').trim();

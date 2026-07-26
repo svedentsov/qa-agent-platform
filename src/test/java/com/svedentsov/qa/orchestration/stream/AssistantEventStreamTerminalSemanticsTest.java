@@ -12,7 +12,7 @@ import com.svedentsov.qa.assistant.contract.AssistantTurnOutcome;
 import com.svedentsov.qa.orchestration.journal.TurnJournalQueryService;
 import com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry;
 import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
-import com.svedentsov.qa.orchestration.runtime.AssistantTurnAuthorizationLeaseRegistry;
+import com.svedentsov.qa.orchestration.runtime.approval.AssistantTurnAuthorizationLeaseRegistry;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
 import com.svedentsov.qa.iam.security.StaleBackgroundAuthorizationException;

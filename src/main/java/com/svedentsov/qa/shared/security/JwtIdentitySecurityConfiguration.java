@@ -27,7 +27,6 @@ public class JwtIdentitySecurityConfiguration {
                 .headers(BrowserSecurityHeaders::configure)
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .authorizeExchange(exchanges -> exchanges
-                        .pathMatchers("/actuator/health").permitAll()
                         .pathMatchers(HttpMethod.GET,
                                 "/", "/login", "/login/**", "/index.html", "/favicon.ico",
                                 "/manifest.webmanifest", "/assets/**", "/audit", "/audit/**", "/error"

@@ -151,8 +151,20 @@ const kpiMeta = (kpi: AgentMetricsDashboardResponse['kpis'][number]): string | u
   return `без изменений: ${delta}`;
 };
 
-const kpiValue = (kpi: AgentMetricsDashboardResponse['kpis'][number]): string =>
-  kpi.formattedValue ?? formatMetricValue(kpi.value, kpi.unit);
+const kpiValue = (kpi: AgentMetricsDashboardResponse['kpis'][number]): string => {
+  if (kpi.formattedValue) {
+    return kpi.formattedValue;
+  }
+  if (kpi.value === undefined || kpi.value === null) {
+    if (kpi.key === 'overall_score' || kpi.key === 'hard_gate_violations') {
+      return 'Не оценено';
+    }
+    if (kpi.key === 'total_tokens' || kpi.key === 'total_cost_usd') {
+      return 'Нет телеметрии';
+    }
+  }
+  return formatMetricValue(kpi.value, kpi.unit);
+};
 
 const dataFreshnessLabel = (value?: string | null): string => {
   switch (value?.toLowerCase()) {
@@ -190,6 +202,16 @@ const dataQualityWarningLabel = (value: string): string => {
       return 'нет оценочных карточек';
     case 'missing_runtime_signals':
       return 'нет сигналов выполнения';
+    case 'missing_token_measurements':
+      return 'токены записаны не для всех запусков';
+    case 'missing_cost_measurements':
+      return 'стоимость записана не для всех запусков';
+    case 'unknown_execution_outcomes':
+      return 'часть запусков не имеет конечного статуса';
+    case 'missing_project_linkage':
+      return 'часть запусков не привязана к проекту';
+    case 'missing_model_metadata':
+      return 'часть запусков не содержит модель';
     case 'missing_baseline':
       return 'нет базовой линии';
     case 'stale_data':
@@ -199,6 +221,44 @@ const dataQualityWarningLabel = (value: string): string => {
     default:
       return value;
   }
+};
+
+const executionStatusLabel = (status?: string | null): string => {
+  switch (status?.trim().toLowerCase()) {
+    case 'success':
+    case 'succeeded':
+    case 'completed':
+      return 'Успешно';
+    case 'failed':
+    case 'failure':
+    case 'error':
+      return 'Ошибка';
+    case 'running':
+      return 'Выполняется';
+    case 'cancelled':
+    case 'canceled':
+      return 'Отменён';
+    default:
+      return status?.trim() || 'Статус неизвестен';
+  }
+};
+
+const technicalOutcome = (
+  agent: AgentMetricsDashboardResponse['agents'][number]
+): { value: string; details: string } => {
+  const runCount = agent.runCount ?? 0;
+  const knownCount = agent.knownOutcomeRunCount ?? 0;
+  const successfulCount = agent.successfulRunCount ?? 0;
+  if (!runCount) {
+    return { value: 'Нет запусков', details: 'Первичные данные отсутствуют' };
+  }
+  if (!knownCount || agent.technicalSuccessRate === undefined || agent.technicalSuccessRate === null) {
+    return { value: 'Исход неизвестен', details: `${runCount} запусков` };
+  }
+  return {
+    value: formatPercent(agent.technicalSuccessRate, 1),
+    details: `${successfulCount} успешных из ${knownCount}; всего ${runCount}`,
+  };
 };
 
 const sortedKpis = (kpis: AgentMetricsDashboardResponse['kpis']): AgentMetricsDashboardResponse['kpis'] =>
@@ -239,6 +299,9 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
   const pageFrom = pageMeta?.returned ? pageMeta.offset + 1 : 0;
   const pageTo = pageMeta ? pageMeta.offset + pageMeta.returned : 0;
   const hardGateDelta = formatDelta(dashboard.hardGateSummary.delta, null);
+  const hardGatesEvaluated =
+    dashboard.hardGateSummary.evaluationStatus === 'evaluated'
+    || (dashboard.hardGateSummary.evaluatedScorecardCount ?? 0) > 0;
 
   return (
     <div className={styles.layout}>
@@ -257,15 +320,17 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
                   <span className={styles.groupPill}>{level.agentLevel}</span>
                   <span className={`${styles.statusPill} ${levelStatusClassName(level.status)}`}>{statusLabel(level.status)}</span>
                 </div>
-                <div className={styles.levelScore}>{formatScore(level.score, 1)}</div>
+                <div className={styles.levelScore}>{(level.scoredAgentCount ?? 0) > 0 ? formatScore(level.score, 1) : 'Не оценено'}</div>
                 <div className={styles.levelMetrics}>
                   <div><span>Агенты</span><strong>{level.agentCount}</strong></div>
-                  <div><span>Успешность</span><strong>{formatPercent(level.successRate, 1)}</strong></div>
+                  <div><span>Оценено качество</span><strong>{level.scoredAgentCount ?? 0}</strong></div>
+                  <div><span>Фактические запуски</span><strong>{level.runCount ?? 0}</strong></div>
+                  <div><span>Техническая успешность</span><strong>{formatPercent(level.successRate, 1)}</strong></div>
                   <div><span>Надежность</span><strong>{formatPercent(level.reliability, 1)}</strong></div>
                   <div><span>Безопасность</span><strong>{formatPercent(level.safety, 1)}</strong></div>
                   <div><span>95-й перцентиль</span><strong>{formatSeconds(level.p95LatencySec)}</strong></div>
                   <div><span>Сбои</span><strong>{level.failures}</strong></div>
-                  <div><span>Жесткие ограничения</span><strong>{level.hardGateViolations}</strong></div>
+                  <div><span>Жесткие ограничения</span><strong>{(level.scoredAgentCount ?? 0) > 0 ? level.hardGateViolations : '-'}</strong></div>
                 </div>
               </article>
             ))}
@@ -278,50 +343,73 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
               <thead>
                 <tr>
                   <th>Агент</th>
-                  <th>Модель</th>
-                  <th>Жесткое ограничение</th>
                   <th>Уровень</th>
-                  <th>Балл</th>
-                  <th>Вердикт</th>
-                  <th>Тренд</th>
-                  <th>Стоимость</th>
+                  <th>Оценка качества</th>
+                  <th>Техническая работа</th>
                   <th>95-й перцентиль</th>
-                  <th>Сбои</th>
+                  <th>Телеметрия</th>
+                  <th>Последний статус</th>
                   <th>Последний запуск</th>
                   <th>Действия</th>
                 </tr>
               </thead>
               <tbody>
                 {dashboard.agents.length ? (
-                  dashboard.agents.map((agent) => (
-                    <tr key={agent.scorecardId ?? agent.lastRunId ?? `${agent.agentName}-${agent.agentLevel ?? ''}`}>
-                      <td>
-                        <span className={styles.metricName}>{agent.agentName}</span>
-                      </td>
-                      <td>{agent.modelName ?? '-'}</td>
-                      <td>{agent.hardGateViolation ? <span className={styles.priorityPill}>Да</span> : 'Нет'}</td>
-                      <td>{agent.agentLevel ?? '-'}</td>
-                      <td><strong>{formatScore(agent.score, 1)}</strong></td>
-                      <td><ScoreBadge value={agent.verdict ?? 'no_data'} /></td>
-                      <td><span className={styles.inlineSparkline} aria-hidden="true">{sparkline(agent.scoreTrend ?? [])}</span></td>
-                      <td>{formatCurrency(agent.costUsd)}</td>
-                      <td>{formatSeconds(agent.p95LatencySec)}</td>
-                      <td>{agent.failures}</td>
-                      <td>{formatDateTime(agent.lastRunAt ?? agent.lastCalculatedAt)}</td>
-                      <td>
-                        {agent.lastRunId ? (
-                          <a className={styles.secondaryButton} href={`/agentops/run-inspector?runId=${agent.lastRunId}`}>
-                            Инспектор
-                          </a>
-                        ) : (
-                          <span className={styles.smallText}>Нет запуска</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                  dashboard.agents.map((agent) => {
+                    const outcome = technicalOutcome(agent);
+                    const hasScorecard = agent.scoreSource === 'scorecard' || Boolean(agent.scorecardId);
+                    return (
+                      <tr key={agent.scorecardId ?? agent.lastRunId ?? `${agent.agentName}-${agent.agentLevel ?? ''}`}>
+                        <td>
+                          <span className={styles.metricName}>{agent.agentName}</span>
+                          <div className={styles.smallText}>{agent.modelName ?? 'Модель не записана'}</div>
+                        </td>
+                        <td>{agent.agentLevel ?? '-'}</td>
+                        <td>
+                          {hasScorecard ? (
+                            <>
+                              <strong>{formatScore(agent.score, 1)}</strong>
+                              {' '}
+                              <ScoreBadge value={agent.verdict ?? 'no_data'} />
+                              {agent.hardGateViolation ? <div className={styles.smallText}>Нарушено жесткое ограничение</div> : null}
+                              {(agent.scoreTrend ?? []).length ? <span className={styles.inlineSparkline} aria-label="Тренд оценки">{sparkline(agent.scoreTrend ?? [])}</span> : null}
+                            </>
+                          ) : (
+                            <>
+                              <strong>Не оценено</strong>
+                              <div className={styles.smallText}>Scorecard для запусков не создавался</div>
+                            </>
+                          )}
+                        </td>
+                        <td>
+                          <strong>{outcome.value}</strong>
+                          <div className={styles.smallText}>{outcome.details}</div>
+                        </td>
+                        <td>{formatSeconds(agent.p95LatencySec)}</td>
+                        <td>
+                          <div>Токены: {agent.totalTokens === undefined || agent.totalTokens === null ? 'не записаны' : formatCompactNumber(agent.totalTokens)}</div>
+                          <div>Стоимость: {agent.costUsd === undefined || agent.costUsd === null ? 'не записана' : formatCurrency(agent.costUsd)}</div>
+                        </td>
+                        <td>
+                          <strong>{executionStatusLabel(agent.executionStatus)}</strong>
+                          <div className={styles.smallText}>Сбоев за период: {agent.failures}</div>
+                        </td>
+                        <td>{formatDateTime(agent.lastRunAt ?? agent.lastCalculatedAt)}</td>
+                        <td>
+                          {agent.lastRunId ? (
+                            <a className={styles.secondaryButton} href={`/agentops/run-inspector?runId=${agent.lastRunId}`}>
+                              Инспектор
+                            </a>
+                          ) : (
+                            <span className={styles.smallText}>Нет запуска</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
                 ) : (
                   <tr>
-                    <td colSpan={12}><div className={styles.emptyInline}>Нет агентов для выбранных фильтров.</div></td>
+                    <td colSpan={9}><div className={styles.emptyInline}>Нет агентов для выбранных фильтров.</div></td>
                   </tr>
                 )}
               </tbody>
@@ -382,10 +470,16 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
         <SectionPanel title="Жесткие ограничения">
           <ul className={styles.insightList}>
             <li className={styles.insightItem}>
-              <span className={styles.insightIcon}>{dashboard.hardGateSummary.totalViolations > 0 ? <ShieldAlert size={16} /> : <ShieldCheck size={16} />}</span>
+              <span className={styles.insightIcon}>{dashboard.hardGateSummary.totalViolations > 0 ? <ShieldAlert size={16} /> : hardGatesEvaluated ? <ShieldCheck size={16} /> : <Gauge size={16} />}</span>
               <div>
-                <div className={styles.insightTitle}>Нарушений: {dashboard.hardGateSummary.totalViolations}</div>
-                <div className={styles.insightDescription}>{hardGateDelta ? `Изменение к базовой линии: ${hardGateDelta}` : 'Изменений относительно базовой линии нет.'}</div>
+                <div className={styles.insightTitle}>{hardGatesEvaluated ? `Нарушений: ${dashboard.hardGateSummary.totalViolations}` : 'Не оценивались'}</div>
+                <div className={styles.insightDescription}>
+                  {hardGatesEvaluated
+                    ? hardGateDelta
+                      ? `Изменение к базовой линии: ${hardGateDelta}`
+                      : 'Изменений относительно базовой линии нет.'
+                    : 'Нет scorecard: отсутствие нарушений не подменяется нулём.'}
+                </div>
               </div>
             </li>
             {dashboard.hardGateSummary.items.slice(0, 4).map((item) => (
@@ -431,6 +525,8 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
                 <div className={styles.insightDescription}>
                 Обновлено: {formatDateTime(dashboard.headerMeta.generatedAt)}. Базовая линия: {dashboard.headerMeta.baselineFound ? 'найдена' : 'не найдена'}.
                 {' '}Качество данных: {dataQualityLabel(dashboard.headerMeta.dataQualityStatus)}.
+                {' '}Первичные данные: {dashboard.headerMeta.runtimeRunCount ?? 0} запусков; scorecard: {dashboard.headerMeta.scorecardCount ?? 0};
+                {' '}токены записаны для {dashboard.headerMeta.tokenMeasuredRunCount ?? 0}; стоимость — для {dashboard.headerMeta.costMeasuredRunCount ?? 0}.
                 {dashboard.headerMeta.dataQualityWarnings?.length ? ` ${dashboard.headerMeta.dataQualityWarnings.map(dataQualityWarningLabel).join(', ')}.` : ''}
               </div>
               </div>

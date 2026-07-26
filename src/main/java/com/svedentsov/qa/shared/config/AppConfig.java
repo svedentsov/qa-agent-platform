@@ -80,6 +80,7 @@ public class AppConfig {
     public WebClient.Builder webClientBuilder(ObjectMapper objectMapper) {
         final var httpClientProps = appProperties.httpClient();
         HttpClient httpClient = HttpClient.create()
+                .followRedirect(false)
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) httpClientProps.connectTimeout().toMillis())
                 .responseTimeout(httpClientProps.responseTimeout())
                 .doOnConnected(conn -> conn

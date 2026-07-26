@@ -4,8 +4,12 @@ import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceiptWriter;
 import com.svedentsov.qa.integrations.api.dto.IntegrationDto;
 import com.svedentsov.qa.integrations.domain.IntegrationConfig;
 import com.svedentsov.qa.integrations.domain.IntegrationRepository;
+import com.svedentsov.qa.integrations.security.IntegrationAccessPolicy;
+import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogService;
 import com.svedentsov.qa.shared.security.EncryptionService;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
+import com.svedentsov.qa.shared.security.outbound.OutboundUriPolicy;
 import io.r2dbc.spi.ConnectionFactories;
 import io.r2dbc.spi.ConnectionFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -22,6 +26,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import reactor.core.publisher.Mono;
 
 import java.lang.reflect.Proxy;
+import java.net.URI;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -29,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyString;
 
 class IntegrationServiceTransactionPostgresTest {
 
@@ -76,7 +82,11 @@ class IntegrationServiceTransactionPostgresTest {
                 repository(),
                 mock(EncryptionService.class),
                 mock(WebClient.Builder.class),
-                catalogProvider()
+                catalogProvider(),
+                allowingPermissions(),
+                mock(SecurityContextAccessor.class),
+                new IntegrationAccessPolicy(),
+                allowingOutboundPolicy()
         );
         target.configureCanonicalAuditProducer(failingAuditProducer());
         target.configureRuntimeSourceReceipts(
@@ -85,7 +95,7 @@ class IntegrationServiceTransactionPostgresTest {
         IntegrationService transactional = transactionalProxy(target);
         IntegrationDto request = new IntegrationDto(
                 null, "Rollback Jira", "JIRA", "https://jira.example", null,
-                "API_KEY", null, null, null, null, null, null, null, true
+                "API_KEY", null, null, null, null, null, null, null, false, true
         );
 
         assertThatThrownBy(() -> transactional.createOrUpdate(request).block())
@@ -184,5 +194,18 @@ class IntegrationServiceTransactionPostgresTest {
                 return Mono.empty();
             }
         };
+    }
+
+    private static PermissionDecisionService allowingPermissions() {
+        PermissionDecisionService permissions = mock(PermissionDecisionService.class);
+        when(permissions.require(anyString())).thenReturn(Mono.empty());
+        return permissions;
+    }
+
+    private static OutboundUriPolicy allowingOutboundPolicy() {
+        OutboundUriPolicy policy = mock(OutboundUriPolicy.class);
+        when(policy.requireAllowed(anyString(), anyString()))
+                .thenAnswer(invocation -> Mono.just(URI.create(invocation.getArgument(0))));
+        return policy;
     }
 }

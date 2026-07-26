@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { cspClassName } from '../security/cspDynamicStyles';
 
 interface SidebarState {
     isCollapsed: boolean;
@@ -50,6 +51,7 @@ export const getRootSidebarDragWidth = (
 };
 
 let initialSidebarTransitionReleaseId: number | null = null;
+let sidebarWidthClassName = '';
 
 export const clampRootSidebarWidth = (
     width: number,
@@ -166,10 +168,14 @@ export const useSidebarStore = create<SidebarState>()(
 
 // Функция для синхронизации CSS-класса на html элементе
 export const syncSidebarWidth = (expandedWidth: number) => {
-    document.documentElement.style.setProperty(
-        '--root-sidebar-expanded-width',
-        `${clampRootSidebarWidth(expandedWidth)}px`
-    );
+    const nextClassName = cspClassName({
+        '--root-sidebar-expanded-width': `${clampRootSidebarWidth(expandedWidth)}px`,
+    });
+    if (sidebarWidthClassName && sidebarWidthClassName !== nextClassName) {
+        document.documentElement.classList.remove(sidebarWidthClassName);
+    }
+    document.documentElement.classList.add(nextClassName);
+    sidebarWidthClassName = nextClassName;
 };
 
 export const syncSidebarClass = (isCollapsed: boolean) => {

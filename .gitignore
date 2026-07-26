@@ -81,6 +81,7 @@ replay_pid*
 .env
 .env.local
 .env.*.local
+.secrets/
 
 # ===================================================================
 # Node.js (только в корне проекта - UI находится в src/main/resources/frontend)

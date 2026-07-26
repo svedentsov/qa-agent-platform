@@ -2,6 +2,7 @@ package com.svedentsov.qa.crawler.web.tool;
 
 import com.svedentsov.qa.crawler.web.model.CrawlResult;
 import com.svedentsov.qa.crawler.web.model.FetchOptions;
+import com.svedentsov.qa.shared.security.outbound.OutboundUriPolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -28,6 +30,7 @@ import java.util.regex.Pattern;
 public class WebPageFetcher {
 
     private final WebClient.Builder webClientBuilder;
+    private final OutboundUriPolicy outboundUriPolicy;
 
     private static final String DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; RAG-Bot/1.0; +https://example.com/bot)";
     private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
@@ -45,18 +48,20 @@ public class WebPageFetcher {
         long startTime = System.currentTimeMillis();
         String userAgent = options.getUserAgent() != null ? options.getUserAgent() : DEFAULT_USER_AGENT;
 
-        return webClientBuilder.build()
-                .get()
-                .uri(url)
-                .header("User-Agent", userAgent)
-                .accept(MediaType.TEXT_HTML, MediaType.APPLICATION_XHTML_XML, MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.ALL)
-                .headers(headers -> {
-                    if (options.getHeaders() != null) {
-                        options.getHeaders().forEach(headers::add);
-                    }
-                })
-                .retrieve()
-                .bodyToMono(String.class)
+        return outboundUriPolicy.requireAllowed(url, "web crawler URL")
+                .flatMap(uri -> webClientBuilder.build()
+                        .get()
+                        .uri(uri)
+                        .header("User-Agent", userAgent)
+                        .accept(
+                                MediaType.TEXT_HTML,
+                                MediaType.APPLICATION_XHTML_XML,
+                                MediaType.APPLICATION_JSON,
+                                MediaType.TEXT_PLAIN
+                        )
+                        .headers(headers -> applySafeHeaders(headers, options))
+                        .retrieve()
+                        .bodyToMono(String.class))
                 .defaultIfEmpty("")
                 .map(html -> parseHtml(url, html, options, System.currentTimeMillis() - startTime))
                 .onErrorResume(error -> {
@@ -68,6 +73,18 @@ public class WebPageFetcher {
                             .metadata(Map.of("error", error.getMessage() == null ? "fetch failed" : error.getMessage()))
                             .build());
                 });
+    }
+
+    private void applySafeHeaders(org.springframework.http.HttpHeaders target, FetchOptions options) {
+        if (options.getHeaders() == null || options.getHeaders().isEmpty()) {
+            return;
+        }
+        Set<String> allowed = Set.of("accept-language", "cache-control", "if-none-match", "if-modified-since");
+        options.getHeaders().forEach((name, value) -> {
+            if (name != null && value != null && allowed.contains(name.trim().toLowerCase())) {
+                target.add(name, value);
+            }
+        });
     }
 
     /**

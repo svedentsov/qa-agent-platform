@@ -20,6 +20,7 @@ import { useTestCasesStore, SortField } from '../../useTestCasesStore';
 import { naturalSortCompare } from '../../../../utils/formatters';
 import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../../api/testCaseApi';
 import { InlineEditableField } from '../InlineEditableField';
+import type { ContextMenuItem } from '../../../../components/menu/molecules';
 import styles from '../../../../components/table/styles/Table.module.css';
 
 interface TestCaseEnrichmentState {
@@ -53,6 +54,9 @@ interface TestCasesTableProps {
   onBulkClone?: (testCases: TestCase[]) => void;
   /** Массовое удаление выбранных элементов */
   onBulkDelete?: (testCases: TestCase[]) => void;
+  getAdditionalContextMenuItems?: (testCase: TestCase, actionTestCases: TestCase[]) => ContextMenuItem[];
+  cloneDisabled?: boolean;
+  deleteDisabled?: boolean;
   // Selection props - passed from parent
   selectedIds?: Set<string>;
   onSelectRow?: (id: string) => void;
@@ -62,6 +66,7 @@ interface TestCasesTableProps {
   isIndeterminate?: boolean;
   // Column settings props
   allColumns?: ColumnDef<TestCase>[];
+  areColumnSettingsLoaded?: boolean;
   onToggleColumnVisibility?: (key: string) => void;
   onMoveColumn?: (key: string, direction: 'up' | 'down') => void;
   onResetSettings?: () => void;
@@ -75,7 +80,7 @@ interface TestCasesTableProps {
   onFieldUpdateSuccess?: () => void;
 }
 
-const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
+export const TEST_CASE_DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'title', label: 'Название', width: 'minmax(150px, 2fr)', sortable: true, visible: true, order: 1 },
   { key: 'steps', label: 'Шагов', width: '80px', sortable: true, visible: false, order: 2 },
@@ -87,7 +92,6 @@ const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
   { key: 'generationDuration', label: 'Генерация', width: '100px', sortable: true, visible: false, order: 8 },
   { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 9 },
   { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 10 },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 11 },
 ];
 
 export const TestCasesTable: React.FC<TestCasesTableProps> = ({
@@ -98,6 +102,9 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   onDelete,
   onBulkClone,
   onBulkDelete,
+  getAdditionalContextMenuItems,
+  cloneDisabled,
+  deleteDisabled,
   selectedIds: externalSelectedIds,
   onSelectRow,
   onSelectAll,
@@ -105,6 +112,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   isAllSelected: externalIsAllSelected,
   isIndeterminate: externalIsIndeterminate,
   allColumns: externalAllColumns,
+  areColumnSettingsLoaded,
   onToggleColumnVisibility,
   onMoveColumn,
   onResetSettings,
@@ -116,12 +124,12 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   const testCaseIds = testCases.map(tc => tc.id);
 
   const {
-    columns,
-    isLoaded,
+    columns: internalColumns,
+    isLoaded: areInternalColumnSettingsLoaded,
     toggleColumnVisibility: internalToggleColumnVisibility,
     moveColumn: internalMoveColumn,
     resetSettings: internalResetSettings,
-  } = useTableSettings<TestCase>('testcases-table', DEFAULT_COLUMNS);
+  } = useTableSettings<TestCase>('testcases-table', TEST_CASE_DEFAULT_COLUMNS);
 
   const {
     selectedIds: internalSelectedIds,
@@ -132,6 +140,10 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   } = useTableSelection(testCaseIds);
 
   // Use external column settings if provided, otherwise use internal
+  const columns = externalAllColumns ?? internalColumns;
+  const isLoaded = externalAllColumns
+    ? (areColumnSettingsLoaded ?? true)
+    : areInternalColumnSettingsLoaded;
   const toggleColumnVisibility = onToggleColumnVisibility ?? internalToggleColumnVisibility;
   const moveColumn = onMoveColumn ?? internalMoveColumn;
   const resetSettings = onResetSettings ?? internalResetSettings;
@@ -435,7 +447,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
     onDelete(testCase);
   }, [onDelete]);
 
-  const columnSettings = {
+  const columnSettings = externalAllColumns ? undefined : {
     allColumns: columns,
     onToggleVisibility: toggleColumnVisibility,
     onMoveColumn: moveColumn,
@@ -457,6 +469,9 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       onDelete={handleDelete}
       onBulkClone={onBulkClone}
       onBulkDelete={onBulkDelete}
+      getAdditionalContextMenuItems={getAdditionalContextMenuItems}
+      cloneDisabled={cloneDisabled}
+      deleteDisabled={deleteDisabled}
       selectedIds={activeSelectedIds}
       onSelectRow={activeSelectRow}
       onSelectAll={activeSelectAll}
@@ -466,6 +481,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       sortState={sortState}
       onSort={handleSort}
       columnSettings={columnSettings}
+      pagination={false}
       emptyMessage="Тест-кейсы не найдены"
       detailingIds={detailingIds}
       className={className}

@@ -1,5 +1,4 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RouterProvider } from '../hooks/useRouter';
 import { useSidebarStore } from '../state/useSidebarStore';
@@ -33,8 +32,26 @@ describe('RootSidebar open groups', () => {
     HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
   });
 
-  it('keeps a second-level section open after navigating to a top-level item', async () => {
-    const user = userEvent.setup();
+  it('shows schedule as a direct top-level destination without nested items', () => {
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    const scheduleButton = screen.getByRole('button', { name: 'Расписание' });
+    expect(scheduleButton.getAttribute('aria-current')).toBe('page');
+    expect(scheduleButton.getAttribute('aria-controls')).toBeNull();
+    expect(document.getElementById('schedule-items')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Лента' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Сбои' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Надежность' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Сопоставления' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Список' })).toBeNull();
+  });
+
+  it('keeps schedule active for nested schedule routes', () => {
+    window.history.replaceState({}, '', '/schedule/failures');
 
     render(
       <RouterProvider>
@@ -42,66 +59,29 @@ describe('RootSidebar open groups', () => {
       </RouterProvider>
     );
 
-    const feedButton = screen.getByRole('button', { name: 'Лента' });
-    expect(feedButton.querySelector('svg')).toBeNull();
-    expect(document.getElementById('schedule-items')).not.toBeNull();
-
-    await user.click(screen.getByRole('button', { name: 'Задачи' }));
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Задачи' }).getAttribute('aria-current')).toBe('page');
-    });
-
-    const scheduleItems = document.getElementById('schedule-items');
-    expect(scheduleItems).not.toBeNull();
-    expect(within(scheduleItems as HTMLElement).getByRole('button', { name: 'Лента' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Расписание' }).getAttribute('aria-current')).toBe('page');
+    expect(document.getElementById('schedule-items')).toBeNull();
   });
 
-  it('allows the active second-level section to be collapsed manually', async () => {
-    const user = userEvent.setup();
+  it('shows only the 13 unified metric workspaces in the global menu', async () => {
+    window.history.replaceState({}, '', '/agentops/metric-catalog');
 
-    const { container } = render(
+    render(
       <RouterProvider>
         <RootSidebar />
       </RouterProvider>
     );
 
     await waitFor(() => {
-      expect(document.getElementById('schedule-items')).not.toBeNull();
+      expect(document.getElementById('metrics-items')).not.toBeNull();
     });
 
-    const scheduleToggle = container.querySelector('[aria-controls="schedule-items"]');
-    expect(scheduleToggle).not.toBeNull();
-    expect(scheduleToggle?.getAttribute('aria-expanded')).toBe('true');
-
-    await user.click(scheduleToggle as HTMLElement);
-
-    await waitFor(() => {
-      expect(scheduleToggle?.getAttribute('aria-expanded')).toBe('false');
-      expect(document.getElementById('schedule-items')).toBeNull();
-    });
-  });
-
-  it('hides active second-level items when collapsing the sidebar', async () => {
-    const user = userEvent.setup();
-
-    const { container } = render(
-      <RouterProvider>
-        <RootSidebar />
-      </RouterProvider>
-    );
-
-    expect(document.getElementById('schedule-items')).not.toBeNull();
-
-    const collapseControl = container.querySelector('[class*="logoBox"]');
-    expect(collapseControl).not.toBeNull();
-
-    await user.click(collapseControl as HTMLElement);
-
-    await waitFor(() => {
-      expect(useSidebarStore.getState().isCollapsed).toBe(true);
-      expect(document.documentElement.classList.contains('sidebar-collapsed')).toBe(true);
-      expect(document.getElementById('schedule-items')).toBeNull();
-    });
+    const metricsItems = within(document.getElementById('metrics-items') as HTMLElement);
+    expect(metricsItems.getAllByRole('button')).toHaveLength(13);
+    expect(metricsItems.getByRole('button', { name: 'Центр метрик' })).toBeTruthy();
+    expect(metricsItems.getByRole('button', { name: 'Формулы и нормализация' })).toBeTruthy();
+    expect(metricsItems.getByRole('button', { name: 'Тренды и аномалии' })).toBeTruthy();
+    expect(metricsItems.queryByRole('button', { name: 'Профили оценки' })).toBeNull();
+    expect(metricsItems.queryByRole('button', { name: 'Аномалии сигналов' })).toBeNull();
   });
 });

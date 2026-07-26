@@ -31,4 +31,16 @@ class FeedbackClustererTest {
                 })
                 .verifyComplete();
     }
+
+    @Test
+    void emptyInputProducesAnEmptyReportInsteadOfDemoData() {
+        StepVerifier.create(clusterer.cluster(List.of(), 3, 1))
+                .assertNext(report -> {
+                    assertThat(report.getTotalItems()).isZero();
+                    assertThat(report.getClusters()).isEmpty();
+                    assertThat(report.getTopThemes()).isEmpty();
+                    assertThat(report.getOutliers()).isEmpty();
+                })
+                .verifyComplete();
+    }
 }

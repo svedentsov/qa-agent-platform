@@ -44,6 +44,7 @@ class UnifiedLlmClientTest {
         assertThat(response.promptTokens()).isEqualTo(7);
         assertThat(response.completionTokens()).isEqualTo(11);
         assertThat(response.totalTokens()).isEqualTo(18);
+        assertThat(response.modelName()).isEqualTo("local-model");
         verify(defaultLlmClient).callChatWithTokenUsage(any(Prompt.class), eq(ModelCapability.BALANCED));
         verifyNoMoreInteractions(defaultLlmClient);
     }
@@ -73,6 +74,7 @@ class UnifiedLlmClientTest {
 
         assertThat(response).isNotNull();
         assertThat(response.totalTokens()).isEqualTo(8);
+        assertThat(response.modelName()).isEqualTo("qwen3:30b");
         verify(defaultLlmClient).callChatWithTokenUsage(
                 any(Prompt.class),
                 eq(ModelCapability.FAST_RELIABLE),

@@ -59,6 +59,8 @@ class KnowledgeConsistencyGuardianAgentTest {
         assertThat(result.details())
                 .containsEntry("analysisSource", "deterministic-payload-documents")
                 .containsEntry("isContradictory", true)
+                .containsEntry("checkedPairs", 1)
+                .containsEntry("contradictionPairs", 1)
                 .containsKey("contradictionDetails");
         verifyNoInteractions(vectorStore, llmClient, promptService);
     }

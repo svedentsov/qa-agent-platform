@@ -1,5 +1,5 @@
 ﻿import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Save } from 'lucide-react';
+import { Home, Loader2, Save } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ModalOverlay } from '../../../components';
 import { NavigationList } from '../../../components/navigation-list';
@@ -11,6 +11,7 @@ import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
 import * as knowledgeApi from '../api/knowledgeApi';
 import { MovePageToSpaceModal } from './MovePageToSpaceModal';
+import { KnowledgeSpacesNav } from './KnowledgeSpacesNav';
 import { buildKnowledgeSidebarItems } from './knowledgeTreeSidebarItems';
 import { useKnowledgeTreePageActions } from './useKnowledgeTreePageActions';
 import {
@@ -36,6 +37,7 @@ interface KnowledgeTreeSidebarProps {
   activeItemId?: string | null;
   className?: string;
   onOpenItem?: (item: UnifiedItem) => void;
+  onSelectSpace?: (spaceId: string | null) => void;
   showEditActions?: boolean;
 }
 
@@ -46,6 +48,7 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
   activeItemId,
   className,
   onOpenItem,
+  onSelectSpace,
   showEditActions = true,
 }) => {
   const queryClient = useQueryClient();
@@ -379,6 +382,25 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
           createActionLabel="Создать страницу"
           onCreate={() => navigateWithTransition('/knowledge/new')}
         />
+
+        {onSelectSpace && (
+          <div className={styles.spacesNavigation}>
+            <Button
+              type="button"
+              variant={currentSpaceId ? 'secondary' : 'black'}
+              icon={<Home size={16} />}
+              iconOnly
+              aria-label="Показать все страницы и файлы"
+              title="Показать все страницы и файлы"
+              className={styles.showAllButton}
+              onClick={() => onSelectSpace(null)}
+            />
+            <KnowledgeSpacesNav
+              currentSpaceId={currentSpaceId ?? null}
+              onSelectSpace={onSelectSpace}
+            />
+          </div>
+        )}
 
         <div className={contentFrameClasses}>
           <ScrollOverlay

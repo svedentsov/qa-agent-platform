@@ -16,6 +16,7 @@ import {
 import { ChevronLeft20Regular, ChevronRight20Regular } from '@fluentui/react-icons';
 import { AppPageState } from './AppPageState';
 import styles from './AppFluent.module.css';
+import { cspClassName } from '../../security/cspDynamicStyles';
 
 export interface AppDataGridColumn<T> {
   columnId: string;
@@ -107,16 +108,12 @@ export const AppDataGrid = <T,>({
     })),
     [columns],
   );
-  const columnSizingOptions = useMemo(
-    () => Object.fromEntries(columns.map((column) => [
-      column.columnId,
-      {
-        minWidth: column.minWidth ?? 120,
-        idealWidth: column.idealWidth ?? column.minWidth ?? 180,
-      },
-    ])),
-    [columns],
-  );
+  const getColumnClassName = (columnId: TableColumnId): string => {
+    const column = columns.find((candidate) => candidate.columnId === columnId);
+    const minWidth = column?.minWidth ?? 120;
+    const width = column?.idealWidth ?? minWidth;
+    return cspClassName({ width, minWidth, maxWidth: width });
+  };
   const sortable = columns.some((column) => Boolean(column.compare));
 
   if (loading) return <AppPageState kind="loading" />;
@@ -149,8 +146,6 @@ export const AppDataGrid = <T,>({
             setSortState(data);
             setPage(0);
           }}
-          resizableColumns
-          columnSizingOptions={columnSizingOptions}
           focusMode="composite"
           selectionMode={selectionMode}
           selectedItems={selectedItems}
@@ -162,6 +157,7 @@ export const AppDataGrid = <T,>({
             >
               {({ renderHeaderCell, columnId }) => (
                 <DataGridHeaderCell
+                  className={getColumnClassName(columnId)}
                   aria-sort={sortState.sortColumn === columnId
                     ? sortState.sortDirection
                     : columns.find((column) => column.columnId === columnId)?.ariaSort ?? (columns.find((column) => column.columnId === columnId)?.compare ? 'none' : undefined)}
@@ -192,6 +188,7 @@ export const AppDataGrid = <T,>({
                 {({ renderCell, columnId }: { renderCell: (item: T) => ReactNode; columnId: TableColumnId }) => (
                   <DataGridCell
                     key={String(columnId)}
+                    className={getColumnClassName(columnId)}
                     data-label={typeof columns.find((column) => column.columnId === columnId)?.label === 'string'
                       ? columns.find((column) => column.columnId === columnId)?.label as string
                       : undefined}

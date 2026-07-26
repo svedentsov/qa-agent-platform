@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -49,34 +50,81 @@ public class CustomerImpactAnalyzerAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey("oldRef") &&
-                context.payload().containsKey("newRef");
+        return inlineDiff(context) != null
+                || (context.payload().containsKey("oldRef")
+                && context.payload().containsKey("newRef"));
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        String oldRef = (String) context.payload().get("oldRef");
-        String newRef = (String) context.payload().get("newRef");
+        String suppliedDiff = inlineDiff(context);
+        Mono<String> diffMono;
+        if (suppliedDiff != null) {
+            diffMono = Mono.just(suppliedDiff);
+        } else {
+            String oldRef = (String) context.payload().get("oldRef");
+            String newRef = (String) context.payload().get("newRef");
+            diffMono = gitApiClient.getDiff(oldRef, newRef);
+        }
 
-        return gitApiClient.getDiff(oldRef, newRef)
+        return diffMono
                 .map(this::prepareDiffForPrompt)
                 .flatMap(diff ->
                         promptService.renderAsync("customerImpactAnalyzerPrompt", Map.of(
                                 "codeDiff", diff.isBlank() ? "Изменений в коде не найдено." : diff)))
-                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                .flatMap(promptString -> llmClient.callChatWithTokenUsage(
+                                new Prompt(promptString),
+                                ModelCapability.BALANCED,
+                                true,
+                                false
+                        )
                         .timeout(LLM_TIMEOUT)
-                        .map(tuple -> parseLlmResponse(tuple.getT1()))
-                        .onErrorResume(error -> {
-                            log.warn("CustomerImpactAnalyzerAgent LLM call failed; falling back to empty impact report. Cause: {}",
-                                    error.getMessage());
-                            return Mono.just(new CustomerImpactReport(List.of()));
-                        }))
-                .map(report -> new AgentResult(
-                        getName(),
-                        AgentResult.Status.SUCCESS,
-                        "Анализ влияния на пользователей завершен.",
-                        Map.of("customerImpactReport", report)
-                ));
+                        .map(usage -> toAgentResult(parseLlmResponse(usage.text()), usage)));
+    }
+
+    private AgentResult toAgentResult(
+            CustomerImpactReport report,
+            LlmClient.TokenUsageResult usage
+    ) {
+        List<CustomerImpactAnalysis> analyses = report.analyses() == null ? List.of() : report.analyses();
+        long highImpactCount = analyses.stream()
+                .filter(analysis -> analysis != null && isHighImpact(analysis.severity()))
+                .count();
+        Map<String, Object> usagePayload = new LinkedHashMap<>();
+        usagePayload.put("inputTokens", usage.promptTokens());
+        usagePayload.put("outputTokens", usage.completionTokens());
+        usagePayload.put("totalTokens", usage.totalTokens());
+        usagePayload.put("modelName", usage.modelName());
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("customerImpactReport", report);
+        details.put("impactAnalysisCount", analyses.size());
+        details.put("highImpactFindingCount", highImpactCount);
+        details.put("impactSource", "llm_analysis_of_code_diff");
+        details.put("inputTokens", usage.promptTokens());
+        details.put("outputTokens", usage.completionTokens());
+        details.put("totalTokens", usage.totalTokens());
+        details.put("modelName", usage.modelName());
+        details.put("usage", usagePayload);
+        return new AgentResult(
+                getName(),
+                AgentResult.Status.SUCCESS,
+                "Анализ влияния на пользователей завершен.",
+                details
+        );
+    }
+
+    private boolean isHighImpact(String severity) {
+        return severity != null
+                && ("high".equalsIgnoreCase(severity) || "critical".equalsIgnoreCase(severity));
+    }
+
+    private String inlineDiff(AgentContext context) {
+        Object value = context.payload().get("codeDiff");
+        if (!(value instanceof String diff) || diff.isBlank()) {
+            return null;
+        }
+        return diff;
     }
 
     private String prepareDiffForPrompt(String diff) {
@@ -95,8 +143,9 @@ public class CustomerImpactAnalyzerAgent implements ToolAgent {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             if (cleanedJson.isEmpty()) {
-                log.warn("CustomerImpactAnalyzerAgent received non-JSON LLM response. Falling back to empty impact report. Response: {}", jsonResponse);
-                return new CustomerImpactReport(List.of());
+                throw new ProcessingException(
+                        "LLM не вернула JSON для отчета о влиянии на пользователей."
+                );
             }
             JsonNode root = objectMapper.readTree(cleanedJson);
             if (root.isArray()) {

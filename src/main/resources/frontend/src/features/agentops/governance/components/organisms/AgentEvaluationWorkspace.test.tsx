@@ -11,6 +11,11 @@ const dashboard: AgentMetricsDashboardResponse = {
     dataQualityStatus: 'full_data',
     dataQualityWarnings: [],
     actionPlanUrl: '/agentops/metrics-hub',
+    runtimeRunCount: 1,
+    scorecardCount: 1,
+    tokenMeasuredRunCount: 1,
+    costMeasuredRunCount: 1,
+    latestDataAt: '2026-04-24T10:00:00.000Z',
   },
   kpis: [
     {
@@ -49,6 +54,9 @@ const dashboard: AgentMetricsDashboardResponse = {
       failures: 2,
       hardGateViolations: 0,
       agentCount: 3,
+      runCount: 1,
+      knownOutcomeRunCount: 1,
+      scoredAgentCount: 1,
     },
   ],
   agents: [
@@ -60,6 +68,15 @@ const dashboard: AgentMetricsDashboardResponse = {
       agentLevel: 'L3',
       score: 91.2,
       verdict: 'PASS',
+      scoreSource: 'scorecard',
+      executionStatus: 'SUCCESS',
+      runCount: 1,
+      knownOutcomeRunCount: 1,
+      successfulRunCount: 1,
+      technicalSuccessRate: 100,
+      totalTokens: 1200,
+      tokenMeasuredRunCount: 1,
+      costMeasuredRunCount: 1,
       scoreTrend: [
         { timestamp: '2026-04-22T10:00:00.000Z', value: 88.3 },
         { timestamp: '2026-04-24T10:00:00.000Z', value: 91.2 },
@@ -113,6 +130,8 @@ const dashboard: AgentMetricsDashboardResponse = {
   ],
   hardGateSummary: {
     totalViolations: 1,
+    evaluatedScorecardCount: 1,
+    evaluationStatus: 'evaluated',
     delta: 1,
     violatingAgents: ['support-agent'],
     violatingMetrics: ['policy'],
@@ -146,8 +165,9 @@ describe('AgentEvaluationWorkspace', () => {
 
     expect(screen.getByText('82.4')).toBeTruthy();
     expect(screen.getByText('support-agent')).toBeTruthy();
-    expect(screen.getByRole('columnheader', { name: 'Модель' })).toBeTruthy();
-    expect(screen.getByRole('columnheader', { name: 'Жесткое ограничение' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Оценка качества' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Техническая работа' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Телеметрия' })).toBeTruthy();
     expect(screen.getByText('gpt-4o')).toBeTruthy();
     expect(screen.getAllByText('L3').length).toBeGreaterThan(0);
     expect(screen.getByText('Рост p95 задержки для уровня L3')).toBeTruthy();
@@ -172,6 +192,8 @@ describe('AgentEvaluationWorkspace', () => {
           recommendedActions: [],
           hardGateSummary: {
             totalViolations: 0,
+            evaluatedScorecardCount: 0,
+            evaluationStatus: 'not_evaluated',
             delta: null,
             violatingAgents: [],
             violatingMetrics: [],
@@ -192,5 +214,67 @@ describe('AgentEvaluationWorkspace', () => {
     expect(screen.getByText('Нет агентов для выбранных фильтров.')).toBeTruthy();
     expect(screen.getByText('Нет критичных рисков.')).toBeTruthy();
     expect(screen.getByText('0-0 из 0')).toBeTruthy();
+  });
+
+  it('does not present a runtime-only agent as quality-scored or telemetry-measured', () => {
+    render(
+      <AgentEvaluationWorkspace
+        dashboard={{
+          ...dashboard,
+          headerMeta: {
+            ...dashboard.headerMeta,
+            dataFreshness: 'runtime_only',
+            dataQualityStatus: 'partial_data',
+            dataQualityWarnings: ['missing_scorecards', 'missing_token_measurements', 'missing_cost_measurements'],
+            runtimeRunCount: 1,
+            scorecardCount: 0,
+            tokenMeasuredRunCount: 0,
+            costMeasuredRunCount: 0,
+          },
+          kpis: dashboard.kpis.map((kpi) => (
+            kpi.key === 'overall_score'
+              ? { ...kpi, value: null, formattedValue: null }
+              : kpi
+          )),
+          levelSummaries: [{
+            ...dashboard.levelSummaries[0],
+            score: null,
+            runCount: 1,
+            knownOutcomeRunCount: 1,
+            scoredAgentCount: 0,
+            successRate: 100,
+          }],
+          agents: [{
+            ...dashboard.agents[0],
+            scorecardId: null,
+            score: null,
+            verdict: 'no_data',
+            scoreSource: 'not_evaluated',
+            scoreTrend: [],
+            costUsd: null,
+            totalTokens: null,
+            tokenMeasuredRunCount: 0,
+            costMeasuredRunCount: 0,
+          }],
+          hardGateSummary: {
+            totalViolations: 0,
+            evaluatedScorecardCount: 0,
+            evaluationStatus: 'not_evaluated',
+            delta: null,
+            violatingAgents: [],
+            violatingMetrics: [],
+            highestSeverity: 'none',
+            items: [],
+          },
+        }}
+      />
+    );
+
+    expect(screen.getAllByText('Не оценено').length).toBeGreaterThan(0);
+    expect(screen.getByText('Scorecard для запусков не создавался')).toBeTruthy();
+    expect(screen.getByText('Токены: не записаны')).toBeTruthy();
+    expect(screen.getByText('Стоимость: не записана')).toBeTruthy();
+    expect(screen.getByText('Успешно')).toBeTruthy();
+    expect(screen.getByText('Не оценивались')).toBeTruthy();
   });
 });

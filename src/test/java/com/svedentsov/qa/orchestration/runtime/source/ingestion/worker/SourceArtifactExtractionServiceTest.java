@@ -32,7 +32,12 @@ class SourceArtifactExtractionServiceTest {
         properties.setUploadDir(root.toString());
         storage = new LocalArtifactStorage(properties, new AssistantSafePathPolicy());
         storage.initialize();
-        service = new SourceArtifactExtractionService(storage, new ContentExtractionService());
+        service = new SourceArtifactExtractionService(
+                storage,
+                new ContentExtractionService((path, mimeType) -> {
+                    throw new AssertionError("Plain text must not be sent to the document parser");
+                })
+        );
     }
 
     @Test

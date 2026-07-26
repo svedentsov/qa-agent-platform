@@ -1,6 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime.source;
 
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
+import com.svedentsov.qa.shared.source.FileReadGrantAuthorizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Service;
@@ -21,7 +22,7 @@ import java.util.UUID;
  */
 @Service
 @RequiredArgsConstructor
-public class SourceGrantService {
+public class SourceGrantService implements FileReadGrantAuthorizer {
 
     private static final String PAGE_ORIGIN = "KNOWLEDGE_PAGE";
     private static final String FILE_ORIGIN = "FILE_METADATA";
@@ -32,6 +33,7 @@ public class SourceGrantService {
         return hasActiveGrant(PAGE_ORIGIN, pageId, userId);
     }
 
+    @Override
     public Mono<Boolean> canReadFile(UUID fileId, String userId) {
         return hasActiveGrant(FILE_ORIGIN, fileId, userId);
     }

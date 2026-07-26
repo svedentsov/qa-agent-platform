@@ -1,16 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Plus, Copy, Trash2, GitBranch, User, Table, LayoutGrid } from 'lucide-react';
-import { Heading, SectionHeader, Button, ToggleGroup, ToggleOption } from '../../../components';
-import { useTableSelection } from '../../../components/table';
+import { Loader2, Plus, GitBranch, User } from 'lucide-react';
+import { Heading, SectionHeader, Button } from '../../../components';
 import {
-  BulkActionButton,
+  TableColumnSettings,
+  TablePagination,
+  useTableSelection,
+  useTableSettings,
+} from '../../../components/table';
+import {
   DataTableToolbar,
   SearchInput,
-  FilterButton
+  FilterButton,
+  TableToolbarButton,
+  ViewModeToggle,
 } from '../../../components/table-toolbar';
+import type { ContextMenuItem } from '../../../components/menu';
 import { IssueFilterPanel } from './IssueFilterPanel';
-import { IssuesTableNew } from './IssuesTable';
-import { Pagination } from './Pagination';
+import { ISSUE_DEFAULT_COLUMNS, IssuesTableNew } from './IssuesTable/IssuesTableNew';
 import { KanbanBoard } from './Kanban';
 import { IssueResponse, IssueSearchRequest, IssueStatus } from '../types';
 import { useIssuesStore } from '../store/useIssuesStore';
@@ -52,15 +58,10 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     return savedValue === 'kanban' ? 'kanban' : 'table';
   });
 
-  const viewModeOptions = useMemo<ToggleOption[]>(() => ([
-    { id: 'table', label: 'Таблица', icon: <Table size={16} />, iconOnly: true },
-    { id: 'kanban', label: 'Канбан', icon: <LayoutGrid size={16} />, iconOnly: true }
-  ]), []);
-
-  const handleViewModeChange = useCallback((mode: string) => {
-    if (mode === 'table' || mode === 'kanban') {
-      setViewMode(mode);
-    }
+  const handleViewModeChange = useCallback((mode: 'list' | 'grid') => {
+    const nextMode = mode === 'list' ? 'table' : 'kanban';
+    setViewMode(nextMode);
+    window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, nextMode);
   }, []);
 
   const issueIds = issues?.map(issue => issue.id) || [];
@@ -73,7 +74,21 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     selectRow,
     setSelectedIds,
   } = useTableSelection(issueIds);
-  const selectedCount = selectedIds.size;
+  const {
+    columns: tableColumns,
+    isLoaded: areColumnSettingsLoaded,
+    toggleColumnVisibility,
+    moveColumn,
+    resetSettings,
+  } = useTableSettings<IssueResponse>('issues-table', ISSUE_DEFAULT_COLUMNS);
+  const configurableColumns = useMemo(
+    () => tableColumns.filter(column => column.key !== 'checkbox' && column.key !== 'actions'),
+    [tableColumns]
+  );
+  const visibleConfigurableColumnsCount = useMemo(
+    () => configurableColumns.filter(column => column.visible).length,
+    [configurableColumns]
+  );
 
   const hasLoadedOnceRef = useRef(false);
   const prevProjectIdRef = useRef<string | null>(null);
@@ -104,53 +119,32 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     return request;
   }, [projectId, searchFilters, searchQuery]);
 
-  const handleCloneSelected = useCallback(async () => {
-    if (selectedCount === 0) return;
-    try {
-      await bulkCloneIssues(Array.from(selectedIds));
-      clearSelection();
-    } catch (err) {
-      console.error('Не удалось клонировать выбранные задачи:', err);
-    }
-  }, [selectedCount, selectedIds, bulkCloneIssues, clearSelection]);
-
-  const handleDeleteSelected = useCallback(async () => {
-    if (selectedCount === 0) return;
-    if (!confirm(`Удалить ${selectedCount} выбранных задач?`)) return;
-    try {
-      await bulkDeleteIssues(Array.from(selectedIds));
-      clearSelection();
-    } catch (err) {
-      console.error('Не удалось удалить выбранные задачи:', err);
-    }
-  }, [selectedCount, selectedIds, bulkDeleteIssues, clearSelection]);
-
-  const handleChangeStatusSelected = useCallback(async () => {
-    if (selectedCount === 0) return;
+  const handleChangeStatus = useCallback(async (actionIssues: IssueResponse[]) => {
+    if (actionIssues.length === 0) return;
     const newStatus = prompt('Введите новый статус (OPEN, IN_PROGRESS, IN_REVIEW, RESOLVED, CLOSED):');
     if (!newStatus) return;
     if (!Object.values(IssueStatus).includes(newStatus as IssueStatus)) {
       return;
     }
     try {
-      await bulkUpdateStatus(Array.from(selectedIds), newStatus as IssueStatus);
+      await bulkUpdateStatus(actionIssues.map(issue => issue.id), newStatus as IssueStatus);
       clearSelection();
     } catch (err) {
       console.error('Не удалось обновить статус:', err);
     }
-  }, [selectedCount, selectedIds, bulkUpdateStatus, clearSelection]);
+  }, [bulkUpdateStatus, clearSelection]);
 
-  const handleChangeAssigneeSelected = useCallback(async () => {
-    if (selectedCount === 0) return;
+  const handleChangeAssignee = useCallback(async (actionIssues: IssueResponse[]) => {
+    if (actionIssues.length === 0) return;
     const assigneeId = prompt('Введите UUID исполнителя (или пусто для снятия назначения):');
     if (assigneeId === null) return;
     try {
-      await bulkUpdateAssignee(Array.from(selectedIds), assigneeId || null);
+      await bulkUpdateAssignee(actionIssues.map(issue => issue.id), assigneeId || null);
       clearSelection();
     } catch (err) {
       console.error('Не удалось обновить исполнителя:', err);
     }
-  }, [selectedCount, selectedIds, bulkUpdateAssignee, clearSelection]);
+  }, [bulkUpdateAssignee, clearSelection]);
 
   const handleEditIssue = useCallback((issue: IssueResponse) => {
     onEditIssue(issue.id);
@@ -173,19 +167,53 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     }
   }, [deleteIssue]);
 
-  const handleBulkClone = useCallback((_issues: IssueResponse[]) => {
-    // TODO: bulk clone from context menu
-  }, []);
+  const handleBulkClone = useCallback(async (bulkIssues: IssueResponse[]) => {
+    if ((bulkIssues?.length ?? 0) === 0) return;
+    try {
+      await bulkCloneIssues(bulkIssues.map(issue => issue.id));
+      clearSelection();
+    } catch (err) {
+      console.error('Не удалось массово клонировать задачи:', err);
+    }
+  }, [bulkCloneIssues, clearSelection]);
 
   const handleBulkDelete = useCallback(async (bulkIssues: IssueResponse[]) => {
     if ((bulkIssues?.length ?? 0) === 0) return;
     if (!confirm(`Удалить ${bulkIssues.length} выбранных задач?`)) return;
     try {
       await bulkDeleteIssues(bulkIssues.map(i => i.id));
+      clearSelection();
     } catch (err) {
       console.error('Не удалось массово удалить задачи:', err);
     }
-  }, [bulkDeleteIssues]);
+  }, [bulkDeleteIssues, clearSelection]);
+
+  const getAdditionalContextMenuItems = useCallback((
+    _issue: IssueResponse,
+    actionIssues: IssueResponse[],
+  ): ContextMenuItem[] => {
+    const countSuffix = actionIssues.length > 1 ? ` (${actionIssues.length})` : '';
+
+    return [
+      {
+        key: 'issue-actions-divider',
+        label: 'Действия с задачами',
+        type: 'divider',
+      },
+      {
+        key: 'change-status',
+        label: `Изменить статус${countSuffix}`,
+        icon: <GitBranch size={14} />,
+        onClick: () => handleChangeStatus(actionIssues),
+      },
+      {
+        key: 'change-assignee',
+        label: `Назначить исполнителя${countSuffix}`,
+        icon: <User size={14} />,
+        onClick: () => handleChangeAssignee(actionIssues),
+      },
+    ];
+  }, [handleChangeAssignee, handleChangeStatus]);
 
   useEffect(() => {
     if (!projectId || !searchRequest) return;
@@ -261,39 +289,6 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
             visible={toolbarVisible}
             left={(
               <>
-                <BulkActionButton
-                  icon={<Copy size={18} />}
-                  selectedCount={selectedCount}
-                  tooltipWithSelection="Клонировать {count} выбранных"
-                  tooltipWithoutSelection="Выберите задачи для клонирования"
-                  onClick={handleCloneSelected}
-                />
-                <BulkActionButton
-                  icon={<Trash2 size={18} />}
-                  variant="danger"
-                  selectedCount={selectedCount}
-                  tooltipWithSelection="Удалить {count} выбранных"
-                  tooltipWithoutSelection="Выберите задачи для удаления"
-                  onClick={handleDeleteSelected}
-                />
-                <BulkActionButton
-                  icon={<GitBranch size={18} />}
-                  selectedCount={selectedCount}
-                  tooltipWithSelection="Изменить статус для {count} выбранных"
-                  tooltipWithoutSelection="Выберите задачи для изменения статуса"
-                  onClick={handleChangeStatusSelected}
-                />
-                <BulkActionButton
-                  icon={<User size={18} />}
-                  selectedCount={selectedCount}
-                  tooltipWithSelection="Назначить исполнителя для {count} выбранных"
-                  tooltipWithoutSelection="Выберите задачи для назначения исполнителя"
-                  onClick={handleChangeAssigneeSelected}
-                />
-              </>
-            )}
-            right={(
-              <>
                 <SearchInput
                   placeholder="Поиск задач..."
                   value={searchQuery}
@@ -309,13 +304,33 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
                   onClearFilters={handleClearConfiguredFilters}
                   onClick={() => setShowFilters(!showFilters)}
                 />
-                <ToggleGroup
-                  options={viewModeOptions}
-                  activeOption={viewMode}
+              </>
+            )}
+            right={(
+              <>
+                {viewMode === 'table' && areColumnSettingsLoaded && (
+                  <TableColumnSettings
+                    columns={tableColumns}
+                    onToggleVisibility={toggleColumnVisibility}
+                    onMoveColumn={moveColumn}
+                    onReset={resetSettings}
+                    trigger={(
+                      <TableToolbarButton
+                        type="button"
+                        iconOnly={false}
+                        tooltip="Настройка колонок"
+                        aria-label={`Настройка колонок: ${visibleConfigurableColumnsCount} из ${configurableColumns.length}`}
+                      >
+                        Колонки {visibleConfigurableColumnsCount}/{configurableColumns.length}
+                      </TableToolbarButton>
+                    )}
+                  />
+                )}
+                <ViewModeToggle
+                  value={viewMode === 'table' ? 'list' : 'grid'}
                   onChange={handleViewModeChange}
-                  persistenceKey={VIEW_MODE_STORAGE_KEY}
-                  toggleOnActiveClick
-                  size="md"
+                  gridLabel="канбан"
+                  gridActionLabel="канбан"
                 />
               </>
             )}
@@ -376,24 +391,36 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
               onDelete={handleDeleteIssue}
               onBulkClone={handleBulkClone}
               onBulkDelete={handleBulkDelete}
+              getAdditionalContextMenuItems={getAdditionalContextMenuItems}
               selectedIds={selectedIds}
               onSelectRow={selectRow}
               onSelectAll={selectAll}
               onSelectIds={setSelectedIds}
               isAllSelected={isAllSelected}
               isIndeterminate={isIndeterminate}
+              allColumns={tableColumns}
+              areColumnSettingsLoaded={areColumnSettingsLoaded}
+              onToggleColumnVisibility={toggleColumnVisibility}
+              onMoveColumn={moveColumn}
+              onResetSettings={resetSettings}
             />
           )}
 
           {projectId && totalElements > 0 && (
-            <Pagination
-              currentPage={searchFilters.page || 0}
-              totalPages={Math.ceil(totalElements / (searchFilters.size || 20))}
-              totalElements={totalElements}
+            <TablePagination
+              currentPage={(searchFilters.page || 0) + 1}
+              totalPages={Math.max(1, Math.ceil(totalElements / (searchFilters.size || 20)))}
               pageSize={searchFilters.size || 20}
+              selectedRowCount={selectedIds.size}
+              totalRowCount={totalElements}
               onPageChange={(page) => setSearchFilters({
                 projectId,
-                page
+                page: page - 1,
+              })}
+              onPageSizeChange={(size) => setSearchFilters({
+                projectId,
+                page: 0,
+                size,
               })}
             />
           )}

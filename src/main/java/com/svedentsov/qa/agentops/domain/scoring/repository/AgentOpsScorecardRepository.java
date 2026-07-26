@@ -14,6 +14,18 @@ public interface AgentOpsScorecardRepository extends ReactiveCrudRepository<Agen
     @Query("""
             SELECT *
             FROM agentops_scorecards
+            WHERE model_version_id = :modelVersionId
+              AND run_id = :runId
+            LIMIT 1
+            """)
+    Mono<AgentOpsScorecard> findByModelVersionIdAndRunId(
+            UUID modelVersionId,
+            UUID runId
+    );
+
+    @Query("""
+            SELECT *
+            FROM agentops_scorecards
             WHERE run_id = :runId
             ORDER BY calculated_at DESC
             LIMIT 1

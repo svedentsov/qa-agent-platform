@@ -10,14 +10,14 @@ interface SectionPanelProps {
 }
 
 export const SectionPanel: React.FC<SectionPanelProps> = ({ title, subtitle, actions, children }) => (
-  <section>
-    <Card className={metricStyles.sectionCard}>
+  <section className={metricStyles.section} data-section-panel="true" data-section-title={title}>
+    <Card appearance="outline" className={metricStyles.sectionCard}>
       <div className={metricStyles.sectionHeader}>
         <div className={metricStyles.sectionHeading}>
           <Text as="h2" size={400} weight="semibold">{title}</Text>
           {subtitle ? <Text size={200} className={metricStyles.sectionSubtitle}>{subtitle}</Text> : null}
         </div>
-        {actions}
+        {actions ? <div className={metricStyles.sectionActions}>{actions}</div> : null}
       </div>
       {children}
     </Card>

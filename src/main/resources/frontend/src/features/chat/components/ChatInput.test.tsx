@@ -936,7 +936,7 @@ describe('ChatInput', () => {
         });
         fireEvent(resizeHandle, pointerMove);
 
-        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).toBe('90px');
+        expect(getComputedStyle(inputWrapper).getPropertyValue('--composer-resized-height')).toBe('90px');
     });
 
     it('does not shrink an empty composer below its stable minimum height', () => {
@@ -974,7 +974,7 @@ describe('ChatInput', () => {
         });
         fireEvent(resizeHandle, pointerMove);
 
-        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).toBe('84px');
+        expect(getComputedStyle(inputWrapper).getPropertyValue('--composer-resized-height')).toBe('84px');
     });
 
     it('uploads files pasted into the composer', () => {
@@ -1642,13 +1642,13 @@ describe('ChatInput', () => {
         Object.defineProperty(pointerUp, 'pointerId', { configurable: true, value: 1 });
         fireEvent(resizeHandle, pointerUp);
 
-        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).toBe('180px');
+        expect(getComputedStyle(inputWrapper).getPropertyValue('--composer-resized-height')).toBe('180px');
         expect(inputWrapper.className).toContain('inputWrapperResized');
 
         setEditorText(editor, 'Одна строка');
 
         expect(screen.getByRole('separator')).toBeTruthy();
-        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).toBe('180px');
+        expect(getComputedStyle(inputWrapper).getPropertyValue('--composer-resized-height')).toBe('180px');
     });
 
     it('keeps a repeat resize target under the cursor after double-click resizing', () => {
@@ -1675,13 +1675,13 @@ describe('ChatInput', () => {
 
         const repeatHandle = container.querySelector('[class*="inputResizeRepeatHandle"]') as HTMLElement;
         expect(repeatHandle).toBeTruthy();
-        expect(repeatHandle.style.left).toBe('32px');
-        expect(repeatHandle.style.top).toBe('294px');
-        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).not.toBe('84px');
+        expect(getComputedStyle(repeatHandle).left).toBe('32px');
+        expect(getComputedStyle(repeatHandle).top).toBe('294px');
+        expect(getComputedStyle(inputWrapper).getPropertyValue('--composer-resized-height')).not.toBe('84px');
 
         fireEvent.doubleClick(repeatHandle, { clientX: 120, clientY: 300 });
 
-        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).toBe('84px');
+        expect(getComputedStyle(inputWrapper).getPropertyValue('--composer-resized-height')).toBe('84px');
     });
 
     it('cycles through sent message history with arrow keys from an empty composer', () => {

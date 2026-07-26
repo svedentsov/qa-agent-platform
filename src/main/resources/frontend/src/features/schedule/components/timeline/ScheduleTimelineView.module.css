@@ -30,8 +30,7 @@
 }
 
 .modeTabs,
-.dateNav,
-.filterStrip {
+.dateNav {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -113,13 +112,6 @@
 
 .select {
     min-width: 132px;
-}
-
-.filterStrip {
-    flex: 1 1 560px;
-    flex-wrap: wrap;
-    padding-left: 8px;
-    color: hsl(var(--muted-foreground));
 }
 
 .search {
@@ -569,18 +561,6 @@
     text-transform: uppercase;
 }
 
-.advancedFilters {
-    flex: 1 1 100%;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-}
-
-.advancedFilters .filterStrip {
-    flex: 1 1 auto;
-    padding: 0;
-}
-
 .appliedFilters {
     display: flex;
     flex-wrap: wrap;
@@ -1005,7 +985,6 @@
 
     .modeTabs,
     .dateNav,
-    .filterStrip,
     .select,
     .search {
         width: 100%;
@@ -1016,16 +995,8 @@
     }
 
     .toolbar :global(.fui-Field),
-    .toolbar :global(.fui-Select),
-    .advancedFilters,
-    .advancedFilters .filterStrip,
-    .advancedFilters :global(.fui-Field),
-    .advancedFilters :global(.fui-Select) {
+    .toolbar :global(.fui-Select) {
         width: 100%;
-    }
-
-    .advancedFilters :global(.fui-AccordionHeader) {
-        max-width: 100%;
     }
 
     .mobileAgenda {

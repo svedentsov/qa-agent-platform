@@ -38,7 +38,13 @@ class OrchestrationReactiveBoundaryTest {
                 productionSources.resolve(
                         "com/svedentsov/qa/audit/application/IamAuditBackfillCommand.java"),
                 productionSources.resolve(
-                        "com/svedentsov/qa/audit/export/AuditExportProcessor.java")
+                        "com/svedentsov/qa/audit/export/AuditExportProcessor.java"),
+                // Synchronous ApplicationRunner fail-closed startup probe.
+                productionSources.resolve(
+                        "com/svedentsov/qa/audit/config/AuditDatabasePrivilegeStartupValidator.java"),
+                // DocumentParserClient is a deliberately synchronous isolation-process bridge.
+                productionSources.resolve(
+                        "com/svedentsov/qa/ingestion/TikaServerDocumentParserClient.java")
         );
         try (var productionFiles = Files.walk(productionSources)) {
             var violations = productionFiles

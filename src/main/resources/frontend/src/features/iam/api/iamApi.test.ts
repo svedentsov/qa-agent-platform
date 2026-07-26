@@ -37,6 +37,30 @@ describe('IAM API client', () => {
     }));
   });
 
+  it('deletes a versioned user with an audit reason', async () => {
+    const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(
+      new Response(null, { status: 204 }),
+    );
+
+    await expect(iamApi.deleteUser('user/42', {
+      version: 7,
+      reason: 'Уволен из компании',
+    })).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/admin/users/user%2F42',
+      expect.objectContaining({
+        method: 'DELETE',
+        cache: 'no-store',
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          version: 7,
+          reason: 'Уволен из компании',
+        }),
+      }),
+    );
+  });
+
   it('resets login protection without requesting throttle state or exposing a count', async () => {
     const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(
       new Response(null, { status: 204 }),

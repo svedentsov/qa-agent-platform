@@ -41,6 +41,7 @@ public class ConfiguredMetricValueCollector implements MetricValueCollector {
                         context.modelVersionId(),
                         context.projectId(),
                         blankToNull(context.agentName()),
+                        context.runId(),
                         toOffset(context.periodStart()),
                         toOffset(context.periodEnd())
                 )
@@ -55,7 +56,8 @@ public class ConfiguredMetricValueCollector implements MetricValueCollector {
     }
 
     private CollectedMetricValue mapResult(AgentOpsMetricDefinition metric, AgentOpsMetricResult result) {
-        Map<String, Object> provenance = sourceMetadata(metric);
+        Map<String, Object> provenance = PersistedMetricResultProvenance.copyOf(result.getProvenance());
+        sourceMetadata(metric).forEach(provenance::putIfAbsent);
         putIfPresent(provenance, "sourceMetricResultId", result.getId() == null ? null : result.getId().toString());
         putIfPresent(provenance, "collectorType", result.getCollectorType());
         provenance.put("calculatedAt", result.getCalculatedAt());

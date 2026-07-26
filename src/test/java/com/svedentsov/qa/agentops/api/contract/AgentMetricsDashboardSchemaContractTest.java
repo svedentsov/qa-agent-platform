@@ -35,6 +35,11 @@ class AgentMetricsDashboardSchemaContractTest {
                         .compareEnd(Instant.parse("2026-04-21T00:00:00Z"))
                         .baselineFound(true)
                         .dataFreshness("scorecard_runtime")
+                        .runtimeRunCount(12)
+                        .scorecardCount(4)
+                        .tokenMeasuredRunCount(10)
+                        .costMeasuredRunCount(9)
+                        .latestDataAt(Instant.parse("2026-04-28T08:05:00Z"))
                         .build())
                 .kpis(List.of(AgentMetricsDashboardResponse.KpiDto.builder()
                         .key("overall_score")
@@ -60,6 +65,9 @@ class AgentMetricsDashboardSchemaContractTest {
                         .failures(2)
                         .hardGateViolations(1)
                         .agentCount(4)
+                        .runCount(12)
+                        .knownOutcomeRunCount(12)
+                        .scoredAgentCount(4)
                         .build()))
                 .agents(List.of(AgentMetricsDashboardResponse.AgentMetricsRowDto.builder()
                         .scorecardId(scorecardId)
@@ -69,11 +77,20 @@ class AgentMetricsDashboardSchemaContractTest {
                         .modelName("gpt-4.1")
                         .score(BigDecimal.valueOf(76.2))
                         .verdict("warn")
+                        .scoreSource("scorecard")
                         .scoreTrend(List.of(AgentMetricsDashboardResponse.TrendPointDto.builder()
                                 .timestamp(OffsetDateTime.parse("2026-04-28T08:00:00Z"))
                                 .value(BigDecimal.valueOf(76.2))
                                 .build()))
+                        .executionStatus("SUCCESS")
+                        .runCount(3)
+                        .knownOutcomeRunCount(3)
+                        .successfulRunCount(2)
+                        .technicalSuccessRate(BigDecimal.valueOf(66.7))
                         .costUsd(BigDecimal.valueOf(12.4))
+                        .totalTokens(4200L)
+                        .tokenMeasuredRunCount(3)
+                        .costMeasuredRunCount(3)
                         .p95LatencySec(BigDecimal.valueOf(3.12))
                         .failures(2)
                         .hardGateViolation(true)
@@ -132,6 +149,8 @@ class AgentMetricsDashboardSchemaContractTest {
                         .violatingAgents(List.of("support-agent"))
                         .violatingMetrics(List.of("policy_compliance"))
                         .highestSeverity("high")
+                        .evaluatedScorecardCount(4)
+                        .evaluationStatus("evaluated")
                         .items(List.of(AgentMetricsDashboardResponse.HardGateItemDto.builder()
                                 .scorecardId(scorecardId)
                                 .agentName("support-agent")
@@ -192,6 +211,11 @@ class AgentMetricsDashboardSchemaContractTest {
         assertHas(header, "compareEnd");
         assertHas(header, "baselineFound");
         assertHas(header, "dataFreshness");
+        assertHas(header, "runtimeRunCount");
+        assertHas(header, "scorecardCount");
+        assertHas(header, "tokenMeasuredRunCount");
+        assertHas(header, "costMeasuredRunCount");
+        assertHas(header, "latestDataAt");
     }
 
     private void assertKpi(JsonNode kpi) {
@@ -219,6 +243,9 @@ class AgentMetricsDashboardSchemaContractTest {
         assertHas(level, "failures");
         assertHas(level, "hardGateViolations");
         assertHas(level, "agentCount");
+        assertHas(level, "runCount");
+        assertHas(level, "knownOutcomeRunCount");
+        assertHas(level, "scoredAgentCount");
     }
 
     private void assertAgent(JsonNode agent) {
@@ -229,8 +256,17 @@ class AgentMetricsDashboardSchemaContractTest {
         assertHas(agent, "modelName");
         assertHas(agent, "score");
         assertHas(agent, "verdict");
+        assertHas(agent, "scoreSource");
         assertHas(agent, "scoreTrend");
+        assertHas(agent, "executionStatus");
+        assertHas(agent, "runCount");
+        assertHas(agent, "knownOutcomeRunCount");
+        assertHas(agent, "successfulRunCount");
+        assertHas(agent, "technicalSuccessRate");
         assertHas(agent, "costUsd");
+        assertHas(agent, "totalTokens");
+        assertHas(agent, "tokenMeasuredRunCount");
+        assertHas(agent, "costMeasuredRunCount");
         assertHas(agent, "p95LatencySec");
         assertHas(agent, "failures");
         assertHas(agent, "hardGateViolation");
@@ -296,6 +332,8 @@ class AgentMetricsDashboardSchemaContractTest {
         assertHas(hardGateSummary, "violatingAgents");
         assertHas(hardGateSummary, "violatingMetrics");
         assertHas(hardGateSummary, "highestSeverity");
+        assertHas(hardGateSummary, "evaluatedScorecardCount");
+        assertHas(hardGateSummary, "evaluationStatus");
         assertHas(hardGateSummary, "items");
 
         JsonNode hardGateItem = hardGateSummary.path("items").get(0);

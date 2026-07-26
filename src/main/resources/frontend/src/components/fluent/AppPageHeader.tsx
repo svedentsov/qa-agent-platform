@@ -23,7 +23,14 @@ export const AppPageHeader = ({
     <div className={styles.pageHeading}>
       {eyebrow && <Text size={200} weight="semibold" className={styles.eyebrow}>{eyebrow}</Text>}
       <Text as="h1" size={600} weight="semibold" className={styles.title}>{title}</Text>
-      {description && <div className={styles.description}><Text size={300}>{description}</Text></div>}
+      {description && (
+        <div
+          className={styles.description}
+          title={typeof description === 'string' ? description : undefined}
+        >
+          <Text size={300}>{description}</Text>
+        </div>
+      )}
       {children}
     </div>
     {actions && <div className={styles.pageActions}>{actions}</div>}

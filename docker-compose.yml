@@ -1,6 +1,87 @@
 # Определение сервисов (контейнеров)
 services:
 
+  # Untrusted binary documents are parsed outside the application process.
+  # This service has no secrets, volumes, data-network access, published ports,
+  # or Internet route. The application sends only document bytes over parser-net.
+  document-parser:
+    build:
+      context: .
+      dockerfile: Dockerfile.tika
+    image: qa-document-parser:3.3.2
+    container_name: rag-document-parser
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m,uid=35002,gid=35002,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+          pids: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9998'"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - parser-net
+
+  # Byte-preserving relay between host Caddy and the egress-isolated application.
+  # It has no secrets or data volumes; only this relay owns the loopback host port.
+  ingress-relay:
+    image: haproxy:3.2.21-alpine@sha256:66e25cc9a8332635f4e897f7f4b1e5622c25f09f0ee23cddc6ce9bdb3a24772a
+    container_name: rag-ingress-relay
+    user: "65532:65532"
+    depends_on:
+      rag-app:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./config/ingress/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m,uid=65532,gid=65532,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
+          pids: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8080"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - ingress
+      - edge
+
   # Сервис Spring Boot приложения (Бэкенд)
   rag-app:
     build:
@@ -8,25 +89,6 @@ services:
       dockerfile: Dockerfile
     image: qa-agent-platform:production
     container_name: rag-app
-    entrypoint:
-      - /bin/bash
-      - -ec
-      - |
-        set -o pipefail
-        secrets_dir=/app/state/secrets
-        secret_file=$$secrets_dir/login-throttle-hmac-secret
-        mkdir -p "$$secrets_dir"
-        chmod 0700 "$$secrets_dir"
-        umask 077
-        if [[ -n "$${APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET:-}" ]]; then
-          printf '%s\n' "$$APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET" > "$$secret_file"
-        elif [[ ! -s "$$secret_file" ]]; then
-          head -c 48 /dev/urandom | base64 | tr -d '\n' > "$$secret_file"
-        fi
-        export APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET="$$(tr -d '\r\n' < "$$secret_file")"
-        exec java -jar app.jar
-    ports:
-      - "127.0.0.1:8080:8080" # Проброс порта приложения
     environment:
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-production}
       - SPRING_FLYWAY_ENABLED=${SPRING_FLYWAY_ENABLED:-true}
@@ -34,30 +96,31 @@ services:
       - APP_SECURITY_DEPLOYMENT_EXPECTED_REPLICAS=${APP_SECURITY_DEPLOYMENT_EXPECTED_REPLICAS:-1}
       - APP_SECURITY_DEPLOYMENT_TRUSTED_PROXY_FORWARDED_HEADERS=${APP_SECURITY_DEPLOYMENT_TRUSTED_PROXY_FORWARDED_HEADERS:-true}
       - APP_SECURITY_CORS_ALLOWED_ORIGIN_PATTERNS=${APP_SECURITY_CORS_ALLOWED_ORIGIN_PATTERNS:-}
+      - APP_SECURITY_AGENT_TEST_ENDPOINT_ENABLED=false
+      - APP_SECURITY_OUTBOUND_ALLOWED_HOSTS=${APP_SECURITY_OUTBOUND_ALLOWED_HOSTS:-}
+      - APP_SECURITY_OUTBOUND_ALLOWED_PORTS=${APP_SECURITY_OUTBOUND_ALLOWED_PORTS:-443}
+      - APP_SECURITY_DOCUMENT_PARSER_BASE_URL=http://document-parser:9998
+      - APP_SECURITY_DOCUMENT_PARSER_TIMEOUT=${APP_SECURITY_DOCUMENT_PARSER_TIMEOUT:-PT30S}
+      - APP_SECURITY_DOCUMENT_PARSER_MAX_RESPONSE_BYTES=${APP_SECURITY_DOCUMENT_PARSER_MAX_RESPONSE_BYTES:-10485760}
+      - APP_SECURITY_INTEGRATION_ENCRYPTION_KEY_FILE=/run/secrets/integration-encryption-key
+      - APP_INTEGRATIONS_GITHUB_WEBHOOK_SECRET_FILE=/run/secrets/github-webhook-secret
+      - APP_INTEGRATIONS_JIRA_WEBHOOK_SECRET_FILE=/run/secrets/jira-webhook-secret
       - APP_DB_RUNTIME_R2DBC_URL=r2dbc:postgresql://postgres:5432/ragdb
       - APP_DB_RUNTIME_JDBC_URL=jdbc:postgresql://postgres:5432/ragdb?sslmode=disable
       - APP_DB_RUNTIME_USERNAME=qa_runtime
-      - APP_DB_RUNTIME_PASSWORD=${APP_DB_RUNTIME_PASSWORD:?APP_DB_RUNTIME_PASSWORD is required}
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/ragdb?sslmode=disable
       - SPRING_DATASOURCE_USERNAME=qa_runtime
-      - SPRING_DATASOURCE_PASSWORD=${APP_DB_RUNTIME_PASSWORD:?APP_DB_RUNTIME_PASSWORD is required}
       - APP_DB_MIGRATION_JDBC_URL=jdbc:postgresql://postgres:5432/ragdb?sslmode=disable
       - APP_DB_MIGRATION_USERNAME=qa_migrator
-      - APP_DB_MIGRATION_PASSWORD=${APP_DB_MIGRATION_PASSWORD:?APP_DB_MIGRATION_PASSWORD is required}
       - APP_DB_AUDIT_QUERY_R2DBC_URL=r2dbc:postgresql://postgres:5432/ragdb
       - APP_DB_AUDIT_QUERY_USERNAME=qa_audit_query
-      - APP_DB_AUDIT_QUERY_PASSWORD=${APP_DB_AUDIT_QUERY_PASSWORD:?APP_DB_AUDIT_QUERY_PASSWORD is required}
       - APP_DB_AUDIT_RETENTION_R2DBC_URL=r2dbc:postgresql://postgres:5432/ragdb
       - APP_DB_AUDIT_RETENTION_USERNAME=qa_audit_retention_operator
-      - APP_DB_AUDIT_RETENTION_PASSWORD=${APP_DB_AUDIT_RETENTION_PASSWORD:?APP_DB_AUDIT_RETENTION_PASSWORD is required}
-      - APP_AUDIT_CURSOR_HMAC_SECRET=${APP_AUDIT_CURSOR_HMAC_SECRET:?APP_AUDIT_CURSOR_HMAC_SECRET is required}
-      - APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET=${APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET:-}
       - APP_AUDIT_EXPORT_ARTIFACT_ROOT=/app/audit-exports
       - APP_SECURITY_IAM_BOOTSTRAP_ENABLED=${APP_SECURITY_IAM_BOOTSTRAP_ENABLED:-false}
       - APP_SECURITY_IAM_BOOTSTRAP_USERNAME=${APP_SECURITY_IAM_BOOTSTRAP_USERNAME:-}
       - APP_SECURITY_IAM_BOOTSTRAP_DISPLAY_NAME=${APP_SECURITY_IAM_BOOTSTRAP_DISPLAY_NAME:-}
       - APP_SECURITY_IAM_BOOTSTRAP_EMAIL=${APP_SECURITY_IAM_BOOTSTRAP_EMAIL:-}
-      - APP_SECURITY_IAM_BOOTSTRAP_PASSWORD=${APP_SECURITY_IAM_BOOTSTRAP_PASSWORD:-}
       - APP_SECURITY_IAM_BOOTSTRAP_ALLOW_INSECURE_LOCAL_DEFAULT=${APP_SECURITY_IAM_BOOTSTRAP_ALLOW_INSECURE_LOCAL_DEFAULT:-false}
       - APP_SECURITY_IAM_BOOTSTRAP_FAIL_ON_EMPTY=${APP_SECURITY_IAM_BOOTSTRAP_FAIL_ON_EMPTY:-true}
       - APP_SECURITY_IAM_AUDIT_ACCESS_OWNER=${APP_SECURITY_IAM_AUDIT_ACCESS_OWNER:-}
@@ -68,14 +131,37 @@ services:
       - SPRING_AI_OLLAMA_BASE_URL=http://ollama:11434
       - APP_INTEGRATIONS_NEO4J_URI=bolt://neo4j:7687
       - APP_INTEGRATIONS_NEO4J_USERNAME=neo4j
-      - APP_INTEGRATIONS_NEO4J_PASSWORD=${APP_INTEGRATIONS_NEO4J_PASSWORD:?APP_INTEGRATIONS_NEO4J_PASSWORD is required}
       - APP_FILE_STORAGE_UPLOAD_DIR=/app/uploads
+      - APP_PROJECT_BASE_PATH=/app/state/agent-workspace
       - APP_AGENT_WORKFLOW_ARTIFACT_STORE_PATH=/app/runtime-artifacts
       - APP_FILE_STORAGE_MAX_FILE_SIZE_MB=${APP_FILE_STORAGE_MAX_FILE_SIZE_MB:-25}
       - APP_AGENT_WORKFLOW_RUNTIME_PLANNER_PROVIDER=${APP_AGENT_WORKFLOW_RUNTIME_PLANNER_PROVIDER:-OLLAMA}
       - APP_AGENT_WORKFLOW_RUNTIME_PLANNER_MODEL_NAME=${APP_AGENT_WORKFLOW_RUNTIME_PLANNER_MODEL_NAME:-}
     volumes:
       - app-data:/app/state
+    secrets:
+      - source: integration_encryption_key
+        target: integration-encryption-key
+      - source: github_webhook_secret
+        target: github-webhook-secret
+      - source: jira_webhook_secret
+        target: jira-webhook-secret
+      - source: db_runtime_password
+        target: spring.r2dbc.password
+      - source: db_runtime_password
+        target: spring.datasource.password
+      - source: db_migration_password
+        target: spring.flyway.password
+      - source: db_audit_query_password
+        target: app.audit.query.database.password
+      - source: db_audit_retention_password
+        target: app.audit.retention.database.password
+      - source: audit_cursor_hmac_secret
+        target: app.audit.cursor.hmac-secret
+      - source: login_throttle_hmac_secret
+        target: app.security.auth.login-throttle.hmac-secret
+      - source: neo4j_password
+        target: app.integrations.neo4j.password
     depends_on:
       # Запускаем приложение только после того, как все зависимости будут "здоровы"
       postgres:
@@ -83,6 +169,8 @@ services:
       ollama:
         condition: service_healthy
       neo4j:
+        condition: service_healthy
+      document-parser:
         condition: service_healthy
     # SystemMetricsService invokes nvidia-smi to populate the GPU section of
     # /api/v1/system/metrics. The application container therefore needs the
@@ -109,8 +197,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "20m"
-        max-file: "5"
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
       interval: 15s
@@ -119,20 +207,29 @@ services:
       start_period: 90s
     restart: unless-stopped
     networks:
-      - backend
+      - edge
+      - data
+      - parser-net
 
   # Сервис PostgreSQL с расширением pgvector
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16@sha256:1d533553fefe4f12e5d80c7b80622ba0c382abb5758856f52983d8789179f0fb
     container_name: rag-postgres
     environment:
       - POSTGRES_USER=user
-      - POSTGRES_PASSWORD=${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD is required}
+      - POSTGRES_PASSWORD_FILE=/run/secrets/postgres-superuser-password
       - POSTGRES_DB=ragdb
-      - APP_DB_MIGRATION_PASSWORD=${APP_DB_MIGRATION_PASSWORD:?APP_DB_MIGRATION_PASSWORD is required}
-      - APP_DB_RUNTIME_PASSWORD=${APP_DB_RUNTIME_PASSWORD:?APP_DB_RUNTIME_PASSWORD is required}
-      - APP_DB_AUDIT_QUERY_PASSWORD=${APP_DB_AUDIT_QUERY_PASSWORD:?APP_DB_AUDIT_QUERY_PASSWORD is required}
-      - APP_DB_AUDIT_RETENTION_PASSWORD=${APP_DB_AUDIT_RETENTION_PASSWORD:?APP_DB_AUDIT_RETENTION_PASSWORD is required}
+    secrets:
+      - source: postgres_superuser_password
+        target: postgres-superuser-password
+      - source: db_migration_password
+        target: db-migration-password
+      - source: db_runtime_password
+        target: db-runtime-password
+      - source: db_audit_query_password
+        target: db-audit-query-password
+      - source: db_audit_retention_password
+        target: db-audit-retention-password
     ports:
       - "127.0.0.1:5432:5432" # Проброс порта для подключения из IDE/локального запуска
     volumes:
@@ -151,8 +248,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "20m"
-        max-file: "5"
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U user -d ragdb" ]
       interval: 10s
@@ -160,7 +257,7 @@ services:
       retries: 5
       start_period: 10s
     networks:
-      - backend
+      - data
 
   # Сервис Ollama для запуска локальных LLM с поддержкой GPU
   ollama:
@@ -195,8 +292,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "20m"
-        max-file: "5"
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: [ "CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1" ]
       interval: 10s
@@ -204,7 +301,7 @@ services:
       retries: 5
       start_period: 120s
     networks:
-      - backend
+      - data
 
   # Инициализатор моделей для Ollama.
   # Этот "одноразовый" контейнер запускается, выполняет скрипт и завершается.
@@ -218,11 +315,11 @@ services:
         condition: service_healthy
     restart: "no"
     networks:
-      - backend
+      - data
 
   # Графовая база данных Neo4j
   neo4j:
-    image: neo4j:5
+    image: neo4j:5.26.28@sha256:362542416de6c09a971484d1893878016cc3b5cdec166e54b1c824a220ecd6b9
     container_name: rag-neo4j
     ports:
       - "127.0.0.1:7474:7474" # Проброс порта для веб-интерфейса
@@ -232,7 +329,10 @@ services:
     tmpfs:
       - /logs:rw,noexec,nosuid,size=64m,mode=1777
     environment:
-      - NEO4J_AUTH=neo4j/${APP_INTEGRATIONS_NEO4J_PASSWORD:?APP_INTEGRATIONS_NEO4J_PASSWORD is required}
+      - NEO4J_AUTH_FILE=/run/secrets/neo4j-auth
+    secrets:
+      - source: neo4j_auth
+        target: neo4j-auth
     restart: unless-stopped
     deploy:
       resources:
@@ -245,19 +345,28 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "20m"
-        max-file: "5"
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
-      test: ["CMD-SHELL", "echo 'RETURN 1' | /var/lib/neo4j/bin/cypher-shell -u neo4j -p \"$${NEO4J_AUTH#*/}\" --format plain"]
+      test:
+        - CMD-SHELL
+        - >-
+          auth="$$(tr -d '\r\n' </run/secrets/neo4j-auth)" &&
+          export NEO4J_USERNAME="$${auth%%/*}" &&
+          export NEO4J_PASSWORD="$${auth#*/}" &&
+          /var/lib/neo4j/bin/cypher-shell --non-interactive
+          --format plain 'RETURN 1' >/dev/null
       interval: 10s
       timeout: 10s
       retries: 10
       start_period: 30s
     networks:
-      - backend
+      - data
 
 # Определение именованных томов для персистентного хранения данных
 volumes:
+  caddy-data:
+    driver: local
   postgres-data:
     driver: local
   ollama-data:
@@ -269,5 +378,42 @@ volumes:
 
 # Определение сетей для взаимодействия сервисов
 networks:
-  backend:
+  ingress:
     driver: bridge
+  edge:
+    driver: bridge
+    # Host Caddy reaches the loopback-published application port. Keeping every
+    # application network internal removes a default Internet route from rag-app.
+    internal: true
+  data:
+    driver: bridge
+    internal: true
+  parser-net:
+    driver: bridge
+    internal: true
+
+secrets:
+  integration_encryption_key:
+    file: ${APP_SECURITY_INTEGRATION_ENCRYPTION_KEY_FILE:-./.secrets/integration-encryption-key}
+  github_webhook_secret:
+    file: ${APP_INTEGRATIONS_GITHUB_WEBHOOK_SECRET_FILE:-./.secrets/github-webhook-secret}
+  jira_webhook_secret:
+    file: ${APP_INTEGRATIONS_JIRA_WEBHOOK_SECRET_FILE:-./.secrets/jira-webhook-secret}
+  postgres_superuser_password:
+    file: ${POSTGRES_SUPERUSER_PASSWORD_FILE:-./.secrets/postgres-superuser-password}
+  db_migration_password:
+    file: ${APP_DB_MIGRATION_PASSWORD_FILE:-./.secrets/db-migration-password}
+  db_runtime_password:
+    file: ${APP_DB_RUNTIME_PASSWORD_FILE:-./.secrets/db-runtime-password}
+  db_audit_query_password:
+    file: ${APP_DB_AUDIT_QUERY_PASSWORD_FILE:-./.secrets/db-audit-query-password}
+  db_audit_retention_password:
+    file: ${APP_DB_AUDIT_RETENTION_PASSWORD_FILE:-./.secrets/db-audit-retention-password}
+  audit_cursor_hmac_secret:
+    file: ${APP_AUDIT_CURSOR_HMAC_SECRET_FILE:-./.secrets/audit-cursor-hmac-secret}
+  login_throttle_hmac_secret:
+    file: ${APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET_FILE:-./.secrets/login-throttle-hmac-secret}
+  neo4j_password:
+    file: ${APP_INTEGRATIONS_NEO4J_PASSWORD_FILE:-./.secrets/neo4j-password}
+  neo4j_auth:
+    file: ${NEO4J_AUTH_FILE:-./.secrets/neo4j-auth}

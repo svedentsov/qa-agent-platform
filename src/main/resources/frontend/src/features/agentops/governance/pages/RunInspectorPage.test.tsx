@@ -208,7 +208,7 @@ const inspectorResponse: RunInspectorResponse = {
   },
 };
 
-const mockPage = (navigate = vi.fn()) => {
+const mockPage = (navigate = vi.fn(), response = inspectorResponse) => {
   vi.mocked(useRouter).mockReturnValue({
     pathname: '/agentops/run-inspector',
     search: '?runId=run-1&selectedSignalCode=response_time',
@@ -216,7 +216,7 @@ const mockPage = (navigate = vi.fn()) => {
     navigate,
   });
   vi.mocked(useRunInspector).mockReturnValue({
-    data: inspectorResponse,
+    data: response,
     isLoading: false,
     isFetching: false,
     error: null,
@@ -242,7 +242,168 @@ describe('RunInspectorPage', () => {
     expect(screen.getByText('Итоговая оценка')).toBeTruthy();
     expect(screen.getByText('Структурированный вывод обязателен')).toBeTruthy();
     expect(screen.getByText('Оптимизировать время ответа')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'ID запуска' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Граф связей' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Аудит' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Сценарий' })).toBeNull();
+    expect(screen.getAllByText('98%')[0].className).toContain('statusSuccess');
     expect(screen.queryByText(/Export|Import|Download|Скачать|Экспорт|Импорт/i)).toBeNull();
+  });
+
+  it('opens the run list from the breadcrumb', async () => {
+    const user = userEvent.setup();
+    const navigate = mockPage();
+
+    render(<RunInspectorPage />);
+
+    await user.click(screen.getByRole('button', { name: 'Запуски' }));
+
+    expect(navigate).toHaveBeenCalledWith('/ai-agent-testing/trajectories');
+  });
+
+  it('copies the selected signal payload and confirms the action', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    mockPage();
+
+    render(<RunInspectorPage />);
+
+    await user.click(screen.getByRole('button', { name: 'Копировать' }));
+
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('"value": 1450'));
+    expect(screen.getByRole('button', { name: 'Скопировано' })).toBeTruthy();
+  });
+
+  it('shows an honest empty state for a requested signal that was not extracted', () => {
+    mockPage(vi.fn(), {
+      ...inspectorResponse,
+      selectedContext: {
+        ...inspectorResponse.selectedContext,
+        selectedSignalCode: 'structured_output',
+      },
+    });
+
+    render(<RunInspectorPage />);
+
+    expect(screen.getByText('Содержимое сигнала: structured_output')).toBeTruthy();
+    expect(screen.getByText('Сигнал не извлечён в этом запуске')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Копировать' })).toBeNull();
+  });
+
+  it('does not present a missing score as zero', () => {
+    mockPage(vi.fn(), {
+      ...inspectorResponse,
+      runHeader: {
+        ...inspectorResponse.runHeader,
+        totalScore: null,
+        adjustedScore: null,
+        confidence: null,
+        verdict: null,
+      },
+      scoreSummary: null,
+    });
+
+    render(<RunInspectorPage />);
+
+    expect(screen.getByText('Оценка не рассчитана')).toBeTruthy();
+    expect(screen.getByText('нет оценки')).toBeTruthy();
+    expect(screen.queryByText('/100')).toBeNull();
+  });
+
+  it('shows the base score separately when hard rules adjust it', () => {
+    mockPage();
+
+    render(<RunInspectorPage />);
+
+    expect(screen.getByText('Базовая оценка')).toBeTruthy();
+    expect(screen.getByText('78 / 100')).toBeTruthy();
+    expect(screen.getByText(/с учётом жёстких правил/)).toBeTruthy();
+  });
+
+  it('renders the catalog unit for a derived metric', () => {
+    mockPage(vi.fn(), {
+      ...inspectorResponse,
+      extractedSignals: [
+        ...inspectorResponse.extractedSignals,
+        {
+          id: 'metric-signal-1',
+          signalCode: 'p95_latency_sec',
+          displayName: 'Задержка p95',
+          rawValue: 0.079,
+          rawValuePreview: '0.079',
+          unit: 'sec',
+          sourceEvent: 'agent_execution_history',
+          extractionRule: 'percentile(latency_sec, 95)',
+          quality: 0.98,
+          qualityStatus: 'high',
+          usedMetricCodes: ['p95_latency_sec'],
+          usedMetricLabel: 'Задержка p95',
+          contribution: 0.05,
+          contributionLabel: '+5%',
+          payload: { value: 0.079 },
+        },
+      ],
+    });
+
+    render(<RunInspectorPage />);
+
+    expect(screen.getByRole('row', { name: /p95_latency_sec.*0\.079.*с/ })).toBeTruthy();
+  });
+
+  it('does not claim signal completeness when no metrics were calculated', () => {
+    mockPage(vi.fn(), {
+      ...inspectorResponse,
+      runHeader: {
+        ...inspectorResponse.runHeader,
+        scorecardId: null,
+      },
+      metricsImpact: [],
+      missingSignals: [],
+    });
+
+    render(<RunInspectorPage />);
+
+    expect(screen.getByText('Полнота сигналов: не оценена')).toBeTruthy();
+    expect(screen.getByText('Нет рассчитанных метрик: обязательность сигналов для этого запуска не определена.')).toBeTruthy();
+    expect(screen.queryByText('Обязательные сигналы присутствуют.')).toBeNull();
+  });
+
+  it('shows and expands hidden rail items in the compact layout', async () => {
+    const user = userEvent.setup();
+    mockPage(vi.fn(), {
+      ...inspectorResponse,
+      missingSignals: Array.from({ length: 6 }, (_, index) => ({
+        ...inspectorResponse.missingSignals[0],
+        signalCode: `missing_signal_${index}`,
+        displayName: `Недостающий сигнал ${index}`,
+      })),
+      suspiciousValues: Array.from({ length: 6 }, (_, index) => ({
+        ...inspectorResponse.suspiciousValues[0],
+        signalCode: `suspicious_signal_${index}`,
+        displayName: `Подозрительное значение ${index}`,
+      })),
+      triggeredChecks: Array.from({ length: 5 }, (_, index) => ({
+        ...inspectorResponse.triggeredChecks[0],
+        code: `triggered_check_${index}`,
+        name: `Сработавшая проверка ${index}`,
+      })),
+    });
+
+    render(<RunInspectorPage />);
+
+    expect(screen.getByText('Ещё сигналов: 1')).toBeTruthy();
+    expect(screen.getByText('Ещё значений: 1')).toBeTruthy();
+    expect(screen.getByText('Ещё проверок: 1')).toBeTruthy();
+    expect(screen.queryByText('Недостающий сигнал 5')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Ещё сигналов: 1' }));
+
+    expect(screen.getByText('Недостающий сигнал 5')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Свернуть' })).toBeTruthy();
   });
 
   it('filters extracted signals', async () => {

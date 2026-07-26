@@ -27,7 +27,12 @@ public class FeedbackClusterer {
 
         return Mono.fromCallable(() -> {
             if (feedbackItems == null || feedbackItems.isEmpty()) {
-                return generateDemoClusterReport();
+                return FeedbackClusterReport.builder()
+                        .clusters(List.of())
+                        .topThemes(List.of())
+                        .outliers(List.of())
+                        .totalItems(0)
+                        .build();
             }
             return performClustering(feedbackItems, numClusters, minClusterSize);
         });

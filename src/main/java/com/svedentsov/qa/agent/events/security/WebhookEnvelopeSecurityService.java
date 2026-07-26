@@ -1,5 +1,7 @@
 package com.svedentsov.qa.agent.events.security;
 
+import com.svedentsov.qa.shared.security.SecurityBoundaryMetrics;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Service;
@@ -11,17 +13,50 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HexFormat;
-import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class WebhookEnvelopeSecurityService {
 
     private static final int MAX_BODY_BYTES = 1_048_576;
+    private static final int DEFAULT_MAX_REPLAY_ENTRIES = 10_000;
 
-    private final Set<String> processedDigests = ConcurrentHashMap.newKeySet();
+    private final Map<String, Instant> processedDigests = new ConcurrentHashMap<>();
+    private final Clock clock;
+    private final Duration replayTtl;
+    private final int maxReplayEntries;
+    private final SecurityBoundaryMetrics metrics;
+
+    public WebhookEnvelopeSecurityService() {
+        this(Clock.systemUTC(), Duration.ofHours(24), DEFAULT_MAX_REPLAY_ENTRIES, null);
+    }
+
+    @Autowired
+    public WebhookEnvelopeSecurityService(SecurityBoundaryMetrics metrics) {
+        this(Clock.systemUTC(), Duration.ofHours(24), DEFAULT_MAX_REPLAY_ENTRIES, metrics);
+    }
+
+    WebhookEnvelopeSecurityService(Clock clock, Duration replayTtl, int maxReplayEntries) {
+        this(clock, replayTtl, maxReplayEntries, null);
+    }
+
+    private WebhookEnvelopeSecurityService(
+            Clock clock,
+            Duration replayTtl,
+            int maxReplayEntries,
+            SecurityBoundaryMetrics metrics
+    ) {
+        this.clock = clock;
+        this.replayTtl = replayTtl;
+        this.maxReplayEntries = maxReplayEntries;
+        this.metrics = metrics;
+    }
 
     public void requireBodyWithinLimit(String payload) {
         int size = payload == null ? 0 : payload.getBytes(StandardCharsets.UTF_8).length;
@@ -33,12 +68,6 @@ public class WebhookEnvelopeSecurityService {
     public void requireHeader(String value, String headerName) {
         if (!StringUtils.hasText(value)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Отсутствует обязательный заголовок вебхука: " + safe(headerName));
-        }
-    }
-
-    public void requireToken(String value, String tokenName) {
-        if (!StringUtils.hasText(value)) {
-            throw unauthorized();
         }
     }
 
@@ -58,19 +87,28 @@ public class WebhookEnvelopeSecurityService {
         }
     }
 
-    public boolean usesDefaultSecret(String secret) {
-        String normalized = safe(secret).trim().toLowerCase(Locale.ROOT);
-        return normalized.isBlank()
-                || normalized.startsWith("your_")
-                || normalized.contains("super_secret")
-                || normalized.contains("secret_token")
-                || normalized.contains("secret-token")
-                || "changeme".equals(normalized);
-    }
-
     public boolean markFirstDelivery(String platform, String eventType, String actorKey, String payload) {
         String digest = digest(safe(platform) + "|" + safe(eventType) + "|" + safe(actorKey) + "|" + safe(payload));
-        return processedDigests.add(digest);
+        Instant now = clock.instant();
+        processedDigests.entrySet().removeIf(entry -> !entry.getValue().isAfter(now));
+        if (processedDigests.size() >= maxReplayEntries && !processedDigests.containsKey(digest)) {
+            recordWebhookRejection(platform, "replay_capacity");
+            return false;
+        }
+
+        AtomicBoolean accepted = new AtomicBoolean(false);
+        processedDigests.compute(digest, (ignored, existing) -> {
+            if (existing == null || !existing.isAfter(now)) {
+                accepted.set(true);
+                return now.plus(replayTtl);
+            }
+            return existing;
+        });
+        boolean firstDelivery = accepted.get();
+        if (!firstDelivery) {
+            recordWebhookRejection(platform, "replay");
+        }
+        return firstDelivery;
     }
 
     public void releaseDelivery(String platform, String eventType, String actorKey, String payload) {
@@ -93,6 +131,12 @@ public class WebhookEnvelopeSecurityService {
 
     private String safe(String value) {
         return value == null ? "" : value;
+    }
+
+    private void recordWebhookRejection(String platform, String reason) {
+        if (metrics != null) {
+            metrics.webhookRejected(platform, reason);
+        }
     }
 
     private boolean isLoopback(ServerHttpRequest request) {

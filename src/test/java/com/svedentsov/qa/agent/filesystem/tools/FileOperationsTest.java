@@ -17,6 +17,9 @@ class FileOperationsTest {
     @TempDir
     Path projectRoot;
 
+    @TempDir
+    Path outsideRoot;
+
     @Test
     void readsFileInsideProjectRoot() throws Exception {
         Files.writeString(projectRoot.resolve("allowed.txt"), "локальное содержимое");
@@ -47,6 +50,31 @@ class FileOperationsTest {
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(IllegalArgumentException.class)
                         .hasMessageContaining("Небезопасное значение поля fileSystemPath"))
+                .verify();
+    }
+
+    @Test
+    void rejectsSymbolicLinkBeforeFileOperation() throws Exception {
+        Path link = projectRoot.resolve("linked");
+        try {
+            Files.createSymbolicLink(link, outsideRoot);
+        } catch (IOException | UnsupportedOperationException error) {
+            if (!System.getProperty("os.name", "").toLowerCase().contains("win")) {
+                throw error;
+            }
+            Process junction = new ProcessBuilder(
+                    "cmd.exe", "/c", "mklink", "/J", link.toString(), outsideRoot.toString()
+            ).redirectErrorStream(true).start();
+            int exitCode = junction.waitFor();
+            assertThat(exitCode)
+                    .as("Windows junction creation must succeed when symbolic links are unavailable")
+                    .isZero();
+        }
+
+        StepVerifier.create(fileOperations().execute("read", "linked/secret.txt", null, null, null, false))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessageContaining("символические ссылки"))
                 .verify();
     }
 

@@ -218,6 +218,12 @@ describe('ScrollOverlay wheel routing', () => {
       writable: true,
     });
 
+    const outsidePointerMoveEvent = new Event('pointermove');
+    Object.defineProperties(outsidePointerMoveEvent, {
+      clientX: { configurable: true, value: 600 },
+      clientY: { configurable: true, value: 600 },
+    });
+    window.dispatchEvent(outsidePointerMoveEvent);
     fireEvent.scroll(scrollArea);
 
     const verticalOverlay = await waitFor(() => {
@@ -236,6 +242,157 @@ describe('ScrollOverlay wheel routing', () => {
 
     await waitFor(() => {
       expect(verticalOverlay.className).toContain('overlayVisible');
+    });
+  });
+
+  it('uses thin, thick, and suppressed states for a sidebar overlay', async () => {
+    const renderOverlay = (hidden = false) => (
+      <div data-testid="hover-parent">
+        <ScrollOverlay
+          data-testid="scroll-area"
+          hidden={hidden}
+          hideHorizontalScrollbar
+          hideScrollbarsWhenIdle
+          scrollRight={false}
+          verticalOverlayScope="parent"
+          verticalScrollbarVariant="sidebar-overlay"
+        >
+          <div>Tall navigation</div>
+        </ScrollOverlay>
+      </div>
+    );
+    const { rerender } = render(renderOverlay());
+    const hoverParent = screen.getByTestId('hover-parent') as HTMLDivElement;
+    const scrollArea = screen.getByTestId('scroll-area') as HTMLDivElement;
+
+    defineElementMetric(scrollArea, 'scrollWidth', 400);
+    defineElementMetric(scrollArea, 'clientWidth', 400);
+    defineElementMetric(scrollArea, 'scrollHeight', 1000);
+    defineElementMetric(scrollArea, 'clientHeight', 300);
+    defineElementRect(scrollArea, {
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 300,
+      width: 400,
+      height: 300,
+    });
+    defineElementRect(hoverParent, {
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 300,
+      width: 400,
+      height: 300,
+    });
+    Object.defineProperty(scrollArea, 'scrollTop', {
+      configurable: true,
+      value: 0,
+      writable: true,
+    });
+
+    const initialOutsidePointerMoveEvent = new Event('pointermove');
+    Object.defineProperties(initialOutsidePointerMoveEvent, {
+      clientX: { configurable: true, value: 600 },
+      clientY: { configurable: true, value: 600 },
+    });
+    window.dispatchEvent(initialOutsidePointerMoveEvent);
+    fireEvent.scroll(scrollArea);
+
+    const verticalOverlay = await waitFor(() => {
+      const overlay = document.querySelector('[data-scrollbar-variant="sidebar-overlay"]') as HTMLDivElement | null;
+      expect(overlay).not.toBeNull();
+      expect(overlay?.className).toContain('overlayHiddenIdle');
+      expect(overlay?.getAttribute('data-scrollbar-emphasis')).toBe('thin');
+      const track = overlay?.querySelector('[data-scrollbar-track="true"]') as HTMLDivElement | null;
+      const thumb = overlay?.querySelector('[data-scrollbar-thumb="true"]') as HTMLDivElement | null;
+      expect(track).not.toBeNull();
+      expect(thumb).not.toBeNull();
+      expect(overlay?.querySelector('button')).toBeNull();
+      return overlay as HTMLDivElement;
+    });
+
+    const pointerMoveEvent = new Event('pointermove');
+    Object.defineProperties(pointerMoveEvent, {
+      clientX: { configurable: true, value: 24 },
+      clientY: { configurable: true, value: 24 },
+    });
+    window.dispatchEvent(pointerMoveEvent);
+
+    await waitFor(() => {
+      expect(verticalOverlay.className).toContain('overlayVisible');
+    });
+
+    const scrollbarPointerMoveEvent = new Event('pointermove');
+    Object.defineProperties(scrollbarPointerMoveEvent, {
+      clientX: { configurable: true, value: 398 },
+      clientY: { configurable: true, value: 24 },
+    });
+    window.dispatchEvent(scrollbarPointerMoveEvent);
+    await waitFor(() => {
+      expect(verticalOverlay.getAttribute('data-scrollbar-emphasis')).toBe('thick');
+    });
+
+    window.dispatchEvent(pointerMoveEvent);
+    await waitFor(() => {
+      expect(verticalOverlay.getAttribute('data-scrollbar-emphasis')).toBe('thin');
+    });
+
+    rerender(renderOverlay(true));
+    await waitFor(() => {
+      expect(document.querySelector('[data-scrollbar-variant="sidebar-overlay"]')).toBeNull();
+    });
+  });
+
+  it('blocks interaction with the interface while the scrollbar thumb is held', async () => {
+    render(
+      <ScrollOverlay data-testid="scroll-area" hideHorizontalScrollbar scrollRight={false}>
+        <button type="button">Underlying action</button>
+      </ScrollOverlay>
+    );
+
+    const scrollArea = screen.getByTestId('scroll-area') as HTMLDivElement;
+    defineElementMetric(scrollArea, 'scrollWidth', 400);
+    defineElementMetric(scrollArea, 'clientWidth', 400);
+    defineElementMetric(scrollArea, 'scrollHeight', 1000);
+    defineElementMetric(scrollArea, 'clientHeight', 300);
+    defineElementRect(scrollArea, {
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 300,
+      width: 400,
+      height: 300,
+    });
+    Object.defineProperty(scrollArea, 'scrollTop', {
+      configurable: true,
+      value: 0,
+      writable: true,
+    });
+
+    fireEvent.scroll(scrollArea);
+
+    const thumb = await waitFor(() => {
+      const element = document.querySelector('[data-scrollbar-thumb="true"]') as HTMLDivElement | null;
+      expect(element).not.toBeNull();
+      return element as HTMLDivElement;
+    });
+
+    fireEvent.mouseDown(thumb, { button: 0, clientY: 20 });
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-scrollbar-interaction-shield="true"]')).not.toBeNull();
+      expect(document.querySelector('[data-scrollbar-dragging="true"]')).not.toBeNull();
+      expect(document.body.style.userSelect).toBe('none');
+    });
+
+    fireEvent.mouseMove(document, { clientY: 80 });
+    fireEvent.mouseUp(document);
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-scrollbar-interaction-shield="true"]')).toBeNull();
+      expect(document.querySelector('[data-scrollbar-dragging="true"]')).toBeNull();
+      expect(document.body.style.userSelect).toBe('');
     });
   });
 

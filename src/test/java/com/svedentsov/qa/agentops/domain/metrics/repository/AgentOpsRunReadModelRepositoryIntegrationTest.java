@@ -142,6 +142,57 @@ class AgentOpsRunReadModelRepositoryIntegrationTest {
     }
 
     @Test
+    void shouldExtractPromotedSkillTokenUsageForRunById() {
+        UUID id = UUID.randomUUID();
+        OffsetDateTime startedAt = OffsetDateTime.of(2026, 4, 23, 10, 45, 0, 0, ZoneOffset.UTC);
+
+        databaseClient.sql("""
+                        INSERT INTO agent_execution_history
+                        (id, agent_name, status, duration_ms, started_at, project_id, input_payload, output_result)
+                        VALUES (:id, :agentName, :status, :durationMs, :startedAt, :projectId, CAST(:inputPayload AS jsonb), CAST(:outputResult AS jsonb))
+                        """)
+                .bind("id", id)
+                .bind("agentName", "test-case-generator")
+                .bind("status", "SUCCESS")
+                .bind("durationMs", 9781L)
+                .bind("startedAt", startedAt)
+                .bindNull("projectId", UUID.class)
+                .bind("inputPayload", "{}")
+                .bind("outputResult", """
+                        {
+                          "data": {
+                            "inputTokens": 321,
+                            "outputTokens": 123,
+                            "totalTokens": 444,
+                            "modelName": "gpt-oss:20b",
+                            "usage": {
+                              "promptTokens": 321,
+                              "completionTokens": 123,
+                              "totalTokens": 444,
+                              "modelName": "gpt-oss:20b"
+                            }
+                          },
+                          "metrics": {
+                            "inputTokens": 321,
+                            "outputTokens": 123,
+                            "totalTokens": 444
+                          }
+                        }
+                        """)
+                .then()
+                .block();
+
+        StepVerifier.create(repository.findRunById(id, null))
+                .assertNext(row -> {
+                    assertEquals("gpt-oss:20b", row.modelName());
+                    assertEquals(321, row.inputTokens());
+                    assertEquals(123, row.outputTokens());
+                    assertEquals(444, row.totalTokens());
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void shouldRespectProjectFilter() {
         UUID projectA = UUID.randomUUID();
         UUID projectB = UUID.randomUUID();
@@ -156,6 +207,7 @@ class AgentOpsRunReadModelRepositoryIntegrationTest {
         StepVerifier.create(repository.findRuns(start, end, projectA, 10).collectList())
                 .assertNext(rows -> {
                     assertEquals(1, rows.size());
+                    assertEquals(projectA, rows.getFirst().projectId());
                 })
                 .verifyComplete();
     }

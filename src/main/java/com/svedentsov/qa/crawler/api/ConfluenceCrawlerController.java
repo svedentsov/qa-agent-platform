@@ -24,7 +24,7 @@ public class ConfluenceCrawlerController {
             @PathVariable String spaceKey,
             @RequestParam(defaultValue = "docs") String category,
             @RequestParam(required = false) UUID integrationId) {
-        return crawlerService.crawlSpaceAsync(spaceKey, category, integrationId)
+        return crawlerService.crawlSpaceForCurrentUser(spaceKey, category, integrationId)
                 .map(started -> started
                         ? ResponseEntity.accepted().<Void>build()
                         : ResponseEntity.status(409).<Void>build()

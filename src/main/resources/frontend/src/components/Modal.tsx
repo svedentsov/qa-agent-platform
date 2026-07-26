@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { FC, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { acquireBodyClass } from '../security/cspBodyClasses';
 import styles from './Modal.module.css';
 
 export interface ModalProps {
@@ -73,7 +74,7 @@ export const Modal: FC<ModalProps> = ({
         ? document.activeElement
         : null;
       document.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
+      const releaseScrollLock = acquireBodyClass('qa-body-scroll-locked');
 
       const focusTimer = window.setTimeout(() => {
         const firstFocusable = modalContentRef.current?.querySelector<HTMLElement>(focusableSelector);
@@ -83,7 +84,7 @@ export const Modal: FC<ModalProps> = ({
       return () => {
         window.clearTimeout(focusTimer);
         document.removeEventListener('keydown', handleKeyDown);
-        document.body.style.overflow = 'auto';
+        releaseScrollLock();
         previouslyFocusedRef.current?.focus();
         previouslyFocusedRef.current = null;
       };
@@ -91,7 +92,6 @@ export const Modal: FC<ModalProps> = ({
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'auto';
     };
   }, [isOpen, onClose]);
 

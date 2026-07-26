@@ -5,7 +5,7 @@ import com.svedentsov.qa.assistant.contract.AssistantTurnPort;
 import com.svedentsov.qa.orchestration.journal.TurnJournalQueryService;
 import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
 import com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry;
-import com.svedentsov.qa.orchestration.runtime.AssistantTurnAuthorizationLeaseRegistry;
+import com.svedentsov.qa.orchestration.runtime.approval.AssistantTurnAuthorizationLeaseRegistry;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;

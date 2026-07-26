@@ -3,15 +3,12 @@ import { Button as FluentButton, tokens } from '@fluentui/react-components';
 import {
   ArrowLeft,
   BadgeCheck,
-  CalendarDays,
   CheckCircle2,
-  ChevronRight,
   CircleDot,
   Code2,
   PlayCircle,
   PlusCircle,
   RefreshCw,
-  Search,
   Settings2,
   StopCircle,
 } from 'lucide-react';
@@ -27,7 +24,10 @@ import {
 } from 'recharts';
 import { useRouter } from '../../../../hooks/useRouter';
 import { AppDialog } from '../../../../components/fluent/AppDialog';
+import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
 import { useUserStore } from '../../../../state/useUserStore';
+import { AgentOpsGovernanceTemplate } from '../../governance/templates/AgentOpsGovernanceTemplate';
+import { MetricsFilterBar } from '../../metrics/components/MetricsFilterBar';
 import {
   useCreateAbExperiment,
   useAbExperimentDetails,
@@ -39,13 +39,14 @@ import {
 import {
   AbExperimentCreateRequest,
   AbExperimentDetailsResponse,
+  AbExperimentListItem,
   AbMetricComparisonRow,
   AbPromptDiff,
   AbRunProgress,
   AbVariantPane,
 } from '../types';
 import styles from '../styles/AbExperimentsPage.module.css';
-import { Button, Input, Label, Textarea } from '@fluentui/react-components';
+import { Button, Field, Input, Label, SearchBox, Textarea } from '@fluentui/react-components';
 
 const STATUS_LABELS: Record<string, string> = {
   COMPLETED: 'Завершён',
@@ -245,12 +246,74 @@ const codeLines = (content: string): string[] => content.split(/\r?\n/);
 const AbExperimentsList: React.FC = () => {
   const { navigate } = useRouter();
   const currentUser = useUserStore((state) => state.user);
-  const { data, isLoading, isError, error } = useAbExperiments({ limit: 50 });
+  const { data, isLoading, isError, error, isFetching, refetch } = useAbExperiments({ limit: 50 });
   const createExperiment = useCreateAbExperiment();
   const [isCreateOpen, setCreateOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [createForm, setCreateForm] = useState<CreateFormState>(initialCreateForm);
   const [createError, setCreateError] = useState<string | null>(null);
   const listError = isError ? errorText(error, 'Не удалось загрузить список экспериментов.') : null;
+  const experiments = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase('ru');
+    if (!query) return data?.items ?? [];
+
+    return (data?.items ?? []).filter((item) => [
+      item.name,
+      item.code,
+      item.description,
+      item.scenarioName,
+      item.agentName,
+      item.environment,
+      item.ownerName,
+    ].some((value) => value?.toLocaleLowerCase('ru').includes(query)));
+  }, [data?.items, searchQuery]);
+  const experimentColumns: AppDataGridColumn<AbExperimentListItem>[] = [
+    {
+      columnId: 'experiment',
+      label: 'Эксперимент',
+      minWidth: 250,
+      compare: (left, right) => left.name.localeCompare(right.name, 'ru'),
+      renderCell: (item) => (
+        <div className={styles.experimentIdentity}>
+          <strong>{item.name}</strong>
+          <span>{item.description ?? item.code ?? DASH}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'status',
+      label: 'Статус',
+      minWidth: 140,
+      renderCell: (item) => (
+        <span className={`${styles.statusPill} ${cssTone(item.status)}`}>{statusLabel(item.status)}</span>
+      ),
+    },
+    {
+      columnId: 'context',
+      label: 'Контекст',
+      minWidth: 210,
+      renderCell: (item) => (
+        <div className={styles.experimentContext}>
+          <strong>{item.agentName ?? item.scenarioName ?? 'Общий эксперимент'}</strong>
+          <span>{[item.environment, item.modelName].filter(Boolean).join(' · ') || DASH}</span>
+        </div>
+      ),
+    },
+    {
+      columnId: 'period',
+      label: 'Период',
+      minWidth: 180,
+      compare: (left, right) => (left.periodStart ?? '').localeCompare(right.periodStart ?? ''),
+      renderCell: (item) => `${formatDate(item.periodStart)} – ${formatDate(item.periodEnd)}`,
+    },
+    {
+      columnId: 'confidence',
+      label: 'Уверенность',
+      minWidth: 125,
+      compare: (left, right) => (left.confidence ?? -1) - (right.confidence ?? -1),
+      renderCell: (item) => formatPercent(item.confidence),
+    },
+  ];
 
   const updateCreateField = (field: keyof CreateFormState) => (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -324,58 +387,52 @@ const AbExperimentsList: React.FC = () => {
   };
 
   return (
-    <div className={styles.listPage}>
-      <header className={styles.listHeader}>
-        <div>
-          <h1>A/B-эксперименты</h1>
-          <p>Сравнение базовой и экспериментальной версий промптов, метрик качества, проблемных кейсов и решений по продвижению.</p>
-        </div>
-        <Button type="button" className={styles.listCreateButton} onClick={() => setCreateOpen(true)}>
-          <PlusCircle size={18} />
+    <AgentOpsGovernanceTemplate
+      title="A/B-эксперименты"
+      subtitle="Сравнение версий промптов, метрик качества и решений по продвижению."
+      toolbar={(
+        <Button appearance="primary" icon={<PlusCircle size={18} />} onClick={() => setCreateOpen(true)}>
           Создать эксперимент
         </Button>
-      </header>
+      )}
+    >
+      <MetricsFilterBar
+        label="Фильтры экспериментов"
+        resultCount={experiments.length}
+        resultLabel="экспериментов"
+        isRefreshing={isFetching}
+        onRefresh={() => void refetch()}
+        onReset={() => setSearchQuery('')}
+        showReset={Boolean(searchQuery)}
+      >
+        <Field label="Поиск">
+          <SearchBox
+            value={searchQuery}
+            onChange={(_, details) => setSearchQuery(details.value)}
+            placeholder="Название, код, агент или среда"
+          />
+        </Field>
+      </MetricsFilterBar>
 
-      <section className={styles.listPanel}>
-        <div className={styles.listPanelHeader}>
-          <div className={styles.searchBox}>
-            <Search size={16} />
-            <span>Все эксперименты</span>
-          </div>
-        </div>
-        {isLoading ? <div className={styles.emptyState}>Загрузка A/B-экспериментов...</div> : null}
-        {listError ? <div className={styles.emptyState}>{listError}</div> : null}
-        {!isLoading && !isError && !data?.items.length ? (
-          <div className={styles.emptyState}>Пока нет A/B-экспериментов.</div>
-        ) : null}
-        {data?.items.length ? (
-          <div className={styles.listTable}>
-            <div className={styles.listHead}>
-              <span>Эксперимент</span>
-              <span>Описание</span>
-              <span>Статус</span>
-              <span>Период</span>
-              <span>Уверенность</span>
-              <span />
-            </div>
-            {data.items.map((item) => (
-              <Button
-                type="button"
-                key={item.id}
-                className={styles.listRow}
-                onClick={() => navigate(`/agentops/ab-experiments/${item.id}`)}
-              >
-                <span><strong>{item.name}</strong></span>
-                <span className={styles.listDescription}>{item.description ?? item.code ?? '—'}</span>
-                <span className={`${styles.statusPill} ${cssTone(item.status)}`}>{statusLabel(item.status)}</span>
-                <span>{formatDate(item.periodStart)} - {formatDate(item.periodEnd)}</span>
-                <span>{formatPercent(item.confidence)}</span>
-                <ChevronRight size={18} />
-              </Button>
-            ))}
-          </div>
-        ) : null}
-      </section>
+      {listError ? <div className={styles.emptyState}>{listError}</div> : (
+        <AppDataGrid
+          className={styles.experimentsGrid}
+          items={experiments}
+          columns={experimentColumns}
+          getRowId={(item) => item.id}
+          getRowLabel={(item) => `${item.name}, ${statusLabel(item.status)}`}
+          ariaLabel="A/B-эксперименты"
+          loading={isLoading}
+          emptyTitle={searchQuery ? 'Эксперименты не найдены' : 'Пока нет A/B-экспериментов'}
+          emptyDescription={searchQuery
+            ? 'Измените поисковый запрос или сбросьте фильтр.'
+            : 'Создайте первый эксперимент для сравнения версий промпта.'}
+          onRowClick={(item) => navigate(`/agentops/ab-experiments/${item.id}`)}
+          pageSize={25}
+          pageResetKey={searchQuery}
+          responsiveCards
+        />
+      )}
 
       {isCreateOpen ? (
         <AppDialog
@@ -486,7 +543,7 @@ const AbExperimentsList: React.FC = () => {
           </form>
         </AppDialog>
       ) : null}
-    </div>
+    </AgentOpsGovernanceTemplate>
   );
 };
 
@@ -806,28 +863,35 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
   }
 
   return (
-    <div className={styles.detailsPage}>
-      <header className={styles.topBar}>
-        <div className={styles.breadcrumbs}>
-          <Button type="button" onClick={() => navigate('/agentops/ab-experiments')} className={styles.backLink}>
-            <ArrowLeft size={16} />
-          </Button>
-          <span>A/B-эксперименты</span>
-          <ChevronRight size={15} />
-          <strong>{data.header.name}</strong>
+    <AgentOpsGovernanceTemplate
+      title={data.header.name}
+      subtitle={data.header.description ?? 'Результаты сравнения базовой и экспериментальной версий.'}
+      meta={(
+        <div className={styles.detailsMeta}>
           <span className={styles.idBadge}>ID: {data.header.code}</span>
           <span className={`${styles.statusPill} ${cssTone(data.header.status)}`}>{statusLabel(data.header.status)}</span>
-        </div>
-        <div className={styles.headerActions}>
           <span className={styles.dateBadge}>
-            <CalendarDays size={16} />
-            {formatDate(data.header.periodStart)} - {formatDate(data.header.periodEnd)}
+            {formatDate(data.header.periodStart)} – {formatDate(data.header.periodEnd)}
           </span>
-          <Button type="button" className={styles.iconOnlyButton} title="Обновить" onClick={() => void detailsQuery.refetch()}>
-            <RefreshCw size={17} />
-          </Button>
         </div>
-      </header>
+      )}
+      toolbar={(
+        <>
+          <Button appearance="secondary" icon={<ArrowLeft size={16} />} onClick={() => navigate('/agentops/ab-experiments')}>
+            К экспериментам
+          </Button>
+          <Button
+            appearance="subtle"
+            icon={<RefreshCw size={17} />}
+            aria-label="Обновить эксперимент"
+            onClick={() => void detailsQuery.refetch()}
+          >
+            Обновить
+          </Button>
+        </>
+      )}
+    >
+      <div className={styles.detailsPage}>
 
       {runtimeMeta.length ? (
         <section className={styles.runtimeStrip} aria-label="Параметры запуска">
@@ -860,10 +924,6 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
       <ProgressPanel progress={data.runProgress} />
 
       <footer className={styles.actionBar}>
-        <Button type="button" className={styles.secondaryButton} onClick={() => navigate('/agentops/ab-experiments')}>
-          <ArrowLeft size={17} />
-          Назад к экспериментам
-        </Button>
         <div className={styles.actionCluster}>
           {data.actions.canCancelRun ? (
             <Button type="button" className={styles.dangerButton} disabled={isActionBusy} onClick={handleCancel}>
@@ -908,7 +968,8 @@ const DetailsPage: React.FC<{ experimentId: string }> = ({ experimentId }) => {
           </p>
         </AppDialog>
       ) : null}
-    </div>
+      </div>
+    </AgentOpsGovernanceTemplate>
   );
 };
 

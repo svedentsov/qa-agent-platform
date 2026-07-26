@@ -6,9 +6,9 @@
   "hashAlgorithm": "SHA-256 of sorted binary-qualified names of all effectively public top-level and nested types joined by LF",
   "reviewedContext": {
     "previousPublicTypeLimit": 744,
-    "currentOrchestrationPublicTypes": 1988,
-    "reviewedOn": "2026-07-19",
-    "changeSummary": "Exact JavaParser inventory reviewed after adding the process-local assistant authorization lease registry and the assistant stream cancellation endpoint contract: assistant-contract=76, qa-workspace=50, root-runtime=1510 and root-application=295; each changed group is pinned by its SHA-256 fingerprint.",
+    "currentOrchestrationPublicTypes": 2000,
+    "reviewedOn": "2026-07-25",
+    "changeSummary": "Exact JavaParser inventory reviewed after the assistant branch contract and canonical source/evidence lifecycle were added. Source Registry and direct evidence types now have explicit logical owners; root runtime remains below its no-growth cap. Every group is pinned by its SHA-256 fingerprint.",
     "reason": "Схема v2 учитывает не только верхнеуровневые типы, но и доступные извне вложенные записи, перечисления, интерфейсы, классы и аннотации. Это включает публичные договоры J1 и устраняет слепую зону прежнего подсчёта.",
     "changeRule": "Добавление, удаление, переименование, изменение вложенности или смена владельца любого доступного извне типа требует отдельного проверенного изменения манифеста."
   },
@@ -21,8 +21,8 @@
         "com.svedentsov.qa.assistant.contract",
         "com.svedentsov.qa.assistant.contract.generated"
       ],
-      "publicTypeCount": 76,
-      "publicTypeSha256": "ec30c33f5d1085b3aeb9131fd8dc2d91d07d9050a39419cec82dd42a638ad416"
+      "publicTypeCount": 77,
+      "publicTypeSha256": "b1d87a7e0e1d8972761b4ed769d65de0774fe0fdcf31417e41c075f6ee80bc66"
     },
     "runtime-kernel": {
       "projectPath": ":",
@@ -72,10 +72,24 @@
       "teamOwner": "grounding-evidence-owner",
       "reviewReason": "Договоры утверждений, цитат и оценки доверия, свежести и противоречий.",
       "packages": [
+        "com.svedentsov.qa.orchestration",
+        "com.svedentsov.qa.orchestration.runtime.evidence",
         "com.svedentsov.qa.orchestration.runtime.grounding"
       ],
-      "publicTypeCount": 16,
-      "publicTypeSha256": "ef8f647511b4350ea262474724674da82aa71cf84128e7f46dc338aeee6c32e6"
+      "publicTypeCount": 19,
+      "publicTypeSha256": "5c89966f599c1e87cfe81b0d59326a91e641179c1fb7095b65452bb68e74ba52"
+    },
+    "source-registry": {
+      "projectPath": ":",
+      "teamOwner": "source-registry-security-owner",
+      "reviewReason": "Canonical source lifecycle, immutable grants, tombstones and audited runtime source access.",
+      "packages": [
+        "com.svedentsov.qa.orchestration.source",
+        "com.svedentsov.qa.orchestration.runtime.source",
+        "com.svedentsov.qa.orchestration.runtime.source.tool"
+      ],
+      "publicTypeCount": 10,
+      "publicTypeSha256": "cae746b9e7b22ca6dec7239850e89cf1b81e658f9fe9253461256f948640c639"
     },
     "qa-workspace": {
       "projectPath": ":",
@@ -104,9 +118,9 @@
       "projectPath": ":",
       "teamOwner": "runtime-implementation-owner",
       "packagePrefix": "com.svedentsov.qa.orchestration.runtime",
-      "publicTypeCount": 1510,
+      "publicTypeCount": 1509,
       "maxPublicTypes": 1510,
-      "publicTypeSha256": "220e4bbb80d4f3e2b8a9d77de3a60be967018f4ed0234fa800fce380fa5f6cc0"
+      "publicTypeSha256": "14bac64edec88b9d49410e54550e75ec14860149ad2287ad754d1327458fa8ec"
     },
     "root-application": {
       "projectPath": ":",
@@ -115,7 +129,7 @@
       "excludedPackagePrefix": "com.svedentsov.qa.orchestration.runtime",
       "publicTypeCount": 295,
       "maxPublicTypes": 295,
-      "publicTypeSha256": "6cca6447709463b376c8436e2ad1379e484cf2d1349e289337e9995397e81bfe"
+      "publicTypeSha256": "c0b0561676e4bc3b7f9915435168ab972513716194dbec02f81cf54fab921dfb"
     }
   }
 }

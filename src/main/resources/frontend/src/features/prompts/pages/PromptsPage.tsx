@@ -7,9 +7,12 @@ import { Plus, FileText, RotateCcw, AlertCircle, Layers } from 'lucide-react';
 import { usePromptStore } from '../store/usePromptStore';
 import { SortBy, UserPrompt } from '../types';
 import { CategoryEditorModal, PromptEditorModal, PromptDataTable, PromptDetailPanel } from '../components';
+import { PROMPT_COLUMNS } from '../components/PromptDataTable';
 import { Button } from '../../../components/elements';
 import { Content } from '../../../components/containers';
-import { DataTableToolbar, FilterButton, SearchInput } from '../../../components/table-toolbar';
+import { Heading, SectionHeader } from '../../../components';
+import { TableColumnSettings, useTableSettings } from '../../../components/table';
+import { DataTableToolbar, FilterButton, SearchInput, TableToolbarButton } from '../../../components/table-toolbar';
 import { useRouter } from '../../../hooks/useRouter';
 import { naturalSortCompare } from '../../../utils/formatters';
 import sharedStyles from '../../knowledge/styles/shared.module.css';
@@ -47,6 +50,13 @@ export const PromptsPage: React.FC = () => {
     const [quickFilter, setQuickFilter] = useState<PromptQuickFilter>('all');
     const [showFilters, setShowFilters] = useState(false);
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+    const {
+        columns: promptColumns,
+        isLoaded: arePromptColumnsLoaded,
+        toggleColumnVisibility,
+        moveColumn,
+        resetSettings,
+    } = useTableSettings<UserPrompt>('prompts-table', PROMPT_COLUMNS);
     const {
         prompts,
         isLoading,
@@ -279,6 +289,14 @@ export const PromptsPage: React.FC = () => {
         categoryFilter !== 'ALL',
         quickFilter !== 'all',
     ].filter(Boolean).length;
+    const configurableColumns = useMemo(
+        () => promptColumns.filter(column => column.key !== 'checkbox' && column.key !== 'actions'),
+        [promptColumns]
+    );
+    const visibleConfigurableColumnsCount = useMemo(
+        () => configurableColumns.filter(column => column.visible).length,
+        [configurableColumns]
+    );
     const emptyTitle = prompts.length === 0
         ? 'Нет промптов'
         : 'Ничего не найдено';
@@ -291,6 +309,22 @@ export const PromptsPage: React.FC = () => {
         <div className={containerClass}>
             <div className={sharedStyles.layout}>
                 <Content className={sharedStyles.content}>
+                    <SectionHeader
+                        isPageHeader
+                        title={<Heading level={2}>Промпты</Heading>}
+                        actions={(
+                            <>
+                                <Button variant="primary" onClick={handleCreate}>
+                                    <Plus size={16} />
+                                    Новый промпт
+                                </Button>
+                                <Button variant="secondary" onClick={handleCreateCategory}>
+                                    <Layers size={16} />
+                                    Создать категорию
+                                </Button>
+                            </>
+                        )}
+                    />
                     <div className={sharedStyles.contentInner}>
                         {error && (
                             <div className={styles.errorBanner} role="alert">
@@ -307,18 +341,6 @@ export const PromptsPage: React.FC = () => {
                             className={styles.filterToolbar}
                             left={
                                 <>
-                                    <Button variant="primary" onClick={handleCreate}>
-                                        <Plus size={16} />
-                                        Новый промпт
-                                    </Button>
-                                    <Button variant="secondary" onClick={handleCreateCategory}>
-                                        <Layers size={16} />
-                                        Создать категорию
-                                    </Button>
-                                </>
-                            }
-                            right={
-                                <>
                                     <SearchInput
                                         placeholder="Поиск промптов..."
                                         value={searchTerm}
@@ -333,6 +355,24 @@ export const PromptsPage: React.FC = () => {
                                     />
                                 </>
                             }
+                            right={arePromptColumnsLoaded ? (
+                                <TableColumnSettings
+                                    columns={promptColumns}
+                                    onToggleVisibility={toggleColumnVisibility}
+                                    onMoveColumn={moveColumn}
+                                    onReset={resetSettings}
+                                    trigger={(
+                                        <TableToolbarButton
+                                            type="button"
+                                            iconOnly={false}
+                                            tooltip="Настройка колонок"
+                                            aria-label={`Настройка колонок: ${visibleConfigurableColumnsCount} из ${configurableColumns.length}`}
+                                        >
+                                            Колонки {visibleConfigurableColumnsCount}/{configurableColumns.length}
+                                        </TableToolbarButton>
+                                    )}
+                                />
+                            ) : undefined}
                         />
 
                         {showFilters && (
@@ -353,14 +393,15 @@ export const PromptsPage: React.FC = () => {
                                     <span>Загрузка...</span>
                                 </div>
                             ) : (
-                                <div className={styles.tableWrapper}>
-                                    <PromptDataTable
-                                        onEdit={handleEdit}
-                                        onRowClick={handleRowClick}
-                                        prompts={displayedPrompts}
-                                        onCategoryClick={handleCategoryClick}
-                                    />
-                                </div>
+                                <PromptDataTable
+                                    className={styles.tableWrapper}
+                                    onEdit={handleEdit}
+                                    onRowClick={handleRowClick}
+                                    prompts={displayedPrompts}
+                                    onCategoryClick={handleCategoryClick}
+                                    columns={promptColumns}
+                                    isColumnsLoaded={arePromptColumnsLoaded}
+                                />
                             )
                         )}
 

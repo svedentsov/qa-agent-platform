@@ -1,8 +1,10 @@
+# syntax=docker/dockerfile:1.7
+
 # =======================================================================================
 # ЭТАП 1: BUILDER - Сборка приложения с оптимизированным кешированием Docker-слоев
 # =======================================================================================
 # Используем официальный образ Gradle с нужной версией JDK для консистентности сборочной среды.
-FROM gradle:8.8-jdk21 AS builder
+FROM gradle:8.14.3-jdk21@sha256:21bd311ed01360c189b8870c6b6e988199ff10f72d445d02fb39d3cff9da91d7 AS builder
 
 # Устанавливаем рабочую директорию внутри контейнера.
 WORKDIR /app
@@ -36,7 +38,8 @@ RUN chmod +x gradlew && sed -i 's/\r$//' gradlew
 # Запускаем задачу `dependencies`, чтобы Gradle скачал все зависимости проекта.
 # Этот шаг является самым долгим и будет закеширован. Он будет повторно выполнен,
 # только если файлы из предыдущих шагов изменились.
-RUN ./gradlew dependencies --no-daemon --max-workers=${GRADLE_MAX_WORKERS} \
+RUN --mount=type=cache,id=qa-agent-platform-gradle,target=/home/gradle/.gradle,uid=1000,gid=1000 \
+    ./gradlew dependencies --no-daemon --max-workers=${GRADLE_MAX_WORKERS} \
     -Dorg.gradle.jvmargs="${GRADLE_DOCKER_JVM_ARGS}" --stacktrace --info
 
 # --- ШАГ 4: Копирование исходного кода ---
@@ -47,7 +50,9 @@ COPY src ./src
 # --- ШАГ 5: Сборка приложения ---
 # Собираем финальный JAR-файл. Пропускаем тесты (`-x test`), так как их
 # следует запускать в отдельном шаге CI/CD конвейера.
-RUN ./gradlew bootJar -x test --no-daemon --max-workers=${GRADLE_MAX_WORKERS} \
+RUN --mount=type=cache,id=qa-agent-platform-gradle,target=/home/gradle/.gradle,uid=1000,gid=1000 \
+    --mount=type=cache,id=qa-agent-platform-npm,target=/home/gradle/.npm,uid=1000,gid=1000 \
+    ./gradlew bootJar -x test --no-daemon --max-workers=${GRADLE_MAX_WORKERS} \
     -Dorg.gradle.jvmargs="${GRADLE_DOCKER_JVM_ARGS}" --stacktrace
 
 # =======================================================================================
@@ -56,7 +61,7 @@ RUN ./gradlew bootJar -x test --no-daemon --max-workers=${GRADLE_MAX_WORKERS} \
 # Используем минималистичный образ Eclipse Temurin JRE на базе Ubuntu Jammy.
 # Он не содержит компилятора и других инструментов для разработки, что уменьшает
 # размер образа и поверхность для атак.
-FROM eclipse-temurin:21-jre-jammy
+FROM eclipse-temurin:21-jre-jammy@sha256:d63bd8d9b171999cbed8576f2c76e874dd4856791a358536e5c4d407e77edc13
 
 WORKDIR /app
 
@@ -68,6 +73,7 @@ RUN groupadd --system --gid 1000 appgroup \
     && mkdir -p /app/state/uploads \
         /app/state/runtime-artifacts \
         /app/state/audit-exports \
+        /app/state/agent-workspace \
         /app/state/logs \
     && ln -s /app/state/uploads /app/uploads \
     && ln -s /app/state/runtime-artifacts /app/runtime-artifacts \

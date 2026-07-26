@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -82,18 +83,44 @@ public class RagTestDataGeneratorAgent implements QaAgent {
 
         log.info("RagTestDataGeneratorAgent: генерация {} типа {} для домена {}", count, generationType, domain);
 
-        return generateTestData(generationType, domain, count, language, knowledgeBaseTopics, conversationContext)
-                .map(testData -> new AgentResult(
-                        getName(),
-                        AgentResult.Status.SUCCESS,
-                        String.format("Сгенерировано %d тестовых сценариев типа %s", testData.size(), generationType),
-                        Map.of(
-                                "testData", testData,
-                                "generationType", generationType,
-                                "domain", domain,
-                                "count", testData.size()
-                        )
-                ))
+        return generateTestDataWithUsage(
+                generationType,
+                domain,
+                count,
+                language,
+                knowledgeBaseTopics,
+                conversationContext
+        )
+                .map(generated -> {
+                    List<RagTestScenario> testData = generated.scenarios();
+                    UnifiedLlmClient.TokenUsageResponse usage = generated.usage();
+                    Map<String, Object> usageDetails = new LinkedHashMap<>();
+                    usageDetails.put("promptTokens", usage.promptTokens());
+                    usageDetails.put("completionTokens", usage.completionTokens());
+                    usageDetails.put("totalTokens", usage.totalTokens());
+                    if (usage.modelName() != null && !usage.modelName().isBlank()) {
+                        usageDetails.put("modelName", usage.modelName());
+                    }
+
+                    Map<String, Object> details = new LinkedHashMap<>();
+                    details.put("testData", testData);
+                    details.put("generationType", generationType);
+                    details.put("domain", domain);
+                    details.put("count", testData.size());
+                    details.put("inputTokens", usage.promptTokens());
+                    details.put("outputTokens", usage.completionTokens());
+                    details.put("totalTokens", usage.totalTokens());
+                    details.put("usage", usageDetails);
+                    if (usage.modelName() != null && !usage.modelName().isBlank()) {
+                        details.put("modelName", usage.modelName());
+                    }
+                    return new AgentResult(
+                            getName(),
+                            AgentResult.Status.SUCCESS,
+                            String.format("Сгенерировано %d тестовых сценариев типа %s", testData.size(), generationType),
+                            details
+                    );
+                })
                 .onErrorResume(e -> {
                     log.error("RagTestDataGeneratorAgent: ошибка генерации", e);
                     return Mono.just(new AgentResult(
@@ -115,7 +142,23 @@ public class RagTestDataGeneratorAgent implements QaAgent {
             String language,
             List<String> knowledgeBaseTopics,
             Map<String, Object> conversationContext) {
+        return generateTestDataWithUsage(
+                generationType,
+                domain,
+                count,
+                language,
+                knowledgeBaseTopics,
+                conversationContext
+        ).map(GeneratedTestData::scenarios);
+    }
 
+    private Mono<GeneratedTestData> generateTestDataWithUsage(
+            String generationType,
+            String domain,
+            int count,
+            String language,
+            List<String> knowledgeBaseTopics,
+            Map<String, Object> conversationContext) {
         Map<String, Object> promptParams = new HashMap<>();
         promptParams.put("generationType", generationType);
         promptParams.put("domain", domain);
@@ -124,8 +167,21 @@ public class RagTestDataGeneratorAgent implements QaAgent {
         promptParams.put("knowledgeBaseTopics", knowledgeBaseTopics);
         promptParams.put("conversationContext", conversationContext);
 
-        return llmClient.callWithTemplateForJson(TEMPLATE_NAME, promptParams, ModelCapability.BALANCED)
-                .map(this::parseTestScenarios);
+        return llmClient.callWithTemplateForJsonWithTokenUsage(
+                        TEMPLATE_NAME,
+                        promptParams,
+                        ModelCapability.BALANCED
+                )
+                .map(response -> new GeneratedTestData(
+                        parseTestScenarios(response.text()),
+                        response
+                ));
+    }
+
+    private record GeneratedTestData(
+            List<RagTestScenario> scenarios,
+            UnifiedLlmClient.TokenUsageResponse usage
+    ) {
     }
 
     /**

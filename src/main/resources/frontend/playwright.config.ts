@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const port = Number(process.env.PLAYWRIGHT_PORT || 4175);
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const cspReportOnlyProbeEnabled = process.env.QA_CSP_REPORT_ONLY === 'true';
 const requestedWorkers = Number(process.env.PLAYWRIGHT_WORKERS ?? 2);
 const workers = Number.isInteger(requestedWorkers) && requestedWorkers > 0
   ? Math.min(requestedWorkers, 2)
@@ -19,6 +20,8 @@ export default defineConfig({
     timeout: 10_000,
   },
   retries: process.env.CI ? 1 : 0,
+  globalSetup: cspReportOnlyProbeEnabled ? './e2e/cspProbeGlobalSetup.ts' : undefined,
+  globalTeardown: cspReportOnlyProbeEnabled ? './e2e/cspProbeGlobalTeardown.ts' : undefined,
   reporter: [
     ['list'],
     ['html', { outputFolder: 'playwright-report/ui-contract-mocked', open: 'never' }],

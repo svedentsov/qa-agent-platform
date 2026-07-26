@@ -22,6 +22,7 @@ import {
   Add20Regular,
   ChevronLeft20Regular,
   ChevronRight20Regular,
+  Delete20Regular,
   MoreHorizontal20Regular,
   Open20Regular,
   Person20Regular,
@@ -41,6 +42,7 @@ import {
 import { useDebounce } from '../../../hooks/useDebounce';
 import { useRouter } from '../../../hooks/useRouter';
 import { queryClient } from '../../../queryClient';
+import { useAuthStore } from '../../../state/useUserStore';
 import { iamApi, IamApiError } from '../api/iamApi';
 import type {
   CreatedIamUser,
@@ -49,6 +51,7 @@ import type {
   IamUsersQuery,
 } from '../api/iamApiTypes';
 import { OneTimeCredentialDialog } from '../components/OneTimeCredentialDialog';
+import { ReauthenticateDialog } from '../components/ReauthenticateDialog';
 import styles from './UsersPage.module.css';
 
 const STATUS_LABELS: Record<IamUserStatus, string> = {
@@ -86,11 +89,17 @@ const shouldUseClientNavigation = (event: ReactMouseEvent<HTMLAnchorElement>) =>
 
 export const UsersPage = ({ canManage }: { canManage: boolean }) => {
   const { search, navigate } = useRouter();
+  const currentUser = useAuthStore((state) => state.user);
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const [searchInput, setSearchInput] = useState(params.get('search') ?? '');
   const debouncedSearch = useDebounce(searchInput.trim(), 350);
   const [createOpen, setCreateOpen] = useState(false);
   const [createdCredential, setCreatedCredential] = useState<CreatedIamUser | null>(null);
+  const [userToDelete, setUserToDelete] = useState<IamUserSummary | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteNeedsReauthentication, setDeleteNeedsReauthentication] = useState(false);
 
   const query: IamUsersQuery = {
     search: params.get('search') ?? '',
@@ -136,6 +145,43 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
 
   const openUser = (userId: string) => navigate(`/users/${userId}`);
   const userHref = (userId: string) => `/users/${userId}`;
+  const closeDeleteDialog = () => {
+    if (deleting) return;
+    setUserToDelete(null);
+    setDeleteReason('');
+    setDeleteError('');
+    setDeleteNeedsReauthentication(false);
+  };
+  const deleteUser = async () => {
+    if (!userToDelete || !deleteReason.trim()) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await iamApi.deleteUser(userToDelete.id, {
+        version: userToDelete.version,
+        reason: deleteReason.trim(),
+      });
+      setUserToDelete(null);
+      setDeleteReason('');
+      setDeleteNeedsReauthentication(false);
+      await queryClient.invalidateQueries({ queryKey: ['iam', 'users'] });
+      if ((usersQuery.data?.items.length ?? 0) === 1 && (query.page ?? 0) > 0) {
+        updateQuery({ page: (query.page ?? 0) - 1 });
+      }
+    } catch (requestError) {
+      if (requestError instanceof IamApiError && requestError.code === 'RECENT_AUTH_REQUIRED') {
+        setDeleteNeedsReauthentication(true);
+      } else if (requestError instanceof IamApiError && requestError.code === 'IAM_VERSION_CONFLICT') {
+        setDeleteError('Пользователь изменился в другом окне. Обновите список и повторите удаление.');
+      } else {
+        setDeleteError(requestError instanceof IamApiError
+          ? requestError.message
+          : 'Не удалось удалить пользователя.');
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
   const columns = useMemo<AppDataGridColumn<IamUserSummary>[]>(() => [
     {
       columnId: 'user',
@@ -256,12 +302,24 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
               <MenuItem icon={<Open20Regular />} onClick={() => openUser(user.id)}>
                 Открыть пользователя
               </MenuItem>
+              {canManage && user.id !== currentUser?.id && (
+                <MenuItem
+                  icon={<Delete20Regular />}
+                  onClick={() => {
+                    setUserToDelete(user);
+                    setDeleteReason('');
+                    setDeleteError('');
+                  }}
+                >
+                  Удалить пользователя
+                </MenuItem>
+              )}
             </MenuList>
           </MenuPopover>
         </Menu>
       ),
     },
-  ], [navigate]);
+  ], [canManage, currentUser?.id, navigate]);
 
   const filtered = Boolean(query.search || query.status || query.role);
   const totalElements = usersQuery.data?.totalElements ?? 0;
@@ -413,6 +471,57 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
           onClose={() => setCreatedCredential(null)}
         />
       )}
+      {userToDelete && (
+        <AppDialog
+          open
+          onOpenChange={(nextOpen) => { if (!nextOpen) closeDeleteDialog(); }}
+          title={`Удалить ${userToDelete.displayName}?`}
+          width={520}
+          modalType="alert"
+          actions={(
+            <>
+              <Button appearance="secondary" onClick={closeDeleteDialog} disabled={deleting}>Отмена</Button>
+              <Button
+                appearance="primary"
+                disabled={deleting || !deleteReason.trim()}
+                onClick={() => void deleteUser()}
+              >
+                {deleting ? 'Удаляем…' : 'Удалить'}
+              </Button>
+            </>
+          )}
+        >
+          <div className={styles.form}>
+            <MessageBar intent="warning">
+              <MessageBarBody>
+                Пользователь потеряет доступ, все его сессии завершатся, а логин и email можно будет использовать снова.
+                История действий и авторство сохранятся для аудита.
+              </MessageBarBody>
+            </MessageBar>
+            <Field label="Причина удаления" required>
+              <Textarea
+                value={deleteReason}
+                onChange={(_, data) => setDeleteReason(data.value)}
+                maxLength={500}
+                resize="vertical"
+                required
+                autoFocus
+              />
+            </Field>
+            {deleteError && (
+              <MessageBar intent="error">
+                <MessageBarBody>{deleteError}</MessageBarBody>
+              </MessageBar>
+            )}
+          </div>
+        </AppDialog>
+      )}
+      <ReauthenticateDialog
+        open={deleteNeedsReauthentication}
+        actionLabel="удаление пользователя"
+        onClose={() => setDeleteNeedsReauthentication(false)}
+        onAuthenticated={deleteUser}
+      />
     </div>
   );
 };

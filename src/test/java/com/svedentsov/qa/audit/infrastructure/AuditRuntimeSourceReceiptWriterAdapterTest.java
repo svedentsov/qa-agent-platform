@@ -5,6 +5,8 @@ import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceipt;
 import org.junit.jupiter.api.Test;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.r2dbc.core.FetchSpec;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -18,6 +20,18 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class AuditRuntimeSourceReceiptWriterAdapterTest {
+
+    @Test
+    void writeBoundaryUsesAnIndependentWritableTransaction() throws Exception {
+        Transactional transaction = PostgresAuditRuntimeSourceReceiptWriter.class
+                .getMethod("register", AuditRuntimeSourceReceipt.class)
+                .getAnnotation(Transactional.class);
+
+        org.assertj.core.api.Assertions.assertThat(transaction).isNotNull();
+        org.assertj.core.api.Assertions.assertThat(transaction.propagation())
+                .isEqualTo(Propagation.REQUIRES_NEW);
+        org.assertj.core.api.Assertions.assertThat(transaction.readOnly()).isFalse();
+    }
 
     @Test
     @SuppressWarnings({"unchecked", "rawtypes"})

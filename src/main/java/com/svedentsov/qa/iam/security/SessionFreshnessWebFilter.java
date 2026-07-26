@@ -176,7 +176,8 @@ public class SessionFreshnessWebFilter implements WebFilter {
 
     private boolean isLongLived(ServerWebExchange exchange) {
         boolean eventStream = exchange.getRequest().getHeaders().getAccept().stream()
-                .anyMatch(MediaType.TEXT_EVENT_STREAM::isCompatibleWith);
+                .anyMatch(mediaType -> "text".equalsIgnoreCase(mediaType.getType())
+                        && "event-stream".equalsIgnoreCase(mediaType.getSubtype()));
         String path = exchange.getRequest().getPath().value();
         boolean eventStreamPath = path.endsWith("/stream")
                 || path.matches(".*-stream(?:-v\\d+)?$");

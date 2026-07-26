@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -65,6 +66,7 @@ public class SignalQualityCheckService {
     private final SignalQualityResponseMapper responseMapper;
     private final AgentOpsActorResolver actorResolver;
     private final AgentOpsJsonService jsonService;
+    private final ScoringRuleResolver scoringRuleResolver;
 
     @Transactional
     public Mono<SignalQualityCheckResponse> runCheck(UUID runId, SignalQualityCheckRequest request) {
@@ -74,7 +76,7 @@ public class SignalQualityCheckService {
         SignalQualityCheckRequest safeRequest = request == null ? SignalQualityCheckRequest.builder().build() : request;
         OffsetDateTime startedAt = now();
 
-        Mono<ResolvedRules> rulesMono = resolveRules(safeRequest.profileCode());
+        Mono<ResolvedRules> rulesMono = resolveRules(safeRequest.profileCode(), safeRequest.modelVersionId());
         Mono<Optional<AgentRunReadModel>> runMono = runReadModelRepository.findRunById(runId, safeRequest.projectId())
                 .map(Optional::of)
                 .defaultIfEmpty(Optional.empty());
@@ -335,6 +337,50 @@ public class SignalQualityCheckService {
                 .switchIfEmpty(ruleRepository.findByEnabledTrueOrderByCodeAsc()
                         .collectList()
                         .map(rules -> new ResolvedRules(null, rules)));
+    }
+
+    private Mono<ResolvedRules> resolveRules(String requestedProfileCode, UUID modelVersionId) {
+        return resolveRules(requestedProfileCode)
+                .flatMap(resolved -> {
+                    if (modelVersionId == null) {
+                        return Mono.just(resolved);
+                    }
+                    return scoringRuleResolver.resolve(modelVersionId)
+                            .map(modelRules -> new ResolvedRules(
+                                    resolved.profileCode(),
+                                    filterRulesForModel(resolved.rules(), modelRules)
+                            ));
+                });
+    }
+
+    List<AgentOpsSignalQualityRule> filterRulesForModel(
+            List<AgentOpsSignalQualityRule> qualityRules,
+            List<com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule> modelRules
+    ) {
+        Set<String> modelMetricCodes = modelRules == null
+                ? Set.of()
+                : modelRules.stream()
+                        .map(com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule::metricCode)
+                        .filter(code -> code != null && !code.isBlank())
+                        .map(this::normalizeMetricCode)
+                        .collect(Collectors.toSet());
+        if (modelMetricCodes.isEmpty()) {
+            return List.of();
+        }
+        return qualityRules == null
+                ? List.of()
+                : qualityRules.stream()
+                        .filter(rule -> {
+                            List<String> metricCodes = jsonService.toStringList(rule.getMetricCodes());
+                            return metricCodes.isEmpty() || metricCodes.stream()
+                                    .map(this::normalizeMetricCode)
+                                    .anyMatch(modelMetricCodes::contains);
+                        })
+                        .toList();
+    }
+
+    private String normalizeMetricCode(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 
     private Mono<ResolvedRules> rulesForProfile(AgentOpsSignalQualityProfile profile) {

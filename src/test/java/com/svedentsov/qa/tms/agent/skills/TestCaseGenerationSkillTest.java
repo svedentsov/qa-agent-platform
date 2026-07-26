@@ -75,7 +75,10 @@ class TestCaseGenerationSkillTest {
                   ]
                 }
                 """;
-        when(llmClient.callForJson(anyString(), eq(ModelCapability.BALANCED))).thenReturn(Mono.just(response));
+        when(llmClient.callForJsonWithTokenUsage(anyString(), eq(ModelCapability.BALANCED)))
+                .thenReturn(Mono.just(new UnifiedLlmClient.TokenUsageResponse(
+                        response, 321, 123, null, "gpt-oss:20b"
+                )));
 
         AgentSkillResult result = skill.execute(
                 new TestCaseGenerationSkill.Context(
@@ -90,7 +93,20 @@ class TestCaseGenerationSkillTest {
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isTrue();
-        assertThat(result.getData()).containsEntry("totalCount", 1);
+        assertThat(result.getData())
+                .containsEntry("totalCount", 1)
+                .containsEntry("promptTokens", 321L)
+                .containsEntry("completionTokens", 123L)
+                .containsEntry("inputTokens", 321L)
+                .containsEntry("outputTokens", 123L)
+                .containsEntry("totalTokens", 444L)
+                .containsEntry("modelName", "gpt-oss:20b");
+        assertThat(result.getData().get("usage")).isEqualTo(Map.of(
+                "promptTokens", 321L,
+                "completionTokens", 123L,
+                "totalTokens", 444L,
+                "modelName", "gpt-oss:20b"
+        ));
 
         List<TestCaseGenerationResult> testCases = (List<TestCaseGenerationResult>) result.getData().get("testCases");
         assertThat(testCases).hasSize(1);
@@ -103,7 +119,10 @@ class TestCaseGenerationSkillTest {
 
     @Test
     void shouldFailWhenGenerationProducesZeroTestCases() {
-        when(llmClient.callForJson(anyString(), eq(ModelCapability.BALANCED))).thenReturn(Mono.just("{\"tests\":[]}"));
+        when(llmClient.callForJsonWithTokenUsage(anyString(), eq(ModelCapability.BALANCED)))
+                .thenReturn(Mono.just(new UnifiedLlmClient.TokenUsageResponse(
+                        "{\"tests\":[]}", 25, 4, null, "gpt-oss:20b"
+                )));
 
         AgentSkillResult result = skill.execute(
                 new TestCaseGenerationSkill.Context(
@@ -119,6 +138,10 @@ class TestCaseGenerationSkillTest {
         assertThat(result).isNotNull();
         assertThat(result.isSuccess()).isFalse();
         assertThat(result.getErrorMessage()).isEqualTo("Generation produced zero test cases");
+        assertThat(result.getData())
+                .containsEntry("inputTokens", 25L)
+                .containsEntry("outputTokens", 4L)
+                .containsEntry("totalTokens", 29L);
     }
 
     @Test
@@ -138,7 +161,8 @@ class TestCaseGenerationSkillTest {
                   "tags": ["payment", "3ds"]
                 }
                 """;
-        when(llmClient.callForJson(anyString(), eq(ModelCapability.BALANCED))).thenReturn(Mono.just(response));
+        when(llmClient.callForJsonWithTokenUsage(anyString(), eq(ModelCapability.BALANCED)))
+                .thenReturn(Mono.just(new UnifiedLlmClient.TokenUsageResponse(response, 80, 30)));
 
         AgentSkillResult result = skill.execute(
                 new TestCaseGenerationSkill.Context(
@@ -185,7 +209,8 @@ class TestCaseGenerationSkillTest {
                   ]
                 }
                 """;
-        when(llmClient.callForJson(anyString(), eq(ModelCapability.BALANCED))).thenReturn(Mono.just(response));
+        when(llmClient.callForJsonWithTokenUsage(anyString(), eq(ModelCapability.BALANCED)))
+                .thenReturn(Mono.just(new UnifiedLlmClient.TokenUsageResponse(response, 120, 60)));
         when(persistenceService.saveDetailedTestCases(
                 anyList(),
                 eq(projectId),

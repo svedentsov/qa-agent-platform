@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class PerformanceAntiPatternDetector {
@@ -40,7 +41,9 @@ public class PerformanceAntiPatternDetector {
     private void findDbCalls(com.github.javaparser.ast.Node loop, List<AntiPatternOccurrence> occurrences) {
         loop.findAll(MethodCallExpr.class).forEach(call -> {
             boolean isRepositoryCall = call.getScope()
-                    .map(scope -> scope.toString().endsWith("Repository"))
+                    .map(scope -> scope.toString()
+                            .toLowerCase(Locale.ROOT)
+                            .endsWith("repository"))
                     .orElse(false);
 
             boolean isDbMethod = call.getNameAsString().matches("find.*|get.*|save.*|delete.*|exists.*");

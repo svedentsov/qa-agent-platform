@@ -12,8 +12,10 @@ import com.svedentsov.qa.assistant.contract.AssistantTurnOutcome;
 import com.svedentsov.qa.orchestration.journal.TurnJournalIdentity;
 import com.svedentsov.qa.orchestration.journal.TurnJournalQueryService;
 import com.svedentsov.qa.orchestration.OrchestrationErrorFactory;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationTimeSource;
 import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
-import com.svedentsov.qa.orchestration.runtime.AssistantTurnAuthorizationLeaseRegistry;
+import com.svedentsov.qa.orchestration.runtime.approval.AssistantTurnAuthorizationLeaseRegistry;
 import com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry;
 import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
 import com.svedentsov.qa.iam.security.AuthorizationResourceScope;
@@ -23,9 +25,9 @@ import com.svedentsov.qa.iam.security.AuthorizationDeniedCanonicalAuditProducer;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.task.TaskLifecycleService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -45,7 +47,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class AssistantEventStreamService {
 
@@ -67,6 +68,66 @@ public class AssistantEventStreamService {
     private final AuthorizationDeniedCanonicalAuditProducer authorizationDeniedAudit;
     private final AssistantTurnAuthorizationLeaseRegistry authorizationLeaseRegistry;
     private final TaskLifecycleService taskLifecycleService;
+    private final OrchestrationTimeSource timeSource;
+
+    @Autowired
+    public AssistantEventStreamService(
+            AssistantTurnPort assistantTurnPort,
+            AssistantEventJournalRepository repository,
+            TurnJournalQueryService turnJournalQueryService,
+            OrchestrationBackgroundProcessSupervisor supervisor,
+            ObjectMapper objectMapper,
+            OrchestrationIdSource idSource,
+            OrchestrationTelemetry telemetry,
+            BackgroundAuthorizationService backgroundAuthorizationService,
+            AuthorizationDeniedCanonicalAuditProducer authorizationDeniedAudit,
+            AssistantTurnAuthorizationLeaseRegistry authorizationLeaseRegistry,
+            TaskLifecycleService taskLifecycleService,
+            OrchestrationTimeSource timeSource
+    ) {
+        this.assistantTurnPort = assistantTurnPort;
+        this.repository = repository;
+        this.turnJournalQueryService = turnJournalQueryService;
+        this.supervisor = supervisor;
+        this.objectMapper = objectMapper;
+        this.idSource = idSource;
+        this.telemetry = telemetry;
+        this.backgroundAuthorizationService = backgroundAuthorizationService;
+        this.authorizationDeniedAudit = authorizationDeniedAudit;
+        this.authorizationLeaseRegistry = authorizationLeaseRegistry;
+        this.taskLifecycleService = taskLifecycleService;
+        this.timeSource = Objects.requireNonNull(timeSource, "timeSource");
+    }
+
+    /** Convenience constructor for focused unit tests and non-Spring embedding. */
+    public AssistantEventStreamService(
+            AssistantTurnPort assistantTurnPort,
+            AssistantEventJournalRepository repository,
+            TurnJournalQueryService turnJournalQueryService,
+            OrchestrationBackgroundProcessSupervisor supervisor,
+            ObjectMapper objectMapper,
+            OrchestrationIdSource idSource,
+            OrchestrationTelemetry telemetry,
+            BackgroundAuthorizationService backgroundAuthorizationService,
+            AuthorizationDeniedCanonicalAuditProducer authorizationDeniedAudit,
+            AssistantTurnAuthorizationLeaseRegistry authorizationLeaseRegistry,
+            TaskLifecycleService taskLifecycleService
+    ) {
+        this(
+                assistantTurnPort,
+                repository,
+                turnJournalQueryService,
+                supervisor,
+                objectMapper,
+                idSource,
+                telemetry,
+                backgroundAuthorizationService,
+                authorizationDeniedAudit,
+                authorizationLeaseRegistry,
+                taskLifecycleService,
+                new SystemOrchestrationTimeSource()
+        );
+    }
 
     public Mono<AssistantStreamCursor> start(AssistantTurnRequest request, RequestIdentity identity) {
         Mono<AssistantStreamCursor> operation = Mono.deferContextual(contextView -> {
@@ -111,7 +172,7 @@ public class AssistantEventStreamService {
                         ? Mono.empty()
                         : authorizationDeniedAudit.authorizationDenied(
                                 decisionId,
-                                Instant.now(),
+                                timeSource.now(),
                                 IamPermissionCatalog.ORCHESTRATION_EXECUTE
                         ).then(Mono.error(new AccessDeniedException(
                                 "Assistant session is unavailable."

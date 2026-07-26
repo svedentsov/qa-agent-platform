@@ -144,7 +144,7 @@ public class TurnAcceptanceService {
                         "Regeneration USER turn was not found"
                 )))
                 .flatMap(parent -> {
-                    if (!matchesFingerprint(
+                    if (!TurnAcceptanceFingerprint.matches(
                             parent,
                             session,
                             parent.getBranchId(),
@@ -184,7 +184,7 @@ public class TurnAcceptanceService {
     ) {
         Mono<AcceptedUserTurn> existing = messageRepository.findById(command.clientTurnId())
                 .map(message -> {
-                    validateFingerprint(
+                    TurnAcceptanceFingerprint.validate(
                             message,
                             session,
                             message.getBranchId(),
@@ -218,7 +218,7 @@ public class TurnAcceptanceService {
         UUID messageId = command.clientTurnId();
         Mono<AcceptedMessage> existing = messageRepository.findById(messageId)
                 .map(message -> {
-                    validateFingerprint(message, session, branchId, command, attachments);
+                    TurnAcceptanceFingerprint.validate(message, session, branchId, command, attachments);
                     return new AcceptedMessage(message);
                 });
 
@@ -249,47 +249,13 @@ public class TurnAcceptanceService {
                 DataIntegrityViolationException.class,
                 failure -> messageRepository.findById(messageId)
                         .map(message -> {
-                            validateFingerprint(message, session, branchId, command, attachments);
+                            TurnAcceptanceFingerprint.validate(
+                                    message, session, branchId, command, attachments);
                             return new AcceptedMessage(message);
                         })
                         .switchIfEmpty(Mono.error(failure))
         );
         return existing.switchIfEmpty(inserted);
-    }
-
-    private void validateFingerprint(
-            ChatMessage message,
-            ChatSession session,
-            UUID branchId,
-            AcceptTurnCommand command,
-            List<Map<String, String>> attachments
-    ) {
-        if (!matchesFingerprint(message, session, branchId, command, attachments)) {
-            throw new IllegalStateException(
-                    "Turn identifier is already bound to a different accepted USER fingerprint"
-            );
-        }
-    }
-
-    private boolean matchesFingerprint(
-            ChatMessage message,
-            ChatSession session,
-            UUID branchId,
-            AcceptTurnCommand command,
-            List<Map<String, String>> attachments
-    ) {
-        return message.getRole() == MessageRole.USER
-                && Objects.equals(message.getSessionId(), session.getSessionId())
-                && Objects.equals(message.getBranchId(), branchId)
-                && Objects.equals(message.getTurnId(), message.getId())
-                && Objects.equals(message.getContent(), command.userContent())
-                && Objects.equals(normalize(message.getAttachments()), normalize(attachments))
-                && Objects.equals(normalize(message.getPromptUsages()), normalize(command.promptUsages()))
-                && Objects.equals(message.getInteractionMode(), command.interactionMode());
-    }
-
-    private static <T> List<T> normalize(List<T> values) {
-        return values == null ? List.of() : values;
     }
 
     private static AcceptedUserTurn accepted(ChatMessage message, UUID commandId) {

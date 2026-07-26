@@ -114,6 +114,8 @@ class ScorecardServiceTest {
                 alertEvaluationService
         );
         lenient().when(alertEvaluationService.evaluateAndPersist(any())).thenReturn(Mono.just(0));
+        lenient().when(scorecardRepository.findByModelVersionIdAndRunId(any(), any()))
+                .thenReturn(Mono.empty());
     }
 
     private FormulaScoringService formulaScoringService() {
@@ -231,5 +233,38 @@ class ScorecardServiceTest {
 
         assertEquals("Metric calculation blocked by signal quality check " + blockedCheck.id(), exception.getMessage());
         verify(metricValueCollectionService, never()).collect(eq(versionId), any(), eq(request));
+    }
+
+    @Test
+    void shouldReturnExistingScorecardForSameRunAndModelWithoutRecalculation() {
+        UUID versionId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        UUID scorecardId = UUID.randomUUID();
+        ScorecardCalculationRequest request = ScorecardCalculationRequest.builder()
+                .runId(runId)
+                .agentName("test-case-generator")
+                .metricValues(Map.of())
+                .collectMissingValues(true)
+                .build();
+        AgentOpsScorecard existing = AgentOpsScorecard.builder()
+                .id(scorecardId)
+                .modelVersionId(versionId)
+                .runId(runId)
+                .agentName("test-case-generator")
+                .totalScore(BigDecimal.valueOf(42))
+                .verdict("warn")
+                .calculatedAt(OffsetDateTime.now())
+                .build();
+
+        when(scorecardRepository.findByModelVersionIdAndRunId(versionId, runId))
+                .thenReturn(Mono.just(existing));
+
+        var response = service.calculateAndSave(versionId, request).block();
+
+        assertEquals(scorecardId, response.id());
+        assertEquals(BigDecimal.valueOf(42), response.totalScore());
+        verify(versionRepository, never()).findById(any(UUID.class));
+        verify(metricValueCollectionService, never()).collect(any(), any(), any());
+        verify(scorecardRepository, never()).save(any());
     }
 }

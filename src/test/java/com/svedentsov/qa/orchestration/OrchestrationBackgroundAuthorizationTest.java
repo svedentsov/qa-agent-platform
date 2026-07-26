@@ -9,7 +9,7 @@ import com.svedentsov.qa.iam.security.StaleBackgroundAuthorizationException;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.conversation.ConversationQueryService;
 import com.svedentsov.qa.orchestration.runtime.AgentFollowUpContextResolver;
-import com.svedentsov.qa.orchestration.runtime.AssistantTurnAuthorizationLeaseRegistry;
+import com.svedentsov.qa.orchestration.runtime.approval.AssistantTurnAuthorizationLeaseRegistry;
 import com.svedentsov.qa.rag.fast.FastRagEligibilityPolicy;
 import org.junit.jupiter.api.Test;
 import reactor.adapter.JdkFlowAdapter;

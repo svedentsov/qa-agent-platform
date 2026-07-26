@@ -4,6 +4,7 @@ import { ScrollBar, ScrollMarker } from '../molecules/ScrollBar';
 import styles from './ScrollOverlay.module.css';
 
 const SCROLLBAR_SIZE = 8;
+const SIDEBAR_SCROLLBAR_TRACK_MARGIN = 5;
 const PIXELS_PER_LINE = 16;
 const MAX_HORIZONTAL_WHEEL_STEP = 72;
 let lastKnownPointerPosition: { x: number; y: number } | null = null;
@@ -20,6 +21,7 @@ interface ScrollOverlayProps extends HTMLAttributes<HTMLDivElement> {
   scrollRight?: boolean;
   verticalOverlayOffsetX?: number;
   verticalOverlayScope?: 'self' | 'parent';
+  verticalScrollbarVariant?: 'default' | 'sidebar-overlay';
   verticalMarkers?: ScrollMarker[];
   onVerticalMarkerClick?: (marker: ScrollMarker) => void;
 }
@@ -119,6 +121,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
   scrollRight = true,
   verticalOverlayOffsetX = 0,
   verticalOverlayScope = 'self',
+  verticalScrollbarVariant = 'default',
   verticalMarkers = [],
   onVerticalMarkerClick,
   onWheel,
@@ -162,6 +165,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     height: 0
   });
   const [isHovered, setIsHovered] = useState(false);
+  const [isVerticalScrollbarHovered, setIsVerticalScrollbarHovered] = useState(false);
   const [isPointerInsideHoverArea, setIsPointerInsideHoverArea] = useState(false);
   const [isScrollbarDragging, setIsScrollbarDragging] = useState(false);
   const isPointerInsideHoverAreaRef = useRef(false);
@@ -190,6 +194,25 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     updatePointerInsideHoverArea(hoverTarget ? isPointInsideRect(x, y, hoverTarget.getBoundingClientRect()) : false);
   }, [getIdleHoverTarget, updatePointerInsideHoverArea]);
 
+  const updateVerticalScrollbarHoverFromPoint = useCallback((x: number, y: number) => {
+    const hoverTarget = getIdleHoverTarget();
+
+    if (!hoverTarget) {
+      setIsVerticalScrollbarHovered(false);
+      return;
+    }
+
+    const rect = hoverTarget.getBoundingClientRect();
+    const scrollbarRight = rect.right + verticalOverlayOffsetX;
+    const scrollbarLeft = scrollbarRight - SCROLLBAR_SIZE;
+    setIsVerticalScrollbarHovered(
+      x >= scrollbarLeft
+      && x <= scrollbarRight
+      && y >= rect.top
+      && y <= rect.bottom
+    );
+  }, [getIdleHoverTarget, verticalOverlayOffsetX]);
+
   const syncPointerInsideHoverArea = useCallback(() => {
     const hoverTarget = getIdleHoverTarget();
     const isInsideLastPointerPosition = Boolean(
@@ -199,11 +222,19 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     );
 
     updatePointerInsideHoverArea(isElementHovered(hoverTarget) || isInsideLastPointerPosition);
-  }, [getIdleHoverTarget, updatePointerInsideHoverArea]);
+    if (lastKnownPointerPosition) {
+      updateVerticalScrollbarHoverFromPoint(lastKnownPointerPosition.x, lastKnownPointerPosition.y);
+    }
+  }, [
+    getIdleHoverTarget,
+    updatePointerInsideHoverArea,
+    updateVerticalScrollbarHoverFromPoint,
+  ]);
 
   const clearPointerInsideHoverArea = useCallback(() => {
     lastKnownPointerPosition = null;
     updatePointerInsideHoverArea(false);
+    setIsVerticalScrollbarHovered(false);
   }, [updatePointerInsideHoverArea]);
 
   const getHorizontalScrollHost = useCallback((): HTMLElement | null => {
@@ -391,10 +422,12 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     const handlePointerMove = (event: PointerEvent) => {
       lastKnownPointerPosition = { x: event.clientX, y: event.clientY };
       updatePointerInsideHoverAreaFromPoint(event.clientX, event.clientY);
+      updateVerticalScrollbarHoverFromPoint(event.clientX, event.clientY);
     };
     const handlePointerDown = (event: PointerEvent) => {
       lastKnownPointerPosition = { x: event.clientX, y: event.clientY };
       updatePointerInsideHoverAreaFromPoint(event.clientX, event.clientY);
+      updateVerticalScrollbarHoverFromPoint(event.clientX, event.clientY);
     };
     const handlePointerLeave = () => {
       clearPointerInsideHoverArea();
@@ -436,6 +469,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     hideScrollbarsWhenIdle,
     syncPointerInsideHoverArea,
     updatePointerInsideHoverAreaFromPoint,
+    updateVerticalScrollbarHoverFromPoint,
   ]);
 
   useEffect(() => {
@@ -603,13 +637,35 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
       ? styles.overlayHiddenIdle
       : styles.overlayIdle;
   const horizontalOverlayWidth = Math.max(0, horizontalHostRect.width - horizontalOverlayOffsetX);
+  const verticalTrackSize = Math.max(
+    0,
+    verticalOverlayRect.height - (
+      verticalScrollbarVariant === 'sidebar-overlay'
+        ? SIDEBAR_SCROLLBAR_TRACK_MARGIN * 2
+        : 0
+    )
+  );
   const overlayLayer = (
     <>
+      {isScrollbarDragging && (
+        <div
+          aria-hidden="true"
+          className={styles.dragInteractionShield}
+          data-scrollbar-interaction-shield="true"
+        />
+      )}
+
       {!hidden && !hideVerticalScrollbar && hasScroll && (
         <div
           className={`${styles.overlay} ${styles.overlayVertical} ${overlayStateClass}`}
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
+          onMouseEnter={() => {
+            setIsHovered(true);
+            setIsVerticalScrollbarHovered(true);
+          }}
+          onMouseLeave={() => {
+            setIsHovered(false);
+            setIsVerticalScrollbarHovered(false);
+          }}
           onWheel={handleVerticalOverlayWheel}
           style={{
             top: verticalOverlayRect.top,
@@ -617,12 +673,14 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
             height: verticalOverlayRect.height,
           }}
           data-scrollbar-dragging={isScrollbarDragging ? 'true' : undefined}
+          data-scrollbar-emphasis={isVerticalScrollbarHovered || isScrollbarDragging ? 'thick' : 'thin'}
+          data-scrollbar-variant={verticalScrollbarVariant}
         >
           <ScrollBar
             scrollTop={scrollState.scrollTop}
             scrollHeight={scrollState.scrollHeight}
             containerHeight={scrollState.clientHeight}
-            trackSize={verticalOverlayRect.height}
+            trackSize={verticalTrackSize}
             markers={verticalMarkers}
             onScroll={handleScroll}
             onDragChange={setIsScrollbarDragging}

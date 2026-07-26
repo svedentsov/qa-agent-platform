@@ -239,13 +239,13 @@ export function useKnowledgeBase(
     });
 
     const handleBulkDelete = useCallback((selectedItems: UnifiedItem[]) => {
-        if (selectedIds.size === 0) {
+        if (selectedItems.length === 0) {
             toast('Выберите элементы для удаления');
             return;
         }
-        if (confirm(`Удалить ${selectedIds.size} выбранных элементов?`)) {
-            const pageIds = selectedItems.filter(i => selectedIds.has(i.id) && i.type === 'page').map(i => i.id);
-            const fileIds = selectedItems.filter(i => selectedIds.has(i.id) && i.type === 'file').map(i => i.id);
+        if (confirm(`Удалить ${selectedItems.length} выбранных элементов?`)) {
+            const pageIds = selectedItems.filter(i => i.type === 'page').map(i => i.id);
+            const fileIds = selectedItems.filter(i => i.type === 'file').map(i => i.id);
 
             Promise.all([
                 ...pageIds.map(id => knowledgeApi.deleteKnowledgePage(id)),
@@ -259,11 +259,11 @@ export function useKnowledgeBase(
                     queryClient.invalidateQueries({ queryKey: ['space-pages'] });
                     queryClient.invalidateQueries({ queryKey: ['space-files'] });
                     setSelectedIds(new Set());
-                    toast.success(`${selectedIds.size} элементов удалено`);
+                    toast.success(`${selectedItems.length} элементов удалено`);
                 })
                 .catch(() => toast.error('Ошибка при удалении'));
         }
-    }, [selectedIds, queryClient]);
+    }, [queryClient]);
 
     const handleBulkDownload = useCallback(async (selectedItems: UnifiedItem[]) => {
         if (selectedItems.length === 0) {
@@ -307,8 +307,8 @@ export function useKnowledgeBase(
     }, []);
 
     const handleBulkReindex = useCallback((selectedItems: UnifiedItem[]) => {
-        const pageIds = selectedItems.filter(i => selectedIds.has(i.id) && i.type === 'page').map(i => i.id);
-        const fileIds = selectedItems.filter(i => selectedIds.has(i.id) && i.type === 'file').map(i => i.id);
+        const pageIds = selectedItems.filter(i => i.type === 'page').map(i => i.id);
+        const fileIds = selectedItems.filter(i => i.type === 'file').map(i => i.id);
 
         if (pageIds.length === 0 && fileIds.length === 0) {
             toast('Выберите элементы для переиндексации');
@@ -363,7 +363,7 @@ export function useKnowledgeBase(
                     }
                 });
         }
-    }, [selectedIds, queryClient]);
+    }, [queryClient]);
 
     const handleReindexFailed = useCallback((selectedItems: UnifiedItem[]) => {
         const failedIds = selectedItems

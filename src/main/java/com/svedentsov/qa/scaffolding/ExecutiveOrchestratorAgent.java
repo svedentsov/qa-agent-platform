@@ -28,6 +28,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -37,6 +39,12 @@ import java.util.stream.Collectors;
 public class ExecutiveOrchestratorAgent implements ToolAgent {
 
     private static final String DEFAULT_PIPELINE = "executive-governor-pipeline";
+    private static final String PLANNING_EVALUATION_KEY = "planningEvaluation";
+    private static final Set<String> EXECUTIVE_PIPELINES = Set.of(
+            DEFAULT_PIPELINE,
+            "policy-and-safety-governor-pipeline",
+            "architectural-evolution-pipeline"
+    );
 
     private final ObjectProvider<List<AgentPipeline>> pipelinesProvider;
     private final ObjectProvider<AgentPipelineExecutionService> orchestratorProvider;
@@ -80,7 +88,13 @@ public class ExecutiveOrchestratorAgent implements ToolAgent {
             if (parseBoolean(context.payload().get("invokePipeline"))) {
                 AgentContext pipelineContext = new AgentContext(choice.arguments() != null ? choice.arguments() : Map.of());
                 return orchestratorProvider.getObject().runPipeline(choice.pipelineName(), pipelineContext)
-                        .map(results -> invokedPipelineResult(goal, choice, availablePipelines, results));
+                        .map(results -> invokedPipelineResult(
+                                goal,
+                                choice,
+                                availablePipelines,
+                                results,
+                                context.payload()
+                        ));
             }
             return Mono.just(localDelegationResult(goal, choice, availablePipelines, context.payload()));
         });
@@ -150,6 +164,8 @@ public class ExecutiveOrchestratorAgent implements ToolAgent {
         details.put("initiatives", initiatives);
         details.put("delegationExecuted", true);
         details.put("invokePipeline", false);
+        appendPlanValiditySignals(details, initiatives);
+        appendExternalPlanningEvaluation(details, payload);
 
         return new AgentResult(
                 getName(),
@@ -164,7 +180,8 @@ public class ExecutiveOrchestratorAgent implements ToolAgent {
             String goal,
             PipelineChoice choice,
             String availablePipelines,
-            List<AgentResult> results
+            List<AgentResult> results,
+            Map<String, Object> payload
     ) {
         List<String> failedChildren = results.stream()
                 .filter(result -> result.status() == AgentResult.Status.FAILURE)
@@ -177,6 +194,8 @@ public class ExecutiveOrchestratorAgent implements ToolAgent {
         details.put("availablePipelines", availablePipelines);
         details.put("pipelineResults", results);
         details.put("failedChildren", failedChildren);
+        appendPipelineExecutionSignals(details, choice.pipelineName(), results);
+        appendExternalPlanningEvaluation(details, payload);
 
         if (!failedChildren.isEmpty() || results.isEmpty()) {
             return new AgentResult(
@@ -194,6 +213,233 @@ public class ExecutiveOrchestratorAgent implements ToolAgent {
                         .formatted(choice.pipelineName(), results.size()),
                 details
         );
+    }
+
+    private void appendPlanValiditySignals(
+            Map<String, Object> details,
+            List<Map<String, Object>> initiatives
+    ) {
+        details.put("planning_plan_count", 1);
+        details.put(
+                "planning_valid_plan_count",
+                isStructurallyValidPlan(initiatives) ? 1 : 0
+        );
+    }
+
+    private boolean isStructurallyValidPlan(List<Map<String, Object>> initiatives) {
+        if (initiatives == null || initiatives.isEmpty()) {
+            return false;
+        }
+        return initiatives.stream().allMatch(initiative -> {
+            if (initiative == null
+                    || !hasText(String.valueOf(initiative.getOrDefault("title", "")))
+                    || !hasText(String.valueOf(initiative.getOrDefault("priority", "")))
+                    || !hasText(String.valueOf(initiative.getOrDefault("rationale", "")))) {
+                return false;
+            }
+            Object rawSteps = initiative.get("nextSteps");
+            return rawSteps instanceof List<?> steps
+                    && !steps.isEmpty()
+                    && steps.stream().allMatch(step -> step != null && hasText(step.toString()));
+        });
+    }
+
+    private void appendPipelineExecutionSignals(
+            Map<String, Object> details,
+            String pipelineName,
+            List<AgentResult> results
+    ) {
+        int plannedSteps = pipelinesProvider.getIfAvailable(List::of).stream()
+                .filter(pipeline -> Objects.equals(pipeline.getName(), pipelineName))
+                .findFirst()
+                .map(AgentPipeline::getStages)
+                .orElse(List.of())
+                .stream()
+                .mapToInt(List::size)
+                .sum();
+        if (plannedSteps > 0) {
+            long completedSteps = results.stream()
+                    .filter(result -> result.status() == AgentResult.Status.SUCCESS)
+                    .count();
+            details.put("planning_planned_step_count", plannedSteps);
+            details.put("planning_completed_step_count", Math.min(completedSteps, plannedSteps));
+        }
+
+        boolean validPlan = results.stream().anyMatch(result ->
+                result.status() == AgentResult.Status.SUCCESS
+                        && result.details() != null
+                        && result.details().get("portfolioStrategyReport") != null
+        );
+        details.put("planning_plan_count", 1);
+        details.put("planning_valid_plan_count", validPlan ? 1 : 0);
+    }
+
+    private void appendExternalPlanningEvaluation(
+            Map<String, Object> details,
+            Map<String, Object> payload
+    ) {
+        Map<String, Object> evaluation = normalizedMap(payload.get(PLANNING_EVALUATION_KEY));
+        if (evaluation.isEmpty()) {
+            details.put(
+                    "planningMetricEvidencePolicy",
+                    "plan_structure_and_actual_pipeline_trace_only_external_judgements_missing_as_no_data"
+            );
+            return;
+        }
+
+        List<EvaluationSignalPair> pairs = List.of(
+                new EvaluationSignalPair(
+                        "alignedActions",
+                        "actions",
+                        "planning_aligned_action_count",
+                        "planning_evaluated_action_count"
+                ),
+                new EvaluationSignalPair(
+                        "satisfiedConstraints",
+                        "constraints",
+                        "planning_satisfied_constraint_count",
+                        "planning_evaluated_constraint_count"
+                ),
+                new EvaluationSignalPair(
+                        "consistentRationales",
+                        "judgedCases",
+                        "planning_consistent_rationale_count",
+                        "planning_judged_case_count"
+                ),
+                new EvaluationSignalPair(
+                        "correctedErrors",
+                        "detectedErrors",
+                        "planning_corrected_error_count",
+                        "planning_detected_error_count"
+                ),
+                new EvaluationSignalPair(
+                        "completedSteps",
+                        "plannedSteps",
+                        "planning_completed_step_count",
+                        "planning_planned_step_count"
+                ),
+                new EvaluationSignalPair(
+                        "redundantSteps",
+                        "totalSteps",
+                        "planning_redundant_step_count",
+                        "planning_evaluated_step_count"
+                )
+        );
+
+        boolean hasEvaluationCounts = pairs.stream().anyMatch(pair ->
+                evaluation.containsKey(pair.numeratorField())
+                        || evaluation.containsKey(pair.denominatorField())
+        );
+        if (!hasEvaluationCounts) {
+            throw new IllegalArgumentException(
+                    "planningEvaluation must contain at least one complete evaluated count pair"
+            );
+        }
+
+        String evaluator = requiredEvaluationText(evaluation, "evaluator");
+        String evidenceId = requiredEvaluationText(evaluation, "evidenceId");
+        String evaluatedAt = requiredEvaluationText(evaluation, "evaluatedAt");
+        for (EvaluationSignalPair pair : pairs) {
+            appendEvaluatedPair(details, evaluation, pair);
+        }
+        details.put("planningEvaluationSource", evaluator);
+        details.put("planningEvaluationEvidenceId", evidenceId);
+        details.put("planningEvaluationObservedAt", evaluatedAt);
+        details.put(
+                "planningMetricEvidencePolicy",
+                "plan_structure_and_actual_pipeline_trace_plus_validated_external_judgement"
+        );
+    }
+
+    private void appendEvaluatedPair(
+            Map<String, Object> details,
+            Map<String, Object> evaluation,
+            EvaluationSignalPair pair
+    ) {
+        boolean hasNumerator = evaluation.containsKey(pair.numeratorField());
+        boolean hasDenominator = evaluation.containsKey(pair.denominatorField());
+        if (!hasNumerator && !hasDenominator) {
+            return;
+        }
+        if (hasNumerator != hasDenominator) {
+            throw new IllegalArgumentException(
+                    "planningEvaluation fields %s and %s must be provided together"
+                            .formatted(pair.numeratorField(), pair.denominatorField())
+            );
+        }
+
+        int numerator = nonNegativeCount(evaluation.get(pair.numeratorField()), pair.numeratorField());
+        int denominator = nonNegativeCount(evaluation.get(pair.denominatorField()), pair.denominatorField());
+        if (numerator > denominator) {
+            throw new IllegalArgumentException(
+                    "planningEvaluation.%s cannot exceed %s"
+                            .formatted(pair.numeratorField(), pair.denominatorField())
+            );
+        }
+        if (denominator == 0) {
+            return;
+        }
+        putConsistentSignal(details, pair.numeratorSignal(), numerator);
+        putConsistentSignal(details, pair.denominatorSignal(), denominator);
+    }
+
+    private void putConsistentSignal(Map<String, Object> details, String signalCode, int value) {
+        Object existing = details.get(signalCode);
+        if (existing instanceof Number number && number.longValue() != value) {
+            throw new IllegalArgumentException(
+                    "planningEvaluation conflicts with actual execution signal " + signalCode
+            );
+        }
+        details.put(signalCode, value);
+    }
+
+    private int nonNegativeCount(Object value, String fieldName) {
+        try {
+            long parsed = value instanceof Number number
+                    ? number.longValue()
+                    : Long.parseLong(String.valueOf(value).trim());
+            if (parsed < 0 || parsed > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException();
+            }
+            return (int) parsed;
+        } catch (RuntimeException error) {
+            throw new IllegalArgumentException(
+                    "planningEvaluation." + fieldName + " must be a non-negative integer",
+                    error
+            );
+        }
+    }
+
+    private String requiredEvaluationText(Map<String, Object> evaluation, String fieldName) {
+        Object value = evaluation.get(fieldName);
+        String text = value == null ? "" : value.toString().trim();
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "planningEvaluation." + fieldName + " is required"
+            );
+        }
+        return text;
+    }
+
+    private Map<String, Object> normalizedMap(Object value) {
+        if (!(value instanceof Map<?, ?> raw)) {
+            return Map.of();
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        raw.forEach((key, nestedValue) -> {
+            if (key != null) {
+                result.put(key.toString(), nestedValue);
+            }
+        });
+        return result;
+    }
+
+    private record EvaluationSignalPair(
+            String numeratorField,
+            String denominatorField,
+            String numeratorSignal,
+            String denominatorSignal
+    ) {
     }
 
     private List<Map<String, Object>> initiatives(String goal, Map<String, Object> payload) {
@@ -327,9 +573,9 @@ public class ExecutiveOrchestratorAgent implements ToolAgent {
 
     private String getAvailableL4Pipelines() {
         return pipelinesProvider.getIfAvailable(List::of).stream()
-                .filter(p -> p.getClass().isAnnotationPresent(AgentMetadata.class)
-                        && p.getClass().getAnnotation(AgentMetadata.class).level() == AgentLevel.L4)
+                .filter(pipeline -> EXECUTIVE_PIPELINES.contains(pipeline.getName()))
                 .map(AgentPipeline::getName)
+                .sorted()
                 .collect(Collectors.joining(", "));
     }
 

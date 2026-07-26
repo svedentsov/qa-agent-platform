@@ -11,6 +11,8 @@ import com.svedentsov.qa.audit.domain.AuditSource;
 import com.svedentsov.qa.audit.domain.AuditTarget;
 import com.svedentsov.qa.audit.domain.TrustedAuditContext;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -35,6 +37,7 @@ public class DefaultAuthorizationDeniedCanonicalAuditProducer
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Mono<Void> authorizationDenied(
             UUID decisionId,
             Instant occurredAt,

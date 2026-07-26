@@ -1,11 +1,7 @@
 package com.svedentsov.qa.agent.registry.api;
 
 import com.svedentsov.qa.agent.AgentCategory;
-import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentPipelineExecutionService;
-import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
-import com.svedentsov.qa.agent.registry.api.dto.AgentTestRequest;
 import com.svedentsov.qa.agent.registry.model.AgentDefinition;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -25,8 +21,6 @@ import java.util.Map;
 public class AgentRegistryController {
 
     private final AgentRegistryService agentRegistryService;
-    private final AgentPipelineExecutionService orchestratorService;
-
     @GetMapping
     @Operation(summary = "Получить список всех зарегистрированных агентов")
     public Flux<AgentDefinition> listAgents(
@@ -113,15 +107,6 @@ public class AgentRegistryController {
                 byCategory,
                 byLevel
         ));
-    }
-
-    @PostMapping("/{agentName}/test")
-    @Operation(summary = "Запустить одиночного агента в тестовом режиме")
-    public Mono<AgentResult> testAgent(
-            @Parameter(description = "Имя агента")
-            @PathVariable String agentName,
-            @RequestBody @Valid AgentTestRequest request) {
-        return orchestratorService.runSingleAgent(agentName, new AgentContext(request.arguments()));
     }
 
     /**

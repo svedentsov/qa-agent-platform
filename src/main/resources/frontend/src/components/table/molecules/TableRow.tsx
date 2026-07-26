@@ -23,6 +23,9 @@ export const TableRow = <T,>({
   onDelete,
   onBulkClone,
   onBulkDelete,
+  getAdditionalContextMenuItems,
+  cloneDisabled,
+  deleteDisabled,
   renderActions,
   getItemId,
   isDetailing,
@@ -46,6 +49,7 @@ export const TableRow = <T,>({
   // Определяем, есть ли множественное выделение
   const hasMultipleSelection = selectedIds && selectedIds.size > 1 && isSelected;
   const selectedCount = selectedIds?.size ?? 0;
+  const actionItems = hasMultipleSelection && selectedItems ? selectedItems : [item];
 
   const handleEdit = useCallback(() => {
     onEdit?.(item);
@@ -77,20 +81,28 @@ export const TableRow = <T,>({
 
   // Пункты контекстного меню
   const contextMenuItems: ContextMenuItem[] = [
-    { key: 'edit', label: 'Редактировать', icon: <Pencil size={14} />, onClick: handleEdit },
+    ...(onEdit ? [{
+      key: 'edit',
+      label: 'Редактировать',
+      icon: <Pencil size={14} />,
+      onClick: handleEdit,
+    }] : []),
     ...(onClone ? [{ 
       key: 'clone', 
       label: hasMultipleSelection ? `Клонировать (${selectedCount})` : 'Клонировать', 
       icon: <Copy size={14} />, 
-      onClick: handleClone 
+      onClick: handleClone,
+      disabled: cloneDisabled,
     }] : []),
-    { 
+    ...(onDelete ? [{
       key: 'delete', 
       label: hasMultipleSelection ? `Удалить (${selectedCount})` : 'Удалить', 
       icon: <Trash2 size={14} />, 
       onClick: handleDelete, 
-      variant: 'danger' as const 
-    },
+      variant: 'danger' as const,
+      disabled: deleteDisabled,
+    }] : []),
+    ...(getAdditionalContextMenuItems?.(item, actionItems) ?? []),
   ];
 
   // Обработчик mouseDown для drag selection

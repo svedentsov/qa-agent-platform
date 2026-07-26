@@ -144,4 +144,36 @@ class MetricFormulaEvaluatorTest {
         assertTrue(configured.hasValue());
         assertEquals(new BigDecimal("1.000000"), configured.value());
     }
+
+    @Test
+    void shouldEvaluateAbsoluteDeltaWithoutHidingMissingInputs() {
+        assertEquals(
+                new BigDecimal("0.35"),
+                evaluator.evaluate(
+                        "abs(current_score - baseline_score)",
+                        Map.of(
+                                "current_score", new BigDecimal("0.55"),
+                                "baseline_score", new BigDecimal("0.90")
+                        )
+                )
+        );
+        assertEquals(
+                null,
+                evaluator.evaluate(
+                        "abs(current_score - baseline_score)",
+                        Map.of("current_score", new BigDecimal("0.55"))
+                )
+        );
+    }
+
+    @Test
+    void shouldEvaluatePercentileForSingleRunObservation() {
+        assertEquals(
+                new BigDecimal("0.08"),
+                evaluator.evaluate(
+                        "percentile(latency_sec, 95)",
+                        Map.of("latency_sec", new BigDecimal("0.08"))
+                )
+        );
+    }
 }

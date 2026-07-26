@@ -124,6 +124,11 @@ export interface CreateIamUserRequest {
   reason?: string;
 }
 
+export interface DeleteIamUserRequest {
+  version: number;
+  reason: string;
+}
+
 export interface UpdateIamUserRequest {
   displayName: string;
   email?: string;

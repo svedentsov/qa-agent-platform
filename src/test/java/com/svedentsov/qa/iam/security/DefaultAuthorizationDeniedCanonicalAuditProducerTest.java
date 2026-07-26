@@ -12,6 +12,8 @@ import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -26,6 +28,17 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class DefaultAuthorizationDeniedCanonicalAuditProducerTest {
+
+    @Test
+    void denialAuditUsesAnIndependentWritableTransaction() throws Exception {
+        Transactional transaction = DefaultAuthorizationDeniedCanonicalAuditProducer.class
+                .getMethod("authorizationDenied", UUID.class, Instant.class, String.class)
+                .getAnnotation(Transactional.class);
+
+        assertThat(transaction).isNotNull();
+        assertThat(transaction.propagation()).isEqualTo(Propagation.REQUIRES_NEW);
+        assertThat(transaction.readOnly()).isFalse();
+    }
 
     @Test
     void authenticatedDenialUsesTrustedHumanAndOnlyTheServerPermissionCode() {

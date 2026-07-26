@@ -24,6 +24,7 @@ const INITIAL_DATA: IntegrationDto = {
     syncStartDate: '2022-01-01',
     customParams: '{}',
     accessRoles: 'Все сотрудники',
+    preserveToken: false,
     isActive: true
 };
 
@@ -94,7 +95,9 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
     }, [customParamsState]);
 
     const handleChange = <K extends keyof IntegrationDto>(field: K, value: IntegrationDto[K]) => {
-        setFormData(prev => ({ ...prev, [field]: value }));
+        setFormData(prev => field === 'token'
+            ? { ...prev, token: String(value), preserveToken: false }
+            : { ...prev, [field]: value });
     };
 
     const handleCustomParamChange = (key: string, value: string) => {
@@ -237,7 +240,7 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
                                     type="password"
                                     value={formData.token}
                                     onChange={(e) => handleChange('token', e.target.value)}
-                                    placeholder={formData.token ? "••••••••" : ""}
+                                    placeholder={formData.preserveToken ? "Сохранённый секрет не изменится" : ""}
                                 />
                             </div>
                         </div>

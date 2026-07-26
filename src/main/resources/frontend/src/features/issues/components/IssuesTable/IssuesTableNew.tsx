@@ -12,6 +12,7 @@ import {
   DateCell,
   AuthorCell,
 } from '../../../../components/table';
+import type { ContextMenuItem } from '../../../../components/menu';
 
 import { InlineEditableIssueField } from './InlineEditableIssueField';
 import styles from '../../../../components/table/styles/Table.module.css';
@@ -30,9 +31,15 @@ interface IssuesTableNewProps {
   onSelectIds?: (ids: Set<string>) => void;
   isAllSelected?: boolean;
   isIndeterminate?: boolean;
+  getAdditionalContextMenuItems?: (issue: IssueResponse, actionIssues: IssueResponse[]) => ContextMenuItem[];
+  allColumns?: ColumnDef<IssueResponse>[];
+  areColumnSettingsLoaded?: boolean;
+  onToggleColumnVisibility?: (key: string) => void;
+  onMoveColumn?: (key: string, direction: 'up' | 'down') => void;
+  onResetSettings?: () => void;
 }
 
-const DEFAULT_COLUMNS: ColumnDef<IssueResponse>[] = [
+export const ISSUE_DEFAULT_COLUMNS: ColumnDef<IssueResponse>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'key', label: 'Номер', width: '90px', sortable: true, visible: true, order: 1 },
   { key: 'title', label: 'Название', width: 'minmax(320px, 3fr)', sortable: true, visible: true, order: 2 },
@@ -44,7 +51,6 @@ const DEFAULT_COLUMNS: ColumnDef<IssueResponse>[] = [
   { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: false, order: 8 },
   { key: 'updatedAt', label: 'Обновлен', width: '120px', sortable: true, visible: true, order: 9 },
   { key: 'author', label: 'Автор', width: '110px', sortable: true, visible: false, order: 10 },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 11 },
 ];
 
 export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
@@ -61,17 +67,30 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
   onSelectIds,
   isAllSelected: externalIsAllSelected,
   isIndeterminate: externalIsIndeterminate,
+  getAdditionalContextMenuItems,
+  allColumns: externalAllColumns,
+  areColumnSettingsLoaded,
+  onToggleColumnVisibility,
+  onMoveColumn,
+  onResetSettings,
 }) => {
   const updateIssue = useIssuesStore(state => state.updateIssue);
   const issueIds = issues.map(issue => issue.id);
 
   const {
-    columns,
-    isLoaded,
-    toggleColumnVisibility,
-    moveColumn,
-    resetSettings,
-  } = useTableSettings<IssueResponse>('issues-table', DEFAULT_COLUMNS);
+    columns: internalColumns,
+    isLoaded: areInternalColumnSettingsLoaded,
+    toggleColumnVisibility: internalToggleColumnVisibility,
+    moveColumn: internalMoveColumn,
+    resetSettings: internalResetSettings,
+  } = useTableSettings<IssueResponse>('issues-table', ISSUE_DEFAULT_COLUMNS);
+  const columns = externalAllColumns ?? internalColumns;
+  const isLoaded = externalAllColumns
+    ? (areColumnSettingsLoaded ?? true)
+    : areInternalColumnSettingsLoaded;
+  const toggleColumnVisibility = onToggleColumnVisibility ?? internalToggleColumnVisibility;
+  const moveColumn = onMoveColumn ?? internalMoveColumn;
+  const resetSettings = onResetSettings ?? internalResetSettings;
 
   const {
     selectedIds: internalSelectedIds,
@@ -230,7 +249,7 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
     onDelete(issue);
   }, [onDelete]);
 
-  const columnSettings = {
+  const columnSettings = externalAllColumns ? undefined : {
     allColumns: columns,
     onToggleVisibility: toggleColumnVisibility,
     onMoveColumn: moveColumn,
@@ -251,6 +270,7 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
       onDelete={handleDelete}
       onBulkClone={onBulkClone}
       onBulkDelete={onBulkDelete}
+      getAdditionalContextMenuItems={getAdditionalContextMenuItems}
       selectedIds={activeSelectedIds}
       onSelectRow={activeSelectRow}
       onSelectAll={activeSelectAll}
@@ -260,6 +280,7 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
       sortState={sortState}
       onSort={handleSort}
       columnSettings={columnSettings}
+      pagination={false}
       className={className}
       emptyMessage="Задачи не найдены"
     />

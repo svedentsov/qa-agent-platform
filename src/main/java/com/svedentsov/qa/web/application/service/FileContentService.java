@@ -3,8 +3,8 @@ package com.svedentsov.qa.web.application.service;
 import com.svedentsov.qa.ingestion.ContentExtractionService;
 import com.svedentsov.qa.assistant.contract.AssistantSourceFailureCode;
 import com.svedentsov.qa.assistant.contract.AssistantSourceFailureFactory;
-import com.svedentsov.qa.orchestration.runtime.source.SourceGrantService;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
+import com.svedentsov.qa.shared.source.FileReadGrantAuthorizer;
 import com.svedentsov.qa.web.application.storage.ArtifactStorage;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
@@ -30,7 +30,7 @@ public class FileContentService {
     private final ContentExtractionService contentExtractionService;
     private final ArtifactStorage artifactStorage;
     private final AssistantSourceFailureFactory sourceFailures;
-    private final SourceGrantService sourceGrantService;
+    private final FileReadGrantAuthorizer fileReadGrantAuthorizer;
 
     @Autowired
     public FileContentService(
@@ -39,14 +39,14 @@ public class FileContentService {
             ContentExtractionService contentExtractionService,
             ArtifactStorage artifactStorage,
             AssistantSourceFailureFactory sourceFailures,
-            SourceGrantService sourceGrantService
+            FileReadGrantAuthorizer fileReadGrantAuthorizer
     ) {
         this.fileMetadataRepository = fileMetadataRepository;
         this.securityContextAccessor = securityContextAccessor;
         this.contentExtractionService = contentExtractionService;
         this.artifactStorage = artifactStorage;
         this.sourceFailures = sourceFailures;
-        this.sourceGrantService = sourceGrantService;
+        this.fileReadGrantAuthorizer = fileReadGrantAuthorizer;
     }
 
     /** Compatibility constructor for focused tests and non-Spring embedding. */
@@ -149,9 +149,9 @@ public class FileContentService {
                     if (Objects.equals(access.username(), metadata.getUserName())) {
                         return Mono.just(metadata);
                     }
-                    Mono<Boolean> granted = sourceGrantService == null
+                    Mono<Boolean> granted = fileReadGrantAuthorizer == null
                             ? Mono.just(false)
-                            : sourceGrantService.canReadFile(fileId, access.userId());
+                            : fileReadGrantAuthorizer.canReadFile(fileId, access.userId());
                     return granted.filter(Boolean::booleanValue)
                             .map(ignored -> metadata)
                             .switchIfEmpty(Mono.error(sourceFailures.failure(

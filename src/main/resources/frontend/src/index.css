@@ -137,6 +137,21 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
+body.qa-body-scroll-locked {
+    overflow: hidden !important;
+}
+
+.qa-tabster-dummy {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0.001;
+    z-index: -1;
+    content-visibility: hidden;
+}
+
 button,
 [role="button"] {
     box-sizing: border-box;
@@ -506,6 +521,61 @@ body button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]):not(.
     width: 100vw;
     overflow: hidden;
     background-color: var(--page-background-color);
+}
+
+html[data-color-mode="light"] {
+    color-scheme: light;
+}
+
+html[data-color-mode="dark"] {
+    color-scheme: dark;
+}
+
+.app-boot-loader {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background-color: #fff;
+    color: #333;
+}
+
+html[data-color-mode="dark"] .app-boot-loader {
+    background-color: #171a21;
+    color: #d8dde7;
+}
+
+.app-boot-spinner {
+    width: 2rem;
+    height: 2rem;
+    border: 0.25em solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spinner-border 0.75s linear infinite;
+}
+
+.app-boot-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+@keyframes spinner-border {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+#tooltip-root {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 10020;
 }
 
 .main-content-area {

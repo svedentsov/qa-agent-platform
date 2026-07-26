@@ -4,9 +4,26 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 import type { ServerResponse } from 'node:http'
 import { fileURLToPath } from 'url'
+import cspStyleAttributePlugin from './build/csp-style-attribute-plugin.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const apiTarget = process.env.VITE_API_PROXY_TARGET || process.env.API_PROXY_TARGET || 'http://127.0.0.1:8080'
+const cspReportOnlyProbeEnabled = process.env.QA_CSP_REPORT_ONLY === 'true'
+const strictCspReportOnly = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "style-src-attr 'report-sample'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' ws:",
+  "worker-src 'self' blob:",
+  'report-uri /__qa/csp-reports',
+].join('; ')
 const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const normalizeModuleId = (id: string): string => id.replaceAll('\\', '/')
 const isSseRequest = (request: Connect.IncomingMessage): boolean => {
@@ -33,6 +50,63 @@ const readRequestBody = (request: Connect.IncomingMessage): Promise<Buffer> => n
   request.on('end', () => resolve(Buffer.concat(chunks)))
   request.on('error', reject)
 })
+
+const cspReportProbe = (): Plugin => {
+  const reports: unknown[] = []
+
+  return {
+    name: 'csp-report-probe',
+    configureServer(server) {
+      if (!cspReportOnlyProbeEnabled) {
+        return
+      }
+
+      server.middlewares.use(async (
+        request: Connect.IncomingMessage,
+        response: ServerResponse,
+        next: Connect.NextFunction,
+      ) => {
+        const requestUrl = request.url ?? ''
+        if (requestUrl !== '/__qa/csp-reports') {
+          next()
+          return
+        }
+
+        if (request.method === 'DELETE') {
+          reports.length = 0
+          response.statusCode = 204
+          response.end()
+          return
+        }
+
+        if (request.method === 'GET') {
+          response.statusCode = 200
+          response.setHeader('content-type', 'application/json; charset=utf-8')
+          response.setHeader('cache-control', 'no-store')
+          response.end(JSON.stringify(reports))
+          return
+        }
+
+        if (request.method === 'POST') {
+          try {
+            const body = await readRequestBody(request)
+            reports.push(JSON.parse(body.toString('utf8')))
+            response.statusCode = 204
+            response.end()
+          } catch {
+            response.statusCode = 400
+            response.end()
+          }
+          return
+        }
+
+        response.statusCode = 405
+        response.setHeader('allow', 'DELETE, GET, POST')
+        response.end()
+      })
+    },
+  }
+}
 
 const devApiMutationProxy = (): Plugin => ({
   name: 'dev-api-mutation-proxy',
@@ -112,7 +186,15 @@ const devApiMutationProxy = (): Plugin => ({
 export default defineConfig({
   root: __dirname,
   base: '/assets/',
-  plugins: [react(), devApiMutationProxy()],
+  plugins: [
+    react({
+      babel: {
+        plugins: [cspStyleAttributePlugin],
+      },
+    }),
+    cspReportProbe(),
+    devApiMutationProxy(),
+  ],
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setupDom.ts'],
@@ -129,6 +211,9 @@ export default defineConfig({
     },
   },
   server: {
+    headers: cspReportOnlyProbeEnabled
+      ? { 'Content-Security-Policy-Report-Only': strictCspReportOnly }
+      : undefined,
     proxy: {
       '/api/v1/orchestrator/ask-stream': {
         target: apiTarget,

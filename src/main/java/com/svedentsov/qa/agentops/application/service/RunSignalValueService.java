@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.svedentsov.qa.agentops.api.dto.response.RunInspectorResponse;
 import com.svedentsov.qa.agentops.api.dto.response.SignalMetricMappingResponse;
 import com.svedentsov.qa.agentops.domain.lineage.entity.AgentOpsRunLineageEvent;
+import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
+import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricDefinitionRepository;
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
 import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
 import com.svedentsov.qa.agentops.domain.rawsignal.entity.AgentOpsRawSignal;
@@ -39,7 +41,9 @@ public class RunSignalValueService {
 
     private final AgentOpsRunSignalValueRepository runSignalValueRepository;
     private final AgentOpsRawSignalRepository rawSignalRepository;
+    private final AgentOpsMetricDefinitionRepository metricDefinitionRepository;
     private final AgentOpsJsonService jsonService;
+    private final SourceDataCollectionService sourceDataCollectionService;
 
     public Mono<List<RunInspectorResponse.SignalValueDto>> getSignalValues(
             UUID runId,
@@ -51,13 +55,20 @@ public class RunSignalValueService {
     ) {
         Mono<Map<String, AgentOpsRawSignal>> catalogMono = rawSignalRepository.findAllByOrderByCodeAsc()
                 .collectMap(signal -> normalize(signal.getCode()), Function.identity());
+        Mono<Map<String, AgentOpsMetricDefinition>> metricCatalogMono = metricDefinitionRepository.findAllByOrderByCodeAsc()
+                .collectMap(metric -> normalize(metric.getCode()), Function.identity());
         Mono<List<AgentOpsRunSignalValue>> persistedMono = runSignalValueRepository.findByRunIdOrderByObservedAtAsc(runId)
                 .collectList();
+        Mono<Map<String, BigDecimal>> collectedNumericMono = run
+                .map(sourceDataCollectionService::collectNumericSignalValues)
+                .orElseGet(() -> Mono.just(Map.of()));
 
-        return Mono.zip(catalogMono, persistedMono)
+        return Mono.zip(catalogMono, metricCatalogMono, persistedMono, collectedNumericMono)
                 .map(tuple -> {
                     Map<String, AgentOpsRawSignal> catalog = tuple.getT1();
-                    List<AgentOpsRunSignalValue> persisted = tuple.getT2();
+                    Map<String, AgentOpsMetricDefinition> metricCatalog = tuple.getT2();
+                    List<AgentOpsRunSignalValue> persisted = tuple.getT3();
+                    Map<String, BigDecimal> collectedNumeric = tuple.getT4();
                     List<RunInspectorResponse.SignalValueDto> derived = deriveFromAvailableRunData(
                             runId,
                             scorecardId,
@@ -65,7 +76,9 @@ public class RunSignalValueService {
                             metricResults,
                             lineageEvents,
                             mappings,
-                            catalog
+                            catalog,
+                            metricCatalog,
+                            collectedNumeric
                     );
                     if (persisted.isEmpty()) {
                         return derived;
@@ -124,13 +137,16 @@ public class RunSignalValueService {
             List<AgentOpsMetricResult> metricResults,
             List<AgentOpsRunLineageEvent> lineageEvents,
             SignalMetricMappingResponse mappings,
-            Map<String, AgentOpsRawSignal> catalog
+            Map<String, AgentOpsRawSignal> catalog,
+            Map<String, AgentOpsMetricDefinition> metricCatalog,
+            Map<String, BigDecimal> collectedNumeric
     ) {
         Map<String, MutableSignal> signals = new LinkedHashMap<>();
         addRunReadModelSignals(signals, run, catalog);
-        addMappingHints(signals, mappings, catalog);
-        addMetricSignals(signals, scorecardId, metricResults, catalog);
+        addCollectedNumericSignals(signals, collectedNumeric, catalog);
+        addMetricSignals(signals, scorecardId, metricResults, catalog, metricCatalog);
         addLineageSignals(signals, lineageEvents, catalog);
+        addMappingHints(signals, mappings);
 
         OffsetDateTime fallbackTime = run.map(AgentRunReadModel::startedAt).orElse(null);
         return signals.values().stream()
@@ -140,6 +156,40 @@ public class RunSignalValueService {
                     return type != 0 ? type : left.code().compareToIgnoreCase(right.code());
                 })
                 .toList();
+    }
+
+    private void addCollectedNumericSignals(
+            Map<String, MutableSignal> signals,
+            Map<String, BigDecimal> collectedNumeric,
+            Map<String, AgentOpsRawSignal> catalog
+    ) {
+        for (Map.Entry<String, BigDecimal> entry : (
+                collectedNumeric == null ? Map.<String, BigDecimal>of() : collectedNumeric
+        ).entrySet()) {
+            AgentOpsRawSignal definition = catalog.get(normalize(entry.getKey()));
+            if (definition == null || entry.getValue() == null) {
+                continue;
+            }
+            Map<String, Object> provenance = new LinkedHashMap<>();
+            provenance.put("source", "exact_run_catalog_binding");
+            if (definition.getQualityStatus() != null && !definition.getQualityStatus().isBlank()) {
+                provenance.put("catalogQualityStatus", definition.getQualityStatus());
+            }
+            addSignal(
+                    signals,
+                    catalog,
+                    definition.getCode(),
+                    firstNonBlank(definition.getSignalType(), "raw"),
+                    entry.getValue(),
+                    entry.getValue(),
+                    definition.getUnit(),
+                    definition.getSourceId() == null ? null : definition.getSourceId().toString(),
+                    "high",
+                    jsonService.toStringList(definition.getDerivedSignalCodes()),
+                    definition.getFormula(),
+                    provenance
+            );
+        }
     }
 
     private void addRunReadModelSignals(
@@ -278,8 +328,7 @@ public class RunSignalValueService {
 
     private void addMappingHints(
             Map<String, MutableSignal> signals,
-            SignalMetricMappingResponse mappings,
-            Map<String, AgentOpsRawSignal> catalog
+            SignalMetricMappingResponse mappings
     ) {
         if (mappings == null || mappings.items() == null) {
             return;
@@ -289,7 +338,10 @@ public class RunSignalValueService {
             if (mapping.rawSignals() != null) {
                 for (SignalMetricMappingResponse.SignalNodeDto raw : mapping.rawSignals()) {
                     if (raw != null && raw.code() != null) {
-                        MutableSignal signal = ensure(signals, raw.code(), "raw", catalog);
+                        MutableSignal signal = signals.get(signalKey("raw", raw.code()));
+                        if (signal == null) {
+                            continue;
+                        }
                         signal.displayName = firstNonBlank(raw.displayName(), signal.displayName);
                         signal.unit = firstNonBlank(raw.unit(), signal.unit);
                         signal.qualityStatus = firstNonBlank(raw.status(), signal.qualityStatus);
@@ -298,7 +350,10 @@ public class RunSignalValueService {
                 }
             }
             if (mapping.derivedSignal() != null && mapping.derivedSignal().code() != null) {
-                MutableSignal signal = ensure(signals, mapping.derivedSignal().code(), "derived", catalog);
+                MutableSignal signal = signals.get(signalKey("derived", mapping.derivedSignal().code()));
+                if (signal == null) {
+                    continue;
+                }
                 signal.displayName = firstNonBlank(mapping.derivedSignal().displayName(), signal.displayName);
                 signal.unit = firstNonBlank(mapping.derivedSignal().unit(), signal.unit);
                 signal.formula = firstNonBlank(mapping.formula(), signal.formula);
@@ -311,13 +366,14 @@ public class RunSignalValueService {
             Map<String, MutableSignal> signals,
             UUID scorecardId,
             List<AgentOpsMetricResult> metricResults,
-            Map<String, AgentOpsRawSignal> catalog
+            Map<String, AgentOpsRawSignal> catalog,
+            Map<String, AgentOpsMetricDefinition> metricCatalog
     ) {
         for (AgentOpsMetricResult result : safeList(metricResults)) {
             Map<String, Object> provenance = safeMap(result.getProvenance());
-            String rawSignalCode = firstText(provenance, "rawSignalCode", "sourceSignalCode", "signalCode", null);
-            Object rawValue = firstObject(provenance, result.getRawValue(), "rawValue", "signalValue", "value", "sourceValue");
-            if (rawSignalCode != null) {
+            String rawSignalCode = firstText(provenance, "rawSignalCode", "sourceSignalCode", null, null);
+            Object rawValue = firstObject(provenance, "rawValue", "signalValue", "sourceValue");
+            if (rawSignalCode != null && rawValue != null) {
                 addSignal(signals, catalog, rawSignalCode, "raw", rawValue, number(rawValue), null,
                         firstText(provenance, "source", "sourceObjectType", "collectorType", result.getCollectorType()),
                         qualityFromStatus(result.getStatus()), List.of(result.getMetricCode()), null, provenance);
@@ -325,7 +381,7 @@ public class RunSignalValueService {
 
             String derivedSignalCode = firstText(provenance, "derivedSignalCode", "metricCode", null, result.getMetricCode());
             addSignal(signals, catalog, derivedSignalCode, "derived", result.getRawValue(), result.getRawValue(),
-                    metricUnit(result), result.getCollectorType(), qualityFromStatus(result.getStatus()), List.of(result.getMetricCode()),
+                    metricUnit(result, metricCatalog), result.getCollectorType(), qualityFromStatus(result.getStatus()), List.of(result.getMetricCode()),
                     firstText(provenance, "transformationRule", "expression", "formula", null),
                     provenanceWithScorecard(provenance, scorecardId));
         }
@@ -339,10 +395,15 @@ public class RunSignalValueService {
         for (AgentOpsRunLineageEvent event : safeListLineage(lineageEvents)) {
             Map<String, Object> payload = safeMap(event.getPayload());
             if (event.getRawSignalCode() != null) {
-                Object value = rawValue(event.getRawValue());
-                addSignal(signals, catalog, event.getRawSignalCode(), "raw", value, number(value), null,
-                        firstText(payload, "source", "collectorType", "eventType", event.getEventType()),
-                        qualityFromStatus(event.getEventStatus()), List.of(event.getMetricCode()), null, payload);
+                AgentOpsRawSignal catalogSignal = catalog.get(normalize(event.getRawSignalCode()));
+                boolean catalogMarksAsDerived = catalogSignal != null
+                        && "derived".equalsIgnoreCase(catalogSignal.getSignalType());
+                if (!catalogMarksAsDerived) {
+                    Object value = rawValue(event.getRawValue());
+                    addSignal(signals, catalog, event.getRawSignalCode(), "raw", value, number(value), null,
+                            firstText(payload, "source", "collectorType", "eventType", event.getEventType()),
+                            qualityFromStatus(event.getEventStatus()), List.of(event.getMetricCode()), null, payload);
+                }
             }
             if (event.getDerivedSignalCode() != null) {
                 addSignal(signals, catalog, event.getDerivedSignalCode(), "derived", event.getDerivedValue(), event.getDerivedValue(), null,
@@ -381,12 +442,17 @@ public class RunSignalValueService {
     }
 
     private MutableSignal ensure(Map<String, MutableSignal> signals, String code, String signalType, Map<String, AgentOpsRawSignal> catalog) {
-        String key = normalize(signalType) + ":" + normalize(code);
+        AgentOpsRawSignal catalogSignal = catalog.get(normalize(code));
+        String resolvedSignalType = firstNonBlank(
+                catalogSignal == null ? null : catalogSignal.getSignalType(),
+                signalType,
+                "raw"
+        );
+        String key = normalize(resolvedSignalType) + ":" + normalize(code);
         return signals.computeIfAbsent(key, ignored -> {
-            AgentOpsRawSignal catalogSignal = catalog.get(normalize(code));
             MutableSignal signal = new MutableSignal();
             signal.code = code;
-            signal.signalType = firstNonBlank(signalType, catalogSignal == null ? null : catalogSignal.getSignalType(), "raw");
+            signal.signalType = resolvedSignalType;
             signal.displayName = displayName(catalogSignal, code);
             signal.unit = catalogSignal == null ? null : catalogSignal.getUnit();
             signal.source = catalogSignal == null || catalogSignal.getSourceId() == null ? null : catalogSignal.getSourceId().toString();
@@ -413,16 +479,26 @@ public class RunSignalValueService {
         return payload.isEmpty() ? null : payload;
     }
 
-    private String metricUnit(AgentOpsMetricResult result) {
+    private String metricUnit(
+            AgentOpsMetricResult result,
+            Map<String, AgentOpsMetricDefinition> metricCatalog
+    ) {
         if (result == null || result.getMetricCode() == null) {
             return null;
         }
         String code = result.getMetricCode().toLowerCase(Locale.ROOT);
-        if (code.contains("time") || code.contains("latency")) {
+        AgentOpsMetricDefinition definition = metricCatalog == null ? null : metricCatalog.get(normalize(code));
+        if (definition != null && definition.getUnit() != null && !definition.getUnit().isBlank()) {
+            return definition.getUnit();
+        }
+        if (code.endsWith("_sec") || code.endsWith("_seconds")) {
+            return "sec";
+        }
+        if (code.endsWith("_ms") || code.contains("time_ms") || code.contains("latency_ms")) {
             return "ms";
         }
-        if (code.contains("cost")) {
-            return "score";
+        if (code.endsWith("_usd") || code.contains("cost")) {
+            return "usd";
         }
         return null;
     }

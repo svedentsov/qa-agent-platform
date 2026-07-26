@@ -20,6 +20,7 @@ import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRep
 import com.svedentsov.qa.agentops.domain.scoring.service.ScoringEngine;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -72,7 +73,25 @@ public class ScorecardService {
         if (request == null) {
             return Mono.error(new IllegalArgumentException("scorecard calculation request is required"));
         }
+        if (request.runId() == null) {
+            return calculateAndPersist(modelVersionId, request);
+        }
+        return scorecardRepository.findByModelVersionIdAndRunId(modelVersionId, request.runId())
+                .map(this::mapScorecard)
+                .switchIfEmpty(Mono.defer(() -> calculateAndPersist(modelVersionId, request)
+                        .onErrorResume(
+                                DataIntegrityViolationException.class,
+                                error -> scorecardRepository
+                                        .findByModelVersionIdAndRunId(modelVersionId, request.runId())
+                                        .map(this::mapScorecard)
+                                        .switchIfEmpty(Mono.error(error))
+                        )));
+    }
 
+    private Mono<ScorecardResponse> calculateAndPersist(
+            UUID modelVersionId,
+            ScorecardCalculationRequest request
+    ) {
         Mono<AgentOpsEvaluationModelVersion> versionMono = versionRepository.findById(modelVersionId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Evaluation model version not found: " + modelVersionId)));
 

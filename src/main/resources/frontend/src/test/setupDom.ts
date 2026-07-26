@@ -34,9 +34,19 @@ if (!globalThis.ResizeObserver) {
   })
 }
 
+const ensureCspDynamicStylesheet = () => {
+  if (!document.querySelector('style[data-qa-csp-test-host="true"]')) {
+    const stylesheetHost = document.createElement('style')
+    stylesheetHost.dataset.qaCspTestHost = 'true'
+    document.head.append(stylesheetHost)
+  }
+}
+
+beforeEach(ensureCspDynamicStylesheet)
+
 afterEach(async () => {
   cleanup()
   await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
 })
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, beforeEach } from 'vitest'

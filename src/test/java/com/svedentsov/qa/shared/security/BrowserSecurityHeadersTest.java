@@ -27,6 +27,10 @@ class BrowserSecurityHeadersTest {
         org.assertj.core.api.Assertions.assertThat(BrowserSecurityHeaders.CONTENT_SECURITY_POLICY)
                 .contains("connect-src 'self'")
                 .contains("frame-ancestors 'none'")
+                .contains("style-src 'self'")
+                .contains("style-src-elem 'self' 'unsafe-inline'")
+                .contains("style-src-attr 'none'")
+                .doesNotContain("style-src-attr 'unsafe-inline'")
                 .doesNotContain(" ws:")
                 .doesNotContain(" wss:");
     }

@@ -212,6 +212,24 @@ public class SignalValueDerivationService {
                 continue;
             }
 
+            // A formula is the metric contract. If one of its operands is absent or
+            // the evaluator is unavailable, substituting an arbitrary linked input
+            // would fabricate a value (for example total_tokens as token_waste_rate).
+            if (hasFormula(metric)) {
+                result.add(mappingDto(
+                        rule,
+                        metric,
+                        null,
+                        null,
+                        null,
+                        baselineMetricValues,
+                        "missing",
+                        "Metric formula operands are missing or the expression is unsupported",
+                        null
+                ));
+                continue;
+            }
+
             MetricValueCandidate linkCandidate = linkedSignalCandidate(metric, signalsById, linksByMetricId, signalValues);
             if (linkCandidate.value() != null) {
                 putValue(metricValues, metricCode, linkCandidate.value());
@@ -229,6 +247,18 @@ public class SignalValueDerivationService {
             result.add(mappingDto(rule, metric, null, null, null, baselineMetricValues, "missing", "Metric value could not be derived from provided signals", null));
         }
         return List.copyOf(result);
+    }
+
+    private boolean hasFormula(AgentOpsMetricDefinition metric) {
+        if (metric == null) {
+            return false;
+        }
+        if (metric.getFormula() != null && !metric.getFormula().isBlank()) {
+            return true;
+        }
+        Map<String, Object> config = jsonService.toMap(metric.getFormulaConfig());
+        Object expression = config.get("expression");
+        return expression != null && !expression.toString().isBlank();
     }
 
     private MetricValueCandidate metricFormulaCandidate(

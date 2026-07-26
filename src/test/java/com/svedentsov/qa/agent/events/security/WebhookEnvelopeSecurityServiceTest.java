@@ -62,7 +62,6 @@ class WebhookEnvelopeSecurityServiceTest {
                 .remoteAddress(new java.net.InetSocketAddress("203.0.113.10", 443))
                 .build();
 
-        assertThat(service.usesDefaultSecret("your_jira_secret_token")).isTrue();
         assertThatThrownBy(() -> service.requireLoopbackWhenInsecureMode(remote, true, "jira"))
                 .isInstanceOfSatisfying(ResponseStatusException.class, error -> {
                     assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);

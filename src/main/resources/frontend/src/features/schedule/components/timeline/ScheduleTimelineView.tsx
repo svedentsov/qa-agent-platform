@@ -1,17 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import toast from 'react-hot-toast';
 import {
-    Accordion,
-    AccordionHeader,
-    AccordionItem,
-    AccordionPanel,
     Button,
     Field,
-    Menu,
-    MenuItem,
-    MenuList,
-    MenuPopover,
-    MenuTrigger,
     SearchBox,
     Select,
     Tab,
@@ -19,10 +9,8 @@ import {
     Tag,
 } from '@fluentui/react-components';
 import {
-    ArrowReset20Regular,
     ChevronLeft20Regular,
     ChevronRight20Regular,
-    Save20Regular,
     Search20Regular,
 } from '@fluentui/react-icons';
 import { AppDateField, AppFilterBar, AppPageState } from '../../../../components/fluent';
@@ -70,7 +58,6 @@ interface ScheduleTimelineViewProps {
     actionPending?: boolean;
 }
 
-const STORAGE_KEY = 'schedule.timeline.view.v1';
 const TIMELINE_LANE_HEIGHT = 96;
 const TIMELINE_ROW_VERTICAL_PADDING = 48;
 const DAY_BUCKET_MINUTES = 1_440;
@@ -110,7 +97,7 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
     onOpenDetails,
     actionPending = false,
 }) => {
-    const [view, setView] = useState<TimelineViewState>(() => loadView());
+    const [view, setView] = useState<TimelineViewState>(defaultState);
     const [selectedIntervalStart, setSelectedIntervalStart] = useState<string | null>(null);
     const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
     const range = useMemo(() => dateRange(view.date, view.mode), [view.date, view.mode]);
@@ -167,11 +154,6 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
         });
     };
 
-    const saveView = () => {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(view));
-        toast.success('Вид расписания сохранен');
-    };
-
     const runAction = (item: ScheduleTimelineItem, actionId: string) => {
         if (actionId === 'run_now') {
             onRunJob(item.scheduledJobId);
@@ -204,8 +186,6 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
                 onChange={updateView}
                 onShiftDate={(delta) => updateView({ date: shiftDate(view.date, view.mode, delta) })}
                 onToday={() => updateView({ date: toDateInputValue(new Date()) })}
-                onResetFilters={resetFilters}
-                onSaveView={saveView}
             />
 
             {!isLoading && !isError && data && data.summary.totalItems > 0 && (
@@ -363,8 +343,6 @@ interface TimelineToolbarProps {
     onChange: (patch: Partial<TimelineViewState>) => void;
     onShiftDate: (delta: number) => void;
     onToday: () => void;
-    onResetFilters: () => void;
-    onSaveView: () => void;
 }
 
 const TimelineToolbar: React.FC<TimelineToolbarProps> = ({
@@ -373,8 +351,6 @@ const TimelineToolbar: React.FC<TimelineToolbarProps> = ({
     onChange,
     onShiftDate,
     onToday,
-    onResetFilters,
-    onSaveView,
 }) => {
     const appliedFilters = [
         view.query ? `Поиск: ${view.query}` : null,
@@ -409,6 +385,7 @@ const TimelineToolbar: React.FC<TimelineToolbarProps> = ({
                         label="Дата периода"
                         value={dateFromInput(view.date)}
                         timezone={view.timeZone}
+                        showTimezoneHint={false}
                         onChange={(date) => date && onChange({ date: toDateInputValue(date) })}
                     />
                 </div>
@@ -443,22 +420,6 @@ const TimelineToolbar: React.FC<TimelineToolbarProps> = ({
                         {appliedFilters.map((filter) => <Tag key={filter} size="small">{filter}</Tag>)}
                     </div>
                 ) : undefined}
-                actions={(
-                    <>
-                        <Button appearance="subtle" icon={<ArrowReset20Regular />} onClick={onResetFilters}>Сбросить</Button>
-                        <Menu>
-                            <MenuTrigger disableButtonEnhancement>
-                                <Button appearance="secondary" icon={<Save20Regular />}>Представления</Button>
-                            </MenuTrigger>
-                            <MenuPopover>
-                                <MenuList>
-                                    <MenuItem icon={<Save20Regular />} onClick={onSaveView}>Сохранить текущий вид</MenuItem>
-                                    <MenuItem icon={<ArrowReset20Regular />} onClick={onResetFilters}>Вернуть исходный вид</MenuItem>
-                                </MenuList>
-                            </MenuPopover>
-                        </Menu>
-                    </>
-                )}
             >
                 <Field label="Поиск">
                     <SearchBox
@@ -488,41 +449,32 @@ const TimelineToolbar: React.FC<TimelineToolbarProps> = ({
                         <option value="EVENT">Событие</option>
                     </Select>
                 </Field>
-                <Accordion collapsible className={styles.advancedFilters}>
-                    <AccordionItem value="advanced">
-                        <AccordionHeader>Дополнительные фильтры</AccordionHeader>
-                        <AccordionPanel>
-                            <div className={styles.filterStrip}>
-                                <Field label="Активность">
-                                    <Select value={view.enabled} onChange={(event) => onChange({ enabled: event.target.value as TimelineViewState['enabled'] })}>
-                                        <option value="all">Все задачи</option>
-                                        <option value="true">Только включённые</option>
-                                        <option value="false">Только выключенные</option>
-                                    </Select>
-                                </Field>
-                                <Field label="Тип цели">
-                                    <Select value={view.targetType} onChange={(event) => onChange({ targetType: event.target.value as ScheduleTargetType | '' })}>
-                                        <option value="">Все цели</option>
-                                        <option value="AGENT">Агенты</option>
-                                        <option value="PIPELINE">Пайплайны</option>
-                                        <option value="TMS">TMS</option>
-                                        <option value="KNOWLEDGE">Знания</option>
-                                        <option value="MAINTENANCE">Обслуживание</option>
-                                        <option value="INTEGRATION">Интеграции</option>
-                                    </Select>
-                                </Field>
-                                <Field label="Обработчик">
-                                    <Select value={view.handler} onChange={(event) => onChange({ handler: event.target.value })}>
-                                        <option value="">Все обработчики</option>
-                                        {handlers.map((handler) => (
-                                            <option key={handler} value={handler}>{shortName(handler)}</option>
-                                        ))}
-                                    </Select>
-                                </Field>
-                            </div>
-                        </AccordionPanel>
-                    </AccordionItem>
-                </Accordion>
+                <Field label="Активность">
+                    <Select value={view.enabled} onChange={(event) => onChange({ enabled: event.target.value as TimelineViewState['enabled'] })}>
+                        <option value="all">Все задачи</option>
+                        <option value="true">Только включённые</option>
+                        <option value="false">Только выключенные</option>
+                    </Select>
+                </Field>
+                <Field label="Тип цели">
+                    <Select value={view.targetType} onChange={(event) => onChange({ targetType: event.target.value as ScheduleTargetType | '' })}>
+                        <option value="">Все цели</option>
+                        <option value="AGENT">Агенты</option>
+                        <option value="PIPELINE">Пайплайны</option>
+                        <option value="TMS">TMS</option>
+                        <option value="KNOWLEDGE">Знания</option>
+                        <option value="MAINTENANCE">Обслуживание</option>
+                        <option value="INTEGRATION">Интеграции</option>
+                    </Select>
+                </Field>
+                <Field label="Обработчик">
+                    <Select value={view.handler} onChange={(event) => onChange({ handler: event.target.value })}>
+                        <option value="">Все обработчики</option>
+                        {handlers.map((handler) => (
+                            <option key={handler} value={handler}>{shortName(handler)}</option>
+                        ))}
+                    </Select>
+                </Field>
             </AppFilterBar>
         </div>
     );
@@ -824,16 +776,6 @@ const TimelineInspector: React.FC<{
         )}
     </aside>
 );
-
-const loadView = (): TimelineViewState => {
-    if (typeof window === 'undefined') return defaultState();
-    try {
-        const saved = window.localStorage.getItem(STORAGE_KEY);
-        return saved ? { ...defaultState(), ...JSON.parse(saved) } : defaultState();
-    } catch {
-        return defaultState();
-    }
-};
 
 const timelineBucketMinutes = (mode: TimelineMode, bucketMinutes: number) =>
     mode === 'day' ? bucketMinutes : DAY_BUCKET_MINUTES;

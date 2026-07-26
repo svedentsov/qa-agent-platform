@@ -1,5 +1,14 @@
-import { useMemo, useState, type ReactNode } from 'react';
 import {
+  cloneElement,
+  isValidElement,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import {
+  type AccordionHeaderState,
   FluentProvider,
   PortalMountNodeProvider,
   createDarkTheme,
@@ -7,6 +16,9 @@ import {
   webDarkTheme,
   webLightTheme,
   type BrandVariants,
+  type FluentProviderCustomStyleHooks,
+  type ProgressBarState,
+  type TabState,
   type Theme as FluentTheme,
 } from '@fluentui/react-components';
 import {
@@ -14,6 +26,59 @@ import {
   type ColorMode,
   type Theme as ProjectTheme,
 } from '../../state/useThemeStore';
+import { cspClassName } from '../../security/cspDynamicStyles';
+
+type InlineStyledSlot = {
+  className?: string;
+  style?: CSSProperties;
+};
+
+const migrateSlotStyle = (slot: InlineStyledSlot | null | undefined): void => {
+  if (!slot?.style) return;
+  slot.className = cspClassName(slot.style, slot.className);
+  slot.style = undefined;
+};
+
+const migrateElementStyle = (node: ReactNode): ReactNode => {
+  if (!isValidElement<{ className?: string; style?: CSSProperties }>(node) || !node.props.style) {
+    return node;
+  }
+  return cloneElement(node as ReactElement<{ className?: string; style?: CSSProperties }>, {
+    className: cspClassName(node.props.style, node.props.className),
+    style: undefined,
+  });
+};
+
+/**
+ * Fluent UI still creates a few dynamic inline styles after its normal style hook
+ * (progress width, tab animation variables, accordion chevron rotation). The
+ * provider's custom hooks run immediately afterwards, so move those declarations
+ * into the same CSP-safe CSSOM stylesheet used by application JSX.
+ */
+export const fluentCspStyleHooks: FluentProviderCustomStyleHooks = {
+  useProgressBarStyles_unstable: (rawState) => {
+    const state = rawState as ProgressBarState;
+    migrateSlotStyle(state.root);
+    migrateSlotStyle(state.bar);
+  },
+  useTabStyles_unstable: (rawState) => {
+    const state = rawState as TabState;
+    migrateSlotStyle(state.root);
+    migrateSlotStyle(state.icon);
+    migrateSlotStyle(state.content);
+    migrateSlotStyle(state.contentReservedSpace);
+  },
+  useAccordionHeaderStyles_unstable: (rawState) => {
+    const state = rawState as AccordionHeaderState;
+    migrateSlotStyle(state.root);
+    migrateSlotStyle(state.button);
+    migrateSlotStyle(state.icon);
+    migrateSlotStyle(state.expandIcon);
+    if (state.expandIcon) {
+      state.expandIcon.children = migrateElementStyle(state.expandIcon.children);
+    }
+  },
+};
 
 const cobalt: BrandVariants = {
   10: '#061724',
@@ -163,8 +228,8 @@ export const FluentThemeProvider = ({
     <FluentProvider
       ref={setPortalMountNode}
       theme={fluentTheme}
-      className={className}
-      style={{
+      customStyleHooks_unstable={fluentCspStyleHooks}
+      className={cspClassName({
         display: 'flex',
         flex: '1 1 auto',
         width: '100%',
@@ -172,7 +237,7 @@ export const FluentThemeProvider = ({
         minWidth: 0,
         minHeight: 0,
         position: 'relative',
-      }}
+      }, className)}
     >
       <PortalMountNodeProvider value={portalMountNode ?? undefined}>
         {children}

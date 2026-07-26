@@ -109,8 +109,8 @@ public class QualityMetricsTool implements AgentTool<QualityMetricsTool.Input, Q
 
         score += typesCovered * 10; // Максимум 50
 
-        // Покрытие приоритетов (CRITICAL не определён, используем HIGH)
-        if (input.highPriorityTests() > 0) score += 20;
+        // Покрытие критических и высокоприоритетных сценариев
+        if (input.criticalTests() > 0 || input.highPriorityTests() > 0) score += 20;
 
         return Math.min(100, score);
     }

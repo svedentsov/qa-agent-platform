@@ -1,5 +1,6 @@
 import React, { ReactNode, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { acquireBodyClass } from '../security/cspBodyClasses';
 import styles from './ModalOverlay.module.css';
 
 interface ModalOverlayProps {
@@ -43,14 +44,14 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
       }
     };
 
-    if (isOpen) {
-      document.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
+    if (!isOpen) return undefined;
+
+    document.addEventListener('keydown', handleKeyDown);
+    const releaseScrollLock = acquireBodyClass('qa-body-scroll-locked');
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'auto';
+      releaseScrollLock();
     };
   }, [isOpen, onClose]);
 

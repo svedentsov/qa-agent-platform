@@ -55,16 +55,16 @@ class FileStorageDeploymentContractTest {
     }
 
     @Test
-    void composePersistsAnIndependentLoginThrottleSecretInApplicationState() throws IOException {
+    void composeMountsAnIndependentLoginThrottleSecretWithoutExportingIt() throws IOException {
         String compose = Files.readString(Path.of("docker-compose.yml"));
 
         assertThat(compose).contains(
-                "secret_file=$$secrets_dir/login-throttle-hmac-secret",
-                "head -c 48 /dev/urandom",
-                "APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET=${APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET:-}",
-                "app-data:/app/state"
+                "source: login_throttle_hmac_secret",
+                "target: app.security.auth.login-throttle.hmac-secret",
+                "file: ${APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET_FILE:-./.secrets/login-throttle-hmac-secret}"
         ).doesNotContain(
-                "APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET=${APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET:?"
+                "APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET=${APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET:?",
+                "export APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET"
         );
     }
 }

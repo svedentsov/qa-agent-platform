@@ -75,7 +75,23 @@
       "projectPath": ":",
       "description": "Чистые утверждения, цитаты и оценки достоверности, свежести и противоречий",
       "includes": [
-        "com/svedentsov/qa/orchestration/runtime/grounding/*.java"
+        "com/svedentsov/qa/orchestration/runtime/grounding/*.java",
+        "com/svedentsov/qa/orchestration/runtime/evidence/DirectRagEvidenceCommitService.java",
+        "com/svedentsov/qa/orchestration/RagProvenanceFollowUpService.java"
+      ],
+      "excludes": [],
+      "projectDependencies": []
+    },
+    "source-registry": {
+      "projectPath": ":",
+      "description": "Canonical source lifecycle, grants, tombstones and audited source-tool access boundaries",
+      "includes": [
+        "com/svedentsov/qa/orchestration/runtime/source/SourceFileRetirementService.java",
+        "com/svedentsov/qa/orchestration/runtime/source/SourceGrantService.java",
+        "com/svedentsov/qa/orchestration/runtime/source/SourceTombstoneLookupService.java",
+        "com/svedentsov/qa/orchestration/runtime/source/tool/DefaultSourceToolAccessAuditTrail.java",
+        "com/svedentsov/qa/orchestration/runtime/source/tool/SourceToolAccessAuditTrail.java",
+        "com/svedentsov/qa/orchestration/source/SourceEvidenceResolution.java"
       ],
       "excludes": [],
       "projectDependencies": []

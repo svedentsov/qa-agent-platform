@@ -9,7 +9,13 @@ import com.svedentsov.qa.indexing.IndexingPipelineService;
 import com.svedentsov.qa.indexing.IndexingRequest;
 import com.svedentsov.qa.integrations.domain.IntegrationConfig;
 import com.svedentsov.qa.integrations.domain.IntegrationRepository;
+import com.svedentsov.qa.integrations.security.IntegrationAccessPolicy;
+import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
+import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
+import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.shared.security.EncryptionService;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
@@ -36,34 +42,79 @@ public class ConfluenceCrawlerService {
     private final EncryptionService encryptionService;
     private final ConfluenceToMarkdownConverter markdownConverter;
     private final ObjectMapper objectMapper;
+    private final PermissionDecisionService permissionDecisionService;
+    private final SecurityContextAccessor securityContextAccessor;
+    private final IntegrationAccessPolicy integrationAccessPolicy;
 
     private static final DateTimeFormatter CQL_DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final Map<String, AtomicBoolean> spaceLocks = new ConcurrentHashMap<>();
 
+    public Mono<Boolean> crawlSpaceForCurrentUser(String spaceKey, String category, UUID integrationId) {
+        return permissionDecisionService.require(IamPermissionCatalog.INTEGRATION_RUN)
+                .then(Mono.defer(securityContextAccessor::getCurrentTrustedIdentity))
+                .switchIfEmpty(Mono.error(new AccessDeniedException(
+                        "Trusted identity is required to run an integration"
+                )))
+                .flatMap(identity -> crawlSpace(spaceKey, category, integrationId, identity));
+    }
+
     public Mono<Boolean> crawlSpaceAsync(String spaceKey, String category, UUID integrationId) {
-        return Mono.fromCallable(() -> {
+        return crawlSpace(spaceKey, category, integrationId, null);
+    }
+
+    private Mono<Boolean> crawlSpace(
+            String rawSpaceKey,
+            String category,
+            UUID integrationId,
+            RequestIdentity identity
+    ) {
+        return Mono.defer(() -> {
+            String spaceKey = requireSpaceKey(rawSpaceKey);
+            return Mono.fromCallable(() -> {
             AtomicBoolean lock = spaceLocks.computeIfAbsent(spaceKey, k -> new AtomicBoolean(false));
             return lock.compareAndSet(false, true);
-        }).flatMap(acquired -> {
-            if (!acquired) {
-                log.warn("Crawling for space '{}' is already in progress.", spaceKey);
-                return Mono.just(false);
-            }
+            }).flatMap(acquired -> {
+                if (!acquired) {
+                    log.warn("Crawling for space '{}' is already in progress.", spaceKey);
+                    return Mono.just(false);
+                }
 
-            Mono<IntegrationConfig> configMono = (integrationId != null)
-                    ? integrationRepository.findById(integrationId)
-                    : integrationRepository.findByType(IntegrationConfig.IntegrationType.CONFLUENCE)
-                    .filter(IntegrationConfig::isActive)
-                    .next();
-
-            return configMono
-                    .switchIfEmpty(Mono.error(new ResourceNotFoundException("Active Confluence integration not found")))
-                    .flatMap(config -> executeSmartCrawling(config, spaceKey, category))
-                    .subscribeOn(Schedulers.boundedElastic())
-                    .doFinally(sig -> spaceLocks.get(spaceKey).set(false))
-                    .doOnError(err -> log.error("Error crawling space {}: {}", spaceKey, err.getMessage()))
-                    .thenReturn(true);
+                return resolveActiveConfluence(integrationId)
+                        .switchIfEmpty(Mono.error(new ResourceNotFoundException("Active Confluence integration not found")))
+                        .flatMap(config -> requireAccess(config, identity).thenReturn(config))
+                        .flatMap(config -> executeSmartCrawling(config, spaceKey, category))
+                        .subscribeOn(Schedulers.boundedElastic())
+                        .doFinally(sig -> spaceLocks.get(spaceKey).set(false))
+                        .doOnError(err -> log.error("Error crawling space {}: {}", spaceKey, err.getMessage()))
+                        .thenReturn(true);
+            });
         });
+    }
+
+    private Mono<IntegrationConfig> resolveActiveConfluence(UUID integrationId) {
+        if (integrationId != null) {
+            return integrationRepository.findById(integrationId)
+                    .filter(IntegrationConfig::isActive)
+                    .filter(config -> config.getType() == IntegrationConfig.IntegrationType.CONFLUENCE);
+        }
+        return integrationRepository.findByType(IntegrationConfig.IntegrationType.CONFLUENCE)
+                .filter(IntegrationConfig::isActive)
+                .next();
+    }
+
+    private Mono<Void> requireAccess(IntegrationConfig config, RequestIdentity identity) {
+        if (identity == null || integrationAccessPolicy.canAccess(config, identity)) {
+            return Mono.empty();
+        }
+        return Mono.error(new AccessDeniedException("Integration is outside the current user's access roles"));
+    }
+
+    private String requireSpaceKey(String value) {
+        String normalized = value == null ? "" : value.trim();
+        if (!normalized.matches("[A-Za-z0-9_-]{1,128}")) {
+            throw new IllegalArgumentException("Invalid Confluence space key");
+        }
+        return normalized;
     }
 
     private Mono<Void> executeSmartCrawling(IntegrationConfig config, String spaceKey, String category) {

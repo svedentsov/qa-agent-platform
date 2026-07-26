@@ -1,13 +1,14 @@
 import React, { useMemo, useCallback, useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Settings } from 'lucide-react';
-import { DataTableProps, SortState } from './types';
+import { DataTableProps } from './types';
 import { naturalSortCompare } from '../../utils/formatters';
 import { TableHeader } from './molecules/TableHeader';
 import { TableRow } from './molecules/TableRow';
 import { TableColumnSettings } from './molecules/TableColumnSettings';
+import { TablePagination } from './molecules/TablePagination';
+import { TableToolbarButton } from '../table-toolbar';
 import { type SelectionRect, useDragSelection } from './hooks/useDragSelection';
-import { ScrollOverlay } from '../scroll/organisms/ScrollOverlay';
+import { StorybookScrollArea } from '../scroll/organisms/StorybookScrollArea';
 import styles from './styles/Table.module.css';
 
 const extractMinTrackWidth = (width: string): number => {
@@ -37,6 +38,9 @@ export const DataTable = <T,>({
   onDelete,
   onBulkClone,
   onBulkDelete,
+  getAdditionalContextMenuItems,
+  cloneDisabled,
+  deleteDisabled,
   onAuxClick,
   onRowClick,
   selectedIds: externalSelectedIds,
@@ -50,6 +54,7 @@ export const DataTable = <T,>({
   renderActions,
   renderColumnSettings,
   columnSettings,
+  pagination,
   isLoading = false,
   emptyMessage = 'Данные не найдены',
   className = '',
@@ -57,6 +62,15 @@ export const DataTable = <T,>({
   processingIds,
 }: DataTableProps<T>) => {
   const activeSortState = sortState ?? { field: '', desc: true };
+  const paginationEnabled = pagination !== false;
+  const pageSizeOptions = pagination === false
+    ? [10, 20, 50, 100]
+    : pagination?.pageSizeOptions ?? [10, 20, 50, 100];
+  const initialPageSize = pagination === false
+    ? 20
+    : pagination?.initialPageSize ?? 20;
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(initialPageSize);
 
   // Ref для контейнера таблицы (для вычисления координат рамки)
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -115,10 +129,33 @@ export const DataTable = <T,>({
     });
   }, [data, activeSortState]);
 
+  const totalPages = useMemo(
+    () => Math.max(1, Math.ceil(sortedData.length / pageSize)),
+    [pageSize, sortedData.length],
+  );
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const displayedData = useMemo(() => {
+    if (!paginationEnabled) return sortedData;
+    const offset = (safeCurrentPage - 1) * pageSize;
+    return sortedData.slice(offset, offset + pageSize);
+  }, [pageSize, paginationEnabled, safeCurrentPage, sortedData]);
+
+  useEffect(() => {
+    setCurrentPage(page => Math.min(page, totalPages));
+  }, [totalPages]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeSortState.desc, activeSortState.field]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [data]);
+
   // Получаем список ID в отсортированном порядке для drag selection
   const sortedItemIds = useMemo(() => 
-    sortedData.map(item => getItemId(item)),
-    [sortedData, getItemId]
+    displayedData.map(item => getItemId(item)),
+    [displayedData, getItemId]
   );
 
   const getSelectionAnchorId = useCallback((fallbackId: string) => {
@@ -342,8 +379,13 @@ export const DataTable = <T,>({
 
   const tableWidth = useMemo(() => `max(100%, ${minTableWidth})`, [minTableWidth]);
 
-  const renderColumnSettingsTrigger = () => {
+  const renderColumnSettingsControl = () => {
     if (columnSettings) {
+      const configurableColumns = columnSettings.allColumns.filter(
+        column => column.key !== 'checkbox' && column.key !== 'actions',
+      );
+      const visibleColumns = configurableColumns.filter(column => column.visible).length;
+
       return (
         <TableColumnSettings
           columns={columnSettings.allColumns}
@@ -351,9 +393,13 @@ export const DataTable = <T,>({
           onMoveColumn={columnSettings.onMoveColumn}
           onReset={columnSettings.onReset}
           trigger={
-            <button className={styles.settingsIconBtn} title="Настройка колонок">
-              <Settings size={16} />
-            </button>
+            <TableToolbarButton
+              iconOnly={false}
+              tooltip="Настройка колонок"
+              aria-label={`Колонки: отображается ${visibleColumns} из ${configurableColumns.length}`}
+            >
+              Колонки {visibleColumns}/{configurableColumns.length}
+            </TableToolbarButton>
           }
         />
       );
@@ -370,6 +416,53 @@ export const DataTable = <T,>({
   // Вычисляем состояние "все выбраны"
   const isAllSelected = externalIsAllSelected ?? (selectedIds.size === sortedData.length && sortedData.length > 0);
   const isIndeterminate = externalIsIndeterminate ?? (selectedIds.size > 0 && selectedIds.size < sortedData.length);
+  const displayedItemIds = useMemo(
+    () => displayedData.map(item => getItemId(item)),
+    [displayedData, getItemId],
+  );
+  const selectedDisplayedCount = displayedItemIds.filter(id => selectedIds.has(id)).length;
+  const pageIsAllSelected = displayedItemIds.length > 0 && selectedDisplayedCount === displayedItemIds.length;
+  const pageIsIndeterminate = selectedDisplayedCount > 0 && selectedDisplayedCount < displayedItemIds.length;
+
+  const handleSelectDisplayed = useCallback(() => {
+    if (!paginationEnabled && onSelectAll) {
+      onSelectAll();
+      return;
+    }
+
+    if (externalSelectedIds && !onSelectIds) {
+      if (onSelectRow) {
+        const shouldClear = displayedItemIds.every(id => selectedIds.has(id));
+        displayedItemIds.forEach(id => {
+          if (shouldClear ? selectedIds.has(id) : !selectedIds.has(id)) {
+            onSelectRow(id);
+          }
+        });
+      } else {
+        onSelectAll?.();
+      }
+      return;
+    }
+
+    setSelectedIds(current => {
+      const next = new Set(current);
+      const shouldClear = displayedItemIds.every(id => next.has(id));
+      displayedItemIds.forEach(id => {
+        if (shouldClear) next.delete(id);
+        else next.add(id);
+      });
+      return next;
+    });
+  }, [
+    displayedItemIds,
+    externalSelectedIds,
+    onSelectAll,
+    onSelectIds,
+    onSelectRow,
+    paginationEnabled,
+    selectedIds,
+    setSelectedIds,
+  ]);
 
   if (isLoading) {
     return (
@@ -390,75 +483,102 @@ export const DataTable = <T,>({
   }
 
   return (
-    <ScrollOverlay
-      ref={tableContainerRef}
-      className={`${styles.tableContainer} ${className}`}
-      scrollRight={false}
-      hideScrollbarsWhenIdle
-      onMouseDown={handleTableContainerMouseDown}
-      onMouseMove={handleMouseMove}
-    >
-      <TableHeader
-        columns={columns}
-        gridTemplateColumns={gridTemplateColumns}
-        minTableWidth={tableWidth}
-        isAllSelected={isAllSelected}
-        isIndeterminate={isIndeterminate}
-        onSelectAll={onSelectAll}
-        onSort={handleSort}
-        sortState={activeSortState}
-        renderColumnSettings={renderColumnSettingsTrigger}
-      />
-
-      {/* Generation Row */}
-      {generationRow?.isVisible && generationRow.content}
-
-      <div
-        className={`${styles.tableContent} ${isDragSelecting ? styles.dragSelecting : ''}`}
-        style={{ gridTemplateColumns, width: tableWidth }}
-        onMouseDown={handleTableContentMouseDown}
-      >
-        {sortedData.map((item) => {
-          const itemId = getItemId(item);
-          return (
-            <TableRow
-              key={itemId}
-              item={item}
-              columns={columns}
-              gridTemplateColumns={gridTemplateColumns}
-              isSelected={selectedIds?.has(itemId)}
-              onRowClick={onRowClick}
-              onSelect={handleSelectionClick(itemId)}
-              onEdit={onEdit}
-              onClone={onClone}
-              onDelete={onDelete}
-              onBulkClone={onBulkClone}
-              onBulkDelete={onBulkDelete}
-              onAuxClick={onAuxClick ? handleRowAuxClick(item) : undefined}
-              renderActions={renderActions}
-              getItemId={getItemId}
-              isDetailing={detailingIds?.has(itemId)}
-              isProcessing={processingIds?.has(itemId)}
-              isDragSelecting={isDragSelecting}
-              onMouseDown={handleRowMouseDown(itemId)}
-              onMouseEnter={handleRowMouseEnter(itemId)}
-              selectedIds={selectedIds}
-              selectedItems={selectedItems}
-            />
-          );
-        })}
-      </div>
-
-      {/* Selection Rectangle */}
-      {isDragSelecting && createPortal(
-        <div
-          ref={setSelectionRectElement}
-          className={styles.selectionRect}
-          style={{ display: 'none' }}
-        />,
-        document.body
+    <>
+      {columnSettings && (
+        <div className={styles.tableUtilityBar}>
+          {renderColumnSettingsControl()}
+        </div>
       )}
-    </ScrollOverlay>
+
+      <StorybookScrollArea
+        ref={tableContainerRef}
+        rootClassName={`${styles.tableScrollRoot} ${className}`}
+        className={styles.tableContainer}
+        showHorizontalScrollbar
+        onMouseDown={handleTableContainerMouseDown}
+        onMouseMove={handleMouseMove}
+      >
+        <TableHeader
+          columns={columns}
+          gridTemplateColumns={gridTemplateColumns}
+          minTableWidth={tableWidth}
+          isAllSelected={paginationEnabled ? pageIsAllSelected : isAllSelected}
+          isIndeterminate={paginationEnabled ? pageIsIndeterminate : isIndeterminate}
+          onSelectAll={handleSelectDisplayed}
+          onSort={handleSort}
+          sortState={activeSortState}
+          renderColumnSettings={renderColumnSettings}
+        />
+
+        {/* Generation Row */}
+        {generationRow?.isVisible && generationRow.content}
+
+        <div
+          className={`${styles.tableContent} ${isDragSelecting ? styles.dragSelecting : ''}`}
+          style={{ gridTemplateColumns, width: tableWidth }}
+          onMouseDown={handleTableContentMouseDown}
+        >
+          {displayedData.map((item) => {
+            const itemId = getItemId(item);
+            return (
+              <TableRow
+                key={itemId}
+                item={item}
+                columns={columns}
+                gridTemplateColumns={gridTemplateColumns}
+                isSelected={selectedIds?.has(itemId)}
+                onRowClick={onRowClick}
+                onSelect={handleSelectionClick(itemId)}
+                onEdit={onEdit}
+                onClone={onClone}
+                onDelete={onDelete}
+                onBulkClone={onBulkClone}
+                onBulkDelete={onBulkDelete}
+                getAdditionalContextMenuItems={getAdditionalContextMenuItems}
+                cloneDisabled={cloneDisabled}
+                deleteDisabled={deleteDisabled}
+                onAuxClick={onAuxClick ? handleRowAuxClick(item) : undefined}
+                renderActions={renderActions}
+                getItemId={getItemId}
+                isDetailing={detailingIds?.has(itemId)}
+                isProcessing={processingIds?.has(itemId)}
+                isDragSelecting={isDragSelecting}
+                onMouseDown={handleRowMouseDown(itemId)}
+                onMouseEnter={handleRowMouseEnter(itemId)}
+                selectedIds={selectedIds}
+                selectedItems={selectedItems}
+              />
+            );
+          })}
+        </div>
+
+        {/* Selection Rectangle */}
+        {isDragSelecting && createPortal(
+          <div
+            ref={setSelectionRectElement}
+            className={styles.selectionRect}
+            style={{ display: 'none' }}
+          />,
+          document.body
+        )}
+      </StorybookScrollArea>
+
+      {paginationEnabled && (
+        <TablePagination
+          currentPage={safeCurrentPage}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          pageSizeOptions={pageSizeOptions}
+          selectedRowCount={selectedItems.length}
+          totalRowCount={sortedData.length}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(nextPageSize) => {
+            setPageSize(nextPageSize);
+            setCurrentPage(1);
+          }}
+        />
+      )}
+    </>
   );
 };
 

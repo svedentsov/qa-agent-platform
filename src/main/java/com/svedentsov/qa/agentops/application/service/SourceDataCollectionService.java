@@ -206,6 +206,9 @@ public class SourceDataCollectionService {
         if (configuredValue != null) {
             return configuredValue;
         }
+        if ("output_payload_value".equals(normalizeText(safeMap(signal.getFormulaConfig()).get("operator")))) {
+            return null;
+        }
         return valueForConfiguredSource(code, run).orElse(null);
     }
 
@@ -260,12 +263,14 @@ public class SourceDataCollectionService {
             case "run_field" -> configuredRunFieldValue(config, run);
             case "sum_available" -> configuredSumAvailableValue(config, variables);
             case "payload_value", "payload_field" -> configuredPayloadValue(config, run);
+            case "output_payload_value" -> configuredOutputPayloadValue(config, run);
             case "payload_count", "collection_count" -> configuredPayloadCount(config, run);
             case "payload_filtered_count", "filtered_collection_count" -> configuredPayloadFilteredCount(config, run);
             case "payload_flag", "boolean_flag" -> configuredPayloadFlag(config, run);
             case "presence" -> configuredPresenceValue(config, run);
             case "presence_pair" -> configuredPresencePairValue(config, run);
             case "status_flag" -> configuredStatusFlagValue(config, run);
+            case "failure_status_flag" -> configuredFailureStatusFlagValue(run);
             case "threshold_flag", "condition_flag" -> configuredThresholdFlagValue(config, run, variables);
             case "capture", "extract", "classify", "derive" -> configuredSourceValue(config, run);
             case "bundle" -> configuredBundleValue(config, run);
@@ -310,6 +315,21 @@ public class SourceDataCollectionService {
         }
         return findFirstPayloadValue(run, keys)
                 .map(value -> coerceConfiguredValue(value, config));
+    }
+
+    private Optional<Object> configuredOutputPayloadValue(Map<String, Object> config, AgentRunReadModel run) {
+        List<String> keys = configuredKeys(config);
+        if (keys.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<String, Object> output = safeMap(run.outputResult());
+        for (String key : keys) {
+            Optional<Object> value = findValue(output, Set.of(normalizeKey(key)));
+            if (value.isPresent()) {
+                return value.map(raw -> coerceConfiguredValue(raw, config));
+            }
+        }
+        return Optional.empty();
     }
 
     private Optional<Object> configuredPayloadCount(Map<String, Object> config, AgentRunReadModel run) {
@@ -388,14 +408,25 @@ public class SourceDataCollectionService {
         String status = input == null || input.isBlank()
                 ? run.status()
                 : valueForConfiguredSource(input, run).map(Object::toString).orElse(null);
-        if (status == null || status.isBlank()) {
-            status = run.status();
-        }
+        // An explicitly configured field is part of the signal contract.
+        // Falling back to the general run status would turn "no verdict" into
+        // a successful scenario and fabricate coverage for unrelated runs.
         String normalized = normalizeText(status);
         if (Set.of("passed", "pass", "success", "succeeded", "green", "completed", "ok").contains(normalized)) {
             return Optional.of(BigDecimal.ONE);
         }
         if (Set.of("failed", "fail", "error", "red", "broken", "timeout", "blocked").contains(normalized)) {
+            return Optional.of(BigDecimal.ZERO);
+        }
+        return Optional.empty();
+    }
+
+    private Optional<Object> configuredFailureStatusFlagValue(AgentRunReadModel run) {
+        String normalized = normalizeText(run.status());
+        if (Set.of("failed", "fail", "error", "red", "broken", "timeout", "blocked").contains(normalized)) {
+            return Optional.of(BigDecimal.ONE);
+        }
+        if (Set.of("passed", "pass", "success", "succeeded", "green", "completed", "ok").contains(normalized)) {
             return Optional.of(BigDecimal.ZERO);
         }
         return Optional.empty();

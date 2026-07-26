@@ -5,6 +5,8 @@ import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceipt;
 import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceiptWriter;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 
 import java.time.ZoneOffset;
@@ -25,6 +27,7 @@ public class PostgresAuditRuntimeSourceReceiptWriter
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Mono<Void> register(AuditRuntimeSourceReceipt receipt) {
         return Mono.defer(() -> insert(ownershipValidator.validate(receipt)));
     }

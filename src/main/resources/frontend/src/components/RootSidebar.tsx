@@ -5,6 +5,7 @@ import type {
   PointerEvent as ReactPointerEvent,
   ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity,
   AlertTriangle,
@@ -12,8 +13,6 @@ import {
   BookOpen,
   Bot,
   Brain,
-  Calendar,
-  CalendarDays,
   ChevronDown,
   ClipboardCheck,
   Clock,
@@ -27,7 +26,6 @@ import {
   Library,
   ListTodo,
   MessageSquare,
-  Network,
   Plug,
   Shapes,
   ShieldAlert,
@@ -58,7 +56,7 @@ import {
 import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
 import { SidebarHeader } from './SidebarHeader';
-import { StorybookScrollArea } from './scroll/organisms/StorybookScrollArea';
+import { ScrollOverlay } from './scroll/organisms/ScrollOverlay';
 import { useUserStore } from '../state/useUserStore';
 import { useAuditNavigationCapability } from '../features/audit/hooks/useAuditNavigationCapability';
 import { canUseAdminControlPlane, PERMISSIONS } from '../features/iam/permissions/permissionSelectors';
@@ -84,6 +82,85 @@ const isGroup = (item: NavEntry): item is NavGroup => 'children' in item;
 const isPrimaryMousePointer = (event: ReactPointerEvent<HTMLElement>) => (
   (!event.pointerType || event.pointerType === 'mouse') && (event.button === 0 || event.button === undefined)
 );
+
+const RESIZE_INTERACTION_EVENTS = [
+  'pointerdown',
+  'pointermove',
+  'pointerup',
+  'pointercancel',
+  'mousedown',
+  'mousemove',
+  'mouseup',
+  'click',
+  'dblclick',
+  'contextmenu',
+  'wheel',
+  'touchstart',
+  'touchmove',
+] as const;
+
+interface ResizeInteractionShieldProps {
+  onResizePointerMove: (event: PointerEvent) => void;
+  onResizePointerUp: (event: PointerEvent) => void;
+  onResizePointerCancel: (event: PointerEvent) => void;
+}
+
+const ResizeInteractionShield = ({
+  onResizePointerMove,
+  onResizePointerUp,
+  onResizePointerCancel,
+}: ResizeInteractionShieldProps) => {
+  const shieldRef = useRef<HTMLDivElement>(null);
+  const resizeHandlersRef = useRef({
+    onResizePointerMove,
+    onResizePointerUp,
+    onResizePointerCancel,
+  });
+  resizeHandlersRef.current = {
+    onResizePointerMove,
+    onResizePointerUp,
+    onResizePointerCancel,
+  };
+
+  useLayoutEffect(() => {
+    const shield = shieldRef.current;
+    if (!shield) {
+      return undefined;
+    }
+
+    const suppressInteraction = (event: Event) => {
+      if (event.type === 'pointermove') {
+        resizeHandlersRef.current.onResizePointerMove(event as PointerEvent);
+      } else if (event.type === 'pointerup') {
+        resizeHandlersRef.current.onResizePointerUp(event as PointerEvent);
+      } else if (event.type === 'pointercancel') {
+        resizeHandlersRef.current.onResizePointerCancel(event as PointerEvent);
+      }
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const listenerOptions: AddEventListenerOptions = { passive: false };
+
+    RESIZE_INTERACTION_EVENTS.forEach((eventName) => {
+      shield.addEventListener(eventName, suppressInteraction, listenerOptions);
+    });
+
+    return () => {
+      RESIZE_INTERACTION_EVENTS.forEach((eventName) => {
+        shield.removeEventListener(eventName, suppressInteraction, listenerOptions);
+      });
+    };
+  }, []);
+
+  return (
+    <div
+      ref={shieldRef}
+      aria-hidden="true"
+      className={styles.resizeInteractionShield}
+      data-sidebar-resize-interaction-shield="true"
+    />
+  );
+};
 
 interface SidebarResizeSession {
   pointerId: number;
@@ -265,6 +342,7 @@ export const RootSidebar = () => {
   const collapseSidebar = useSidebarStore((state) => state.collapse);
   const expandSidebar = useSidebarStore((state) => state.expand);
   const rootSidebarRef = useRef<HTMLElement>(null);
+  const sidebarContentRef = useRef<HTMLDivElement>(null);
   const navScrollRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLUListElement>(null);
   const resizeSessionRef = useRef<SidebarResizeSession | null>(null);
@@ -274,7 +352,6 @@ export const RootSidebar = () => {
   ));
   const [draftSidebarWidth, setDraftSidebarWidth] = useState<number | null>(null);
   const [draftSidebarValue, setDraftSidebarValue] = useState<number | null>(null);
-  const [navScrollEdges, setNavScrollEdges] = useState({ top: false, bottom: false });
   const isCompactViewport = viewportWidth < 1024;
   const maximumExpandedWidth = isCompactViewport
     ? getCompactRootSidebarMaximumWidth(viewportWidth)
@@ -357,49 +434,25 @@ export const RootSidebar = () => {
     { href: '/tms', label: 'Тестирование', icon: <ClipboardCheck size={20} /> },
     { href: '/issues', label: 'Задачи', icon: <ListTodo size={20} /> },
     { href: '/data-tools', label: 'Инструменты данных', icon: <Database size={20} /> },
-    {
-      id: 'schedule',
-      label: 'Расписание',
-      icon: <Clock size={20} />,
-      children: [
-        { href: '/schedule', label: 'Лента', icon: <CalendarDays size={18} /> },
-        { href: '/schedule/failures', label: 'Сбои', icon: <AlertTriangle size={18} /> },
-        { href: '/schedule/reliability', label: 'Надежность', icon: <Activity size={18} /> },
-        { href: '/schedule/mappings', label: 'Сопоставления', icon: <Network size={18} /> },
-        { href: '/schedule/list', label: 'Список', icon: <Calendar size={18} /> },
-      ],
-    },
+    { href: '/schedule', label: 'Расписание', icon: <Clock size={20} /> },
     { href: '/models', label: 'Модели', icon: <Brain size={20} /> },
     {
       id: 'metrics',
       label: 'Метрики',
       icon: <BarChart3 size={20} />,
       children: [
-        { href: '/agentops/agents/evaluation', label: 'Метрики агентов', icon: <Bot size={18} /> },
-        { href: '/agentops/evaluation-models', label: 'Политики', icon: <ShieldCheck size={18} /> },
-        { href: '/agentops/evaluation-profiles/new', label: 'Профили оценки', icon: <SlidersHorizontal size={18} /> },
-        { href: '/agentops/formula-lab', label: 'Лаборатория формул', icon: <FlaskConical size={18} /> },
-        { href: '/agentops/normalization', label: 'Нормализация', icon: <SlidersHorizontal size={18} /> },
-        { href: '/agentops/domains-profiles', label: 'Домены и профили', icon: <Table2 size={18} /> },
-        { href: '/agentops/profile-comparison', label: 'Сравнение профилей', icon: <GitCompare size={18} /> },
-        { href: '/agentops/ab-experiments', label: 'A/B-эксперименты', icon: <GitCompare size={18} /> },
-        { href: '/agentops/metric-domains', label: 'Домены метрик', icon: <Table2 size={18} /> },
-        { href: '/agentops/domain-management', label: 'Управление доменами', icon: <Table2 size={18} /> },
         { href: '/agentops/metrics-hub', label: 'Центр метрик', icon: <BarChart3 size={18} /> },
-        { href: '/agentops/trends-drift', label: 'Тренды и дрейф', icon: <TrendingDown size={18} /> },
-        { href: '/agentops/metric-catalog', label: 'Каталог метрик', icon: <BarChart3 size={18} /> },
-        { href: '/agentops/signal-coverage-matrix', label: 'Матрица покрытия', icon: <Table2 size={18} /> },
-        { href: '/agentops/signal-domain-usage-matrix', label: 'Сигналы по доменам', icon: <Table2 size={18} /> },
-        { href: '/agentops/raw-signals', label: 'Каталог сигналов', icon: <DatabaseZap size={18} /> },
-        { href: '/agentops/signal-contracts', label: 'Схемы и контракты', icon: <DatabaseZap size={18} /> },
-        { href: '/agentops/signal-anomalies', label: 'Аномалии сигналов', icon: <ShieldAlert size={18} /> },
-        { href: '/agentops/metric-library', label: 'Библиотека метрик', icon: <Library size={18} /> },
-        { href: '/agentops/metric-relations', label: 'Связи метрик', icon: <GitBranch size={18} /> },
-        { href: '/agentops/signal-metric-mappings', label: 'Маппинг сигналов', icon: <GitBranch size={18} /> },
-        { href: '/agentops/signal-quality-rules', label: 'Правила качества сигналов', icon: <ShieldAlert size={18} /> },
-        { href: '/agentops/evaluation-alerts', label: 'Оповещения об оценках', icon: <AlertTriangle size={18} /> },
-        { href: '/agentops/alerts-escalations', label: 'Алерты и эскалации', icon: <ShieldAlert size={18} /> },
-        { href: '/agentops/source-health', label: 'Здоровье источников', icon: <DatabaseZap size={18} /> },
+        { href: '/agentops/observability', label: 'Стоимость и скорость', icon: <Activity size={18} /> },
+        { href: '/agentops/evaluation-models', label: 'Политики оценки', icon: <ShieldCheck size={18} /> },
+        { href: '/agentops/domains-profiles', label: 'Домены и профили', icon: <Table2 size={18} /> },
+        { href: '/agentops/formula-lab', label: 'Формулы и нормализация', icon: <FlaskConical size={18} /> },
+        { href: '/agentops/ab-experiments', label: 'A/B-эксперименты', icon: <GitCompare size={18} /> },
+        { href: '/agentops/metric-catalog', label: 'Каталог', icon: <Library size={18} /> },
+        { href: '/agentops/raw-signals', label: 'Сигналы', icon: <DatabaseZap size={18} /> },
+        { href: '/agentops/signal-coverage-matrix', label: 'Покрытие сигналов', icon: <Table2 size={18} /> },
+        { href: '/agentops/evaluation-alerts', label: 'Оповещения', icon: <AlertTriangle size={18} /> },
+        { href: '/agentops/trends-drift', label: 'Тренды и аномалии', icon: <TrendingDown size={18} /> },
+        { href: '/agentops/source-health', label: 'Качество данных', icon: <DatabaseZap size={18} /> },
         { href: '/agentops/security-compliance', label: 'Безопасность и соответствие', icon: <ShieldCheck size={18} /> },
       ],
     },
@@ -510,47 +563,6 @@ export const RootSidebar = () => {
     [openGroupKey, isCollapsed]
   );
 
-  const updateNavScrollEdges = useCallback(() => {
-    const scrollElement = navScrollRef.current;
-
-    if (!scrollElement) {
-      setNavScrollEdges((current) => (
-        current.top || current.bottom ? { top: false, bottom: false } : current
-      ));
-      return;
-    }
-
-    const maxScrollTop = scrollElement.scrollHeight - scrollElement.clientHeight;
-    const hasOverflow = maxScrollTop > 1;
-    const nextEdges = {
-      top: hasOverflow && scrollElement.scrollTop > 1,
-      bottom: hasOverflow && scrollElement.scrollTop < maxScrollTop - 1,
-    };
-
-    setNavScrollEdges((current) => (
-      current.top === nextEdges.top && current.bottom === nextEdges.bottom
-        ? current
-        : nextEdges
-    ));
-  }, []);
-
-  useLayoutEffect(() => {
-    updateNavScrollEdges();
-
-    const scrollElement = navScrollRef.current;
-    if (!scrollElement || typeof ResizeObserver === 'undefined') {
-      return undefined;
-    }
-
-    const resizeObserver = new ResizeObserver(updateNavScrollEdges);
-    resizeObserver.observe(scrollElement);
-    if (navRef.current) {
-      resizeObserver.observe(navRef.current);
-    }
-
-    return () => resizeObserver.disconnect();
-  }, [activeHighlightId, isCollapsed, openGroupKey, updateNavScrollEdges]);
-
   const toggleGroup = (groupId: string) => {
     toggleSidebarGroup(groupId);
   };
@@ -599,9 +611,18 @@ export const RootSidebar = () => {
       return;
     }
 
+    if (event.detail >= 2) {
+      event.preventDefault();
+      handleResizeReset();
+      return;
+    }
+
     event.preventDefault();
-    const sidebarRect = rootSidebarRef.current?.getBoundingClientRect();
-    const measuredWidth = sidebarRect?.width ?? 0;
+    const rootSidebarRect = rootSidebarRef.current?.getBoundingClientRect();
+    const sidebarContentRect = sidebarContentRef.current?.getBoundingClientRect();
+    const expandedContentIsVisible = !isCollapsed && (sidebarContentRect?.width ?? 0) > 0;
+    const renderedSidebarRect = expandedContentIsVisible ? sidebarContentRect : rootSidebarRect;
+    const measuredWidth = renderedSidebarRect?.width ?? 0;
     const startRenderedWidth = measuredWidth > 0
       ? measuredWidth
       : (isCollapsed ? 0 : effectiveExpandedWidth);
@@ -609,7 +630,7 @@ export const RootSidebar = () => {
     resizeSessionRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
-      sidebarLeft: sidebarRect?.left ?? 0,
+      sidebarLeft: renderedSidebarRect?.left ?? 0,
       startRenderedWidth,
       startedCollapsed: isCollapsed,
       currentPointerWidth: isCollapsed ? 0 : startRenderedWidth,
@@ -621,48 +642,20 @@ export const RootSidebar = () => {
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
-  const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const finishResizeSession = (
+    pointerId: number,
+    cancelled: boolean,
+    captureTarget?: HTMLDivElement | null
+  ) => {
     const session = resizeSessionRef.current;
-    if (!session || session.pointerId !== event.pointerId) {
+    if (!session || session.pointerId !== pointerId) {
       return;
     }
 
-    if (event.buttons === 0) {
-      finishResize(event, false);
-      return;
-    }
-
-    const pointerWidth = Math.max(
-      0,
-      Math.min(maximumExpandedWidth, event.clientX - session.sidebarLeft)
-    );
-    const remainsCollapsed = session.startedCollapsed
-      && event.clientX - session.startX <= ROOT_SIDEBAR_COLLAPSE_THRESHOLD;
-    const nextPointerWidth = remainsCollapsed ? 0 : pointerWidth;
-    const nextWidth = getRootSidebarDragWidth(nextPointerWidth, maximumExpandedWidth);
-
-    session.currentPointerWidth = nextPointerWidth;
-    session.currentWidth = nextWidth;
-    setDraftSidebarWidth(remainsCollapsed ? session.startRenderedWidth : nextWidth);
-    setDraftSidebarValue(nextWidth);
-
-    if (nextWidth === 0) {
-      collapseSidebar();
-    } else {
-      expandSidebar();
-    }
-  };
-
-  const finishResize = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
-    const session = resizeSessionRef.current;
-    if (!session || session.pointerId !== event.pointerId) {
-      return;
-    }
-
-    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-      event.currentTarget.releasePointerCapture?.(event.pointerId);
-    }
     resizeSessionRef.current = null;
+    if (captureTarget?.hasPointerCapture?.(pointerId)) {
+      captureTarget.releasePointerCapture?.(pointerId);
+    }
     const shouldCollapse = session.currentPointerWidth <= ROOT_SIDEBAR_COLLAPSE_THRESHOLD;
     const shouldSnapBack = session.currentWidth < ROOT_SIDEBAR_MIN_WIDTH && !shouldCollapse;
 
@@ -685,6 +678,56 @@ export const RootSidebar = () => {
     document.documentElement.classList.remove('sidebar-resizing');
     setDraftSidebarWidth(null);
     setDraftSidebarValue(null);
+  };
+
+  const updateResizeSession = (
+    pointerId: number,
+    clientX: number,
+    buttons: number,
+    captureTarget?: HTMLDivElement | null
+  ) => {
+    const session = resizeSessionRef.current;
+    if (!session || session.pointerId !== pointerId) {
+      return;
+    }
+
+    if (buttons === 0) {
+      finishResizeSession(pointerId, false, captureTarget);
+      return;
+    }
+
+    const pointerWidth = Math.max(
+      0,
+      Math.min(maximumExpandedWidth, clientX - session.sidebarLeft)
+    );
+    const remainsCollapsed = session.startedCollapsed
+      && clientX - session.startX <= ROOT_SIDEBAR_COLLAPSE_THRESHOLD;
+    const nextPointerWidth = remainsCollapsed ? 0 : pointerWidth;
+    const nextWidth = getRootSidebarDragWidth(nextPointerWidth, maximumExpandedWidth);
+
+    session.currentPointerWidth = nextPointerWidth;
+    session.currentWidth = nextWidth;
+    setDraftSidebarWidth(remainsCollapsed ? session.startRenderedWidth : nextWidth);
+    setDraftSidebarValue(nextWidth);
+
+    if (nextWidth === 0) {
+      collapseSidebar();
+    } else {
+      expandSidebar();
+    }
+  };
+
+  const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    updateResizeSession(
+      event.pointerId,
+      event.clientX,
+      event.buttons,
+      event.currentTarget
+    );
+  };
+
+  const finishResize = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    finishResizeSession(event.pointerId, cancelled, event.currentTarget);
   };
 
   const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -755,37 +798,61 @@ export const RootSidebar = () => {
           onClick={closeCompactSidebar}
         />
       )}
-      <div className={styles.sidebarContent} data-root-sidebar-content="true">
+      {draftSidebarValue !== null && typeof document !== 'undefined'
+        ? createPortal(
+          <ResizeInteractionShield
+            onResizePointerMove={(event) => {
+              updateResizeSession(event.pointerId, event.clientX, event.buttons);
+            }}
+            onResizePointerUp={(event) => {
+              finishResizeSession(event.pointerId, false);
+            }}
+            onResizePointerCancel={(event) => {
+              finishResizeSession(event.pointerId, true);
+            }}
+          />,
+          document.body
+        )
+        : null}
+      <div ref={sidebarContentRef} className={styles.sidebarContent} data-root-sidebar-content="true">
         <SidebarHeader />
         <nav
           aria-label="Основная навигация"
-          className={`${styles.nav} ${navScrollEdges.top ? styles.navScrolledTop : ''} ${navScrollEdges.bottom ? styles.navScrolledBottom : ''}`}
+          className={styles.nav}
         >
-          <StorybookScrollArea
-            ref={navScrollRef}
-            rootClassName={styles.navScrollRoot}
-            className={styles.navScroll}
-            onScroll={updateNavScrollEdges}
-          >
-            <ul ref={navRef} className={styles.navList} onKeyDown={handleNavKeyDown}>
-              <li className={styles.highlight} style={highlightStyle} aria-hidden="true" />
-              {navItems.map((item) => (
-                isGroup(item) ? (
-                  <NavGroupItem
-                    key={item.id}
-                    group={item}
-                    isActive={activeGroupIds.includes(item.id)}
-                    isOpen={openGroups.has(item.id)}
-                    isCollapsed={isCollapsed}
-                    activeNavId={activeNavId}
-                    onToggle={() => toggleGroup(item.id)}
-                  />
-                ) : (
-                  <NavItem key={item.href} {...item} isActive={activeNavId === item.href} />
-                )
-              ))}
-            </ul>
-          </StorybookScrollArea>
+          <div className={styles.navScrollRoot} data-docs-sidebar-scroll-root="true">
+            <ScrollOverlay
+              ref={navScrollRef}
+              className={styles.navScroll}
+              hidden={isCollapsed}
+              hideHorizontalScrollbar
+              hideScrollbarsWhenIdle
+              scrollRight={false}
+              verticalOverlayScope="parent"
+              verticalScrollbarVariant="sidebar-overlay"
+              data-docs-sidebar-scroll-viewport="true"
+              data-sidebar-scroll-behavior="elevenlabs-overlay"
+            >
+              <ul ref={navRef} className={styles.navList} onKeyDown={handleNavKeyDown}>
+                <li className={styles.highlight} style={highlightStyle} aria-hidden="true" />
+                {navItems.map((item) => (
+                  isGroup(item) ? (
+                    <NavGroupItem
+                      key={item.id}
+                      group={item}
+                      isActive={activeGroupIds.includes(item.id)}
+                      isOpen={openGroups.has(item.id)}
+                      isCollapsed={isCollapsed}
+                      activeNavId={activeNavId}
+                      onToggle={() => toggleGroup(item.id)}
+                    />
+                  ) : (
+                    <NavItem key={item.href} {...item} isActive={activeNavId === item.href} />
+                  )
+                ))}
+              </ul>
+            </ScrollOverlay>
+          </div>
         </nav>
         <div className={styles.sidebarFooter}>
           <UserMenu />

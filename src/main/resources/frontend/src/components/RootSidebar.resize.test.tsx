@@ -132,10 +132,105 @@ describe('изменение ширины RootSidebar', () => {
     fireEvent.pointerUp(separator, { pointerId: 1, clientX: ROOT_SIDEBAR_DEFAULT_WIDTH + 100 });
 
     expect(useSidebarStore.getState().expandedWidth).toBe(ROOT_SIDEBAR_DEFAULT_WIDTH + 100);
-    expect(document.documentElement.style.getPropertyValue('--root-sidebar-expanded-width')).toBe(
+    expect(getComputedStyle(document.documentElement).getPropertyValue('--root-sidebar-expanded-width')).toBe(
       `${ROOT_SIDEBAR_DEFAULT_WIDTH + 100}px`
     );
     expect(document.documentElement.classList.contains('sidebar-resizing')).toBe(false);
+  });
+
+  it('изолирует остальной интерфейс и прокрутку на время изменения ширины', () => {
+    renderSidebar();
+
+    const separator = screen.getByRole('separator', { name: 'Изменить ширину главного меню' });
+    fireEvent.pointerDown(separator, {
+      pointerId: 6,
+      button: 0,
+      clientX: ROOT_SIDEBAR_DEFAULT_WIDTH,
+    });
+
+    const interactionShield = document.querySelector<HTMLElement>(
+      '[data-sidebar-resize-interaction-shield="true"]'
+    );
+    expect(interactionShield).not.toBeNull();
+    expect(document.documentElement.classList.contains('sidebar-resizing')).toBe(true);
+
+    const blockedPointerEvent = new Event('pointerdown', { bubbles: true, cancelable: true });
+    const blockedWheelEvent = new WheelEvent('wheel', { bubbles: true, cancelable: true });
+    expect(interactionShield?.dispatchEvent(blockedPointerEvent)).toBe(false);
+    expect(interactionShield?.dispatchEvent(blockedWheelEvent)).toBe(false);
+    expect(blockedPointerEvent.defaultPrevented).toBe(true);
+    expect(blockedWheelEvent.defaultPrevented).toBe(true);
+
+    fireEvent.pointerMove(interactionShield as HTMLElement, {
+      pointerId: 6,
+      buttons: 1,
+      clientX: ROOT_SIDEBAR_DEFAULT_WIDTH + 48,
+    });
+    expect(separator.getAttribute('aria-valuenow')).toBe(String(ROOT_SIDEBAR_DEFAULT_WIDTH + 48));
+
+    fireEvent.pointerUp(interactionShield as HTMLElement, {
+      pointerId: 6,
+      clientX: ROOT_SIDEBAR_DEFAULT_WIDTH + 48,
+    });
+
+    expect(document.querySelector('[data-sidebar-resize-interaction-shield="true"]')).toBeNull();
+    expect(document.documentElement.classList.contains('sidebar-resizing')).toBe(false);
+  });
+
+  it('не сжимает раскрытое компактное меню при простом нажатии на границу', () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
+
+    try {
+      const { container } = renderSidebar();
+      act(() => useSidebarStore.getState().expand());
+
+      const sidebar = container.querySelector('aside') as HTMLElement;
+      const sidebarContent = container.querySelector('[data-root-sidebar-content="true"]') as HTMLElement;
+      const separator = screen.getByRole('separator', { name: 'Изменить ширину главного меню' });
+      const createRect = (width: number): DOMRect => ({
+        x: 0,
+        y: 0,
+        width,
+        height: 720,
+        top: 0,
+        right: width,
+        bottom: 720,
+        left: 0,
+        toJSON: () => ({}),
+      });
+
+      vi.spyOn(sidebar, 'getBoundingClientRect').mockReturnValue(createRect(49));
+      vi.spyOn(sidebarContent, 'getBoundingClientRect').mockReturnValue(
+        createRect(ROOT_SIDEBAR_DEFAULT_WIDTH)
+      );
+
+      fireEvent.pointerDown(separator, {
+        pointerId: 5,
+        button: 0,
+        clientX: ROOT_SIDEBAR_DEFAULT_WIDTH,
+      });
+
+      expect(useSidebarStore.getState().isCollapsed).toBe(false);
+      expect(separator.getAttribute('aria-valuenow')).toBe(String(ROOT_SIDEBAR_DEFAULT_WIDTH));
+      expect(document.documentElement.style.getPropertyValue('--root-sidebar-drag-width')).toBe(
+        `${ROOT_SIDEBAR_DEFAULT_WIDTH}px`
+      );
+
+      fireEvent.pointerUp(separator, {
+        pointerId: 5,
+        clientX: ROOT_SIDEBAR_DEFAULT_WIDTH,
+      });
+
+      expect(useSidebarStore.getState().isCollapsed).toBe(false);
+      expect(useSidebarStore.getState().expandedWidth).toBe(ROOT_SIDEBAR_DEFAULT_WIDTH);
+      expect(document.documentElement.classList.contains('sidebar-resizing')).toBe(false);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: originalInnerWidth,
+      });
+    }
   });
 
   it('сбрасывает ширину двойным кликом и сохраняет значение в localStorage', () => {
@@ -149,6 +244,42 @@ describe('изменение ширины RootSidebar', () => {
     expect(window.localStorage.getItem('sidebar-state')).toContain(
       `\"expandedWidth\":${ROOT_SIDEBAR_DEFAULT_WIDTH}`
     );
+  });
+
+  it('распознаёт второй pointerdown как двойной клик поверх защитного слоя', () => {
+    useSidebarStore.setState({ expandedWidth: 360 });
+    renderSidebar();
+
+    const separator = screen.getByRole('separator', { name: 'Изменить ширину главного меню' });
+    fireEvent.pointerDown(separator, {
+      pointerId: 7,
+      button: 0,
+      buttons: 1,
+      clientX: 360,
+      detail: 1,
+    });
+
+    const interactionShield = document.querySelector<HTMLElement>(
+      '[data-sidebar-resize-interaction-shield="true"]'
+    );
+    expect(interactionShield).not.toBeNull();
+    fireEvent.pointerUp(interactionShield as HTMLElement, {
+      pointerId: 7,
+      clientX: 360,
+      detail: 1,
+    });
+
+    fireEvent.pointerDown(separator, {
+      pointerId: 7,
+      button: 0,
+      buttons: 1,
+      clientX: 360,
+      detail: 2,
+    });
+
+    expect(useSidebarStore.getState().expandedWidth).toBe(ROOT_SIDEBAR_DEFAULT_WIDTH);
+    expect(document.querySelector('[data-sidebar-resize-interaction-shield="true"]')).toBeNull();
+    expect(document.documentElement.classList.contains('sidebar-resizing')).toBe(false);
   });
 
   it('сворачивает раскрытое меню двойным кликом при дефолтной ширине', () => {

@@ -418,17 +418,54 @@ public class FileOperations {
     }
 
     private Path resolveSafePath(String path) {
+        Path root = Paths.get(projectBasePath).toAbsolutePath().normalize();
         if (path == null || path.isEmpty()) {
-            return Paths.get(projectBasePath).toAbsolutePath().normalize();
+            ensureNoLinkEscape(root, root);
+            return root;
         }
 
         AssistantSafePathPolicy.SafePathDecision decision = safePathValidator.resolveUnderRoot(
-                Paths.get(projectBasePath),
+                root,
                 path,
                 "fileSystemPath"
         );
         decision.requireAccepted();
-        return Path.of(decision.normalized());
+        Path candidate = Path.of(decision.normalized());
+        ensureNoLinkEscape(root, candidate);
+        return candidate;
+    }
+
+    private void ensureNoLinkEscape(Path root, Path candidate) {
+        if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalStateException("Корневой каталог файлового агента не существует");
+        }
+        try {
+            if (Files.isSymbolicLink(root)) {
+                throw unsafeLink();
+            }
+            Path realRoot = root.toRealPath();
+            Path current = root;
+            for (Path segment : root.relativize(candidate)) {
+                current = current.resolve(segment);
+                if (!Files.exists(current, LinkOption.NOFOLLOW_LINKS)) {
+                    continue;
+                }
+                if (Files.isSymbolicLink(current) || !current.toRealPath().startsWith(realRoot)) {
+                    throw unsafeLink();
+                }
+            }
+        } catch (IOException error) {
+            throw new IllegalArgumentException(
+                    "Небезопасное значение поля fileSystemPath: путь не удалось проверить.",
+                    error
+            );
+        }
+    }
+
+    private IllegalArgumentException unsafeLink() {
+        return new IllegalArgumentException(
+                "Небезопасное значение поля fileSystemPath: символические ссылки и выход из корневого каталога запрещены."
+        );
     }
 
     private Instant getLastModified(Path path) {

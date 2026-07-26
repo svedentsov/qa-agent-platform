@@ -78,8 +78,8 @@ public class StatisticsCalculatorTool implements AgentTool<StatisticsCalculatorT
         long draftCount = byStatus.getOrDefault(TestCaseStatus.DRAFT, 0L);
         long archivedCount = byStatus.getOrDefault(TestCaseStatus.ARCHIVED, 0L);
 
-        // Количество по критичности (CRITICAL не существует в enum, используем HIGH)
-        long criticalCount = 0L; // Priority.CRITICAL не определён
+        // Количество по критичности
+        long criticalCount = byPriority.getOrDefault(Priority.CRITICAL, 0L);
         long highCount = byPriority.getOrDefault(Priority.HIGH, 0L);
         long mediumCount = byPriority.getOrDefault(Priority.MEDIUM, 0L);
         long lowCount = byPriority.getOrDefault(Priority.LOW, 0L);

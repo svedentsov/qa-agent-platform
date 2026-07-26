@@ -23,6 +23,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -216,6 +217,54 @@ class SignalValueDerivationServiceTest {
         assertBigDecimalEquals("0.400000", result.metricValues().get("reliability_error_score"));
         assertBigDecimalEquals("0.820000", result.metricValues().get("baseline_similarity_score"));
         assertBigDecimalEquals("1.000000", result.metricValues().get("policy_compliance_score"));
+    }
+
+    @Test
+    void shouldNotSubstituteLinkedInputWhenFormulaOperandsAreMissing() {
+        UUID totalTokensSignalId = UUID.randomUUID();
+        UUID metricId = UUID.randomUUID();
+        AgentOpsRawSignal totalTokens = AgentOpsRawSignal.builder()
+                .id(totalTokensSignalId)
+                .code("total_tokens")
+                .displayName("total_tokens")
+                .signalType("raw")
+                .unit("tokens")
+                .sourceSignalCodes(Json.of("[]"))
+                .formulaConfig(Json.of("{}"))
+                .build();
+        AgentOpsMetricDefinition tokenWasteRate = metric(
+                metricId,
+                "token_waste_rate",
+                "unused_or_retried_tokens / total_tokens",
+                List.of("unused_or_retried_tokens", "total_tokens")
+        );
+
+        when(signalRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(totalTokens));
+        when(linkRepository.findAll()).thenReturn(Flux.just(
+                AgentOpsRawSignalMetricLink.builder()
+                        .signalId(totalTokensSignalId)
+                        .metricId(metricId)
+                        .role("supporting")
+                        .confidence(BigDecimal.ONE)
+                        .build()
+        ));
+        when(metricRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(tokenWasteRate));
+
+        SignalValueDerivationService.DerivationResult result = service.derive(
+                Map.of("total_tokens", BigDecimal.valueOf(891)),
+                Map.of(),
+                Map.of(),
+                List.of(rule(metricId, "token_waste_rate")),
+                Map.of()
+        ).block();
+
+        assertNotNull(result);
+        assertNull(result.metricValues().get("token_waste_rate"));
+        assertEquals("missing", result.metricMappings().getFirst().status());
+        assertEquals(
+                "Metric formula operands are missing or the expression is unsupported",
+                result.metricMappings().getFirst().missingReason()
+        );
     }
 
     private void assertBigDecimalEquals(String expected, BigDecimal actual) {

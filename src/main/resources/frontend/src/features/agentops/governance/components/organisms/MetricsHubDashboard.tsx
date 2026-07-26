@@ -104,37 +104,37 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
     {
       columnId: 'metric',
       label: 'Метрика',
-      minWidth: 190,
-      idealWidth: 250,
+      minWidth: 165,
+      idealWidth: 230,
       compare: (left, right) => left.metricName.localeCompare(right.metricName, 'ru'),
       renderCell: (metric) => <Text weight="semibold">{metric.metricName}</Text>,
     },
     {
       columnId: 'metricCode',
       label: 'Код',
-      minWidth: 120,
-      idealWidth: 160,
+      minWidth: 95,
+      idealWidth: 140,
       compare: (left, right) => left.metricCode.localeCompare(right.metricCode, 'ru'),
       renderCell: (metric) => <Text size={200} className={metricStyles.metricCode}>{metric.metricCode}</Text>,
     },
     {
       columnId: 'group',
       label: 'Группа',
-      minWidth: 130,
+      minWidth: 115,
       compare: (left, right) => left.groupName.localeCompare(right.groupName, 'ru'),
       renderCell: (metric) => <MetricStatusBadge status={metric.groupCode} label={metric.groupName} showRawStatusInTitle={false} />,
     },
     {
       columnId: 'raw',
       label: 'Значение',
-      minWidth: 105,
+      minWidth: 85,
       compare: (left, right) => (left.rawValue ?? Number.NEGATIVE_INFINITY) - (right.rawValue ?? Number.NEGATIVE_INFINITY),
       renderCell: (metric) => metric.rawValue == null ? <MetricStatusBadge status="no_data" /> : formatScore(metric.rawValue, 2),
     },
     {
       columnId: 'score',
       label: 'Норм. балл',
-      minWidth: 150,
+      minWidth: 130,
       compare: (left, right) => left.normalizedScore - right.normalizedScore,
       renderCell: (metric) => (
         <div className={metricStyles.scoreCell}>
@@ -150,21 +150,21 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
     {
       columnId: 'weight',
       label: 'Вес',
-      minWidth: 80,
+      minWidth: 65,
       compare: (left, right) => left.weightPercent - right.weightPercent,
       renderCell: (metric) => formatPercent(metric.weightPercent, 0),
     },
     {
       columnId: 'contribution',
       label: 'Вклад',
-      minWidth: 90,
+      minWidth: 75,
       compare: (left, right) => left.contribution - right.contribution,
       renderCell: (metric) => formatScore(metric.contribution, 2),
     },
     {
       columnId: 'delta',
       label: 'Изменение',
-      minWidth: 130,
+      minWidth: 100,
       compare: (left, right) => (left.scoreDelta ?? 0) - (right.scoreDelta ?? 0),
       renderCell: (metric) => (
         <MetricDelta
@@ -177,13 +177,13 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
     {
       columnId: 'status',
       label: 'Статус',
-      minWidth: 130,
+      minWidth: 100,
       renderCell: (metric) => <MetricStatusBadge status={metric.status} />,
     },
     {
       columnId: 'action',
       label: 'Детали',
-      minWidth: 84,
+      minWidth: 55,
       renderCell: (metric) => onOpenMetricRiskDashboard ? (
         <Button
           appearance="subtle"

@@ -305,8 +305,6 @@ export const App: FC<AppProps> = ({
         onRenameChat={onRenameChat}
         onToggleContentLayout={toggleContentLayout}
         onToggleGenerationMetrics={toggleGenerationMetrics}
-        branchOptions={state.branchOptions}
-        onSelectBranch={actions.selectBranchOption}
       />
 
       <ScrollOverlay

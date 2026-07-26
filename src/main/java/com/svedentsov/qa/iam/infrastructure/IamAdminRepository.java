@@ -229,6 +229,36 @@ public class IamAdminRepository {
         return exactlyOne(spec, "IAM_VERSION_CONFLICT");
     }
 
+    public Mono<Void> tombstoneUser(UUID userId, long expectedVersion, UUID actorId) {
+        String tombstoneUsername = "deleted-" + userId;
+        return exactlyOne(databaseClient.sql("""
+                        UPDATE iam_users
+                           SET username = :username,
+                               normalized_username = :username,
+                               email = NULL,
+                               normalized_email = NULL,
+                               display_name = 'Удалённый пользователь',
+                               status = 'DISABLED',
+                               interactive_login_allowed = FALSE,
+                               must_change_password = FALSE,
+                               temporary_credential_expires_at = NULL,
+                               temporary_credential_used_at = NULL,
+                               updated_by = :actorId
+                         WHERE id = :userId
+                           AND version = :expectedVersion
+                           AND account_type = 'HUMAN'
+                           AND NOT (
+                               status = 'DISABLED'
+                               AND NOT interactive_login_allowed
+                               AND normalized_username = :username
+                           )
+                        """)
+                .bind("userId", userId)
+                .bind("expectedVersion", expectedVersion)
+                .bind("username", tombstoneUsername)
+                .bind("actorId", actorId), "IAM_VERSION_CONFLICT");
+    }
+
     public Mono<Void> replaceUserRoles(UUID userId, Set<UUID> roleIds, UUID actorId, String reason) {
         if (roleIds.isEmpty()) {
             return databaseClient.sql("DELETE FROM iam_user_roles WHERE user_id = :userId")
@@ -373,7 +403,14 @@ public class IamAdminRepository {
     }
 
     private String userWhere(UserQuery query) {
-        StringBuilder where = new StringBuilder(" WHERE u.account_type = 'HUMAN' ");
+        StringBuilder where = new StringBuilder("""
+                 WHERE u.account_type = 'HUMAN'
+                   AND NOT (
+                       u.status = 'DISABLED'
+                       AND NOT u.interactive_login_allowed
+                       AND u.normalized_username = 'deleted-' || u.id::text
+                   )
+                """);
         if (hasText(query.search())) {
             where.append(" AND (u.normalized_username LIKE :search OR lower(u.display_name) LIKE :search "
                     + "OR u.normalized_email LIKE :search) ");

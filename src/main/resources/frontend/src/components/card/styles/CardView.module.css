@@ -20,9 +20,13 @@
     min-height: 0;
 }
 
-.gridScroll {
+.gridScrollRoot.gridScrollRoot {
     flex: 1;
     min-height: 0;
+    height: auto;
+}
+
+.gridScroll {
     box-sizing: border-box;
     padding: 0 var(--page-side-padding);
     overflow-y: auto;

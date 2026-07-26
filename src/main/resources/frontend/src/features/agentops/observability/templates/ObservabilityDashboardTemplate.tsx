@@ -1,5 +1,5 @@
 import React from 'react';
-import { AppPageHeader } from '../../../../components/fluent/AppPageHeader';
+import { AgentOpsGovernanceTemplate } from '../../governance/templates/AgentOpsGovernanceTemplate';
 import {
   CostAnomalyDto,
   CostPerformanceDashboardResponse,
@@ -99,16 +99,15 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
             : 'к пред. периоду';
 
   return (
-    <div className={styles.page}>
-      <AppPageHeader
-        title="Стоимость и производительность"
-        description="Сводка стоимости, задержек, надёжности и использования моделей агентной платформы."
-        actions={<DashboardToolbar
+    <AgentOpsGovernanceTemplate
+        title="Стоимость и скорость"
+        subtitle="Сводка стоимости, задержек, надёжности и использования моделей агентной платформы."
+        toolbar={<DashboardToolbar
           freshnessLabel={freshnessLabel}
           onRefresh={onRefresh}
           isRefreshing={isRefreshing}
         />}
-      />
+      >
 
       <ObservabilityFiltersBar
         periodPreset={periodPreset}
@@ -181,6 +180,6 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
           onRecommendationDrillDown={onRecommendationDrillDown}
         />
       </div>
-    </div>
+    </AgentOpsGovernanceTemplate>
   );
 };

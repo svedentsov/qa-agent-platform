@@ -24,37 +24,55 @@ public class FormulaMetricValueCollector implements MetricValueCollector {
 
     @Override
     public boolean supports(AgentOpsMetricDefinition metric) {
-        return expression(metric) != null;
+        return formula(metric) != null;
     }
 
     @Override
     public Mono<CollectedMetricValue> collect(AgentOpsMetricDefinition metric, MetricCollectionContext context) {
-        String expression = expression(metric);
-        BigDecimal value = evaluator.evaluate(expression, context.currentValues());
-        if (value == null) {
+        FormulaSpec formula = formula(metric);
+        MetricFormulaEvaluator.FormulaEvaluationResult result = evaluator.evaluateConfigured(
+                formula.expression(),
+                formula.config(),
+                context.currentValues()
+        );
+        if (!result.hasValue()) {
             return Mono.just(CollectedMetricValue.missing(
                     metric.getCode(),
                     collectorType(),
-                    "Formula variables are missing or expression is unsupported",
-                    Map.of("expression", expression)
+                    result.missingReason(),
+                    Map.of(
+                            "expression", formula.expression(),
+                            "operator", formula.config().getOrDefault("operator", "")
+                    )
             ));
         }
         return Mono.just(new CollectedMetricValue(
                 metric.getCode(),
-                value,
+                result.value(),
                 collectorType(),
                 metric.getSourceConfidence(),
                 null,
-                Map.of("expression", expression, "variables", context.currentValues().keySet())
+                Map.of(
+                        "expression", formula.expression(),
+                        "operator", formula.config().getOrDefault("operator", ""),
+                        "variables", context.currentValues().keySet()
+                )
         ));
     }
 
-    private String expression(AgentOpsMetricDefinition metric) {
+    private FormulaSpec formula(AgentOpsMetricDefinition metric) {
         Map<String, Object> config = jsonService.toMap(metric.getFormulaConfig());
         Object expression = config.get("expression");
-        if (expression instanceof String value && !value.isBlank() && !value.equals(metric.getCode())) {
-            return value.trim();
+        String value = expression instanceof String text ? text.trim() : null;
+        if (value == null || value.isBlank()) {
+            value = metric.getFormula() == null ? null : metric.getFormula().trim();
         }
-        return null;
+        if (value == null || value.isBlank() || value.equalsIgnoreCase(metric.getCode())) {
+            return null;
+        }
+        return new FormulaSpec(value, config);
+    }
+
+    private record FormulaSpec(String expression, Map<String, Object> config) {
     }
 }

@@ -9,6 +9,7 @@ import java.util.UUID;
 @Builder
 public record AgentRunReadModel(
         UUID id,
+        UUID projectId,
         String agentName,
         String agentLevel,
         String status,

@@ -46,6 +46,8 @@ class IamPermissionCatalogContractTest {
                 "src/main/resources/db/migration/V412__Seed_iam_permission_catalog_and_system_roles.sql"
         )) + System.lineSeparator() + Files.readString(Path.of(
                 "src/main/resources/db/migration/V417__Seed_audit_permission_catalog.sql"
+        )) + System.lineSeparator() + Files.readString(Path.of(
+                "src/main/resources/db/migration/V455__Seed_integration_permission_catalog.sql"
         ));
         Set<String> seeded = new LinkedHashSet<>();
         collectMatches(seed, SEEDED_PERMISSION, seeded);

@@ -47,10 +47,21 @@ ext {
     jsoupVersion = '1.22.2'
     javaDiffUtilsVersion = '4.17'
     apacheHttpClient5Version = '5.6.1'
-    tikaVersion = '2.9.4'
-    poiOoxmlVersion = '5.5.1'
-    pdfboxVersion = '2.0.36'
+    bouncyCastleVersion = '1.85'
+    nettyVersion = '4.1.136.Final'
+    postgresqlJdbcVersion = '42.7.12'
+    jacksonVersion = '2.21.5'
+    openTelemetryVersion = '1.62.0'
+    commonsLangVersion = '3.20.0'
 }
+
+// Override the matching Spring Boot BOM properties so every compile, runtime
+// and test configuration resolves the patched lines consistently.
+ext['netty.version'] = nettyVersion
+ext['postgresql.version'] = postgresqlJdbcVersion
+ext['jackson-bom.version'] = jacksonVersion
+ext['opentelemetry.version'] = openTelemetryVersion
+ext['commons-lang3.version'] = commonsLangVersion
 
 repositories {
     mavenCentral()
@@ -73,6 +84,10 @@ dependencyManagement {
 }
 
 dependencies {
+    implementation enforcedPlatform("io.netty:netty-bom:${nettyVersion}")
+    implementation enforcedPlatform("com.fasterxml.jackson:jackson-bom:${jacksonVersion}")
+    implementation enforcedPlatform("io.opentelemetry:opentelemetry-bom:${openTelemetryVersion}")
+
     // Spring Boot Starters (Reactive Stack & JDBC)
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
     implementation 'org.springframework.boot:spring-boot-starter-security'
@@ -95,12 +110,8 @@ dependencies {
     implementation "ai.djl.pytorch:pytorch-engine:${djlVersion}"
     implementation "ai.djl.huggingface:tokenizers:${djlVersion}"
 
-    // Apache Tika для парсинга документов (PDF, DOCX)
-    implementation "org.apache.tika:tika-core:${tikaVersion}"
-    implementation "org.apache.tika:tika-parsers-standard-package:${tikaVersion}"
-
     // Database & Persistence
-    runtimeOnly "org.postgresql:postgresql"
+    runtimeOnly "org.postgresql:postgresql:${postgresqlJdbcVersion}"
     implementation 'org.postgresql:r2dbc-postgresql'
     implementation "org.flywaydb:flyway-core"
     implementation "org.flywaydb:flyway-database-postgresql"
@@ -123,7 +134,8 @@ dependencies {
     annotationProcessor "org.projectlombok:lombok-mapstruct-binding:${lombokMapstructBindingVersion}"
     implementation "org.jsoup:jsoup:${jsoupVersion}"
     implementation "com.google.guava:guava:${guavaVersion}"
-    implementation 'org.bouncycastle:bcprov-jdk18on'
+    implementation "org.bouncycastle:bcprov-jdk18on:${bouncyCastleVersion}"
+    implementation "org.apache.commons:commons-lang3:${commonsLangVersion}"
 
     // Agent Tooling & Code Analysis
     implementation "com.github.javaparser:javaparser-core:${javaparserVersion}"
@@ -140,8 +152,6 @@ dependencies {
 
     // Jackson XML для экспорта/импорта
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml'
-    implementation "org.apache.poi:poi-ooxml:${poiOoxmlVersion}"
-    implementation "org.apache.pdfbox:pdfbox:${pdfboxVersion}"
 
     // Testing
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -169,6 +179,70 @@ processResources.dependsOn(tasks.named('npm_run_build'))
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     jvmArgs '-Xshare:off'
+}
+
+tasks.register('agentMetricsContractGate', Test) {
+    group = 'verification'
+    description = 'Generates the 155-metric test manifest from a migrated PostgreSQL catalog and verifies catalog, producer and threshold contracts.'
+    useJUnitPlatform()
+    systemProperty 'qa.agent-metrics.contract-gate.enabled', 'true'
+    include '**/AgentMetricCatalogContractPostgresTest.class'
+}
+
+tasks.register('agentMetricsCollectorGate', Test) {
+    group = 'verification'
+    description = 'Runs Docker-backed metric source collector persistence contracts without allowing scorecard feedback loops.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepositoryIntegrationTest'
+        includeTestsMatching 'com.svedentsov.qa.agentops.application.service.MetricCollectorSourceRoutingTest'
+    }
+}
+
+tasks.register('securityContractGate', Test) {
+    group = 'verification'
+    description = 'Runs fail-closed security boundary contracts and rejects skipped tests.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.agent.registry.api.AgentRegistryTestControllerTest'
+        includeTestsMatching 'com.svedentsov.qa.agent.filesystem.tools.FileOperationsTest'
+        includeTestsMatching 'com.svedentsov.qa.integrations.service.IntegrationServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.integrations.service.IntegrationServiceAuthorizationTest'
+        includeTestsMatching 'com.svedentsov.qa.agentops.application.service.AgentOpsAlertNotificationServiceSecurityTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.outbound.OutboundUriPolicyTest'
+        includeTestsMatching 'com.svedentsov.qa.ingestion.TikaServerDocumentParserClientTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.EncryptionServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.ProductionSecurityStartupValidatorTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.BrowserSecurityHeadersTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.SessionIdentitySecurityConfigurationTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.JwtIdentitySecurityConfigurationWebTest'
+        includeTestsMatching 'com.svedentsov.qa.agent.events.security.WebhookSecurityServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.agent.events.security.WebhookEnvelopeSecurityServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.agent.events.api.WebhookControllerTest'
+        includeTestsMatching 'com.svedentsov.qa.audit.infrastructure.AuditRuntimeSourceReceiptWriterAdapterTest'
+        includeTestsMatching 'com.svedentsov.qa.audit.config.AuditDefaultConfigurationContractTest'
+        includeTestsMatching 'com.svedentsov.qa.iam.security.DefaultAuthorizationDeniedCanonicalAuditProducerTest'
+        includeTestsMatching 'com.svedentsov.qa.iam.security.SessionFreshnessWebFilterTest'
+        includeTestsMatching 'com.svedentsov.qa.web.infrastructure.config.FileStorageDeploymentContractTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.util.SecureStructuredLogEncoderTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.SecurityBoundaryMetricsTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.PublicIngressDeploymentContractTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.FrontendInlineStyleSecurityContractTest'
+        includeTestsMatching 'com.svedentsov.qa.shared.security.auth.LoginThrottlePersistencePostgresTest'
+    }
+    afterSuite { descriptor, result ->
+        if (descriptor.parent == null && result.skippedTestCount > 0) {
+            throw new GradleException("Security contract gate skipped ${result.skippedTestCount} test(s)")
+        }
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {

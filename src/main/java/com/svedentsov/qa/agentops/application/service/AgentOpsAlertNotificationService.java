@@ -3,13 +3,16 @@ package com.svedentsov.qa.agentops.application.service;
 import com.svedentsov.qa.agentops.domain.alerting.entity.AgentAlert;
 import com.svedentsov.qa.agentops.domain.alerting.entity.AlertNotification;
 import com.svedentsov.qa.agentops.domain.alerting.repository.AlertNotificationRepository;
+import com.svedentsov.qa.shared.security.outbound.OutboundUriPolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.net.URI;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
@@ -26,6 +29,7 @@ public class AgentOpsAlertNotificationService {
 
     private final AlertNotificationRepository notificationRepository;
     private final WebClient.Builder webClientBuilder;
+    private final OutboundUriPolicy outboundUriPolicy;
 
     public Mono<Void> notifyInitial(AgentAlert alert) {
         return notifyTargets(alert, targets(alert.getNotificationChannels()), "initial");
@@ -60,6 +64,25 @@ public class AgentOpsAlertNotificationService {
     }
 
     private Mono<AlertNotification> dispatchWebhook(AgentAlert alert, String target, String reason) {
+        return outboundUriPolicy.requireAllowed(target, "AgentOps alert webhook")
+                .flatMap(uri -> sendWebhook(alert, uri, reason))
+                .onErrorResume(error -> {
+                    log.warn(
+                            "AgentOps webhook delivery failed for alert {}: {}",
+                            alert.getId(),
+                            error.getClass().getSimpleName()
+                    );
+                    return saveNotification(
+                            alert,
+                            "webhook",
+                            "webhook:rejected",
+                            "failed",
+                            deliveryFailureCode(error)
+                    );
+                });
+    }
+
+    private Mono<AlertNotification> sendWebhook(AgentAlert alert, URI target, String reason) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("reason", reason);
         payload.put("alertId", alert.getId());
@@ -80,11 +103,23 @@ public class AgentOpsAlertNotificationService {
                 .bodyValue(payload)
                 .retrieve()
                 .toBodilessEntity()
-                .then(saveNotification(alert, "webhook", target, "sent", null))
-                .onErrorResume(error -> {
-                    log.warn("Не удалось доставить webhook-уведомление AgentOps для алерта {}: {}", alert.getId(), error.getMessage());
-                    return saveNotification(alert, "webhook", target, "failed", error.getMessage());
-                });
+                .then(saveNotification(alert, "webhook", safeWebhookRecipient(target), "sent", null));
+    }
+
+    private String safeWebhookRecipient(URI target) {
+        int port = target.getPort();
+        return "webhook:" + target.getScheme() + "://" + target.getHost()
+                + (port == -1 || port == 443 ? "" : ":" + port);
+    }
+
+    private String deliveryFailureCode(Throwable error) {
+        if (error instanceof IllegalArgumentException) {
+            return "outbound_policy_rejected";
+        }
+        if (error instanceof WebClientResponseException responseError) {
+            return "http_" + responseError.getStatusCode().value();
+        }
+        return "delivery_failed";
     }
 
     private Mono<AlertNotification> saveNotification(

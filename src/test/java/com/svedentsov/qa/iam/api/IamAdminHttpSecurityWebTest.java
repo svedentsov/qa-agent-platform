@@ -346,6 +346,9 @@ class IamAdminHttpSecurityWebTest {
         when(adminService.getUser(userId)).thenReturn(Mono.just(detail));
         when(adminService.updateUser(eq(userId), any(UpdateUserRequest.class), any(IamAdminService.Actor.class)))
                 .thenReturn(Mono.just(detail));
+        when(adminService.deleteUser(
+                eq(userId), any(DeleteUserRequest.class), any(IamAdminService.Actor.class), any(IamUserPrincipal.class)))
+                .thenReturn(Mono.empty());
         when(adminService.replaceAccess(
                 eq(userId), any(UpdateUserAccessRequest.class), any(IamAdminService.Actor.class), any(IamUserPrincipal.class)))
                 .thenReturn(Mono.just(detail));
@@ -367,6 +370,8 @@ class IamAdminHttpSecurityWebTest {
         exchange(HttpMethod.POST, "/api/v1/admin/users", "ADMIN", csrf, createBody(), HttpStatus.CREATED);
         exchange(HttpMethod.GET, "/api/v1/admin/users/" + userId, "ADMIN", csrf, null, HttpStatus.OK);
         exchange(HttpMethod.PATCH, "/api/v1/admin/users/" + userId, "ADMIN", csrf, updateBody(), HttpStatus.OK);
+        exchange(HttpMethod.DELETE, "/api/v1/admin/users/" + userId, "ADMIN_FRESH", csrf,
+                Map.of("version", 1, "reason", "approved"), HttpStatus.NO_CONTENT);
         exchange(HttpMethod.PUT, "/api/v1/admin/users/" + userId + "/access", "ADMIN", csrf,
                 accessBody(roleId), HttpStatus.OK);
         exchange(HttpMethod.POST, "/api/v1/admin/users/" + userId + "/temporary-password", "ADMIN", csrf,
@@ -394,6 +399,8 @@ class IamAdminHttpSecurityWebTest {
         exchange(HttpMethod.POST, "/api/v1/admin/users", identity, csrf, createBody(), expectedStatus);
         exchange(HttpMethod.GET, "/api/v1/admin/users/" + userId, identity, csrf, null, expectedStatus);
         exchange(HttpMethod.PATCH, "/api/v1/admin/users/" + userId, identity, csrf, updateBody(), expectedStatus);
+        exchange(HttpMethod.DELETE, "/api/v1/admin/users/" + userId, identity, csrf,
+                Map.of("version", 1, "reason", "test"), expectedStatus);
         exchange(HttpMethod.PUT, "/api/v1/admin/users/" + userId + "/access", identity, csrf,
                 accessBody(roleId), expectedStatus);
         exchange(HttpMethod.POST, "/api/v1/admin/users/" + userId + "/temporary-password", identity, csrf,

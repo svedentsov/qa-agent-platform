@@ -8,7 +8,7 @@ import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../api/testCaseA
 import { useTestCasesStore } from '../useTestCasesStore';
 import { EnrichmentStatus } from '../../../components/table/molecules/MiniProgress';
 import { SelectionRect, useSelectionHandlers } from '../../../components/table';
-import { ScrollOverlay } from '../../../components/scroll/organisms/ScrollOverlay';
+import { StorybookScrollArea } from '../../../components/scroll/organisms/StorybookScrollArea';
 import styles from '../../../components/card/styles/CardView.module.css';
 import tableStyles from '../../../components/table/styles/Table.module.css';
 
@@ -38,6 +38,11 @@ interface TestCasesGridProps {
     onEdit: (testCase: TestCase) => void;
     onClone?: (testCase: TestCase) => void;
     onDelete?: (testCase: TestCase) => void;
+    onBulkClone?: (testCases: TestCase[]) => void;
+    onBulkDelete?: (testCases: TestCase[]) => void;
+    getAdditionalContextMenuItems?: (testCase: TestCase, actionTestCases: TestCase[]) => ContextMenuItem[];
+    cloneDisabled?: boolean;
+    deleteDisabled?: boolean;
     selectedIds?: Set<string>;
     onSelectRow?: (id: string) => void;
     detailingIds?: Set<string>;
@@ -89,6 +94,11 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     onEdit,
     onClone,
     onDelete,
+    onBulkClone,
+    onBulkDelete,
+    getAdditionalContextMenuItems,
+    cloneDisabled,
+    deleteDisabled,
     selectedIds: externalSelectedIds,
     onSelectRow: externalOnSelectRow,
     detailingIds,
@@ -239,11 +249,35 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     ), []);
 
     // Формирование пунктов контекстного меню для карточки
-    const getContextMenuItems = (tc: TestCase): ContextMenuItem[] => [
-        { label: 'Редактировать', icon: <Pencil size={14} />, onClick: () => handleEdit(tc) },
-        ...(onClone ? [{ label: 'Клонировать', icon: <Copy size={14} />, onClick: () => handleClone(tc) }] : []),
-        { label: 'Удалить', icon: <Trash2 size={14} />, onClick: () => handleDelete(tc), danger: true },
-    ];
+    const getContextMenuItems = (tc: TestCase): ContextMenuItem[] => {
+        const selectedTestCases = sortedTestCases.filter(item => selectedIds.has(item.id));
+        const actionTestCases = selectedIds.has(tc.id) && selectedTestCases.length > 1
+            ? selectedTestCases
+            : [tc];
+        const actionCount = actionTestCases.length;
+
+        return [
+            { label: 'Редактировать', icon: <Pencil size={14} />, onClick: () => handleEdit(tc) },
+            ...(onClone ? [{
+                label: actionCount > 1 ? `Клонировать (${actionCount})` : 'Клонировать',
+                icon: <Copy size={14} />,
+                onClick: () => actionCount > 1 && onBulkClone
+                    ? onBulkClone(actionTestCases)
+                    : actionTestCases.forEach(handleClone),
+                disabled: cloneDisabled,
+            }] : []),
+            {
+                label: actionCount > 1 ? `Удалить (${actionCount})` : 'Удалить',
+                icon: <Trash2 size={14} />,
+                onClick: () => actionCount > 1 && onBulkDelete
+                    ? onBulkDelete(actionTestCases)
+                    : actionTestCases.forEach(handleDelete),
+                danger: true,
+                disabled: deleteDisabled,
+            },
+            ...(getAdditionalContextMenuItems?.(tc, actionTestCases) ?? []),
+        ];
+    };
 
     const formatDate = (dateString: string) => {
         const date = new Date(dateString);
@@ -261,10 +295,9 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
             className={`${styles.gridContainer} ${isDragSelecting ? tableStyles.dragSelecting : ''}`}
             onMouseMove={handleMouseMove}
         >
-            <ScrollOverlay
+            <StorybookScrollArea
+                rootClassName={styles.gridScrollRoot}
                 className={styles.gridScroll}
-                hideHorizontalScrollbar
-                scrollRight={false}
             >
                 <div className={styles.grid}>
                 {sortedTestCases.map((tc) => {
@@ -525,7 +558,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                     );
                 })}
                 </div>
-            </ScrollOverlay>
+            </StorybookScrollArea>
             
             {/* Прямоугольник выделения */}
             <SelectionRect

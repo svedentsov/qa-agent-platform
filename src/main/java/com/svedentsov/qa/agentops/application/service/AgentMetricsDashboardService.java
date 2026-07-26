@@ -1,14 +1,11 @@
 package com.svedentsov.qa.agentops.application.service;
 
-import com.svedentsov.qa.agentops.api.dto.request.CostPerformanceQuery;
 import com.svedentsov.qa.agentops.api.dto.response.AgentMetricsDashboardResponse;
-import com.svedentsov.qa.agentops.api.dto.response.CostPerformanceDashboardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.RecommendationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
-import com.svedentsov.qa.agentops.domain.scoring.model.ScoreVerdictThresholds;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import lombok.RequiredArgsConstructor;
@@ -61,8 +58,6 @@ public class AgentMetricsDashboardService {
     private final AgentMetricsDriftRiskService driftRiskService;
     private final AgentMetricsRecommendationGenerator recommendationGenerator;
     private final AgentRegistryService agentRegistryService;
-    private final ObservabilityDashboardService observabilityDashboardService;
-    private final ScoreVerdictThresholdService verdictThresholdService;
 
     public Mono<AgentMetricsDashboardResponse> getDashboard(
             UUID projectId,
@@ -88,7 +83,6 @@ public class AgentMetricsDashboardService {
         Mono<List<ScorecardResponse>> baselineScorecards = loadScorecards(projectId, modelVersionId, periods.compareStart(), periods.compareEnd());
         Mono<List<AgentRunReadModel>> currentRuns = loadRuns(projectId, periods.start(), periods.end());
         Mono<List<AgentRunReadModel>> baselineRuns = loadRuns(projectId, periods.compareStart(), periods.compareEnd());
-        Mono<CostPerformanceDashboardResponse> observability = loadObservability(projectId, periods, agentLevel);
         Mono<List<AgentMetricsDashboardResponse.RecommendedActionDto>> recommendations = recommendationService
                 .getRecommendations(projectId, blankToNull(agentName), "open", 5)
                 .map(this::mapRecommendationAction)
@@ -105,12 +99,12 @@ public class AgentMetricsDashboardService {
                 )
                 .map(tuple -> new CoveragePair(tuple.getT1(), tuple.getT2()));
 
-        return Mono.zip(currentScorecards, trendScorecards, baselineScorecards, currentRuns, baselineRuns, observability, recommendationPair, coverage)
+        return Mono.zip(currentScorecards, trendScorecards, baselineScorecards, currentRuns, baselineRuns, recommendationPair, coverage)
                 .map(tuple -> {
                     Map<String, String> registryLevels = registryLevelsByAgentName();
                     List<AgentRunReadModel> resolvedCurrentRuns = resolveRunLevels(tuple.getT4(), registryLevels);
                     List<AgentRunReadModel> resolvedBaselineRuns = resolveRunLevels(tuple.getT5(), registryLevels);
-                    RecommendationPair resolvedRecommendations = tuple.getT7();
+                    RecommendationPair resolvedRecommendations = tuple.getT6();
                     return buildResponse(
                             projectId,
                             modelVersionId,
@@ -120,11 +114,10 @@ public class AgentMetricsDashboardService {
                             filterScorecards(tuple.getT3(), agentLevel, agentName),
                             filterRuns(resolvedCurrentRuns, agentLevel, agentName),
                             filterRuns(resolvedBaselineRuns, agentLevel, agentName),
-                            tuple.getT6(),
                             resolvedRecommendations.visible(),
                             resolvedRecommendations.actionPlan(),
-                            tuple.getT8().current(),
-                            tuple.getT8().baseline(),
+                            tuple.getT7().current(),
+                            tuple.getT7().baseline(),
                             verdict,
                             agentLevel,
                             agentName,
@@ -134,18 +127,6 @@ public class AgentMetricsDashboardService {
                             resolvedLimit
                     );
                 });
-    }
-
-    private Mono<CostPerformanceDashboardResponse> loadObservability(UUID projectId, Periods periods, String agentLevel) {
-        return observabilityDashboardService.getCostPerformanceDashboard(CostPerformanceQuery.builder()
-                        .start(periods.start())
-                        .end(periods.end())
-                        .compareStart(periods.compareStart())
-                        .compareEnd(periods.compareEnd())
-                        .granularity("day")
-                        .projectId(projectId)
-                        .agentGroup(blankToNull(agentLevel))
-                        .build());
     }
 
     private Map<String, String> registryLevelsByAgentName() {
@@ -176,6 +157,7 @@ public class AgentMetricsDashboardService {
         }
         return AgentRunReadModel.builder()
                 .id(run.id())
+                .projectId(run.projectId())
                 .agentName(run.agentName())
                 .agentLevel(registryLevel)
                 .status(run.status())
@@ -220,7 +202,6 @@ public class AgentMetricsDashboardService {
             List<ScorecardResponse> baselineScorecards,
             List<AgentRunReadModel> currentRuns,
             List<AgentRunReadModel> baselineRuns,
-            CostPerformanceDashboardResponse observability,
             List<AgentMetricsDashboardResponse.RecommendedActionDto> recommendedActions,
             List<AgentMetricsDashboardResponse.RecommendedActionDto> actionPlanRecommendations,
             AgentMetricsScenarioCoverageService.CoverageSnapshot currentCoverage,
@@ -234,10 +215,7 @@ public class AgentMetricsDashboardService {
             int limit
     ) {
         boolean baselineFound = !baselineScorecards.isEmpty() || !baselineRuns.isEmpty();
-        DashboardValues currentValues = mergeObservabilityValues(
-                values(currentScorecards, baselineScorecards, currentRuns, currentCoverage),
-                observability
-        );
+        DashboardValues currentValues = values(currentScorecards, baselineScorecards, currentRuns, currentCoverage);
         DashboardValues baselineValues = values(baselineScorecards, List.of(), baselineRuns, baselineCoverage);
 
         List<AgentMetricsDashboardResponse.KpiDto> kpis = buildKpis(currentValues, baselineValues, baselineFound);
@@ -271,10 +249,8 @@ public class AgentMetricsDashboardService {
         String actionPlanUrl = actionPlanUrl(mergedActions, projectId, modelVersionId, agentLevel, periods);
 
         Map<String, List<AgentMetricsDashboardResponse.TrendPointDto>> trendsByAgent = trendsByAgent(trendScorecards);
-        Map<String, BigDecimal> observabilityCostByAgent = observabilityCostByAgent(observability);
         List<AgentMetricsDashboardResponse.AgentMetricsRowDto> allRows = buildAgentRows(currentScorecards, currentRuns, trendsByAgent)
                 .stream()
-                .map(row -> enrichRowCost(row, observabilityCostByAgent))
                 .filter(row -> matches(verdict, row.verdict()))
                 .filter(row -> matchesLevel(agentLevel, row.agentLevel()))
                 .filter(row -> matchesSearch(agentName, row.agentName()))
@@ -298,6 +274,11 @@ public class AgentMetricsDashboardService {
                         .dataFreshness(dataFreshness(currentScorecards, currentRuns))
                         .dataQualityStatus(dataQualityStatus(currentScorecards, currentRuns, baselineFound, periods.end(), currentCoverage, currentValues))
                         .dataQualityWarnings(dataQualityWarnings(currentScorecards, currentRuns, baselineFound, periods.end(), currentCoverage, currentValues))
+                        .runtimeRunCount(currentRuns.size())
+                        .scorecardCount(currentScorecards.size())
+                        .tokenMeasuredRunCount(tokenMeasuredRunCount(currentRuns))
+                        .costMeasuredRunCount(costMeasuredRunCount(currentRuns))
+                        .latestDataAt(latestDataTimestamp(currentScorecards, currentRuns).orElse(null))
                         .actionPlanUrl(actionPlanUrl)
                         .build())
                 .kpis(kpis)
@@ -441,18 +422,22 @@ public class AgentMetricsDashboardService {
                             : null;
                     int hardGateViolations = hardGateViolations(levelScorecards);
                     int agentCount = uniqueAgents(levelScorecards, levelRuns).size();
+                    int scoredAgentCount = uniqueAgents(levelScorecards, List.of()).size();
                     return AgentMetricsDashboardResponse.AgentLevelSummaryDto.builder()
                             .agentLevel(level)
                             .score(score)
                             .status(levelStatus(score, hardGateViolations, agentCount))
                             .scoreDelta(scoreDelta)
-                            .successRate(successRate(levelRuns, levelScorecards))
+                            .successRate(successRate(levelRuns))
                             .reliability(reliability(levelScorecards))
                             .safety(safety(levelScorecards))
                             .p95LatencySec(latencySeconds(levelRuns, levelScorecards))
                             .failures(failureCount(levelRuns))
                             .hardGateViolations(hardGateViolations)
                             .agentCount(agentCount)
+                            .runCount(levelRuns.size())
+                            .knownOutcomeRunCount(knownOutcomeRunCount(levelRuns))
+                            .scoredAgentCount(scoredAgentCount)
                             .build();
                 })
                 .toList();
@@ -482,7 +467,7 @@ public class AgentMetricsDashboardService {
             String level = currentLevel.agentLevel();
             List<ScorecardResponse> baselineLevelScorecards = baselineScorecardsByLevel.getOrDefault(level, List.of());
             List<AgentRunReadModel> baselineLevelRuns = baselineRunsByLevel.getOrDefault(level, List.of());
-            comparisons.add(metricComparison("success_rate", "Успешность", "level", level, currentLevel.successRate(), successRate(baselineLevelRuns, baselineLevelScorecards), "higher_is_better", "%"));
+            comparisons.add(metricComparison("success_rate", "Успешность", "level", level, currentLevel.successRate(), successRate(baselineLevelRuns), "higher_is_better", "%"));
             comparisons.add(metricComparison("reliability", "Надежность", "level", level, currentLevel.reliability(), reliability(baselineLevelScorecards), "higher_is_better", "%"));
             comparisons.add(metricComparison("p95_latency_sec", "p95 задержка", "level", level, currentLevel.p95LatencySec(), latencyCalculator.p95Seconds(baselineLevelRuns), "lower_is_better", "s"));
             comparisons.add(metricComparison("failure_count", "Сбои", "level", level, BigDecimal.valueOf(currentLevel.failures()), BigDecimal.valueOf(failureCount(baselineLevelRuns)), "lower_is_better", null));
@@ -557,21 +542,28 @@ public class AgentMetricsDashboardService {
             return null;
         }
         String level = scorecard != null ? normalizeLevel(scorecard.agentLevel()) : normalizeLevel(latestRun.agentLevel());
-        BigDecimal runtimeScore = runtimeScore(runs);
-        String runtimeVerdict = runtimeVerdict(runs, latestRun);
-        List<AgentMetricsDashboardResponse.TrendPointDto> resolvedScoreTrend = scoreTrend.isEmpty() && scorecard == null
-                ? runtimeTrend(runs)
-                : scoreTrend;
+        Long measuredTokens = sumMeasuredTokens(runs);
         return AgentMetricsDashboardResponse.AgentMetricsRowDto.builder()
                 .scorecardId(scorecard == null ? null : scorecard.id())
-                .projectId(scorecard == null ? null : scorecard.projectId())
+                .projectId(scorecard == null
+                        ? latestRun == null ? null : latestRun.projectId()
+                        : scorecard.projectId())
                 .agentName(agentName)
                 .agentLevel(level)
                 .modelName(latestRun == null ? null : blankToNull(latestRun.modelName()))
-                .score(scorecard == null ? runtimeScore : scale(scorecard.totalScore(), 1))
-                .verdict(scorecard == null ? runtimeVerdict : scorecard.verdict())
-                .scoreTrend(resolvedScoreTrend)
+                .score(scorecard == null ? null : scale(scorecard.totalScore(), 1))
+                .verdict(scorecard == null ? "no_data" : scorecard.verdict())
+                .scoreSource(scorecard == null ? "not_evaluated" : "scorecard")
+                .scoreTrend(scorecard == null ? List.of() : scoreTrend)
+                .executionStatus(latestRun == null ? null : blankToNull(latestRun.status()))
+                .runCount(runs.size())
+                .knownOutcomeRunCount(knownOutcomeRunCount(runs))
+                .successfulRunCount(successfulRunCount(runs))
+                .technicalSuccessRate(successRate(runs))
                 .costUsd(sumCost(runs))
+                .totalTokens(measuredTokens)
+                .tokenMeasuredRunCount(tokenMeasuredRunCount(runs))
+                .costMeasuredRunCount(costMeasuredRunCount(runs))
                 .p95LatencySec(latencySeconds(runs, scorecard == null ? List.of() : List.of(scorecard)))
                 .failures(failureCount(runs))
                 .hardGateViolation(scorecard != null && hardGateViolation(scorecard))
@@ -605,6 +597,8 @@ public class AgentMetricsDashboardService {
                         .distinct()
                         .toList())
                 .highestSeverity(currentViolations > 0 ? "high" : "none")
+                .evaluatedScorecardCount(currentScorecards.size())
+                .evaluationStatus(currentScorecards.isEmpty() ? "not_evaluated" : "evaluated")
                 .items(items)
                 .build();
     }
@@ -634,120 +628,16 @@ public class AgentMetricsDashboardService {
     ) {
         return new DashboardValues(
                 averageScore(scorecards),
-                successRate(runs, scorecards),
+                successRate(runs),
                 reliability(scorecards),
                 safety(scorecards),
                 sumCost(runs),
                 latencySeconds(runs, scorecards),
-                BigDecimal.valueOf(totalTokens(runs)),
+                Optional.ofNullable(sumMeasuredTokens(runs)).map(BigDecimal::valueOf).orElse(null),
                 scenarioCoverage(scorecards, coverage),
                 driftRiskService.driftRisk(scorecards, baselineScorecards),
-                BigDecimal.valueOf(hardGateViolations(scorecards))
+                scorecards.isEmpty() ? null : BigDecimal.valueOf(hardGateViolations(scorecards))
         );
-    }
-
-    private DashboardValues mergeObservabilityValues(
-            DashboardValues values,
-            CostPerformanceDashboardResponse observability
-    ) {
-        if (observability == null) {
-            return values;
-        }
-        BigDecimal totalCost = observabilityKpi(observability, "total_cost")
-                .or(() -> positive(sumObservabilityCost(observability.runs())))
-                .orElse(values.totalCostUsd());
-        BigDecimal totalTokens = observabilityKpi(observability, "total_tokens")
-                .or(() -> positive(sumObservabilityTokens(observability.runs())))
-                .orElse(values.totalTokens());
-        return new DashboardValues(
-                values.overallScore(),
-                values.successRate(),
-                values.reliability(),
-                values.safety(),
-                totalCost,
-                values.p95LatencySec(),
-                totalTokens,
-                values.scenarioCoverage(),
-                values.driftRisk(),
-                values.hardGateViolations()
-        );
-    }
-
-    private Optional<BigDecimal> observabilityKpi(CostPerformanceDashboardResponse observability, String key) {
-        return Optional.ofNullable(observability.kpis()).orElse(List.of()).stream()
-                .filter(kpi -> key.equalsIgnoreCase(kpi.key()))
-                .map(CostPerformanceDashboardResponse.KpiCardDto::value)
-                .filter(Double::isFinite)
-                .map(BigDecimal::valueOf)
-                .filter(value -> value.compareTo(BigDecimal.ZERO) > 0)
-                .findFirst()
-                .map(value -> scale(value, 4));
-    }
-
-    private Optional<BigDecimal> positive(BigDecimal value) {
-        return value == null || value.compareTo(BigDecimal.ZERO) <= 0 ? Optional.empty() : Optional.of(value);
-    }
-
-    private Map<String, BigDecimal> observabilityCostByAgent(CostPerformanceDashboardResponse observability) {
-        return Optional.ofNullable(observability)
-                .map(CostPerformanceDashboardResponse::runs)
-                .orElse(List.of())
-                .stream()
-                .filter(run -> run.agentName() != null && !run.agentName().isBlank())
-                .filter(run -> run.costUsd() != null && Double.isFinite(run.costUsd()))
-                .collect(Collectors.groupingBy(
-                        run -> agentKey(run.agentName()),
-                        LinkedHashMap::new,
-                        Collectors.collectingAndThen(
-                                Collectors.summingDouble(CostPerformanceDashboardResponse.AgentRunRowDto::costUsd),
-                                total -> scale(BigDecimal.valueOf(total), 4)
-                        )
-                ));
-    }
-
-    private AgentMetricsDashboardResponse.AgentMetricsRowDto enrichRowCost(
-            AgentMetricsDashboardResponse.AgentMetricsRowDto row,
-            Map<String, BigDecimal> observabilityCostByAgent
-    ) {
-        BigDecimal observedCost = observabilityCostByAgent.get(agentKey(row.agentName()));
-        if (observedCost == null || observedCost.compareTo(BigDecimal.ZERO) <= 0) {
-            return row;
-        }
-        return AgentMetricsDashboardResponse.AgentMetricsRowDto.builder()
-                .scorecardId(row.scorecardId())
-                .projectId(row.projectId())
-                .agentName(row.agentName())
-                .agentLevel(row.agentLevel())
-                .score(row.score())
-                .verdict(row.verdict())
-                .scoreTrend(row.scoreTrend())
-                .costUsd(observedCost)
-                .p95LatencySec(row.p95LatencySec())
-                .failures(row.failures())
-                .hardGateViolation(row.hardGateViolation())
-                .lastRunId(row.lastRunId())
-                .lastRunAt(row.lastRunAt())
-                .lastCalculatedAt(row.lastCalculatedAt())
-                .build();
-    }
-
-    private BigDecimal sumObservabilityCost(List<CostPerformanceDashboardResponse.AgentRunRowDto> runs) {
-        BigDecimal total = Optional.ofNullable(runs).orElse(List.of()).stream()
-                .map(CostPerformanceDashboardResponse.AgentRunRowDto::costUsd)
-                .filter(Objects::nonNull)
-                .filter(Double::isFinite)
-                .map(BigDecimal::valueOf)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return scale(total, 4);
-    }
-
-    private BigDecimal sumObservabilityTokens(List<CostPerformanceDashboardResponse.AgentRunRowDto> runs) {
-        long total = Optional.ofNullable(runs).orElse(List.of()).stream()
-                .map(CostPerformanceDashboardResponse.AgentRunRowDto::totalTokens)
-                .filter(Objects::nonNull)
-                .mapToLong(Integer::longValue)
-                .sum();
-        return BigDecimal.valueOf(total);
     }
 
     private BigDecimal averageScore(List<ScorecardResponse> scorecards) {
@@ -839,25 +729,13 @@ public class AgentMetricsDashboardService {
         return metricCodes.contains(metricCode) || groupCodes.contains(groupCode);
     }
 
-    private BigDecimal successRate(List<AgentRunReadModel> runs, List<ScorecardResponse> scorecards) {
+    private BigDecimal successRate(List<AgentRunReadModel> runs) {
         long knownRuns = runs.stream().filter(this::knownRunResult).count();
-        if (knownRuns > 0) {
-            long successful = runs.stream().filter(this::successfulRun).count();
-            return percent(successful, knownRuns);
-        }
-
-        long knownScorecards = scorecards.stream()
-                .map(ScorecardResponse::verdict)
-                .filter(verdict -> verdict != null && !verdict.isBlank())
-                .count();
-        if (knownScorecards == 0) {
+        if (knownRuns == 0) {
             return null;
         }
-        long passed = scorecards.stream()
-                .map(ScorecardResponse::verdict)
-                .filter(verdict -> normalizeCode(verdict).equals("pass") || normalizeCode(verdict).equals("passed"))
-                .count();
-        return percent(passed, knownScorecards);
+        long successful = runs.stream().filter(this::successfulRun).count();
+        return percent(successful, knownRuns);
     }
 
     private boolean knownRunResult(AgentRunReadModel run) {
@@ -873,6 +751,17 @@ public class AgentMetricsDashboardService {
         return (int) runs.stream()
                 .filter(run -> FAILURE_STATUSES.contains(normalizeCode(run.status()))
                         || FAILURE_STATUSES.contains(normalizeCode(run.verdict())))
+                .count();
+    }
+
+    private int knownOutcomeRunCount(List<AgentRunReadModel> runs) {
+        return (int) runs.stream().filter(this::knownRunResult).count();
+    }
+
+    private int successfulRunCount(List<AgentRunReadModel> runs) {
+        return (int) runs.stream()
+                .filter(this::knownRunResult)
+                .filter(this::successfulRun)
                 .count();
     }
 
@@ -895,25 +784,40 @@ public class AgentMetricsDashboardService {
     }
 
     private Optional<BigDecimal> runCost(AgentRunReadModel run) {
-        if (run.costUsd() != null && Double.isFinite(run.costUsd()) && run.costUsd() > 0) {
+        if (run.costUsd() != null && Double.isFinite(run.costUsd()) && run.costUsd() >= 0) {
             return Optional.of(BigDecimal.valueOf(run.costUsd()));
         }
         return Optional.empty();
     }
 
-    private long totalTokens(List<AgentRunReadModel> runs) {
-        return runs.stream()
-                .map(run -> run.totalTokens() != null ? run.totalTokens() : sumTokens(run))
+    private Long sumMeasuredTokens(List<AgentRunReadModel> runs) {
+        List<Long> measured = runs.stream()
+                .map(this::measuredTokens)
                 .filter(Objects::nonNull)
-                .mapToLong(Integer::longValue)
-                .sum();
+                .toList();
+        if (measured.isEmpty()) {
+            return null;
+        }
+        return measured.stream().mapToLong(Long::longValue).sum();
     }
 
-    private Integer sumTokens(AgentRunReadModel run) {
+    private Long measuredTokens(AgentRunReadModel run) {
+        if (run.totalTokens() != null) {
+            return run.totalTokens().longValue();
+        }
         if (run.inputTokens() == null && run.outputTokens() == null) {
             return null;
         }
-        return Optional.ofNullable(run.inputTokens()).orElse(0) + Optional.ofNullable(run.outputTokens()).orElse(0);
+        return (long) Optional.ofNullable(run.inputTokens()).orElse(0)
+                + Optional.ofNullable(run.outputTokens()).orElse(0);
+    }
+
+    private int tokenMeasuredRunCount(List<AgentRunReadModel> runs) {
+        return (int) runs.stream().filter(run -> measuredTokens(run) != null).count();
+    }
+
+    private int costMeasuredRunCount(List<AgentRunReadModel> runs) {
+        return (int) runs.stream().filter(run -> runCost(run).isPresent()).count();
     }
 
     private int hardGateViolations(List<ScorecardResponse> scorecards) {
@@ -926,45 +830,6 @@ public class AgentMetricsDashboardService {
     private boolean hardGateViolation(ScorecardResponse scorecard) {
         return Optional.ofNullable(scorecard.hardGateResults()).orElse(List.of()).stream()
                 .anyMatch(result -> !result.passed());
-    }
-
-    private BigDecimal runtimeScore(List<AgentRunReadModel> runs) {
-        return successRate(runs, List.of());
-    }
-
-    private String runtimeVerdict(List<AgentRunReadModel> runs, AgentRunReadModel latestRun) {
-        BigDecimal score = runtimeScore(runs);
-        if (score != null) {
-            ScoreVerdictThresholds thresholds = verdictThresholdService.defaults();
-            if (thresholds.passThreshold() != null && score.compareTo(thresholds.passThreshold()) >= 0) {
-                return "pass";
-            }
-            if (thresholds.warnThreshold() != null && score.compareTo(thresholds.warnThreshold()) >= 0) {
-                return "warn";
-            }
-            return "fail";
-        }
-        if (latestRun == null) {
-            return "no_data";
-        }
-        String verdict = blankToNull(latestRun.verdict());
-        if (verdict != null) {
-            return verdict;
-        }
-        String status = blankToNull(latestRun.status());
-        return status == null ? "no_data" : status;
-    }
-
-    private List<AgentMetricsDashboardResponse.TrendPointDto> runtimeTrend(List<AgentRunReadModel> runs) {
-        return runs.stream()
-                .filter(run -> run.startedAt() != null)
-                .filter(this::knownRunResult)
-                .sorted(Comparator.comparing(AgentRunReadModel::startedAt))
-                .map(run -> AgentMetricsDashboardResponse.TrendPointDto.builder()
-                        .timestamp(run.startedAt())
-                        .value(successfulRun(run) ? BigDecimal.valueOf(100) : BigDecimal.ZERO)
-                        .build())
-                .toList();
     }
 
     private Map<String, List<AgentMetricsDashboardResponse.TrendPointDto>> trendsByAgent(List<ScorecardResponse> scorecards) {
@@ -1121,6 +986,9 @@ public class AgentMetricsDashboardService {
         if (scorecards.isEmpty()
                 || runs.isEmpty()
                 || !baselineFound
+                || tokenMeasuredRunCount(runs) < runs.size()
+                || costMeasuredRunCount(runs) < runs.size()
+                || knownOutcomeRunCount(runs) < runs.size()
                 || values == null
                 || values.scenarioCoverage() == null
                 || values.driftRisk() == null) {
@@ -1147,6 +1015,22 @@ public class AgentMetricsDashboardService {
         }
         if (runs.isEmpty()) {
             warnings.add("missing_runtime_signals");
+        } else {
+            if (tokenMeasuredRunCount(runs) < runs.size()) {
+                warnings.add("missing_token_measurements");
+            }
+            if (costMeasuredRunCount(runs) < runs.size()) {
+                warnings.add("missing_cost_measurements");
+            }
+            if (knownOutcomeRunCount(runs) < runs.size()) {
+                warnings.add("unknown_execution_outcomes");
+            }
+            if (runs.stream().anyMatch(run -> run.projectId() == null)) {
+                warnings.add("missing_project_linkage");
+            }
+            if (runs.stream().anyMatch(run -> blankToNull(run.modelName()) == null)) {
+                warnings.add("missing_model_metadata");
+            }
         }
         if (!baselineFound) {
             warnings.add("missing_baseline");

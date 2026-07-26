@@ -748,23 +748,3 @@
         gap: 0;
     }
 }
-.headerBranchControls {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.125rem;
-  padding: 0 0.125rem;
-  border: 1px solid hsl(var(--border-subtle));
-  border-radius: var(--radius);
-  background: hsl(var(--background));
-}
-
-.headerBranchIndicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  min-width: 3.75rem;
-  color: hsl(var(--muted-foreground));
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}

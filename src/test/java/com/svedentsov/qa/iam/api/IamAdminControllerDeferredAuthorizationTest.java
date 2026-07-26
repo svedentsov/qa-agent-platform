@@ -41,6 +41,12 @@ class IamAdminControllerDeferredAuthorizationTest {
                 null,
                 null
         ));
+        assertDenied(controller.deleteUser(
+                targetUser,
+                new DeleteUserRequest(1, "test"),
+                authentication,
+                null
+        ));
         assertDenied(controller.replaceAccess(
                 targetUser,
                 new UpdateUserAccessRequest(Set.of(targetRole), Set.of(), 1, "test", true),

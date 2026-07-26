@@ -360,15 +360,16 @@ describe('MetricCatalogPage', () => {
 
     renderPage();
 
-    expect(await screen.findByRole('button', { name: 'Все метрики, 3' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Качество ответов, 1' }));
+    const groupSelect = await screen.findByRole('combobox', { name: 'Группа' });
+    expect(within(groupSelect).getByRole('option', { name: 'Все метрики (3)' })).toBeTruthy();
+    await user.selectOptions(groupSelect, 'quality');
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.searchMetricCatalog).toHaveBeenCalledWith(
         expect.objectContaining({ groupCode: 'quality' })
       );
     });
-    expect(screen.getByRole('button', { name: 'Все метрики, 3' })).toBeTruthy();
+    expect(within(groupSelect).getByRole('option', { name: 'Все метрики (3)' })).toBeTruthy();
   });
   it('renders operational detail tabs from extended metric detail', async () => {
     const user = userEvent.setup();

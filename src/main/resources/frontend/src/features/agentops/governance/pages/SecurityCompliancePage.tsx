@@ -4,11 +4,9 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
-  CircleDashed,
   HelpCircle,
   MinusCircle,
   ShieldAlert,
-  ShieldCheck,
 } from 'lucide-react';
 import {
   CartesianGrid,
@@ -617,6 +615,13 @@ export const SecurityCompliancePage: React.FC = () => {
     <AgentOpsGovernanceTemplate
       title="Безопасность и соответствие"
       subtitle="Операционный контроль политик, рисков, доказательств и проверок ИИ-агентов."
+      meta={data ? (
+        <div className={styles.complianceHeaderMeta}>
+          <span>{formatDateTime(data.headerMeta.periodStart)} – {formatDateTime(data.headerMeta.periodEnd)}</span>
+          <span>{readLabel(data.headerMeta.environment ?? data.headerMeta.agentLevel ?? data.headerMeta.agentName, 'Все агенты')}</span>
+          <StatusPill value={data.headerMeta.dataFreshness ?? 'unknown'} />
+        </div>
+      ) : undefined}
     >
       <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
         <Label className={styles.filterControl}>
@@ -693,44 +698,10 @@ export const SecurityCompliancePage: React.FC = () => {
             </div>
 
             <aside className={styles.complianceSideColumn}>
-              <SectionPanel title="Сводка периода">
-                <div className={styles.metricRiskDetailList}>
-                  <div>
-                    <span>Период</span>
-                    <strong>{formatDateTime(data.headerMeta.periodStart)} - {formatDateTime(data.headerMeta.periodEnd)}</strong>
-                  </div>
-                  <div>
-                    <span>Свежесть данных</span>
-                    <strong>{readLabel(data.headerMeta.dataFreshness)}</strong>
-                  </div>
-                  <div>
-                    <span>Фильтры</span>
-                    <strong>{readLabel(data.headerMeta.environment ?? data.headerMeta.agentLevel ?? data.headerMeta.agentName, 'Все агенты')}</strong>
-                  </div>
-                </div>
-              </SectionPanel>
               <BlockersPanel blockers={data.activeBlockers} onOpen={openInternal} />
               <FailedControlsPanel controls={data.failedControls} onOpen={openInternal} />
               <CheckStatusPanel data={data} />
               <RecommendationsPanel recommendations={data.recommendations} onOpen={openInternal} />
-              <SectionPanel title="Сигнал готовности">
-                <div className={styles.metricRiskContribution}>
-                  <ShieldCheck size={18} />
-                  <strong>{readLabel(data.kpis.find((kpi) => kpi.key === 'audit_readiness')?.formattedValue)}</strong>
-                  <span>По доказательствам, проверкам, контролям и блокерам</span>
-                </div>
-                {data.dataQuality.status === 'ok' ? (
-                  <div className={styles.metricRiskAnalysisHeader}>
-                    <CheckCircle2 size={18} />
-                    <span>Критичных разрывов качества данных не найдено</span>
-                  </div>
-                ) : (
-                  <div className={styles.metricRiskAnalysisHeader}>
-                    <CircleDashed size={18} />
-                    <span>Есть неполные источники данных</span>
-                  </div>
-                )}
-              </SectionPanel>
             </aside>
           </div>
         </>

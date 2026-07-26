@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, Field, Input, Select, Textarea } from '@fluentui/react-components';
+import { Button, Checkbox, Field, Input, SearchBox, Select, Textarea } from '@fluentui/react-components';
 import toast from 'react-hot-toast';
 import {
   Archive,
@@ -14,7 +14,6 @@ import {
   Undo2,
 } from 'lucide-react';
 import { api } from '../../api';
-import { SearchInput } from '../../components/SearchInput';
 import { AppDialog, AppPageHeader } from '../../components/fluent';
 import { useRouter } from '../../hooks/useRouter';
 import { useUserStore, userAuditActor } from '../../state/useUserStore';
@@ -623,10 +622,10 @@ export const LearningJourneyPage: React.FC = () => {
           <Input value={filters.targetRef} onChange={(event) => updateFilter({ targetRef: event.target.value })} placeholder="skill:..." />
         </Field>
         <Field label="Поиск" title="Поиск по описанию, причине, targetRef, artifactRef и ссылкам на доказательства">
-          <SearchInput
-            wrapperClassName={styles.searchControl}
+          <SearchBox
+            className={styles.searchControl}
             value={filters.q}
-            onChange={(value) => updateFilter({ q: value })}
+            onChange={(_, data) => updateFilter({ q: data.value })}
             placeholder="траектория, причина..."
             aria-label="Поиск"
           />

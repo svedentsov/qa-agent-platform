@@ -7,7 +7,7 @@ import com.svedentsov.qa.orchestration.journal.TurnJournalIdentity;
 import com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry;
 import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
 import com.svedentsov.qa.orchestration.runtime.TurnOutcome;
-import com.svedentsov.qa.orchestration.runtime.AssistantTurnAuthorizationLeaseRegistry;
+import com.svedentsov.qa.orchestration.runtime.approval.AssistantTurnAuthorizationLeaseRegistry;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.Test;

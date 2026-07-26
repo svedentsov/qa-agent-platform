@@ -1,77 +1,65 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
+    <conversionRule conversionWord="masked"
+                    class="com.svedentsov.qa.shared.util.LogMaskingConverter"/>
 
-    <!-- Путь к директории с лог-файлами -->
-    <property name="LOGS" value="./logs"/>
-    <!-- Получаем имя приложения из spring.application.name для имени файла лога -->
-    <springProperty scope="context" name="appName" source="spring.application.name"/>
+    <!--
+      Production emits a deliberately small JSON allowlist. Runtime arguments,
+      exception messages, prompts, documents and response bodies are omitted by
+      the encoder; canonical security/audit events are persisted separately.
+    -->
+    <springProfile name="production,prod">
+        <appender name="SECURE_JSON_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="com.svedentsov.qa.shared.util.SecureStructuredLogEncoder"/>
+        </appender>
 
-    <!-- Регистрируем наш кастомный конвертер для маскирования данных -->
-    <conversionRule conversionWord="masked" class="com.svedentsov.qa.shared.util.LogMaskingConverter"/>
+        <root level="INFO">
+            <appender-ref ref="SECURE_JSON_CONSOLE"/>
+        </root>
+        <logger name="org.springframework.security" level="WARN"/>
+        <logger name="org.springframework.web" level="WARN"/>
+        <logger name="org.springframework.data.repository.config.RepositoryConfigurationExtensionSupport"
+                level="WARN"/>
+        <logger name="org.springframework.data.repository.config.RepositoryConfigurationDelegate"
+                level="WARN"/>
+    </springProfile>
 
-    <!-- Аппендер для вывода логов в консоль -->
-    <appender name="Console" class="ch.qos.logback.core.ConsoleAppender">
-        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <!--
-                Паттерн для вывода:
-                %d{ISO8601}     - дата и время в формате ISO 8601
-                %highlight(%-5level) - уровень логгирования с подсветкой
-                [%15.15t]       - имя потока
-                [%X{traceId:-}] - traceId из MDC (сквозная трассировка)
-                [%X{agentName:-}] - имя агента из MDC
-                %cyan(%C{1})    - имя класса с подсветкой
-                %masked         - наше кастомное правило для маскирования сообщения
-                %n%throwable    - перенос строки и stack trace, если есть
-            -->
-            <Pattern>%d{ISO8601} %highlight(%-5level) [%15.15t] %cyan(%C{1}): %masked%n%throwable</Pattern>
-        </encoder>
-    </appender>
+    <!-- Developer profiles retain readable, redacted messages and bounded files. -->
+    <springProfile name="!production &amp; !prod">
+        <springProperty scope="context" name="appName"
+                        source="spring.application.name" defaultValue="qa-agent-platform"/>
+        <property name="LOGS" value="./logs"/>
 
-    <!-- Аппендер для записи логов в файл с ротацией -->
-    <appender name="RollingFile" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>${LOGS}/${appName}.log</file>
-        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <Pattern>%d %p [%t] %C{1}: %masked%n</Pattern>
-        </encoder>
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+                <pattern>%d{ISO8601} %-5level [%thread] %logger{36}: %masked%n</pattern>
+            </encoder>
+        </appender>
 
-        <!-- Политика ротации файлов по времени и размеру -->
-        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-            <fileNamePattern>${LOGS}/archived/${appName}-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
-            <maxFileSize>10MB</maxFileSize>
-        </rollingPolicy>
-    </appender>
+        <appender name="ROLLING_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <file>${LOGS}/${appName}.log</file>
+            <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+                <pattern>%d{ISO8601} %-5level [%thread] %logger{36}: %masked%n</pattern>
+            </encoder>
+            <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                <fileNamePattern>${LOGS}/archived/${appName}-%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                <maxFileSize>10MB</maxFileSize>
+                <maxHistory>7</maxHistory>
+                <totalSizeCap>100MB</totalSizeCap>
+                <cleanHistoryOnStart>true</cleanHistoryOnStart>
+            </rollingPolicy>
+        </appender>
 
-    <!-- Корневой логгер. Уровень INFO по умолчанию для всех библиотек -->
-    <root level="info">
-        <appender-ref ref="Console"/>
-        <appender-ref ref="RollingFile"/>
-    </root>
-
-    <!-- Логгер для нашего приложения. Устанавливаем уровень DEBUG для более подробных логов -->
-    <logger name="com.svedentsov.qa" level="debug" additivity="false">
-        <appender-ref ref="Console"/>
-        <appender-ref ref="RollingFile"/>
-    </logger>
-
-    <!-- Уменьшаем "шум" от некоторых библиотек -->
-    <logger name="org.hibernate" level="info"/>
-    <logger name="org.springframework.web" level="info"/>
-    <logger name="org.springframework.security" level="info"/>
-    <logger name="com.zaxxer.hikari" level="info"/>
-    <!-- Подавляем INFO от Spring Data о сканировании репозиториев -->
-    <logger name="org.springframework.data.repository.config.RepositoryConfigurationExtensionSupport" level="warn"/>
-    <logger name="org.springframework.data.repository.config.RepositoryConfigurationDelegate" level="warn"/>
-
-    <!-- =================================================================== -->
-    <!-- Подавляем избыточные ERROR-логи для 404 ошибок                      -->
-    <!-- =================================================================== -->
-    <!-- Этот логгер понижает уровень для исключений NoResourceFoundException,
-         которые генерируются при запросе несуществующих статических ресурсов
-         (например, служебные запросы от браузерных DevTools).
-         `additivity="false"` предотвращает передачу сообщения в root-логгер. -->
-    <logger name="org.springframework.web.servlet.resource.ResourceHttpRequestHandler" level="warn" additivity="false">
-        <appender-ref ref="Console"/>
-        <appender-ref ref="RollingFile"/>
-    </logger>
-
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="ROLLING_FILE"/>
+        </root>
+        <logger name="com.svedentsov.qa" level="DEBUG"/>
+        <logger name="org.springframework.security" level="INFO"/>
+        <logger name="org.springframework.web" level="INFO"/>
+        <logger name="org.springframework.data.repository.config.RepositoryConfigurationExtensionSupport"
+                level="WARN"/>
+        <logger name="org.springframework.data.repository.config.RepositoryConfigurationDelegate"
+                level="WARN"/>
+    </springProfile>
 </configuration>

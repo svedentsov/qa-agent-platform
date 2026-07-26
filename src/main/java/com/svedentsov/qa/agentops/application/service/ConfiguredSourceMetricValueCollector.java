@@ -36,6 +36,7 @@ abstract class ConfiguredSourceMetricValueCollector implements MetricValueCollec
                         context.modelVersionId(),
                         context.projectId(),
                         blankToNull(context.agentName()),
+                        context.runId(),
                         toOffset(context.periodStart()),
                         toOffset(context.periodEnd())
                 )
@@ -52,7 +53,8 @@ abstract class ConfiguredSourceMetricValueCollector implements MetricValueCollec
     protected abstract List<String> supportedMarkers();
 
     private CollectedMetricValue mapResult(AgentOpsMetricDefinition metric, AgentOpsMetricResult result) {
-        Map<String, Object> provenance = sourceMetadata(metric);
+        Map<String, Object> provenance = PersistedMetricResultProvenance.copyOf(result.getProvenance());
+        sourceMetadata(metric).forEach(provenance::putIfAbsent);
         putIfPresent(provenance, "sourceMetricResultId", result.getId() == null ? null : result.getId().toString());
         provenance.put("calculatedAt", result.getCalculatedAt());
         return new CollectedMetricValue(

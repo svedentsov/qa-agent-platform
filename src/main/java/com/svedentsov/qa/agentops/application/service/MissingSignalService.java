@@ -35,6 +35,7 @@ public class MissingSignalService {
             List<RunInspectorResponse.MetricImpactDto> metrics
     ) {
         Set<String> presentCodes = signalValues == null ? Set.of() : signalValues.stream()
+                .filter(this::hasObservedValue)
                 .map(RunInspectorResponse.SignalValueDto::code)
                 .filter(code -> code != null && !code.isBlank())
                 .map(this::normalize)
@@ -81,7 +82,8 @@ public class MissingSignalService {
                                             signal,
                                             linksBySignal.get(signal.getId()),
                                             metricsById,
-                                            activeMetricCodes
+                                            activeMetricCodes,
+                                            metricImpactsByCode
                                     ))
                                     .map(signal -> mapMissing(
                                             signal,
@@ -94,16 +96,23 @@ public class MissingSignalService {
                 });
     }
 
+    private boolean hasObservedValue(RunInspectorResponse.SignalValueDto signal) {
+        return signal != null && (signal.value() != null || signal.numericValue() != null);
+    }
+
     private boolean shouldReportMissing(
             AgentOpsRawSignal signal,
             Iterable<AgentOpsRawSignalMetricLink> links,
             Map<UUID, AgentOpsMetricDefinition> metricsById,
-            Set<String> activeMetricCodes
+            Set<String> activeMetricCodes,
+            Map<String, RunInspectorResponse.MetricImpactDto> metricImpactsByCode
     ) {
-        if (activeMetricCodes.isEmpty()) {
-            return true;
-        }
-        return isLinkedToActiveMetric(links, metricsById, activeMetricCodes) || isDelayed(signal);
+        return firstLinkedMissingMetricCode(
+                links,
+                metricsById,
+                activeMetricCodes,
+                metricImpactsByCode
+        ) != null;
     }
 
     private RunInspectorResponse.MissingSignalDto mapMissing(
@@ -188,12 +197,41 @@ public class MissingSignalService {
         return "Восстановите сбор обязательного сигнала " + signal.getCode() + ".";
     }
 
-    private boolean isLinkedToActiveMetric(
+    private String firstLinkedMissingMetricCode(
             Iterable<AgentOpsRawSignalMetricLink> links,
             Map<UUID, AgentOpsMetricDefinition> metricsById,
-            Set<String> activeMetricCodes
+            Set<String> activeMetricCodes,
+            Map<String, RunInspectorResponse.MetricImpactDto> metricImpactsByCode
     ) {
-        return firstLinkedMetricCode(links, metricsById, activeMetricCodes) != null;
+        for (AgentOpsRawSignalMetricLink link : links == null ? List.<AgentOpsRawSignalMetricLink>of() : links) {
+            AgentOpsMetricDefinition metric = metricsById.get(link.getMetricId());
+            if (metric == null || metric.getCode() == null) {
+                continue;
+            }
+            String metricCode = normalize(metric.getCode());
+            if (!activeMetricCodes.contains(metricCode)) {
+                continue;
+            }
+            RunInspectorResponse.MetricImpactDto impact = metricImpactsByCode.get(metricCode);
+            if (isMissingMetric(impact)) {
+                return metric.getCode();
+            }
+        }
+        return null;
+    }
+
+    private boolean isMissingMetric(RunInspectorResponse.MetricImpactDto impact) {
+        if (impact == null) {
+            return false;
+        }
+        if (impact.missingDataReason() != null && !impact.missingDataReason().isBlank()) {
+            return true;
+        }
+        String status = normalize(impact.status());
+        return status.equals("no_data")
+                || status.equals("not_evaluated")
+                || status.equals("missing")
+                || status.equals("not_available");
     }
 
     private String firstLinkedMetricCode(
@@ -214,9 +252,9 @@ public class MissingSignalService {
     private boolean isDelayed(AgentOpsRawSignal signal) {
         String frequency = normalize(signal.getFrequency());
         String description = normalize(signal.getDescription());
-        return containsAny(frequency, "post", "after", "delayed", "manual", "survey", "после", "пост", "опрос", "задерж")
+        return containsAny(frequency, "post", "after", "delayed", "manual", "survey", "после", "пост", "опрос", "отлож")
                 || containsAny(description, "post-run", "post interaction", "after run", "delayed", "manual", "survey",
-                "после запуска", "опрос", "задерж");
+                "после запуска", "опрос", "отлож");
     }
 
     private boolean containsAny(String value, String... markers) {

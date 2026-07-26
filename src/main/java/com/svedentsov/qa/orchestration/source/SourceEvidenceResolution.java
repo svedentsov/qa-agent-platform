@@ -2,6 +2,7 @@ package com.svedentsov.qa.orchestration.source;
 
 import reactor.core.publisher.Mono;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -20,6 +21,10 @@ public interface SourceEvidenceResolution {
         String contentHash();
 
         boolean ready();
+
+        default List<String> aliases() {
+            return List.of();
+        }
     }
 
     record Request(

@@ -183,6 +183,18 @@ class ProductionSecurityStartupValidatorTest {
                 .withProperty("app.security.deployment.expected-replicas", "1")
                 .withProperty("server.forward-headers-strategy", "none")
                 .withProperty("app.security.deployment.trusted-proxy-forwarded-headers", "false")
+                .withProperty(
+                        "app.security.integration-encryption.key-file",
+                        "/run/secrets/integration-encryption-key"
+                )
+                .withProperty(
+                        "app.integrations.github.webhook-secret-file",
+                        "/run/secrets/github-webhook-secret"
+                )
+                .withProperty(
+                        "app.integrations.jira.webhook-secret-file",
+                        "/run/secrets/jira-webhook-secret"
+                )
                 .withProperty("app.security.iam.audit.retention-days", "365")
                 .withProperty("app.security.iam.audit.retention-owner", "Security Operations")
                 .withProperty("app.security.iam.audit.access-owner", "Platform Operations")

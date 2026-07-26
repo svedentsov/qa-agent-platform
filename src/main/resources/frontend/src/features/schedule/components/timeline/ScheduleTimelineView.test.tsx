@@ -1,16 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import toast from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useScheduleTimeline } from '../../hooks/useScheduleJobs';
 import { ScheduleTimelineResponse } from '../../types/schedule.types';
 import { ScheduleTimelineView } from './ScheduleTimelineView';
-
-vi.mock('react-hot-toast', () => ({
-    default: {
-        success: vi.fn(),
-        error: vi.fn(),
-    },
-}));
 
 vi.mock('../../hooks/useScheduleJobs', () => ({
     useScheduleTimeline: vi.fn(),
@@ -205,28 +197,37 @@ describe('Лента расписания', () => {
         expect(screen.getAllByText('Пул обработчиков').length).toBeGreaterThan(0);
     });
 
-    it('passes filters to the timeline hook and saves the view', () => {
+    it('passes visible filters to the timeline hook without reset or saved-view actions', () => {
         const { container } = renderTimeline();
 
         const search = screen.getByPlaceholderText('Задача или обработчик');
+        const enabledFilter = screen.getByRole('combobox', { name: 'Активность' });
         fireEvent.change(search, {
             target: { value: 'supplier' },
         });
+        fireEvent.change(enabledFilter, {
+            target: { value: 'true' },
+        });
         fireEvent.blur(search);
-        fireEvent.click(screen.getByRole('button', { name: 'Представления' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Сохранить текущий вид' }));
 
         expect(container.querySelector('[data-schedule-view="timeline"]')).toBeTruthy();
         expect(search.closest('[data-schedule-filter="timeline"]')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Дополнительные фильтры' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Сбросить' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Представления' })).toBeNull();
+        expect(screen.queryByRole('menuitem', { name: 'Сохранить текущий вид' })).toBeNull();
+        expect(screen.queryByText('Часовой пояс: Europe/Moscow')).toBeNull();
+        expect(screen.getByRole('combobox', { name: 'Тип цели' })).toBeTruthy();
+        expect(screen.getByRole('combobox', { name: 'Обработчик' })).toBeTruthy();
         expect(container.querySelector('[data-app-filter-result-count]')).toBeNull();
         expect(container.querySelector('.fui-SearchBox__contentAfter')).toBeTruthy();
         expect(vi.mocked(useScheduleTimeline)).toHaveBeenLastCalledWith(expect.objectContaining({
             query: 'supplier',
+            enabled: true,
             timeZone: 'Europe/Moscow',
             bucketMinutes: 60,
         }));
-        expect(window.localStorage.getItem('schedule.timeline.view.v1')).toContain('supplier');
-        expect(toast.success).toHaveBeenCalledWith('Вид расписания сохранен');
+        expect(window.localStorage.getItem('schedule.timeline.view.v1')).toBeNull();
     });
 
     it('requests daily buckets for week mode', () => {

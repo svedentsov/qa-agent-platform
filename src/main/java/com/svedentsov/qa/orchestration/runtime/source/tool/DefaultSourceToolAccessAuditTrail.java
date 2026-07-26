@@ -10,10 +10,12 @@ import com.svedentsov.qa.audit.domain.AuditResourceScope;
 import com.svedentsov.qa.audit.domain.AuditSource;
 import com.svedentsov.qa.audit.domain.AuditTarget;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeCorrelationIds;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationTimeSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,13 +27,25 @@ public final class DefaultSourceToolAccessAuditTrail implements SourceToolAccess
 
     private final AuditOutboxWriter outboxWriter;
     private final AuditTrustedContextResolver contextResolver;
+    private final OrchestrationTimeSource timeSource;
 
+    @Autowired
+    public DefaultSourceToolAccessAuditTrail(
+            AuditOutboxWriter outboxWriter,
+            AuditTrustedContextResolver contextResolver,
+            OrchestrationTimeSource timeSource
+    ) {
+        this.outboxWriter = Objects.requireNonNull(outboxWriter, "outboxWriter");
+        this.contextResolver = Objects.requireNonNull(contextResolver, "contextResolver");
+        this.timeSource = Objects.requireNonNull(timeSource, "timeSource");
+    }
+
+    /** Convenience constructor for focused unit tests and non-Spring embedding. */
     public DefaultSourceToolAccessAuditTrail(
             AuditOutboxWriter outboxWriter,
             AuditTrustedContextResolver contextResolver
     ) {
-        this.outboxWriter = Objects.requireNonNull(outboxWriter, "outboxWriter");
-        this.contextResolver = Objects.requireNonNull(contextResolver, "contextResolver");
+        this(outboxWriter, contextResolver, new SystemOrchestrationTimeSource());
     }
 
     @Override
@@ -65,7 +79,7 @@ public final class DefaultSourceToolAccessAuditTrail implements SourceToolAccess
         AuditEventDraft draft = new AuditEventDraft(
                 "authorization.request.denied",
                 (short) 1,
-                Instant.now(),
+                timeSource.now(),
                 AuditOutcome.DENIED,
                 "SOURCE_FORBIDDEN",
                 "source-tool-denied-" + decisionId,

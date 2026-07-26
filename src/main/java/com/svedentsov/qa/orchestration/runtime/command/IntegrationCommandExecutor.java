@@ -143,6 +143,7 @@ public class IntegrationCommandExecutor implements DeterministicCommandExecutor 
                 syncStartDate,
                 customParams,
                 accessRoles,
+                dto.preserveToken(),
                 dto.isActive()
         );
     }

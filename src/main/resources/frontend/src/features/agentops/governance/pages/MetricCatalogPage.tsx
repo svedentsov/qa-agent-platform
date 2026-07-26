@@ -16,13 +16,13 @@ import {
 import {
   Add20Regular,
   Archive20Regular,
+  ArrowClockwise20Regular,
   ArrowRight20Regular,
   CheckmarkCircle20Regular,
   Edit20Regular,
   Open20Regular,
 } from '@fluentui/react-icons';
 import { ArrowUpRight, Layers, X } from 'lucide-react';
-import { FilterSidebar } from '../../../../components';
 import { AppDataGrid, type AppDataGridColumn } from '../../../../components/fluent/AppDataGrid';
 import { AppDialog } from '../../../../components/fluent/AppDialog';
 import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
@@ -49,9 +49,11 @@ import {
   displayDomainName,
   MetricDomainOption,
 } from '../utils/metricDomains';
+import { useDebounce } from '../../../../hooks/useDebounce';
 import { useRouter } from '../../../../hooks/useRouter';
 import { MetricStatusBadge } from '../../metrics/components';
 import styles from '../styles/AgentOpsGovernance.module.css';
+import pageStyles from './MetricCatalogPage.module.css';
 
 const threshold = (value?: number | null, digits = 2): string => {
   if (value === undefined || value === null || Number.isNaN(value)) {
@@ -506,7 +508,8 @@ const metricToForm = (metric: MetricDefinitionResponse): MetricFormState => ({
 export const MetricCatalogPage: React.FC = () => {
   const queryClient = useQueryClient();
   const { navigate } = useRouter();
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const search = useDebounce(searchInput.trim(), 350);
   const [groupCode, setGroupCode] = useState('all');
   const [status, setStatus] = useState('active');
   const [hardGate, setHardGate] = useState<'all' | 'true' | 'false'>('all');
@@ -603,22 +606,38 @@ export const MetricCatalogPage: React.FC = () => {
   );
   const metricFormDomainCodes = useMemo(() => canonicalDomainCodes(csvToList(metricForm.domains)), [metricForm.domains]);
   const defaultGroupCode = groupCode !== 'all' ? groupCode : catalog?.groups?.[0]?.code ?? 'quality';
-  const sidebarItems = useMemo(
+  const groupOptions = useMemo(
     () => [
       {
-        id: 'all',
+        value: 'all',
         label: 'Все метрики',
-        icon: <Layers size={16} />,
         count: allMetricsCount,
       },
       ...(catalog?.groups ?? []).map((group) => ({
-        id: group.code,
+        value: group.code,
         label: group.displayNameRu || group.name,
         count: group.metricCount ?? 0,
       })),
     ],
     [allMetricsCount, catalog?.groups]
   );
+  const showGroupCounts =
+    !searchInput.trim() &&
+    status === 'active' &&
+    hardGate === 'all' &&
+    profile === 'all' &&
+    domain === 'all';
+  const hasActiveFilters =
+    Boolean(searchInput.trim()) ||
+    groupCode !== 'all' ||
+    status !== 'active' ||
+    hardGate !== 'all' ||
+    profile !== 'all' ||
+    domain !== 'all';
+  const isRefreshing =
+    catalogQuery.isFetching ||
+    allMetricsCountQuery.isFetching ||
+    metricDomainsQuery.isFetching;
 
   useEffect(() => {
     if (selectedMetricId && !metrics.some((metric) => metric.id === selectedMetricId)) {
@@ -626,6 +645,23 @@ export const MetricCatalogPage: React.FC = () => {
       setDetailsDrawerOpen(false);
     }
   }, [metrics, selectedMetricId]);
+
+  const resetFilters = () => {
+    setSearchInput('');
+    setGroupCode('all');
+    setStatus('active');
+    setHardGate('all');
+    setProfile('all');
+    setDomain('all');
+  };
+
+  const refreshCatalog = () => {
+    void Promise.all([
+      catalogQuery.refetch(),
+      allMetricsCountQuery.refetch(),
+      metricDomainsQuery.refetch(),
+    ]);
+  };
 
   const openCreateMetric = () => {
     setDetailsDrawerOpen(false);
@@ -736,6 +772,12 @@ export const MetricCatalogPage: React.FC = () => {
     navigate(`/agentops/metrics/${encodeURIComponent(metricCode)}/risk-dashboard`);
   };
 
+  const openMetricDetails = (metric: MetricDefinitionResponse) => {
+    setSelectedMetricId(metric.id);
+    setSelectedDomainCode('');
+    setDetailsDrawerOpen(true);
+  };
+
   const openMetricDomain = (domainCode?: string | null) => {
     const code = canonicalDomainCode(domainCode);
     if (!code) {
@@ -764,81 +806,129 @@ export const MetricCatalogPage: React.FC = () => {
     {
       columnId: 'metric',
       label: 'Метрика',
-      minWidth: 190,
+      minWidth: 180,
       idealWidth: 240,
       compare: (left, right) => displayMetricName(left).localeCompare(displayMetricName(right), 'ru'),
       renderCell: (metric) => (
-        <div className={styles.metricNameCell}>
-          <Text weight="semibold">{displayMetricName(metric)}</Text>
-          <Text size={200} className={styles.metricCode}>{metric.code}</Text>
+        <div className={pageStyles.metricIdentity}>
+          <Button
+            appearance="transparent"
+            size="small"
+            className={pageStyles.metricButton}
+            title={`Открыть ${displayMetricName(metric)}`}
+            onClick={() => openMetricDetails(metric)}
+          >
+            {displayMetricName(metric)}
+          </Button>
+          <Text size={200} className={pageStyles.metricCode} title={metric.code}>
+            {metric.code}
+          </Text>
         </div>
       ),
     },
     {
-      columnId: 'classification',
-      label: 'Классификация',
-      minWidth: 190,
+      columnId: 'group',
+      label: 'Группа',
+      minWidth: 125,
+      idealWidth: 170,
       renderCell: (metric) => (
-        <div className={styles.stack}>
-          <MetricStatusBadge status={metric.groupCode} label={displayGroup(metric.groupName)} showRawStatusInTitle={false} />
-          {canonicalDomainCodes(metric.domains).length ? (
-            <div className={styles.domainPillList}>
-              {canonicalDomainCodes(metric.domains).slice(0, 3).map((domainCode) => (
-                <Button
-                  appearance="transparent"
-                  size="small"
-                  key={domainCode}
-                  onClick={() => openMetricDomain(domainCode)}
-                  aria-label={`Показать информацию о домене ${domainLabel(domainCode)}`}
-                >
-                  {domainLabel(domainCode)}
-                </Button>
-              ))}
-            </div>
-          ) : <Text size={200}>Домены не заданы</Text>}
-        </div>
+        <MetricStatusBadge
+          status={metric.groupCode}
+          label={displayGroup(metric.groupName)}
+          showRawStatusInTitle={false}
+        />
       ),
+    },
+    {
+      columnId: 'domains',
+      label: 'Домены',
+      minWidth: 140,
+      idealWidth: 200,
+      renderCell: (metric) => {
+        const metricDomains = canonicalDomainCodes(metric.domains);
+        if (!metricDomains.length) {
+          return <Text size={200} className={pageStyles.mutedCellText}>Без доменов</Text>;
+        }
+        return (
+          <div
+            className={pageStyles.domainList}
+            title={metricDomains.map((domainCode) => domainLabel(domainCode)).join(', ')}
+          >
+            {metricDomains.slice(0, 1).map((domainCode) => (
+              <Button
+                appearance="transparent"
+                size="small"
+                className={pageStyles.domainButton}
+                key={domainCode}
+                onClick={() => openMetricDomain(domainCode)}
+                aria-label={`Показать информацию о домене ${domainLabel(domainCode)}`}
+              >
+                {domainLabel(domainCode)}
+              </Button>
+            ))}
+            {metricDomains.length > 1 ? (
+              <Text size={200}>+{metricDomains.length - 1}</Text>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       columnId: 'purpose',
       label: 'Назначение',
-      minWidth: 240,
-      idealWidth: 330,
-      renderCell: (metric) => (
-        <div className={styles.metricNameCell}>
-          <Text>{metric.whatMeasures || metric.description || 'Описание не задано'}</Text>
-          <Text size={200}>{metric.signalSource || metric.sourceType || 'Источник не задан'}</Text>
-        </div>
-      ),
+      minWidth: 185,
+      idealWidth: 320,
+      renderCell: (metric) => {
+        const purpose = metric.whatMeasures || metric.description || 'Описание не задано';
+        const source = metric.signalSource || metric.sourceType || 'Источник не задан';
+        return (
+          <Text
+            className={pageStyles.purposeCell}
+            title={`${purpose} · Источник: ${source}`}
+            aria-label={`${purpose}. Источник: ${source}`}
+          >
+            {purpose}
+          </Text>
+        );
+      },
     },
     {
       columnId: 'thresholds',
       label: 'Пороги',
-      minWidth: 170,
+      minWidth: 210,
+      idealWidth: 250,
       renderCell: (metric) => (
-        <div className={styles.metricNameCell}>
-          <Text size={200}>Проход: <strong>{threshold(metric.passThreshold)}</strong></Text>
-          <Text size={200}>Предупр.: <strong>{threshold(metric.warnThreshold)}</strong></Text>
-          <Text size={200}>Крит.: <strong>{threshold(metric.failThreshold)}</strong></Text>
+        <div
+          className={pageStyles.thresholdsCell}
+          role="group"
+          aria-label={`Проход: ${threshold(metric.passThreshold)}; предупреждение: ${threshold(metric.warnThreshold)}; критический порог: ${threshold(metric.failThreshold)}`}
+          title={`Проход: ${threshold(metric.passThreshold)} · Предупреждение: ${threshold(metric.warnThreshold)} · Критический: ${threshold(metric.failThreshold)}`}
+        >
+          <span><i data-tone="pass" aria-hidden="true" /><b>Прох.</b>{threshold(metric.passThreshold)}</span>
+          <span><i data-tone="warn" aria-hidden="true" /><b>Пред.</b>{threshold(metric.warnThreshold)}</span>
+          <span><i data-tone="fail" aria-hidden="true" /><b>Крит.</b>{threshold(metric.failThreshold)}</span>
         </div>
       ),
     },
     {
       columnId: 'status',
       label: 'Статус',
-      minWidth: 135,
+      minWidth: 105,
+      idealWidth: 145,
       compare: (left, right) => String(left.status ?? '').localeCompare(String(right.status ?? ''), 'ru'),
       renderCell: (metric) => (
-        <div className={styles.metricNameCell}>
+        <div className={pageStyles.statusCell}>
           <MetricStatusBadge status={metric.status || (metric.active ? 'active' : 'archived')} />
-          {metric.defaultHardGate ? <Text size={200}>Жесткое правило</Text> : null}
+          {metric.defaultHardGate ? (
+            <Text size={200} className={pageStyles.hardGateLabel} title="Жесткое правило">Жесткое</Text>
+          ) : null}
         </div>
       ),
     },
     {
       columnId: 'action',
       label: 'Риск',
-      minWidth: 80,
+      minWidth: 56,
       renderCell: (metric) => (
         <Button
           appearance="subtle"
@@ -860,65 +950,84 @@ export const MetricCatalogPage: React.FC = () => {
         </Button>
       )}
     >
-      <div className={styles.catalogShell}>
-        <FilterSidebar
-          title="Группы метрик"
-          items={sidebarItems}
-          activeId={groupCode}
-          onSelect={setGroupCode}
-          className={styles.catalogGroupSidebar}
-        />
+      <AppFilterBar
+        label="Фильтры каталога метрик"
+        className={pageStyles.filters}
+        actions={(
+          <>
+            {hasActiveFilters ? (
+              <Button appearance="subtle" onClick={resetFilters}>
+                Сбросить
+              </Button>
+            ) : null}
+            <Button
+              appearance="secondary"
+              icon={<ArrowClockwise20Regular />}
+              onClick={refreshCatalog}
+              disabled={isRefreshing}
+            >
+              Обновить
+            </Button>
+          </>
+        )}
+      >
+        <Field label="Поиск">
+          <SearchBox
+            className={pageStyles.searchBox}
+            value={searchInput}
+            onChange={(_, data) => setSearchInput(data.value)}
+            placeholder="Название, код или описание"
+          />
+        </Field>
+        <Field label="Группа" className={pageStyles.groupField}>
+          <Select value={groupCode} onChange={(_, data) => setGroupCode(data.value)}>
+            {groupOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}{showGroupCounts ? ` (${option.count})` : ''}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Статус">
+          <Select value={status} onChange={(_, data) => setStatus(data.value)}>
+            <option value="active">Активна</option>
+            <option value="draft">Черновик</option>
+            <option value="deprecated">Устарела</option>
+            <option value="archived">Архив</option>
+            <option value="all">Все</option>
+          </Select>
+        </Field>
+        <Field label="Жесткое правило">
+          <Select value={hardGate} onChange={(_, data) => setHardGate(data.value as typeof hardGate)}>
+            <option value="all">Все</option>
+            <option value="true">Да</option>
+            <option value="false">Нет</option>
+          </Select>
+        </Field>
+        <Field label="Профиль">
+          <Select value={profile} onChange={(_, data) => setProfile(data.value)}>
+            <option value="all">Все</option>
+            {profileOptions.map((facet) => (
+              <option key={facet.value} value={facet.value}>
+                {displayCatalogTag(facet.value, PROFILE_LABELS)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Домен">
+          <Select value={domain} onChange={(_, data) => setDomain(data.value)}>
+            <option value="all">Все</option>
+            {domainOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}{option.count === undefined ? '' : ` (${option.count})`}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </AppFilterBar>
 
-        <div className={styles.catalogWorkspace}>
-          <AppFilterBar
-            label="Фильтры каталога метрик"
-          >
-            <Field label="Поиск">
-              <SearchBox
-                value={search}
-                onChange={(_, data) => setSearch(data.value)}
-                placeholder="Поиск метрик, описаний, тегов..."
-              />
-            </Field>
-            <Field label="Статус">
-              <Select value={status} onChange={(_, data) => setStatus(data.value)}>
-                <option value="active">Активна</option>
-                <option value="draft">Черновик</option>
-                <option value="deprecated">Устарела</option>
-                <option value="archived">Архив</option>
-                <option value="all">Все</option>
-              </Select>
-            </Field>
-            <Field label="Жесткое правило">
-              <Select value={hardGate} onChange={(_, data) => setHardGate(data.value as typeof hardGate)}>
-                <option value="all">Все</option>
-                <option value="true">Да</option>
-                <option value="false">Нет</option>
-              </Select>
-            </Field>
-            <Field label="Профиль">
-              <Select value={profile} onChange={(_, data) => setProfile(data.value)}>
-                <option value="all">Все</option>
-                {profileOptions.map((facet) => (
-                  <option key={facet.value} value={facet.value}>
-                    {displayCatalogTag(facet.value, PROFILE_LABELS)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Домен">
-              <Select value={domain} onChange={(_, data) => setDomain(data.value)}>
-                <option value="all">Все</option>
-                {domainOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}{option.count === undefined ? '' : ` (${option.count})`}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </AppFilterBar>
-
-          {catalogQuery.error instanceof Error ? (
+      <div className={pageStyles.content}>
+        {catalogQuery.error instanceof Error ? (
             <AppPageState
               kind="error"
               title="Не удалось загрузить каталог"
@@ -928,6 +1037,7 @@ export const MetricCatalogPage: React.FC = () => {
             />
           ) : (
             <AppDataGrid
+              className={pageStyles.grid}
               items={metrics}
               columns={catalogColumns}
               getRowId={(metric) => metric.id}
@@ -936,17 +1046,12 @@ export const MetricCatalogPage: React.FC = () => {
               loading={(catalogQuery.isLoading && !catalog) || (catalogQuery.isFetching && !metrics.length)}
               emptyTitle="Метрики не найдены"
               emptyDescription="Измените поисковый запрос, группу или фильтры каталога."
-              onRowClick={(metric) => {
-                setSelectedMetricId(metric.id);
-                setSelectedDomainCode('');
-                setDetailsDrawerOpen(true);
-              }}
+              onRowClick={openMetricDetails}
               pageSize={25}
               pageResetKey={`${search}:${groupCode}:${status}:${hardGate}:${profile}:${domain}`}
               responsiveCards
             />
           )}
-        </div>
       </div>
 
       <AppDetailsDrawer
@@ -1327,7 +1432,11 @@ export const MetricCatalogPage: React.FC = () => {
           )}
         >
           <Text>Настройте определение, источники, пороги и области применения.</Text>
-          <form id="metric-catalog-form" className={styles.metricFormGrid} onSubmit={handleSaveMetric}>
+          <form
+            id="metric-catalog-form"
+            className={`${styles.metricFormGrid} ${pageStyles.metricFormGrid}`}
+            onSubmit={handleSaveMetric}
+          >
               <Field label="Код" required>
                 <Input value={metricForm.code} onChange={(_, data) => setMetricForm({ ...metricForm, code: data.value })} required />
               </Field>

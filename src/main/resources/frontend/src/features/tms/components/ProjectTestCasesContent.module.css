@@ -240,6 +240,18 @@
     background-color: var(--page-background-color);
 }
 
+.testCasesTableFrame.testCasesTableFrame {
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    max-width: calc(100% - 16px);
+    margin-inline: 8px;
+    margin-bottom: 0;
+}
+
+.testCasesGridFrame.testCasesGridFrame {
+    margin-bottom: 0;
+}
+
 .divider {
     border: none;
     border-top: 1px solid hsl(var(--border));

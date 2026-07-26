@@ -17,6 +17,7 @@ public record IntegrationDto(
         LocalDate syncStartDate,
         String customParams, // JSON string
         String accessRoles,
+        boolean preserveToken,
         boolean isActive
 ) {
 }

@@ -70,6 +70,23 @@ describe('Клавиатурная навигация RootSidebar', () => {
     expect(platformMark?.querySelector('circle[data-ring="inner"][data-segments="3"]')).toBeTruthy();
   });
 
+  it('использует оверлейную прокрутку ElevenLabs без системного scrollbar', () => {
+    const { container } = render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    const scrollRoot = container.querySelector('[data-docs-sidebar-scroll-root="true"]');
+    const scrollViewport = container.querySelector('[data-docs-sidebar-scroll-viewport="true"]');
+
+    expect(scrollRoot).not.toBeNull();
+    expect(scrollViewport?.parentElement).toBe(scrollRoot);
+    expect(scrollViewport?.getAttribute('data-sidebar-scroll-behavior')).toBe('elevenlabs-overlay');
+    expect(scrollViewport?.getAttribute('data-sidebar-scroll-indicator')).toBeNull();
+    expect(container.querySelector('[data-storybook-scroll-area="true"]')).toBeNull();
+  });
+
   it('сохраняет фокус в основном боковом меню после клика и перемещает его вертикальными стрелками', async () => {
     const user = userEvent.setup();
 
@@ -228,7 +245,7 @@ describe('Клавиатурная навигация RootSidebar', () => {
     expect(within(metricsItems as HTMLElement).queryByText('Инспектор запуска')).toBeNull();
     expect(within(metricsItems as HTMLElement).queryByText('Трассируемость запусков')).toBeNull();
     expect(within(metricsItems as HTMLElement).queryByText('Диагностика падений')).toBeNull();
-    expect(within(metricsItems as HTMLElement).queryByText('Стоимость и производительность')).toBeNull();
+    expect(within(metricsItems as HTMLElement).getByText('Стоимость и скорость')).toBeTruthy();
   });
 
   it('помечает сгенерированные сценарии как активную страницу тестирования ИИ-агентов', () => {

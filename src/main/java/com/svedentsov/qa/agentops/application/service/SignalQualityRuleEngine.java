@@ -89,7 +89,7 @@ public class SignalQualityRuleEngine {
             threshold = BigDecimal.ZERO;
         }
         BigDecimal actual = numericValue(signal);
-        if (actual != null && actual.compareTo(threshold) >= 0) {
+        if (actual == null || actual.compareTo(threshold) >= 0) {
             return Optional.empty();
         }
         return violation(
@@ -109,7 +109,7 @@ public class SignalQualityRuleEngine {
         String otherSignalCode = stringValue(firstPresent(config, "otherSignal", "other_signal", "maxSignal", "max_signal"));
         BigDecimal actual = numericValue(signal);
         BigDecimal expected = numericValue(signals.get(normalize(otherSignalCode)));
-        if (actual != null && expected != null && actual.compareTo(expected) <= 0) {
+        if (actual == null || expected == null || actual.compareTo(expected) <= 0) {
             return Optional.empty();
         }
         return violation(
@@ -127,6 +127,9 @@ public class SignalQualityRuleEngine {
             Map<String, Object> config
     ) {
         BigDecimal actual = numericValue(signal);
+        if (actual == null) {
+            return Optional.empty();
+        }
         BigDecimal min = number(firstPresent(config, "min", "minInclusive"));
         BigDecimal max = number(firstPresent(config, "max", "maxInclusive"));
 
@@ -136,8 +139,10 @@ public class SignalQualityRuleEngine {
             max = range.max();
         }
 
-        if (actual != null && min != null && max != null
-                && actual.compareTo(min) >= 0 && actual.compareTo(max) <= 0) {
+        if (min == null || max == null) {
+            return Optional.empty();
+        }
+        if (actual.compareTo(min) >= 0 && actual.compareTo(max) <= 0) {
             return Optional.empty();
         }
 

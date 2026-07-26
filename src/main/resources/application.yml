@@ -14,10 +14,10 @@ server:
 
 spring:
   config:
-    # Docker Compose and IntelliJ/bootRun share one ignored local configuration.
-    # Environment variables retain higher precedence, and production images do
-    # not contain the file, so deployment configuration remains fail-closed.
-    import: optional:file:.env[.properties]
+    # Local runs may use the ignored .env file. Production containers receive
+    # credentials as read-only Docker secret files through Spring config trees,
+    # keeping secret values out of Config.Env and process arguments.
+    import: optional:file:.env[.properties],optional:configtree:/run/secrets/
   application:
     name: qa-agent-platform
   main:
@@ -678,11 +678,13 @@ app:
   integrations:
     github:
       webhook-secret: "${APP_INTEGRATIONS_GITHUB_WEBHOOK_SECRET:}"
+      webhook-secret-file: "${APP_INTEGRATIONS_GITHUB_WEBHOOK_SECRET_FILE:}"
       api-token: "${APP_INTEGRATIONS_GITHUB_API_TOKEN:}"
     accessibility-scanner:
       base-url: "http://localhost:8081"
     jira:
       webhook-secret-token: "${APP_INTEGRATIONS_JIRA_WEBHOOK_SECRET_TOKEN:}"
+      webhook-secret-file: "${APP_INTEGRATIONS_JIRA_WEBHOOK_SECRET_FILE:}"
       base-url: "${APP_INTEGRATIONS_JIRA_BASE_URL:https://your-domain.atlassian.net}"
       api-user: "${APP_INTEGRATIONS_JIRA_API_USER:your-email@example.com}"
       api-token: "${APP_INTEGRATIONS_JIRA_API_TOKEN:}"
@@ -707,6 +709,19 @@ app:
       password: "${APP_INTEGRATIONS_NEO4J_PASSWORD:}"
 
   security:
+    agent-test-endpoint-enabled: ${APP_SECURITY_AGENT_TEST_ENDPOINT_ENABLED:false}
+    outbound:
+      # Exact DNS hostnames only. Empty means all user-controlled outbound requests fail closed.
+      allowed-hosts: "${APP_SECURITY_OUTBOUND_ALLOWED_HOSTS:}"
+      allowed-ports: "${APP_SECURITY_OUTBOUND_ALLOWED_PORTS:443}"
+    document-parser:
+      # The client rejects any non-loopback/non-sidecar host even if this value is overridden.
+      base-url: "${APP_SECURITY_DOCUMENT_PARSER_BASE_URL:http://document-parser:9998}"
+      timeout: ${APP_SECURITY_DOCUMENT_PARSER_TIMEOUT:PT30S}
+      max-response-bytes: ${APP_SECURITY_DOCUMENT_PARSER_MAX_RESPONSE_BYTES:10485760}
+    integration-encryption:
+      # The secret value is read from a mounted file and never copied into the process environment.
+      key-file: "${APP_SECURITY_INTEGRATION_ENCRYPTION_KEY_FILE:}"
     cors:
       # Local development may use a separate Vite port. Production overrides this
       # with a same-origin, deny-by-default policy in the profile document below.

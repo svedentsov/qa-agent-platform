@@ -4,7 +4,6 @@ import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
 import com.svedentsov.qa.orchestration.conversation.AcceptedUserTurn;
 import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeCorrelationIds;
-import com.svedentsov.qa.orchestration.runtime.source.SourceHandle;
 import com.svedentsov.qa.orchestration.source.SourceEvidenceResolution;
 import com.svedentsov.qa.orchestration.source.SourceEvidenceResolution.AuthorizedSource;
 import com.svedentsov.qa.orchestration.source.SourceEvidenceResolution.Request;
@@ -116,8 +115,7 @@ public class DirectRagEvidenceCommitService {
     ) {
         return acceptedTurn != null
                 && acceptedTurn.interactionMode() == AssistantInteractionMode.AGENT
-                && acceptedTurn.sourceContext() != null
-                && acceptedTurn.sourceContext().registryApplied()
+                && acceptedTurn.sourceRegistryApplied()
                 && sourceCitations != null
                 && !sourceCitations.isEmpty();
     }
@@ -188,9 +186,9 @@ public class DirectRagEvidenceCommitService {
     ) {
         SourceCitation value = Objects.requireNonNull(citation, "source citation");
         LineageMetadata lineage = LineageMetadata.from(value.metadata());
-        SourceHandle pinned = lineage.present()
-                ? pinnedByLineage(accepted.sourceContext().sourceHandles(), lineage)
-                : pinnedByName(accepted.sourceContext().sourceHandles(), value.sourceName());
+        AuthorizedSource pinned = lineage.present()
+                ? pinnedByLineage(accepted.authorizedSources(), lineage)
+                : pinnedByName(accepted.authorizedSources(), value.sourceName());
 
         UUID sourceId = pinned == null ? lineage.sourceId() : pinned.sourceId();
         UUID versionId = pinned == null ? lineage.versionId() : pinned.versionId();
@@ -346,8 +344,8 @@ public class DirectRagEvidenceCommitService {
         return List.copyOf(unique.values());
     }
 
-    private static SourceHandle pinnedByLineage(
-            List<SourceHandle> handles,
+    private static AuthorizedSource pinnedByLineage(
+            List<AuthorizedSource> handles,
             LineageMetadata lineage
     ) {
         if (!lineage.present()) {
@@ -360,11 +358,11 @@ public class DirectRagEvidenceCommitService {
                 .orElse(null);
     }
 
-    private static SourceHandle pinnedByName(List<SourceHandle> handles, String sourceName) {
-        List<SourceHandle> values = safeHandles(handles);
+    private static AuthorizedSource pinnedByName(List<AuthorizedSource> handles, String sourceName) {
+        List<AuthorizedSource> values = safeHandles(handles);
         String requested = normalizeName(sourceName);
         if (requested != null) {
-            List<SourceHandle> matches = values.stream()
+            List<AuthorizedSource> matches = values.stream()
                     .filter(handle -> requested.equals(normalizeName(handle.displayName()))
                             || handle.aliases().stream()
                             .map(DirectRagEvidenceCommitService::normalizeName)
@@ -380,7 +378,7 @@ public class DirectRagEvidenceCommitService {
         return values.size() == 1 ? values.getFirst() : null;
     }
 
-    private static List<SourceHandle> safeHandles(List<SourceHandle> handles) {
+    private static List<AuthorizedSource> safeHandles(List<AuthorizedSource> handles) {
         return handles == null ? List.of() : handles;
     }
 

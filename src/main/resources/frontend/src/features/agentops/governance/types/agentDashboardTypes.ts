@@ -89,6 +89,11 @@ export interface AgentMetricsDashboardResponse {
     dataFreshness?: string | null;
     dataQualityStatus?: 'full_data' | 'partial_data' | 'stale_data' | 'no_data' | string | null;
     dataQualityWarnings?: string[];
+    runtimeRunCount?: number;
+    scorecardCount?: number;
+    tokenMeasuredRunCount?: number;
+    costMeasuredRunCount?: number;
+    latestDataAt?: string | null;
     actionPlanUrl?: string | null;
   };
   kpis: Array<{
@@ -115,6 +120,9 @@ export interface AgentMetricsDashboardResponse {
     failures: number;
     hardGateViolations: number;
     agentCount: number;
+    runCount?: number;
+    knownOutcomeRunCount?: number;
+    scoredAgentCount?: number;
   }>;
   agents: Array<{
     scorecardId?: string | null;
@@ -124,11 +132,20 @@ export interface AgentMetricsDashboardResponse {
     modelName?: string | null;
     score?: number | null;
     verdict?: AgentOpsVerdict | null;
+    scoreSource?: 'scorecard' | 'not_evaluated' | string | null;
     scoreTrend?: Array<{
       timestamp?: string | null;
       value?: number | null;
     }>;
+    executionStatus?: string | null;
+    runCount?: number;
+    knownOutcomeRunCount?: number;
+    successfulRunCount?: number;
+    technicalSuccessRate?: number | null;
     costUsd?: number | null;
+    totalTokens?: number | null;
+    tokenMeasuredRunCount?: number;
+    costMeasuredRunCount?: number;
     p95LatencySec?: number | null;
     failures: number;
     hardGateViolation: boolean;
@@ -187,6 +204,8 @@ export interface AgentMetricsDashboardResponse {
     violatingAgents: string[];
     violatingMetrics: string[];
     highestSeverity?: string | null;
+    evaluatedScorecardCount?: number;
+    evaluationStatus?: 'evaluated' | 'not_evaluated' | string | null;
     items: Array<{
       scorecardId?: string | null;
       agentName?: string | null;

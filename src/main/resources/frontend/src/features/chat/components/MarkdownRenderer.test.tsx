@@ -76,6 +76,18 @@ describe('MarkdownRenderer', () => {
     expect(screen.getByText('down').closest('sub')).toBeTruthy();
   });
 
+  it('ignores inline styles supplied by untrusted markdown', () => {
+    render(
+      <MarkdownRenderer
+        content={'<div class="center" style="color: red; padding: 9999px; background: url(javascript:alert(1))">Safe content</div>'}
+      />,
+    );
+
+    const markdownBlock = screen.getByText('Safe content').closest('div');
+    expect(markdownBlock).toBeTruthy();
+    expect(markdownBlock?.getAttribute('style')).toBeNull();
+  });
+
   it('repairs footnote examples that were split by a comparison table pipe', () => {
     render(
       <MarkdownRenderer

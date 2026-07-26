@@ -10,6 +10,24 @@
   border-right-color: hsl(var(--border));
 }
 
+.spacesNavigation {
+  display: flex;
+  align-items: center;
+  gap: var(--density-gap);
+  min-width: 0;
+}
+
+.spacesNavigation > :last-child {
+  min-width: 0;
+}
+
+.showAllButton {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
 .sidebarContentFrame {
   display: flex;
   flex-direction: column;

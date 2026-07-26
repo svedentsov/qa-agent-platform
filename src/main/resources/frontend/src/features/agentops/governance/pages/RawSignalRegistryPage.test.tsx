@@ -275,8 +275,9 @@ describe('RawSignalRegistryPage', () => {
 
     expect(screen.getByRole('heading', { name: 'Реестр сигналов' })).toBeTruthy();
     expect(screen.queryByText('2 сигналов')).toBeNull();
-    expect(screen.getByRole('tab', { name: /Все сигналы \(2\)/ })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: /Сырые \(2\)/ })).toBeTruthy();
+    const typeSelect = screen.getByRole('combobox', { name: 'Вид' });
+    expect(within(typeSelect).getByRole('option', { name: 'Все сигналы (2)' })).toBeTruthy();
+    expect(within(typeSelect).getByRole('option', { name: 'Сырые (2)' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Добавить сигнал/ })).toBeTruthy();
     expect(screen.getAllByText('Токены промпта').length).toBeGreaterThan(0);
     expect(screen.getByText('Таймауты')).toBeTruthy();
@@ -311,13 +312,13 @@ describe('RawSignalRegistryPage', () => {
     });
   });
 
-  it('filters by source from the sidebar', async () => {
+  it('filters by source from the unified filter bar', async () => {
     const user = userEvent.setup();
     mockPageQuery();
 
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /Трассы вызовов инструментов/ }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Источник' }), 'source-tools');
 
     await waitFor(() => {
       expect(vi.mocked(useRawSignalRegistry).mock.calls.at(-1)?.[0]).toEqual(
@@ -372,7 +373,7 @@ describe('RawSignalRegistryPage', () => {
 
     renderPage();
 
-    await user.click(screen.getByRole('tab', { name: /Производные \(0\)/ }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Вид' }), 'derived');
     await user.click(screen.getByRole('button', { name: 'Дополнительные фильтры' }));
     await user.selectOptions(screen.getByLabelText('Статус'), 'archived');
     await user.selectOptions(screen.getByLabelText('Предупреждения'), 'true');

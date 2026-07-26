@@ -3,10 +3,25 @@ set -Eeuo pipefail
 
 : "${POSTGRES_DB:?POSTGRES_DB is required}"
 : "${POSTGRES_USER:?POSTGRES_USER is required}"
-: "${APP_DB_MIGRATION_PASSWORD:?APP_DB_MIGRATION_PASSWORD is required}"
-: "${APP_DB_RUNTIME_PASSWORD:?APP_DB_RUNTIME_PASSWORD is required}"
-: "${APP_DB_AUDIT_QUERY_PASSWORD:?APP_DB_AUDIT_QUERY_PASSWORD is required}"
-: "${APP_DB_AUDIT_RETENTION_PASSWORD:?APP_DB_AUDIT_RETENTION_PASSWORD is required}"
+
+read_secret() {
+    local path="$1"
+    [[ -f "$path" && ! -L "$path" ]] || {
+        printf 'Required secret file is missing or unsafe: %s\n' "$path" >&2
+        exit 1
+    }
+    tr -d '\r\n' <"$path"
+}
+
+APP_DB_MIGRATION_PASSWORD="$(read_secret /run/secrets/db-migration-password)"
+APP_DB_RUNTIME_PASSWORD="$(read_secret /run/secrets/db-runtime-password)"
+APP_DB_AUDIT_QUERY_PASSWORD="$(read_secret /run/secrets/db-audit-query-password)"
+APP_DB_AUDIT_RETENTION_PASSWORD="$(read_secret /run/secrets/db-audit-retention-password)"
+
+[[ -n "$APP_DB_MIGRATION_PASSWORD" ]] || exit 1
+[[ -n "$APP_DB_RUNTIME_PASSWORD" ]] || exit 1
+[[ -n "$APP_DB_AUDIT_QUERY_PASSWORD" ]] || exit 1
+[[ -n "$APP_DB_AUDIT_RETENTION_PASSWORD" ]] || exit 1
 
 # This script is executed by the official PostgreSQL image only for a new data
 # directory. Passwords are passed to psql as variables and are never printed.

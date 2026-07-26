@@ -5,8 +5,12 @@ import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceipt;
 import com.svedentsov.qa.integrations.api.dto.IntegrationDto;
 import com.svedentsov.qa.integrations.domain.IntegrationConfig;
 import com.svedentsov.qa.integrations.domain.IntegrationRepository;
+import com.svedentsov.qa.integrations.security.IntegrationAccessPolicy;
+import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogService;
 import com.svedentsov.qa.shared.security.EncryptionService;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
+import com.svedentsov.qa.shared.security.outbound.OutboundUriPolicy;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -14,12 +18,14 @@ import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.time.Instant;
+import java.net.URI;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,11 +38,17 @@ class IntegrationServiceTest {
         EncryptionService encryptionService = mock(EncryptionService.class);
         AgentCapabilityCatalogService catalogService = mock(AgentCapabilityCatalogService.class);
         ObjectProvider<AgentCapabilityCatalogService> catalogServiceProvider = catalogServiceProvider(catalogService);
+        PermissionDecisionService permissions = allowingPermissions();
+        OutboundUriPolicy outboundUriPolicy = allowingOutboundPolicy();
         IntegrationService service = new IntegrationService(
                 repository,
                 encryptionService,
                 mock(WebClient.Builder.class),
-                catalogServiceProvider
+                catalogServiceProvider,
+                permissions,
+                mock(SecurityContextAccessor.class),
+                new IntegrationAccessPolicy(),
+                outboundUriPolicy
         );
         AtomicReference<AuditRuntimeSourceReceipt> receipt = new AtomicReference<>();
         AtomicReference<ConfigurationCall> canonical = new AtomicReference<>();
@@ -58,6 +70,7 @@ class IntegrationServiceTest {
                 null,
                 "{}",
                 "QA",
+                false,
                 true
         );
 
@@ -93,7 +106,11 @@ class IntegrationServiceTest {
                 repository,
                 mock(EncryptionService.class),
                 mock(WebClient.Builder.class),
-                catalogServiceProvider
+                catalogServiceProvider,
+                allowingPermissions(),
+                mock(SecurityContextAccessor.class),
+                new IntegrationAccessPolicy(),
+                allowingOutboundPolicy()
         );
         service.configureRuntimeSourceReceipts(
                 AuditRuntimeSourceReceiptWriter.noopForIsolatedTests()
@@ -163,5 +180,18 @@ class IntegrationServiceTest {
     }
 
     private record ConfigurationCall(UUID id, Instant occurredAt, UUID integrationId) {
+    }
+
+    private static PermissionDecisionService allowingPermissions() {
+        PermissionDecisionService permissions = mock(PermissionDecisionService.class);
+        when(permissions.require(anyString())).thenReturn(Mono.empty());
+        return permissions;
+    }
+
+    private static OutboundUriPolicy allowingOutboundPolicy() {
+        OutboundUriPolicy policy = mock(OutboundUriPolicy.class);
+        when(policy.requireAllowed(anyString(), anyString()))
+                .thenAnswer(invocation -> Mono.just(URI.create(invocation.getArgument(0))));
+        return policy;
     }
 }

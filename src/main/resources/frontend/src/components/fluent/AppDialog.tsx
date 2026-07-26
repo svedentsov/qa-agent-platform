@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '@fluentui/react-components';
 import styles from './AppFluent.module.css';
+import { cspClassName } from '../../security/cspDynamicStyles';
 
 interface AppDialogProps {
   open: boolean;
@@ -76,7 +77,10 @@ export const AppDialog = ({
       modalType={modalType}
       onOpenChange={(_, data) => onOpenChange(data.open)}
     >
-      <DialogSurface ref={surfaceRef} className={styles.dialogSurface} style={dialogStyle}>
+      <DialogSurface
+        ref={surfaceRef}
+        className={cspClassName(dialogStyle, styles.dialogSurface)}
+      >
         <DialogBody>
           <DialogTitle>{title}</DialogTitle>
           <DialogContent>{children}</DialogContent>

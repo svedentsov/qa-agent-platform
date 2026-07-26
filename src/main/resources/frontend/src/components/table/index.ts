@@ -1,12 +1,20 @@
 // Table Components - Atomic Design
 // Organisms
 export { DataTable } from './DataTable';
-export type { DataTableProps, ColumnDef, SortState, GenerationRowConfig } from './types';
+export type {
+  DataTableProps,
+  DataTablePaginationOptions,
+  ColumnDef,
+  SortState,
+  GenerationRowConfig,
+} from './types';
 
 // Molecules
 export { TableHeader } from './molecules/TableHeader';
 export { TableRow } from './molecules/TableRow';
 export { TableColumnSettings } from './molecules/TableColumnSettings';
+export { TablePagination } from './molecules/TablePagination';
+export type { TablePaginationProps } from './molecules/TablePagination';
 export { ActionsMenu } from './molecules/ActionsMenu';
 export { MiniProgress } from './molecules/MiniProgress';
 export type { MiniProgressProps, EnrichmentStatus } from './molecules/MiniProgress';

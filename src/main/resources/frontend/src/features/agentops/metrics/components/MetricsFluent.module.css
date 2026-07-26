@@ -173,27 +173,52 @@
   gap: 16px;
 }
 
+.section {
+  min-width: 0;
+}
+
 .sectionCard {
-  padding: 16px;
+  min-width: 0;
+  padding: 14px;
   border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
   background: var(--colorNeutralBackground1);
+  box-shadow: none;
 }
 
 .sectionHeader {
   display: flex;
-  align-items: flex-start;
+  min-width: 0;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .sectionHeading {
   display: grid;
+  min-width: 0;
   gap: 3px;
+}
+
+.sectionHeading h2,
+.sectionSubtitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .sectionSubtitle {
   color: var(--colorNeutralForeground3);
+}
+
+.sectionActions {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .metricNameCell {
@@ -286,6 +311,12 @@
 
   .sectionHeader {
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sectionActions {
+    width: 100%;
+    justify-content: flex-start;
   }
 }
 

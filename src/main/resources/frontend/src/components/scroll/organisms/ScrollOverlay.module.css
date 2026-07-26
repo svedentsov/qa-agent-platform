@@ -22,9 +22,64 @@
   background: transparent;
 }
 
+:global(html.sidebar-resizing) .overlay {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+
+.dragInteractionShield {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  cursor: default;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: transparent;
+}
+
+.overlay[data-scrollbar-dragging="true"] {
+  z-index: 10001;
+}
+
 .overlayVertical {
   width: 8px;
   z-index: 10001;
+}
+
+.overlayVertical[data-scrollbar-variant="sidebar-overlay"] {
+  box-sizing: border-box;
+  padding-block: 5px;
+}
+
+.overlayVertical[data-scrollbar-variant="sidebar-overlay"] [data-scrollbar-track="true"] {
+  width: 4px;
+  margin-inline: auto;
+  border-radius: 999px;
+  background-color: hsl(var(--foreground) / 0.06);
+  transition:
+    width 0.14s ease,
+    background-color 0.14s ease;
+}
+
+.overlayVertical[data-scrollbar-variant="sidebar-overlay"] [data-scrollbar-thumb="true"] {
+  right: auto;
+  left: 50%;
+  width: 4px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  transition:
+    width 0.14s ease,
+    background-color 0.14s ease;
+}
+
+.overlayVertical[data-scrollbar-variant="sidebar-overlay"][data-scrollbar-emphasis="thick"] [data-scrollbar-track="true"],
+.overlayVertical[data-scrollbar-variant="sidebar-overlay"][data-scrollbar-dragging="true"] [data-scrollbar-track="true"],
+.overlayVertical[data-scrollbar-variant="sidebar-overlay"][data-scrollbar-emphasis="thick"] [data-scrollbar-thumb="true"],
+.overlayVertical[data-scrollbar-variant="sidebar-overlay"][data-scrollbar-dragging="true"] [data-scrollbar-thumb="true"] {
+  width: 6px;
 }
 
 .overlayHorizontal {

@@ -35,6 +35,11 @@ public record AgentMetricsDashboardResponse(
             String dataFreshness,
             String dataQualityStatus,
             List<String> dataQualityWarnings,
+            int runtimeRunCount,
+            int scorecardCount,
+            int tokenMeasuredRunCount,
+            int costMeasuredRunCount,
+            Instant latestDataAt,
             String actionPlanUrl
     ) {
     }
@@ -66,7 +71,10 @@ public record AgentMetricsDashboardResponse(
             BigDecimal p95LatencySec,
             int failures,
             int hardGateViolations,
-            int agentCount
+            int agentCount,
+            int runCount,
+            int knownOutcomeRunCount,
+            int scoredAgentCount
     ) {
     }
 
@@ -79,8 +87,17 @@ public record AgentMetricsDashboardResponse(
             String modelName,
             BigDecimal score,
             String verdict,
+            String scoreSource,
             List<TrendPointDto> scoreTrend,
+            String executionStatus,
+            int runCount,
+            int knownOutcomeRunCount,
+            int successfulRunCount,
+            BigDecimal technicalSuccessRate,
             BigDecimal costUsd,
+            Long totalTokens,
+            int tokenMeasuredRunCount,
+            int costMeasuredRunCount,
             BigDecimal p95LatencySec,
             int failures,
             boolean hardGateViolation,
@@ -161,6 +178,8 @@ public record AgentMetricsDashboardResponse(
             List<String> violatingAgents,
             List<String> violatingMetrics,
             String highestSeverity,
+            int evaluatedScorecardCount,
+            String evaluationStatus,
             List<HardGateItemDto> items
     ) {
     }

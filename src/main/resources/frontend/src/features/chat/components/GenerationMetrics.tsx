@@ -30,10 +30,6 @@ export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
         toast.success(`${label} скопировано`, {
             id: `copy-${label}`,
             duration: 2000,
-            style: {
-                fontSize: '0.8rem',
-                padding: '0.5rem',
-            }
         });
     };
 

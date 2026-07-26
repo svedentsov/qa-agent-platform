@@ -1,31 +1,32 @@
 import React, { FC, useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Button } from '@fluentui/react-components';
-import { X, Bot, ExternalLink, FileText } from 'lucide-react';
+import { X, Bot, ExternalLink, Eye, FileText } from 'lucide-react';
 import type { AgentExecutionHistoryDto } from './types';
 import { useAgentHistoryStore } from './useAgentHistoryStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useRouter } from '../../hooks/useRouter';
 import { formatDateTime } from '../../utils/formatters';
-import { SectionHeader, SearchInput, Heading } from '../../components';
+import { SectionHeader, Heading } from '../../components';
 import {
   ColumnDef,
   DataTable,
-  DataTableProps,
+  TableColumnSettings,
   useTableSettings,
 } from '../../components/table';
+import { DataTableToolbar, SearchInput, TableToolbarButton } from '../../components/table-toolbar';
+import type { ContextMenuItem } from '../../components/menu';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './AgentHistoryPage.module.css';
 import tableStyles from '../../components/table/styles/Table.module.css';
 import { AppDetailsDrawer } from '../../components/fluent/AppDetailsDrawer';
 
-const COLUMNS: ColumnDef<AgentExecutionHistoryDto>[] = [
+export const AGENT_HISTORY_COLUMNS: ColumnDef<AgentExecutionHistoryDto>[] = [
   { key: 'agentName', label: 'Агент', width: 'minmax(180px, 1fr)', sortable: true, visible: true, order: 1 },
   { key: 'pipelineName', label: 'Пайплайн', width: 'minmax(150px, 1fr)', sortable: true, visible: true, order: 2 },
   { key: 'status', label: 'Статус', width: '100px', sortable: true, visible: true, order: 3, align: 'center' },
   { key: 'durationMs', label: 'Длительность', width: '120px', sortable: true, visible: true, order: 4, align: 'right' },
   { key: 'startedAt', label: 'Начало', width: '150px', sortable: true, visible: true, order: 5 },
   { key: 'completedAt', label: 'Завершение', width: '150px', sortable: true, visible: true, order: 6 },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 7 },
 ];
 
 const formatDuration = (ms: number | null): string => {
@@ -228,7 +229,7 @@ export const AgentHistoryPage: FC = () => {
     toggleColumnVisibility,
     moveColumn,
     resetSettings,
-  } = useTableSettings<AgentExecutionHistoryDto>('agent-history-table', COLUMNS);
+  } = useTableSettings<AgentExecutionHistoryDto>('agent-history-table', AGENT_HISTORY_COLUMNS);
 
   const handleSort = useCallback(
     (field: string) => {
@@ -247,7 +248,6 @@ export const AgentHistoryPage: FC = () => {
         render: (execution: AgentExecutionHistoryDto) => {
           switch (col.key) {
             case 'checkbox':
-            case 'actions':
               return null;
             case 'agentName':
               return (
@@ -278,14 +278,22 @@ export const AgentHistoryPage: FC = () => {
     [selectedExecution]
   );
 
-  const columnSettings = useMemo(
-    (): DataTableProps<AgentExecutionHistoryDto>['columnSettings'] => ({
-      allColumns: configuredColumns as ColumnDef<AgentExecutionHistoryDto>[],
-      onToggleVisibility: toggleColumnVisibility,
-      onMoveColumn: moveColumn,
-      onReset: resetSettings,
-    }),
-    [configuredColumns, moveColumn, resetSettings, toggleColumnVisibility]
+  const getAdditionalContextMenuItems = useCallback((
+    execution: AgentExecutionHistoryDto,
+    actionExecutions: AgentExecutionHistoryDto[],
+  ): ContextMenuItem[] => actionExecutions.length === 1 ? [{
+    key: 'open-execution',
+    label: 'Открыть детали',
+    icon: <Eye size={14} />,
+    onClick: () => setSelectedExecution(execution),
+  }] : [], []);
+  const configurableColumns = useMemo(
+    () => configuredColumns.filter((column) => column.key !== 'checkbox' && column.key !== 'actions'),
+    [configuredColumns]
+  );
+  const visibleConfigurableColumnsCount = useMemo(
+    () => configurableColumns.filter((column) => column.visible).length,
+    [configurableColumns]
   );
 
   const containerClass = sharedStyles.pageContainer;
@@ -297,8 +305,18 @@ export const AgentHistoryPage: FC = () => {
           <SectionHeader
             isPageHeader
             title={<Heading level={2}>История агентов</Heading>}
-            actions={
-              <>
+          />
+
+          <div className={styles.contentBody}>
+            <div className={styles.tableSection}>
+              <DataTableToolbar
+                left={(
+                  <>
+                    <SearchInput
+                      value={localSearch}
+                      onChange={(event) => setLocalSearch(event.target.value)}
+                      placeholder="Поиск по имени агента..."
+                    />
                 {testCaseIdParam && (
                   <Button
                     appearance="secondary"
@@ -310,19 +328,28 @@ export const AgentHistoryPage: FC = () => {
                     Сбросить фильтр
                   </Button>
                 )}
-                <div style={{ width: '240px', marginLeft: 'auto' }}>
-                  <SearchInput
-                    value={localSearch}
-                    onChange={setLocalSearch}
-                    placeholder="Поиск по имени агента..."
+                  </>
+                )}
+                right={isColumnsLoaded ? (
+                  <TableColumnSettings
+                    columns={configuredColumns}
+                    onToggleVisibility={toggleColumnVisibility}
+                    onMoveColumn={moveColumn}
+                    onReset={resetSettings}
+                    trigger={(
+                      <TableToolbarButton
+                        type="button"
+                        iconOnly={false}
+                        tooltip="Настройка колонок"
+                        aria-label={`Настройка колонок: ${visibleConfigurableColumnsCount} из ${configurableColumns.length}`}
+                      >
+                        Колонки {visibleConfigurableColumnsCount}/{configurableColumns.length}
+                      </TableToolbarButton>
+                    )}
                   />
-                </div>
-              </>
-            }
-          />
+                ) : undefined}
+              />
 
-          <div className={styles.contentBody}>
-            <div className={styles.tableSection}>
               {testCaseIdParam && (
                 <div className={styles.filterInfo}>
                   <FileText size={16} />
@@ -359,19 +386,18 @@ export const AgentHistoryPage: FC = () => {
                     columns={columns}
                     getItemId={(execution) => execution.id}
                     detailingIds={detailingIds}
-                    onSelectRow={(id) => {
+                    onRowClick={(execution) => {
                       setSelectedExecution((prev) => {
-                        if (prev?.id === id) {
+                        if (prev?.id === execution.id) {
                           return null;
                         }
-                        return executions.find((e) => e.id === id) ?? prev;
+                        return execution;
                       });
                     }}
                     isLoading={isLoading || !isColumnsLoaded}
                     sortState={sortState}
                     onSort={handleSort}
-                    renderActions={() => null}
-                    columnSettings={columnSettings}
+                    getAdditionalContextMenuItems={getAdditionalContextMenuItems}
                     emptyMessage="Нет записей о запусках агентов"
                   />
                 )}

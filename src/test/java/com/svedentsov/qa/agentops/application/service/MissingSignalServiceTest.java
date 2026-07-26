@@ -20,7 +20,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -45,9 +44,10 @@ class MissingSignalServiceTest {
     }
 
     @Test
-    void shouldReportRequiredSignalsUsedByActiveMetricsAndDelayedOperationalSignals() {
+    void shouldReportOnlyRequiredSignalsUsedByMissingActiveMetrics() {
         UUID confidenceSignalId = UUID.randomUUID();
         UUID costSignalId = UUID.randomUUID();
+        UUID surveySignalId = UUID.randomUUID();
         UUID responsivenessMetricId = UUID.randomUUID();
         UUID costMetricId = UUID.randomUUID();
 
@@ -55,7 +55,7 @@ class MissingSignalServiceTest {
                 signal(UUID.randomUUID(), "response_time", true, "runtime"),
                 signal(confidenceSignalId, "confidence_score", true, "runtime"),
                 signal(costSignalId, "cost_score", true, "runtime"),
-                signal(UUID.randomUUID(), "user_satisfaction", true, "post-run survey")
+                signal(surveySignalId, "user_satisfaction", true, "post-run survey")
         ));
         when(metricDefinitionRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(
                 metric(responsivenessMetricId, "responsiveness"),
@@ -63,15 +63,26 @@ class MissingSignalServiceTest {
         ));
         when(signalMetricLinkRepository.findBySignalIds(any(UUID[].class))).thenReturn(Flux.just(
                 link(confidenceSignalId, responsivenessMetricId),
-                link(costSignalId, costMetricId)
+                link(costSignalId, costMetricId),
+                link(surveySignalId, costMetricId)
         ));
 
         List<RunInspectorResponse.MissingSignalDto> missingSignals = service.detectMissingSignals(
-                List.of(RunInspectorResponse.SignalValueDto.builder()
-                        .code("response_time")
-                        .signalType("raw")
-                        .usedMetricCodes(List.of("responsiveness"))
-                        .build()),
+                List.of(
+                        RunInspectorResponse.SignalValueDto.builder()
+                                .code("response_time")
+                                .signalType("raw")
+                                .numericValue(BigDecimal.valueOf(1450))
+                                .usedMetricCodes(List.of("responsiveness"))
+                                .build(),
+                        RunInspectorResponse.SignalValueDto.builder()
+                                .code("confidence_score")
+                                .signalType("raw")
+                                .value(null)
+                                .numericValue(null)
+                                .usedMetricCodes(List.of("responsiveness"))
+                                .build()
+                ),
                 List.of(RunInspectorResponse.MetricImpactDto.builder()
                         .metricCode("responsiveness")
                         .signalCodes(List.of("response_time"))
@@ -82,12 +93,43 @@ class MissingSignalServiceTest {
         ).block();
 
         assertTrue(hasSignal(missingSignals, "confidence_score"));
-        assertTrue(hasSignal(missingSignals, "user_satisfaction"));
+        assertFalse(hasSignal(missingSignals, "user_satisfaction"));
         assertFalse(hasSignal(missingSignals, "response_time"));
         assertFalse(hasSignal(missingSignals, "cost_score"));
         assertEquals(BigDecimal.valueOf(-0.090000).setScale(6),
                 findSignal(missingSignals, "confidence_score").scoreImpact());
-        assertNull(findSignal(missingSignals, "user_satisfaction").scoreImpact());
+    }
+
+    @Test
+    void shouldNotReportAlternativeSignalWhenLinkedMetricHasAValue() {
+        UUID missingSignalId = UUID.randomUUID();
+        UUID metricId = UUID.randomUUID();
+
+        when(rawSignalRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(
+                signal(missingSignalId, "p95_latency_ms", true, "per_period")
+        ));
+        when(metricDefinitionRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(
+                metric(metricId, "p95_latency_sec")
+        ));
+        when(signalMetricLinkRepository.findBySignalIds(any(UUID[].class))).thenReturn(Flux.just(
+                link(missingSignalId, metricId)
+        ));
+
+        List<RunInspectorResponse.MissingSignalDto> missingSignals = service.detectMissingSignals(
+                List.of(RunInspectorResponse.SignalValueDto.builder()
+                        .code("latency_ms")
+                        .signalType("raw")
+                        .numericValue(BigDecimal.valueOf(79))
+                        .build()),
+                List.of(RunInspectorResponse.MetricImpactDto.builder()
+                        .metricCode("p95_latency_sec")
+                        .status("pass")
+                        .rawValue(BigDecimal.valueOf(0.079))
+                        .missingDataReason(null)
+                        .build())
+        ).block();
+
+        assertTrue(missingSignals.isEmpty());
     }
 
     private AgentOpsRawSignal signal(UUID id, String code, boolean required, String frequency) {

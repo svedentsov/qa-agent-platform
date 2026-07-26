@@ -15,7 +15,7 @@ import com.svedentsov.qa.orchestration.handlers.AssistantIntentHandler;
 import com.svedentsov.qa.orchestration.conversation.ConversationQueryService;
 import com.svedentsov.qa.orchestration.runtime.AgentFollowUpContextResolver;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeTraceEvent;
-import com.svedentsov.qa.orchestration.runtime.AssistantTurnAuthorizationLeaseRegistry;
+import com.svedentsov.qa.orchestration.runtime.approval.AssistantTurnAuthorizationLeaseRegistry;
 import com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.fast.FastRagEligibilityPolicy;

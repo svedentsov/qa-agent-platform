@@ -175,7 +175,7 @@ public class RunExtractedSignalRowService {
 
     private String contributionLabel(BigDecimal contribution) {
         if (contribution == null) {
-            return "0%";
+            return null;
         }
         BigDecimal percent = contribution;
         if (percent.abs().compareTo(BigDecimal.ONE) <= 0) {

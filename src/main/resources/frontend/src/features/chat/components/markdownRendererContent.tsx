@@ -10,7 +10,6 @@ import {
   normalizeMarkdownPreviewText,
   parseAdmonitionBlock,
   parseHtmlAttribute,
-  parseSafeStyle,
   sanitizeUrl,
   shouldRenderNestedMarkdown,
   stripHtmlTags,
@@ -191,7 +190,6 @@ const renderSafeHtmlElement = (
       <div
         key={key}
         className={htmlClassName}
-        style={parseSafeStyle(parseHtmlAttribute(divMatch[1], 'style'))}
       >
         {renderSupportedHtmlFragments(divMatch[2], options) ?? (
           <options.NestedMarkdownComponent

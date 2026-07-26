@@ -114,7 +114,6 @@ public class SessionIdentitySecurityConfiguration {
                         .csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler())
                 )
                 .authorizeExchange(exchanges -> exchanges
-                        .pathMatchers("/actuator/health").permitAll()
                         .pathMatchers(HttpMethod.GET,
                                 "/", "/login", "/login/**", "/index.html", "/favicon.ico",
                                 "/manifest.webmanifest", "/assets/**", "/audit", "/audit/**", "/error",

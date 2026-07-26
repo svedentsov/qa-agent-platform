@@ -20,6 +20,8 @@ interface MetricsFilterBarProps {
   onReset?: () => void;
   onRefresh?: () => void;
   label?: string;
+  resultLabel?: string;
+  showReset?: boolean;
 }
 
 export const MetricsFilterBar = ({
@@ -33,6 +35,8 @@ export const MetricsFilterBar = ({
   onReset,
   onRefresh,
   label = 'Фильтры метрик',
+  resultLabel = 'метрик',
+  showReset = true,
 }: MetricsFilterBarProps) => {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const controls = (
@@ -42,7 +46,7 @@ export const MetricsFilterBar = ({
           Дополнительные фильтры
         </Button>
       ) : null}
-      {onReset ? (
+      {onReset && showReset ? (
         <Button appearance="subtle" icon={<ArrowReset20Regular />} onClick={onReset}>
           Сбросить
         </Button>
@@ -71,7 +75,7 @@ export const MetricsFilterBar = ({
       <AppFilterBar
         label={label}
         resultCount={resultCount}
-        resultLabel="метрик"
+        resultLabel={resultLabel}
         appliedFilters={appliedFilters}
         actions={controls}
       >
@@ -86,7 +90,7 @@ export const MetricsFilterBar = ({
           size="small"
           actions={(
             <div className={styles.filterActions}>
-              {onReset ? <Button appearance="secondary" onClick={onReset}>Сбросить</Button> : null}
+              {onReset && showReset ? <Button appearance="secondary" onClick={onReset}>Сбросить</Button> : null}
               <Button
                 appearance="primary"
                 disabled={applyDisabled}

@@ -7,49 +7,10 @@
     <title>QA Agent Platform</title>
   </head>
   <body>
-    <script>
-      (function () {
-        try {
-          var rawSidebarState = window.localStorage.getItem('sidebar-state');
-          var sidebarState = rawSidebarState ? JSON.parse(rawSidebarState) : null;
-          if (sidebarState && sidebarState.state && sidebarState.state.isCollapsed === true) {
-            document.documentElement.classList.add('sidebar-collapsed', 'sidebar-initial-collapsed');
-          }
-          var savedSidebarWidth = sidebarState && sidebarState.state
-            ? sidebarState.state.expandedWidth
-            : null;
-          if (typeof savedSidebarWidth === 'number' && Number.isFinite(savedSidebarWidth)) {
-            var viewportSidebarMaximum = Math.max(220, Math.min(480, window.innerWidth - 420));
-            var clampedSidebarWidth = Math.max(
-              220,
-              Math.min(viewportSidebarMaximum, Math.round(savedSidebarWidth))
-            );
-            document.documentElement.style.setProperty(
-              '--root-sidebar-expanded-width',
-              clampedSidebarWidth + 'px'
-            );
-          }
-        } catch (error) {
-          document.documentElement.classList.remove('sidebar-collapsed', 'sidebar-initial-collapsed');
-        }
-        try {
-          var rawThemeState = window.localStorage.getItem('ui-theme-storage');
-          var themeState = rawThemeState ? JSON.parse(rawThemeState) : null;
-          var savedTheme = themeState && themeState.state ? themeState.state : null;
-          var colorMode = savedTheme && savedTheme.colorMode === 'dark' ? 'dark' : 'light';
-          var theme = savedTheme && typeof savedTheme.theme === 'string' ? savedTheme.theme : 'default';
-          document.documentElement.setAttribute('data-color-mode', colorMode);
-          document.documentElement.setAttribute('data-theme', theme);
-          document.documentElement.style.colorScheme = colorMode;
-        } catch (error) {
-          document.documentElement.setAttribute('data-color-mode', 'light');
-          document.documentElement.setAttribute('data-theme', 'default');
-        }
-      })();
-    </script>
+    <script src="/prepaint.js"></script>
     <noscript>Для работы приложения нужно включить JavaScript.</noscript>
     <div id="app-root"></div>
-    <div id="tooltip-root" style="position: fixed; left: 0; top: 0; z-index: 10020;"></div>
+    <div id="tooltip-root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

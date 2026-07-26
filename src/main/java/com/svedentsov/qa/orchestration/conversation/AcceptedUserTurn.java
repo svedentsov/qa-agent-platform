@@ -7,7 +7,9 @@ import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeCorrelationIds;
 import com.svedentsov.qa.orchestration.runtime.source.AcceptedTurnSourceContext;
+import com.svedentsov.qa.orchestration.source.SourceEvidenceResolution.AuthorizedSource;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -190,6 +192,18 @@ public record AcceptedUserTurn(
                 commandId,
                 Objects.requireNonNull(nextSourceContext, "nextSourceContext")
         );
+    }
+
+    /** Exposes only the neutral source contract to evidence orchestration. */
+    public boolean sourceRegistryApplied() {
+        return sourceContext.registryApplied();
+    }
+
+    /** Exposes authorized sources without coupling evidence code to runtime source internals. */
+    public List<AuthorizedSource> authorizedSources() {
+        return sourceContext.sourceHandles().stream()
+                .map(handle -> (AuthorizedSource) handle)
+                .toList();
     }
 
     public UniversalRequest effectiveRequest(UniversalRequest request) {

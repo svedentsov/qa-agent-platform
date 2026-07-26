@@ -24,7 +24,6 @@
                 var theme = savedTheme && typeof savedTheme.theme === 'string' ? savedTheme.theme : 'default';
                 document.documentElement.setAttribute('data-color-mode', colorMode);
                 document.documentElement.setAttribute('data-theme', theme);
-                document.documentElement.style.colorScheme = colorMode;
             } catch (error) {
                 document.documentElement.setAttribute('data-color-mode', 'light');
                 document.documentElement.setAttribute('data-theme', 'default');
@@ -66,20 +65,13 @@
           пока React-приложение загружается и инициализируется.
           Это улучшает воспринимаемую производительность (Perceived Performance).
         -->
-        <div class="app-boot-loader" style="display: flex; justify-content: center; align-items: center; height: 100vh;">
-            <div style="width: 2rem; height: 2rem; border: 0.25em solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spinner-border .75s linear infinite;" role="status">
-                <span style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;">Загрузка...</span>
+        <div class="app-boot-loader">
+            <div class="app-boot-spinner" role="status">
+                <span class="app-boot-status">Загрузка...</span>
             </div>
         </div>
-        <style>
-            .app-boot-loader { background-color: #fff; color: #333; }
-            html[data-color-mode="dark"] .app-boot-loader { background-color: #171a21; color: #d8dde7; }
-            @keyframes spinner-border {
-              to { transform: rotate(360deg); }
-            }
-        </style>
     </div>
     <!-- === КОРНЕВОЙ ЭЛЕМЕНТ ДЛЯ ПОРТАЛОВ === -->
-    <div id="tooltip-root" style="position: fixed; left: 0; top: 0; z-index: 9999;"></div>
+    <div id="tooltip-root"></div>
 </body>
 </html>

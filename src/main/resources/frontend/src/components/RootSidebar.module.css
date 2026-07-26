@@ -31,6 +31,18 @@
     user-select: none;
 }
 
+.resizeInteractionShield {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483646;
+    cursor: col-resize;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    background: transparent;
+}
+
 .resizeHandle {
     position: absolute;
     top: 0;
@@ -78,47 +90,52 @@
     margin-left: calc(var(--density-gap) * -1);
 }
 
-.nav::before,
-.nav::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: calc(var(--density-gap) * -1);
-    height: 1px;
-    background: hsl(var(--border));
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.15s ease;
-    z-index: 6;
-}
-
-.nav::before {
-    top: 0;
-}
-
-.nav::after {
-    bottom: 0;
-}
-
-.navScrolledTop::before,
-.navScrolledBottom::after {
-    opacity: 1;
-}
-
 .navScrollRoot {
     flex: 1;
     min-height: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    box-sizing: border-box;
 }
 
 .navScroll {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding-block: 12px;
+    box-sizing: border-box;
     overflow-y: auto;
     overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(
+        to bottom,
+        transparent 0,
+        #000 12px,
+        #000 calc(100% - 12px),
+        transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+        to bottom,
+        transparent 0,
+        #000 12px,
+        #000 calc(100% - 12px),
+        transparent 100%
+    );
+}
+
+.navScroll::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 .navList {
     --sidebar-item-padding-x: 0.5rem;
-    --sidebar-nested-line-x: calc(var(--sidebar-item-padding-x) + (var(--sidebar-icon-size) / 2));
-    --sidebar-subitem-label-x: calc(var(--sidebar-icon-size) + 1.5rem);
+    --sidebar-subitem-label-x: 0.5rem;
     list-style: none;
     padding: 0;
     margin: 0 0 0 var(--density-gap);
@@ -239,21 +256,6 @@
     padding: 0;
     list-style: none;
     position: relative;
-}
-
-.subNavList::before {
-    content: "";
-    display: block;
-    position: absolute;
-    top: 4px;
-    bottom: 4px;
-    left: var(--sidebar-nested-line-x);
-    width: 2px;
-    border-radius: 999px;
-    background-color: hsl(var(--border));
-    transform: translateX(-50%);
-    pointer-events: none;
-    z-index: 4;
 }
 
 .subNavList .navItem {

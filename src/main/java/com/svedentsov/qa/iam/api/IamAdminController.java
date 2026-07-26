@@ -11,6 +11,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -103,6 +104,22 @@ public class IamAdminController {
         return mutation("update_user", permissions.requireAdminControlPlane(IamPermissionCatalog.IAM_USERS_MANAGE)
                 .then(Mono.defer(() -> adminService.updateUser(
                         userId, request, actor(authentication, exchange)))));
+    }
+
+    @DeleteMapping("/users/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @IamAdminPermission(value = IamPermissionCatalog.IAM_USERS_MANAGE, freshAuthentication = true)
+    public Mono<Void> deleteUser(
+            @PathVariable UUID userId,
+            @Valid @RequestBody DeleteUserRequest request,
+            Authentication authentication,
+            ServerWebExchange exchange
+    ) {
+        IamUserPrincipal principal = principal(authentication);
+        return mutation("delete_user", permissions.requireAdminControlPlane(IamPermissionCatalog.IAM_USERS_MANAGE)
+                .then(Mono.defer(() -> adminService.deleteUser(
+                        userId, request, actor(principal, exchange), principal
+                ))));
     }
 
     @PutMapping("/users/{userId}/access")

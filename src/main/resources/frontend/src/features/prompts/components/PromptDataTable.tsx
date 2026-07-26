@@ -16,9 +16,8 @@ import {
     DataTable,
     ColumnDef,
     CHECKBOX_COLUMN_WIDTH,
-    useTableSettings,
 } from '../../../components/table';
-import { RowActionsMenu, RowActionItem } from '../../../components/menu';
+import type { ContextMenuItem } from '../../../components/menu';
 import tableStyles from '../../../components/table/styles/Table.module.css';
 
 interface PromptDataTableProps {
@@ -26,10 +25,13 @@ interface PromptDataTableProps {
     onRowClick?: (prompt: UserPrompt) => void;
     prompts?: UserPrompt[];
     onCategoryClick?: (categoryId: string) => void;
+    columns: ColumnDef<UserPrompt>[];
+    isColumnsLoaded: boolean;
+    className?: string;
 }
 
 // Столбец "Переменные" скрыт по умолчанию (visible: false)
-const DEFAULT_COLUMNS: ColumnDef<UserPrompt>[] = [
+export const PROMPT_COLUMNS: ColumnDef<UserPrompt>[] = [
     { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
     { key: 'name', label: 'Название', width: '200px', sortable: true, visible: true, order: 1 },
     { key: 'description', label: 'Описание', width: '1fr', sortable: false, visible: true, order: 2 },
@@ -37,10 +39,17 @@ const DEFAULT_COLUMNS: ColumnDef<UserPrompt>[] = [
     { key: 'variables', label: 'Переменные', width: '200px', sortable: false, visible: false, order: 4 },
     { key: 'usageCount', label: 'Исп.', width: '80px', sortable: true, visible: true, order: 5, align: 'right' },
     { key: 'updatedAt', label: 'Изменен', width: '140px', sortable: true, visible: true, order: 6, align: 'right' },
-    { key: 'actions', label: '', width: '60px', sortable: false, visible: true, order: 7 },
 ];
 
-export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowClick, prompts: externalPrompts, onCategoryClick }) => {
+export const PromptDataTable: React.FC<PromptDataTableProps> = ({
+    onEdit,
+    onRowClick,
+    prompts: externalPrompts,
+    onCategoryClick,
+    columns,
+    isColumnsLoaded,
+    className,
+}) => {
     const storePrompts = usePromptStore((state) => state.prompts);
     const prompts = externalPrompts ?? storePrompts;
 
@@ -53,16 +62,8 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
         setSelectedIds,
         toggleSelectAll,
         deletePrompt,
+        deleteSelected,
     } = usePromptStore();
-
-    // Table settings hook for column visibility and order
-    const {
-        columns,
-        isLoaded,
-        toggleColumnVisibility,
-        moveColumn,
-        resetSettings,
-    } = useTableSettings<UserPrompt>('prompts-table', DEFAULT_COLUMNS);
 
     const handleCopyContent = useCallback(async (prompt: UserPrompt) => {
         try {
@@ -89,7 +90,6 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
     const columnsWithRenderers = useMemo((): ColumnDef<UserPrompt>[] => {
         return columns.map(col => {
             if (col.key === 'checkbox') return col;
-            if (col.key === 'actions') return col;
 
             return {
                 ...col,
@@ -133,40 +133,69 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
         });
     }, [columns, detailedPrompt?.id, onRowClick, onCategoryClick]);
 
-    // Render actions menu for each row
-    const renderActions = useCallback((prompt: UserPrompt) => {
-        const isSystemTemplate = Boolean(prompt.isSystemTemplate);
-        const menuItems: RowActionItem[] = [
-            ...(!isSystemTemplate ? [{
+    const handleDeletePrompts = useCallback(async (actionPrompts: UserPrompt[]) => {
+        const hasSystemTemplates = actionPrompts.some(prompt => prompt.isSystemTemplate);
+        if (hasSystemTemplates || actionPrompts.length === 0) {
+            return;
+        }
+
+        const promptLabel = actionPrompts.length === 1
+            ? `промпт "${actionPrompts[0].name}"`
+            : `${actionPrompts.length} промптов`;
+        if (!confirm(`Удалить ${promptLabel}?`)) {
+            return;
+        }
+
+        try {
+            if (actionPrompts.length > 1) {
+                await deleteSelected();
+            } else {
+                await deletePrompt(actionPrompts[0].id);
+            }
+            toast.success(actionPrompts.length === 1 ? 'Промпт удалён' : `${actionPrompts.length} промптов удалено`);
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Не удалось удалить промпты');
+        }
+    }, [deletePrompt, deleteSelected]);
+
+    const getAdditionalContextMenuItems = useCallback((
+        prompt: UserPrompt,
+        actionPrompts: UserPrompt[],
+    ): ContextMenuItem[] => {
+        const isSingle = actionPrompts.length === 1;
+        const hasSystemTemplates = actionPrompts.some(currentPrompt => currentPrompt.isSystemTemplate);
+        const items: ContextMenuItem[] = [];
+
+        if (isSingle && !prompt.isSystemTemplate) {
+            items.push({
                 key: 'edit',
                 label: 'Редактировать',
                 icon: <Edit size={14} />,
                 onClick: () => onEdit(prompt),
-            } as RowActionItem] : []),
-            {
+            });
+        }
+        if (isSingle) {
+            items.push({
                 key: 'copy',
                 label: 'Копировать содержимое',
                 icon: <Copy size={14} />,
                 onClick: () => handleCopyContent(prompt),
-            },
-            ...(!isSystemTemplate ? [
-            { key: 'divider', label: '-', type: 'divider' } as RowActionItem,
-            {
-                key: 'delete',
-                label: 'Удалить',
-                icon: <Trash2 size={14} />,
-                onClick: () => {
-                    if (confirm(`Удалить промпт "${prompt.name}"?`)) {
-                        deletePrompt(prompt.id);
-                    }
-                },
-                variant: 'danger',
-            } as RowActionItem,
-            ] : []),
-        ];
+            });
+        }
 
-        return <RowActionsMenu items={menuItems} />;
-    }, [deletePrompt, handleCopyContent, onEdit]);
+        items.push({
+            key: 'delete',
+            label: hasSystemTemplates && isSingle
+                ? 'Системный промпт нельзя удалить'
+                : `Удалить${actionPrompts.length > 1 ? ` (${actionPrompts.length})` : ''}`,
+            icon: <Trash2 size={14} />,
+            onClick: () => handleDeletePrompts(actionPrompts),
+            variant: 'danger',
+            disabled: hasSystemTemplates,
+        });
+
+        return items;
+    }, [handleCopyContent, handleDeletePrompts, onEdit]);
 
     const handleSort = useCallback((field: string) => {
         const state = usePromptStore.getState();
@@ -185,15 +214,7 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
     const isAllSelected = prompts.length > 0 && selectedIds.size === prompts.length;
     const isIndeterminate = selectedIds.size > 0 && selectedIds.size < prompts.length;
 
-    // Column settings for DataTable
-    const columnSettings = {
-        allColumns: columns,
-        onToggleVisibility: toggleColumnVisibility,
-        onMoveColumn: moveColumn,
-        onReset: resetSettings,
-    };
-
-    if (!isLoaded) {
+    if (!isColumnsLoaded) {
         return <div className="text-center py-8">Загрузка...</div>;
     }
 
@@ -209,6 +230,7 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
 
     return (
         <DataTable<UserPrompt>
+            className={className}
             data={prompts}
             columns={columnsWithRenderers}
             getItemId={getItemId}
@@ -220,22 +242,9 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
             isIndeterminate={isIndeterminate}
             sortState={sortState}
             onSort={handleSort}
-            columnSettings={columnSettings}
+            onRowClick={onRowClick}
+            getAdditionalContextMenuItems={getAdditionalContextMenuItems}
             emptyMessage="Нет промптов"
-            onEdit={(prompt) => {
-                if (!prompt.isSystemTemplate) {
-                    onEdit(prompt);
-                }
-            }}
-            onDelete={(prompt) => {
-                if (prompt.isSystemTemplate) {
-                    return;
-                }
-                if (confirm(`Удалить промпт "${prompt.name}"?`)) {
-                    deletePrompt(prompt.id);
-                }
-            }}
-            renderActions={renderActions}
             detailingIds={detailedPrompt ? new Set([detailedPrompt.id]) : undefined}
         />
     );

@@ -2,30 +2,17 @@ package com.svedentsov.qa.ingestion;
 
 import com.svedentsov.qa.shared.exception.ProcessingException;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.poi.xwpf.usermodel.BodyElementType;
-import org.apache.poi.xwpf.usermodel.IBodyElement;
-import org.apache.poi.xwpf.usermodel.XWPFDocument;
-import org.apache.poi.xwpf.usermodel.XWPFParagraph;
-import org.apache.poi.xwpf.usermodel.XWPFRun;
-import org.apache.poi.xwpf.usermodel.XWPFTable;
-import org.apache.poi.xwpf.usermodel.XWPFTableCell;
-import org.apache.poi.xwpf.usermodel.XWPFTableRow;
-import org.apache.tika.Tika;
-import org.apache.tika.metadata.Metadata;
-import org.apache.tika.parser.AutoDetectParser;
-import org.apache.tika.parser.ParseContext;
-import org.apache.tika.sax.ToXMLContentHandler;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
 import org.jsoup.select.Elements;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.xml.sax.ContentHandler;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,169 +24,66 @@ import java.util.Locale;
 @Service
 public class ContentExtractionService {
 
-    private final Tika tika = new Tika();
-    private final AutoDetectParser parser = new AutoDetectParser();
+    private final DocumentParserClient documentParserClient;
+    private final long maxPlainTextBytes;
+
+    @Autowired
+    public ContentExtractionService(
+            DocumentParserClient documentParserClient,
+            @Value("${app.file-storage.max-file-size-mb:25}") long maxFileSizeMb
+    ) {
+        if (maxFileSizeMb < 1 || maxFileSizeMb > 128) {
+            throw new IllegalArgumentException("File extraction limit must be between 1 MiB and 128 MiB");
+        }
+        this.documentParserClient = documentParserClient;
+        this.maxPlainTextBytes = Math.multiplyExact(maxFileSizeMb, 1024L * 1024L);
+    }
+
+    public ContentExtractionService(DocumentParserClient documentParserClient) {
+        this(documentParserClient, 25);
+    }
 
     public String extractContent(Path path, String mimeType) {
-        log.debug("Извлечение контента из файла: {}, тип: {}", path, mimeType);
+        String fileName = path != null && path.getFileName() != null
+                ? path.getFileName().toString()
+                : "unknown";
+        log.debug("Извлечение контента из файла: {}, тип: {}", fileName, mimeType);
 
         String content;
-        if (isDocx(mimeType, path)) {
-            content = parseDocxAsMarkdown(path);
-        } else if (isPlainText(mimeType)) {
+        if (isPlainText(mimeType)) {
             try {
+                if (Files.size(path) > maxPlainTextBytes) {
+                    throw new ProcessingException("Text document exceeds the configured extraction limit");
+                }
                 content = Files.readString(path, StandardCharsets.UTF_8);
             } catch (IOException e) {
-                log.warn("Не удалось прочитать {} как простой текст, пробую Tika...", path);
-                content = parseWithTika(path);
+                throw new ProcessingException("Text document cannot be read", e);
             }
         } else {
-            content = parseWithTikaAsMarkdown(path, mimeType);
+            content = parseWithIsolatedParser(path, mimeType);
         }
 
         return normalizeText(content);
     }
 
-    private String parseWithTikaAsMarkdown(Path path, String mimeType) {
-        try (InputStream stream = Files.newInputStream(path)) {
-            ContentHandler handler = new ToXMLContentHandler();
-            Metadata metadata = new Metadata();
-            if (mimeType != null && !mimeType.isBlank()) {
-                metadata.set(Metadata.CONTENT_TYPE, mimeType);
-            }
-            parser.parse(stream, handler, metadata, new ParseContext());
-            String markdown = htmlToMarkdown(handler.toString());
-            if (!markdown.isBlank()) {
-                return markdown;
-            }
-            return parseWithTika(path);
-        } catch (Exception e) {
-            log.warn("Не удалось сохранить структуру документа {}, пробую обычное извлечение текста: {}", path, e.getMessage());
-            return parseWithTika(path);
-        }
-    }
-
-    private String parseDocxAsMarkdown(Path path) {
-        try (InputStream stream = Files.newInputStream(path);
-             XWPFDocument document = new XWPFDocument(stream)) {
-            StringBuilder markdown = new StringBuilder();
-            for (IBodyElement element : document.getBodyElements()) {
-                if (element.getElementType() == BodyElementType.PARAGRAPH) {
-                    appendParagraph(markdown, (XWPFParagraph) element);
-                } else if (element.getElementType() == BodyElementType.TABLE) {
-                    markdown.append(renderDocxTable((XWPFTable) element)).append("\n");
-                }
-            }
-            return markdown.toString();
-        } catch (Exception e) {
-            log.warn("Не удалось извлечь DOCX {} с сохранением структуры, пробую Tika: {}", path, e.getMessage());
-            return parseWithTikaAsMarkdown(path, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-        }
-    }
-
-    private void appendParagraph(StringBuilder markdown, XWPFParagraph paragraph) {
-        String text = renderParagraphRuns(paragraph);
-        if (text.isBlank()) {
-            markdown.append("\n");
-            return;
-        }
-
-        String style = paragraph.getStyle();
-        if (style != null && style.toLowerCase(Locale.ROOT).startsWith("heading")) {
-            int level = Math.min(6, Math.max(1, Character.getNumericValue(style.charAt(style.length() - 1))));
-            markdown.append("\n").append("#".repeat(level)).append(" ").append(text).append("\n\n");
-            return;
-        }
-
-        if (paragraph.getNumID() != null) {
-            markdown.append("- ").append(text).append("\n");
-            return;
-        }
-
-        markdown.append(text).append("\n\n");
-    }
-
-    private String renderParagraphRuns(XWPFParagraph paragraph) {
-        StringBuilder text = new StringBuilder();
-        for (XWPFRun run : paragraph.getRuns()) {
-            String value = run.text();
-            if (value == null || value.isEmpty()) {
-                continue;
-            }
-            value = escapeMarkdown(value);
-            if (run.isBold()) {
-                value = "**" + value + "**";
-            }
-            if (run.isItalic()) {
-                value = "*" + value + "*";
-            }
-            text.append(value);
-        }
-        String rendered = text.toString();
-        return rendered.isBlank() ? paragraph.getText() : rendered;
-    }
-
-    private String renderDocxTable(XWPFTable table) {
-        List<List<String>> rows = new ArrayList<>();
-        for (XWPFTableRow row : table.getRows()) {
-            rows.add(row.getTableCells().stream()
-                    .map(this::renderDocxTableCell)
-                    .toList());
-        }
-        if (rows.isEmpty()) {
-            return "";
-        }
-
-        int columns = rows.stream().mapToInt(List::size).max().orElse(0);
-        StringBuilder markdown = new StringBuilder("\n");
-        appendTableRow(markdown, rows.getFirst(), columns);
-        markdown.append("|");
-        for (int i = 0; i < columns; i++) {
-            markdown.append(" --- |");
-        }
-        markdown.append("\n");
-        for (int i = 1; i < rows.size(); i++) {
-            appendTableRow(markdown, rows.get(i), columns);
-        }
-        return markdown.toString();
-    }
-
-    private String renderDocxTableCell(XWPFTableCell cell) {
-        String value = cell.getParagraphs().stream()
-                .map(this::renderParagraphRuns)
-                .filter(text -> !text.isBlank())
-                .map(this::cleanInline)
-                .toList()
-                .stream()
-                .reduce((left, right) -> left + "\\n" + right)
-                .orElse("");
-        return escapeTableCell(value);
-    }
-
-    private String parseWithTika(Path path) {
-        try (InputStream stream = Files.newInputStream(path)) {
-            tika.setMaxStringLength(10 * 1024 * 1024);
-            return tika.parseToString(stream);
-        } catch (Exception e) {
-            log.error("Ошибка при извлечении текста из файла: {}", path, e);
-            throw new ProcessingException("Не удалось извлечь текст из файла " + path.getFileName(), e);
-        }
+    private String parseWithIsolatedParser(Path path, String mimeType) {
+        String extracted = documentParserClient.parse(path, mimeType);
+        String markdown = htmlToMarkdown(extracted);
+        return markdown.isBlank() ? extracted : markdown;
     }
 
     private boolean isPlainText(String mimeType) {
         if (mimeType == null) return false;
-        return mimeType.startsWith("text/") ||
-                mimeType.contains("json") ||
-                mimeType.contains("xml") ||
-                mimeType.contains("javascript") ||
-                mimeType.contains("x-java-source") ||
-                mimeType.contains("yaml");
-    }
-
-    private boolean isDocx(String mimeType, Path path) {
-        String fileName = path.getFileName() != null ? path.getFileName().toString().toLowerCase(Locale.ROOT) : "";
-        return fileName.endsWith(".docx") ||
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document".equalsIgnoreCase(mimeType);
+        String normalized = mimeType.toLowerCase(Locale.ROOT).split(";", 2)[0].strip();
+        return normalized.startsWith("text/")
+                || normalized.equals("application/json")
+                || normalized.endsWith("+json")
+                || normalized.equals("application/xml")
+                || normalized.endsWith("+xml")
+                || normalized.equals("application/javascript")
+                || normalized.equals("application/x-javascript")
+                || normalized.equals("application/yaml")
+                || normalized.equals("application/x-yaml");
     }
 
     private String htmlToMarkdown(String html) {
@@ -273,7 +157,7 @@ public class ContentExtractionService {
                 continue;
             }
             tableRows.add(cells.stream()
-                    .map(cell -> escapeTableCell(cleanInline(renderChildren(cell))))
+                    .map(cell -> escapeTableCell(cleanTableCell(renderChildren(cell))))
                     .toList());
         }
         if (tableRows.isEmpty()) {
@@ -312,6 +196,15 @@ public class ContentExtractionService {
 
     private String cleanInline(String value) {
         return value == null ? "" : value.replaceAll("\\s+", " ").trim();
+    }
+
+    private String cleanTableCell(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replaceAll("[ \\t]*\\r?\\n[ \\t]*", "\n")
+                .replaceAll("\\n{2,}", "\n")
+                .strip();
     }
 
     private String cleanBlock(String value) {

@@ -145,6 +145,8 @@ public class KnowledgeConsistencyGuardianAgent implements ToolAgent {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("analysisSource", analysisSource);
         details.put("isContradictory", result.isContradictory());
+        details.put("checkedPairs", 1);
+        details.put("contradictionPairs", result.isContradictory() ? 1 : 0);
         details.put("justification", result.justification());
         details.put("docA", documentSummary(docA));
         details.put("docB", documentSummary(docB));
