@@ -1,0 +1,56 @@
+.content {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.grid {
+  min-width: 0;
+}
+
+.compactCell {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.compactCell > strong,
+.compactCell > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+}
+
+.code {
+  color: var(--colorNeutralForeground3);
+  font-family: var(--fontFamilyMonospace);
+  font-size: 12px;
+}
+
+@media (max-width: 767px) {
+  .content {
+    gap: 8px;
+    overflow: visible;
+  }
+
+  .compactCell > strong,
+  .compactCell > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .compactCell {
+    display: grid;
+    gap: 2px;
+  }
+}

@@ -1,0 +1,42 @@
+groups:
+  - name: qa-agent-platform-security
+    rules:
+      - alert: QaSuspiciousLoginActivity
+        expr: sum(increase(iam_authentication_events_total{outcome=~"login_failure|login_throttled"}[10m])) >= 10
+        for: 2m
+        labels:
+          severity: warning
+          owner: security-maintainer
+        annotations:
+          summary: Repeated failed or throttled QA Agent Platform logins
+          runbook: docs/security-operations-runbook.md#suspicious-login
+
+      - alert: QaAuthorizationDenialsSpike
+        expr: sum(increase(iam_authorization_decisions_total{decision="denied"}[10m])) >= 5
+        for: 2m
+        labels:
+          severity: warning
+          owner: security-maintainer
+        annotations:
+          summary: Repeated QA Agent Platform authorization denials
+          runbook: docs/security-operations-runbook.md#authorization-denials
+
+      - alert: QaOutboundRequestBlocked
+        expr: sum(increase(security_outbound_rejections_total[5m])) >= 1
+        for: 0m
+        labels:
+          severity: warning
+          owner: security-maintainer
+        annotations:
+          summary: Outbound URI policy blocked a possible SSRF attempt
+          runbook: docs/security-operations-runbook.md#outbound-request-block
+
+      - alert: QaWebhookReplayBlocked
+        expr: sum(increase(security_webhook_rejections_total{reason=~"replay|replay_capacity"}[5m])) >= 1
+        for: 0m
+        labels:
+          severity: warning
+          owner: security-maintainer
+        annotations:
+          summary: A duplicate webhook delivery or replay-capacity event was blocked
+          runbook: docs/security-operations-runbook.md#webhook-replay

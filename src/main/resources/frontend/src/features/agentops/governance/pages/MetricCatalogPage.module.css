@@ -1,0 +1,210 @@
+.filters {
+  min-width: 0;
+}
+
+.searchBox {
+  width: 260px !important;
+  min-width: 260px !important;
+  max-width: 260px !important;
+}
+
+.groupField :global(.fui-Select) {
+  width: 200px !important;
+  min-width: 200px !important;
+  max-width: 200px !important;
+}
+
+.content {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.grid {
+  min-width: 0;
+}
+
+.metricIdentity,
+.statusCell,
+.thresholdsCell {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.metricIdentity {
+  gap: 8px;
+}
+
+.metricButton,
+.metricCode,
+.purposeCell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metricButton {
+  justify-content: flex-start;
+  flex: 1 1 auto;
+  height: 24px;
+  min-height: 24px !important;
+  padding-inline: 0 !important;
+  font-weight: var(--fontWeightSemibold);
+}
+
+.metricCode {
+  max-width: 42%;
+  flex: 0 1 auto;
+  color: var(--colorNeutralForeground3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.domainList {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.domainButton {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0 !important;
+  height: 24px;
+  min-height: 24px !important;
+  justify-content: flex-start;
+  padding-inline: 5px !important;
+  overflow: hidden;
+  color: var(--colorNeutralForeground2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mutedCellText {
+  overflow: hidden;
+  color: var(--colorNeutralForeground3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.purposeCell {
+  display: block;
+}
+
+.thresholdsCell {
+  gap: 12px;
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.thresholdsCell span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.thresholdsCell b {
+  color: var(--colorNeutralForeground3);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.thresholdsCell i {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--colorNeutralForeground3);
+}
+
+.thresholdsCell i[data-tone='pass'] {
+  background: var(--colorPaletteGreenForeground1);
+}
+
+.thresholdsCell i[data-tone='warn'] {
+  background: var(--colorPaletteYellowForeground2);
+}
+
+.thresholdsCell i[data-tone='fail'] {
+  background: var(--colorPaletteRedForeground1);
+}
+
+.statusCell {
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.hardGateLabel {
+  border-radius: var(--borderRadiusCircular);
+  padding: 1px 6px;
+  overflow: hidden;
+  background: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .filters :global(.fui-Field),
+  .filters :global(.fui-Select),
+  .filters .searchBox,
+  .groupField :global(.fui-Select) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  .content {
+    overflow: visible;
+  }
+
+  .statusCell {
+    flex-wrap: wrap;
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .grid :global([role='gridcell'][data-label='Назначение']) {
+    display: none;
+  }
+
+  .metricIdentity {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .metricButton,
+  .metricCode {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .thresholdsCell {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    white-space: normal;
+  }
+
+  .domainList {
+    width: 100%;
+  }
+
+  .domainButton {
+    max-width: calc(100% - 28px);
+    flex: 0 1 auto;
+  }
+
+  .metricFormGrid {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0;
+  }
+}

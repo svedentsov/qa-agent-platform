@@ -1,0 +1,32 @@
+vulnerabilities:
+  - id: CVE-2026-35568
+    purls:
+      - "pkg:maven/io.modelcontextprotocol.sdk/mcp-core@0.18.3"
+    expired_at: 2026-10-25
+    statement: >-
+      Owner: security-maintainer. The upstream MCP Java SDK advisory explicitly
+      lists Spring AI as not vulnerable because it provides Origin validation.
+      This application exposes no MCP HTTP server, and its public edge enforces
+      canonical Host and Origin policy. Reassess quarterly or immediately if an
+      MCP server is introduced.
+  - id: CVE-2026-2332
+    purls:
+      - "pkg:maven/org.eclipse.jetty/jetty-http@11.0.26"
+    expired_at: 2026-08-25
+    statement: >-
+      Owner: security-maintainer. Temporary acceptance until Apache Tika ships a
+      compatible server image with patched Jetty. The parser has no host/public
+      port, accepts requests only from the application on parser-net, cannot
+      reach data services or the Internet, and receives requests through a
+      server-side WebClient rather than a user-controlled raw HTTP connection.
+      Reassess monthly and remove this exception with the Tika upgrade.
+  - id: CVE-2026-10050
+    purls:
+      - "pkg:maven/org.eclipse.jetty/jetty-security@11.0.26"
+    expired_at: 2026-08-25
+    statement: >-
+      Owner: security-maintainer. Temporary acceptance until Apache Tika ships a
+      compatible server image with patched Jetty. Digest authentication is not
+      enabled on the isolated parser; it has no host/public port, no access to
+      data services, and no Internet egress. Reassess monthly and remove this
+      exception with the Tika upgrade.

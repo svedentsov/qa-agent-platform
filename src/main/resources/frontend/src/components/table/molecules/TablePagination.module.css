@@ -1,0 +1,125 @@
+.pagination {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 36px;
+  margin: 8px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+}
+
+.selectionSummary {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-inline-start: 8px;
+  white-space: nowrap;
+}
+
+.shownRangeButton {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  text-underline-offset: 2px;
+}
+
+.shownRangeButton:hover {
+  text-decoration: underline;
+}
+
+.shownRangeButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px hsl(var(--ring));
+  text-decoration: underline;
+}
+
+.rangeMenuItemSelected {
+  background: hsl(var(--accent));
+  font-weight: 500;
+}
+
+.paginationControls,
+.pageNumber,
+.navigationButtons {
+  display: inline-flex;
+  align-items: center;
+}
+
+.paginationControls {
+  flex: 0 0 auto;
+  gap: 1.5rem;
+}
+
+.pageNumber {
+  white-space: nowrap;
+}
+
+.navigationButtons button {
+  height: 32px;
+  box-sizing: border-box;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font: inherit;
+}
+
+.pageNumber {
+  width: 104px;
+  justify-content: center;
+}
+
+.navigationButtons {
+  gap: 0.5rem;
+}
+
+.navigationButtons button {
+  display: inline-flex;
+  width: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.navigationButtons button:hover:not(:disabled) {
+  border-color: hsl(var(--border));
+  background: hsl(var(--accent));
+}
+
+.navigationButtons button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px hsl(var(--ring));
+}
+
+.navigationButtons button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .pagination {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.625rem 1rem;
+    margin-inline: 8px;
+  }
+
+  .selectionSummary {
+    flex-basis: 100%;
+  }
+
+  .paginationControls {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.625rem;
+  }
+}

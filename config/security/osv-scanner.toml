@@ -1,0 +1,4 @@
+[[IgnoredVulns]]
+id = "GHSA-8jxr-pr72-r468"
+ignoreUntil = 2026-10-25
+reason = "Owner: security-maintainer. The advisory explicitly excludes Spring AI; this application exposes no MCP HTTP server. Strict Origin, Host and SNI validation remain enabled. Reassess quarterly or immediately if an MCP server is introduced."

@@ -1,0 +1,19 @@
+title = "QA Agent Platform secret scanning"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated, local-only, dependency and secret-mount directories are outside source scanning."
+paths = [
+  '''(^|/)\.git/''',
+  '''(^|/)\.gradle/''',
+  '''(^|/)\.idea/''',
+  '''(^|/)\.codex-tmp/''',
+  '''(^|/)\.secrets/''',
+  '''(^|/)build/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)logs/''',
+  '''(^|/)playwright-report(-real)?/''',
+  '''(^|/)test-results/'''
+]

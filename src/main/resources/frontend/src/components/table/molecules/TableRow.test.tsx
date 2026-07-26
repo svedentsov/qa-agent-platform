@@ -1,0 +1,108 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ColumnDef } from '../types';
+import { TableRow } from './TableRow';
+
+interface Item {
+  id: string;
+  title: string;
+}
+
+const items: Item[] = [
+  { id: 'one', title: 'One' },
+  { id: 'two', title: 'Two' },
+];
+
+const columns: ColumnDef<Item>[] = [
+  {
+    key: 'title',
+    label: 'Title',
+    width: '1fr',
+    sortable: false,
+    visible: true,
+    order: 0,
+  },
+];
+
+afterEach(cleanup);
+
+describe('TableRow context actions', () => {
+  it('adds table-specific actions for the current multi-selection', () => {
+    const onAdditionalAction = vi.fn();
+    const getAdditionalContextMenuItems = vi.fn((_item: Item, actionItems: Item[]) => [
+      {
+        key: 'additional',
+        label: `Дополнительное действие (${actionItems.length})`,
+        onClick: onAdditionalAction,
+      },
+    ]);
+
+    render(
+      <TableRow
+        item={items[0]}
+        columns={columns}
+        gridTemplateColumns="1fr"
+        isSelected
+        onEdit={vi.fn()}
+        onClone={vi.fn()}
+        onDelete={vi.fn()}
+        getItemId={item => item.id}
+        selectedIds={new Set(items.map(item => item.id))}
+        selectedItems={items}
+        getAdditionalContextMenuItems={getAdditionalContextMenuItems}
+      />
+    );
+
+    fireEvent.contextMenu(screen.getByText('One'), { clientX: 120, clientY: 120 });
+
+    expect(screen.getByRole('menuitem', { name: 'Клонировать (2)' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Удалить (2)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Дополнительное действие (2)' }));
+
+    expect(getAdditionalContextMenuItems).toHaveBeenCalledWith(items[0], items);
+    expect(onAdditionalAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps pending clone and delete actions disabled', () => {
+    render(
+      <TableRow
+        item={items[0]}
+        columns={columns}
+        gridTemplateColumns="1fr"
+        onEdit={vi.fn()}
+        onClone={vi.fn()}
+        onDelete={vi.fn()}
+        getItemId={item => item.id}
+        cloneDisabled
+        deleteDisabled
+      />
+    );
+
+    fireEvent.contextMenu(screen.getByText('One'), { clientX: 120, clientY: 120 });
+
+    expect(screen.getByRole('menuitem', { name: 'Клонировать' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('menuitem', { name: 'Удалить' })).toHaveProperty('disabled', true);
+  });
+
+  it('does not render default actions without matching handlers', () => {
+    render(
+      <TableRow
+        item={items[0]}
+        columns={columns}
+        gridTemplateColumns="1fr"
+        getItemId={item => item.id}
+        getAdditionalContextMenuItems={() => [{
+          key: 'custom',
+          label: 'Пользовательское действие',
+          onClick: vi.fn(),
+        }]}
+      />
+    );
+
+    fireEvent.contextMenu(screen.getByText('One'), { clientX: 120, clientY: 120 });
+
+    expect(screen.queryByRole('menuitem', { name: 'Редактировать' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Удалить' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Пользовательское действие' })).toBeTruthy();
+  });
+});

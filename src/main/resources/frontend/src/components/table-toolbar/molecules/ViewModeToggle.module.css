@@ -1,0 +1,27 @@
+.viewModeButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--button-square-size);
+    height: var(--button-height);
+    padding: 0;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    background: hsl(var(--secondary));
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: box-shadow 0.15s ease;
+}
+
+.viewModeButton:hover,
+.viewModeButton:active {
+    border-color: hsl(var(--border-subtle));
+    background: hsl(var(--secondary));
+    color: hsl(var(--muted-foreground));
+}
+
+.viewModeButton:focus-visible {
+    outline: none;
+    border-color: hsl(var(--border-subtle));
+    box-shadow: 0 0 0 2px hsl(var(--ring) / 0.35);
+}

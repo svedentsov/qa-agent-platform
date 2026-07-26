@@ -1,0 +1,76 @@
+{
+	# The home router forwards TCP only; do not advertise unreachable HTTP/3.
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+		max_header_size 32KB
+		timeouts {
+			read_header 10s
+			read_body 45s
+			idle 2m
+		}
+	}
+
+	log default {
+		level WARN
+		output file {$QA_CADDY_RUNTIME_LOG:/data/runtime.log} {
+			roll_size 10MiB
+			roll_keep 3
+			roll_keep_for 72h
+		}
+		format json
+	}
+}
+
+{$QA_PUBLIC_HOST:qa.svedentsov.ru} {
+	encode zstd gzip
+
+	request_body {
+		max_size 32MB
+	}
+
+	header {
+		-Server
+	}
+
+	reverse_proxy {$QA_UPSTREAM:127.0.0.1:8080} {
+		# Caddy is the only forwarded-header authority. It discards untrusted
+		# client metadata and writes its own X-Forwarded-For/Host/Proto values.
+		header_up -Forwarded
+		header_up -X-Forwarded-Port
+		header_up -X-Forwarded-Prefix
+		header_up -X-Forwarded-Ssl
+		header_up -X-Real-IP
+		header_up -X-Url-Scheme
+		stream_close_delay 5m
+	}
+
+	log {
+		output file {$QA_CADDY_ACCESS_LOG:/data/access.log} {
+			roll_size 10MiB
+			roll_keep 3
+			roll_keep_for 72h
+		}
+		format filter {
+			wrap json
+			# Preserve the path for operations, but redact every query string,
+			# including names that were not anticipated in a denylist.
+			request>uri regexp "\\?.*$" "?redacted"
+			request>headers delete
+			resp_headers delete
+			request>remote_port delete
+		}
+	}
+}
+
+# Redirect only the canonical host. An attacker-controlled Host can never be
+# reflected into a Location header.
+http://{$QA_PUBLIC_HOST:qa.svedentsov.ru} {
+	redir https://{$QA_PUBLIC_HOST:qa.svedentsov.ru}{uri} 308
+}
+
+# Unknown clear-text hosts fail before redirects or application routing.
+http:// {
+	respond 421
+}

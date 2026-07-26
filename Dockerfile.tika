@@ -1,0 +1,21 @@
+# syntax=docker/dockerfile:1.7
+
+FROM eclipse-temurin:21-jre-jammy@sha256:d63bd8d9b171999cbed8576f2c76e874dd4856791a358536e5c4d407e77edc13
+
+ARG TIKA_VERSION=3.3.2
+ARG TIKA_SERVER_SHA512=fb1f2fe57ac458b09d44d41d816f582e1d2fc93488acff6275caf414d8d5ef94e42166edc0b488dc2fb6ef3aa21fab62b107c43b9060385ff6d675e393c2c9e9
+
+WORKDIR /opt/tika
+
+ADD https://downloads.apache.org/tika/${TIKA_VERSION}/tika-server-standard-${TIKA_VERSION}.jar /opt/tika/tika-server.jar
+
+RUN echo "${TIKA_SERVER_SHA512}  /opt/tika/tika-server.jar" | sha512sum --check --strict \
+    && groupadd --system --gid 35002 tika \
+    && useradd --system --uid 35002 --gid tika --home-dir /nonexistent --shell /usr/sbin/nologin tika \
+    && chown -R 35002:35002 /opt/tika
+
+USER 35002:35002
+
+EXPOSE 9998
+
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError", "-jar", "/opt/tika/tika-server.jar", "-h", "0.0.0.0", "-p", "9998"]

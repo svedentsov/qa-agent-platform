@@ -1,0 +1,144 @@
+name: Security gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OSV_IMAGE: ghcr.io/google/osv-scanner:v2.3.8@sha256:64e86bec6df2466feea5137fc7c78fb3b7c21ec077f014d7130f64810e50676b
+  TRIVY_IMAGE: aquasec/trivy:0.70.0@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  SYFT_IMAGE: anchore/syft:v1.44.0@sha256:86fde6445b483d902fe011dd9f68c4987dd94e07da1e9edc004e3c2422650de6
+  CADDY_IMAGE: caddy:2.11.4-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out complete history
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
+
+      - name: Run all tests
+        run: ./gradlew test --no-daemon --console=plain
+
+      - name: Run non-skippable security contracts
+        run: ./gradlew securityContractGate --no-daemon --console=plain
+
+      - name: Verify dependency locks and checksums are reproducible
+        run: |
+          ./gradlew dependencies --write-locks --no-daemon --console=plain >/dev/null
+          git diff --exit-code -- gradle.lockfile
+
+      - name: Scan dependency lockfiles
+        run: |
+          docker run --rm \
+            -v "$PWD:/src:ro" -w /src \
+            "$OSV_IMAGE" scan source \
+            --config config/security/osv-scanner.toml \
+            --lockfile gradle.lockfile \
+            --lockfile src/main/resources/frontend/package-lock.json
+
+      - name: Audit frontend dependencies
+        working-directory: src/main/resources/frontend
+        run: |
+          npm ci
+          npm test -- --run
+          npm audit --audit-level=high
+
+      - name: Scan complete Git history for secrets
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo:ro" -w /repo \
+            "$GITLEAKS_IMAGE" detect \
+            --source /repo --redact --no-banner --exit-code 1
+
+      - name: Build production images
+        run: |
+          docker build --tag qa-agent-platform:ci .
+          docker build --file Dockerfile.tika --tag qa-document-parser:ci .
+
+      - name: Scan production images
+        run: |
+          mkdir -p "$HOME/.cache/trivy"
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$HOME/.cache/trivy:/root/.cache/" \
+            -v "$PWD:/repo:ro" \
+            "$TRIVY_IMAGE" image --scanners vuln \
+            --timeout 15m --skip-version-check \
+            --ignorefile /repo/.trivyignore.yaml \
+            --severity CRITICAL,HIGH --exit-code 1 qa-agent-platform:ci
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$HOME/.cache/trivy:/root/.cache/" \
+            -v "$PWD:/repo:ro" \
+            "$TRIVY_IMAGE" image --scanners vuln \
+            --timeout 15m --skip-version-check \
+            --ignorefile /repo/.trivyignore.yaml \
+            --severity CRITICAL,HIGH --exit-code 1 qa-document-parser:ci
+
+      - name: Generate CycloneDX SBOMs
+        run: |
+          mkdir -p build/security
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD/build/security:/out" \
+            "$SYFT_IMAGE" docker:qa-agent-platform:ci \
+            -o cyclonedx-json=/out/qa-agent-platform.cdx.json
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD/build/security:/out" \
+            "$SYFT_IMAGE" docker:qa-document-parser:ci \
+            -o cyclonedx-json=/out/qa-document-parser.cdx.json
+
+      - name: Validate Compose and Caddy configuration
+        run: |
+          mkdir -p .secrets
+          umask 077
+          for file in \
+            integration-encryption-key github-webhook-secret jira-webhook-secret \
+            postgres-superuser-password db-migration-password db-runtime-password \
+            db-audit-query-password db-audit-retention-password \
+            audit-cursor-hmac-secret login-throttle-hmac-secret neo4j-password; do
+            openssl rand -base64 48 > ".secrets/$file"
+          done
+          printf 'neo4j/' > .secrets/neo4j-auth
+          tr -d '\n' < .secrets/neo4j-password >> .secrets/neo4j-auth
+          printf '\n' >> .secrets/neo4j-auth
+          docker compose config --quiet
+          docker run --rm \
+            -e QA_PUBLIC_HOST=qa.svedentsov.ru \
+            -e QA_UPSTREAM=rag-app:8080 \
+            -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            "$CADDY_IMAGE" caddy validate --config /etc/caddy/Caddyfile
+
+      - name: Upload SBOMs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: security-sboms
+          path: build/security/*.cdx.json
+          if-no-files-found: ignore
+          retention-days: 30
