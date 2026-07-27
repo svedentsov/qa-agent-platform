@@ -57,24 +57,52 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   ].filter(Boolean).join(' ');
 
   return (
-    <header className={classNames} id={id}>
-      <div className={styles.headerContent}>
+    <header
+      data-app-page-header="true"
+      data-page-header-layout="compact"
+      data-page-header-sticky={sticky ? 'true' : undefined}
+      className={classNames}
+      id={id}
+    >
+      <div
+        data-app-page-header-leading="true"
+        className={styles.headerContent}
+      >
         {icon && <span className={styles.headerIcon}>{icon}</span>}
-        {typeof title === 'string' ? (
-          <Heading level={level} size={size} className={styles.headerTitle}>
-            {title}
-          </Heading>
-        ) : (
-          title
-        )}
+        <div
+          data-app-page-header-title="true"
+          className={styles.headerTitleSlot}
+        >
+          {typeof title === 'string' ? (
+            <Heading level={level} size={size} className={styles.headerTitle}>
+              {title}
+            </Heading>
+          ) : (
+            title
+          )}
+        </div>
         {badges && <div className={styles.headerBadges}>{badges}</div>}
-        {subtitle && <span className={styles.headerSubtitle}>{subtitle}</span>}
+        {subtitle && (
+          <span
+            data-app-page-header-meta="true"
+            className={styles.headerSubtitle}
+          >
+            {subtitle}
+          </span>
+        )}
       </div>
       
       {navigation && <div className={styles.headerNavigation}>{navigation}</div>}
       {tabs && <div className={styles.headerTabs}>{tabs}</div>}
       
-      {actions && <div className={styles.headerActions}>{actions}</div>}
+      {actions && (
+        <div
+          data-app-page-header-actions="true"
+          className={styles.headerActions}
+        >
+          {actions}
+        </div>
+      )}
     </header>
   );
 };

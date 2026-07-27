@@ -349,6 +349,29 @@ class AgentRuntimeGroundedEvidenceCoordinatorTest {
     }
 
     @Test
+    void exactTmsReadPreparesCollectorWhenGlobalGroundingRolloutIsDisabled() {
+        properties.setGroundedFinalGateEnabled(false);
+        AgentRuntimeCorrelationIds call = correlation().withNewToolCallId();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.callRag(
+                Map.of(
+                        "domain", "TMS",
+                        "intent", "read_test_case",
+                        "testCaseId", UUID.randomUUID().toString(),
+                        "policyOverride", "EXACT_TMS_TEST_CASE_READ_BEFORE_MODEL_PLANNING"
+                ),
+                "read exact TMS case"
+        );
+
+        AgentRuntimeState prepared = coordinator.prepareExecution(
+                decision,
+                state(call, false),
+                call
+        );
+
+        assertThat(AgentRuntimeValidatedEvidenceCollector.from(prepared)).isNotNull();
+    }
+
+    @Test
     void tmsWithoutRegistryLineageFailsClosed() {
         AgentRuntimeCorrelationIds call = correlation().withNewToolCallId();
         AgentRuntimeDecision decision = AgentRuntimeDecision.callRag(
@@ -462,6 +485,112 @@ class AgentRuntimeGroundedEvidenceCoordinatorTest {
                             .containsEntry("failureCode", "UNVALIDATED_SOURCE_EVIDENCE")
                             .doesNotContainKey(
                                     AgentRuntimeGroundedFinalGate.OBSERVATION_REGISTRY_EVIDENCE_VALIDATED
+                            );
+                })
+                .verifyComplete();
+
+        verify(ledger, never()).appendAuthorizedBatch(anyList());
+    }
+
+    @Test
+    void deterministicTmsReadPreparesCollectorAndCommitsAuthorizedSnapshot() {
+        properties.setGroundedFinalGateEnabled(false);
+        AgentRuntimeCorrelationIds call = correlation().withNewToolCallId();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.deterministicCommand(
+                Map.of("domain", "TMS", "intent", "LIST", "targetType", "testCase"),
+                "list TMS cases"
+        );
+        AgentRuntimeState executionState = coordinator.prepareExecution(
+                decision,
+                state(call, false),
+                call
+        );
+        SourceHandle source = readySource();
+        assertThat(AgentRuntimeValidatedEvidenceCollector.recordAuthorized(
+                executionState,
+                source,
+                "tms-title-lookup",
+                "Checkout happy path",
+                EvidenceRetrievalMethod.RAW,
+                null,
+                Map.of("validatedBy", "TMS_SOURCE_REGISTRY", "retrievalPath", "DETERMINISTIC_COMMAND")
+        )).isTrue();
+        when(ledger.appendAuthorizedBatch(anyList())).thenAnswer(invocation -> {
+            List<AgentRuntimeAuthorizedEvidenceAppend> batch = invocation.getArgument(0);
+            return Mono.just(batch.stream().map(this::record).toList());
+        });
+
+        StepVerifier.create(coordinator.persistObservation(
+                        decision,
+                        executionState,
+                        new AgentRuntimeObservation(
+                                "DETERMINISTIC_COMMAND",
+                                AgentRuntimeObservation.Status.SUCCESS,
+                                "Checkout happy path",
+                                Map.of(
+                                        "evidenceType", "TMS_TEST_CASE_TITLE_LOOKUP",
+                                        "sourceCount", 1,
+                                        "terminalAnswer", true
+                                )
+                        ),
+                        call,
+                        0
+                ))
+                .assertNext(result -> {
+                    assertThat(result.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS);
+                    assertThat(result.details())
+                            .containsEntry(
+                                    AgentRuntimeGroundedFinalGate.OBSERVATION_REGISTRY_EVIDENCE_VALIDATED,
+                                    true
+                            )
+                            .containsEntry("durableEvidenceCount", 1);
+                })
+                .verifyComplete();
+
+        verify(ledger).appendAuthorizedBatch(anyList());
+    }
+
+    @Test
+    void emptyDeterministicTmsReadTerminatesWithoutFallingThroughToAnotherAgent() {
+        properties.setGroundedFinalGateEnabled(false);
+        AgentRuntimeCorrelationIds call = correlation().withNewToolCallId();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.deterministicCommand(
+                Map.of("domain", "TMS", "intent", "LIST", "targetType", "testCase"),
+                "list TMS cases"
+        );
+        AgentRuntimeState executionState = coordinator.prepareExecution(
+                decision,
+                state(call, false),
+                call
+        );
+
+        StepVerifier.create(coordinator.persistObservation(
+                        decision,
+                        executionState,
+                        new AgentRuntimeObservation(
+                                "DETERMINISTIC_COMMAND",
+                                AgentRuntimeObservation.Status.SUCCESS,
+                                "Не нашёл существующих test-case по запросу.",
+                                Map.of(
+                                        "evidenceType", "TMS_TEST_CASE_TITLE_LOOKUP",
+                                        "sourceCount", 0,
+                                        "terminalAnswer", true
+                                )
+                        ),
+                        call,
+                        0
+                ))
+                .assertNext(result -> {
+                    assertThat(result.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(result.summary())
+                            .isEqualTo("Не нашёл существующих test-case по запросу.");
+                    assertThat(result.details())
+                            .containsEntry("failureCode", "NO_RELEVANT_CHUNK")
+                            .containsEntry("retryable", false)
+                            .containsEntry("terminalAnswer", true)
+                            .containsEntry(
+                                    "terminalAnswerReason",
+                                    "DETERMINISTIC_TMS_LOOKUP_NO_RESULTS"
                             );
                 })
                 .verifyComplete();

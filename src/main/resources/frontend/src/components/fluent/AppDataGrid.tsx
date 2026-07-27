@@ -50,6 +50,7 @@ interface AppDataGridProps<T> {
   pageSize?: number;
   pageResetKey?: string;
   responsiveCards?: boolean;
+  fillAvailableWidth?: boolean;
   className?: string;
 }
 
@@ -71,6 +72,7 @@ export const AppDataGrid = <T,>({
   pageSize,
   pageResetKey,
   responsiveCards = false,
+  fillAvailableWidth = false,
   className = '',
 }: AppDataGridProps<T>) => {
   const [page, setPage] = useState(0);
@@ -112,8 +114,19 @@ export const AppDataGrid = <T,>({
     const column = columns.find((candidate) => candidate.columnId === columnId);
     const minWidth = column?.minWidth ?? 120;
     const width = column?.idealWidth ?? minWidth;
-    return cspClassName({ width, minWidth, maxWidth: width });
+    return cspClassName(
+      { width, minWidth, maxWidth: width },
+      fillAvailableWidth && styles.dataGridFillWidthCell,
+    );
   };
+  const fillWidthClassName = fillAvailableWidth
+    ? cspClassName({
+        '--app-data-grid-column-template': [
+          selectionMode ? '44px' : null,
+          ...columns.map((column) => `${column.idealWidth ?? column.minWidth ?? 120}fr`),
+        ].filter(Boolean).join(' '),
+      })
+    : '';
   const sortable = columns.some((column) => Boolean(column.compare));
 
   if (loading) return <AppPageState kind="loading" />;
@@ -135,7 +148,7 @@ export const AppDataGrid = <T,>({
     <div className={className}>
       <div className={`${styles.dataGridShell} ${responsiveCards ? styles.dataGridResponsiveCards : ''}`}>
         <DataGrid
-          className={styles.dataGrid}
+          className={`${styles.dataGrid} ${fillWidthClassName}`.trim()}
           aria-label={ariaLabel}
           items={visibleItems}
           columns={tableColumns}
@@ -153,6 +166,7 @@ export const AppDataGrid = <T,>({
         >
           <DataGridHeader className={styles.dataGridHeader}>
             <DataGridRow
+              className={fillAvailableWidth ? styles.dataGridFillWidthRow : undefined}
               selectionCell={selectionMode ? { checkboxIndicator: { 'aria-label': 'Выбрать все строки' } } : undefined}
             >
               {({ renderHeaderCell, columnId }) => (
@@ -173,7 +187,7 @@ export const AppDataGrid = <T,>({
                 key={rowId}
                 {...getRowProps?.(item)}
                 aria-label={getRowLabel?.(item)}
-                className={`${getRowProps?.(item).className ?? ''} ${onRowClick ? styles.dataGridRowInteractive : ''}`.trim() || undefined}
+                className={`${getRowProps?.(item).className ?? ''} ${onRowClick ? styles.dataGridRowInteractive : ''} ${fillAvailableWidth ? styles.dataGridFillWidthRow : ''}`.trim() || undefined}
                 onClick={onRowClick ? (event) => {
                   const target = event.target as HTMLElement;
                   if (target.closest('a, button, input, select, textarea, [role="menuitem"]')) return;

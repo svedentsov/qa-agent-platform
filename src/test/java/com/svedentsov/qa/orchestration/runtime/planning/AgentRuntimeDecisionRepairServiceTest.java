@@ -588,6 +588,8 @@ class AgentRuntimeDecisionRepairServiceTest {
         assertThat(bool("queryNeedsCyrillicAnswer", new Class<?>[]{String.class}, "plain english")).isFalse();
         assertThat(bool("queryNeedsCyrillicAnswer", new Class<?>[]{String.class}, "Ответь кратко")).isTrue();
         assertThat(bool("queryNeedsCyrillicAnswer", new Class<?>[]{String.class}, "Ответь in english")).isFalse();
+        assertThat(bool("queryNeedsCyrillicAnswer", new Class<?>[]{String.class},
+                "Переведи предыдущий ответ на английский, не меняя значения.")).isFalse();
         assertThat(bool("containsCyrillic", new Class<?>[]{String.class}, (Object) null)).isFalse();
         assertThat(bool("containsCyrillic", new Class<?>[]{String.class}, "English")).isFalse();
         assertThat(bool("containsCyrillic", new Class<?>[]{String.class}, "Русский")).isTrue();
@@ -666,6 +668,23 @@ class AgentRuntimeDecisionRepairServiceTest {
         assertThat((String) invoke("abbreviate", new Class<?>[]{String.class}, " value ")).isEqualTo("value");
         assertThat((String) invoke("abbreviate", new Class<?>[]{String.class}, "x".repeat(501)))
                 .hasSize(503).endsWith("...");
+    }
+
+    @Test
+    void acceptsEnglishTranslationRequestedWithRussianAccusativeTargetLanguage() {
+        String query = "Переведи предыдущий ответ на английский, не меняя значения.";
+        String answer = "Allowed upper limit: 37; value 38 must be rejected; "
+                + "internal requirement code: REQ-AE2E-20260726-140726-ACAAF5.";
+
+        AgentRuntimeDecision decision = service.parseDecision(
+                """
+                {"type":"FINAL_ANSWER","arguments":{"answer":"%s"},"rationale":"translated"}
+                """.formatted(answer),
+                state(query, catalog())
+        );
+
+        assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.FINAL_ANSWER);
+        assertThat(AgentRuntimeFinalAnswerArguments.answerOrEmptyFrom(decision)).isEqualTo(answer);
     }
 
     @Test

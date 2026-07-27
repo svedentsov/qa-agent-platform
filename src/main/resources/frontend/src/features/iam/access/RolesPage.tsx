@@ -97,18 +97,46 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
     return () => window.removeEventListener('beforeunload', preventAccidentalClose);
   }, [dirty]);
 
+  const pageHeader = (
+    <AppPageHeader
+      title="Права и роли"
+      description="Системные роли и единый каталог возможностей платформы."
+      actions={(
+        <Button
+          appearance="secondary"
+          icon={<ArrowClockwise20Regular />}
+          onClick={() => { void rolesQuery.refetch(); void catalogQuery.refetch(); }}
+        >
+          Обновить
+        </Button>
+      )}
+    />
+  );
+
   if (rolesQuery.isLoading || catalogQuery.isLoading) {
-    return <AppPageState kind="loading" title="Загружаем роли и каталог прав…" />;
+    return (
+      <div className={`${styles.page} ${styles.accessPage}`}>
+        {pageHeader}
+        <div className={styles.accessBody}>
+          <AppPageState kind="loading" title="Загружаем роли и каталог прав…" />
+        </div>
+      </div>
+    );
   }
   if (rolesQuery.isError || catalogQuery.isError || !role) {
     return (
-      <AppPageState
-        kind="error"
-        title="Не удалось загрузить права и роли"
-        description={(rolesQuery.error as Error)?.message || (catalogQuery.error as Error)?.message}
-        actionLabel="Повторить"
-        onAction={() => { void rolesQuery.refetch(); void catalogQuery.refetch(); }}
-      />
+      <div className={`${styles.page} ${styles.accessPage}`}>
+        {pageHeader}
+        <div className={styles.accessBody}>
+          <AppPageState
+            kind="error"
+            title="Не удалось загрузить права и роли"
+            description={(rolesQuery.error as Error)?.message || (catalogQuery.error as Error)?.message}
+            actionLabel="Повторить"
+            onAction={() => { void rolesQuery.refetch(); void catalogQuery.refetch(); }}
+          />
+        </div>
+      </div>
     );
   }
 
@@ -222,38 +250,26 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
 
   return (
     <div className={`${styles.page} ${styles.accessPage}`}>
-      <AppPageHeader
-        className={styles.accessHeader}
-        title="Права и роли"
-        description="Системные роли и единый каталог возможностей платформы."
-        actions={(
-          <Button
-            appearance="secondary"
-            icon={<ArrowClockwise20Regular />}
-            onClick={() => { void rolesQuery.refetch(); void catalogQuery.refetch(); }}
-          >
-            Обновить
-          </Button>
+      {pageHeader}
+
+      <div className={styles.accessBody}>
+        {message && (
+          <MessageBar intent="success">
+            <MessageBarBody>{message}</MessageBarBody>
+          </MessageBar>
         )}
-      />
+        {error && (
+          <MessageBar intent="error">
+            <MessageBarBody>{error}</MessageBarBody>
+            {error.includes('другом окне') && (
+              <MessageBarActions>
+                <Button appearance="transparent" onClick={() => rolesQuery.refetch()}>Перезагрузить</Button>
+              </MessageBarActions>
+            )}
+          </MessageBar>
+        )}
 
-      {message && (
-        <MessageBar intent="success">
-          <MessageBarBody>{message}</MessageBarBody>
-        </MessageBar>
-      )}
-      {error && (
-        <MessageBar intent="error">
-          <MessageBarBody>{error}</MessageBarBody>
-          {error.includes('другом окне') && (
-            <MessageBarActions>
-              <Button appearance="transparent" onClick={() => rolesQuery.refetch()}>Перезагрузить</Button>
-            </MessageBarActions>
-          )}
-        </MessageBar>
-      )}
-
-      <div className={styles.rolesLayout}>
+        <div className={styles.rolesLayout}>
         <aside className={styles.roleList} aria-label="Роли">
           <Select
             className={styles.mobileRoleSelect}
@@ -456,6 +472,7 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
             </div>
           )}
         </section>
+        </div>
       </div>
 
       <AppDialog

@@ -47,13 +47,12 @@
   box-sizing: border-box;
   width: 100%;
   margin: 0;
-  padding: 20px var(--agent-testing-side-padding) 12px;
-  border-bottom: 0;
+  padding: 0 var(--agent-testing-side-padding) !important;
 }
 
 .shell :global([data-agent-testing-content])
   :global([data-agent-testing-header]) {
-  padding: 0 0 12px;
+  padding: 0 !important;
 }
 
 .shell :global([data-agent-testing-body]),
@@ -203,12 +202,12 @@
 
   .shell :global([data-app-page-header]),
   .shell :global([data-agent-testing-header]) {
-    padding: 16px var(--agent-testing-side-padding) 8px;
+    padding: 0 var(--agent-testing-side-padding) !important;
   }
 
   .shell :global([data-agent-testing-content])
     :global([data-agent-testing-header]) {
-    padding: 0 0 8px;
+    padding: 0 !important;
   }
 
   .shell :global([data-agent-testing-body]),

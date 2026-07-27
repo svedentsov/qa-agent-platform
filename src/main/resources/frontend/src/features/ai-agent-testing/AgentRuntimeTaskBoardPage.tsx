@@ -398,14 +398,14 @@ export const AgentRuntimeTaskBoardPage: React.FC = () => {
 
   return (
     <div className={styles.page} data-agent-testing-page="true">
-      <div className={styles.content} data-agent-testing-content="true">
-        <TaskBoardHeader
-          selectedBoardId={selectedBoardId}
-          generatedAt={snapshot?.generatedAt}
-          busy={busy}
-          onBackToChat={() => navigate('/chat')}
-          onRefresh={() => invalidateBoard()}
-        />
+      <TaskBoardHeader
+        selectedBoardId={selectedBoardId}
+        generatedAt={snapshot?.generatedAt}
+        busy={busy}
+        onBackToChat={() => navigate('/chat')}
+        onRefresh={() => invalidateBoard()}
+      />
+      <div className={styles.content} data-agent-testing-body="true">
 
         <section className={styles.modePanel} aria-label="Диагностика режима выполнения">
           <div>

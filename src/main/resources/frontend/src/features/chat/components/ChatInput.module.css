@@ -815,14 +815,8 @@
         gap: 0;
     }
 
-    .modeToggleButton span,
-    .submitButtonLabel {
+    .modeToggleButton span {
         display: none;
-    }
-
-    .submitButton {
-        width: var(--button-square-size);
-        padding-inline: 0;
     }
 
     .modelButton {

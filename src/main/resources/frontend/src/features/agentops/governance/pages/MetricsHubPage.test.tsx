@@ -17,6 +17,25 @@ describe('MetricsHubPage', () => {
     window.history.replaceState({}, '', '/agentops/metrics-hub');
   });
 
+  it('does not duplicate the selected dates as an applied period summary', () => {
+    vi.mocked(useEvaluationModels).mockReturnValue({ data: [] } as ReturnType<typeof useEvaluationModels>);
+    vi.mocked(useMetricsHub).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useMetricsHub>);
+
+    render(
+      <RouterProvider>
+        <MetricsHubPage />
+      </RouterProvider>
+    );
+
+    expect(screen.queryByText(/Применённый период:/i)).toBeNull();
+  });
+
   it('marks invalid draft range, disables apply and keeps the last applied query', async () => {
     const user = userEvent.setup();
     vi.mocked(useEvaluationModels).mockReturnValue({ data: [] } as ReturnType<typeof useEvaluationModels>);

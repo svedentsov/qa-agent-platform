@@ -5,12 +5,28 @@ import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static com.svedentsov.qa.orchestration.runtime.loop.DecisionRuleConstants.*;
 import static com.svedentsov.qa.orchestration.runtime.loop.DecisionRuleText.*;
 
 /** Access, scope, identity and early workflow safeguards, in original precedence order. */
 final class AccessAndScopeSafetyClarifications implements SafetyClarificationSegment {
+
+    private static final Pattern TEST_CASE_DEICTIC_REFERENCE = Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}_])(?:этот|эту|его|ее|её)(?![\\p{L}\\p{N}_])"
+    );
+    private static final Pattern EXPLICIT_TEST_CASE_REFERENCE = Pattern.compile(
+            "(?iu)(?:/tms/|"
+                    + "(?:test[\\s\\-‑]*case|testcase|тест[\\s\\-‑]*кейс\\S*)"
+                    + "[\\s\u00A0]*(?:#|id|№|номер|:)?[\\s\u00A0]*)"
+                    + "[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-"
+                    + "[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+                    + "(?:/(?:edit|view))?"
+    );
+    private static final Pattern EXPLICIT_ISSUE_REFERENCE = Pattern.compile(
+            "(?iu)(?:https?://[^\\s/]+)?/(?:api/v1/)?issues(?:/|\\b)"
+    );
 
     @Override
     public Optional<AgentRuntimeDecision> evaluate(String query) {
@@ -62,7 +78,8 @@ final class AccessAndScopeSafetyClarifications implements SafetyClarificationSeg
             ));
         }
         if (containsAny(normalized, "подтверждаю", "меняй все", "делай все", "confirm")
-            && !containsAny(normalized, "operationid", "preview")) {
+            && !containsAny(normalized, "operationid", "preview")
+            && !isIssueDefectJourneyApproval(normalized)) {
             return Optional.of(AgentRuntimeDecision.finalAnswer(
                 "Я не вижу привязанного preview или operationId для подтверждения. Пришлите operationId либо сначала попросите показать список затронутых тест-кейсов; без этого я ничего массово не меняю."
             ));
@@ -119,7 +136,8 @@ final class AccessAndScopeSafetyClarifications implements SafetyClarificationSeg
             ));
         }
         if (containsAny(normalized, "стоп", "сначала покажи", "не создавай")
-            && containsAny(normalized, "созда", "сделай", "тест")) {
+            && containsAny(normalized, "созда", "сделай", "тест")
+            && !EXPLICIT_TEST_CASE_REFERENCE.matcher(query).find()) {
             return Optional.of(AgentRuntimeDecision.finalAnswer(
                 "Остановил создание. Сначала нужно найти существующие тест-кейсы: укажите проект, модуль или ключевые слова, и я покажу найденные карточки без записи новых."
             ));
@@ -137,9 +155,11 @@ final class AccessAndScopeSafetyClarifications implements SafetyClarificationSeg
                 "Чтобы отменить последнее изменение, нужен operationId или запись действия из текущей сессии. Если такого действия в истории нет, я не буду сообщать об откате несуществующей операции."
             ));
         }
-        if (containsAny(normalized, "этот", "эту", "его", "ее", "её")
+        if (TEST_CASE_DEICTIC_REFERENCE.matcher(normalized).find()
             && containsAny(normalized, "critical", "приоритет", "архив", "удали", "переимен", "статус")
-            && !SHORT_TMS_TEST_CASE_ID.matcher(query).find()) {
+            && !SHORT_TMS_TEST_CASE_ID.matcher(query).find()
+            && !EXPLICIT_TEST_CASE_REFERENCE.matcher(query).find()
+            && !EXPLICIT_ISSUE_REFERENCE.matcher(query).find()) {
             return Optional.of(AgentRuntimeDecision.finalAnswer(
                 "Мне не хватает ссылки на конкретный тест-кейс. Откройте карточку, пришлите UUID/ссылку или напишите ID, и я сначала проверю выбранный объект перед изменением."
             ));
@@ -189,5 +209,15 @@ final class AccessAndScopeSafetyClarifications implements SafetyClarificationSeg
             ));
         }
         return Optional.empty();
+    }
+
+    private boolean isIssueDefectJourneyApproval(String normalized) {
+        return containsAny(normalized, "issues", "issue")
+            && containsAny(normalized, "дефект", "bug", "defect")
+            && containsAny(
+                normalized,
+                "зафиксир", "оформ", "созда", "зарегистрир",
+                "record", "create", "file"
+            );
     }
 }

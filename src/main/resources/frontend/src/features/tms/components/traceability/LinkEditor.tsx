@@ -4,6 +4,7 @@ import * as requirementsApi from '../../api/requirementsApi';
 import { LinkType, RequirementLinkDto } from '../../api/requirementsApi';
 import { getTestCasesByProject } from '../../api/testCaseApi';
 import { TestCase } from '../../types';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import styles from './styles/Traceability.module.css';
 
 interface LinkEditorProps {
@@ -94,7 +95,7 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
     };
 
     const handleDeleteLink = async (linkId: string) => {
-        if (!confirm('Удалить связь?')) return;
+        if (!await confirmAction('Удалить связь?')) return;
 
         setDeletingId(linkId);
         try {

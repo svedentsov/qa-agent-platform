@@ -4,7 +4,11 @@ import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeCorrelationIds;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeObservation;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
+import com.svedentsov.qa.orchestration.runtime.command.DeterministicCommandDomain;
+import com.svedentsov.qa.orchestration.runtime.command.DeterministicCommandExtraction;
+import com.svedentsov.qa.orchestration.runtime.command.DeterministicCommandIntent;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.provider.AgentRuntimeProviderToolCallMetadata;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,7 +65,9 @@ public class AgentRuntimeGroundedEvidenceCoordinator {
             AgentRuntimeState executionState,
             AgentRuntimeCorrelationIds correlation
     ) {
-        if (!groundingCaptureRequired(executionState) || !isSourceRetrieval(decision, null)) {
+        boolean tmsRetrieval = isTmsRetrievalDecision(decision);
+        if ((!groundingCaptureRequired(executionState) && !tmsRetrieval)
+                || (!isSourceRetrieval(decision, null) && !tmsRetrieval)) {
             return executionState;
         }
         if (executionState == null || executionState.context() == null
@@ -69,6 +75,34 @@ public class AgentRuntimeGroundedEvidenceCoordinator {
             return executionState;
         }
         return AgentRuntimeValidatedEvidenceCollector.attach(executionState, correlation);
+    }
+
+    /**
+     * TMS observations are always required to cross the durable evidence boundary, independently
+     * of the staged global grounding rollout flag. Prepare the collector from the trusted,
+     * deterministic decision contract rather than waiting for the observation, which is too late
+     * for the TMS adapter to register its authorized snapshot.
+     */
+    private boolean isTmsRetrievalDecision(AgentRuntimeDecision decision) {
+        if (decision == null) {
+            return false;
+        }
+        if (decision.type() == AgentRuntimeDecisionType.DETERMINISTIC_COMMAND) {
+            return isDeterministicTmsList(decision);
+        }
+        if (decision.type() != AgentRuntimeDecisionType.CALL_RAG) {
+            return false;
+        }
+        AgentRuntimeDecisionArgumentsSnapshot arguments =
+                AgentRuntimeDecisionArgumentsSnapshot.from(decision);
+        String domain = arguments.stringValue("domain");
+        String intent = arguments.stringValue("intent");
+        String override = arguments.stringValue("policyOverride");
+        return "TMS".equalsIgnoreCase(domain)
+                || hasText(arguments.stringValue("testCaseId"))
+                || hasText(arguments.stringValue("tmsTestCaseId"))
+                || hasText(intent) && intent.toLowerCase(Locale.ROOT).contains("test_case")
+                || hasText(override) && override.toUpperCase(Locale.ROOT).contains("TMS");
     }
 
     public Mono<AgentRuntimeObservation> persistObservation(
@@ -123,6 +157,10 @@ public class AgentRuntimeGroundedEvidenceCoordinator {
             }
             Integer sourceCount = sourceCount(uncommittedObservation);
             if (sourceCount != null && sourceCount <= 0) {
+                if (tmsEvidence && isDeterministicTmsList(decision)
+                        && Boolean.TRUE.equals(uncommittedObservation.details().get("terminalAnswer"))) {
+                    return Mono.just(terminalNoRelevantTmsObservation(uncommittedObservation));
+                }
                 return Mono.just(failureObservation(
                         uncommittedObservation,
                         FAILURE_NO_RELEVANT_CHUNK
@@ -502,6 +540,21 @@ public class AgentRuntimeGroundedEvidenceCoordinator {
                 && evidenceType.toString().trim().toUpperCase(Locale.ROOT).startsWith("TMS_");
     }
 
+    private boolean isDeterministicTmsList(AgentRuntimeDecision decision) {
+        if (decision == null || decision.type() != AgentRuntimeDecisionType.DETERMINISTIC_COMMAND) {
+            return false;
+        }
+        try {
+            DeterministicCommandExtraction command = DeterministicCommandExtraction.fromMap(
+                    AgentRuntimeDecisionArgumentsSnapshot.from(decision).values()
+            );
+            return command.domain() == DeterministicCommandDomain.TMS
+                    && command.intent() == DeterministicCommandIntent.LIST;
+        } catch (RuntimeException invalidCommand) {
+            return false;
+        }
+    }
+
     private Integer sourceCount(AgentRuntimeObservation observation) {
         Object value = observation.details() == null ? null : observation.details().get("sourceCount");
         if (value instanceof Number number) {
@@ -515,6 +568,10 @@ public class AgentRuntimeGroundedEvidenceCoordinator {
         } catch (NumberFormatException ignored) {
             return 0;
         }
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     private AgentRuntimeObservation failureObservation(
@@ -541,6 +598,30 @@ public class AgentRuntimeGroundedEvidenceCoordinator {
                 "Source evidence could not be durably validated (" + reasonCode + ").",
                 "Source evidence validation failed with " + reasonCode
                         + ". Retrieve authorized source evidence before FINAL_ANSWER."
+        );
+    }
+
+    private AgentRuntimeObservation terminalNoRelevantTmsObservation(
+            AgentRuntimeObservation source
+    ) {
+        Map<String, Object> details = new LinkedHashMap<>(source.details());
+        details.remove(AgentRuntimeGroundedFinalGate.OBSERVATION_REGISTRY_EVIDENCE_VALIDATED);
+        details.remove("durableEvidenceCount");
+        details.remove(OBSERVATION_COMMITTED_EVIDENCE_IDS);
+        details.put("groundedEvidenceFailure", true);
+        details.put("failureCode", FAILURE_NO_RELEVANT_CHUNK);
+        details.put("retryable", false);
+        details.put("terminalAnswer", true);
+        details.put("terminalAnswerReason", "DETERMINISTIC_TMS_LOOKUP_NO_RESULTS");
+        return new AgentRuntimeObservation(
+                source.capabilityName(),
+                AgentRuntimeObservation.Status.FAILURE,
+                source.summary(),
+                details,
+                source.messageRole(),
+                source.messageName(),
+                source.messageContent(),
+                source.plannerMessageContent()
         );
     }
 

@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { api } from '../../api';
 import { Tooltip } from '../../components/Tooltip';
 import { AppDialog } from '../../components/fluent/AppDialog';
+import { AppPageHeader } from '../../components/fluent/AppPageHeader';
 import type {
   AgentTaskWorkspace,
   AgentTaskWorkspaceCheck,
@@ -259,16 +260,16 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
 
   return (
     <div className={styles.page} data-agent-testing-page="true">
-      <div className={styles.content} data-agent-testing-content="true">
-        <header className={styles.header} data-agent-testing-header="true">
-          <div>
-            <h1>Рабочие окружения задач</h1>
-            <p>Изолированные Git worktree для агентских задач с frozen runtime profile, проверками и evidence.</p>
-          </div>
+      <AppPageHeader
+        title="Рабочие окружения задач"
+        description="Изолированные Git worktree для агентских задач с frozen runtime profile, проверками и evidence."
+        actions={(
           <Button type="button" className={styles.primaryButton} onClick={() => setModal('create')}>
             <GitBranch size={16} /> Создать окружение
           </Button>
-        </header>
+        )}
+      />
+      <div className={styles.content} data-agent-testing-body="true">
 
         <section className={styles.stats} aria-label="Сводка рабочих окружений">
           <Stat label="Активные" value={counts.active} />

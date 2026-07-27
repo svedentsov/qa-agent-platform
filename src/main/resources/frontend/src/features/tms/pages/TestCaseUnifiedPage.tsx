@@ -7,7 +7,9 @@ import {
   AlertTriangle,
   Folder,
   Paperclip,
-  History
+  History,
+  ClipboardCheck,
+  X,
 } from 'lucide-react';
 import { TestCaseType, Priority, TestCaseStatus, ReviewDecision, ReviewDecisionType, TestCaseProject } from '../types';
 import * as api from '../api/testCaseApi';
@@ -25,9 +27,11 @@ import { CommentsPanel } from '../components/CommentsPanel';
 import { VersionsPanel } from '../components/VersionsPanel';
 import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
 import { useTestCasesStore } from '../useTestCasesStore';
-import { ModalOverlay, Button } from '../../../components';
+import { ModalOverlay, Button, SidebarToggleButton } from '../../../components';
 import sharedStyles from './styles/shared.module.css';
 import styles from './TestCaseUnifiedPage.module.css';
+import { TestCasePageShell } from './TestCasePageShell';
+import { buildTestCaseHeaderActions } from './testCaseHeaderActions';
 import toast from 'react-hot-toast';
 
 /**
@@ -458,24 +462,38 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
   // Формирование действий в хедере - мемоизировано (должно быть до условных возвратов!)
   const headerActions = useMemo((): PageHeaderAction[] => {
-    const actions: PageHeaderAction[] = [];
-
-    actions.push({
-      label: 'Закрыть',
-      variant: 'secondary',
-      onClick: handleCancel,
+    return buildTestCaseHeaderActions({
+      isCreateMode,
+      isLoading,
+      isDirty,
+      isReviewing: reviewMutation.isPending,
+      onClose: handleCancel,
+      onSave: handleSubmit,
+      onReview: () => setShowReviewModal(true),
+      icons: {
+        close: <X size={16} />,
+        review: <ClipboardCheck size={16} />,
+        save: <Save size={16} />,
+      },
     });
+  }, [
+    isCreateMode,
+    isLoading,
+    isDirty,
+    reviewMutation.isPending,
+    handleCancel,
+    handleSubmit,
+  ]);
 
-    actions.push({
-      label: isCreateMode ? 'Создать' : 'Сохранить',
-      icon: isLoading ? undefined : <Save size={16} />,
-      variant: 'primary',
-      onClick: handleSubmit,
-      loading: isLoading,
-    });
-
-    return actions;
-  }, [isCreateMode, isLoading, handleCancel, handleSubmit]);
+  const projectSidebar = (
+    <ProjectListSidebar
+      currentProjectId={effectiveProjectId || null}
+      onSelectProject={handleSelectProject}
+      onEditProject={handleEditProject}
+      onArchiveProject={handleArchiveProject}
+      onUnarchiveProject={handleUnarchiveProject}
+    />
+  );
 
   // Загрузка - показываем скелетон только при первой загрузке (когда нет existingTestCase)
   // При навигации между тест-кейсами сохраняем текущий контент видимым
@@ -484,16 +502,12 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   if (showSkeleton) {
     return (
       <div className={styles.pageWrapper}>
-        <div className={styles.layout}>
-          <ProjectListSidebar
-            currentProjectId={effectiveProjectId || null}
-            onSelectProject={handleSelectProject}
-            onEditProject={handleEditProject}
-            onArchiveProject={handleArchiveProject}
-            onUnarchiveProject={handleUnarchiveProject}
-          />
-          <TestCaseSkeleton />
-        </div>
+        <TestCasePageShell
+          header={<TestCaseSkeleton part="header" />}
+          sidebar={projectSidebar}
+        >
+          <TestCaseSkeleton part="content" />
+        </TestCasePageShell>
       </div>
     );
   }
@@ -501,10 +515,22 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   // Ошибка загрузки
   if (loadError) {
     return (
-      <ErrorState 
-        message="Не удалось загрузить тест-кейс" 
-        onRetry={refetch} 
-      />
+      <div className={styles.pageWrapper}>
+        <TestCasePageShell
+          header={(
+            <PageHeader
+              title={pageTitle}
+              leading={<SidebarToggleButton sidebarLabel="список проектов" />}
+            />
+          )}
+          sidebar={projectSidebar}
+        >
+          <ErrorState
+            message="Не удалось загрузить тест-кейс"
+            onRetry={refetch}
+          />
+        </TestCasePageShell>
+      </div>
     );
   }
 
@@ -524,41 +550,34 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
   return (
     <div className={styles.pageWrapper}>
-      <div className={styles.layout}>
-        {/* Left Sidebar - Project List */}
-        <ProjectListSidebar
-          currentProjectId={effectiveProjectId || null}
-          onSelectProject={handleSelectProject}
-          onEditProject={handleEditProject}
-          onArchiveProject={handleArchiveProject}
-          onUnarchiveProject={handleUnarchiveProject}
-        />
-
-        {/* Right Content - Test Case Form */}
-        <div className={styles.content}>
-          {!effectiveProjectId ? (
-            <div className={styles.noSelection}>
-              <Folder size={48} className={styles.noSelectionIcon} />
-              <p>Выберите проект из списка слева для создания тест-кейса</p>
-            </div>
-          ) : (
-            <>
-              <PageHeader
-                title={pageTitle}
-                actions={headerActions}
-                tabs={TABS}
-                activeTab={activeTab}
-                onTabChange={(tabId) => {
-                  setActiveTab(tabId as TabId);
-                  // Обновляем URL при переключении вкладки
-                  const newUrl = `${window.location.pathname}?tab=${tabId}`;
-                  window.history.replaceState(null, '', newUrl);
-                }}
-                tabsHighlightStyle={tabsHighlightStyle}
-                tabsRef={tabsRef}
-                navigation={getNavigation()}
-              />
-
+      <TestCasePageShell
+        header={(
+          <PageHeader
+            title={pageTitle}
+            leading={<SidebarToggleButton sidebarLabel="список проектов" />}
+            actions={headerActions}
+            tabs={TABS}
+            activeTab={activeTab}
+            onTabChange={(tabId) => {
+              setActiveTab(tabId as TabId);
+              // Обновляем URL при переключении вкладки
+              const newUrl = `${window.location.pathname}?tab=${tabId}`;
+              window.history.replaceState(null, '', newUrl);
+            }}
+            tabsHighlightStyle={tabsHighlightStyle}
+            tabsRef={tabsRef}
+            navigation={getNavigation()}
+          />
+        )}
+        sidebar={projectSidebar}
+      >
+        {!effectiveProjectId ? (
+          <div className={styles.noSelection}>
+            <Folder size={48} className={styles.noSelectionIcon} />
+            <p>Выберите проект из списка слева для создания тест-кейса</p>
+          </div>
+        ) : (
+          <>
               <div className={styles.scrollableContent}>
                 {/* Баннер ошибок валидации */}
                 {Object.keys(errors).length > 0 && (
@@ -868,8 +887,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
             </>
           )}
-        </div>
-      </div>
+      </TestCasePageShell>
 
       {/* Project Panel */}
       <ProjectPanel

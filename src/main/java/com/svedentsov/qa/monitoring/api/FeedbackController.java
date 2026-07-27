@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api/v1/feedback")
@@ -28,8 +29,8 @@ public class FeedbackController {
                     @ApiResponse(responseCode = "202", description = "Обратная связь принята в обработку."),
                     @ApiResponse(responseCode = "404", description = "Запрос с указанным ID не найден в журнале аудита.")
             })
-    public ResponseEntity<Void> submitFeedback(@Valid @RequestBody FeedbackRequest request) {
-        feedbackService.processFeedback(request);
-        return ResponseEntity.accepted().build();
+    public Mono<ResponseEntity<Void>> submitFeedback(@Valid @RequestBody FeedbackRequest request) {
+        return feedbackService.processFeedback(request)
+                .thenReturn(ResponseEntity.accepted().build());
     }
 }

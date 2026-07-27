@@ -89,6 +89,49 @@ describe('FormulaLabPage', () => {
     vi.clearAllMocks();
   });
 
+  it('preserves raw metric scale in seeded simulation values', async () => {
+    const mutate = vi.fn();
+    mockReadyHooks();
+    vi.mocked(useEvaluationModelConfiguration).mockReturnValue({
+      data: {
+        ...configuration,
+        rules: [
+          {
+            ...configuration.rules[0],
+            id: 'rule-latency',
+            metricId: 'metric-latency',
+            metricCode: 'p95_latency',
+            metricName: 'p95 Latency',
+            metricUnit: 'ms',
+            metricDirection: 'lower_is_better',
+            targetValue: 700,
+            warnThreshold: 900,
+            failThreshold: 1000,
+          },
+        ],
+      },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useEvaluationModelConfiguration>);
+    vi.mocked(useRunScoringSimulation).mockReturnValue({
+      mutate,
+      isPending: false,
+    } as unknown as ReturnType<typeof useRunScoringSimulation>);
+
+    render(<FormulaLabPage />);
+
+    await waitFor(() => expect(mutate).toHaveBeenCalled(), { timeout: 1200 });
+    expect((screen.getByRole('spinbutton') as HTMLInputElement).value).toBe('700');
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          metricValues: { p95_latency: 700 },
+        }),
+      }),
+      expect.any(Object)
+    );
+  });
+
   it('показывает состояние загрузки, пока модели загружаются', () => {
     vi.mocked(useRouter).mockReturnValue({ search: '', pathname: '/agentops/formula-lab', sessionId: null, navigate: vi.fn() });
     vi.mocked(useEvaluationModels).mockReturnValue({ data: undefined, isLoading: true, error: null } as ReturnType<typeof useEvaluationModels>);

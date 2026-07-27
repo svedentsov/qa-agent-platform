@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pause, CheckCircle, XCircle, Clock, Loader2, Plus, PlayCircle, StopCircle, Download, Copy, Trash2 } from 'lucide-react';
 import * as api from '../api/testRunApi';
 import * as testCaseApi from '../api/testCaseApi';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import {
   TestRun,
   RunStatus,
@@ -379,7 +380,7 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
 
   const handleDeleteSelected = async () => {
     if (selectedCount === 0) return;
-    if (confirm(`Удалить ${selectedCount} выбранных тестовых прогонов? Это действие нельзя отменить.`)) {
+    if (await confirmAction(`Удалить ${selectedCount} выбранных тестовых прогонов? Это действие нельзя отменить.`)) {
       bulkDeleteMutation.mutate(Array.from(selectedIds));
     }
   };

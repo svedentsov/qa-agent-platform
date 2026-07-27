@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { SearchInput } from '../../components';
 import { Button } from '../../components/elements';
+import { AppPageHeader } from '../../components/fluent';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useRouter } from '../../hooks/useRouter';
 import type { SkillFile } from './skillApiTypes';
@@ -429,7 +431,7 @@ export const SkillsPage: React.FC = () => {
   };
 
   const handleArchive = async () => {
-    if (!selectedSkill || !window.confirm(`Архивировать скил "${selectedSkill.name}"?`)) {
+    if (!selectedSkill || !await confirmAction(`Архивировать скил "${selectedSkill.name}"?`)) {
       return;
     }
     setIsBusy(true);
@@ -839,10 +841,6 @@ export const SkillsPage: React.FC = () => {
     if (!editDraft) {
       return (
         <main className={styles.detailShell}>
-          <div className={styles.detailHeader}>
-            <button type="button" className={styles.breadcrumbButton} onClick={() => navigate('/skills')}>Скилы</button>
-            <span className={styles.detailCrumb}>Загрузка...</span>
-          </div>
           <p className={styles.emptyState}>Загрузка скила.</p>
         </main>
       );
@@ -850,13 +848,6 @@ export const SkillsPage: React.FC = () => {
 
     return (
       <main className={styles.detailShell}>
-        <div className={styles.detailHeader}>
-          <button type="button" className={styles.breadcrumbButton} onClick={() => navigate('/skills')}>Скилы</button>
-          <span className={styles.detailCrumb}>{editDraft.name}</span>
-          <button type="button" data-button-height="auto" data-button-width="auto" className={styles.deleteButton} onClick={handleArchive} disabled={isBusy || editDraft.status === 'archived'} aria-label="Архивировать скил" title="Архивировать">
-            <Trash2 size={15} />
-          </button>
-        </div>
         {error && <p className={styles.error}>{error}</p>}
         <div className={styles.detailGrid}>
           <aside className={styles.filesRail}>
@@ -1036,16 +1027,22 @@ export const SkillsPage: React.FC = () => {
 
   return (
     <div className={`${styles.page} ${isDetailRoute ? styles.pageDetail : ''}`}>
-      <header className={styles.topBar}>
-        <div className={styles.titleCluster}>
-          <h1>Скилы</h1>
-          <span className={styles.topSubtitle}>Инструкции, которые можно подключать к агентам и использовать в чате.</span>
-        </div>
-        <button type="button" className={styles.newSkillButton} onClick={() => openCreate('manual')}>
-          <Plus size={15} />
-          Новый скил
-        </button>
-      </header>
+      <AppPageHeader
+        title={isDetailRoute ? editDraft?.name ?? 'Скил' : 'Скилы'}
+        description={isDetailRoute
+          ? 'Редактирование инструкции и файлов скила.'
+          : 'Инструкции, которые можно подключать к агентам и использовать в чате.'}
+        actions={isDetailRoute ? (
+          <Button type="button" variant="secondary" onClick={() => navigate('/skills')}>
+            К списку
+          </Button>
+        ) : (
+          <button type="button" className={styles.newSkillButton} onClick={() => openCreate('manual')}>
+            <Plus size={15} />
+            Новый скил
+          </button>
+        )}
+      />
       {isDetailRoute ? renderDetailPage() : renderListPage()}
       {createOpen && isDetailRoute && (
         <div className={styles.createOverlay}>

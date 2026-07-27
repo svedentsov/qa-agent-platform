@@ -134,6 +134,7 @@
 }
 
 .filterFields :global(.fui-Field),
+.filterFields :global(.fui-Input),
 .filterFields :global(.fui-SearchBox),
 .filterFields :global(.fui-Select) {
   width: 150px;
@@ -294,6 +295,7 @@
   }
 
   .filterFields :global(.fui-Field),
+  .filterFields :global(.fui-Input),
   .filterFields :global(.fui-SearchBox),
   .filterFields :global(.fui-Select) {
     width: 100%;

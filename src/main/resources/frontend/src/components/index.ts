@@ -55,11 +55,21 @@ export type {
 } from './navigation-list';
 
 // Контейнеры - составные компоненты из элементов
-export { SectionHeader, FormGroup, CollapsibleSection } from './containers';
+export {
+  SectionHeader,
+  FormGroup,
+  CollapsibleSection,
+  AppHeader,
+  SidebarLayoutShell,
+  SidebarToggleButton,
+} from './containers';
 export type { 
   SectionHeaderSpacing, SectionHeaderVariant, SectionHeaderAlign, SectionHeaderProps,
   FormGroupProps,
-  CollapsibleSectionProps
+  CollapsibleSectionProps,
+  AppHeaderProps,
+  SidebarLayoutShellProps,
+  SidebarToggleButtonProps
 } from './containers';
 
 // Модальные окна

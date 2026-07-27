@@ -62,10 +62,12 @@
 .inlineError button { border: 0; background: transparent; color: inherit; display: inline-flex; gap: 5px; cursor: pointer; }
 
 .detailHeader { display: flex; align-items: center; gap: 14px; }
-.userDetailsPage { box-sizing: border-box; min-height: 100%; gap: 24px; padding: 20px 24px 24px; }
+.userDetailsPage { box-sizing: border-box; min-height: 100%; gap: 0; padding: 0; }
+.userDetailsBody { display: flex; min-width: 0; flex-direction: column; gap: 24px; padding: 12px 24px 24px; }
 .userDetailsPage .tabs { border-bottom: 0; }
-.accessPage { box-sizing: border-box; min-height: 100%; gap: 24px; padding: 20px 24px 24px; }
-.accessPage .accessHeader, .accessPage .accessFilters { padding: 0; border-bottom: 0; }
+.accessPage { box-sizing: border-box; min-height: 100%; gap: 0; padding: 0; }
+.accessBody { display: flex; min-width: 0; flex-direction: column; gap: 24px; padding: 12px 24px 24px; }
+.accessPage .accessFilters { padding: 0; border-bottom: 0; }
 .accessPage .roleEditor { gap: 20px; }
 .titleLine { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .selfBadge { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .35); background: hsl(var(--primary) / .08); }
@@ -177,8 +179,10 @@
 }
 
 @media (max-width: 720px) {
-  .userDetailsPage { gap: 16px; padding: 16px; }
-  .accessPage { gap: 16px; padding: 16px; }
+  .userDetailsPage { gap: 0; padding: 0; }
+  .userDetailsBody { gap: 16px; padding: 8px 16px 20px; }
+  .accessPage { gap: 0; padding: 0; }
+  .accessBody { gap: 16px; padding: 8px 16px 20px; }
   .pageHeader, .panelHeading, .pagination { align-items: stretch; flex-direction: column; }
   .toolbar { align-items: stretch; }
   .toolbar > *, .toolbar select, .searchField { width: 100%; }

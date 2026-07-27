@@ -882,6 +882,19 @@
   padding: 12px 24px 24px;
 }
 
+.runCommandBar {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.runCommandBar .eyebrow {
+  margin-bottom: 0;
+}
+
 .page[data-agent-testing-page='run-detail'] .pageBody {
   background: var(--page-background-color);
 }
@@ -1038,6 +1051,11 @@
   .headerActions {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .runCommandBar {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .header h1 {

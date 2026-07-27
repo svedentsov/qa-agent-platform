@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { AppHeaderLayoutProvider } from '../../components/containers/AppHeader';
+import searchIconPolicyStyles from '../../components/fluent/SectionSearchIconPolicy.module.css';
 import styles from './AgentTestingSectionShell.module.css';
 
 const contextualAgentTestingPaths = [
@@ -23,7 +25,12 @@ export const isAgentTestingSectionPath = (pathname: string): boolean => (
 );
 
 export const AgentTestingSectionShell = ({ children }: { children: ReactNode }) => (
-  <div className={styles.shell} data-agent-testing-section="true">
-    {children}
-  </div>
+  <AppHeaderLayoutProvider compact sticky>
+    <div
+      className={`${styles.shell} ${searchIconPolicyStyles.withoutDecorativeSearchIcons}`}
+      data-agent-testing-section="true"
+    >
+      {children}
+    </div>
+  </AppHeaderLayoutProvider>
 );

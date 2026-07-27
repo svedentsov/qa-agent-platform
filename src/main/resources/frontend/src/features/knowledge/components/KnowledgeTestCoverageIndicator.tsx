@@ -1,5 +1,6 @@
 import React from 'react';
 import { useKnowledgeTraceability } from '../api/useKnowledgeTraceability';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import styles from './KnowledgeTestCoverageIndicator.module.css';
 
 interface KnowledgeTestCoverageIndicatorProps {
@@ -94,7 +95,7 @@ export const KnowledgeTestRelationsList: React.FC<KnowledgeTestRelationsListProp
   const { linkedTestCases, loading, error, removeRelation } = useKnowledgeTraceability(knowledgePageId);
 
   const handleRemove = async (relationId: string) => {
-    if (window.confirm('Удалить связь с этим тест-кейсом?')) {
+    if (await confirmAction('Удалить связь с этим тест-кейсом?')) {
       await removeRelation(relationId);
       onRemoveRelation?.(relationId);
     }

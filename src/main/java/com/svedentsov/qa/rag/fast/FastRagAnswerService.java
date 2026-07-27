@@ -28,7 +28,7 @@ public class FastRagAnswerService {
         "(?iu)\\b(what|which|who|where|when|how|compare|summarize|analyze|ignore|create|generate|use|"
             + "что|какой|какая|какое|"
             + "кто|где|когда|сколько)\\b");
-    private static final Pattern LEADING_UI_MENTION_PATTERN = Pattern.compile("(?u)^\\s*(?:@[^\\s ]+[\\s ]+)+");
+    private static final Pattern LEADING_UI_MENTION_PATTERN = Pattern.compile("(?u)^\\s*(?:@[^\\s\u00A0]+[\\s\u00A0]+)+");
     private static final Pattern LEADING_KNOWLEDGE_LOOKUP_DIRECTIVE_PATTERN = Pattern.compile(
         "(?iu)^\\s*(?:(?:find|search|lookup|check|confirm)\\s+(?:information|info|facts?|data)?\\s*"
             + "(?:in|from|through|using)\\s+(?:the\\s+)?(?:knowledge\\s+base|indexed\\s+file|index|database|db)"

@@ -132,6 +132,34 @@
     box-shadow: 0 0 0 2px var(--primary-bg);
 }
 
+.input {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 14px;
+}
+
+.input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--primary-bg);
+}
+
+.hint,
+.error {
+    font-size: 12px;
+}
+
+.hint {
+    color: var(--text-secondary);
+}
+
+.error {
+    color: var(--error, #dc2626);
+}
+
 .actions {
     display: flex;
     gap: 12px;

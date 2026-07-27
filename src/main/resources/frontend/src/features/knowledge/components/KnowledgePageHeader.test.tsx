@@ -48,4 +48,15 @@ describe('KnowledgePageHeader', () => {
     expect(props.onSelectSpace).not.toHaveBeenCalled();
   });
 
+  it('uses the global compact page-header contract', () => {
+    renderHeader();
+
+    const header = screen.getByTestId('knowledge-spaces-nav').parentElement?.parentElement;
+
+    expect(header?.getAttribute('data-app-page-header')).toBe('true');
+    expect(header?.getAttribute('data-page-header-layout')).toBe('compact');
+    expect(header?.querySelector('[data-app-page-header-leading="true"]')).toBeTruthy();
+    expect(header?.querySelector('[data-app-page-header-actions="true"]')).toBeTruthy();
+  });
+
 });

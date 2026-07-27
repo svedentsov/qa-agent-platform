@@ -73,7 +73,10 @@ public class FastRagFactAnswerBuilder {
             || lower.contains("владел") || lower.contains("кто");
         if (asksOwner && !OWNER_TOKEN_FIELD_PATTERN.matcher(lower).find())
             attributes.add("owner");
-        if ((lower.contains("rate") && lower.contains("limit")) || lower.contains("лимит"))
+        boolean asksApiRateLimit = lower.contains("rate") && lower.contains("limit")
+            || lower.contains("лимит")
+                && (lower.contains("api") || lower.contains("апи"));
+        if (asksApiRateLimit)
             attributes.add("rate_limit");
         boolean asksToken = lower.contains("token") || lower.contains("токен");
         boolean asksCodeBlock = lower.contains("code block");

@@ -5,6 +5,7 @@ import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeRagRequestArguments;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeRagEvidenceRegistrar;
+import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeTmsEvidenceRegistrar;
 import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.domain.model.RagAnswer;
@@ -49,18 +50,36 @@ public class AgentRuntimeRagService {
     private final TestCaseCrudService testCaseCrudService;
     private final TestCaseSearchService testCaseSearchService;
     private final AgentRuntimeRagEvidenceRegistrar evidenceRegistrar;
+    private final AgentRuntimeTmsEvidenceRegistrar tmsEvidenceRegistrar;
 
     @Autowired
     public AgentRuntimeRagService(
         FastRagAnswerService fastRagAnswerService,
         Optional<TestCaseCrudService> testCaseCrudService,
         Optional<TestCaseSearchService> testCaseSearchService,
-        Optional<AgentRuntimeRagEvidenceRegistrar> evidenceRegistrar
+        Optional<AgentRuntimeRagEvidenceRegistrar> evidenceRegistrar,
+        Optional<AgentRuntimeTmsEvidenceRegistrar> tmsEvidenceRegistrar
     ) {
         this.fastRagAnswerService = fastRagAnswerService;
         this.testCaseCrudService = testCaseCrudService == null ? null : testCaseCrudService.orElse(null);
         this.testCaseSearchService = testCaseSearchService == null ? null : testCaseSearchService.orElse(null);
         this.evidenceRegistrar = evidenceRegistrar == null ? null : evidenceRegistrar.orElse(null);
+        this.tmsEvidenceRegistrar = tmsEvidenceRegistrar == null ? null : tmsEvidenceRegistrar.orElse(null);
+    }
+
+    public AgentRuntimeRagService(
+        FastRagAnswerService fastRagAnswerService,
+        Optional<TestCaseCrudService> testCaseCrudService,
+        Optional<TestCaseSearchService> testCaseSearchService,
+        Optional<AgentRuntimeRagEvidenceRegistrar> evidenceRegistrar
+    ) {
+        this(
+            fastRagAnswerService,
+            testCaseCrudService,
+            testCaseSearchService,
+            evidenceRegistrar,
+            Optional.empty()
+        );
     }
 
     public AgentRuntimeRagService(
@@ -68,7 +87,13 @@ public class AgentRuntimeRagService {
         Optional<TestCaseCrudService> testCaseCrudService,
         Optional<TestCaseSearchService> testCaseSearchService
     ) {
-        this(fastRagAnswerService, testCaseCrudService, testCaseSearchService, Optional.empty());
+        this(
+            fastRagAnswerService,
+            testCaseCrudService,
+            testCaseSearchService,
+            Optional.empty(),
+            Optional.empty()
+        );
     }
 
     AgentRuntimeRagService(
@@ -85,7 +110,7 @@ public class AgentRuntimeRagService {
     public Mono<AgentRuntimeObservation> retrieve(AgentRuntimeDecision decision, AgentRuntimeState state) {
         Optional<UUID> tmsTestCaseId = tmsTestCaseId(decision, state);
         if (tmsTestCaseId.isPresent()) {
-            return retrieveTmsTestCase(tmsTestCaseId.get());
+            return retrieveTmsTestCase(tmsTestCaseId.get(), state);
         }
         if (isTmsTitleLookup(decision, state) && testCaseSearchService != null) {
             return retrieveTmsTitleLookup(decision, state);
@@ -115,7 +140,10 @@ public class AgentRuntimeRagService {
         return evidenceRegistrar == null ? Mono.empty() : evidenceRegistrar.register(state, answer);
     }
 
-    private Mono<AgentRuntimeObservation> retrieveTmsTestCase(UUID testCaseId) {
+    private Mono<AgentRuntimeObservation> retrieveTmsTestCase(
+        UUID testCaseId,
+        AgentRuntimeState state
+    ) {
         if (testCaseCrudService == null) {
             return Mono.just(new AgentRuntimeObservation(
                 "CALL_RAG",
@@ -129,7 +157,11 @@ public class AgentRuntimeRagService {
             ));
         }
         return testCaseCrudService.getTestCase(testCaseId)
-            .map(this::toTmsObservation)
+            .flatMap(testCase -> {
+                String summary = formatTestCase(testCase);
+                return registerTmsEvidence(state, testCase, summary)
+                    .thenReturn(toTmsObservation(testCase));
+            })
             .onErrorResume(error -> Mono.just(new AgentRuntimeObservation(
                 "CALL_RAG",
                 AgentRuntimeObservation.Status.FAILURE,
@@ -155,7 +187,11 @@ public class AgentRuntimeRagService {
                 && attempt.response().content() != null
                 && !attempt.response().content().isEmpty())
             .next()
-            .map(this::toTmsTitleLookupObservation)
+            .flatMap(attempt -> registerTmsTitleLookupEvidence(
+                    state,
+                    attempt.response().content()
+                )
+                .thenReturn(toTmsTitleLookupObservation(attempt)))
             .switchIfEmpty(Mono.just(tmsTitleLookupEmptyObservation(queries.getFirst())))
             .onErrorResume(error -> Mono.just(new AgentRuntimeObservation(
                 "CALL_RAG",
@@ -168,6 +204,25 @@ public class AgentRuntimeRagService {
                     "errorType", error.getClass().getSimpleName()
                 )
             )));
+    }
+
+    private Mono<Void> registerTmsEvidence(
+        AgentRuntimeState state,
+        TestCaseResponse testCase,
+        String excerpt
+    ) {
+        return tmsEvidenceRegistrar == null
+            ? Mono.empty()
+            : tmsEvidenceRegistrar.register(state, testCase, excerpt);
+    }
+
+    private Mono<Void> registerTmsTitleLookupEvidence(
+        AgentRuntimeState state,
+        List<TestCaseResponse> testCases
+    ) {
+        return tmsEvidenceRegistrar == null
+            ? Mono.empty()
+            : tmsEvidenceRegistrar.registerTitleLookup(state, testCases);
     }
 
     private AgentRuntimeObservation toTmsTitleLookupObservation(TmsTitleLookupAttempt attempt) {

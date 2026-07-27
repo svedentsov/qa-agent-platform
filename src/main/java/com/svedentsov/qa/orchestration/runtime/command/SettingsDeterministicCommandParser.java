@@ -10,7 +10,7 @@ final class SettingsDeterministicCommandParser extends MultilingualCommandParser
 
     private static final Pattern SETTING_KEY = Pattern.compile(
             "(?iU)(?:system\\s+setting|setting|settings|настройк\\S*)"
-                    + "[\\s ]*(?:key|ключ)?[\\s ]*[:=]?[\\s ]*([A-Za-z0-9_.-]{3,160})"
+                    + "[\\s\u00A0]*(?:key|ключ)?[\\s\u00A0]*[:=]?[\\s\u00A0]*([A-Za-z0-9_.-]{3,160})"
     );
 
     SettingsDeterministicCommandParser() {

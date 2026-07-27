@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from '../../../../hooks/useRouter';
 import { AppDetailsDrawer } from '../../../../components/fluent/AppDetailsDrawer';
+import { AppPageHeader } from '../../../../components/fluent/AppPageHeader';
 import {
   useCreateScenarioCoverageRecommendation,
   useDeleteScenarioCoverageMatrixView,
@@ -855,14 +856,16 @@ export const ScenarioCoverageMatrixPage: React.FC = () => {
   const selectedCell = data?.selectedCell;
 
   return (
-    <div className={`${styles.page} ${density === 'compact' ? styles.pageCompact : ''} ${colorMode === 'accessible' ? styles.pageAccessiblePalette : ''}`}>
-      <header className={styles.pageHeader}>
-        <div>
-          <nav className={styles.breadcrumb}>Тестирование ИИ-агентов <ChevronRight size={12} /> Матрица покрытия сценариев</nav>
-          <h1>Матрица покрытия сценариев</h1>
-          <p>Карта покрытия тестированием по агентам и измерениям</p>
-        </div>
-        <div className={styles.headerActions}>
+    <div
+      className={`${styles.page} ${density === 'compact' ? styles.pageCompact : ''} ${colorMode === 'accessible' ? styles.pageAccessiblePalette : ''}`}
+      data-agent-testing-page="scenario-coverage-matrix"
+    >
+      <AppPageHeader
+        title="Матрица покрытия сценариев"
+        description={`Карта покрытия тестированием по агентам и измерениям · обновлено ${formatDateTime(data?.header?.updatedAt)}`}
+      />
+      <div className={styles.pageBody} data-agent-testing-body="true">
+        <div className={styles.headerActions} data-agent-testing-toolbar="true">
           <span className={styles.updatedAt}>Обновлено: {formatDateTime(data?.header?.updatedAt)}</span>
           <button type="button" className={styles.secondaryButton} onClick={() => matrixQuery.refetch()} disabled={matrixQuery.isFetching}>
             <RefreshCw size={15} />
@@ -881,7 +884,6 @@ export const ScenarioCoverageMatrixPage: React.FC = () => {
             Настроить матрицу
           </button>
         </div>
-      </header>
 
       <KpiStrip data={data} />
       <SavedViewsBar views={savedViewsQuery.data ?? []} onApply={applySavedView} onDelete={deleteSavedView} />
@@ -1023,6 +1025,7 @@ export const ScenarioCoverageMatrixPage: React.FC = () => {
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}
+      </div>
     </div>
   );
 };

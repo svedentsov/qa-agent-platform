@@ -205,6 +205,38 @@ class BackgroundAuthorizationServiceTest {
     }
 
     @Test
+    void serverFixedIdentityTakesPrecedenceAndCarriesTenantAndProjectScopesIntoLease() {
+        RequestIdentity fixed = RequestIdentity.serverFixed(
+                "e2e-owner",
+                "fixed-user-42",
+                List.of("ADMIN"),
+                List.of(IamPermissionCatalog.PLATFORM_USE),
+                List.of("project-a"),
+                List.of("tenant-a")
+        );
+
+        StepVerifier.create(service.captureLease(
+                                IamPermissionCatalog.PLATFORM_USE,
+                                AuthorizationResourceScope.instance("assistant-turn"))
+                        .flatMap(lease -> service.authorizeSideEffect(
+                                lease,
+                                () -> Mono.deferContextual(context -> {
+                                    RequestIdentity identity = context.get(RequestIdentity.CONTEXT_KEY);
+                                    return Mono.just(List.of(
+                                            identity.userId(),
+                                            identity.projectIds().getFirst(),
+                                            identity.tenantIds().getFirst(),
+                                            Boolean.toString(lease.local())
+                                    ));
+                                })))
+                        .contextWrite(context -> context.put(RequestIdentity.CONTEXT_KEY, fixed)))
+                .expectNext(List.of("fixed-user-42", "project-a", "tenant-a", "false"))
+                .verifyComplete();
+
+        org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).findById(any());
+    }
+
+    @Test
     void externalJwtWithoutRequiredPermissionFailsClosed() {
         Jwt jwt = Jwt.withTokenValue("external-token")
                 .header("alg", "none")

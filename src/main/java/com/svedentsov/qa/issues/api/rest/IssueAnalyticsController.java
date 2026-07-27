@@ -2,6 +2,7 @@ package com.svedentsov.qa.issues.api.rest;
 
 import com.svedentsov.qa.issues.api.dto.IssueAnalyticsDto;
 import com.svedentsov.qa.issues.application.service.IssueAnalyticsService;
+import com.svedentsov.qa.issues.application.service.IssueProjectScopeAuthorizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
@@ -18,6 +19,7 @@ import java.util.UUID;
 public class IssueAnalyticsController {
 
     private final IssueAnalyticsService analyticsService;
+    private final IssueProjectScopeAuthorizer scopeAuthorizer;
 
     @GetMapping("/project/{projectId}")
     public Mono<IssueAnalyticsDto> getProjectAnalytics(
@@ -26,7 +28,8 @@ public class IssueAnalyticsController {
             @RequestParam(required = false) LocalDateTime to) {
         LocalDateTime start = from != null ? from : LocalDateTime.now().minusMonths(1);
         LocalDateTime end = to != null ? to : LocalDateTime.now();
-        return analyticsService.getProjectAnalytics(projectId, start, end)
+        return scopeAuthorizer.requireProjectAccess(projectId)
+                .then(Mono.defer(() -> analyticsService.getProjectAnalytics(projectId, start, end)
                 .zipWith(analyticsService.calculateAverageResolutionTime(projectId, start, end))
                 .zipWith(analyticsService.calculateCycleTime(projectId, start, end))
                 .zipWith(analyticsService.calculateThroughput(projectId, start, end))
@@ -36,7 +39,7 @@ public class IssueAnalyticsController {
                     dto.setAverageCycleTimeHours(tuple.getT1().getT2());
                     dto.setThroughput(tuple.getT2());
                     return dto;
-                });
+                })));
     }
 
     @GetMapping("/project/{projectId}/mttr")
@@ -46,7 +49,8 @@ public class IssueAnalyticsController {
             @RequestParam(required = false) LocalDateTime to) {
         LocalDateTime start = from != null ? from : LocalDateTime.now().minusMonths(1);
         LocalDateTime end = to != null ? to : LocalDateTime.now();
-        return analyticsService.calculateAverageResolutionTime(projectId, start, end);
+        return scopeAuthorizer.requireProjectAccess(projectId)
+                .then(Mono.defer(() -> analyticsService.calculateAverageResolutionTime(projectId, start, end)));
     }
 
     @GetMapping("/project/{projectId}/cycle-time")
@@ -56,7 +60,8 @@ public class IssueAnalyticsController {
             @RequestParam(required = false) LocalDateTime to) {
         LocalDateTime start = from != null ? from : LocalDateTime.now().minusMonths(1);
         LocalDateTime end = to != null ? to : LocalDateTime.now();
-        return analyticsService.calculateCycleTime(projectId, start, end);
+        return scopeAuthorizer.requireProjectAccess(projectId)
+                .then(Mono.defer(() -> analyticsService.calculateCycleTime(projectId, start, end)));
     }
 
     @GetMapping("/project/{projectId}/throughput")
@@ -66,6 +71,7 @@ public class IssueAnalyticsController {
             @RequestParam(required = false) LocalDateTime to) {
         LocalDateTime start = from != null ? from : LocalDateTime.now().minusMonths(1);
         LocalDateTime end = to != null ? to : LocalDateTime.now();
-        return analyticsService.calculateThroughput(projectId, start, end);
+        return scopeAuthorizer.requireProjectAccess(projectId)
+                .then(Mono.defer(() -> analyticsService.calculateThroughput(projectId, start, end)));
     }
 }

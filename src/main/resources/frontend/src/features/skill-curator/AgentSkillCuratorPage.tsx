@@ -495,20 +495,20 @@ export const AgentSkillCuratorPage: React.FC = () => {
             </Button>
           </>
         )}
-      >
-          <form className={styles.inputRow} onSubmit={submitExtract}>
-            <Input
-              className={styles.input}
-              value={trajectoryId}
-              onChange={(event) => setTrajectoryId(event.target.value)}
-              placeholder="UUID траектории"
-              aria-label="UUID траектории"
-            />
-            <Button appearance="secondary" className={styles.button} type="submit" disabled={!canEdit || !trajectoryId.trim() || busy}>
-              <Sparkles size={16} /> Извлечь
-            </Button>
-          </form>
-      </AppPageHeader>
+      />
+
+      <form className={styles.inputRow} onSubmit={submitExtract} aria-label="Извлечение предложения из траектории">
+        <Input
+          className={styles.input}
+          value={trajectoryId}
+          onChange={(event) => setTrajectoryId(event.target.value)}
+          placeholder="UUID траектории"
+          aria-label="UUID траектории"
+        />
+        <Button appearance="secondary" className={styles.button} type="submit" disabled={!canEdit || !trajectoryId.trim() || busy}>
+          <Sparkles size={16} /> Извлечь
+        </Button>
+      </form>
 
       <section className={styles.stats}>
         <div className={styles.stat}>

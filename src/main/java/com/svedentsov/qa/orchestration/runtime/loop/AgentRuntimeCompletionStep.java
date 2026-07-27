@@ -93,10 +93,10 @@ class AgentRuntimeCompletionStep {
             AgentRuntimeState state,
             List<Map<String, Object>> trace,
             int agentCalls,
-            TerminalObservation terminal
+        TerminalObservation terminal
     ) {
         AgentRuntimeStatus status = terminal.status();
-        addFinal(trace, "Agent runtime returned terminal read-only evidence as the final answer.",
+        addFinal(trace, "Агентский режим вернул итоговое наблюдение как финальный ответ.",
                 AgentConversationLoopTraceDetails.answer(terminal.answer()).toMap(), status,
                 state, agentCalls, null);
         return result(terminal.answer(), state, trace, status, List.of());

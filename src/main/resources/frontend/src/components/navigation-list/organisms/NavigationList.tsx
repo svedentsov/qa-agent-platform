@@ -316,25 +316,53 @@ export const NavigationList: React.FC<NavigationListProps> = memo(({
     }
   }, []);
 
-  const handleDrop = useCallback((e: React.DragEvent, dropIndex: number) => {
-    e.preventDefault();
-    if (!canReorder || !onReorder || draggedIndex === null || draggedIndex === dropIndex) {
-      setDraggedIndex(null);
-      setDragOverIndex(null);
-      setIsDragging(false);
-      return;
+  const commitReorder = useCallback((fromIndex: number, toIndex: number) => {
+    if (
+      !canReorder
+      || !onReorder
+      || fromIndex === toIndex
+      || fromIndex < 0
+      || fromIndex >= orderedItems.length
+      || toIndex < 0
+      || toIndex > orderedItems.length
+    ) {
+      return false;
     }
 
     const nextOrderedItems = [...orderedItems];
-    const [draggedItem] = nextOrderedItems.splice(draggedIndex, 1);
-    nextOrderedItems.splice(dropIndex, 0, draggedItem);
+    const [movedItem] = nextOrderedItems.splice(fromIndex, 1);
+    nextOrderedItems.splice(Math.min(toIndex, nextOrderedItems.length), 0, movedItem);
 
     setOrderedItems(nextOrderedItems);
+    onReorder(nextOrderedItems.map(item => item.id));
+    return true;
+  }, [canReorder, onReorder, orderedItems]);
+
+  const handleDrop = useCallback((e: React.DragEvent, dropIndex: number) => {
+    e.preventDefault();
+    if (draggedIndex !== null) {
+      commitReorder(draggedIndex, dropIndex);
+    }
+
     setDraggedIndex(null);
     setDragOverIndex(null);
     setIsDragging(false);
-    onReorder(nextOrderedItems.map(item => item.id));
-  }, [canReorder, draggedIndex, orderedItems, onReorder]);
+  }, [commitReorder, draggedIndex]);
+
+  const handleKeyboardReorder = useCallback((event: React.KeyboardEvent, index: number) => {
+    if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) {
+      return;
+    }
+
+    const nextIndex = event.key === 'ArrowUp' ? index - 1 : index + 1;
+    if (nextIndex < 0 || nextIndex >= orderedItems.length) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    commitReorder(index, nextIndex);
+  }, [commitReorder, orderedItems.length]);
 
   const handleDragEnd = useCallback(() => {
     setDraggedIndex(null);
@@ -422,6 +450,8 @@ export const NavigationList: React.FC<NavigationListProps> = memo(({
             key={item.id}
             data-highlight-id={item.id}
             draggable={canReorder}
+            aria-keyshortcuts={canReorder ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+            onKeyDown={(event) => handleKeyboardReorder(event, index)}
             onDragStart={(e) => handleDragStart(e, index)}
             onDragOver={(e) => handleDragOver(e, index)}
             onDragEnter={(e) => handleDragEnter(e, index)}

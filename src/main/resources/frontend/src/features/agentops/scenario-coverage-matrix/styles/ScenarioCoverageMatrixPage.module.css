@@ -3,7 +3,7 @@
   height: 100%;
   min-height: 100%;
   overflow: auto;
-  padding: var(--density-gap);
+  padding: 0;
   background: var(--page-background-color);
   color: #101828;
 }
@@ -178,6 +178,12 @@
 
 .filterControl {
   min-width: 0;
+}
+
+.pageBody {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 12px 24px 24px;
 }
 
 .filterControl :global(.fui-Select) {

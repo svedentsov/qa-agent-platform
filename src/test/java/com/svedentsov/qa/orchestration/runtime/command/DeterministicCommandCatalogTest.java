@@ -15,12 +15,41 @@ class DeterministicCommandCatalogTest {
         assertThat(catalog.coveredDomains())
                 .containsExactlyInAnyOrder(
                         DeterministicCommandDomain.TMS,
+                        DeterministicCommandDomain.ISSUES,
                         DeterministicCommandDomain.SCHEDULE,
                         DeterministicCommandDomain.INTEGRATION,
                         DeterministicCommandDomain.AGENT_TASK_BOARD,
                         DeterministicCommandDomain.KNOWLEDGE_BASE,
                         DeterministicCommandDomain.SETTINGS
                 );
+    }
+
+    @Test
+    void exposesExactIssueReadCreateAndStatusMutationWithoutExtraApproval() {
+        assertThat(catalog.find(DeterministicCommandDomain.ISSUES, "issue", "list"))
+                .hasValueSatisfying(descriptor -> assertThat(descriptor.requiresConfirmation()).isFalse());
+        assertThat(catalog.find(DeterministicCommandDomain.ISSUES, "issue", "create"))
+                .hasValueSatisfying(descriptor -> assertThat(descriptor.requiresConfirmation()).isFalse());
+        assertThat(catalog.find(DeterministicCommandDomain.ISSUES, "issue", "update_status"))
+                .hasValueSatisfying(descriptor -> assertThat(descriptor.requiresConfirmation()).isFalse());
+        assertThat(catalog.find(
+                DeterministicCommandDomain.ISSUES,
+                "issueDefectJourney",
+                "create"
+        )).hasValueSatisfying(descriptor -> {
+            assertThat(descriptor.requiresConfirmation()).isFalse();
+            assertThat(descriptor.executorBean())
+                    .isEqualTo("issueDefectJourneyCommandExecutor");
+        });
+        assertThat(catalog.find(
+                DeterministicCommandDomain.ISSUES,
+                "issueDefectJourney",
+                "approve"
+        )).hasValueSatisfying(descriptor -> {
+            assertThat(descriptor.requiresConfirmation()).isFalse();
+            assertThat(descriptor.executorBean())
+                    .isEqualTo("issueDefectJourneyCommandExecutor");
+        });
     }
 
     @Test

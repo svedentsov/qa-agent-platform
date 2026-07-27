@@ -27,6 +27,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useRouter } from '../../../../hooks/useRouter';
+import { AppPageHeader } from '../../../../components/fluent/AppPageHeader';
 import {
   useAddReleaseComment,
   useDecideReleaseReviewer,
@@ -221,21 +222,58 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
   };
 
   if (!packageId) {
-    return <div className={styles.emptyState}>Пакет сценариев не выбран.</div>;
+    return (
+      <div className={styles.page} data-agent-testing-page="scenario-release-approval">
+        <AppPageHeader
+          title="Согласование пакета сценариев"
+          description="Пакет сценариев не выбран."
+          actions={(
+            <button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing/scenario-library')} aria-label="Закрыть">
+              <X size={18} />
+            </button>
+          )}
+        />
+        <div className={styles.emptyState}>Выберите пакет в библиотеке сценариев.</div>
+      </div>
+    );
   }
 
   if (approvalQuery.isLoading) {
-    return <div className={styles.emptyState}>Загружаем согласование публикации...</div>;
+    return (
+      <div className={styles.page} data-agent-testing-page="scenario-release-approval">
+        <AppPageHeader
+          title="Согласование пакета сценариев"
+          description={`Загружаем пакет ${packageId}`}
+          actions={(
+            <button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing/scenario-library')} aria-label="Закрыть">
+              <X size={18} />
+            </button>
+          )}
+        />
+        <div className={styles.emptyState}>Загружаем согласование публикации...</div>
+      </div>
+    );
   }
 
   if (approvalQuery.isError || !data) {
     return (
-      <div className={styles.emptyState}>
-        <strong>Не удалось открыть согласование</strong>
-        <button type="button" onClick={() => approvalQuery.refetch()}>
-          <RefreshCw size={16} />
-          Повторить
-        </button>
+      <div className={styles.page} data-agent-testing-page="scenario-release-approval">
+        <AppPageHeader
+          title="Согласование пакета сценариев"
+          description={`Пакет ${packageId}`}
+          actions={(
+            <button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing/scenario-library')} aria-label="Закрыть">
+              <X size={18} />
+            </button>
+          )}
+        />
+        <div className={styles.emptyState}>
+          <strong>Не удалось открыть согласование</strong>
+          <button type="button" onClick={() => approvalQuery.refetch()}>
+            <RefreshCw size={16} />
+            Повторить
+          </button>
+        </div>
       </div>
     );
   }
@@ -317,10 +355,10 @@ export const ScenarioReleaseApprovalPage: React.FC = () => {
   };
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-agent-testing-page="scenario-release-approval">
+      <PackageHeader data={data} busy={busy} compactMode={compactMode} onCompactToggle={() => setCompactMode((value) => !value)} onBack={() => navigate('/ai-agent-testing/scenario-library')} />
       <div className={styles.contentGrid}>
         <div className={styles.mainColumn}>
-          <PackageHeader data={data} busy={busy} compactMode={compactMode} onCompactToggle={() => setCompactMode((value) => !value)} onBack={() => navigate('/ai-agent-testing/scenario-library')} />
           <MetaStrip data={data} />
           <Tabs data={data} />
           <ChangeSummary changes={data.changes} />
@@ -412,23 +450,22 @@ const PackageHeader = ({
   onCompactToggle: () => void;
   onBack: () => void;
 }) => (
-  <header className={styles.header}>
-    <div className={styles.headerText}>
-      <nav className={styles.breadcrumb}>
-        <span>Тестирование ИИ-агентов</span>
-        <ChevronRight size={13} />
-        <span>Библиотека сценариев</span>
-        <ChevronRight size={13} />
-        <span>{data.header.name}</span>
-      </nav>
-      <div className={styles.titleRow}>
-        <h1>Пакет сценариев: {data.header.name}</h1>
+  <>
+    <AppPageHeader
+      title={`Пакет сценариев: ${data.header.name}`}
+      description={`ID пакета: ${data.header.code} · ${data.header.description ?? 'Описание не задано'}`}
+      actions={(
+        <button type="button" className={styles.iconButton} onClick={onBack} aria-label="Закрыть">
+          <X size={18} />
+        </button>
+      )}
+    />
+    <div className={styles.headerToolbar} data-agent-testing-toolbar="true">
+      <div className={styles.releaseMeta}>
         <span className={styles.versionBadge}>{data.header.version}</span>
         <StatusBadge value={data.header.approvalStatus} />
       </div>
-      <p>ID пакета: {data.header.code} · {data.header.description ?? 'Описание не задано'}</p>
-    </div>
-    <div className={styles.headerActions}>
+      <div className={styles.headerActions}>
       <button type="button" className={styles.secondaryButton} disabled={busy}>
         <MoreHorizontal size={16} />
         Еще действия
@@ -440,11 +477,9 @@ const PackageHeader = ({
         <Save size={16} />
         Сохранить черновик
       </button>
-      <button type="button" className={styles.iconButton} onClick={onBack} aria-label="Закрыть">
-        <X size={18} />
-      </button>
+      </div>
     </div>
-  </header>
+  </>
 );
 
 const MetaStrip = ({ data }: { data: ScenarioPackageReleaseReadinessResponse }) => {

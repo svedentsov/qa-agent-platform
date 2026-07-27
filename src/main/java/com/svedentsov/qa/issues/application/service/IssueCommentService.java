@@ -37,24 +37,25 @@ public class IssueCommentService {
 
     @Transactional
     public Mono<IssueCommentDto> addComment(UUID issueId, String content, String createdBy) {
-        return issueRepository.existsById(issueId)
-                .flatMap(exists -> {
-                    if (!exists) {
-                        return Mono.error(new NotFoundException("Задача не найдена: " + issueId));
-                    }
+        return Mono.fromCallable(() -> UUID.fromString(createdBy))
+                .flatMap(authorId -> issueRepository.existsById(issueId)
+                        .flatMap(exists -> {
+                            if (!exists) {
+                                return Mono.error(new NotFoundException("Задача не найдена: " + issueId));
+                            }
 
-                    IssueComment comment = IssueComment.builder()
-                            .id(UUID.randomUUID())
-                            .issueId(issueId)
-                            .content(content)
-                            .authorId(null) // authorId is UUID, controller passes String
-                            .authorType("HUMAN")
-                            .createdAt(OffsetDateTime.now())
-                            .updatedAt(OffsetDateTime.now())
-                            .build();
+                            IssueComment comment = IssueComment.builder()
+                                    .id(UUID.randomUUID())
+                                    .issueId(issueId)
+                                    .content(content)
+                                    .authorId(authorId)
+                                    .authorType("HUMAN")
+                                    .createdAt(OffsetDateTime.now())
+                                    .updatedAt(OffsetDateTime.now())
+                                    .build();
 
-                    return entityTemplate.insert(IssueComment.class).using(comment);
-                })
+                            return entityTemplate.insert(IssueComment.class).using(comment);
+                        }))
                 .map(mapper::toCommentDto)
                 .doOnSuccess(comment -> log.info("Добавлен комментарий к задаче {} от {}", issueId, createdBy));
     }

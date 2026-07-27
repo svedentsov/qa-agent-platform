@@ -10,7 +10,9 @@
 
 .layout {
     display: flex;
-    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
     width: 100%;
     overflow: hidden;
 }

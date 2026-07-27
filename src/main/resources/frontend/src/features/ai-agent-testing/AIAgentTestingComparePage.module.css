@@ -76,6 +76,12 @@
   gap: 8px;
 }
 
+.commandBar {
+  display: flex;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
 .iconButton,
 .primaryButton,
 .secondaryButton,

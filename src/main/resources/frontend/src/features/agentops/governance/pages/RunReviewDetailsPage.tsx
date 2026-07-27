@@ -257,10 +257,23 @@ export const RunReviewDetailsPage: React.FC = () => {
   }
 
   return (
-    <AgentOpsGovernanceTemplate title="Детали прогона" subtitle={display(data.header.agentName)} hideHeader>
+    <AgentOpsGovernanceTemplate
+      title={display(data.header.agentName)}
+      subtitle={`${display(data.header.scenario)} · ${display(data.header.modelName)}`}
+      meta={(
+        <>
+          <span className={`${styles.statusPill} ${statusTone(data.header.verdict ?? data.header.status)}`}>{labelForValue(data.header.verdict ?? data.header.status)}</span>
+          <strong>{formatPercent(data.header.score)}</strong>
+        </>
+      )}
+      toolbar={(
+        <Button type="button" onClick={() => void details.refetch()} disabled={details.isFetching}>
+          <RefreshCw size={15} />
+          {details.isFetching ? 'Обновляем' : 'Обновить'}
+        </Button>
+      )}
+    >
       <div className={styles.runReviewShell}>
-        <RunReviewHeader data={data} onRefresh={() => void details.refetch()} refreshing={details.isFetching} />
-
         <section className={styles.runReviewSummaryGrid}>
           <SummaryCell label="ID прогона" value={data.header.displayRunId ?? data.header.runId} />
           <SummaryCell label="Агент" value={data.header.agentName} />

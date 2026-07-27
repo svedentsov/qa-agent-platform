@@ -13,7 +13,7 @@ final class AgentTaskDeterministicCommandParser extends MultilingualCommandParse
     );
     private static final Pattern TEXT_ID = Pattern.compile(
             "(?iU)(?:agent\\s+task|task\\s+board\\s+task|агентск\\S*\\s+задач\\S*)"
-                    + "[\\s ]*(?:#|id|№|номер)?[\\s ]*(" + UUID_REGEX + ")"
+                    + "[\\s\u00A0]*(?:#|id|№|номер)?[\\s\u00A0]*(" + UUID_REGEX + ")"
     );
 
     AgentTaskDeterministicCommandParser() {

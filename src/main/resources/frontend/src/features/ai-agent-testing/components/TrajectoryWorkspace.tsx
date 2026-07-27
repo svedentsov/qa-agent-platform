@@ -194,13 +194,12 @@ export const TrajectoryWorkspace = ({
               </Button>
             </>
           )}
-        >
-          <Text size={200}>
-            {runtimeSessionId ? compactId(runtimeSessionId) : selectedTrajectory ? compactId(selectedTrajectory.sessionId) : 'Сессия не выбрана'}
-          </Text>
-        </AppPageHeader>
+        />
 
         <div className={styles.pageBody} data-agent-testing-body="true">
+        <Text size={200}>
+          {runtimeSessionId ? compactId(runtimeSessionId) : selectedTrajectory ? compactId(selectedTrajectory.sessionId) : 'Сессия не выбрана'}
+        </Text>
         <form data-agent-testing-filter="true" onSubmit={onSubmitFilters}>
           <AppFilterBar
             label="Поиск записей выполнения"

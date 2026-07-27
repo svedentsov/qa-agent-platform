@@ -1,6 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime.command;
 
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeObservation;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
 
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 
@@ -93,10 +94,11 @@ class AgentRuntimeDeterministicCommandExecutorTest {
                 }
         );
         DeterministicCommandExtraction command = scheduleCommand();
+        AgentRuntimeState runtimeState = new AgentRuntimeState(null, null, null, List.of(), 0);
 
         StepVerifier.create(executor.executeApproved(
                         AgentRuntimeDecision.deterministicCommand(command.toMap(), "update cron"),
-                        null,
+                        runtimeState,
                         UUID.randomUUID(),
                         "approval-42"
                 ))
@@ -112,6 +114,7 @@ class AgentRuntimeDeterministicCommandExecutorTest {
 
         assertThat(commandExecutor.executions).hasValue(1);
         assertThat(commandExecutor.lastRequest.get().confirmed()).isTrue();
+        assertThat(commandExecutor.lastRequest.get().runtimeState()).isSameAs(runtimeState);
     }
 
     @Test
@@ -182,6 +185,58 @@ class AgentRuntimeDeterministicCommandExecutorTest {
                             .containsEntry("commandStatus", DeterministicCommandExecutionStatus.VALIDATION_FAILED.name())
                             .containsEntry("terminalAnswer", true)
                             .containsEntry("terminalAnswerReason", "DETERMINISTIC_COMMAND_VALIDATION_FAILED");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void executionFailureIsTerminalAndCannotFallBackToAnotherMutatingCapability() {
+        DeterministicCommandExecutor commandExecutor = new DeterministicCommandExecutor() {
+            @Override
+            public boolean supports(DeterministicCommandExtraction command) {
+                return true;
+            }
+
+            @Override
+            public Mono<DeterministicCommandExecutionResult> execute(
+                    DeterministicCommandExecutionRequest request
+            ) {
+                return Mono.error(new IllegalStateException("source handoff failed"));
+            }
+        };
+        AgentRuntimeDeterministicCommandExecutor executor =
+                new AgentRuntimeDeterministicCommandExecutor(
+                        new DeterministicCommandRouter(
+                                new DeterministicCommandCatalog(),
+                                List.of(commandExecutor)
+                        ),
+                        null,
+                        null
+                );
+
+        StepVerifier.create(executor.execute(
+                        AgentRuntimeDecision.deterministicCommand(
+                                tmsCreateCommandWithoutProject()
+                                        .withTargetId(UUID.randomUUID().toString())
+                                        .toMap(),
+                                "create test case"
+                        ),
+                        null,
+                        UUID.randomUUID()
+                ))
+                .assertNext(observation -> {
+                    assertThat(observation.status())
+                            .isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.details())
+                            .containsEntry(
+                                    "commandStatus",
+                                    DeterministicCommandExecutionStatus.FAILED.name()
+                            )
+                            .containsEntry("terminalAnswer", true)
+                            .containsEntry(
+                                    "terminalAnswerReason",
+                                    "DETERMINISTIC_COMMAND_EXECUTION_FAILED"
+                            );
                 })
                 .verifyComplete();
     }

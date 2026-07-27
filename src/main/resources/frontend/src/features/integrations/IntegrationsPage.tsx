@@ -7,7 +7,16 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api, IntegrationDto } from '../../api';
-import { Button, FilterSidebar, Heading, SearchInput, SectionHeader } from '../../components';
+import { confirmAction } from '@/components/confirmation/confirmAction';
+import {
+    Button,
+    FilterSidebar,
+    Heading,
+    SearchInput,
+    SectionHeader,
+    SidebarToggleButton,
+} from '../../components';
+import { SidebarLayoutShell } from '../../components/containers';
 import {
     CHECKBOX_COLUMN_WIDTH,
     ColumnDef,
@@ -251,11 +260,11 @@ export const IntegrationsPage: FC = () => {
         setPanelState({ isOpen: true, integrationId: integration.id });
     }, []);
 
-    const handleDelete = useCallback((integration: IntegrationDto) => {
+    const handleDelete = useCallback(async (integration: IntegrationDto) => {
         if (!integration.id) {
             return;
         }
-        if (confirm('Удалить интеграцию?')) {
+        if (await confirmAction('Удалить интеграцию?')) {
             deleteMutation.mutate(integration.id);
         }
     }, [deleteMutation]);
@@ -335,20 +344,17 @@ export const IntegrationsPage: FC = () => {
 
     return (
         <div className={containerClass}>
-            <div className={sharedStyles.layout}>
-                <FilterSidebar
-                    title="Тип интеграции"
-                    items={sidebarItems}
-                    activeId={typeFilter}
-                    onSelect={setTypeFilter}
-                />
-                <div className={sharedStyles.content}>
+            <SidebarLayoutShell
+                header={(
                     <SectionHeader
+                        className={styles.pageHeader}
                         isPageHeader
+                        icon={<SidebarToggleButton sidebarLabel="фильтры интеграций" />}
                         title={<Heading level={2}>Интеграции</Heading>}
                         actions={
                             <>
                                 <SearchInput
+                                    wrapperClassName={styles.searchFilter}
                                     value={searchTerm}
                                     onChange={setSearchTerm}
                                     placeholder="Найти интеграцию..."
@@ -364,7 +370,20 @@ export const IntegrationsPage: FC = () => {
                             </>
                         }
                     />
-
+                )}
+                sidebar={(
+                    <FilterSidebar
+                        className={styles.filterSidebar}
+                        title="Тип интеграции"
+                        items={sidebarItems}
+                        activeId={typeFilter}
+                        onSelect={setTypeFilter}
+                    />
+                )}
+                persistenceKey="integrations-filter-list"
+                workspaceClassName={`${sharedStyles.layout} ${styles.pageLayout}`}
+                contentClassName={sharedStyles.content}
+            >
                     <div className={sharedStyles.contentInner}>
                         <DataTable<IntegrationDto>
                             className={styles.tableWrapper}
@@ -387,8 +406,7 @@ export const IntegrationsPage: FC = () => {
                             emptyMessage={searchTerm ? 'Интеграции не найдены' : 'Нет активных интеграций'}
                         />
                     </div>
-                </div>
-            </div>
+            </SidebarLayoutShell>
 
             <IntegrationTypeModal
                 isOpen={isTypeModalOpen}

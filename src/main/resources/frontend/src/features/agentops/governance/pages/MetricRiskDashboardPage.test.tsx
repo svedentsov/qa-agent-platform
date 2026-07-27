@@ -191,7 +191,100 @@ const dashboard: MetricRiskDashboardResponse = {
   pageMeta: { limit: 20, returnedLatestRuns: 1, totalMetricResults: 5, totalBaselineResults: 5 },
 };
 
-const renderDashboard = (pathname = '/agentops/metrics/hallucination_risk/risk-dashboard') => {
+const noDataDashboard: MetricRiskDashboardResponse = {
+  ...dashboard,
+  headerMeta: {
+    ...dashboard.headerMeta,
+    baselineFound: false,
+    dataFreshness: 'нет данных',
+  },
+  summary: {
+    ...dashboard.summary,
+    currentValue: null,
+    formattedValue: null,
+    baselineValue: null,
+    delta: null,
+    formattedDelta: null,
+    formattedDeltaPercent: null,
+    status: 'no_data',
+    statusReasons: ['Нет фактических результатов метрики за выбранный период.'],
+  },
+  status: 'no_data',
+  hardGate: {
+    enabled: true,
+    evaluated: false,
+    passed: false,
+    failThreshold: 0.15,
+    formattedFailThreshold: '15%',
+    reason: 'Нет числового значения за период; контрольный порог не оценён.',
+  },
+  trend: [],
+  distribution: { ...dashboard.distribution!, buckets: [] },
+  agentBreakdown: [],
+  modelBreakdown: [],
+  scenarioPackageBreakdown: [],
+  baselineComparison: [],
+  latestRuns: [
+    {
+      runId: 'run-no-data-1',
+      calculatedAt: '2026-05-07T09:00:00Z',
+      agentName: 'SeedAgent',
+      status: 'no_data',
+      comment: 'Metric formula operands are missing or the expression is unsupported',
+      inspectorPath: '/agentops/run-inspector?runId=run-no-data-1&selectedMetricCode=seed_stability',
+    },
+    {
+      runId: 'run-no-data-2',
+      calculatedAt: '2026-05-06T09:00:00Z',
+      agentName: 'ReplayAgent',
+      status: 'no_data',
+      comment: 'Metric formula operands are missing or the expression is unsupported',
+    },
+  ],
+  sourceSignals: [],
+  dataQuality: {
+    status: 'no_data',
+    currentSamples: 0,
+    baselineSamples: 0,
+    currentAttempts: 2,
+    baselineAttempts: 1,
+    missingCurrentValues: 2,
+    missingBaselineValues: 1,
+    sourceSignalCount: 0,
+    latestAttemptAt: '2026-05-07T09:00:00Z',
+    collectionIssues: [
+      {
+        reason: 'Metric formula operands are missing or the expression is unsupported',
+        count: 2,
+      },
+    ],
+    warnings: ['За выбранный период было 2 попытки расчёта, но ни одна не дала числового значения.'],
+  },
+  anomalies: [],
+  relatedMetrics: [],
+  recommendedActions: [],
+  analysisPanel: {
+    detectedAnomalies: [],
+    affectedAgents: [],
+    affectedModels: [],
+    possibleCauses: [],
+    recommendedActions: [],
+    relatedLinks: [],
+  },
+  pageMeta: {
+    limit: 20,
+    returnedLatestRuns: 2,
+    totalMetricResults: 0,
+    totalBaselineResults: 0,
+    totalMetricAttempts: 2,
+    totalBaselineAttempts: 1,
+  },
+};
+
+const renderDashboard = (
+  pathname = '/agentops/metrics/hallucination_risk/risk-dashboard',
+  response: MetricRiskDashboardResponse = dashboard
+) => {
   const navigate = vi.fn();
   vi.mocked(useRouter).mockReturnValue({
     pathname,
@@ -200,14 +293,14 @@ const renderDashboard = (pathname = '/agentops/metrics/hallucination_risk/risk-d
     navigate,
   });
   vi.mocked(useMetricRiskDashboard).mockReturnValue({
-    data: dashboard,
+    data: response,
     isLoading: false,
     isFetching: false,
     error: null,
     refetch: vi.fn(),
   } as unknown as ReturnType<typeof useMetricRiskDashboard>);
   vi.mocked(useMetricRiskDashboardRuns).mockReturnValue({
-    data: dashboard.latestRuns,
+    data: response.latestRuns,
     isLoading: false,
     isFetching: false,
     error: null,
@@ -273,6 +366,26 @@ describe('Страница панели риска метрики', () => {
 
     fireEvent.click(screen.getAllByTitle('Инспектор запуска')[0]);
     expect(navigate).toHaveBeenCalledWith('/agentops/run-inspector?runId=run-1&selectedMetricCode=hallucination_risk');
+  });
+
+  it('отделяет неуспешные попытки расчёта от фактических измерений', () => {
+    const { navigate } = renderDashboard(
+      '/agentops/metrics/seed_stability/risk-dashboard',
+      noDataDashboard
+    );
+
+    expect(screen.getByTestId('metric-risk-no-data')).toBeTruthy();
+    expect(screen.getByText('Метрика не рассчитана')).toBeTruthy();
+    expect(screen.getByText(/найдено 2 попытки расчёта/)).toBeTruthy();
+    expect(screen.getAllByText('Не хватает операндов формулы или выражение пока не поддерживается.')).toHaveLength(3);
+    expect(screen.getByText('Metric formula operands are missing or the expression is unsupported')).toBeTruthy();
+    expect(screen.getByText('SeedAgent')).toBeTruthy();
+    expect(screen.getByText('ReplayAgent')).toBeTruthy();
+    expect(screen.queryByText('Распределение')).toBeNull();
+    expect(screen.queryByText('0% к базовой линии')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть источник расчёта SeedAgent' }));
+    expect(navigate).toHaveBeenCalledWith('/agentops/run-inspector?runId=run-no-data-1&selectedMetricCode=seed_stability');
   });
 
   it('перенаправляет резервный маршрут без metricCode в каталог метрик', () => {

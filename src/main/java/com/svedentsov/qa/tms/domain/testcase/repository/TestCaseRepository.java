@@ -42,6 +42,8 @@ public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
 
     Mono<TestCase> findByTitleAndProjectId(String title, UUID projectId);
 
+    Mono<TestCase> findByAgentCreationTurnId(UUID agentCreationTurnId);
+
     @Query("""
             SELECT *
             FROM test_cases

@@ -1,25 +1,12 @@
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { 
-  GitBranch, 
-  Loader2, 
-  AlertTriangle, 
-  FileText,
-  ExternalLink,
-  Link2,
-  Sparkles,
-  Trash2,
-  Plus,
-  Network,
-  ChevronDown,
-  ChevronUp
-} from 'lucide-react';
-import { 
-  getRelationsForKnowledgePage,
-  deleteRelation,
-  autoLinkKnowledgePage,
-  KnowledgeTestRelation
-} from '../api/knowledgeTraceabilityApi';
+import React, { useMemo } from 'react';
+import { AlertTriangle, ExternalLink, FileText, GitBranch, Loader2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  getKnowledgePageLinks,
+  getLinkTypeLabel,
+  type LinkType,
+  type TraceabilityLinkDto,
+} from '../../tms/api/traceabilityApi';
 import { useRouter } from '../../../hooks/useRouter';
 import styles from './KnowledgeTraceabilityPanel.module.css';
 
@@ -28,101 +15,50 @@ interface KnowledgeTraceabilityPanelProps {
 }
 
 /**
- * Расширенная панель отслеживания связей для страницы Базы знаний.
- * Показывает связанные тест-кейсы, покрытие и позволяет управлять связями.
+ * Обратная сторона единой TMS traceability-связи.
+ *
+ * Компонент намеренно читает тот же traceability_links-контур, в который пишет
+ * Traceability tab тест-кейса. Это исключает рассинхронизацию с устаревшей
+ * knowledge_test_relations таблицей.
  */
 export const KnowledgeTraceabilityPanel: React.FC<KnowledgeTraceabilityPanelProps> = ({
-  knowledgePageId
+  knowledgePageId,
 }) => {
   const navigate = useRouter().navigate;
-  const queryClient = useQueryClient();
-  const [showGraph, setShowGraph] = useState(false);
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
-
-  // Загрузка связей
-  const { 
-    data: relations = [], 
-    isLoading, 
+  const {
+    data: links = [],
+    isLoading,
     error,
-    refetch 
-  } = useQuery<KnowledgeTestRelation[]>({
-    queryKey: ['traceability', 'relations', knowledgePageId],
-    queryFn: () => getRelationsForKnowledgePage(knowledgePageId),
-    enabled: !!knowledgePageId
+    refetch,
+  } = useQuery<TraceabilityLinkDto[]>({
+    queryKey: ['traceability', 'knowledge-page', knowledgePageId],
+    queryFn: () => getKnowledgePageLinks(knowledgePageId),
+    enabled: Boolean(knowledgePageId),
   });
 
-  // Мутация для автоматического связывания
-  const autoLinkMutation = useMutation({
-    mutationFn: () => autoLinkKnowledgePage(knowledgePageId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['traceability', 'relations', knowledgePageId] });
-    }
-  });
-
-  // Мутация для удаления связи
-  const deleteMutation = useMutation({
-    mutationFn: (relationId: string) => deleteRelation(relationId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['traceability', 'relations', knowledgePageId] });
-    }
-  });
-
-  // Группировка по типу связи
-  const groupedRelations = React.useMemo(() => {
-    const groups: Record<string, KnowledgeTestRelation[]> = {};
-    relations.forEach(relation => {
-      const type = relation.relationType || 'covers';
-      if (!groups[type]) {
-        groups[type] = [];
-      }
-      groups[type].push(relation);
-    });
-    return groups;
-  }, [relations]);
-
-  // Переключение группы
-  const toggleGroup = (groupKey: string) => {
-    setExpandedGroups(prev => ({
-      ...prev,
-      [groupKey]: !prev[groupKey]
-    }));
-  };
-
-  // Форматирование даты
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('ru-RU', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric'
-    });
-  };
-
-  // Получить название типа связи
-  const getRelationTypeLabel = (type: string) => {
-    const labels: Record<string, string> = {
-      'covers': 'Покрывает',
-      'validates': 'Валидирует',
-      'references': 'Ссылается',
-      'depends_on': 'Зависит от'
-    };
-    return labels[type] || type;
-  };
+  const groupedLinks = useMemo(() => {
+    return links.reduce<Record<string, TraceabilityLinkDto[]>>((groups, link) => {
+      const key = link.linkType;
+      groups[key] = [...(groups[key] || []), link];
+      return groups;
+    }, {});
+  }, [links]);
 
   if (isLoading) {
     return (
-      <div className={styles.loading}>
+      <div className={styles.loading} role="status">
         <Loader2 className="animate-spin" size={20} />
-        <span>Загрузка связей...</span>
+        <span>Загрузка связанных тест-кейсов…</span>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className={styles.error}>
+      <div className={styles.error} role="alert">
         <AlertTriangle size={20} />
-        <span>Ошибка загрузки</span>
-        <button onClick={() => refetch()} className={styles.retryBtn}>
+        <span>Не удалось загрузить связанные тест-кейсы</span>
+        <button type="button" onClick={() => refetch()} className={styles.retryBtn}>
           Повторить
         </button>
       </div>
@@ -130,129 +66,63 @@ export const KnowledgeTraceabilityPanel: React.FC<KnowledgeTraceabilityPanelProp
   }
 
   return (
-    <div className={styles.panel}>
-      {/* Заголовок с действиями */}
+    <section className={styles.panel} aria-label="Связанные тест-кейсы">
       <div className={styles.header}>
         <div className={styles.titleRow}>
           <GitBranch size={18} />
-          <h4 className={styles.title}>Отслеживание</h4>
+          <h2 className={styles.title}>Связанные тест-кейсы</h2>
         </div>
-        <div className={styles.actions}>
-          <button
-            className={styles.actionBtn}
-            onClick={() => setShowGraph(!showGraph)}
-            title="Показать граф связей"
-          >
-            <Network size={14} />
-          </button>
-          <button
-            className={styles.actionBtn}
-            onClick={() => autoLinkMutation.mutate()}
-            disabled={autoLinkMutation.isPending}
-            title="ИИ-связывание"
-          >
-            <Sparkles size={14} />
-            {autoLinkMutation.isPending && <Loader2 className="animate-spin" size={12} />}
-          </button>
+        <div className={styles.stats}>
+          <span className={styles.statItem}>{links.length}</span>
         </div>
       </div>
 
-      {/* Список связей */}
-      {relations.length === 0 ? (
+      {links.length === 0 ? (
         <div className={styles.emptyState}>
           <GitBranch size={32} className={styles.emptyIcon} />
-          <p>Нет связанных тест-кейсов</p>
-          <button 
-            className={styles.autoLinkBtn}
-            onClick={() => autoLinkMutation.mutate()}
-            disabled={autoLinkMutation.isPending}
-          >
-            <Sparkles size={14} />
-            ИИ-связывание
-          </button>
+          <p>Нет связей с тест-кейсами</p>
+          <small>Связь можно добавить на вкладке «Отслеживание» тест-кейса.</small>
         </div>
       ) : (
-        <div className={styles.relationsList}>
-          {Object.entries(groupedRelations).map(([relationType, typeRelations]) => (
-            <div key={relationType} className={styles.relationGroup}>
-              <div 
-                className={styles.groupHeader}
-                onClick={() => toggleGroup(relationType)}
-              >
-                <div className={styles.groupInfo}>
-                  <span className={styles.groupLabel}>
-                    {getRelationTypeLabel(relationType)}
-                  </span>
-                  <span className={styles.groupCount}>{typeRelations.length}</span>
-                </div>
-                {expandedGroups[relationType] ? (
-                  <ChevronUp size={14} />
-                ) : (
-                  <ChevronDown size={14} />
-                )}
+        <div className={styles.linksList}>
+          {Object.entries(groupedLinks).map(([linkType, typeLinks]) => (
+            <div key={linkType} className={styles.linkGroup}>
+              <div className={styles.groupHeader}>
+                <span className={styles.groupLabel}>
+                  {getLinkTypeLabel(linkType as LinkType)}
+                </span>
+                <span className={styles.groupCount}>{typeLinks.length}</span>
               </div>
-              
-              {(expandedGroups[relationType] === undefined || expandedGroups[relationType]) && (
-                <div className={styles.relationCards}>
-                  {typeRelations.map(relation => (
-                    <div key={relation.id} className={styles.relationCard}>
-                      <div 
-                        className={styles.relationInfo}
-                        onClick={() => navigate(`/tms/${relation.testCaseId}/edit`)}
-                      >
-                        <div className={styles.relationIcon}>
-                          <FileText size={14} />
-                        </div>
-                        <div className={styles.relationContent}>
-                          <span className={styles.relationTitle}>
-                            Тест-кейс #{relation.testCaseId.slice(0, 8)}
-                          </span>
-                          <div className={styles.relationMeta}>
-                            <span className={styles.relationDate}>
-                              {formatDate(relation.createdAt)}
-                            </span>
-                            {relation.createdByAi && (
-                              <span className={styles.aiBadge}>ИИ</span>
-                            )}
-                            {relation.confidenceScore !== undefined && (
-                              <span className={styles.confidence}>
-                                {Math.round(relation.confidenceScore * 100)}%
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <ExternalLink size={12} className={styles.externalIcon} />
-                      </div>
-                      <button
-                        className={styles.deleteBtn}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteMutation.mutate(relation.id);
-                        }}
-                        title="Удалить связь"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div className={styles.linkCards}>
+                {typeLinks.map((link) => (
+                  <button
+                    type="button"
+                    key={link.id}
+                    className={styles.linkCard}
+                    onClick={() => navigate(`/tms/${link.sourceEntityId}/edit?tab=traceability`)}
+                    aria-label={`Открыть тест-кейс ${link.sourceEntityId}`}
+                  >
+                    <span className={styles.linkIcon}>
+                      <FileText size={15} />
+                    </span>
+                    <span className={styles.linkContent}>
+                      <span className={styles.linkTitle}>Тест-кейс {link.sourceEntityId}</span>
+                      <span className={styles.linkMeta}>
+                        <span className={styles.linkDate}>
+                          {new Date(link.createdAt).toLocaleString('ru-RU')}
+                        </span>
+                        {link.isManual && <span className={styles.manualBadge}>Вручную</span>}
+                      </span>
+                    </span>
+                    <ExternalLink size={14} className={styles.linkArrow} />
+                  </button>
+                ))}
+              </div>
             </div>
           ))}
         </div>
       )}
-
-      {/* Визуализация графа (пока свернута) */}
-      {showGraph && (
-        <div className={styles.graphSection}>
-          <div className={styles.graphPlaceholder}>
-            <Network size={24} />
-            <span>Визуализация графа связей</span>
-            <small>Будет реализовано в следующей итерации</small>
-          </div>
-        </div>
-      )}
-    </div>
+    </section>
   );
 };
 

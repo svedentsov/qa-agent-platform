@@ -20,20 +20,9 @@ import {
 
 const DEFAULT_SENSITIVITY_PERCENT = 10;
 
-const clampMetricInputValue = (value: string): string => {
-  if (value.trim() === '') {
-    return '';
-  }
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) {
-    return value;
-  }
-  return String(Math.min(1, Math.max(0, numeric)));
-};
-
 const metricSeedValue = (rule: EvaluationModelRuleResponse): string => {
   const candidate = rule.targetValue ?? rule.warnThreshold ?? rule.failThreshold ?? rule.minValue ?? 0;
-  return clampMetricInputValue(String(candidate));
+  return String(candidate);
 };
 
 const buildSeedInputs = (rules: EvaluationModelRuleResponse[]): Record<string, string> =>
@@ -46,7 +35,8 @@ const buildSeedInputs = (rules: EvaluationModelRuleResponse[]): Record<string, s
 const numericMetricValues = (inputs: Record<string, string>): Record<string, number> =>
   Object.fromEntries(
     Object.entries(inputs)
-      .map(([code, value]) => [code, Number(clampMetricInputValue(value))])
+      .filter(([, value]) => value.trim() !== '')
+      .map(([code, value]) => [code, Number(value)])
       .filter(([, value]) => Number.isFinite(value))
   ) as Record<string, number>;
 
@@ -57,15 +47,15 @@ const metricValuesFromScenario = (scenario?: WhatIfScenarioResponse | null): Rec
   }
   return Object.fromEntries(
     Object.entries(metricValues as Record<string, unknown>)
-      .map(([code, value]) => [code, clampMetricInputValue(typeof value === 'number' ? String(value) : String(value ?? ''))])
-      .filter(([, value]) => value !== '')
+      .map(([code, value]) => [code, typeof value === 'number' ? String(value) : String(value ?? '').trim()])
+      .filter(([, value]) => value !== '' && Number.isFinite(Number(value)))
   );
 };
 
 const metricValuesFromSimulation = (simulation?: ScoringSimulationResponse | null): Record<string, string> | null => {
   const entries = (simulation?.metricScores ?? [])
     .filter((score) => score.metricCode && typeof score.rawValue === 'number' && Number.isFinite(score.rawValue))
-    .map((score) => [score.metricCode, clampMetricInputValue(String(score.rawValue))] as const);
+    .map((score) => [score.metricCode, String(score.rawValue)] as const);
   return entries.length ? Object.fromEntries(entries) : null;
 };
 
@@ -282,7 +272,7 @@ export const FormulaLabPage: React.FC = () => {
           setScenarioName('');
         }}
         onMetricInputChange={(metricCode, value) => {
-          setMetricInputs((current) => ({ ...current, [metricCode]: clampMetricInputValue(value) }));
+          setMetricInputs((current) => ({ ...current, [metricCode]: value }));
         }}
         onScenarioNameChange={setScenarioName}
         onReset={resetInputs}

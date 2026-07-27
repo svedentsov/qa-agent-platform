@@ -8,6 +8,7 @@ import {
   CommentTypeType
 } from '../types';
 import { Heading } from '../../../components/elements';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import styles from './CommentsPanel.module.css';
 
 interface CommentsPanelProps {
@@ -238,8 +239,8 @@ export const CommentsPanel: React.FC<CommentsPanelProps> = ({ testCaseId }) => {
                 setEditingComment(c);
                 setEditContent(c.content);
               }}
-              onDelete={(id) => {
-                if (confirm('Удалить комментарий?')) {
+              onDelete={async (id) => {
+                if (await confirmAction('Удалить комментарий?')) {
                   deleteMutation.mutate(id);
                 }
               }}

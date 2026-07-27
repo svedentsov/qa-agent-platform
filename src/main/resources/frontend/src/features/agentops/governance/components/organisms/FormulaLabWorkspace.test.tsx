@@ -76,6 +76,28 @@ const configuration = {
       included: true,
       sortOrder: 2,
     },
+    {
+      id: 'rule-budget',
+      metricId: 'metric-budget',
+      metricCode: 'budget_usage_percent',
+      metricName: 'Budget usage',
+      metricDescription: 'Budget share consumed by the run',
+      metricDirection: 'lower_is_better',
+      metricUnit: 'percent',
+      groupId: 'group-performance',
+      groupCode: 'performance',
+      groupName: 'Performance',
+      weightPercent: 0,
+      minValue: 0,
+      targetValue: 0.7,
+      warnThreshold: 0.9,
+      failThreshold: 1,
+      aggregation: 'average',
+      normalization: 'min_max_inverse',
+      hardGate: false,
+      included: true,
+      sortOrder: 3,
+    },
   ],
   formulaPreview: {
     expression: 'Итоговый балл = Σ(вес × нормализованное значение)',
@@ -184,7 +206,7 @@ const renderWorkspace = (overrides: Partial<React.ComponentProps<typeof FormulaL
     configuration,
     scenarios: [scenario],
     openedScenario: null,
-    metricInputs: { accuracy: '0.86', p95_latency: '1250' },
+    metricInputs: { accuracy: '0.86', p95_latency: '1250', budget_usage_percent: '0.7' },
     simulation,
     scenarioName: 'Базовый сценарий Q2',
     isLoading: false,
@@ -245,11 +267,16 @@ describe('FormulaLabWorkspace', () => {
 
     const accuracySlider = screen.getAllByRole('slider')[0] as HTMLInputElement;
     const latencySlider = screen.getAllByRole('slider')[1] as HTMLInputElement;
+    const budgetSlider = screen.getAllByRole('slider')[2] as HTMLInputElement;
     const latencyInput = screen.getAllByRole('spinbutton')[1] as HTMLInputElement;
+    const budgetInput = screen.getAllByRole('spinbutton')[2] as HTMLInputElement;
 
     expect(accuracySlider.max).toBe('1');
-    expect(latencySlider.max).toBe('1');
-    expect(latencySlider.value).toBe('1');
-    expect(latencyInput.value).toBe('1');
+    expect(latencySlider.max).toBe('1000');
+    expect(latencySlider.value).toBe('1000');
+    expect(latencyInput.value).toBe('1250');
+    expect(budgetSlider.max).toBe('1');
+    expect(budgetSlider.value).toBe('0.7');
+    expect(budgetInput.value).toBe('0.7');
   });
 });

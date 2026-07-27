@@ -15,10 +15,41 @@ const renderFluent = (node: ReactNode) => render(
 
 describe('Fluent application adapters', () => {
   it('renders a single page-level heading', () => {
-    renderFluent(<AppPageHeader title="Пользователи" description="Управление доступом" />);
+    renderFluent(
+      <AppPageHeader
+        title="Пользователи"
+        eyebrow="Администрирование"
+        description="Управление доступом"
+        actions={<button type="button">Добавить</button>}
+      />,
+    );
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Пользователи' })).toBeTruthy();
+    const heading = screen.getByRole('heading', { level: 1, name: 'Пользователи' });
+    const header = heading.closest('header');
+
+    expect(heading).toBeTruthy();
+    expect(header?.getAttribute('data-app-page-header')).toBe('true');
+    expect(header?.getAttribute('data-page-header-layout')).toBe('stacked');
+    expect(header?.querySelector('[data-app-page-header-leading="true"]')).toBeTruthy();
+    expect(heading.getAttribute('data-app-page-header-title')).toBe('true');
+    expect(screen.getByText('Администрирование').getAttribute('data-app-page-header-meta')).toBe('true');
+    expect(screen.getByText('Управление доступом').getAttribute('data-app-page-header-meta')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Добавить' }).closest('[data-app-page-header-actions="true"]')).toBeTruthy();
     expect(screen.getByText('Управление доступом').parentElement?.getAttribute('title')).toBe('Управление доступом');
+  });
+
+  it('enables the shared compact header layout explicitly', () => {
+    renderFluent(
+      <AppPageHeader
+        compact
+        title="Аудит"
+        description="Хронология действий пользователей"
+      />,
+    );
+
+    const header = screen.getByRole('banner');
+    expect(header.getAttribute('data-app-page-header')).toBe('true');
+    expect(header.getAttribute('data-page-header-layout')).toBe('compact');
   });
 
   it('announces loading and renders recoverable errors', () => {

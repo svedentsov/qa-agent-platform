@@ -1,13 +1,11 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ObservabilityFiltersBar } from './ObservabilityFiltersBar';
 
 describe('ObservabilityFiltersBar', () => {
   afterEach(cleanup);
 
-  it('expands advanced filters and propagates field changes', async () => {
-    const user = userEvent.setup();
+  it('shows all filters inline and propagates field changes', () => {
     const onProjectIdChange = vi.fn();
     const onAgentGroupChange = vi.fn();
     const onModelChange = vi.fn();
@@ -34,9 +32,7 @@ describe('ObservabilityFiltersBar', () => {
       />
     );
 
-    expect(screen.queryByPlaceholderText(/UUID/i)).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: /фильтры/i }));
+    expect(screen.queryByRole('button', { name: 'Дополнительные фильтры' })).toBeNull();
 
     const projectIdInput = screen.getByPlaceholderText(/UUID/i);
     const agentGroupInput = screen.getByPlaceholderText(/L4/i);
@@ -87,9 +83,7 @@ describe('ObservabilityFiltersBar', () => {
     expect(onCustomEndDateChange).toHaveBeenCalledWith('2026-04-20');
   });
 
-  it('marks invalid project UUID in advanced filters', async () => {
-    const user = userEvent.setup();
-
+  it('marks invalid project UUID in the inline filters', () => {
     render(
       <ObservabilityFiltersBar
         periodPreset="last7d"
@@ -111,8 +105,6 @@ describe('ObservabilityFiltersBar', () => {
         onModelChange={vi.fn()}
       />
     );
-
-    await user.click(screen.getByRole('button', { name: /Дополнительные фильтры/i }));
 
     expect(screen.getByPlaceholderText(/UUID/i).getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('Введите корректный UUID проекта')).toBeTruthy();

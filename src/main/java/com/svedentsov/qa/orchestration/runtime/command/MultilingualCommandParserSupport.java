@@ -145,7 +145,7 @@ abstract class MultilingualCommandParserSupport implements DeterministicCommandD
 
     protected final String normalizeMetadataValue(String value) {
         return MultilingualCommandText.stripOuterQuotes(value)
-                .replaceAll("[\\s ]+$", "")
+                .replaceAll("[\\s\u00A0]+$", "")
                 .replaceAll("[.,;:]+$", "")
                 .trim();
     }

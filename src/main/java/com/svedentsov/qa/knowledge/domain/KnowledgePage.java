@@ -4,6 +4,8 @@ import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.Version;
+import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.OffsetDateTime;
@@ -25,6 +27,11 @@ public class KnowledgePage {
 
     // Версионирование
     private Integer version;
+
+    @Version
+    @Column("edit_revision")
+    private Long editRevision;
+
     private UUID previousVersionId;
     private UUID spaceId;
     private String changeDescription;

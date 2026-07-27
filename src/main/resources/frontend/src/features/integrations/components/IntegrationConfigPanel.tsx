@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { INTEGRATIONS_CONFIG, IntegrationTypeId } from '../IntegrationsConfig';
 import { integrationErrorMessage, parseIntegrationCustomParams } from '../integrationFormUtils';
 import { api, IntegrationDto } from '@/api';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import styles from './IntegrationConfigPanel.module.css';
 
 interface IntegrationConfigPanelProps {
@@ -211,7 +212,7 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
     };
 
     const handleDelete = async () => {
-        if (!integrationId || !window.confirm('Удалить эту интеграцию?')) return;
+        if (!integrationId || !await confirmAction('Удалить эту интеграцию?')) return;
         try {
             await api.deleteIntegration(integrationId);
             toast.success('Удалено');

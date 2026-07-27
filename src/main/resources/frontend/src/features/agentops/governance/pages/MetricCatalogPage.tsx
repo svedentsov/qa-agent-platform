@@ -944,6 +944,7 @@ export const MetricCatalogPage: React.FC = () => {
     <AgentOpsGovernanceTemplate
       title="Каталог метрик"
       subtitle="Единый реестр метрик оценки, порогов, источников сигналов и профилей применения."
+      toolbarInHeader
       toolbar={(
         <Button appearance="primary" icon={<Add20Regular />} onClick={openCreateMetric}>
           Новая метрика

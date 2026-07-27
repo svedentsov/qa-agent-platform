@@ -59,6 +59,47 @@ class MetricNormalizationServiceTest {
     }
 
     @Test
+    void shouldNormalizeDiscreteMetricsWithEqualTargetAndFailThresholds() {
+        BigDecimal lowerIsBetterPass = service.normalize(
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                MetricDirection.LOWER_IS_BETTER,
+                "direct"
+        );
+        BigDecimal lowerIsBetterFail = service.normalize(
+                BigDecimal.ONE,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                MetricDirection.LOWER_IS_BETTER,
+                "direct"
+        );
+        BigDecimal higherIsBetterPass = service.normalize(
+                BigDecimal.ONE,
+                BigDecimal.ZERO,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                MetricDirection.HIGHER_IS_BETTER,
+                "direct"
+        );
+        BigDecimal higherIsBetterFail = service.normalize(
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                MetricDirection.HIGHER_IS_BETTER,
+                "direct"
+        );
+
+        assertEquals(0, BigDecimal.ONE.compareTo(lowerIsBetterPass));
+        assertEquals(0, BigDecimal.ZERO.compareTo(lowerIsBetterFail));
+        assertEquals(0, BigDecimal.ONE.compareTo(higherIsBetterPass));
+        assertEquals(0, BigDecimal.ZERO.compareTo(higherIsBetterFail));
+    }
+
+    @Test
     void shouldNormalizeWithCatalogMinMaxStrategy() {
         BigDecimal score = service.normalize(
                 BigDecimal.valueOf(0.75),

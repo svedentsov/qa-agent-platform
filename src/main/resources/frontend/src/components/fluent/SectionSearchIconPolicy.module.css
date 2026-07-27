@@ -1,0 +1,18 @@
+.withoutDecorativeSearchIcons :global(.fui-SearchBox__contentBefore) {
+  display: none;
+}
+
+.withoutDecorativeSearchIcons
+  :global(*:has(> svg.lucide-search):has(input) > svg.lucide-search) {
+  display: none;
+}
+
+.withoutDecorativeSearchIcons
+  :global(*:has(> svg.lucide-search):has(input)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.withoutDecorativeSearchIcons
+  :global(*:has(> svg.lucide-search):has(input) input) {
+  padding-left: 0.625rem;
+}

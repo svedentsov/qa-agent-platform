@@ -1612,6 +1612,15 @@
   padding: 12px 24px 24px;
 }
 
+.pageContext {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .pageBody .guidancePanel,
 .pageBody .errorBanner {
   margin: 0;

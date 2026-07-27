@@ -10,6 +10,7 @@ import { usePromptStore } from '../store/usePromptStore';
 import { PromptTitleCell } from './PromptTitleCell';
 import { CategoryCell } from '../../agents/components/CategoryCell';
 import { VariablesCell } from './VariablesCell';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 
 // Импорт компонентов атомного дизайна
 import {
@@ -142,7 +143,7 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({
         const promptLabel = actionPrompts.length === 1
             ? `промпт "${actionPrompts[0].name}"`
             : `${actionPrompts.length} промптов`;
-        if (!confirm(`Удалить ${promptLabel}?`)) {
+        if (!await confirmAction(`Удалить ${promptLabel}?`)) {
             return;
         }
 

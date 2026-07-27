@@ -1,5 +1,7 @@
 import React from 'react';
 import { AppPageHeader } from '../../../../components/fluent/AppPageHeader';
+import { useAppHeaderLayout } from '../../../../components/containers/AppHeader';
+import { useMetricsSection } from '../../navigation/MetricsSectionShell';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 interface AgentOpsGovernanceTemplateProps {
@@ -7,6 +9,7 @@ interface AgentOpsGovernanceTemplateProps {
   subtitle: string;
   meta?: React.ReactNode;
   toolbar?: React.ReactNode;
+  toolbarInHeader?: boolean;
   hideHeader?: boolean;
   children: React.ReactNode;
 }
@@ -16,9 +19,24 @@ export const AgentOpsGovernanceTemplate: React.FC<AgentOpsGovernanceTemplateProp
   subtitle,
   meta,
   toolbar,
+  toolbarInHeader = false,
   hideHeader = false,
   children,
 }) => {
+  const isMetricsSection = useMetricsSection();
+  const sectionHeaderLayout = useAppHeaderLayout();
+  const isCompactSection = isMetricsSection || sectionHeaderLayout.compact === true;
+  const headerMeta = meta ? <div className={styles.pageMeta}>{meta}</div> : null;
+  const headerToolbar = toolbar ? <div className={styles.toolbar}>{toolbar}</div> : null;
+  const compactHeaderActions = isCompactSection && (headerMeta || (toolbarInHeader && toolbar))
+    ? (
+      <div className={styles.compactHeaderActions}>
+        {headerMeta}
+        {toolbarInHeader ? toolbar : null}
+      </div>
+    )
+    : null;
+
   return (
     <div
       className={`${styles.page} ${hideHeader ? styles.pageFlush : ''}`}
@@ -26,15 +44,24 @@ export const AgentOpsGovernanceTemplate: React.FC<AgentOpsGovernanceTemplateProp
     >
       {!hideHeader ? (
         <AppPageHeader
+          compact={isMetricsSection ? true : undefined}
+          sticky={isMetricsSection ? true : undefined}
           title={title}
           description={subtitle}
-          actions={toolbar ? <div className={styles.toolbar}>{toolbar}</div> : undefined}
+          actions={compactHeaderActions ?? (!isCompactSection ? headerToolbar : undefined)}
         >
-          {meta ? <div className={styles.pageMeta}>{meta}</div> : null}
+          {!isCompactSection ? headerMeta : null}
         </AppPageHeader>
       ) : null}
 
-      <div className={styles.pageBody} data-agentops-governance-body="true">{children}</div>
+      <div className={styles.pageBody} data-agentops-governance-body="true">
+        {isCompactSection && headerToolbar && !toolbarInHeader ? (
+          <div className={styles.metricsPageToolbar} data-metrics-page-toolbar="true">
+            {headerToolbar}
+          </div>
+        ) : null}
+        {children}
+      </div>
     </div>
   );
 };

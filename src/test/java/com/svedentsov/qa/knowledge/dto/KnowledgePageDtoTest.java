@@ -19,6 +19,7 @@ class KnowledgePageDtoTest {
                 .id(UUID.randomUUID())
                 .title("API contract")
                 .content("POST /api/payments")
+                .editRevision(12L)
                 .artifactPayloadJson(Json.of("""
                         {
                           "method": "POST",
@@ -35,8 +36,10 @@ class KnowledgePageDtoTest {
                 .containsEntry("method", "POST")
                 .containsEntry("path", "/api/payments")
                 .containsEntry("status", 201);
+        assertThat(dto.editRevision()).isEqualTo(12L);
         assertThat(json)
                 .contains("\"artifactPayload\"")
+                .contains("\"editRevision\":12")
                 .doesNotContain("artifactPayloadJson")
                 .doesNotContain("JsonByteArrayInput");
     }

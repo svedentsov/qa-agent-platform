@@ -23,6 +23,8 @@ import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
 import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
 import com.svedentsov.qa.orchestration.handlers.AssistantIntentHandler;
 import com.svedentsov.qa.orchestration.runtime.*;
+import com.svedentsov.qa.orchestration.runtime.command.MultilingualDeterministicCommandParser;
+import com.svedentsov.qa.orchestration.runtime.command.UnsupportedKnowledgeMutationPolicy;
 import com.svedentsov.qa.orchestration.runtime.evidence.DirectRagEvidenceCommitService;
 import com.svedentsov.qa.orchestration.runtime.source.AcceptedTurnSourceContext;
 import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
@@ -83,6 +85,7 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
     private final RagProvenanceFollowUpService provenanceFollowUpService;
     private final RagApplicationService ragApplicationService;
     private final DirectRagEvidenceCommitService directRagEvidenceCommitService;
+    private final MultilingualDeterministicCommandParser deterministicCommandParser;
     @Nullable
     private final AgentRuntimeTranscriptService transcriptService;
     private final AgentWorkflowTraceSupport traceSupport;
@@ -107,6 +110,7 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
         RagProvenanceFollowUpService provenanceFollowUpService,
         RagApplicationService ragApplicationService,
         DirectRagEvidenceCommitService directRagEvidenceCommitService,
+        MultilingualDeterministicCommandParser deterministicCommandParser,
         @Nullable AgentRuntimeTranscriptService transcriptService
     ) {
         this.orchestratorService = orchestratorService;
@@ -135,6 +139,10 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
         this.directRagEvidenceCommitService = Objects.requireNonNull(
             directRagEvidenceCommitService,
             "directRagEvidenceCommitService"
+        );
+        this.deterministicCommandParser = Objects.requireNonNull(
+            deterministicCommandParser,
+            "deterministicCommandParser"
         );
         this.transcriptService = transcriptService;
         this.traceSupport = new AgentWorkflowTraceSupport(this.workflowProperties, taskLifecycleService);
@@ -342,6 +350,12 @@ public class AgentWorkflowUseCase implements AssistantIntentHandler {
     }
 
     private boolean requiresGroundedRagHandoff(AcceptedUserTurn acceptedTurn) {
+        if (UnsupportedKnowledgeMutationPolicy.requiresRuntimeDecision(acceptedTurn.userContent())) {
+            return false;
+        }
+        if (deterministicCommandParser.parse(acceptedTurn.userContent()).isPresent()) {
+            return false;
+        }
         if (FastRagFileInventoryIntent.matches(acceptedTurn.userContent())) {
             return true;
         }

@@ -254,11 +254,20 @@ export interface MetricRiskDashboardResponse {
     status?: string | null;
     currentSamples?: number | null;
     baselineSamples?: number | null;
+    currentAttempts?: number | null;
+    baselineAttempts?: number | null;
+    missingCurrentValues?: number | null;
+    missingBaselineValues?: number | null;
     sourceSignalCount?: number | null;
     staleSignalCount?: number | null;
     missingSignalCount?: number | null;
     latestMetricAt?: string | null;
+    latestAttemptAt?: string | null;
     latestSignalAt?: string | null;
+    collectionIssues?: Array<{
+      reason?: string | null;
+      count?: number | null;
+    }>;
     warnings?: string[];
   } | null;
   affectedProfiles: string[];
@@ -289,6 +298,7 @@ export interface MetricRiskDashboardResponse {
   status?: string | null;
   hardGate?: {
     enabled?: boolean;
+    evaluated?: boolean;
     passed?: boolean;
     failThreshold?: number | null;
     formattedFailThreshold?: string | null;
@@ -424,5 +434,7 @@ export interface MetricRiskDashboardResponse {
     returnedLatestRuns?: number | null;
     totalMetricResults?: number | null;
     totalBaselineResults?: number | null;
+    totalMetricAttempts?: number | null;
+    totalBaselineAttempts?: number | null;
   } | null;
 }

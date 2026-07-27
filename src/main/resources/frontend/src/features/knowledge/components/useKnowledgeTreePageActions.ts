@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { useKnowledgeRouteTransition } from '../hooks/useKnowledgeRouteTransition';
 import type { UnifiedItem } from '../types';
 import * as knowledgeApi from '../api/knowledgeApi';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 
 const MAX_PAGE_TITLE_LENGTH = 255;
 const PAGE_TITLE_TOO_LONG_MESSAGE = 'Название не должно быть длиннее 255 символов';
@@ -155,7 +156,7 @@ export function useKnowledgeTreePageActions({
       return;
     }
 
-    const shouldDelete = window.confirm(`Удалить страницу "${item.title}"?`);
+    const shouldDelete = await confirmAction(`Удалить страницу "${item.title}"?`);
     if (!shouldDelete) {
       return;
     }

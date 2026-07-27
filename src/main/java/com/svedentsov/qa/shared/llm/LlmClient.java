@@ -47,6 +47,17 @@ public class LlmClient {
     }
 
     public Mono<Tuple2<String, Prompt>> callChat(Prompt prompt, ModelCapability capability, boolean isJson, boolean applySystemPrompt, String modelNameOverride) {
+        return callChat(prompt, capability, isJson, applySystemPrompt, modelNameOverride, null);
+    }
+
+    public Mono<Tuple2<String, Prompt>> callChat(
+            Prompt prompt,
+            ModelCapability capability,
+            boolean isJson,
+            boolean applySystemPrompt,
+            String modelNameOverride,
+            Integer maxOutputTokens
+    ) {
         Mono<String> systemInstructionMono = applySystemPrompt
                 ? systemPromptAdvisor.getPersonalityInjection()
                 : Mono.just("");
@@ -58,6 +69,7 @@ public class LlmClient {
 
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
                     OllamaChatOptions options = buildOptions(modelName, isJson);
+                    applyMaxOutputTokens(options, maxOutputTokens);
 
                     return resilientExecutor.execute(() -> llmGateway.call(finalPrompt, options), options)
                             .map(chatResponse -> Tuples.of(
@@ -76,6 +88,16 @@ public class LlmClient {
     }
 
     public Flux<String> streamChat(Prompt prompt, ModelCapability capability, boolean applySystemPrompt, String modelNameOverride) {
+        return streamChat(prompt, capability, applySystemPrompt, modelNameOverride, null);
+    }
+
+    public Flux<String> streamChat(
+            Prompt prompt,
+            ModelCapability capability,
+            boolean applySystemPrompt,
+            String modelNameOverride,
+            Integer maxOutputTokens
+    ) {
         Mono<String> systemInstructionMono = applySystemPrompt
                 ? systemPromptAdvisor.getPersonalityInjection()
                 : Mono.just("");
@@ -87,6 +109,7 @@ public class LlmClient {
 
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
                     OllamaChatOptions options = buildOptions(modelName, false);
+                    applyMaxOutputTokens(options, maxOutputTokens);
 
                     return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options), options)
                             .map(chatResponse -> chatResponse.getResult().getOutput().getText());
@@ -98,6 +121,16 @@ public class LlmClient {
     }
 
     public Flux<ChatResponse> streamChatResponse(Prompt prompt, ModelCapability capability, boolean applySystemPrompt, String modelNameOverride) {
+        return streamChatResponse(prompt, capability, applySystemPrompt, modelNameOverride, null);
+    }
+
+    public Flux<ChatResponse> streamChatResponse(
+            Prompt prompt,
+            ModelCapability capability,
+            boolean applySystemPrompt,
+            String modelNameOverride,
+            Integer maxOutputTokens
+    ) {
         Mono<String> systemInstructionMono = applySystemPrompt
                 ? systemPromptAdvisor.getPersonalityInjection()
                 : Mono.just("");
@@ -109,6 +142,7 @@ public class LlmClient {
 
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
                     OllamaChatOptions options = buildOptions(modelName, false);
+                    applyMaxOutputTokens(options, maxOutputTokens);
 
                     return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options), options);
                 });
@@ -155,9 +189,7 @@ public class LlmClient {
 
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
                     OllamaChatOptions options = buildOptions(modelName, isJson);
-                    if (maxOutputTokens != null && maxOutputTokens > 0) {
-                        options.setNumPredict(maxOutputTokens);
-                    }
+                    applyMaxOutputTokens(options, maxOutputTokens);
 
                     return resilientExecutor.execute(() -> llmGateway.call(finalPrompt, options), options)
                             .map(chatResponse -> {
@@ -200,5 +232,11 @@ public class LlmClient {
             options.setFormat("json");
         }
         return options;
+    }
+
+    private void applyMaxOutputTokens(OllamaChatOptions options, Integer maxOutputTokens) {
+        if (maxOutputTokens != null && maxOutputTokens > 0) {
+            options.setNumPredict(maxOutputTokens);
+        }
     }
 }

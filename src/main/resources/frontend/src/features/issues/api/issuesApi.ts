@@ -4,6 +4,7 @@ import {
   UpdateIssueRequest,
   IssueSearchRequest,
   IssueCommentDto,
+  IssueActivityDto,
   IssueLinkDto,
   IssueAnalyticsDto,
   IssueStatus
@@ -179,6 +180,19 @@ export async function createIssueComment(issueId: string, content: string): Prom
   return response.json();
 }
 
+export async function getIssueActivity(issueId: string): Promise<IssueActivityDto[]> {
+  const response = await fetch(`${API_BASE}/${issueId}/activity`, {
+    method: 'GET',
+    headers: buildHeaders()
+  });
+
+  if (!response.ok) {
+    return parseError(response, `Не удалось загрузить историю изменений: ${response.statusText}`);
+  }
+
+  return response.json();
+}
+
 export async function getIssueLinks(issueId: string): Promise<IssueLinkDto[]> {
   const response = await fetch(`${API_BASE}/${issueId}/links`, {
     method: 'GET',
@@ -260,7 +274,7 @@ export async function bulkUpdateAssignee(ids: string[], assigneeId: string | nul
   const response = await fetch(`${API_BASE}/bulk/assignee`, {
     method: 'POST',
     headers: buildHeaders(),
-    body: JSON.stringify({ ids, assigneeId: assigneeId || '' })
+    body: JSON.stringify({ ids, assigneeId })
   });
 
   if (!response.ok) {

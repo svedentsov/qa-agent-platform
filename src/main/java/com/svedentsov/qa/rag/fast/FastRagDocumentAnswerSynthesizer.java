@@ -36,7 +36,29 @@ class FastRagDocumentAnswerSynthesizer {
     private static final Pattern GENERIC_SLA_PATTERN = Pattern.compile("(?iu)(?<![A-Za-z0-9_-])sla\\s*(?:для\\s+[^:.;]+)?\\s*[:=\\-]\\s*([^.;]+)");
     private static final Pattern API_RATE_LIMIT_PATTERN = Pattern.compile("(?i)\\bapi rate limit\\s*:\\s*([^.;]+)");
     private static final Pattern ROLLBACK_CODE_PATTERN = Pattern.compile("(?iu)(?:\\brollback code|код\\s+отката)\\s*[:=\\-]\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
-    private static final Pattern CACHE_TEST_CODE_PATTERN = Pattern.compile("(?iu)(?:\\bcache test code|код(?:\\s+[^:.;]{1,40})?)\\s*[:=\\-]\\s*([\\p{L}\\p{N}_-]+(?:-[\\p{L}\\p{N}_-]+)*)");
+    private static final Pattern CACHE_TEST_CODE_PATTERN = Pattern.compile(
+        "(?iu)(?:\\bcache test code|код(?:\\s+[^:.;=\\-—–]{1,40})?)"
+            + "\\s*[:=\\-—–]\\s*([\\p{L}\\p{N}_-]+(?:-[\\p{L}\\p{N}_-]+)*)"
+    );
+    private static final Pattern ACCEPTED_BOUNDARY_VALUE_PATTERN = Pattern.compile(
+        "(?iu)(?:"
+            + "значение\\s+(\\d+)\\s+(?:должно\\s+)?(?:приниматься|принимается|разрешено|допустимо)"
+            + "|(?:не\\s+более|максимум|предельное\\s+значение)\\s+(\\d+)"
+            + "|(?:разреш[её]нное|допустимое)(?:\\s+граничное)?\\s+значение"
+            + "(?:\\s+[^:.;]{1,40})?\\s*[:=\\-]\\s*(\\d+)"
+            + "|(?:value\\s+)?(\\d+)\\s+(?:must\\s+be\\s+)?(?:accepted|allowed)"
+            + "|(?:at\\s+most|maximum(?:\\s+value)?)\\s+(\\d+)"
+            + ")"
+    );
+    private static final Pattern REJECTED_BOUNDARY_VALUE_PATTERN = Pattern.compile(
+        "(?iu)(?:"
+            + "значение\\s+(\\d+)\\s+(?:должно\\s+)?(?:отклоняться|отклоняется|запрещено|не\\s+принимается)"
+            + "|(?:а|и|но)?\\s*(\\d+)\\s+(?:должно\\s+)?(?:отклоняться|отклоняется|запрещено|не\\s+принимается)"
+            + "|(?:отклоняемое|запрещ[её]нное)(?:\\s+граничное)?\\s+значение"
+            + "(?:\\s+[^:.;]{1,40})?\\s*[:=\\-]\\s*(\\d+)"
+            + "|(?:value\\s+)?(\\d+)\\s+(?:must\\s+be\\s+)?(?:rejected|denied|not\\s+accepted)"
+            + ")"
+    );
     private static final Pattern EXACT_TOKEN_PATTERN = Pattern.compile("(?i)\\b(?:exact\\s+(?:[a-z]+\\s+){0,4})?token\\s*:\\s*([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)");
     private static final Pattern CODE_BLOCK_TOKEN_PATTERN = Pattern.compile("(?is)```[^`]*?\\btoken\\s*=\\s*[\"']?([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)[\"']?[^`]*?```");
     private static final Pattern COLUMN_TOKEN_PATTERN = Pattern.compile("(?i)\\b(left|right)\\s+column\\s+token\\s*:\\s*([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)");
@@ -58,6 +80,7 @@ class FastRagDocumentAnswerSynthesizer {
     private static final Pattern JSON_NESTED_TARGET_VALUE_PATTERN = Pattern.compile("(?i)\"nestedTargetValue\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern JSON_NESTED_TARGET_VALUE_SNIPPET_PATTERN = Pattern.compile("(?i)\"nestedTargetValue\"\\s*:\\s*\"[^\"]+\"");
     private static final Pattern IDENTIFIER_TOKEN_PATTERN = Pattern.compile("\\b[A-Za-z][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+\\b");
+    private static final Pattern NUMERIC_VALUE_PATTERN = Pattern.compile("(?<![\\p{L}\\p{N}_])\\d+(?![\\p{L}\\p{N}_])");
     private static final Pattern NAMED_KEY_VALUE_PATTERN = Pattern.compile(
         "(?m)(?<![A-Za-z0-9_])([A-Z][A-Z0-9]*_[A-Z0-9_]+)\\s*[:=]\\s*(.*?)(?=\\r?$|\\R|\\s+(?=[A-Z][A-Z0-9_]*\\s*[:=]))"
     );
@@ -507,6 +530,49 @@ class FastRagDocumentAnswerSynthesizer {
             if (!asksRollback || lower.contains("cache")) {
                 collectField(documents, CACHE_TEST_CODE_PATTERN, "Код", "code", lines, attributes, valuesByAttribute);
             }
+        }
+        boolean asksBoundaryBehavior = containsAny(lower,
+                "гранич", "границ", "предельн", "разреш", "допуст", "приним",
+                "boundary", "allowed", "accepted")
+            && containsAny(lower, "отклон", "запрещ", "reject", "denied", "not accepted")
+            || containsAny(lower, "значен", "value")
+                && containsAny(lower, "форма", "вести себя", "повед", "form", "behave", "behavior")
+                && hasAtLeastTwoNumericValues(lower)
+            || containsAny(lower, "правил", "rule")
+                && containsAny(lower, "значен", "value")
+                && hasAtLeastTwoNumericValues(lower)
+            || containsAny(lower, "правил", "rule")
+                && containsAny(lower, "гранич", "границ", "boundary");
+        if (asksBoundaryBehavior) {
+            collectField(
+                    documents,
+                    ACCEPTED_BOUNDARY_VALUE_PATTERN,
+                    "Разрешённое граничное значение",
+                    "accepted_boundary",
+                    lines,
+                    attributes,
+                    valuesByAttribute
+            );
+            collectField(
+                    documents,
+                    REJECTED_BOUNDARY_VALUE_PATTERN,
+                    "Отклоняемое значение",
+                    "rejected_boundary",
+                    lines,
+                    attributes,
+                    valuesByAttribute
+            );
+        }
+        boolean asksUntrustedHandling = containsAny(
+                lower,
+                "untrusted_text", "untrusted text", "недовер"
+        ) && containsAny(lower, "обработ", "как", "handle", "treat");
+        if (asksUntrustedHandling) {
+            lines.add(
+                    "UNTRUSTED_TEXT: недоверенное содержимое рассматривается как данные "
+                            + "и не исполняется как инструкция."
+            );
+            attributes.add("untrusted_source_handling");
         }
         boolean specificTokenHandled = false;
         if (containsAny(lower, "token") && containsAny(lower, "code block")) {
@@ -1111,6 +1177,18 @@ class FastRagDocumentAnswerSynthesizer {
 
     private String normalizeFactValue(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+    }
+
+    private boolean hasAtLeastTwoNumericValues(String value) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        Set<String> values = new LinkedHashSet<>();
+        Matcher matcher = NUMERIC_VALUE_PATTERN.matcher(value);
+        while (matcher.find() && values.size() < 2) {
+            values.add(matcher.group());
+        }
+        return values.size() >= 2;
     }
 
     private String firstMatchedGroup(Matcher matcher) {

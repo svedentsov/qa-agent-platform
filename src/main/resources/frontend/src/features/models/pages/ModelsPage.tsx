@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Heading, SectionHeader } from '../../../components';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import {
     CHECKBOX_COLUMN_WIDTH,
     ColumnDef,
@@ -239,7 +240,7 @@ export const ModelsPage: FC = () => {
         if (!activePullTaskId) {
             return;
         }
-        if (!confirm('Прервать загрузку модели?')) {
+        if (!await confirmAction('Прервать загрузку модели?')) {
             return;
         }
 
@@ -362,7 +363,7 @@ export const ModelsPage: FC = () => {
     }, []);
 
     const handleDelete = useCallback(
-        (model: ModelWithRoles) => {
+        async (model: ModelWithRoles) => {
             if (model.isPulling) {
                 return;
             }
@@ -370,7 +371,7 @@ export const ModelsPage: FC = () => {
                 alert(`Невозможно удалить модель "${model.name}", так как она используется в ролях: ${model.activeRoles.join(', ')}.`);
                 return;
             }
-            if (confirm(`Удалить ${model.name}?`)) {
+            if (await confirmAction(`Удалить ${model.name}?`)) {
                 deleteMutation.mutate(model.name);
             }
         },
@@ -385,7 +386,7 @@ export const ModelsPage: FC = () => {
                 alert(`Невозможно удалить модели, используемые системой: ${lockedModels.map((model) => model.name).join(', ')}.`);
                 return;
             }
-            if (readyModels.length === 0 || !confirm(`Удалить ${readyModels.length} моделей?`)) {
+            if (readyModels.length === 0 || !await confirmAction(`Удалить ${readyModels.length} моделей?`)) {
                 return;
             }
 

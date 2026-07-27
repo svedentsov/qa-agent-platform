@@ -254,6 +254,16 @@ public interface IssueRepository extends R2dbcRepository<Issue, UUID> {
     @Query("UPDATE issues SET status = :status, updated_at = NOW(), updated_by = :updatedBy WHERE id = ANY(:ids)")
     Mono<Long> bulkUpdateStatus(@Param("ids") UUID[] ids, @Param("status") String status, @Param("updatedBy") String updatedBy);
 
-    @Query("UPDATE issues SET assignee_id = :assigneeId, updated_at = NOW(), updated_by = :updatedBy WHERE id = ANY(:ids)")
+    @Query("""
+            UPDATE issues
+               SET assignee_id = :assigneeId,
+                   assignee_type = CASE
+                       WHEN :assigneeId IS NULL THEN 'UNASSIGNED'
+                       ELSE 'HUMAN'
+                   END,
+                   updated_at = NOW(),
+                   updated_by = :updatedBy
+             WHERE id = ANY(:ids)
+            """)
     Mono<Long> bulkUpdateAssignee(@Param("ids") UUID[] ids, @Param("assigneeId") UUID assigneeId, @Param("updatedBy") String updatedBy);
 }

@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   useChatTurnMarkers: vi.fn(),
   toggleContentLayout: vi.fn(),
   toggleGenerationMetrics: vi.fn(),
+  handleDragEnter: vi.fn(),
+  handleDrop: vi.fn(),
 }));
 
 vi.mock('./hooks/useChatController', () => ({
@@ -98,10 +100,10 @@ const createControllerState = (
     branchOptions: stateOverrides.branchOptions ?? [],
   },
   actions: {
-    handleDragEnter: vi.fn(),
+    handleDragEnter: mocks.handleDragEnter,
     handleDragOver: vi.fn(),
     handleDragLeave: vi.fn(),
-    handleDrop: vi.fn(),
+    handleDrop: mocks.handleDrop,
     setEditingMessageId: vi.fn(),
     regenerate: vi.fn(),
     updateMessage: vi.fn(),
@@ -240,19 +242,118 @@ describe('App chat scroll controls', () => {
     expect(document.querySelector('[class*="chatScrollControls"]')).toBeNull();
   });
 
-  it('does not render branch controls in the chat header', () => {
-    mocks.useChatController.mockReturnValue(createControllerState(false, {}, {
+  it('places the shared header above the sidebar slot and chat workspace', () => {
+    render(
+      <App
+        sessionId="session-1"
+        workspaceLeading={<aside data-testid="chat-sidebar-slot">Chat history</aside>}
+      />
+    );
+
+    const chatContainer = document.querySelector<HTMLElement>('[class*="chatContainer"]');
+    const header = screen.getByRole('banner');
+    const workspace = document.querySelector<HTMLElement>('[data-chat-workspace="true"]');
+    const sidebarSlot = screen.getByTestId('chat-sidebar-slot');
+    const chatMain = document.querySelector<HTMLElement>('[data-chat-main="true"]');
+    const messageViewport = document.querySelector<HTMLElement>('[class*="chatMessageContainer"]');
+
+    expect(chatContainer).not.toBeNull();
+    expect(workspace).not.toBeNull();
+    expect(chatMain).not.toBeNull();
+    expect(messageViewport).not.toBeNull();
+    expect(header.getAttribute('data-app-page-header')).toBe('true');
+    expect(header.getAttribute('data-page-header-layout')).toBe('compact');
+    expect(header.querySelector('[data-app-page-header-leading="true"]')).toBeTruthy();
+    expect(header.querySelector('[data-app-page-header-title="true"] h1')).toBeTruthy();
+    expect(header.querySelector('[data-app-page-header-meta="true"]')).toBeTruthy();
+    expect(header.querySelector('[data-app-page-header-actions="true"]')).toBeTruthy();
+    expect(chatContainer?.firstElementChild).toBe(header);
+    expect(header.nextElementSibling).toBe(workspace);
+    expect(workspace?.firstElementChild).toBe(sidebarSlot);
+    expect(workspace?.lastElementChild).toBe(chatMain);
+    expect(chatMain?.contains(messageViewport)).toBe(true);
+  });
+
+  it('limits chat drag and drop handlers to the main workspace', () => {
+    render(
+      <App
+        sessionId="session-1"
+        workspaceLeading={<aside data-testid="chat-sidebar-slot">Chat history</aside>}
+      />
+    );
+
+    const sidebarSlot = screen.getByTestId('chat-sidebar-slot');
+    const chatMain = document.querySelector<HTMLElement>('[data-chat-main="true"]');
+    expect(chatMain).not.toBeNull();
+    if (!chatMain) throw new Error('Expected chat main workspace');
+
+    fireEvent.dragEnter(sidebarSlot);
+    fireEvent.drop(sidebarSlot);
+
+    expect(mocks.handleDragEnter).not.toHaveBeenCalled();
+    expect(mocks.handleDrop).not.toHaveBeenCalled();
+
+    fireEvent.dragEnter(chatMain);
+    fireEvent.drop(chatMain);
+
+    expect(mocks.handleDragEnter).toHaveBeenCalledTimes(1);
+    expect(mocks.handleDrop).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves the header action callbacks after the workspace layout refactor', () => {
+    const onToggleChatSidebar = vi.fn();
+    const onCreateChat = vi.fn();
+    const onRenameChat = vi.fn();
+
+    render(
+      <App
+        sessionId="session-1"
+        chatTitle="Release readiness"
+        isChatSidebarOpen={false}
+        onToggleChatSidebar={onToggleChatSidebar}
+        onCreateChat={onCreateChat}
+        onRenameChat={onRenameChat}
+        workspaceLeading={<aside>Chat history</aside>}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Показать историю чатов' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Переключить чат на всю ширину' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Показать метрики генерации' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Создать новый чат' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Переименовать чат' }));
+
+    const renameInput = screen.getByRole('textbox', { name: 'Новое имя' });
+    fireEvent.change(renameInput, { target: { value: 'Release readiness updated' } });
+    fireEvent.submit(renameInput.closest('form')!);
+
+    expect(onToggleChatSidebar).toHaveBeenCalledTimes(1);
+    expect(mocks.toggleContentLayout).toHaveBeenCalledTimes(1);
+    expect(mocks.toggleGenerationMetrics).toHaveBeenCalledTimes(1);
+    expect(onCreateChat).toHaveBeenCalledTimes(1);
+    expect(onRenameChat).toHaveBeenCalledWith('Release readiness updated');
+  });
+
+  it('renders durable branch controls and switches to the selected branch', () => {
+    const controllerState = createControllerState(false, {}, {
       branchOptions: [
-        { assistantMessageId: 'assistant-1', active: true },
-        { assistantMessageId: 'assistant-2', active: false },
+        { assistantMessageId: 'assistant-1', active: false },
+        { assistantMessageId: 'assistant-2', active: true },
+        { assistantMessageId: 'assistant-3', active: false },
       ],
-    }));
+    });
+    mocks.useChatController.mockReturnValue(controllerState);
 
     render(<App sessionId="session-1" />);
 
-    expect(screen.queryByLabelText('Навигация по веткам')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Предыдущая ветка' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Следующая ветка' })).toBeNull();
+    expect(screen.getByLabelText('Навигация по веткам')).not.toBeNull();
+    expect(screen.getByLabelText('Активная ветка').textContent).toContain('2 / 3');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Предыдущая ветка' }));
+    expect(controllerState.actions.selectBranchOption).toHaveBeenCalledWith('assistant-1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Следующая ветка' }));
+    expect(controllerState.actions.selectBranchOption).toHaveBeenCalledWith('assistant-3');
   });
 
   it('uses fast-route duration instead of a zero-token chip when only duration is available', () => {

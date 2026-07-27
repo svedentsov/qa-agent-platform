@@ -163,8 +163,8 @@ public class MetricNormalizationService {
     }
 
     private void requireThresholds(BigDecimal targetValue, BigDecimal failThreshold) {
-        if (targetValue == null || failThreshold == null || targetValue.compareTo(failThreshold) == 0) {
-            throw new IllegalArgumentException("Metric target and fail thresholds must be present and different");
+        if (targetValue == null || failThreshold == null) {
+            throw new IllegalArgumentException("Metric target and fail thresholds must be present");
         }
     }
 

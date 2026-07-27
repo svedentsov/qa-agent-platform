@@ -9,12 +9,14 @@
 
 .layout {
     display: flex;
-    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
     width: 100%;
     overflow: hidden;
 }
 
-.layout > :last-child {
+.pageHeader {
     min-width: 0;
 }
 
@@ -106,5 +108,21 @@
     }
     to {
         transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 768px) {
+    .layout {
+        flex-direction: column;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    .pageHeader {
+        height: auto;
+        min-height: var(--app-page-header-height);
+        flex-wrap: wrap;
+        padding-block: 8px;
+        padding-inline: var(--app-page-header-padding-inline);
     }
 }

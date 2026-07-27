@@ -223,19 +223,29 @@ export const SchedulePage: React.FC = () => {
         submitTimeoutDialog();
     };
 
-    if (isLoading) return <AppPageState kind="loading" title="Загружаем расписание…" />;
+    const scheduleHeader = (
+        <AppPageHeader
+            title="Расписание задач"
+            actions={(
+                <Button appearance="primary" icon={<Add20Regular />} onClick={() => setIsCreateModalOpen(true)}>
+                    {activeView === 'mappings' ? 'Создать сопоставление' : 'Создать задачу'}
+                </Button>
+            )}
+        />
+    );
+
+    if (isLoading) {
+        return (
+            <div className={styles.pageWrapper} data-schedule-page="true">
+                {scheduleHeader}
+                <AppPageState kind="loading" title="Загружаем расписание…" />
+            </div>
+        );
+    }
 
     return (
         <div className={styles.pageWrapper} data-schedule-page="true">
-            <AppPageHeader
-                className={styles.pageHeader}
-                title="Расписание задач"
-                actions={(
-                    <Button appearance="primary" icon={<Add20Regular />} onClick={() => setIsCreateModalOpen(true)}>
-                        {activeView === 'mappings' ? 'Создать сопоставление' : 'Создать задачу'}
-                    </Button>
-                )}
-            />
+            {scheduleHeader}
 
             <div className={styles.sectionContent} data-schedule-content="true">
                 <nav className={styles.viewNavigation} aria-label="Представления расписания">

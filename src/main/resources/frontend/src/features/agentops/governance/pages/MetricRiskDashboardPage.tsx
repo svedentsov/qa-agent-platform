@@ -9,7 +9,6 @@ import {
   Check,
   CheckCircle2,
   Gauge,
-  Info,
   Link2,
   MessageSquare,
   RefreshCw,
@@ -36,6 +35,7 @@ import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTempl
 import { FilterBar } from '../components/molecules/FilterBar';
 import { SectionPanel } from '../components/molecules/SectionPanel';
 import { StatusPill } from '../components/atoms/StatusPill';
+import { MetricRiskNoDataState } from '../components/organisms/MetricRiskNoDataState';
 import {
   useCreateMetricNote,
   useMetricNotes,
@@ -457,6 +457,9 @@ export const MetricRiskDashboardPage: React.FC = () => {
   const chartUnit = chartUnitLabel(data?.thresholds?.unit);
   const metricName = localizedMetricName(data?.summary?.metricName, metricCode);
   const dashboardStatus = data?.status ?? data?.summary?.status;
+  const hasMeasuredData = (data?.dataQuality?.currentSamples
+    ?? data?.pageMeta?.totalMetricResults
+    ?? (data?.summary?.currentValue === null || data?.summary?.currentValue === undefined ? 0 : 1)) > 0;
   const compareRange = dateRangeValid ? previousRange(startDate, endDate) : {};
   const periodLabel = `${formatDateLabel(startDate)} - ${formatDateLabel(endDate)}`;
   const compareLabel = compareRange.compareStart && compareRange.compareEnd
@@ -597,28 +600,10 @@ export const MetricRiskDashboardPage: React.FC = () => {
 
   return (
     <AgentOpsGovernanceTemplate
-      title={`${metricName}: ${metricCode ?? '-'}`}
+      title={metricName}
       subtitle="Операционный разбор текущего риска, базовой линии, запусков, сигналов и действий."
-      hideHeader
-    >
-      <header className={styles.metricRiskTopbar}>
-        <div className={styles.metricRiskTitleBlock}>
-          <nav className={styles.metricRiskBreadcrumb} aria-label="Навигация">
-            <span>Метрики</span>
-            <span>/</span>
-            <span>Детали метрики</span>
-          </nav>
-          <div className={styles.metricRiskTitleLine}>
-            <h1>{metricName}</h1>
-            <Info size={17} aria-hidden="true" />
-            <span className={styles.metricRiskMetricChip}>{readLabel(metricCode)}</span>
-          </div>
-          <div className={styles.metricRiskHeaderMeta}>
-            <span><CalendarDays size={14} />{periodLabel}</span>
-            <span>Базовая линия: {compareLabel}</span>
-            <span><RefreshCw size={14} />{freshnessLabel(data?.headerMeta?.dataFreshness)}</span>
-          </div>
-        </div>
+      meta={<span className={styles.metricRiskMetricChip}>{readLabel(metricCode)}</span>}
+      toolbar={(
         <div className={styles.metricRiskHeaderControls}>
           <Label className={styles.metricRiskEnvironment}>
             Среда
@@ -634,7 +619,22 @@ export const MetricRiskDashboardPage: React.FC = () => {
             <span>{ownerInitials(ownerLabel)}</span>
           </div>
         </div>
-      </header>
+      )}
+    >
+      <div className={styles.metricRiskTopbar} aria-label="Контекст метрики">
+        <div className={styles.metricRiskTitleBlock}>
+          <nav className={styles.metricRiskBreadcrumb} aria-label="Навигация">
+            <span>Метрики</span>
+            <span>/</span>
+            <span>Детали метрики</span>
+          </nav>
+          <div className={styles.metricRiskHeaderMeta}>
+            <span><CalendarDays size={14} />{periodLabel}</span>
+            <span>Базовая линия: {compareLabel}</span>
+            <span><RefreshCw size={14} />{freshnessLabel(data?.headerMeta?.dataFreshness)}</span>
+          </div>
+        </div>
+      </div>
 
       <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
         <Label className={styles.filterControl}>
@@ -689,6 +689,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
       ) : null}
 
       {data ? (
+        hasMeasuredData ? (
         <div className={styles.metricRiskDashboard}>
           <section className={styles.metricRiskHero}>
             <div className={styles.metricRiskHeroMain}>
@@ -1351,6 +1352,9 @@ export const MetricRiskDashboardPage: React.FC = () => {
             </aside>
           </div>
         </div>
+        ) : (
+          <MetricRiskNoDataState data={data} onOpenInspector={openInspector} />
+        )
       ) : null}
     </AgentOpsGovernanceTemplate>
   );

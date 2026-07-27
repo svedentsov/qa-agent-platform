@@ -177,6 +177,15 @@ describe('AIAgentTestingRunDetailPage', () => {
     expect(container.querySelector('[data-agent-testing-page="run-detail"]')).toBeTruthy();
 
     expect(await screen.findByText('Детали прогона: Проверка политики возврата')).toBeTruthy();
+    const pageHeading = await screen.findByRole('heading', { level: 1 });
+    const pageHeader = pageHeading.closest('[data-app-page-header="true"]');
+
+    expect(pageHeader).toBeTruthy();
+    expect(pageHeader?.getAttribute('data-page-header-layout')).toBe('stacked');
+    expect(pageHeader?.querySelector('[data-app-page-header-leading="true"]')).toBeTruthy();
+    expect(pageHeading.getAttribute('data-app-page-header-title')).toBe('true');
+    expect(pageHeader?.querySelector('[data-app-page-header-meta="true"]')).toBeTruthy();
+    expect(pageHeader?.querySelector('[data-app-page-header-actions="true"]')).toBeTruthy();
     expect(await screen.findByText('Результат готов к сравнению')).toBeTruthy();
     expect(await screen.findByText('Общая оценка')).toBeTruthy();
     expect(await screen.findAllByText('Входные данные')).toHaveLength(2);

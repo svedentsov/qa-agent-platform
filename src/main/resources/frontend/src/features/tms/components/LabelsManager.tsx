@@ -4,6 +4,7 @@ import { Plus, X, Loader2, Tag, Edit2, Trash2 } from 'lucide-react';
 import { TestCaseLabel, CreateLabelRequest } from '../types';
 import * as api from '../api/testCaseExtendedApi';
 import { Heading } from '../../../components/elements';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import styles from './LabelsManager.module.css';
 
 interface LabelsManagerProps {
@@ -84,8 +85,8 @@ export const LabelsManager: React.FC<LabelsManagerProps> = ({
     setIsCreating(true);
   };
 
-  const handleDelete = (labelId: string) => {
-    if (confirm('Удалить лейбл?')) {
+  const handleDelete = async (labelId: string) => {
+    if (await confirmAction('Удалить лейбл?')) {
       deleteMutation.mutate(labelId);
     }
   };

@@ -980,6 +980,7 @@ export const RawSignalRegistryPage: React.FC = () => {
               pageSize={25}
               pageResetKey={`${search}:${sourceId}:${signalType}:${category}:${domain}:${qualityStatus}:${status}:${hasWarnings}:${required}:${usedInMetrics}:${sort}`}
               responsiveCards
+              fillAvailableWidth
             />
           )}
         </div>

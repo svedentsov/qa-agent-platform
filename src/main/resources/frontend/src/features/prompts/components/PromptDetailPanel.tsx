@@ -10,6 +10,7 @@ import { UserPrompt } from '../types';
 import { usePromptStore } from '../store/usePromptStore';
 import { useRouter } from '../../../hooks/useRouter';
 import { useChatSessions } from '../../../hooks/useChatSessions';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import styles from './PromptDetailPanel.module.css';
 
 interface PromptDetailPanelProps {
@@ -35,7 +36,7 @@ export const PromptDetailPanel: React.FC<PromptDetailPanelProps> = ({ prompt }) 
     };
     
     const handleDelete = async () => {
-        if (confirm(`Удалить промпт "${prompt.name}"?`)) {
+        if (await confirmAction(`Удалить промпт "${prompt.name}"?`)) {
             await deletePrompt(prompt.id);
             setDetailedPrompt(null);
         }

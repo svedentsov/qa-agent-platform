@@ -7,6 +7,7 @@ import {
   AgentRoleLabels,
 } from '../types';
 import { Heading } from '../../../components/elements';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 
 interface AssignAgentsPanelProps {
   testCaseId?: string;
@@ -73,7 +74,7 @@ export const AssignAgentsPanel: React.FC<AssignAgentsPanelProps> = ({
   };
 
   const handleRemove = async (id: string) => {
-    if (!confirm('Вы уверены, что хотите удалить назначение?')) return;
+    if (!await confirmAction('Вы уверены, что хотите удалить назначение?')) return;
     
     try {
       await agentCollaborationApi.deleteAgentMapping(id);

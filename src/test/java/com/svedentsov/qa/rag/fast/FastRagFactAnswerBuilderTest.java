@@ -53,4 +53,12 @@ class FastRagFactAnswerBuilderTest {
             "Who is the owner and what token is configured?"
         )).containsExactly("owner", "token");
     }
+
+    @Test
+    void doesNotTreatBusinessQuantityLimitAsApiRateLimit() {
+        assertThat(builder.requestedFactAttributes(
+            "Назови действующий лимит количества товаров, допустимое и отклоняемое значения "
+                + "и код текущей редакции."
+        )).containsExactly("code");
+    }
 }

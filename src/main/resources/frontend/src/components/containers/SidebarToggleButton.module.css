@@ -1,0 +1,41 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  flex: 0 0 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background-color: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition:
+    color 0.1s ease,
+    background-color 0.1s ease;
+}
+
+.button:hover,
+.button:active {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+
+.button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+@media (max-width: 1023px) {
+  .button {
+    width: var(--app-page-header-compact-rail-height);
+    min-width: var(--app-page-header-compact-rail-height);
+    height: var(--app-page-header-compact-rail-height);
+    min-height: var(--app-page-header-compact-rail-height);
+    flex-basis: var(--app-page-header-compact-rail-height);
+    border-radius: 12px;
+  }
+}

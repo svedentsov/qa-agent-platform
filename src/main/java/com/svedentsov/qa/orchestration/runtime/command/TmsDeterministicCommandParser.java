@@ -3,7 +3,6 @@ package com.svedentsov.qa.orchestration.runtime.command;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -17,11 +16,11 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
     );
     private static final Pattern TEST_CASE_TEXT_ID = Pattern.compile(
             "(?iU)(?:test\\s*[- ]?case|testcase|tms\\s+case|тест[\\s\\-‑]*кейс\\S*|тест\\S*)"
-                    + "[\\s ]*(?:#|id|№|номер)?[\\s ]*(" + UUID_REGEX + ")"
+                    + "[\\s\u00A0]*(?:#|id|№|номер)?[\\s\u00A0]*(" + UUID_REGEX + ")"
     );
     private static final Pattern PROJECT_TEXT_ID = Pattern.compile(
             "(?iU)(?:project(?:\\s+id)?|projectId|проект\\S*)"
-                    + "[\\s ]*(?:#|id|№|:|=)?[\\s ]*(" + UUID_REGEX + ")"
+                    + "[\\s\u00A0]*(?:#|id|№|:|=)?[\\s\u00A0]*(" + UUID_REGEX + ")"
     );
     private static final TmsCommandUrlReference URL_REFERENCE = new TmsCommandUrlReference(UUID_REGEX);
     private static final Pattern TITLE_LOOKUP_QUERY = Pattern.compile(
@@ -30,41 +29,25 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
                     + "на\\s+тем\\S*|по\\s+функционал\\S*|функционал\\S*|по)\\s+(.+)$"
     );
     private static final TmsTitleLookupLimitParser TITLE_LOOKUP_LIMITS = new TmsTitleLookupLimitParser();
-    private static final Pattern CREATE_TITLE = Pattern.compile(
-            "(?iUs)(?:title|name|назван\\S*)[^\"«“\\n]{0,100}[\"«“]([^\"»”\\n]{1,1000})[\"»”]"
+    private static final TmsTestCaseCreateCommandParser CREATE_PARSER =
+            new TmsTestCaseCreateCommandParser();
+    private static final Pattern UPDATE_PRIORITY_TARGET = Pattern.compile(
+            "(?iUs)(?:пониз\\S*|повыс\\S*|измен\\S*|установ\\S*|постав\\S*|"
+                    + "lower|raise|change|set)"
+                    + "[^.!?\\n]{0,120}?(?:priority|приоритет\\S*)"
+                    + "[^.!?\\n]{0,80}?(?:до|на|в|to)"
+                    + "[\\s\u00A0]+(critical|high|medium|low|"
+                    + "критич\\S*|высок\\S*|средн\\S*|низк\\S*)"
     );
-    private static final Pattern CREATE_NATURAL_TITLE = Pattern.compile(
-            "(?iUs)(?:test\\s*[- ]?case|testcase|тест[\\s\\-‑]*кейс\\S*)"
-                    + "\\s+(?:for|about|on|для|на|про|о(?:б)?|по)\\s+([^.!?\\n]{3,240})"
+    private static final Pattern UPDATE_OVERALL_EXPECTED_RESULT = Pattern.compile(
+            "(?iUs)(?:(?:общ\\S*|overall)[\\s\u00A0]+)?"
+                    + "(?:expected[\\s\u00A0]+result|ожидаем\\S*[\\s\u00A0]+результат\\S*)"
+                    + "[^\"«“\\n]{0,180}[\"«“]([^\"»”\\n]{1,1000})[\"»”]"
     );
-    private static final Pattern CREATE_DESCRIPTION = Pattern.compile(
-            "(?iUs)(?:description|описан\\S*)\\s*[:=\\-]?\\s*(.+?)"
-                    + "(?=\\s+(?:type|priority|expected\\s+result|тип|приоритет|ожидаем)|$)"
+    private static final Pattern EXPLICIT_QUOTED_FIELD = Pattern.compile(
+            "(?iU)(?:поле|field)[\\s\u00A0]+[\"«“]([^\"»”\\n]{1,80})[\"»”]"
     );
-    private static final Pattern CREATE_TYPE = Pattern.compile(
-            "(?iU)(?:type|тип)\\s*[:=]?\\s*([A-Za-z_\\-]+|\\p{IsCyrillic}+)"
-    );
-    private static final Pattern CREATE_PRIORITY = Pattern.compile(
-            "(?iU)(?:priority|приоритет)\\s*[:=]?\\s*([A-Za-z_\\-]+|\\p{IsCyrillic}+)"
-    );
-    private static final Pattern CREATE_EXPECTED_RESULT = Pattern.compile(
-            "(?iUs)(?:expected\\s+result|ожидаем\\S*\\s+результат\\S*)"
-                    + "[^\"«“\\n]{0,160}[\"«“]([^\"»”\\n]{1,1000})[\"»”]"
-    );
-    private static final Pattern NUMBERED_STEP = Pattern.compile(
-            "(?iUs)(?:step|шаг\\S*)\\s*(\\d{1,3})\\b[^\"«“\\n]{0,240}"
-                    + "[\"«“]([^\"»”\\n]{1,1000})[\"»”]"
-    );
-    private static final Pattern STEP_EXPECTED_RESULT = Pattern.compile(
-            "(?iUs)(?:expected\\s+result|expected|ожидаем\\S*\\s+результат\\S*|результат\\S*)"
-                    + "[^\"«“\\n]{0,240}(?:step|шаг\\S*)\\s*(\\d{1,3})\\b[^\"«“\\n]{0,240}"
-                    + "[\"«“]([^\"»”\\n]{1,1000})[\"»”]"
-    );
-    private static final Pattern STEP_EXPECTED_RESULT_ALT = Pattern.compile(
-            "(?iUs)(?:step|шаг\\S*)\\s*(\\d{1,3})\\b[^\"«“\\n]{0,240}"
-                    + "(?:expected\\s+result|expected|ожидаем\\S*\\s+результат\\S*|результат\\S*)"
-                    + "[^\"«“\\n]{0,240}[\"«“]([^\"»”\\n]{1,1000})[\"»”]"
-    );
+    static final String FIELD_UPDATES_METADATA = "fieldUpdates";
 
     TmsDeterministicCommandParser() {
         super("tms-command-parser-v1", DeterministicCommandDomain.TMS, 10);
@@ -79,8 +62,12 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
         String commandText = URL_REFERENCE.withoutAnyReference(rawText);
         String queryText = URL_REFERENCE.withoutProjectReference(rawText);
         String normalized = MultilingualCommandText.foldForLookup(commandText);
-        if (hasCreateIntent(normalized)) {
-            Optional<DeterministicCommandExtraction> createCommand = parseCreate(rawText);
+        String targetId = testCaseTargetId(rawText).orElse("");
+        if (!MultilingualCommandText.hasText(targetId) && hasCreateIntent(normalized)) {
+            Optional<DeterministicCommandExtraction> createCommand = CREATE_PARSER.parse(
+                    rawText,
+                    projectTargetId(rawText).orElse("")
+            );
             if (createCommand.isPresent()) {
                 return createCommand;
             }
@@ -90,7 +77,6 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
         if (readOnlyLookup.isPresent()) {
             return readOnlyLookup;
         }
-        String targetId = testCaseTargetId(rawText).orElse("");
         if (!MultilingualCommandText.hasText(targetId)) {
             return Optional.empty();
         }
@@ -113,6 +99,23 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
             ));
         }
         if (hasUpdateIntent(normalized)) {
+            Optional<DeterministicCommandExtraction> multiFieldUpdate =
+                    parseMultiFieldUpdate(rawText, commandText, targetId);
+            if (multiFieldUpdate.isPresent()) {
+                return multiFieldUpdate;
+            }
+            String priority = updatePriority(commandText);
+            if (MultilingualCommandText.hasText(priority)) {
+                return Optional.of(command(
+                        DeterministicCommandIntent.UPDATE_FIELD,
+                        "testCase",
+                        targetId,
+                        TmsTestCaseCommandFields.PRIORITY,
+                        priority,
+                        DeterministicCommandRisk.LOW,
+                        rawText
+                ));
+            }
             Optional<DeterministicCommandExtraction> stepExpectedResult = parseStepExpectedResultUpdate(rawText, targetId);
             if (stepExpectedResult.isPresent()) {
                 return stepExpectedResult;
@@ -121,8 +124,9 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
             if (stepUpdate.isPresent()) {
                 return stepUpdate;
             }
-            Optional<String> field = TmsTestCaseCommandFields.mentionedIn(rawText);
-            String value = commandValue(rawText);
+            Optional<String> field = TmsTestCaseCommandFields.mentionedIn(rawText)
+                    .or(() -> firstGroup(EXPLICIT_QUOTED_FIELD, commandText));
+            String value = commandValue(commandText);
             if (field.isPresent() && MultilingualCommandText.hasText(value)) {
                 return Optional.of(command(
                         DeterministicCommandIntent.UPDATE_FIELD, "testCase", targetId, field.get(), value,
@@ -131,6 +135,62 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
             }
         }
         return Optional.empty();
+    }
+
+    private Optional<DeterministicCommandExtraction> parseMultiFieldUpdate(
+            String rawText,
+            String commandText,
+            String targetId
+    ) {
+        Map<String, String> updates = new LinkedHashMap<>();
+        String priority = updatePriority(commandText);
+        if (MultilingualCommandText.hasText(priority)) {
+            updates.put(TmsTestCaseCommandFields.PRIORITY, priority);
+        }
+        String expectedResult = firstPatternValue(UPDATE_OVERALL_EXPECTED_RESULT, rawText);
+        if (MultilingualCommandText.hasText(expectedResult)) {
+            updates.put(
+                    TmsTestCaseCommandFields.EXPECTED_RESULT,
+                    normalizeMetadataValue(expectedResult)
+            );
+        }
+        if (updates.size() < 2) {
+            return Optional.empty();
+        }
+        Map<String, Object> metadata = metadata();
+        metadata.put(FIELD_UPDATES_METADATA, Map.copyOf(updates));
+        Map.Entry<String, String> primary = updates.entrySet().iterator().next();
+        return Optional.of(command(
+                DeterministicCommandIntent.UPDATE_FIELD,
+                "testCase",
+                targetId,
+                primary.getKey(),
+                primary.getValue(),
+                DeterministicCommandRisk.LOW,
+                rawText,
+                metadata
+        ));
+    }
+
+    private String updatePriority(String rawText) {
+        String value = firstPatternValue(UPDATE_PRIORITY_TARGET, rawText);
+        if (!MultilingualCommandText.hasText(value)) {
+            return "";
+        }
+        String normalized = MultilingualCommandText.foldForLookup(value);
+        if (normalized.startsWith("critical") || normalized.startsWith("критич")) {
+            return "CRITICAL";
+        }
+        if (normalized.startsWith("high") || normalized.startsWith("высок")) {
+            return "HIGH";
+        }
+        if (normalized.startsWith("medium") || normalized.startsWith("средн")) {
+            return "MEDIUM";
+        }
+        if (normalized.startsWith("low") || normalized.startsWith("низк")) {
+            return "LOW";
+        }
+        return "";
     }
 
     private Optional<DeterministicCommandExtraction> parseReadOnlyLookup(
@@ -157,36 +217,9 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
         ));
     }
 
-    private Optional<DeterministicCommandExtraction> parseCreate(String rawText) {
-        String projectId = projectTargetId(rawText).orElse("");
-        String title = createTitle(rawText);
-        if (!MultilingualCommandText.hasText(title)) {
-            return Optional.empty();
-        }
-        String description = firstPatternValue(CREATE_DESCRIPTION, rawText);
-        String type = firstPatternValue(CREATE_TYPE, rawText);
-        String priority = firstPatternValue(CREATE_PRIORITY, rawText);
-        String expectedResult = createExpectedResult(rawText, title);
-        Map<String, Object> metadata = metadata(
-                "projectId", projectId,
-                "title", title,
-                "description", description,
-                "type", type,
-                "priority", priority,
-                "expectedResult", expectedResult
-        );
-        List<Map<String, Object>> steps = numberedSteps(rawText);
-        if (!steps.isEmpty()) {
-            metadata.put("steps", steps);
-        }
-        return Optional.of(command(
-                DeterministicCommandIntent.CREATE, "testCase", projectId, "title", title,
-                DeterministicCommandRisk.MEDIUM, rawText, metadata
-        ));
-    }
-
     private Optional<DeterministicCommandExtraction> parseStepUpdate(String rawText, String targetId) {
-        Optional<NumberedStep> step = firstNumberedStep(rawText);
+        Optional<TmsTestCaseCreateCommandParser.NumberedStep> step =
+                CREATE_PARSER.firstNumberedStep(rawText);
         if (step.isEmpty()) {
             return Optional.empty();
         }
@@ -200,7 +233,8 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
     }
 
     private Optional<DeterministicCommandExtraction> parseStepExpectedResultUpdate(String rawText, String targetId) {
-        Optional<NumberedStep> step = firstStepExpectedResult(rawText);
+        Optional<TmsTestCaseCreateCommandParser.NumberedStep> step =
+                CREATE_PARSER.firstStepExpectedResult(rawText);
         if (step.isEmpty()) {
             return Optional.empty();
         }
@@ -239,6 +273,13 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
                 MultilingualCommandText.stripOuterQuotes(value)
         );
         normalized = normalized
+                .replaceAll(
+                        "(?iU)[,;]?\\s+(?:и\\s+)?"
+                                + "(?:перечисл\\S*|вывед\\S*|покаж\\S*|верн\\S*)\\s+"
+                                + "(?:их\\s+)?(?:назван\\S*|заголов\\S*).*$",
+                        ""
+                )
+                .replaceAll("(?iU)(^|\\s)(?:из\\s+)?прогон\\S*(?=\\s|$)", " ")
                 .replaceAll("(?iU)\\s+в\\s+проект\\S*\\s+" + UUID_REGEX + ".*$", "")
                 .replaceAll("(?iU)\\s+in\\s+project\\s+" + UUID_REGEX + ".*$", "")
                 .replaceAll("(?iU)^(?:функционал\\S*|feature|functionality)\\s+", "")
@@ -246,115 +287,6 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
                 .replaceAll("[.?!,;:]+$", "")
                 .trim();
         return MultilingualCommandText.clean(normalized);
-    }
-
-    private String createTitle(String rawText) {
-        String title = firstPatternValue(CREATE_TITLE, rawText);
-        if (MultilingualCommandText.hasText(title)) {
-            return title;
-        }
-        title = firstQuotedValue(rawText);
-        return MultilingualCommandText.hasText(title) ? title : naturalCreateTitle(rawText);
-    }
-
-    private String naturalCreateTitle(String rawText) {
-        Matcher matcher = CREATE_NATURAL_TITLE.matcher(rawText);
-        String value = "";
-        while (matcher.find()) {
-            value = matcher.group(1);
-        }
-        value = normalizeMetadataValue(value)
-                .replaceAll("(?iU)\\s+если\\s+.+$", "")
-                .replaceAll("(?iU)\\s+и\\s+не\\s+.+$", "")
-                .replaceAll("(?iU)\\s+and\\s+do\\s+not\\s+.+$", "")
-                .trim();
-        if (!MultilingualCommandText.hasText(value)) {
-            return "";
-        }
-        int firstCodePoint = value.codePointAt(0);
-        int firstLength = Character.charCount(firstCodePoint);
-        return new StringBuilder()
-                .appendCodePoint(Character.toUpperCase(firstCodePoint))
-                .append(value.substring(firstLength))
-                .toString();
-    }
-
-    private String createExpectedResult(String rawText, String title) {
-        String expectedResult = lastPatternValue(CREATE_EXPECTED_RESULT, rawText);
-        if (MultilingualCommandText.hasText(expectedResult)) {
-            return expectedResult;
-        }
-        List<String> values = quotedValues(rawText);
-        if (values.size() > 1) {
-            String last = values.get(values.size() - 1);
-            if (!last.equals(title)) {
-                return last;
-            }
-        }
-        return "";
-    }
-
-    private Optional<NumberedStep> firstNumberedStep(String rawText) {
-        List<Map<String, Object>> steps = numberedSteps(rawText);
-        if (steps.isEmpty()) {
-            return Optional.empty();
-        }
-        Map<String, Object> first = steps.get(0);
-        return Optional.of(new NumberedStep(
-                intValue(first.get("order"), 0),
-                String.valueOf(first.get("action"))
-        ));
-    }
-
-    private Optional<NumberedStep> firstStepExpectedResult(String rawText) {
-        return firstStepExpectedResult(STEP_EXPECTED_RESULT, rawText)
-                .or(() -> firstStepExpectedResult(STEP_EXPECTED_RESULT_ALT, rawText));
-    }
-
-    private Optional<NumberedStep> firstStepExpectedResult(Pattern pattern, String rawText) {
-        Matcher matcher = pattern.matcher(rawText);
-        if (!matcher.find()) {
-            return Optional.empty();
-        }
-        int order = parseInt(matcher.group(1), 0);
-        String expectedResult = normalizeMetadataValue(matcher.group(2));
-        if (order <= 0 || !MultilingualCommandText.hasText(expectedResult)) {
-            return Optional.empty();
-        }
-        return Optional.of(new NumberedStep(order, expectedResult));
-    }
-
-    private List<Map<String, Object>> numberedSteps(String rawText) {
-        Matcher matcher = NUMBERED_STEP.matcher(rawText);
-        Map<Integer, String> stepsByOrder = new LinkedHashMap<>();
-        while (matcher.find()) {
-            int order = parseInt(matcher.group(1), 0);
-            String action = normalizeMetadataValue(matcher.group(2));
-            if (order > 0 && MultilingualCommandText.hasText(action)) {
-                stepsByOrder.put(order, action);
-            }
-        }
-        return stepsByOrder.entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .map(entry -> Map.<String, Object>of("order", entry.getKey(), "action", entry.getValue()))
-                .toList();
-    }
-
-    private int intValue(Object value, int fallback) {
-        return value instanceof Number number
-                ? number.intValue()
-                : parseInt(value == null ? "" : String.valueOf(value), fallback);
-    }
-
-    private int parseInt(String value, int fallback) {
-        if (!MultilingualCommandText.hasText(value)) {
-            return fallback;
-        }
-        try {
-            return Integer.parseInt(value.trim());
-        } catch (NumberFormatException ignored) {
-            return fallback;
-        }
     }
 
     private boolean looksLikeTmsTestCaseCommand(String normalized) {
@@ -396,6 +328,4 @@ final class TmsDeterministicCommandParser extends MultilingualCommandParserSuppo
                 || containsAny(normalized, "архив");
     }
 
-    private record NumberedStep(int order, String action) {
-    }
 }

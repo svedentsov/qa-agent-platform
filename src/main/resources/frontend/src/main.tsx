@@ -92,6 +92,7 @@ import { ThemeApplier } from './components/ThemeApplier';
 import { FluentThemeProvider } from './components/fluent/FluentThemeProvider';
 import { AppToastProvider } from './components/fluent/AppToastProvider';
 import { CspHotToaster } from './components/CspHotToaster';
+import { ConfirmationDialogHost } from './components/confirmation';
 import { isFluentMigrationPath } from './components/fluent/fluentMigrationRoutes';
 
 import { SettingsProvider } from './features/settings/SettingsContext';
@@ -105,6 +106,14 @@ import {
     AgentTestingSectionShell,
     isAgentTestingSectionPath,
 } from './features/ai-agent-testing/AgentTestingSectionShell';
+import {
+    AgentsSectionShell,
+    isAgentsSectionPath,
+} from './features/agents/AgentsSectionShell';
+import {
+    CompactHeaderSectionShell,
+    isCompactHeaderSectionPath,
+} from './features/navigation/CompactHeaderSectionShell';
 import { AUTH_UNAUTHORIZED_EVENT } from './features/auth/authEvents';
 import { createLoginPath } from './features/auth/authNavigation';
 import { clearAuthenticatedClientState } from './features/auth/clearAuthenticatedState';
@@ -477,11 +486,16 @@ const PageContentBoundary = () => {
     const { pathname, search, navigate } = useRouter();
     const pageContent = <PageSuspense><PageRouter /></PageSuspense>;
     const isAgentTestingSection = isAgentTestingSectionPath(pathname);
-    const isScheduleSection = pathname === '/schedule' || pathname.startsWith('/schedule/');
+    const isAgentsSection = isAgentsSectionPath(pathname);
+    const isCompactHeaderSection = isCompactHeaderSectionPath(pathname);
     const scopedPageContent = isAgentTestingSection
         ? <AgentTestingSectionShell>{pageContent}</AgentTestingSectionShell>
-        : pageContent;
-    const boundaryKey = pathname === '/users' || isAgentTestingSection || isScheduleSection
+        : isAgentsSection
+            ? <AgentsSectionShell>{pageContent}</AgentsSectionShell>
+            : isCompactHeaderSection
+                ? <CompactHeaderSectionShell>{pageContent}</CompactHeaderSectionShell>
+                : pageContent;
+    const boundaryKey = isAgentTestingSection || isAgentsSection || isCompactHeaderSection
         ? pathname
         : `${pathname}${search}`;
 
@@ -574,6 +588,7 @@ const AppRoot = () => {
             <SettingsProvider>
                 <ThemeApplier />
                 <CspHotToaster />
+                <ConfirmationDialogHost />
                 <RouterProvider>
                     <AppShell />
                     <SettingsDialogHost />

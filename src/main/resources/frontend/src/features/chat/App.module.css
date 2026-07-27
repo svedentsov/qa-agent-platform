@@ -1,4 +1,5 @@
 .chatContainer {
+    --chat-header-height: var(--app-page-header-height);
     --chat-centered-content-width: 840px;
     --chat-composer-overlay-height: 128px;
     --chat-composer-underlap-depth: 42px;
@@ -16,26 +17,44 @@
     isolation: isolate;
 }
 
+.chatWorkspace {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.chatMain {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background-color: hsl(var(--background));
+    isolation: isolate;
+}
+
 .chatHeader {
     flex-shrink: 0;
-    position: sticky;
+    position: absolute;
     top: 0;
-    z-index: 10;
+    right: 0;
+    left: 0;
+    z-index: 60;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--app-page-header-outer-gap);
     width: 100%;
-    height: 48px;
-    min-height: 48px;
-    max-height: 48px;
-    padding: 0 8px;
+    max-height: var(--chat-header-height);
     box-sizing: border-box;
-    background-color: rgb(255 255 255);
-    border-bottom: none;
-    box-shadow: 0 1px 0 hsl(var(--border-subtle));
-    color: rgb(15 23 42);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    color: hsl(var(--foreground));
     user-select: none;
 }
 
@@ -43,26 +62,27 @@
     display: flex;
     flex: 1 1 0;
     align-items: center;
-    gap: 8px;
-    height: 36px;
+    gap: var(--app-page-header-outer-gap);
+    height: var(--app-page-header-compact-rail-height);
     min-width: 0;
 }
 
 .headerTitleWrap {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-page-header-outer-gap);
     min-width: 0;
-    height: 36px;
+    height: var(--app-page-header-compact-rail-height);
 }
 
 .headerTitleLine {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-page-header-actions-gap);
     min-width: 0;
     min-height: 24px;
-    margin: 0 8px;
+    margin: 0;
+    padding: 0;
 }
 
 .headerTitleTooltip {
@@ -90,11 +110,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: rgb(15 23 42);
-    font-family: inherit;
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 24px;
+    color: hsl(var(--foreground));
+    font-family: var(--app-page-header-font-family);
+    font-size: var(--app-page-header-title-font-size);
+    font-weight: var(--app-page-header-title-font-weight);
+    line-height: var(--app-page-header-title-line-height);
 }
 
 .headerTitleButton {
@@ -117,7 +137,8 @@
 }
 
 .headerTitleButton:hover {
-    color: rgb(43 45 49);
+    color: hsl(var(--foreground));
+    opacity: 0.72;
 }
 
 .headerTitleButton:focus-visible {
@@ -136,8 +157,10 @@
     height: 28px;
     padding: 0 8px;
     border-radius: 4px;
-    font-size: 14px;
-    line-height: 20px;
+    font-family: var(--app-page-header-font-family);
+    font-size: var(--app-page-header-title-font-size);
+    font-weight: var(--app-page-header-title-font-weight);
+    line-height: var(--app-page-header-title-line-height);
 }
 
 .tokenContainer {
@@ -152,19 +175,19 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 18px;
-    min-height: 18px;
-    max-height: 18px;
+    height: var(--app-page-header-meta-line-height);
+    min-height: var(--app-page-header-meta-line-height);
+    max-height: var(--app-page-header-meta-line-height);
     max-width: 9rem;
     padding: 0 8px;
     border: 1px solid transparent;
     border-radius: 32px;
     background-color: transparent;
-    color: rgb(43 45 49);
+    color: hsl(var(--muted-foreground));
     font: inherit;
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 18px;
+    font-size: var(--app-page-header-meta-font-size);
+    font-weight: var(--app-page-header-meta-font-weight);
+    line-height: var(--app-page-header-meta-line-height);
     white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.15s ease, color 0.15s ease;
@@ -172,7 +195,8 @@
 
 .tokenChip:hover,
 .tokenChip[aria-expanded="true"] {
-    background-color: rgb(236 236 239);
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
 }
 
 .tokenChip:focus-visible {
@@ -187,13 +211,13 @@
     z-index: 40;
     width: min(260px, 80vw);
     padding: 10px 0;
-    border: 1px solid rgb(226 227 228);
+    border: 1px solid hsl(var(--border));
     border-radius: 12px;
-    background-color: rgb(255 255 255);
+    background-color: hsl(var(--background));
     box-shadow:
         0 16px 36px rgb(0 0 0 / 0.14),
         0 4px 12px rgb(0 0 0 / 0.08);
-    color: rgb(43 45 49);
+    color: hsl(var(--foreground));
 }
 
 .tokenDetailsRow {
@@ -208,7 +232,7 @@
 }
 
 .tokenDetailsRow span {
-    color: rgb(108 113 122);
+    color: hsl(var(--muted-foreground));
 }
 
 .tokenDetailsRow strong {
@@ -223,10 +247,10 @@
 .headerMeta {
     display: none;
     flex-shrink: 0;
-    color: rgb(108 113 122);
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 18px;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--app-page-header-meta-font-size);
+    font-weight: var(--app-page-header-meta-font-weight);
+    line-height: var(--app-page-header-meta-line-height);
     white-space: nowrap;
 }
 
@@ -235,8 +259,8 @@
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    gap: 0;
-    height: 32px;
+    gap: var(--app-page-header-actions-gap);
+    height: var(--app-page-header-compact-rail-height);
     overflow: hidden;
 }
 
@@ -250,23 +274,23 @@
     min-height: 36px;
     max-height: 36px;
     padding: 0;
-    border: 1px solid rgb(205 205 205);
-    border-radius: 8px;
-    background-color: rgb(255 255 255);
-    color: rgb(15 23 42);
+    border: 1px solid hsl(var(--border));
+    border-radius: 10px;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
     box-sizing: border-box;
     cursor: pointer;
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 20px;
+    font-family: var(--app-page-header-font-family);
+    font-size: var(--app-page-header-title-font-size);
+    font-weight: var(--app-page-header-title-font-weight);
+    line-height: var(--app-page-header-title-line-height);
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
 .headerIconButton:hover {
-    background-color: rgb(241 245 249);
-    border-color: rgb(205 205 205);
-    color: rgb(15 23 42);
+    background-color: hsl(var(--accent));
+    border-color: hsl(var(--border));
+    color: hsl(var(--accent-foreground));
 }
 
 .headerIconButton:active {
@@ -279,35 +303,35 @@
 }
 
 .chatHeaderActions .headerIconButton {
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
-    min-height: 32px;
-    max-height: 32px;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    max-height: 36px;
     border: none;
-    border-radius: var(--radius);
+    border-radius: 10px;
     background-color: transparent;
     color: hsl(var(--muted-foreground));
-    transition: background-color 0.2s, color 0.2s;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .chatHeaderActions .headerIconButton:hover {
-    background-color: transparent;
+    background-color: hsl(var(--accent));
     color: hsl(var(--foreground));
 }
 
 .chatHeaderActions .headerIconButton:active {
-    background-color: transparent;
+    background-color: hsl(var(--accent));
     color: hsl(var(--foreground));
 }
 
 .chatHeaderActions .headerIconButtonActive {
-    background-color: transparent;
+    background-color: hsl(var(--accent));
     color: hsl(var(--foreground));
 }
 
 .chatHeaderActions .headerIconButtonActive:hover {
-    background-color: transparent;
+    background-color: hsl(var(--accent));
     color: hsl(var(--foreground));
 }
 
@@ -318,6 +342,60 @@
 
 .headerDecorativeIcon {
     cursor: default;
+}
+
+.headerOverflowWrapper {
+    display: inline-flex;
+}
+
+.headerBranchControls {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 2px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 10px;
+    background: hsl(var(--background));
+}
+
+.headerBranchControls .headerIconButton {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    min-height: 30px;
+    max-height: 30px;
+}
+
+.headerBranchIndicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 58px;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--app-page-header-meta-font-size);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.headerSidebarButton {
+    width: var(--app-page-header-compact-rail-height);
+    min-width: var(--app-page-header-compact-rail-height);
+    height: var(--app-page-header-compact-rail-height);
+    min-height: var(--app-page-header-compact-rail-height);
+    max-height: var(--app-page-header-compact-rail-height);
+    flex: 0 0 var(--app-page-header-compact-rail-height);
+    border: 0;
+    border-radius: 12px;
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+}
+
+.headerSidebarButton:hover,
+.headerSidebarButton:active {
+    border-color: transparent;
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
 }
 
 .newChatButton svg {
@@ -369,7 +447,9 @@
     min-height: 0;
     overflow-y: auto;
     padding: var(--density-gap);
+    padding-top: calc(var(--chat-header-height) + var(--density-gap));
     padding-bottom: var(--density-gap);
+    scroll-padding-top: calc(var(--chat-header-height) + var(--density-gap));
     scroll-padding-bottom: var(--chat-composer-overlay-height);
     position: relative;
     z-index: 0;
@@ -689,62 +769,68 @@
   50%, 100% { background-color: hsl(var(--muted-foreground)); opacity: 0.2; }
 }
 
-@media (min-width: 1280px) {
-    .chatHeader {
-        background-color: rgb(255 255 255);
+@media (min-width: 1024px) {
+    .headerTitleLine {
+        padding: 4px;
+    }
+
+    .headerSidebarButton {
+        width: 32px;
+        min-width: 32px;
+        height: 32px;
+        min-height: 32px;
+        max-height: 32px;
+        flex-basis: 32px;
+        border-radius: 10px;
     }
 }
 
-@media (max-width: 900px) {
-    .chatHeader {
-        height: 48px;
-        min-height: 48px;
-        max-height: 48px;
-        padding: 0 8px;
-        background-color: rgb(255 255 255);
-    }
-
-    .headerTitleCluster {
-        height: 36px;
-    }
-
-    .headerTitleWrap {
-        flex-direction: row;
-        align-items: center;
-        height: 36px;
-    }
-
-    .headerTitleLine {
-        margin: 0 8px;
-        max-width: min(38vw, 11rem);
-    }
-
+@media (max-width: 1023px) {
     .headerTitleTooltip {
-        max-width: 100%;
+        max-width: min(44vw, 18rem);
     }
 
     .headerTitle {
         max-width: 100%;
-        font-size: 14px;
-        font-weight: 600;
-        line-height: 20px;
     }
 
     .headerRenameForm {
-        flex-basis: min(38vw, 11rem);
-        width: min(38vw, 11rem);
+        flex-basis: min(44vw, 18rem);
+        width: min(44vw, 18rem);
         min-width: 0;
-        max-width: min(38vw, 11rem);
+        max-width: min(44vw, 18rem);
     }
 
-    .tokenChip {
-        max-width: 74px;
-        overflow: hidden;
-        text-overflow: ellipsis;
+}
+
+@media (max-width: 700px) {
+    .headerTitleTooltip {
+        max-width: min(42vw, 11rem);
     }
 
-    .chatHeaderActions {
-        flex-shrink: 0;
-        gap: 0;
+    .headerRenameForm {
+        flex-basis: min(42vw, 11rem);
+        width: min(42vw, 11rem);
+        max-width: min(42vw, 11rem);
+    }
+
+    .tokenContainer {
+        display: none;
+    }
+}
+
+@media (max-width: 520px) {
+    .headerOverflowWrapper {
+        display: none !important;
+    }
+
+    .headerTitleTooltip {
+        max-width: min(48vw, 11rem);
+    }
+
+    .headerRenameForm {
+        flex-basis: min(48vw, 11rem);
+        width: min(48vw, 11rem);
+        max-width: min(48vw, 11rem);
     }
 }

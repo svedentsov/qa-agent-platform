@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@fluentui/react-components';
 import toast from 'react-hot-toast';
+import { AppPageHeader } from '../../components/fluent/AppPageHeader';
 import {
   Activity,
   ArrowLeft,
@@ -102,6 +103,16 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
   if (detailQuery.isLoading) {
     return (
       <div className={styles.page} data-agent-testing-page="run-detail">
+        <AppPageHeader
+          title="Детали прогона"
+          description={`Загружаем данные запуска ${runId}`}
+          actions={(
+            <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing')}>
+              <ArrowLeft size={15} />
+              Обзор
+            </Button>
+          )}
+        />
         <div className={styles.content}>
           <div className={styles.pageBody} data-agent-testing-body>
             <LoadingState />
@@ -114,6 +125,16 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
   if (detailQuery.isError || !detail) {
     return (
       <div className={styles.page} data-agent-testing-page="run-detail">
+        <AppPageHeader
+          title="Детали прогона"
+          description={`Запуск ${runId}`}
+          actions={(
+            <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing')}>
+              <ArrowLeft size={15} />
+              Обзор
+            </Button>
+          )}
+        />
         <div className={styles.content}>
           <div className={styles.pageBody} data-agent-testing-body>
             <ErrorState onBack={() => navigate('/ai-agent-testing')} onRetry={() => detailQuery.refetch()} />
@@ -126,30 +147,24 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
   return (
     <div className={styles.page} data-agent-testing-page="run-detail">
       <div className={styles.content}>
-        <header className={styles.header} data-app-page-header="true">
-          <div className={styles.titleStack}>
+        <AppPageHeader
+          title={`Детали прогона: ${detail.scenario?.title || detail.agent.title}`}
+          description={`${detail.agent.name} · ${detail.agent.level || 'уровень не задан'} · ${detail.scenario?.packageTitle || 'пакет не задан'} · ${formatDate(detail.run.startedAt)} · ${formatDuration(detail.run.durationMs)}`}
+          actions={(
+            <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing')}>
+              <ArrowLeft size={15} />
+              Обзор
+            </Button>
+          )}
+        />
+
+        <div className={styles.pageBody} data-agent-testing-body>
+          <div className={styles.runCommandBar} data-agent-testing-toolbar="true">
             <div className={styles.eyebrow}>
-              <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing')}>
-                <ArrowLeft size={15} />
-                Обзор
-              </Button>
               <span className={`${styles.badge} ${statusTone(detail.run.status)}`}>{statusLabel(detail.run.status)}</span>
               <span className={`${styles.badge} ${statusTone(detail.risk.level)}`}>Риск: {riskLabel(detail.risk.level)}</span>
             </div>
-            <h1>Детали прогона: {detail.scenario?.title || detail.agent.title}</h1>
-            <div className={styles.subtitle}>
-              <span>{detail.agent.name}</span>
-              <span>·</span>
-              <span>{detail.agent.level || 'уровень не задан'}</span>
-              <span>·</span>
-              <span>{detail.scenario?.packageTitle || 'пакет не задан'}</span>
-              <span>·</span>
-              <span>{formatDate(detail.run.startedAt)}</span>
-              <span>·</span>
-              <span>{formatDuration(detail.run.durationMs)}</span>
-            </div>
-          </div>
-          <div className={styles.headerActions}>
+            <div className={styles.headerActions}>
             {detail.scenario?.id ? (
               <Button type="button" className={styles.actionButton} onClick={() => navigate(getScenarioDetailPath(detail.scenario?.id || ''))}>
                 <ClipboardCheck size={16} />
@@ -183,10 +198,8 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
                 {baselineBlocker}
               </span>
             )}
+            </div>
           </div>
-        </header>
-
-        <div className={styles.pageBody} data-agent-testing-body>
           <SummaryBand detail={detail} />
 
           <ResultDecisionPanel

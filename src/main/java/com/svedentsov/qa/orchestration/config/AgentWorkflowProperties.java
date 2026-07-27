@@ -64,7 +64,7 @@ public class AgentWorkflowProperties {
     private int runtimeMaxIterations = 5;
     private int runtimeMaxAgentCalls = 5;
     private int runtimeMaxDurationSeconds = 120;
-    private int runtimePlannerCallTimeoutSeconds = 30;
+    private int runtimePlannerCallTimeoutSeconds = 90;
     private int runtimeTerminalPersistenceGraceMillis = 5_000;
     private int runtimeMaxEstimatedTokens = 64_000;
     private String runtimeCostProvider = "runtime-estimate";

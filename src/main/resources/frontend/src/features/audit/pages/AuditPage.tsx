@@ -58,7 +58,8 @@ const ErrorState = ({ error, onRetry }: { error: unknown; onRetry: () => void })
 
 const AuditHeader = ({ scope }: { scope?: string }) => (
   <AppPageHeader
-    className={styles.headerWithoutDivider}
+    compact
+    sticky
     title="Аудит"
     description="Хронология действий пользователей, агентов, интеграций и системных процессов."
     actions={scope ? (

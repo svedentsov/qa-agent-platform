@@ -162,13 +162,16 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
             }
             return api.saveKnowledgePage(data);
         },
-        onSuccess: (_savedPage, savedPage) => {
+        onSuccess: (savedPage) => {
             setIsDirty(false);
             // Обновляем исходные значения после сохранения
             initialTitleRef.current = savedPage.title;
             initialContentRef.current = savedPage.content;
             setTitleValue(savedPage.title);
             setContentValue(savedPage.content);
+            if (savedPage.id) {
+                queryClient.setQueryData(['knowledgePage', savedPage.id], savedPage);
+            }
             queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
             queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] });
             queryClient.invalidateQueries({ queryKey: ['knowledgeSpaces'] });
@@ -242,9 +245,10 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
                 title: titleRef.current,
                 content: contentToSave,
                 spaceId: page?.spaceId,
+                editRevision: page?.editRevision,
             });
         }
-    }, [itemType, fileId, pageId, page?.spaceId, saveFileMutation, savePageMutation]);
+    }, [itemType, fileId, pageId, page?.spaceId, page?.editRevision, saveFileMutation, savePageMutation]);
     
     // Создание новой страницы
     const create = useCallback(async () => {

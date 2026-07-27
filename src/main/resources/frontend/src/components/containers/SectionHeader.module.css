@@ -19,32 +19,33 @@
 
 /* Вариант страницы - заголовок страницы */
 .sectionHeaderPage {
-  height: 48px;
-  min-height: 48px;
-  padding: 0 var(--page-side-padding);
-  border-bottom: 1px solid hsl(var(--border));
-  background-color: hsl(var(--background));
   margin-bottom: 0;
   position: sticky;
   top: 0;
   z-index: 10;
   box-sizing: border-box;
   justify-content: flex-start;
-  gap: var(--density-gap);
+  gap: var(--app-page-header-outer-gap);
 }
 
 /* Область заголовка - слева */
 .sectionTitleWrapper {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--app-page-header-outer-gap);
   flex: 1;
   min-width: 0;
 }
 
 /* В режиме page header заголовок не растягивается */
 .sectionHeaderPage .sectionTitleWrapper {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+}
+
+.sectionText,
+.sectionTitleSlot {
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* Иконка перед заголовком */
@@ -61,11 +62,28 @@
   margin: 0;
 }
 
+.sectionHeaderPage .sectionTitle {
+  overflow: hidden;
+  font-family: var(--app-page-header-font-family);
+  font-size: var(--app-page-header-title-font-size);
+  font-weight: var(--app-page-header-title-font-weight);
+  line-height: var(--app-page-header-title-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Подзаголовок секции */
 .sectionSubtitle {
   margin: 4px 0 0 0;
   font-size: 0.875rem;
   color: hsl(var(--muted-foreground));
+}
+
+.sectionHeaderPage .sectionSubtitle {
+  font-family: var(--app-page-header-font-family);
+  font-size: var(--app-page-header-meta-font-size);
+  font-weight: var(--app-page-header-meta-font-weight);
+  line-height: var(--app-page-header-meta-line-height);
 }
 
 /* Область действий - справа */
@@ -75,6 +93,10 @@
   gap: 8px;
   flex-shrink: 0;
   margin-left: auto;
+}
+
+.sectionHeaderPage .sectionActions {
+  gap: var(--app-page-header-actions-gap);
 }
 
 /* Children (например, вкладки) - выравнивание по левому краю */

@@ -10,6 +10,7 @@ import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.conversation.ConversationQueryService;
 import com.svedentsov.qa.orchestration.runtime.AgentFollowUpContextResolver;
 import com.svedentsov.qa.orchestration.runtime.approval.AssistantTurnAuthorizationLeaseRegistry;
+import com.svedentsov.qa.orchestration.runtime.command.MultilingualDeterministicCommandParser;
 import com.svedentsov.qa.rag.fast.FastRagEligibilityPolicy;
 import org.junit.jupiter.api.Test;
 import reactor.adapter.JdkFlowAdapter;
@@ -71,6 +72,7 @@ class OrchestrationBackgroundAuthorizationTest {
                 mock(ConversationQueryService.class),
                 mock(FastRagEligibilityPolicy.class),
                 new AgentWorkflowProperties(),
+                new MultilingualDeterministicCommandParser(),
                 mock(AgentFollowUpContextResolver.class),
                 authorization,
                 new AssistantTurnAuthorizationLeaseRegistry());

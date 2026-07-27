@@ -11,6 +11,7 @@ import {
   SortState,
 } from '../../../../components/table';
 import { naturalSortCompare } from '../../../../utils/formatters';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import styles from '../../../../components/table/styles/Table.module.css';
 
 export interface TestPlansTableProps {
@@ -192,8 +193,8 @@ export const TestPlansTable: React.FC<TestPlansTableProps> = ({
     onClone(plan);
   }, [onClone]);
 
-  const handleDelete = useCallback((plan: TestPlan) => {
-    if (confirm(`Удалить план "${plan.name}"?`)) {
+  const handleDelete = useCallback(async (plan: TestPlan) => {
+    if (await confirmAction(`Удалить план "${plan.name}"?`)) {
       onDelete(plan);
     }
   }, [onDelete]);

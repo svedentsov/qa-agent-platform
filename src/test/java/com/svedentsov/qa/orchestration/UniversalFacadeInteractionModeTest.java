@@ -12,6 +12,7 @@ import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.orchestration.handlers.AssistantIntentHandler;
 import com.svedentsov.qa.orchestration.runtime.AgentFollowUpContextResolver;
 import com.svedentsov.qa.orchestration.runtime.approval.AssistantTurnAuthorizationLeaseRegistry;
+import com.svedentsov.qa.orchestration.runtime.command.MultilingualDeterministicCommandParser;
 import com.svedentsov.qa.rag.fast.FastRagEligibilityPolicy;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
@@ -53,7 +54,8 @@ class UniversalFacadeInteractionModeTest {
                 AgentFollowUpContextResolver followUpContextResolver
         ) {
             super(intentRouter, taskOrchestrator, handlers, conversationQueryService,
-                    fastRagEligibilityPolicy, workflowProperties, followUpContextResolver,
+                    fastRagEligibilityPolicy, workflowProperties,
+                    new MultilingualDeterministicCommandParser(), followUpContextResolver,
                     passThroughAuthorization(), new AssistantTurnAuthorizationLeaseRegistry());
         }
 
@@ -290,6 +292,33 @@ class UniversalFacadeInteractionModeTest {
                 .verifyComplete();
 
         verifyNoInteractions(intentRouter, dialogManager);
+    }
+
+    @Test
+    void agentModeWithKnowledgePageMutationUsesWorkflowWhenAgentFirstRouteEnabled() {
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        UniversalFacade facade = facadeWithAgentFirstRoute(ragHandler, agentHandler);
+        UUID pageId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "Переименуй страницу Knowledge http://localhost:8080/knowledge/"
+                        + pageId
+                        + "/edit в «[AE2E-20260726-140726-ACAAF5] Граничное ограничение количества товаров». "
+                        + "Содержимое и расположение страницы не изменяй.",
+                InteractionMode.AGENT,
+                null,
+                List.of(pageId)
+        );
+
+        when(dialogManager.getHistoryForRequest(request)).thenReturn(Mono.just(List.of()));
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(agentHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("agent")));
+
+        StepVerifier.create(facade.processStream(request))
+                .expectNext(new UniversalResponse.Content("agent"))
+                .verifyComplete();
+
+        verifyNoInteractions(intentRouter);
     }
 
     @Test

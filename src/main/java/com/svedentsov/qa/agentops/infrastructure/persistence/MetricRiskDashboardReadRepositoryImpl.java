@@ -203,7 +203,6 @@ public class MetricRiskDashboardReadRepositoryImpl implements MetricRiskDashboar
                   )) = LOWER(:environment))
                   AND (:periodStart IS NULL OR COALESCE(mr.period_end, mr.calculated_at) >= :periodStart)
                   AND (:periodEnd IS NULL OR COALESCE(mr.period_start, mr.calculated_at) <= :periodEnd)
-                  AND mr.raw_value IS NOT NULL
                 ORDER BY mr.calculated_at DESC NULLS LAST
                 LIMIT :limit
                 """;

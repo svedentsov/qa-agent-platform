@@ -11,6 +11,7 @@ import {
 } from '../api/testCaseApi';
 import { usePipelineEvents } from '../hooks/usePipelineEvents';
 import { ModalOverlay, Button, Heading } from '../../../components';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import styles from './PipelineRunnerModal.module.css';
 
 interface PipelineRunnerModalProps {
@@ -104,9 +105,9 @@ export const PipelineRunnerModal: React.FC<PipelineRunnerModalProps> = ({
     }
   };
 
-  const handleClose = () => {
+  const handleClose = async () => {
     if (execution?.status === 'RUNNING') {
-      if (!confirm('Пайплайн еще выполняется. Закрыть окно?')) {
+      if (!await confirmAction('Пайплайн еще выполняется. Закрыть окно?')) {
         return;
       }
     }

@@ -4,6 +4,7 @@ import { Plus, Loader2, Trash2, Copy } from 'lucide-react';
 import * as api from '../api/testPlanApi';
 import * as testCaseApi from '../api/testCaseApi';
 import * as runApi from '../api/testRunApi';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import {
   TestPlan,
   TestCase,
@@ -314,7 +315,7 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
 
   const handleDeleteSelected = async () => {
     if (selectedCount === 0) return;
-    if (confirm(`Удалить ${selectedCount} выбранных планов тестирования? Это действие нельзя отменить.`)) {
+    if (await confirmAction(`Удалить ${selectedCount} выбранных планов тестирования? Это действие нельзя отменить.`)) {
       bulkDeleteMutation.mutate(Array.from(selectedIds));
     }
   };

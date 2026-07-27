@@ -1,7 +1,9 @@
 package com.svedentsov.qa.tms.application.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
+import com.svedentsov.qa.shared.exception.NotFoundException;
 import com.svedentsov.qa.tms.domain.integration.entity.DocumentRegistry;
 import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseRepository;
 import com.svedentsov.qa.tms.agent.skills.DocumentLinkConfidenceSkill;
@@ -74,17 +76,24 @@ public class TraceabilityService {
     @Transactional
     public Mono<TraceabilityLink> linkTestCaseToDocument(
             UUID testCaseId, UUID documentId, LinkType linkType, String createdBy) {
-        TraceabilityLink link = TraceabilityLink.builder()
-                .sourceEntityType(EntityType.TEST_CASE)
-                .sourceEntityId(testCaseId)
-                .targetEntityType(EntityType.DOCUMENT)
-                .targetEntityId(documentId)
-                .linkType(linkType)
-                .isManual(true)
-                .createdBy(createdBy)
-                .validFrom(OffsetDateTime.now())
-                .build();
-        return createLink(link);
+        return Mono.zip(
+                        requireTestCase(testCaseId),
+                        documentRepository.findById(documentId)
+                                .switchIfEmpty(Mono.error(new NotFoundException(
+                                        "Документ отслеживания не найден: " + documentId))))
+                .flatMap(ignored -> {
+                    TraceabilityLink link = TraceabilityLink.builder()
+                            .sourceEntityType(EntityType.TEST_CASE)
+                            .sourceEntityId(testCaseId)
+                            .targetEntityType(EntityType.DOCUMENT)
+                            .targetEntityId(documentId)
+                            .linkType(linkType)
+                            .isManual(true)
+                            .createdBy(createdBy)
+                            .validFrom(OffsetDateTime.now())
+                            .build();
+                    return createLink(link);
+                });
     }
 
     /**
@@ -93,21 +102,23 @@ public class TraceabilityService {
     @Transactional
     public Mono<TraceabilityLink> linkTestCaseToKnowledgePage(
             UUID testCaseId, UUID knowledgePageId, LinkType linkType, String createdBy) {
-        // Сначала находим или создаём документ в реестре
-        return documentRepository.findByExternalIdAndSourceSystem(
-                        knowledgePageId.toString(),
-                        DocumentRegistry.SourceSystem.KNOWLEDGE_BASE
-                )
-                .flatMap(existingDoc -> {
-                    // Если у документа "плохое" название (UUID), обновляем его
-                    if (existingDoc.getTitle() != null &&
-                            existingDoc.getTitle().matches("Knowledge Page: [0-9a-f-]{36}")) {
-                        return updateDocumentTitleFromKnowledgePage(existingDoc, knowledgePageId);
-                    }
-                    return Mono.just(existingDoc);
-                })
-                .switchIfEmpty(createDocumentFromKnowledgePage(knowledgePageId, createdBy))
-                .flatMap(document -> linkTestCaseToDocument(testCaseId, document.getId(), linkType, createdBy));
+        return Mono.zip(requireTestCase(testCaseId), requireKnowledgePage(knowledgePageId))
+                .flatMap(tuple -> documentRepository.findByExternalIdAndSourceSystem(
+                                knowledgePageId.toString(),
+                                DocumentRegistry.SourceSystem.KNOWLEDGE_BASE
+                        )
+                        .flatMap(existingDoc -> {
+                            // Если у документа "плохое" название (UUID), обновляем его
+                            if (existingDoc.getTitle() != null &&
+                                    existingDoc.getTitle().matches("Knowledge Page: [0-9a-f-]{36}")) {
+                                return updateDocumentTitleFromKnowledgePage(existingDoc, knowledgePageId);
+                            }
+                            return Mono.just(existingDoc);
+                        })
+                        .switchIfEmpty(Mono.defer(() -> createDocumentFromKnowledgePage(
+                                tuple.getT2(), knowledgePageId, createdBy)))
+                        .flatMap(document -> linkTestCaseToDocument(
+                                testCaseId, document.getId(), linkType, createdBy)));
     }
 
     /**
@@ -248,6 +259,18 @@ public class TraceabilityService {
                 });
     }
 
+    /**
+     * Получить входящие TMS-связи для страницы Knowledge по её публичному ID.
+     * Источником истины остаётся универсальная таблица traceability_links.
+     */
+    public Flux<TraceabilityLinkWithTestCase> getKnowledgePageIncomingLinks(UUID knowledgePageId) {
+        return requireKnowledgePage(knowledgePageId)
+                .then(documentRepository.findByExternalIdAndSourceSystem(
+                        knowledgePageId.toString(),
+                        DocumentRegistry.SourceSystem.KNOWLEDGE_BASE))
+                .flatMapMany(document -> getDocumentIncomingLinks(document.getId()));
+    }
+
     // === Удаление/деактивация связей ===
 
     /**
@@ -315,42 +338,36 @@ public class TraceabilityService {
     // === Вспомогательные методы ===
 
     private Mono<DocumentRegistry> createDocumentFromKnowledgePage(UUID knowledgePageId, String createdBy) {
-        // Получаем страницу из базы знаний, чтобы использовать её название
-        return knowledgePageRepository.findById(knowledgePageId)
-                .map(knowledgePage -> {
-                    // Используем title, если он не пустой; иначе пытаемся извлечь из content
-                    String title = knowledgePage.getTitle();
-                    if (title == null || title.isBlank()) {
-                        // Пытаемся извлечь заголовок из начала content (первая строка или первые 50 символов)
-                        String content = knowledgePage.getContent();
-                        if (content != null && !content.isBlank()) {
-                            // Ищем первую непустую строку как заголовок
-                            title = content.lines()
-                                    .filter(line -> !line.isBlank())
-                                    .findFirst()
-                                    .map(line -> line.length() > 100 ? line.substring(0, 100) + "..." : line)
-                                    .orElse("Knowledge Page: " + knowledgePageId);
-                        } else {
-                            title = "Knowledge Page: " + knowledgePageId;
-                        }
-                    }
-                    final String finalTitle = title;
-                    return DocumentRegistry.builder()
-                            .externalId(knowledgePageId.toString())
-                            .documentType(DocumentRegistry.DocumentType.REQUIREMENT)
-                            .title(finalTitle)
-                            .sourceSystem(DocumentRegistry.SourceSystem.KNOWLEDGE_BASE)
-                            .createdBy(createdBy)
-                            .build();
-                })
-                .defaultIfEmpty(DocumentRegistry.builder()
-                        .externalId(knowledgePageId.toString())
-                        .documentType(DocumentRegistry.DocumentType.REQUIREMENT)
-                        .title("Knowledge Page: " + knowledgePageId)
-                        .sourceSystem(DocumentRegistry.SourceSystem.KNOWLEDGE_BASE)
-                        .createdBy(createdBy)
-                        .build())
-                .flatMap(documentRepository::save);
+        return requireKnowledgePage(knowledgePageId)
+                .flatMap(knowledgePage -> createDocumentFromKnowledgePage(
+                        knowledgePage, knowledgePageId, createdBy));
+    }
+
+    private Mono<DocumentRegistry> createDocumentFromKnowledgePage(
+            KnowledgePage knowledgePage,
+            UUID knowledgePageId,
+            String createdBy) {
+        // Используем title, если он не пустой; иначе пытаемся извлечь из content
+        String title = knowledgePage.getTitle();
+        if (title == null || title.isBlank()) {
+            String content = knowledgePage.getContent();
+            if (content != null && !content.isBlank()) {
+                title = content.lines()
+                        .filter(line -> !line.isBlank())
+                        .findFirst()
+                        .map(line -> line.length() > 100 ? line.substring(0, 100) + "..." : line)
+                        .orElse("Knowledge Page: " + knowledgePageId);
+            } else {
+                title = "Knowledge Page: " + knowledgePageId;
+            }
+        }
+        return documentRepository.save(DocumentRegistry.builder()
+                .externalId(knowledgePageId.toString())
+                .documentType(DocumentRegistry.DocumentType.REQUIREMENT)
+                .title(title)
+                .sourceSystem(DocumentRegistry.SourceSystem.KNOWLEDGE_BASE)
+                .createdBy(createdBy)
+                .build());
     }
 
     private Mono<DocumentRegistry> createDocumentFromFile(UUID fileId, String createdBy) {
@@ -377,6 +394,18 @@ public class TraceabilityService {
                 .sourceSystem(DocumentRegistry.SourceSystem.MANUAL)
                 .createdBy(createdBy)
                 .build());
+    }
+
+    private Mono<com.svedentsov.qa.tms.domain.testcase.entity.TestCase> requireTestCase(UUID testCaseId) {
+        return testCaseRepository.findById(testCaseId)
+                .switchIfEmpty(Mono.error(new NotFoundException(
+                        "Тест-кейс не найден: " + testCaseId)));
+    }
+
+    private Mono<KnowledgePage> requireKnowledgePage(UUID knowledgePageId) {
+        return knowledgePageRepository.findById(knowledgePageId)
+                .switchIfEmpty(Mono.error(new NotFoundException(
+                        "Страница базы знаний не найдена: " + knowledgePageId)));
     }
 
     /**

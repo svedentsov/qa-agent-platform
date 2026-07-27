@@ -80,7 +80,7 @@ final class AgentSourceUrlParser {
                 continue;
             }
             if (lower.startsWith("/knowledge/")) {
-                UUID id = exactId(normalized, 2);
+                UUID id = knowledgePageId(normalized);
                 if (id == null) {
                     malformedKnowledgeReference = true;
                 } else {
@@ -106,6 +106,21 @@ final class AgentSourceUrlParser {
         return host != null && (host.equalsIgnoreCase("localhost")
             || host.equals("127.0.0.1")
             || host.equals("::1"));
+    }
+
+    private UUID knowledgePageId(String path) {
+        String[] segments = path.split("/", -1);
+        boolean canonicalAttachmentRoute = segments.length == 3;
+        boolean canonicalEditorRoute = segments.length == 4 && "edit".equalsIgnoreCase(segments[3]);
+        if (segments[0].length() != 0 || !"knowledge".equalsIgnoreCase(segments[1])
+                || (!canonicalAttachmentRoute && !canonicalEditorRoute)) {
+            return null;
+        }
+        try {
+            return UUID.fromString(segments[2]);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     private UUID exactId(String path, int idSegment) {

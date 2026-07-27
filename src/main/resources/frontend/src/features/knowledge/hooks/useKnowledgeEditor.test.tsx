@@ -108,6 +108,99 @@ describe('useKnowledgeEditor', () => {
     });
   });
 
+  it('replaces the exact page cache with the server response after saving', async () => {
+    apiMocks.getKnowledgePageById.mockResolvedValue({
+      id: 'page-1',
+      title: 'Old title',
+      content: 'Old content',
+      status: 'SUCCESS',
+      editRevision: 4,
+    });
+    apiMocks.updateKnowledgePage.mockResolvedValue({
+      id: 'page-1',
+      title: 'Updated title',
+      content: 'Updated content',
+      status: 'PENDING',
+      editRevision: 5,
+    });
+
+    const { result } = renderHook(
+      () => useKnowledgeEditor({ pageId: 'page-1' }),
+      { wrapper: createWrapper() }
+    );
+
+    await waitFor(() => {
+      expect(result.current.content).toBe('Old content');
+    });
+
+    act(() => {
+      result.current.setTitle('Updated title');
+      result.current.setContent('Updated content');
+    });
+
+    await act(async () => {
+      await result.current.save();
+    });
+
+    await waitFor(() => {
+      expect(result.current.page).toEqual(expect.objectContaining({
+        id: 'page-1',
+        title: 'Updated title',
+        content: 'Updated content',
+        status: 'PENDING',
+      }));
+    });
+    expect(apiMocks.getKnowledgePageById).toHaveBeenCalledTimes(1);
+    expect(apiMocks.updateKnowledgePage).toHaveBeenCalledWith('page-1', {
+      id: 'page-1',
+      title: 'Updated title',
+      content: 'Updated content',
+      spaceId: undefined,
+      editRevision: 4,
+    });
+  });
+
+  it('keeps the stale draft dirty and exposes a concurrent edit conflict', async () => {
+    const conflictMessage = 'Страница была изменена в другой вкладке. Ваши изменения не сохранены.';
+    apiMocks.getKnowledgePageById.mockResolvedValue({
+      id: 'page-1',
+      title: 'Current title',
+      content: 'Committed content',
+      editRevision: 9,
+    });
+    apiMocks.updateKnowledgePage.mockRejectedValue(new Error(conflictMessage));
+
+    const { result } = renderHook(
+      () => useKnowledgeEditor({ pageId: 'page-1' }),
+      { wrapper: createWrapper() }
+    );
+
+    await waitFor(() => {
+      expect(result.current.content).toBe('Committed content');
+    });
+
+    act(() => {
+      result.current.setContent('My stale draft');
+    });
+
+    await act(async () => {
+      await expect(result.current.save()).rejects.toThrow(conflictMessage);
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).toBe(conflictMessage);
+      expect(result.current.content).toBe('My stale draft');
+      expect(result.current.isDirty).toBe(true);
+    });
+    expect(apiMocks.updateKnowledgePage).toHaveBeenCalledWith('page-1', {
+      id: 'page-1',
+      title: 'Current title',
+      content: 'My stale draft',
+      spaceId: undefined,
+      editRevision: 9,
+    });
+  });
+
   it('reports a fail-closed load state when an existing page is unavailable', async () => {
     apiMocks.getKnowledgePageById.mockRejectedValue(new Error('not found'));
 

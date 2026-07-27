@@ -19,15 +19,19 @@ final class AgentRuntimeDecisionRuleChain {
         MultilingualDeterministicCommandParser parser = Objects.requireNonNull(commandParser, "commandParser");
         this.explicitAgentRule = new ExplicitAgentDecisionRule();
         this.firstTurnRules = List.of(
+                new UnsupportedKnowledgeMutationDecisionRule(parser),
+                new BoundaryRequirementHistoryDecisionRule(),
                 new SafetyClarificationDecisionRule(),
                 new ShortTmsIdDecisionRule(),
-                new AmbiguousTmsDecisionRule(),
+                new AmbiguousTmsDecisionRule(parser),
                 new ChecklistDecisionRule(),
                 new DeterministicCommandDecisionRule(parser),
+                new ExactTmsTestCaseEvidenceDecisionRule(),
                 new ExplicitSkillViewDecisionRule(),
                 new ConversationHistoryDecisionRule(),
                 new BasicReadOnlyAnswerDecisionRule(),
                 new SourceTrustBoundaryDecisionRule(),
+                new KnowledgeTitleLookupClarificationDecisionRule(),
                 new TmsTitleEvidenceDecisionRule(),
                 new ExplicitSourceEvidenceDecisionRule()
         );

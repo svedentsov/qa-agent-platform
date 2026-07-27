@@ -9,13 +9,8 @@
   background: var(--colorNeutralBackground1);
 }
 
-.page .headerWithoutDivider,
 .page .filtersWithoutDivider {
   border-bottom: 0;
-}
-
-.page .headerWithoutDivider {
-  padding-bottom: 12px;
 }
 
 .searchBox :global(.fui-SearchBox__contentAfter) {
@@ -116,10 +111,6 @@
 }
 
 @media (max-width: 767px) {
-  .page .headerWithoutDivider {
-    padding-bottom: 8px;
-  }
-
   .page .filtersWithoutDivider {
     padding-block: 8px;
   }

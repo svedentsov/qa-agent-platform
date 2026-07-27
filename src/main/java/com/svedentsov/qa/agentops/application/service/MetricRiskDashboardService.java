@@ -309,6 +309,7 @@ public class MetricRiskDashboardService {
                 .map(data -> {
                     AgentOpsMetricDefinition metric = data.getT1();
                     List<MetricResultRow> rows = filterRowsByModel(data.getT2(), modelName).stream()
+                            .filter(row -> row.rawValue() != null)
                             .filter(row -> !criticalOnly || isFail(metric, row.rawValue()))
                             .filter(row -> minValue == null && maxValue == null
                                     || inRange(row.rawValue(), minValue, maxValue, includeMin, includeMax))
@@ -340,8 +341,10 @@ public class MetricRiskDashboardService {
         AgentOpsMetricGroup group = groups.get(metric.getGroupId());
         AgentOpsMetricThresholdProfile selectedThresholdProfile = selectThresholdProfile(thresholdProfiles, environment);
         applyThresholdProfile(metric, selectedThresholdProfile);
-        List<MetricResultRow> safeCurrent = filterRowsByModel(currentRows == null ? List.of() : currentRows, modelName);
-        List<MetricResultRow> safeBaseline = filterRowsByModel(baselineRows == null ? List.of() : baselineRows, modelName);
+        List<MetricResultRow> currentAttempts = filterRowsByModel(currentRows == null ? List.of() : currentRows, modelName);
+        List<MetricResultRow> baselineAttempts = filterRowsByModel(baselineRows == null ? List.of() : baselineRows, modelName);
+        List<MetricResultRow> safeCurrent = measuredRows(currentAttempts);
+        List<MetricResultRow> safeBaseline = measuredRows(baselineAttempts);
         Map<String, List<MetricResultRow>> filteredCurrentRelatedRows = filterRowsByModel(currentRelatedRows, modelName);
         Map<String, List<MetricResultRow>> filteredBaselineRelatedRows = filterRowsByModel(baselineRelatedRows, modelName);
         boolean baselineFound = !safeBaseline.isEmpty();
@@ -394,7 +397,7 @@ public class MetricRiskDashboardService {
         );
         MetricRiskDashboardResponse.TokenCorrelationDto tokenCorrelation = buildTokenCorrelation(metric, safeCurrent);
         List<MetricRiskDashboardResponse.RecommendedActionDto> actionDtos = recommendedActions(recommendedActions);
-        MetricRiskDashboardResponse.DataQualityDto dataQuality = dataQuality(safeCurrent, safeBaseline, sourceSignals);
+        MetricRiskDashboardResponse.DataQualityDto dataQuality = dataQuality(currentAttempts, baselineAttempts, sourceSignals);
         MetricRiskDashboardResponse.AnalysisPanelDto analysisPanel = buildAnalysisPanel(
                 metric,
                 anomalies,
@@ -446,7 +449,7 @@ public class MetricRiskDashboardService {
                 .modelBreakdown(modelBreakdown)
                 .scenarioPackageBreakdown(scenarioPackageBreakdown)
                 .baselineComparison(buildBaselineComparison(metric, currentValue, baselineValue, delta, status, relatedMetricDtos))
-                .latestRuns(buildLatestRuns(metric, safeCurrent, limit))
+                .latestRuns(buildLatestRuns(metric, currentAttempts, limit))
                 .versionComparison(buildVersionComparison(metric, safeCurrent, safeBaseline))
                 .metricDetails(metricDetails(metric))
                 .sourceSignals(sourceSignalDtos)
@@ -460,11 +463,19 @@ public class MetricRiskDashboardService {
                 .recommendedActions(actionDtos)
                 .pageMeta(MetricRiskDashboardResponse.PageMetaDto.builder()
                         .limit(limit)
-                        .returnedLatestRuns(Math.min(limit, safeCurrent.size()))
+                        .returnedLatestRuns(Math.min(limit, currentAttempts.size()))
                         .totalMetricResults(safeCurrent.size())
                         .totalBaselineResults(safeBaseline.size())
+                        .totalMetricAttempts(currentAttempts.size())
+                        .totalBaselineAttempts(baselineAttempts.size())
                         .build())
                 .build();
+    }
+
+    private List<MetricResultRow> measuredRows(List<MetricResultRow> rows) {
+        return (rows == null ? List.<MetricResultRow>of() : rows).stream()
+                .filter(row -> row.rawValue() != null)
+                .toList();
     }
 
     private BigDecimal aggregate(AgentOpsMetricDefinition metric, List<MetricResultRow> rows) {
@@ -668,6 +679,14 @@ public class MetricRiskDashboardService {
         List<MetricResultRow> rowsWithValues = rows.stream()
                 .filter(row -> row.rawValue() != null)
                 .toList();
+        if (rowsWithValues.isEmpty()) {
+            return MetricRiskDashboardResponse.DistributionDto.builder()
+                    .buckets(List.of())
+                    .target(metric.getPassThreshold())
+                    .warning(metric.getWarnThreshold())
+                    .critical(metric.getFailThreshold())
+                    .build();
+        }
         List<MetricRiskDashboardResponse.DistributionBucketDto> buckets = isLatencyMetric(metric)
                 ? latencyBuckets(metric, rowsWithValues)
                 : lowerIsBetter(metric)
@@ -957,10 +976,10 @@ public class MetricRiskDashboardService {
     private List<MetricRiskDashboardResponse.LatestRunDto> buildLatestRuns(
             AgentOpsMetricDefinition metric,
             List<MetricResultRow> rows,
-            int limit
+        int limit
     ) {
         return rows.stream()
-                .sorted(Comparator.comparing(this::timestamp, Comparator.nullsLast(Comparator.reverseOrder())))
+                .sorted(Comparator.comparing(this::calculationTimestamp, Comparator.nullsLast(Comparator.reverseOrder())))
                 .limit(limit)
                 .map(row -> MetricRiskDashboardResponse.LatestRunDto.builder()
                         .runId(row.runId())
@@ -1666,21 +1685,29 @@ public class MetricRiskDashboardService {
     }
 
     private MetricRiskDashboardResponse.DataQualityDto dataQuality(
-            List<MetricResultRow> currentRows,
-            List<MetricResultRow> baselineRows,
+            List<MetricResultRow> currentAttempts,
+            List<MetricResultRow> baselineAttempts,
             List<SourceSignalRow> signals
     ) {
-        List<MetricResultRow> safeCurrent = currentRows == null ? List.of() : currentRows;
-        List<MetricResultRow> safeBaseline = baselineRows == null ? List.of() : baselineRows;
+        List<MetricResultRow> safeCurrentAttempts = currentAttempts == null ? List.of() : currentAttempts;
+        List<MetricResultRow> safeBaselineAttempts = baselineAttempts == null ? List.of() : baselineAttempts;
+        List<MetricResultRow> measuredCurrent = measuredRows(safeCurrentAttempts);
+        List<MetricResultRow> measuredBaseline = measuredRows(safeBaselineAttempts);
         List<SourceSignalRow> safeSignals = signals == null ? List.of() : signals;
-        Optional<OffsetDateTime> latestMetricAt = safeCurrent.stream()
+        Optional<OffsetDateTime> latestMetricAt = measuredCurrent.stream()
                 .map(this::timestamp)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder());
+        Optional<OffsetDateTime> latestAttemptAt = safeCurrentAttempts.stream()
+                .map(this::calculationTimestamp)
                 .filter(Objects::nonNull)
                 .max(Comparator.naturalOrder());
         Optional<OffsetDateTime> latestSignalAt = safeSignals.stream()
                 .map(SourceSignalRow::lastSeenAt)
                 .filter(Objects::nonNull)
                 .max(Comparator.naturalOrder());
+        int missingCurrentValues = safeCurrentAttempts.size() - measuredCurrent.size();
+        int missingBaselineValues = safeBaselineAttempts.size() - measuredBaseline.size();
         long staleSignals = safeSignals.stream()
                 .filter(signal -> signal.freshnessSeconds() != null && signal.freshnessSeconds() > Duration.ofDays(1).toSeconds()
                         || signal.lastSeenAt() != null && Duration.between(signal.lastSeenAt().toInstant(), Instant.now()).compareTo(Duration.ofDays(1)) > 0)
@@ -1691,12 +1718,38 @@ public class MetricRiskDashboardService {
                         || normalizeCode(signal.qualityStatus()).contains("insufficient")
                         || normalizeCode(signal.qualityStatus()).contains("unhealthy"))
                 .count();
+        List<MetricRiskDashboardResponse.CollectionIssueDto> collectionIssues = safeCurrentAttempts.stream()
+                .filter(row -> row.rawValue() == null)
+                .collect(Collectors.groupingBy(
+                        row -> defaultString(row.missingDataReason(), "Причина отсутствия значения не указана."),
+                        LinkedHashMap::new,
+                        Collectors.counting()
+                ))
+                .entrySet()
+                .stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry::getKey))
+                .map(entry -> MetricRiskDashboardResponse.CollectionIssueDto.builder()
+                        .reason(entry.getKey())
+                        .count(Math.toIntExact(entry.getValue()))
+                        .build())
+                .toList();
         List<String> warnings = new ArrayList<>();
-        if (safeCurrent.isEmpty()) {
-            warnings.add("Нет результатов метрики за выбранный период.");
+        if (safeCurrentAttempts.isEmpty()) {
+            warnings.add("За выбранный период попыток расчёта метрики не было.");
+        } else if (measuredCurrent.isEmpty()) {
+            int attemptCount = safeCurrentAttempts.size();
+            warnings.add("За выбранный период "
+                    + ("попытка".equals(attemptNoun(attemptCount)) ? "была " : "было ")
+                    + attemptCount + " " + attemptNoun(attemptCount)
+                    + " расчёта, но ни одна не дала числового значения.");
+        } else if (missingCurrentValues > 0) {
+            warnings.add(missingCurrentValues + " из " + safeCurrentAttempts.size()
+                    + " попыток расчёта завершились без числового значения.");
         }
-        if (safeBaseline.isEmpty()) {
-            warnings.add("Нет базовой линии для сравнения.");
+        if (measuredBaseline.isEmpty()) {
+            warnings.add(safeBaselineAttempts.isEmpty()
+                    ? "В базовом периоде попыток расчёта не было."
+                    : "В базовом периоде нет ни одного числового значения.");
         }
         if (safeSignals.isEmpty()) {
             warnings.add("Нет связанных исходных сигналов.");
@@ -1708,36 +1761,47 @@ public class MetricRiskDashboardService {
             warnings.add("Есть сигналы с пропусками или низким качеством: " + missingSignals + ".");
         }
         String status;
-        if (safeCurrent.isEmpty()) {
+        if (measuredCurrent.isEmpty()) {
             status = "no_data";
         } else if (staleSignals > 0) {
             status = "stale_data";
-        } else if (safeBaseline.isEmpty() || safeSignals.isEmpty() || missingSignals > 0 || safeCurrent.size() < 5) {
+        } else if (measuredBaseline.isEmpty()
+                || safeSignals.isEmpty()
+                || missingSignals > 0
+                || missingCurrentValues > 0
+                || measuredCurrent.size() < 5) {
             status = "partial_data";
         } else {
             status = "full_data";
         }
         return MetricRiskDashboardResponse.DataQualityDto.builder()
                 .status(status)
-                .currentSamples(safeCurrent.size())
-                .baselineSamples(safeBaseline.size())
+                .currentSamples(measuredCurrent.size())
+                .baselineSamples(measuredBaseline.size())
+                .currentAttempts(safeCurrentAttempts.size())
+                .baselineAttempts(safeBaselineAttempts.size())
+                .missingCurrentValues(missingCurrentValues)
+                .missingBaselineValues(missingBaselineValues)
                 .sourceSignalCount(safeSignals.size())
                 .staleSignalCount((int) staleSignals)
                 .missingSignalCount((int) missingSignals)
                 .latestMetricAt(latestMetricAt.orElse(null))
+                .latestAttemptAt(latestAttemptAt.orElse(null))
                 .latestSignalAt(latestSignalAt.orElse(null))
+                .collectionIssues(collectionIssues)
                 .warnings(warnings)
                 .build();
     }
 
     private MetricRiskDashboardResponse.HardGateDto hardGate(AgentOpsMetricDefinition metric, BigDecimal value) {
         boolean enabled = metric.isDefaultHardGate();
-        boolean passed = !enabled || !isFail(metric, value);
+        boolean evaluated = value != null;
+        boolean passed = !enabled || evaluated && !isFail(metric, value);
         String reason;
         if (!enabled) {
             reason = "Контрольный порог для метрики отключен.";
-        } else if (value == null) {
-            reason = "Нет данных за период; контрольный порог не блокирует релиз по фактическому значению.";
+        } else if (!evaluated) {
+            reason = "Нет числового значения за период; контрольный порог не оценён.";
         } else if (passed) {
             reason = "Контрольный порог пройден: значение ниже критического порога.";
         } else {
@@ -1745,6 +1809,7 @@ public class MetricRiskDashboardService {
         }
         return MetricRiskDashboardResponse.HardGateDto.builder()
                 .enabled(enabled)
+                .evaluated(evaluated)
                 .passed(passed)
                 .failThreshold(metric.getFailThreshold())
                 .formattedFailThreshold(formatMetricValue(metric.getFailThreshold(), metric))
@@ -2002,6 +2067,9 @@ public class MetricRiskDashboardService {
 
     private String normalizedRunStatus(MetricResultRow row) {
         String status = normalizeCode(row.status());
+        if (row.rawValue() == null || status.contains("no_data") || status.contains("not_evaluated")) {
+            return "no_data";
+        }
         if (status.contains("fail") || status.contains("critical") || status.contains("block")) {
             return "failed";
         }
@@ -2310,6 +2378,28 @@ public class MetricRiskDashboardService {
             return row.runStartedAt();
         }
         return row.calculatedAt();
+    }
+
+    private OffsetDateTime calculationTimestamp(MetricResultRow row) {
+        if (row == null) {
+            return null;
+        }
+        if (row.calculatedAt() != null) {
+            return row.calculatedAt();
+        }
+        return row.runStartedAt();
+    }
+
+    private String attemptNoun(int count) {
+        int lastTwoDigits = Math.abs(count) % 100;
+        if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
+            return "попыток";
+        }
+        return switch (lastTwoDigits % 10) {
+            case 1 -> "попытка";
+            case 2, 3, 4 -> "попытки";
+            default -> "попыток";
+        };
     }
 
     private String scenarioPackageName(MetricResultRow row) {

@@ -1,15 +1,32 @@
 package com.svedentsov.qa.orchestration.runtime.loop;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 /** Common text predicates; contains no dispatch order or domain decision. */
 final class DecisionRuleText {
+
+    private static final Pattern SCOPED_PROJECT_REFERENCE = Pattern.compile(
+        "(?iu)(?:project(?:\\s+id)?|projectid|проект\\S*)"
+            + "[\\s\u00A0]*(?:#|id|№|:|=)?[\\s\u00A0]*"
+            + "[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+    );
+    private static final Pattern EXPLICIT_NUMERIC_BOUNDARY = Pattern.compile(
+        "(?iu)(?:не\\s+более|не\\s+менее|лимит\\S*|максим\\S*|миним\\S*)"
+            + "[^\\d]{0,40}\\d+"
+    );
 
     static boolean looksLikeUnscopedDomainTestDesignRequest(String normalized) {
         if (containsAny(normalized, "документац", "documentation", "импорт", "import", "экспорт", "export", "выгрузи")) {
             return false;
         }
+        if (normalized != null && SCOPED_PROJECT_REFERENCE.matcher(normalized).find()) {
+            return false;
+        }
         if (isSelfContainedReadOnlyFormattingRequest(normalized)) {
+            return false;
+        }
+        if (isSelfContainedBoundaryRequest(normalized)) {
             return false;
         }
         if (!containsAny(normalized,
@@ -46,6 +63,21 @@ final class DecisionRuleText {
             && containsAny(normalized, "http 200", "200 ok")
             && containsAny(normalized, "кодовый блок", "code block");
         return numberedRequirements || explicitRenderingExample;
+    }
+
+    private static boolean isSelfContainedBoundaryRequest(String normalized) {
+        if (normalized == null || !EXPLICIT_NUMERIC_BOUNDARY.matcher(normalized).find()) {
+            return false;
+        }
+        boolean allowedOutcome = containsAny(
+            normalized,
+            "может", "разреш", "принима", "допуска", "успеш"
+        );
+        boolean rejectedOutcome = containsAny(
+            normalized,
+            "отклон", "не принима", "запрещ", "отказ", "ошиб"
+        );
+        return allowedOutcome && rejectedOutcome;
     }
 
     static boolean containsAny(String value, String... candidates) {

@@ -12,7 +12,7 @@ public final class MultilingualCommandText {
     }
 
     public static String clean(String value) {
-        return value == null ? "" : value.trim().replaceAll("[\\s ]+", " ");
+        return value == null ? "" : value.trim().replaceAll("[\\s\u00A0]+", " ");
     }
 
     public static String foldForLookup(String value) {

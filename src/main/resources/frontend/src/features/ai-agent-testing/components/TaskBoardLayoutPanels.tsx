@@ -15,6 +15,7 @@ import type {
   AgentRuntimeTaskStatus,
   AgentTaskBoard,
 } from '../../../types';
+import { AppPageHeader } from '../../../components/fluent';
 import styles from '../AgentRuntimeTaskBoardPage.module.css';
 import {
   compactId,
@@ -36,15 +37,11 @@ export const TaskBoardHeader: React.FC<{
   onBackToChat,
   onRefresh,
 }) => (
-  <header className={styles.header} data-agent-testing-header="true">
-    <div>
-      <h1>Сохраняемая доска задач</h1>
-      <div className={styles.headerMeta}>
-        <span>{selectedBoardId ? compactId(selectedBoardId) : 'Доска не выбрана'}</span>
-        <span>{generatedAt ? `обновлено ${formatTime(generatedAt)}` : 'снимок ожидается'}</span>
-      </div>
-    </div>
-    <div className={styles.headerActions}>
+  <AppPageHeader
+    title="Сохраняемая доска задач"
+    description={`${selectedBoardId ? compactId(selectedBoardId) : 'Доска не выбрана'} · ${generatedAt ? `обновлено ${formatTime(generatedAt)}` : 'снимок ожидается'}`}
+    actions={(
+      <>
       <Button className={styles.secondaryButton} type="button" onClick={onBackToChat}>
         <ArrowLeft size={16} />
         Чат
@@ -52,8 +49,9 @@ export const TaskBoardHeader: React.FC<{
       <Button className={styles.iconButton} type="button" aria-label="Обновить доску задач" onClick={onRefresh} disabled={busy}>
         <RefreshCw size={16} />
       </Button>
-    </div>
-  </header>
+      </>
+    )}
+  />
 );
 
 export const TaskBoardToolbar: React.FC<{

@@ -99,7 +99,7 @@ public class DirectRagEvidenceCommitService {
                     ))
             );
 
-            return Flux.fromIterable(distinctInputCitations(citations))
+            return Flux.fromIterable(evidenceInputCitations(citations))
                     .concatMap(citation -> resolveCitation(accepted, citation)
                             .map(source -> new ResolvedCitation(source, citation)))
                     .collectList()
@@ -342,6 +342,26 @@ public class DirectRagEvidenceCommitService {
             unique.putIfAbsent(key, value);
         }
         return List.copyOf(unique.values());
+    }
+
+    private static List<SourceCitation> evidenceInputCitations(List<SourceCitation> citations) {
+        return distinctInputCitations(citations).stream()
+                .filter(citation -> !isSessionMemoryCitation(citation))
+                .toList();
+    }
+
+    private static boolean isSessionMemoryCitation(SourceCitation citation) {
+        if (citation == null || citation.metadata() == null) {
+            return false;
+        }
+        Object docType = citation.metadata().get("doc_type");
+        if (docType != null && "agent_session_memory".equalsIgnoreCase(String.valueOf(docType).trim())) {
+            return true;
+        }
+        Object source = citation.metadata().get("source");
+        return "chat_message".equalsIgnoreCase(citation.sourceName())
+                && source != null
+                && "chat_message".equalsIgnoreCase(String.valueOf(source).trim());
     }
 
     private static AuthorizedSource pinnedByLineage(

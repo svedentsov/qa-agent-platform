@@ -1,0 +1,25 @@
+.shell {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--page-background-color);
+}
+
+.shell > :global(*) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.shell :global([data-app-page-header="true"][data-page-header-layout="compact"]) {
+  position: sticky;
+  z-index: 60;
+  top: 0;
+}

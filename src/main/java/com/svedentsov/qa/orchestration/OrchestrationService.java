@@ -16,6 +16,7 @@ import com.svedentsov.qa.orchestration.conversation.ConversationQueryService;
 import com.svedentsov.qa.orchestration.runtime.AgentFollowUpContextResolver;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeTraceEvent;
 import com.svedentsov.qa.orchestration.runtime.approval.AssistantTurnAuthorizationLeaseRegistry;
+import com.svedentsov.qa.orchestration.runtime.command.MultilingualDeterministicCommandParser;
 import com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.fast.FastRagEligibilityPolicy;
@@ -52,6 +53,7 @@ public class OrchestrationService implements AssistantTurnPort {
     private final ConversationQueryService conversationQueryService;
     private final FastRagEligibilityPolicy fastRagEligibilityPolicy;
     private final AgentWorkflowProperties workflowProperties;
+    private final MultilingualDeterministicCommandParser deterministicCommandParser;
     private final AgentFollowUpContextResolver followUpContextResolver;
     private final BackgroundAuthorizationService backgroundAuthorizationService;
     private final AssistantTurnAuthorizationLeaseRegistry authorizationLeaseRegistry;
@@ -183,6 +185,9 @@ public class OrchestrationService implements AssistantTurnPort {
         if (request.mode() == InteractionMode.AGENT && hasCustomAgentMention(request)) {
             return resolveByIntent(request);
         }
+        if (isAgentFirstDeterministicCommand(request)) {
+            return resolveByIntent(request);
+        }
         if (isExplicitRagRequest(request)) {
             return Mono.just(route(request, new IntentDecision(QueryIntent.RAG_QUERY, "explicit_source")));
         }
@@ -226,6 +231,12 @@ public class OrchestrationService implements AssistantTurnPort {
 
     private boolean isAgentFirstRouteEnabled(UniversalRequest request) {
         return request.mode() == InteractionMode.AGENT && workflowProperties.isRouteAgentModeFirst();
+    }
+
+    private boolean isAgentFirstDeterministicCommand(UniversalRequest request) {
+        return isAgentFirstRouteEnabled(request)
+            && deterministicCommandParser != null
+            && deterministicCommandParser.parse(request.query()).isPresent();
     }
 
     private RagQueryRequest routeEligibilityRequest(RagQueryRequest request) {

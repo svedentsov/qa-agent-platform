@@ -10,6 +10,7 @@ import * as api from '../api/testCaseApi';
 import { TestCaseProject } from '../types';
 import { useTestCasesStore } from '../useTestCasesStore';
 import { useRouter } from '../../../hooks/useRouter';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import projectSidebarStyles from '../../../components/project-sidebar/styles/ProjectSidebar.module.css';
 import styles from './ProjectListSidebar.module.css';
 
@@ -131,20 +132,20 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     },
   });
 
-  const handleArchiveProject = useCallback((project: TestCaseProject) => {
-    if (confirm(`Архивировать проект "${project.name}"?`)) {
+  const handleArchiveProject = useCallback(async (project: TestCaseProject) => {
+    if (await confirmAction(`Архивировать проект "${project.name}"?`)) {
       onArchiveProject(project.id);
     }
   }, [onArchiveProject]);
 
-  const handleUnarchiveProject = useCallback((project: TestCaseProject) => {
-    if (confirm(`Вернуть проект "${project.name}" из архива?`)) {
+  const handleUnarchiveProject = useCallback(async (project: TestCaseProject) => {
+    if (await confirmAction(`Вернуть проект "${project.name}" из архива?`)) {
       onUnarchiveProject(project.id);
     }
   }, [onUnarchiveProject]);
 
-  const handleDeleteProject = useCallback((project: TestCaseProject) => {
-    if (confirm(`Удалить проект "${project.name}"? Это действие нельзя отменить.`)) {
+  const handleDeleteProject = useCallback(async (project: TestCaseProject) => {
+    if (await confirmAction(`Удалить проект "${project.name}"? Это действие нельзя отменить.`)) {
       deleteMutation.mutate(project.id);
     }
   }, [deleteMutation]);

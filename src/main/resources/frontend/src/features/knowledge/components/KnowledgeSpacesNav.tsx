@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Button, ModalOverlay } from '../../../components';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import { Tooltip } from '../../../components/Tooltip';
 import { KnowledgeSpace } from '../types/space.types';
 import * as api from '../api/spaceApi';
@@ -193,8 +194,8 @@ const KnowledgeSpacesManager: React.FC<KnowledgeSpacesManagerProps> = ({
     setIsSpaceFormOpen(true);
   }, []);
 
-  const handleArchive = useCallback((space: KnowledgeSpace) => {
-    if (confirm(`Архивировать пространство "${space.name}"?`)) {
+  const handleArchive = useCallback(async (space: KnowledgeSpace) => {
+    if (await confirmAction(`Архивировать пространство "${space.name}"?`)) {
       archiveMutation.mutate(space.id);
     }
   }, [archiveMutation]);
@@ -203,8 +204,8 @@ const KnowledgeSpacesManager: React.FC<KnowledgeSpacesManagerProps> = ({
     unarchiveMutation.mutate(space.id);
   }, [unarchiveMutation]);
 
-  const handleDelete = useCallback((space: KnowledgeSpace) => {
-    if (confirm(`Удалить пространство "${space.name}"? Страницы и файлы останутся без пространства.`)) {
+  const handleDelete = useCallback(async (space: KnowledgeSpace) => {
+    if (await confirmAction(`Удалить пространство "${space.name}"? Страницы и файлы останутся без пространства.`)) {
       deleteMutation.mutate(space.id);
     }
   }, [deleteMutation]);

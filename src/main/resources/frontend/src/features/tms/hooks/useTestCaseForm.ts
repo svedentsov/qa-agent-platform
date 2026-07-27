@@ -81,26 +81,40 @@ export const useTestCaseForm = (
   existingTestCase?: TestCase | null,
   validationRules: ValidationRules = defaultValidationRules
 ) => {
-  // Реф для отслеживания ID текущего тест-кейса (для определения переключения)
+  // Рефы для отслеживания текущего тест-кейса и последней серверной редакции.
   const lastTestCaseIdRef = useRef<string | null>(null);
+  const lastServerFingerprintRef = useRef<string | null>(null);
   
   // Инициализируем форму данными сразу при первом рендере
   const [formData, setFormData] = useState<TestCaseFormData>(() => testCaseToFormData(existingTestCase));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isDirty, setIsDirty] = useState(false);
 
-  // Обновляем форму только при переключении на ДРУГОЙ тест-кейс
+  const serverFingerprint = useMemo(() => {
+    if (!existingTestCase) return null;
+    return JSON.stringify([
+      existingTestCase.id,
+      existingTestCase.updatedAt,
+      testCaseToFormData(existingTestCase),
+    ]);
+  }, [existingTestCase]);
+
+  // Переключение карточки всегда обновляет форму. Refetch той же карточки
+  // синхронизируется только для чистой формы, чтобы не затереть локальный draft.
   useEffect(() => {
     const currentId = existingTestCase?.id || null;
-    
-    // Обновляем только если ID изменился (переключение между тест-кейсами)
-    if (currentId !== lastTestCaseIdRef.current) {
+    const switchedTestCase = currentId !== lastTestCaseIdRef.current;
+    const cleanServerRevisionChanged = !isDirty
+      && serverFingerprint !== lastServerFingerprintRef.current;
+
+    if (switchedTestCase || cleanServerRevisionChanged) {
       lastTestCaseIdRef.current = currentId;
+      lastServerFingerprintRef.current = serverFingerprint;
       setFormData(testCaseToFormData(existingTestCase));
       setIsDirty(false);
       setErrors({});
     }
-  }, [existingTestCase]);
+  }, [existingTestCase, isDirty, serverFingerprint]);
 
   /**
    * Валидация формы

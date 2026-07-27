@@ -79,6 +79,12 @@
   gap: 8px;
 }
 
+.commandBar {
+  display: flex;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
 .searchBox input {
   box-sizing: border-box;
   height: 32px;

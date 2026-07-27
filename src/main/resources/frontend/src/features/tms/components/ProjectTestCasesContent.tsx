@@ -13,13 +13,21 @@ import { TraceabilityPage, RequirementEditor, RequirementImportModal, Traceabili
 import { getProjectRequirements, getRequirementLinks, RequirementDto, RequirementLinkDto } from '../api/requirementsApi';
 import { GitBranch, Plus, Loader2 } from 'lucide-react';
 import { useRouter } from '../../../hooks/useRouter';
-import { Heading, SectionHeader, Button, ToggleGroup } from '../../../components';
+import {
+    Heading,
+    SectionHeader,
+    Button,
+    ToggleGroup,
+    SidebarLayoutShell,
+    SidebarToggleButton,
+} from '../../../components';
 import { TestingPageSkeleton } from './shared';
 import { useTestCasesStore } from '../useTestCasesStore';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface ProjectTestCasesContentProps {
     projectId: string;
+    sidebar: React.ReactNode;
     onEditTestCase?: (testCaseId: string) => void;
     onCreateTestCase?: () => void;
 }
@@ -44,6 +52,7 @@ const tabFromSearch = (search: string): TabType => {
 
 export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = ({
     projectId,
+    sidebar,
     onCreateTestCase
 }) => {
     const { pathname, search, navigate } = useRouter();
@@ -201,18 +210,6 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     // Показываем скелетон только при первой загрузке (когда нет данных)
     const showSkeleton = isLoading && !hasLoadedOnceRef.current && !hasData;
 
-    if (showSkeleton) {
-        return <TestingPageSkeleton />;
-    }
-
-    if (!project) {
-        return (
-            <div className={styles.emptyState}>
-                <p>Проект не найден</p>
-            </div>
-        );
-    }
-
     // Функция для получения actions в зависимости от таба
     const getActionsForTab = () => {
         if (activeTab === 'list') {
@@ -291,134 +288,158 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
 
     return (
         <div className={styles.container}>
-            {/* Page Header */}
-            <SectionHeader
-                isPageHeader
-                className={styles.projectPageHeader}
-                title={<><Heading level={2} className={styles.pageTitle}>Тестирование</Heading></>}
-                actions={getActionsForTab()}
-            >
-                <ToggleGroup
-                    options={TEST_TABS}
-                    activeOption={activeTab}
-                    onChange={handleTabChange}
-                    persistState={false}
-                    className={styles.pageTabs}
-                />
-            </SectionHeader>
-
-            {/* Content based on active tab - без key чтобы не ре-маунтить при переключении */}
-            <div className={styles.content}>
-                {activeTab === 'list' && <TestCasesList projectId={projectId} onCreateTestCase={onCreateTestCase} />}
-                {activeTab === 'runs' && <TestRunsTab projectId={projectId} isCreateModalOpen={isCreateRunModalOpen} onCloseCreateModal={() => setIsCreateRunModalOpen(false)} />}
-                {activeTab === 'plans' && <TestPlansTab projectId={projectId} isCreateModalOpen={isCreatePlanModalOpen} onCloseCreateModal={() => setIsCreatePlanModalOpen(false)} />}
-                {activeTab === 'reports' && <ProjectDashboard testCases={testCases} />}
-                {activeTab === 'traceability' && (
-                    <TraceabilityPage 
-                        projectId={projectId} 
-                    />
-                )}
-                {activeTab === 'sources' && (
-                    <SourcesTab
-                        key={`sources-${projectId}`}
-                        projectId={projectId}
-                        onAttachSource={() => setIsImportModalOpen(true)}
-                    />
-                )}
-            </div>
-
-            {/* Import Source Modal */}
-            <SourceAttachModal
-                isOpen={isImportModalOpen}
-                onClose={() => setIsImportModalOpen(false)}
-                title="Добавить источники"
-                projectId={projectId}
-                allowConfluence
-                allowKnowledge
-                allowFiles
-                fileScope="unlinked"
-            />
-
-            {/* Requirement Editor Modal */}
-            <RequirementEditor
-                isOpen={isRequirementEditorOpen}
-                onClose={() => setIsRequirementEditorOpen(false)}
-                projectId={projectId}
-                onRequirementCreated={() => setIsRequirementEditorOpen(false)}
-            />
-
-            {/* Requirement Import Modal */}
-            <RequirementImportModal
-                isOpen={isRequirementImportModalOpen}
-                onClose={() => setIsRequirementImportModalOpen(false)}
-                projectId={projectId}
-                onExtractStart={() => setIsExtractingRequirements(true)}
-                onImportComplete={() => {
-                    setIsExtractingRequirements(false);
-                    setIsRequirementImportModalOpen(false);
-                }}
-            />
-
-            {/* Traceability Graph Modal */}
-            {isTraceabilityGraphOpen && (
-                <div style={{
-                    position: 'fixed',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    background: 'rgba(0, 0, 0, 0.8)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    zIndex: 1000,
-                }}>
-                    <div style={{
-                        width: '95%',
-                        height: '90vh',
-                        background: 'var(--color-gray-900, #111827)',
-                        borderRadius: '12px',
-                        overflow: 'hidden',
-                        display: 'flex',
-                        flexDirection: 'column',
-                    }}>
-                        <div style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            padding: '12px 16px',
-                            background: 'var(--color-gray-800, #1f2937)',
-                            borderBottom: '1px solid var(--color-gray-700, #374151)',
-                        }}>
-                            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'white', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <GitBranch size={18} />
-                                Граф трассировки
-                            </h3>
-                            <button
-                                onClick={() => setIsTraceabilityGraphOpen(false)}
-                                style={{
-                                    background: 'none',
-                                    border: 'none',
-                                    color: 'var(--color-gray-400, #9ca3af)',
-                                    cursor: 'pointer',
-                                    fontSize: '24px',
-                                    padding: '4px 8px',
-                                }}
-                            >
-                                ×
-                            </button>
-                        </div>
-                        <div style={{ flex: 1 }}>
-                            <TraceabilityGraph
-                                requirements={requirements}
-                                linksMap={linksMap}
-                                onNodeClick={() => {
-                                    // Можно добавить переход к требованию
-                                }}
+            <SidebarLayoutShell
+                header={showSkeleton ? (
+                    <TestingPageSkeleton part="header" />
+                ) : (
+                    <SectionHeader
+                        isPageHeader
+                        className={project ? styles.projectPageHeader : undefined}
+                        icon={<SidebarToggleButton sidebarLabel="список проектов" />}
+                        title={<><Heading level={2} className={styles.pageTitle}>Тестирование</Heading></>}
+                        actions={project ? getActionsForTab() : undefined}
+                    >
+                        {project && (
+                            <ToggleGroup
+                                options={TEST_TABS}
+                                activeOption={activeTab}
+                                onChange={handleTabChange}
+                                persistState={false}
+                                className={styles.pageTabs}
                             />
-                        </div>
+                        )}
+                    </SectionHeader>
+                )}
+                sidebar={sidebar}
+                persistenceKey="tms-project-list"
+                workspaceClassName={styles.workspace}
+                contentClassName={styles.content}
+            >
+                {showSkeleton ? (
+                    <TestingPageSkeleton />
+                ) : !project ? (
+                    <div className={styles.emptyState}>
+                        <p>Проект не найден</p>
                     </div>
-                </div>
+                ) : (
+                    <>
+                        {/* Content based on active tab - без key чтобы не ре-маунтить при переключении */}
+                        {activeTab === 'list' && <TestCasesList projectId={projectId} onCreateTestCase={onCreateTestCase} />}
+                        {activeTab === 'runs' && <TestRunsTab projectId={projectId} isCreateModalOpen={isCreateRunModalOpen} onCloseCreateModal={() => setIsCreateRunModalOpen(false)} />}
+                        {activeTab === 'plans' && <TestPlansTab projectId={projectId} isCreateModalOpen={isCreatePlanModalOpen} onCloseCreateModal={() => setIsCreatePlanModalOpen(false)} />}
+                        {activeTab === 'reports' && <ProjectDashboard testCases={testCases} />}
+                        {activeTab === 'traceability' && (
+                            <TraceabilityPage
+                                projectId={projectId}
+                            />
+                        )}
+                        {activeTab === 'sources' && (
+                            <SourcesTab
+                                key={`sources-${projectId}`}
+                                projectId={projectId}
+                                onAttachSource={() => setIsImportModalOpen(true)}
+                            />
+                        )}
+                    </>
+                )}
+            </SidebarLayoutShell>
+
+            {!showSkeleton && project && (
+                <>
+                    {/* Import Source Modal */}
+                    <SourceAttachModal
+                        isOpen={isImportModalOpen}
+                        onClose={() => setIsImportModalOpen(false)}
+                        title="Добавить источники"
+                        projectId={projectId}
+                        allowConfluence
+                        allowKnowledge
+                        allowFiles
+                        fileScope="unlinked"
+                    />
+
+                    {/* Requirement Editor Modal */}
+                    <RequirementEditor
+                        isOpen={isRequirementEditorOpen}
+                        onClose={() => setIsRequirementEditorOpen(false)}
+                        projectId={projectId}
+                        onRequirementCreated={() => setIsRequirementEditorOpen(false)}
+                    />
+
+                    {/* Requirement Import Modal */}
+                    <RequirementImportModal
+                        isOpen={isRequirementImportModalOpen}
+                        onClose={() => setIsRequirementImportModalOpen(false)}
+                        projectId={projectId}
+                        onExtractStart={() => setIsExtractingRequirements(true)}
+                        onImportComplete={() => {
+                            setIsExtractingRequirements(false);
+                            setIsRequirementImportModalOpen(false);
+                        }}
+                    />
+
+                    {/* Traceability Graph Modal */}
+                    {isTraceabilityGraphOpen && (
+                        <div style={{
+                            position: 'fixed',
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            background: 'rgba(0, 0, 0, 0.8)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            zIndex: 1000,
+                        }}>
+                            <div style={{
+                                width: '95%',
+                                height: '90vh',
+                                background: 'var(--color-gray-900, #111827)',
+                                borderRadius: '12px',
+                                overflow: 'hidden',
+                                display: 'flex',
+                                flexDirection: 'column',
+                            }}>
+                                <div style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    padding: '12px 16px',
+                                    background: 'var(--color-gray-800, #1f2937)',
+                                    borderBottom: '1px solid var(--color-gray-700, #374151)',
+                                }}>
+                                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'white', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <GitBranch size={18} />
+                                        Граф трассировки
+                                    </h3>
+                                    <button
+                                        onClick={() => setIsTraceabilityGraphOpen(false)}
+                                        style={{
+                                            background: 'none',
+                                            border: 'none',
+                                            color: 'var(--color-gray-400, #9ca3af)',
+                                            cursor: 'pointer',
+                                            fontSize: '24px',
+                                            padding: '4px 8px',
+                                        }}
+                                    >
+                                        ×
+                                    </button>
+                                </div>
+                                <div style={{ flex: 1 }}>
+                                    <TraceabilityGraph
+                                        requirements={requirements}
+                                        linksMap={linksMap}
+                                        onNodeClick={() => {
+                                            // Можно добавить переход к требованию
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </>
             )}
         </div>
     );

@@ -1,5 +1,7 @@
 import type { ChatBranchOption, ChatSession, ServerMessageDto } from '../types/chatTypes';
 
+export const CHAT_HISTORY_INITIAL_LIMIT = 100;
+
 type ApiClient = <T>(endpoint: string, options?: RequestInit) => Promise<T>;
 type ApiClientVoid = (endpoint: string, options?: RequestInit) => Promise<void>;
 type HandleApi = <T>(apiCall: () => Promise<T>) => Promise<T>;
@@ -25,7 +27,9 @@ export const createChatApi = ({apiClient, apiClientVoid, handleApi}: ChatApiDepe
         body: JSON.stringify({newName: params.newName})
     })),
     fetchMessages: (sessionId: string): Promise<ServerMessageDto[]> =>
-        handleApi(() => apiClient<ServerMessageDto[]>(`/chats/${sessionId}/messages`)),
+        handleApi(() => apiClient<ServerMessageDto[]>(
+            `/chats/${sessionId}/messages?limit=${CHAT_HISTORY_INITIAL_LIMIT}`,
+        )),
     getChatBranches: (sessionId: string): Promise<ChatBranchOption[]> =>
         handleApi(() => apiClient<ChatBranchOption[]>(`/chats/${sessionId}/branches`)),
     deleteChatSession: (sessionId: string) => handleApi(() => apiClientVoid(`/chats/${sessionId}`, {method: 'DELETE'})),

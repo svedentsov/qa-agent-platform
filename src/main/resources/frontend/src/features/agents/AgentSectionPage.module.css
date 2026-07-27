@@ -16,9 +16,9 @@
 }
 
 .page .header {
+  align-items: center;
   margin: 0;
-  padding-bottom: 12px;
-  border-bottom: 0;
+  padding: 0 var(--agent-section-side-padding);
 }
 
 .page > .header ~ * {
@@ -38,10 +38,6 @@
 @media (max-width: 767px) {
   .page {
     --agent-section-side-padding: 16px;
-  }
-
-  .page .header {
-    padding-bottom: 8px;
   }
 
   .page > .header + * {

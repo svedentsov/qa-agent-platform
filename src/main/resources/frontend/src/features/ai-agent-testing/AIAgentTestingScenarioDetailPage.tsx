@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@fluentui/react-components';
+import { AppPageHeader } from '../../components/fluent/AppPageHeader';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft,
@@ -154,13 +155,39 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
   }, [activeTab, detail]);
 
   if (detailQuery.isLoading) {
-    return <SkeletonPage />;
+    return (
+      <div className={styles.page} data-agent-testing-page="scenario-detail">
+        <AppPageHeader
+          title="Сценарий"
+          description={`Загружаем сценарий ${scenarioId}`}
+          actions={(
+            <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing/scenarios')}>
+              <ArrowLeft size={16} />
+              Сценарии
+            </Button>
+          )}
+        />
+        <div className={styles.content} data-agent-testing-body="true">
+          <SkeletonPage />
+        </div>
+      </div>
+    );
   }
 
   if (detailQuery.isError || !detail) {
     return (
-      <div className={styles.page}>
-        <div className={styles.content}>
+      <div className={styles.page} data-agent-testing-page="scenario-detail">
+        <AppPageHeader
+          title="Сценарий"
+          description={`Сценарий ${scenarioId}`}
+          actions={(
+            <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing/scenarios')}>
+              <ArrowLeft size={16} />
+              Сценарии
+            </Button>
+          )}
+        />
+        <div className={styles.content} data-agent-testing-body="true">
           <section className={styles.errorState}>
             <TriangleAlert size={24} />
             <h1>Сценарий недоступен</h1>
@@ -176,29 +203,24 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.content}>
-        <nav className={styles.breadcrumbs}>
-          <Button type="button" onClick={() => navigate('/ai-agent-testing')}>Тестирование ИИ-агентов</Button>
-          <span>/</span>
-          <Button type="button" onClick={() => navigate('/ai-agent-testing/scenarios')}>Сценарии</Button>
-          <span>/</span>
-          <strong>{detail.header.title}</strong>
-        </nav>
-
-        <header className={styles.header}>
-          <div className={styles.titleBlock}>
+    <div className={styles.page} data-agent-testing-page="scenario-detail">
+      <AppPageHeader
+        title={`Сценарий: ${detail.header.title}`}
+        description={`ID: ${detail.header.code} · ${detail.header.ownerName || 'владелец не задан'} · версия ${detail.header.version || 'не задана'}`}
+        actions={(
+          <>
             <Button type="button" className={styles.backButton} onClick={() => navigate('/ai-agent-testing/scenarios')}>
               <ArrowLeft size={16} />
               Сценарии
             </Button>
-            <div className={styles.titleRow}>
-              <h1>Сценарий: {detail.header.title}</h1>
-              <Button type="button" className={styles.favoriteButton} aria-label="Добавить в избранное">
-                <Star size={17} />
-              </Button>
-            </div>
-          </div>
+            <Button type="button" className={styles.favoriteButton} aria-label="Добавить в избранное">
+              <Star size={17} />
+            </Button>
+          </>
+        )}
+      />
+      <div className={styles.content} data-agent-testing-body="true">
+        <div className={styles.commandBar} data-agent-testing-toolbar="true">
           <div className={styles.headerActions}>
             <Button type="button" className={styles.iconButtonLarge} aria-label="Дополнительные действия">
               <MoreHorizontal size={17} />
@@ -225,7 +247,7 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
               <ChevronDown size={16} />
             </Button>
           </div>
-        </header>
+        </div>
 
         <section className={styles.metaStrip}>
           <div className={styles.metaTop}>

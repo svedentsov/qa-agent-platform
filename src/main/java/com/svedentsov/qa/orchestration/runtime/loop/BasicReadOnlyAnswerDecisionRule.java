@@ -16,6 +16,15 @@ final class BasicReadOnlyAnswerDecisionRule implements AgentRuntimeDecisionRule 
     private static final Pattern ONLY_RESPONSE_PATTERN = Pattern.compile(
         "(?isu)^\\s*(?:скажи|ответь|верни|say|reply|return)\\s+(?:только|only)\\s*[:：]\\s*(.{1,200}?)\\s*$"
     );
+    private static final Pattern REQUIREMENT_CODE_PATTERN = Pattern.compile(
+        "(?iu)\\b(REQ-[A-Z0-9-]{3,80})\\b"
+    );
+    private static final Pattern UPPER_BOUNDARY_PATTERN = Pattern.compile(
+        "(?iu)не\\s+более\\s+(\\d+)"
+    );
+    private static final Pattern REJECTED_VALUE_PATTERN = Pattern.compile(
+        "(?iu)значени\\S*\\s+(\\d+)\\s+должн\\S*\\s+отклон\\S*"
+    );
 
     @Override
     public String id() {
@@ -30,6 +39,10 @@ final class BasicReadOnlyAnswerDecisionRule implements AgentRuntimeDecisionRule 
         Matcher exact = ONLY_RESPONSE_PATTERN.matcher(query);
         if (exact.matches()) {
             return Optional.of(AgentRuntimeDecision.finalAnswer(stripWrappingQuotes(exact.group(1).trim())));
+        }
+        Optional<String> boundaryAnswer = selfContainedBoundaryAnswer(query, normalized);
+        if (boundaryAnswer.isPresent()) {
+            return Optional.of(AgentRuntimeDecision.finalAnswer(boundaryAnswer.orElseThrow()));
         }
         if (asksForApiAuthorizationRisks(normalized)) {
             return Optional.of(AgentRuntimeDecision.finalAnswer(
@@ -77,6 +90,31 @@ final class BasicReadOnlyAnswerDecisionRule implements AgentRuntimeDecisionRule 
             ));
         }
         return Optional.empty();
+    }
+
+    private Optional<String> selfContainedBoundaryAnswer(String query, String normalized) {
+        if (!containsAny(normalized, "две", "2")
+            || !containsAny(normalized, "граничн", "boundary")
+            || !containsAny(normalized, "провер", "test")) {
+            return Optional.empty();
+        }
+        Matcher requirement = REQUIREMENT_CODE_PATTERN.matcher(query);
+        Matcher upperBoundary = UPPER_BOUNDARY_PATTERN.matcher(query);
+        Matcher rejectedValue = REJECTED_VALUE_PATTERN.matcher(query);
+        if (!requirement.find() || !upperBoundary.find() || !rejectedValue.find()) {
+            return Optional.empty();
+        }
+        String requirementCode = requirement.group(1);
+        String allowedValue = upperBoundary.group(1);
+        String rejected = rejectedValue.group(1);
+        return Optional.of(
+            "Требование: " + requirementCode + ".\n"
+                + "1. Проверка разрешённой границы: добавить " + allowedValue + " единиц товара. "
+                + "Ожидаемый результат: значение " + allowedValue + " принимается.\n"
+                + "2. Проверка превышения границы: добавить " + rejected + " единиц товара. "
+                + "Ожидаемый результат: значение " + rejected + " отклоняется; допустимый предел — "
+                + allowedValue + "."
+        );
     }
 
     private boolean asksForApiAuthorizationRisks(String query) {

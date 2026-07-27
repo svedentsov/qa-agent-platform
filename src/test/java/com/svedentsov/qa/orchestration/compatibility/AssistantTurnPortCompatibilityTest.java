@@ -13,6 +13,7 @@ import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.orchestration.handlers.AssistantIntentHandler;
 import com.svedentsov.qa.orchestration.runtime.approval.AssistantTurnAuthorizationLeaseRegistry;
+import com.svedentsov.qa.orchestration.runtime.command.MultilingualDeterministicCommandParser;
 import com.svedentsov.qa.rag.fast.FastRagEligibilityPolicy;
 import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
 import com.svedentsov.qa.iam.security.AuthorizationResourceScope;
@@ -136,6 +137,7 @@ class AssistantTurnPortCompatibilityTest {
                 conversations,
                 fastRag,
                 new AgentWorkflowProperties(),
+                new MultilingualDeterministicCommandParser(),
                 null,
                 authorization,
                 authorizationLeaseRegistry

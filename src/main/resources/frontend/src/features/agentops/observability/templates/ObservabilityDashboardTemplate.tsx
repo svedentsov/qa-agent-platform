@@ -29,11 +29,9 @@ interface ObservabilityDashboardTemplateProps {
   projectId: string;
   agentGroup: string;
   model: string;
-  isRefreshing: boolean;
   widgetsLoading?: boolean;
   widgetsErrorMessage?: string | null;
   runsFilter?: RunsDrillDownFilter | null;
-  onRefresh: () => void;
   onRetryWidgets?: () => void;
   onPeriodPresetChange: (value: PeriodPreset) => void;
   onCustomStartDateChange: (value: string) => void;
@@ -60,11 +58,9 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
   projectId,
   agentGroup,
   model,
-  isRefreshing,
   widgetsLoading = false,
   widgetsErrorMessage,
   runsFilter,
-  onRefresh,
   onRetryWidgets,
   onPeriodPresetChange,
   onCustomStartDateChange,
@@ -102,11 +98,7 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
     <AgentOpsGovernanceTemplate
         title="Стоимость и скорость"
         subtitle="Сводка стоимости, задержек, надёжности и использования моделей агентной платформы."
-        toolbar={<DashboardToolbar
-          freshnessLabel={freshnessLabel}
-          onRefresh={onRefresh}
-          isRefreshing={isRefreshing}
-        />}
+        toolbar={<DashboardToolbar freshnessLabel={freshnessLabel} />}
       >
 
       <ObservabilityFiltersBar

@@ -4,7 +4,6 @@ import {
   Input,
   SearchBox,
   Select,
-  Text,
 } from '@fluentui/react-components';
 import { MetricsFilterBar } from '../../metrics/components';
 import { MetricsHubDashboard } from '../components/organisms/MetricsHubDashboard';
@@ -130,7 +129,6 @@ export const MetricsHubPage: React.FC = () => {
   const dateValidationMessage = draftDateRangeValid
     ? undefined
     : 'Дата окончания должна быть не раньше даты начала';
-  const periodLabel = `${appliedFilters.startDate || 'без начала'} — ${appliedFilters.endDate || 'без конца'}`;
 
   return (
     <AgentOpsGovernanceTemplate
@@ -143,7 +141,6 @@ export const MetricsHubPage: React.FC = () => {
         onApply={applyFilters}
         onReset={resetFilters}
         onRefresh={() => void dashboardQuery.refetch()}
-        appliedFilters={<Text size={200}>Применённый период: {periodLabel}</Text>}
         advancedFilters={draftFilters.compareMode === 'model' ? (
           <Field label="Базовая версия модели">
             <Select

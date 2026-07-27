@@ -11,6 +11,7 @@ import {
   SortState,
 } from '../../../../components/table';
 import { naturalSortCompare } from '../../../../utils/formatters';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import styles from '../../../../components/table/styles/Table.module.css';
 
 export interface TestRunsTableProps {
@@ -227,8 +228,8 @@ export const TestRunsTable: React.FC<TestRunsTableProps> = ({
     onOpen(run);
   }, [onOpen]);
 
-  const handleDelete = useCallback((run: TestRun) => {
-    if (confirm(`Удалить прогон "${run.name}"?`)) {
+  const handleDelete = useCallback(async (run: TestRun) => {
+    if (await confirmAction(`Удалить прогон "${run.name}"?`)) {
       onDelete(run);
     }
   }, [onDelete]);

@@ -72,8 +72,9 @@ public class TestCaseController {
     @GetMapping("/projects/{projectId}/test-cases")
     @Operation(summary = "Получить тест-кейсы проекта")
     public Flux<TestCaseResponse> getTestCasesByProject(
-            @PathVariable UUID projectId) {
-        return testCaseCrudService.getTestCasesByProject(projectId);
+            @PathVariable UUID projectId,
+            @RequestParam(defaultValue = "false") boolean includeArchived) {
+        return testCaseCrudService.getTestCasesByProject(projectId, includeArchived);
     }
 
     @PostMapping("/projects/{projectId}/test-cases/import")

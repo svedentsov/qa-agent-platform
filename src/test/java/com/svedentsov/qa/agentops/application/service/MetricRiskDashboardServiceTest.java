@@ -575,6 +575,90 @@ class MetricRiskDashboardServiceTest {
                 .verifyComplete();
     }
 
+    @Test
+    void shouldSeparateCalculationAttemptsFromMeasuredValues() {
+        UUID groupId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = metric(groupId);
+        String missingReason = "Metric formula operands are missing or the expression is unsupported";
+
+        when(metricDefinitionRepository.findByCode("hallucination_risk")).thenReturn(Mono.just(metric));
+        when(metricDefinitionRepository.findByActiveTrueOrderByCodeAsc()).thenReturn(Flux.just(metric));
+        when(groupRepository.findAllByOrderBySortOrderAsc()).thenReturn(Flux.empty());
+        when(relationRepository.findActiveOrdered()).thenReturn(Flux.empty());
+        when(readRepository.findMetricResults(
+                eq("hallucination_risk"),
+                eq(null),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-22T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                missingMetricRow(modelVersionId, "support-agent", missingReason, "2026-04-21T10:00:00Z"),
+                missingMetricRow(modelVersionId, "quality-agent", missingReason, "2026-04-20T10:00:00Z")
+        ));
+        when(readRepository.findMetricResults(
+                eq("hallucination_risk"),
+                eq(null),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(OffsetDateTime.parse("2026-04-08T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                missingMetricRow(modelVersionId, "support-agent", missingReason, "2026-04-14T10:00:00Z")
+        ));
+        when(readRepository.findSourceSignals("hallucination_risk")).thenReturn(Flux.empty());
+        when(recommendationService.getMetricActions(null, metric.getId(), null, null, 20)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        "hallucination_risk",
+                        null,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        null,
+                        null,
+                        null,
+                        null,
+                        20
+                ))
+                .assertNext(response -> {
+                    assertEquals("no_data", response.status());
+                    assertEquals(0, response.dataQuality().currentSamples());
+                    assertEquals(2, response.dataQuality().currentAttempts());
+                    assertEquals(2, response.dataQuality().missingCurrentValues());
+                    assertEquals(1, response.dataQuality().baselineAttempts());
+                    assertEquals(1, response.dataQuality().missingBaselineValues());
+                    assertEquals(1, response.dataQuality().collectionIssues().size());
+                    assertEquals(missingReason, response.dataQuality().collectionIssues().getFirst().reason());
+                    assertEquals(2, response.dataQuality().collectionIssues().getFirst().count());
+                    assertEquals(
+                            OffsetDateTime.parse("2026-04-21T10:01:00Z"),
+                            response.dataQuality().latestAttemptAt()
+                    );
+                    assertEquals(2, response.latestRuns().size());
+                    assertTrue(response.latestRuns().stream().allMatch(run -> "no_data".equals(run.status())));
+                    assertTrue(response.latestRuns().stream().allMatch(run -> missingReason.equals(run.comment())));
+                    assertTrue(response.distribution().buckets().isEmpty());
+                    assertFalse(response.hardGate().evaluated());
+                    assertFalse(response.hardGate().passed());
+                    assertEquals(0, response.pageMeta().totalMetricResults());
+                    assertEquals(2, response.pageMeta().totalMetricAttempts());
+                    assertEquals(1, response.pageMeta().totalBaselineAttempts());
+                })
+                .verifyComplete();
+    }
+
     private AgentOpsMetricDefinition metric(UUID groupId) {
         return AgentOpsMetricDefinition.builder()
                 .id(UUID.randomUUID())
@@ -744,6 +828,53 @@ class MetricRiskDashboardServiceTest {
                 totalTokens,
                 Math.round(totalTokens * 0.7f),
                 Math.round(totalTokens * 0.3f),
+                Json.of("{}"),
+                Json.of("{}")
+        );
+    }
+
+    private MetricResultRow missingMetricRow(
+            UUID modelVersionId,
+            String agentName,
+            String missingReason,
+            String startedAt
+    ) {
+        OffsetDateTime timestamp = OffsetDateTime.parse(startedAt);
+        return new MetricResultRow(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                modelVersionId,
+                null,
+                UUID.randomUUID(),
+                agentName,
+                "L3",
+                "hallucination_risk",
+                "Риск галлюцинаций",
+                "quality",
+                "Качество",
+                null,
+                null,
+                null,
+                null,
+                "no_data",
+                false,
+                "run_signal_derivation",
+                null,
+                missingReason,
+                Json.of("{\"source\":\"agent_execution_history\"}"),
+                timestamp.minusMinutes(5),
+                timestamp,
+                timestamp.plusMinutes(1),
+                timestamp,
+                "no_data",
+                "production",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
                 Json.of("{}"),
                 Json.of("{}")
         );

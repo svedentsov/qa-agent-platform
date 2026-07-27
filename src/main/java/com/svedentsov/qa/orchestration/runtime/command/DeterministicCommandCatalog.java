@@ -71,6 +71,12 @@ public class DeterministicCommandCatalog {
                 descriptor(DeterministicCommandDomain.TMS, DeterministicCommandIntent.ARCHIVE, "testCase", "archive", DeterministicCommandRisk.HIGH, "tmsTestCaseLifecycleCommandExecutor"),
                 descriptor(DeterministicCommandDomain.TMS, DeterministicCommandIntent.DELETE, "testCase", "delete", DeterministicCommandRisk.DANGEROUS, "tmsTestCaseLifecycleCommandExecutor"),
 
+                descriptor(DeterministicCommandDomain.ISSUES, DeterministicCommandIntent.LIST, "issue", "list", DeterministicCommandRisk.LOW, "issueDeterministicCommandExecutor"),
+                descriptor(DeterministicCommandDomain.ISSUES, DeterministicCommandIntent.CREATE, "issue", "create", DeterministicCommandRisk.MEDIUM, "issueDeterministicCommandExecutor"),
+                descriptor(DeterministicCommandDomain.ISSUES, DeterministicCommandIntent.UPDATE_STATUS, "issue", "update_status", DeterministicCommandRisk.MEDIUM, "issueDeterministicCommandExecutor"),
+                descriptor(DeterministicCommandDomain.ISSUES, DeterministicCommandIntent.CREATE, "issueDefectJourney", "create", DeterministicCommandRisk.LOW, "issueDefectJourneyCommandExecutor"),
+                descriptor(DeterministicCommandDomain.ISSUES, DeterministicCommandIntent.APPROVE, "issueDefectJourney", "approve", DeterministicCommandRisk.MEDIUM, "issueDefectJourneyCommandExecutor"),
+
                 descriptor(DeterministicCommandDomain.SCHEDULE, DeterministicCommandIntent.CREATE, "scheduledJob", "create", DeterministicCommandRisk.HIGH, "scheduleService"),
                 descriptor(DeterministicCommandDomain.SCHEDULE, DeterministicCommandIntent.UPDATE_FIELD, "scheduledJob", "update_field", DeterministicCommandRisk.HIGH, "scheduleService"),
                 descriptor(DeterministicCommandDomain.SCHEDULE, DeterministicCommandIntent.DISABLE, "scheduledJob", "disable", DeterministicCommandRisk.HIGH, "scheduleService"),

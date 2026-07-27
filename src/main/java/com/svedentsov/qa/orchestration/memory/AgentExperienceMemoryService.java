@@ -626,13 +626,48 @@ public class AgentExperienceMemoryService {
         if (record.isGlobalScope()) {
             return true;
         }
-        if (hasText(record.getTenantId()) && hasText(request.tenantId()) && !record.getTenantId().equalsIgnoreCase(request.tenantId())) {
+        if (request == null) {
             return false;
         }
-        if (hasText(record.getProjectId()) && hasText(request.projectId()) && !record.getProjectId().equalsIgnoreCase(request.projectId())) {
+        if (!requiredScopeCoordinateMatches(record.getTenantId(), request.tenantId())) {
             return false;
         }
-        return true;
+        if (!requiredScopeCoordinateMatches(record.getProjectId(), request.projectId())) {
+            return false;
+        }
+        Map<String, Object> scope = AgentExperienceJson.parseObject(record.getScopeJson(), objectMapper);
+        List<String> agentIds = stringList(scope.get("agentIds"));
+        if (!requiredScopeMemberMatches(agentIds, request.agentId(), false)) {
+            return false;
+        }
+        List<String> runtimeModes = stringList(scope.get("runtimeModes"));
+        return requiredScopeMemberMatches(runtimeModes, request.runtimeMode(), true);
+    }
+
+    private boolean requiredScopeCoordinateMatches(String recordValue, String requestValue) {
+        return !hasText(recordValue)
+            || hasText(requestValue) && recordValue.trim().equalsIgnoreCase(requestValue.trim());
+    }
+
+    private boolean requiredScopeMemberMatches(List<String> allowedValues, String requestValue, boolean runtimeMode) {
+        List<String> configured = allowedValues == null
+            ? List.of()
+            : allowedValues.stream().filter(this::hasText).toList();
+        if (configured.isEmpty()) {
+            return true;
+        }
+        if (!hasText(requestValue)) {
+            return false;
+        }
+        return configured.stream().anyMatch(allowed -> runtimeMode
+            ? normalizeRuntimeMode(allowed).equals(normalizeRuntimeMode(requestValue))
+            : allowed.trim().equalsIgnoreCase(requestValue.trim()));
+    }
+
+    private String normalizeRuntimeMode(String value) {
+        return hasText(value)
+            ? value.trim().replace('-', '_').toUpperCase(Locale.ROOT)
+            : "";
     }
 
     private AgentExperienceCreateRequest fromTrajectory(CompletedRunEvidence trajectory) {

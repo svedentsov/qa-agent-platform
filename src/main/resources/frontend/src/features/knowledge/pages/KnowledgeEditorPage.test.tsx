@@ -127,6 +127,12 @@ vi.mock('../components/KnowledgeTreeSidebar', () => ({
     ),
 }));
 
+vi.mock('../components/KnowledgeTraceabilityPanel', () => ({
+    KnowledgeTraceabilityPanel: ({ knowledgePageId }: { knowledgePageId: string }) => (
+        <div data-testid="knowledge-traceability-panel" data-knowledge-page-id={knowledgePageId} />
+    ),
+}));
+
 vi.mock('../hooks/useKnowledgeTree', () => ({
     useKnowledgeTree: () => ({
         items: treeMockState.items,
@@ -210,10 +216,25 @@ describe('KnowledgeEditorPage', () => {
         const user = userEvent.setup();
         editorMockState.title = 'Static edit title';
 
-        renderPage(<KnowledgeEditorPage pageId="page-1" itemType="page" />);
+        const { container } = renderPage(<KnowledgeEditorPage pageId="page-1" itemType="page" />);
 
         const titleInput = screen.getByRole('textbox', { name: 'Название страницы' }) as HTMLInputElement;
+        const shell = container.querySelector<HTMLElement>('[data-sidebar-layout-shell="true"]');
+        const header = container.querySelector<HTMLElement>('[data-app-page-header="true"]');
+        const workspace = container.querySelector<HTMLElement>('[data-sidebar-layout-workspace="true"]');
+        const sidebar = screen.getByTestId('knowledge-tree-sidebar');
+        const content = container.querySelector<HTMLElement>('[data-sidebar-layout-content="true"]');
+        const actions = header?.querySelector<HTMLElement>('[data-app-page-header-actions="true"]');
+
         expect(titleInput.value).toBe('Static edit title');
+        expect(titleInput.getAttribute('data-app-page-header-title')).toBe('true');
+        expect(header?.getAttribute('data-page-header-layout')).toBe('compact');
+        expect(shell?.firstElementChild).toBe(header);
+        expect(header?.nextElementSibling).toBe(workspace);
+        expect(workspace?.firstElementChild).toBe(sidebar);
+        expect(sidebar.nextElementSibling).toBe(content);
+        expect(actions?.contains(screen.getByRole('button', { name: 'Назад' }))).toBe(true);
+        expect(actions?.contains(screen.getByRole('button', { name: 'Сохранить' }))).toBe(true);
         expect(screen.getByRole('button', { name: 'Назад' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Сохранить' })).toBeTruthy();
         expect(screen.queryByTestId('knowledge-page-header')).toBeNull();
@@ -243,6 +264,17 @@ describe('KnowledgeEditorPage', () => {
 
         const editor = screen.getByTestId('knowledge-editor') as HTMLTextAreaElement;
         expect(editor.value).toBe('');
+        expect(screen.getByTestId('knowledge-traceability-panel').getAttribute('data-knowledge-page-id'))
+            .toBe('empty-page');
+    });
+
+    it('does not render traceability for an unsaved page or a file', () => {
+        const { unmount } = renderPage(<KnowledgeEditorPage />);
+        expect(screen.queryByTestId('knowledge-traceability-panel')).toBeNull();
+        unmount();
+
+        renderPage(<KnowledgeEditorPage fileId="file-123" itemType="file" readOnly />);
+        expect(screen.queryByTestId('knowledge-traceability-panel')).toBeNull();
     });
 
     it('fails closed without stale editor controls when an existing page cannot be loaded', () => {
@@ -283,11 +315,15 @@ describe('KnowledgeEditorPage', () => {
     it('shows the page title and edit action in view mode', () => {
         editorMockState.title = 'Header page title';
 
-        renderPage(<KnowledgeEditorPage pageId="page-1" readOnly />);
+        const { container } = renderPage(<KnowledgeEditorPage pageId="page-1" readOnly />);
 
         expect(screen.queryByTestId('knowledge-page-header')).toBeNull();
         const title = screen.getByRole('heading', { level: 1, name: 'Header page title' });
         expect(title).toBeTruthy();
+        expect(title.getAttribute('data-app-page-header-title')).toBe('true');
+        expect(title.closest('[data-app-page-header="true"]')?.getAttribute('data-page-header-layout'))
+            .toBe('compact');
+        expect(container.querySelector('[data-app-page-header-leading="true"]')?.contains(title)).toBe(true);
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
 
@@ -342,7 +378,7 @@ describe('KnowledgeEditorPage', () => {
 
         renderPage(<KnowledgeEditorPage pageId="page-1" itemType="page" />);
 
-        const [backButton] = screen.getAllByRole('button');
+        const backButton = screen.getByRole('button', { name: 'Назад' });
         await user.click(backButton);
 
         expect(routeTransitionMock.navigateWithTransition).toHaveBeenCalledWith('/knowledge/page-1');

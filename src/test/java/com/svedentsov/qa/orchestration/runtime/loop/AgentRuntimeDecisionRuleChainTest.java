@@ -46,12 +46,18 @@ class AgentRuntimeDecisionRuleChainTest {
                 "ChecklistDecisionRule.java",
                 "ChecklistDecisionAnswers.java",
                 "DeterministicCommandDecisionRule.java",
+                "UnsupportedKnowledgeMutationDecisionRule.java",
                 "ExplicitSkillViewDecisionRule.java",
                 "SkillViewDecisionSupport.java",
                 "ConversationHistoryDecisionRule.java",
                 "ConversationHistoryAnswers.java",
+                "BoundaryRequirementHistoryDecisionRule.java",
+                "BoundaryRequirementHistoryAnswers.java",
+                "ConversationHistoryTransformations.java",
                 "BasicReadOnlyAnswerDecisionRule.java",
                 "SourceTrustBoundaryDecisionRule.java",
+                "KnowledgeTitleLookupClarificationDecisionRule.java",
+                "ExactTmsTestCaseEvidenceDecisionRule.java",
                 "TmsTitleEvidenceDecisionRule.java",
                 "TmsEvidencePolicy.java",
                 "ExplicitSourceEvidenceDecisionRule.java",
@@ -85,15 +91,19 @@ class AgentRuntimeDecisionRuleChainTest {
     void publishesStableOrderedRuleIdsAndExplicitPlannerFallback() {
         assertThat(policy.orderedPrePlannerRuleIds()).containsExactly(
                 "explicit-agent",
+                "unsupported-knowledge-mutation",
+                "boundary-requirement-history",
                 "safety-and-clarification",
                 "short-tms-id",
                 "ambiguous-tms-operation",
                 "checklist-answer",
                 "deterministic-command",
+                "exact-tms-test-case-evidence",
                 "explicit-skill-view",
                 "conversation-history",
                 "basic-read-only-answer",
                 "source-trust-boundary",
+                "knowledge-title-lookup-clarification",
                 "tms-title-evidence",
                 "explicit-source-evidence"
         );
@@ -118,6 +128,43 @@ class AgentRuntimeDecisionRuleChainTest {
 
         assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.DETERMINISTIC_COMMAND);
         assertThat(decision.arguments()).containsEntry("domain", "TMS");
+    }
+
+    @Test
+    void exactIssueUrlBypassesTmsDeicticClarificationAndUsesIssuesCommand() {
+        AgentRuntimeDecision decision = policy.prePlannerDecision(state(
+                "Изучи задачу http://localhost:8080/issues/"
+                        + "a181c3ec-8981-4160-98c1-9ced6f877f3e. "
+                        + "Назови её ключ и текущий статус."
+        )).orElseThrow();
+
+        assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.DETERMINISTIC_COMMAND);
+        assertThat(decision.arguments())
+                .containsEntry("domain", "ISSUES")
+                .containsEntry("intent", "LIST")
+                .containsEntry("targetId", "a181c3ec-8981-4160-98c1-9ced6f877f3e");
+    }
+
+    @Test
+    void exactDefectJourneyApprovalBypassesGenericBulkConfirmationGuard() {
+        AgentRuntimeDecision decision = policy.prePlannerDecision(state(
+                "Подтверждаю. Зафиксируй этот дефект в Issues."
+        )).orElseThrow();
+
+        assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.DETERMINISTIC_COMMAND);
+        assertThat(decision.arguments())
+                .containsEntry("domain", "ISSUES")
+                .containsEntry("intent", "APPROVE")
+                .containsEntry("targetType", "issueDefectJourney");
+    }
+
+    @Test
+    void bareConfirmationStillUsesGenericBulkSafetyGuard() {
+        AgentRuntimeDecision decision = policy.prePlannerDecision(state(
+                "Подтверждаю, меняй все."
+        )).orElseThrow();
+
+        assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.FINAL_ANSWER);
     }
 
     @Test

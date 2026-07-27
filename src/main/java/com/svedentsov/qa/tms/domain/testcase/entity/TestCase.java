@@ -36,6 +36,9 @@ public class TestCase {
     @Column("source_id")
     private UUID sourceId;  // может быть null при ручном создании
 
+    @Column("agent_creation_turn_id")
+    private UUID agentCreationTurnId;
+
     @Column("title")
     private String title;
 

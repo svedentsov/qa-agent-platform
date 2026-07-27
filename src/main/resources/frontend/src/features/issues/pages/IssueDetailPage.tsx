@@ -10,6 +10,7 @@ import { IssueFormModal } from '../components/IssueFormModal';
 import { getIssueById } from '../api/issuesApi';
 import { formatDate, formatDateTime, formatRelativeTime } from '../utils/formatters';
 import { useRouter } from '../../../hooks/useRouter';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import { IssueType, IssuePriority, IssueSeverity } from '../types';
 import styles from './IssueDetailPage.module.css';
 
@@ -93,7 +94,7 @@ export const IssueDetailPage: React.FC = () => {
 
     const handleDelete = async () => {
         if (!issueId) return;
-        if (window.confirm('Вы действительно хотите удалить эту задачу?')) {
+        if (await confirmAction('Вы действительно хотите удалить эту задачу?')) {
             setCurrentIssue(null);
             await deleteIssue(issueId);
             navigate('/issues');

@@ -83,7 +83,29 @@ const scoreToneClass = (verdict?: string | null): string => {
   return styles.formulaLabScoreBad;
 };
 
-const ruleBounds = (): { min: number; max: number; step: number } => ({ min: 0, max: 1, step: 0.01 });
+const DISCRETE_METRIC_UNITS = new Set(['boolean', 'bool', 'flag', 'count', 'integer']);
+
+const ruleBounds = (rule: EvaluationModelRuleResponse): { min: number; max: number; step: number } => {
+  const configuredValues = [
+    rule.minValue,
+    rule.targetValue,
+    rule.warnThreshold,
+    rule.failThreshold,
+  ].filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+  const normalizedUnit = rule.metricUnit?.trim().toLowerCase() ?? '';
+  const isDiscrete = DISCRETE_METRIC_UNITS.has(normalizedUnit);
+  const unitMaximum = isDiscrete ? 1 : 0;
+  const min = Math.min(0, ...configuredValues);
+  let max = Math.max(unitMaximum, 0, ...configuredValues);
+  if (max <= min) {
+    max = min + 1;
+  }
+  const span = max - min;
+  const step = isDiscrete
+    ? 1
+    : Math.max(0.001, 10 ** (Math.floor(Math.log10(span)) - 2));
+  return { min, max, step };
+};
 
 const clampSliderValue = (value: string, min: number, max: number): number => {
   const numeric = Number(value);
@@ -293,9 +315,8 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
             {rules.map((rule, index) => {
               const metricCode = rule.metricCode ?? rule.metricId;
               const value = metricInputs[metricCode] ?? '';
-              const bounds = ruleBounds();
+              const bounds = ruleBounds(rule);
               const sliderValue = clampSliderValue(value, bounds.min, bounds.max);
-              const fieldValue = value.trim() === '' ? '' : String(sliderValue);
               return (
                 <div key={rule.id ?? metricCode} className={styles.formulaLabMetricRow}>
                   <span className={styles.formulaLabMetricIndex}>{index + 1}</span>
@@ -319,7 +340,7 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
                       min={bounds.min}
                       max={bounds.max}
                       step={bounds.step}
-                      value={fieldValue}
+                      value={value}
                       onChange={(event) => onMetricInputChange(metricCode, event.target.value)}
                     />
                   </div>

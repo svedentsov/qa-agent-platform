@@ -3,12 +3,7 @@
 }
 
 .pageHeader {
-  position: static;
-  height: auto;
-  min-height: 0;
-  padding: 20px 24px 12px;
-  border-bottom: 0;
-  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .searchFilter {
@@ -156,8 +151,25 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (min-width: 769px) and (max-width: 1180px) {
+  .pageHeader {
+    height: auto;
+    min-height: var(--app-page-header-height);
+    flex-wrap: wrap;
+    padding-block: 8px;
+    padding-inline: var(--app-page-header-padding-inline);
+  }
+
+  .pageHeader > :last-child {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 768px) {
   .pageLayout {
+    --page-side-padding: 16px;
     flex-direction: column;
   }
 
@@ -165,6 +177,7 @@
     width: 100%;
     height: auto;
     max-height: 48px;
+    flex: 0 0 48px;
     border-right: 0;
     border-bottom: 1px solid hsl(var(--border));
   }
@@ -198,7 +211,8 @@
     height: auto;
     min-height: 0;
     flex-wrap: wrap;
-    padding: 16px 16px 8px;
+    padding-block: 16px 8px;
+    padding-inline: var(--app-page-header-padding-inline);
   }
 
   .contentBody { padding: 8px 16px 20px; }

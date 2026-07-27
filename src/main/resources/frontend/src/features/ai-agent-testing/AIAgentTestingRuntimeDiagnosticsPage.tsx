@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Checkbox, Select } from '@fluentui/react-components';
+import { AppPageHeader } from '../../components/fluent/AppPageHeader';
 import toast from 'react-hot-toast';
 import {
   Activity,
@@ -148,13 +149,39 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
   };
 
   if (diagnosticsQuery.isLoading) {
-    return <LoadingState />;
+    return (
+      <div className={styles.page} data-agent-testing-page="runtime-diagnostics">
+        <AppPageHeader
+          title="Диагностика выполнения"
+          description={`Загружаем диагностику запуска ${runId}`}
+          actions={(
+            <Button className={styles.secondaryButton} type="button" onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(runId)}`)}>
+              <ArrowLeft size={16} />
+              Детали
+            </Button>
+          )}
+        />
+        <div className={styles.content} data-agent-testing-body="true">
+          <LoadingState />
+        </div>
+      </div>
+    );
   }
 
   if (diagnosticsQuery.isError || !diagnosticsQuery.data) {
     return (
-      <div className={styles.page}>
-        <div className={styles.content}>
+      <div className={styles.page} data-agent-testing-page="runtime-diagnostics">
+        <AppPageHeader
+          title="Диагностика выполнения"
+          description={`Запуск ${runId}`}
+          actions={(
+            <Button className={styles.secondaryButton} type="button" onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(runId)}`)}>
+              <ArrowLeft size={16} />
+              Детали
+            </Button>
+          )}
+        />
+        <div className={styles.content} data-agent-testing-body="true">
           <section className={styles.errorState}>
             <TriangleAlert size={24} />
             <h1>Диагностика запуска недоступна</h1>
@@ -179,50 +206,32 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
   const header = diagnostics.header;
 
   return (
-    <div className={styles.page}>
-      <div className={styles.content}>
-        <header className={styles.header}>
-          <div className={styles.titleStack}>
-            <nav className={styles.breadcrumbs} aria-label="Навигация">
-              {diagnostics.breadcrumbs.map((crumb, index) => (
-                <React.Fragment key={`${crumb.label}-${index}`}>
-                  {crumb.path && !crumb.current ? (
-                    <Button type="button" onClick={() => navigate(crumb.path || '/ai-agent-testing')}>{runtimeLabel(crumb.label)}</Button>
-                  ) : (
-                    <span aria-current={crumb.current ? 'page' : undefined}>{runtimeLabel(crumb.label)}</span>
-                  )}
-                  {index < diagnostics.breadcrumbs.length - 1 ? <ChevronRight size={14} /> : null}
-                </React.Fragment>
-              ))}
-            </nav>
-            <div className={styles.titleLine}>
-              <h1>Диагностика выполнения</h1>
+    <div className={styles.page} data-agent-testing-page="runtime-diagnostics">
+      <AppPageHeader
+        title="Диагностика выполнения"
+        description={`${formatDate(header.startedAt)} · ${header.durationText || 'длительность н/д'} · ${header.environment || 'среда н/д'} · ${header.agentName || 'агент н/д'}`}
+        actions={(
+          <>
               <span className={`${styles.statusPill} ${toneClass(header.live ? 'info' : diagnostics.rightRail.finalVerdict.tone)}`}>
                 {header.statusLabel}
               </span>
-            </div>
-            <div className={styles.subtitle}>
-              <span>{formatDate(header.startedAt)}</span>
-              <span>·</span>
-              <span>Длительность: {header.durationText || 'н/д'}</span>
-              <span>·</span>
-              <span>Среда: {header.environment || 'н/д'}</span>
-              <span>·</span>
-              <span>Агент: {header.agentName || 'н/д'}</span>
-            </div>
-          </div>
+            <Button className={styles.secondaryButton} type="button" onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(runId)}`)}>
+              <ArrowLeft size={16} />
+              Детали
+            </Button>
+          </>
+        )}
+      />
+      <div className={styles.content} data-agent-testing-body="true">
+        <div className={styles.commandBar} data-agent-testing-toolbar="true">
           <div className={styles.headerActions}>
             <Select className={styles.fluentRunSelect} value={header.runId} onChange={() => undefined} aria-label="Текущий запуск">
               <option value={header.runId}>{header.runDisplayName}</option>
             </Select>
             <Button className={styles.iconButton} type="button" aria-label="Предыдущий запуск" disabled><ChevronLeft size={16} /></Button>
             <Button className={styles.iconButton} type="button" aria-label="Следующий запуск" disabled><ChevronRight size={16} /></Button>
-            <Button className={styles.secondaryButton} type="button" onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(runId)}`)}>
-              <ArrowLeft size={16} />
-              Детали
-            </Button>
           </div>
-        </header>
+        </div>
 
         <nav className={styles.tabs} aria-label="Разделы диагностики">
           {diagnostics.tabs.map((tab) => (

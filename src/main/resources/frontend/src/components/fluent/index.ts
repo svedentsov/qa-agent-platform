@@ -3,6 +3,7 @@ export * from './AppDateField';
 export * from './AppDetailsDrawer';
 export * from './AppDialog';
 export * from './AppFilterBar';
+export * from './AppFilterField';
 export * from './AppPageHeader';
 export * from './AppPageState';
 export * from './AppStatusBadge';

@@ -3,7 +3,8 @@
  */
 import React, { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Save, Loader2, Edit, Share2, Trash2, X, ArrowRightLeft } from 'lucide-react';
-import { Button } from '../../../components';
+import { Button, SidebarToggleButton } from '../../../components';
+import { SidebarLayoutShell } from '../../../components/containers';
 import { api } from '../../../api';
 import type { KnowledgeSourceGrant } from '../types/knowledgeApiTypes';
 import { KnowledgeEditor } from '../components/editor';
@@ -11,7 +12,9 @@ import { useKnowledgeEditor } from '../hooks/useKnowledgeEditor';
 import { useKnowledgeTree } from '../hooks/useKnowledgeTree';
 import { useKnowledgeRouteTransition } from '../hooks/useKnowledgeRouteTransition';
 import { useRouter } from '../../../hooks/useRouter';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import { KnowledgeTreeSidebar } from '../components/KnowledgeTreeSidebar';
+import { KnowledgeTraceabilityPanel } from '../components/KnowledgeTraceabilityPanel';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
 import sharedStyles from '../styles/shared.module.css';
@@ -99,16 +102,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
         handleSaveRef.current(markdown);
     }, []);
 
-    const canLeaveDocument = useCallback(() => {
-        if (effectiveReadOnly || !isDirty) {
-            return true;
-        }
-
-        return window.confirm(
-            'У вас есть несохранённые изменения. Вы уверены, что хотите покинуть страницу?'
-        );
-    }, [effectiveReadOnly, isDirty]);
-
     const backPath = useMemo(() => {
         if (!effectiveReadOnly) {
             if (currentItemType === 'file' && fileId) {
@@ -124,9 +117,9 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     }, [currentItemType, effectiveReadOnly, fileId, pageId]);
     
     // Обработчик возврата со страницы документа
-    const handleBack = useCallback(() => {
+    const handleBack = useCallback(async () => {
         if (!effectiveReadOnly && isDirty) {
-            const confirmLeave = window.confirm(
+            const confirmLeave = await confirmAction(
                 'У вас есть несохранённые изменения. Вы уверены, что хотите покинуть страницу?'
             );
             if (!confirmLeave) return;
@@ -247,7 +240,7 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
             }
             // Escape
             if (e.key === 'Escape') {
-                handleBack();
+                void handleBack();
             }
         };
         
@@ -255,9 +248,9 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [effectiveReadOnly, handleSave, handleBack]);
     
-    const handleOpenTreeItem = useCallback((item: UnifiedItem) => {
+    const handleOpenTreeItem = useCallback(async (item: UnifiedItem) => {
         if (!effectiveReadOnly && isDirty) {
-            const confirmLeave = window.confirm(
+            const confirmLeave = await confirmAction(
                 'У вас есть несохранённые изменения. Вы уверены, что хотите покинуть страницу?'
             );
             if (!confirmLeave) return;
@@ -311,90 +304,114 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     const editorPageTitlePlaceholder = showEditorPageTitle ? documentTitlePlaceholder : undefined;
     return (
         <div className={sharedStyles.pageContainer}>
-            <div className={sharedStyles.layout}>
-                {/* Left Sidebar */}
-                <KnowledgeTreeSidebar
-                    className={sharedStyles.knowledgeTransitionSidebar}
-                    currentSpaceId={selectedSpaceId}
-                    items={treeItems}
-                    isTreeLoading={isTreeLoading}
-                    activeItemId={pageId ?? fileId ?? null}
-                    onOpenItem={handleOpenTreeItem}
-                    showEditActions={!effectiveReadOnly || (currentItemType === 'file' && !isAttachmentView)}
-                />
-                
-                {/* Right Content */}
-                <div
-                    className={`${sharedStyles.content} ${sharedStyles.knowledgeTransitionContent}`}
-                    data-knowledge-transition-content="true"
-                >
-                    <div className={styles.pageContainer}>
-                        <div className={`${styles.documentHeader} ${!effectiveReadOnly ? styles.documentHeaderEditing : ''}`}>
-                            <div className={styles.headerTitle}>
-                                {effectiveReadOnly ? (
-                                    <div className={styles.documentTitleStack}>
-                                        <h1 className={styles.documentTitle}>{documentHeaderTitle}</h1>
-                                    </div>
-                                ) : currentItemType === 'page' ? (
-                                    <input
-                                        className={styles.documentTitleInput}
-                                        value={title}
-                                        onChange={handleTitleChange}
-                                        placeholder={documentTitlePlaceholder}
-                                        aria-label={documentTitlePlaceholder}
-                                    />
-                                ) : (
-                                    <h1 className={styles.documentTitle}>{documentHeaderTitle}</h1>
-                                )}
-                            </div>
-                            {!effectiveReadOnly && isDirty && (
-                                <div className={styles.documentStatusBubble} role="status" aria-live="polite">
-                                    Несохранённые изменения
-                                </div>
-                            )}
-                            <div className={styles.headerActions}>
-                                    {!effectiveReadOnly && showSaveConfirmation && (
-                                        <span className={styles.saveConfirmation}>
-                                            ✓ Сохранено
-                                        </span>
-                                    )}
-                                    <Button
-                                        variant="secondary"
-                                        icon={<ArrowLeft size={16} />}
-                                        onClick={handleBack}
+            <SidebarLayoutShell
+                header={(
+                    <div
+                        data-app-page-header="true"
+                        data-page-header-layout="compact"
+                        className={`${styles.documentHeader} ${!effectiveReadOnly ? styles.documentHeaderEditing : ''}`}
+                    >
+                        <div
+                            data-app-page-header-leading="true"
+                            className={styles.headerTitle}
+                        >
+                            <SidebarToggleButton sidebarLabel="дерево базы знаний" />
+                            {effectiveReadOnly ? (
+                                <div className={styles.documentTitleStack}>
+                                    <h1
+                                        data-app-page-header-title="true"
+                                        className={styles.documentTitle}
                                     >
-                                        Назад
-                                    </Button>
-                                    {!hasLoadFailure && page?.shareManageable && pageId && (
-                                        <Button
-                                            variant="secondary"
-                                            icon={<Share2 size={16} />}
-                                            onClick={() => setIsShareOpen(true)}
-                                        >
-                                            Поделиться
-                                        </Button>
-                                    )}
-                                    {effectiveReadOnly && !hasLoadFailure && page?.editable !== false && !isAttachmentView && ((currentItemType === 'file' && fileId) || (currentItemType === 'page' && pageId)) && (
-                                        <Button
-                                            variant="primary"
-                                            icon={<Edit size={16} />}
-                                            onClick={handleEdit}
-                                        >
-                                            Редактировать
-                                        </Button>
-                                    )}
-                                    {!effectiveReadOnly && (
-                                        <Button
-                                            variant="primary"
-                                            icon={isSaving ? <Loader2 size={16} className={styles.spinner} /> : <Save size={16} />}
-                                            onClick={() => handleSave()}
-                                            disabled={isSaving || (!isDirty && !!(pageId || fileId))}
-                                        >
-                                        {isSaving ? 'Сохранение...' : 'Сохранить'}
-                                        </Button>
-                                    )}
-                            </div>
+                                        {documentHeaderTitle}
+                                    </h1>
+                                </div>
+                            ) : currentItemType === 'page' ? (
+                                <input
+                                    data-app-page-header-title="true"
+                                    className={styles.documentTitleInput}
+                                    value={title}
+                                    onChange={handleTitleChange}
+                                    placeholder={documentTitlePlaceholder}
+                                    aria-label={documentTitlePlaceholder}
+                                />
+                            ) : (
+                                <h1
+                                    data-app-page-header-title="true"
+                                    className={styles.documentTitle}
+                                >
+                                    {documentHeaderTitle}
+                                </h1>
+                            )}
                         </div>
+                        {!effectiveReadOnly && isDirty && (
+                            <div className={styles.documentStatusBubble} role="status" aria-live="polite">
+                                Несохранённые изменения
+                            </div>
+                        )}
+                        <div
+                            data-app-page-header-actions="true"
+                            className={styles.headerActions}
+                        >
+                            {!effectiveReadOnly && showSaveConfirmation && (
+                                <span className={styles.saveConfirmation}>
+                                    ✓ Сохранено
+                                </span>
+                            )}
+                            <Button
+                                variant="secondary"
+                                icon={<ArrowLeft size={16} />}
+                                onClick={handleBack}
+                            >
+                                Назад
+                            </Button>
+                            {!hasLoadFailure && page?.shareManageable && pageId && (
+                                <Button
+                                    variant="secondary"
+                                    icon={<Share2 size={16} />}
+                                    onClick={() => setIsShareOpen(true)}
+                                >
+                                    Поделиться
+                                </Button>
+                            )}
+                            {effectiveReadOnly && !hasLoadFailure && page?.editable !== false && !isAttachmentView && ((currentItemType === 'file' && fileId) || (currentItemType === 'page' && pageId)) && (
+                                <Button
+                                    variant="primary"
+                                    icon={<Edit size={16} />}
+                                    onClick={handleEdit}
+                                >
+                                    Редактировать
+                                </Button>
+                            )}
+                            {!effectiveReadOnly && (
+                                <Button
+                                    variant="primary"
+                                    icon={isSaving ? <Loader2 size={16} className={styles.spinner} /> : <Save size={16} />}
+                                    onClick={() => handleSave()}
+                                    disabled={isSaving || (!isDirty && !!(pageId || fileId))}
+                                >
+                                    {isSaving ? 'Сохранение...' : 'Сохранить'}
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                )}
+                sidebar={(
+                    <KnowledgeTreeSidebar
+                        className={sharedStyles.knowledgeTransitionSidebar}
+                        currentSpaceId={selectedSpaceId}
+                        items={treeItems}
+                        isTreeLoading={isTreeLoading}
+                        activeItemId={pageId ?? fileId ?? null}
+                        onOpenItem={handleOpenTreeItem}
+                        showEditActions={!effectiveReadOnly || (currentItemType === 'file' && !isAttachmentView)}
+                    />
+                )}
+                persistenceKey="knowledge-tree"
+                workspaceClassName={sharedStyles.layout}
+                contentClassName={`${sharedStyles.content} ${sharedStyles.knowledgeTransitionContent}`}
+                contentProps={{ 'data-knowledge-transition-content': 'true' }}
+            >
+                    <div className={styles.pageContainer}>
                         <div className={styles.documentBody}>
                             {isLoading ? (
                                 <div className={styles.editorLoadingState}>
@@ -410,7 +427,7 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                             ) : (
                                 <>
                                     {error && (
-                                        <div className={styles.errorBanner}>
+                                        <div className={styles.errorBanner} role="alert">
                                             {error}
                                         </div>
                                     )}
@@ -434,12 +451,16 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                             </div>
                                         </div>
                                     </div>
+                                    {currentItemType === 'page' && pageId && (
+                                        <div className={styles.traceabilitySection}>
+                                            <KnowledgeTraceabilityPanel knowledgePageId={pageId} />
+                                        </div>
+                                    )}
                                 </>
                             )}
                         </div>
                     </div>
-                </div>
-            </div>
+            </SidebarLayoutShell>
             {isShareOpen && (
                 <div className={styles.shareOverlay} role="presentation" onMouseDown={closeShareDialog}>
                     <section

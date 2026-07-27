@@ -5,6 +5,7 @@ import { api } from '@/api';
 import { SettingRow } from '../composites/SettingRow';
 import { Trash2, Database, RotateCcw, Loader2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 
 const ActionButton = ({ 
     icon: Icon, 
@@ -97,7 +98,9 @@ export const MaintenancePanel = () => {
                 <ActionButton 
                     icon={RotateCcw} 
                     label="Factory Reset" 
-                    onClick={() => { if(confirm('Сбросить все настройки?')) factoryReset.mutate() }} 
+                    onClick={async () => {
+                        if (await confirmAction('Сбросить все настройки?')) factoryReset.mutate();
+                    }}
                     isLoading={factoryReset.isPending} 
                     variant="destructive"
                 />

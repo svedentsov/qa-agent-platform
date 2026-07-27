@@ -24,15 +24,6 @@
     padding-inline: 0 !important;
 }
 
-.pageWrapper .pageHeader {
-    box-sizing: border-box;
-    width: 100%;
-    margin: 0;
-    padding: 20px var(--schedule-side-padding) 0;
-    border-bottom: 0;
-    background: transparent;
-}
-
 .sectionContent {
     display: flex;
     box-sizing: border-box;

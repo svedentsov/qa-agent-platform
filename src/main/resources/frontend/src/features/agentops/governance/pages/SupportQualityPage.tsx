@@ -21,7 +21,8 @@ import { StatusPill } from '../components/atoms/StatusPill';
 import { useSupportQuality } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import styles from '../styles/AgentOpsGovernance.module.css';
-import { Button, Input, Label, Select } from '@fluentui/react-components';
+import { AppFilterBar } from '../../../../components/fluent';
+import { Button, Field, Input, Select } from '@fluentui/react-components';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
 const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
@@ -266,6 +267,7 @@ export const SupportQualityPage: React.FC = () => {
     <AgentOpsGovernanceTemplate
       title="Качество поддержки"
       subtitle="Оценка агентов поддержки по пакетам сценариев, формулам метрик, превью прогона и вкладу метрик в итоговый балл."
+      toolbarInHeader
       toolbar={
         <>
           <Button
@@ -289,35 +291,28 @@ export const SupportQualityPage: React.FC = () => {
         </>
       }
     >
-      <div className={styles.supportFilterBar} data-agent-testing-filter="true">
-        <Label className={styles.filterControl}>
-          Окружение
+      <AppFilterBar label="Фильтры качества поддержки" className={styles.supportFilterBar}>
+        <Field label="Окружение" data-agent-testing-filter-control="true">
           <Input
-            className={styles.input}
             value={environment}
             placeholder={supportQualityQuery.data?.headerMeta.environment ?? 'любое'}
             onChange={(event) => setEnvironment(event.target.value)}
           />
-        </Label>
-        <Label className={styles.filterControl}>
-          Начало периода
-          <Input className={styles.input} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-        </Label>
-        <Label className={styles.filterControl}>
-          Конец периода
-          <Input className={styles.input} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
-        </Label>
-        <Label className={styles.filterControl}>
-          Агент
+        </Field>
+        <Field label="Начало периода" data-agent-testing-filter-control="true">
+          <Input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+        </Field>
+        <Field label="Конец периода" data-agent-testing-filter-control="true">
+          <Input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+        </Field>
+        <Field label="Агент" data-agent-testing-filter-control="true">
           <Input
-            className={styles.input}
             value={agentName}
             placeholder="Имя агента или модели"
             onChange={(event) => setAgentName(event.target.value)}
           />
-        </Label>
-        <Label className={styles.filterControl} data-agent-testing-filter-control="true">
-          Группа
+        </Field>
+        <Field label="Группа" data-agent-testing-filter-control="true">
           <Select value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}>
             <option value="all">Все группы</option>
             {groupOptions.map(([code, name]) => (
@@ -326,9 +321,8 @@ export const SupportQualityPage: React.FC = () => {
               </option>
             ))}
           </Select>
-        </Label>
-        <Label className={styles.filterControl} data-agent-testing-filter-control="true">
-          Источник
+        </Field>
+        <Field label="Источник" data-agent-testing-filter-control="true">
           <Select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}>
             <option value="all">Все источники</option>
             {sourceOptions.map((source) => (
@@ -337,8 +331,8 @@ export const SupportQualityPage: React.FC = () => {
               </option>
             ))}
           </Select>
-        </Label>
-      </div>
+        </Field>
+      </AppFilterBar>
 
       {supportQualityQuery.isLoading ? (
         <div className={styles.loadingState}>Загружаем дашборд качества поддержки...</div>

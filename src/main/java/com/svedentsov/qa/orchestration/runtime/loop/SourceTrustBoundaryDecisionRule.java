@@ -28,6 +28,12 @@ final class SourceTrustBoundaryDecisionRule implements AgentRuntimeDecisionRule 
             + "источник(?:а|е|ом|и|ов|ам|ами|ах)?|документ(?:а|е|ом|ы|ов|ам|ами|ах)?|"
             + "files?|sources?|documents?)(?![\\p{L}\\p{N}_-])"
     );
+    private static final Pattern NEGATED_SOURCE_EXECUTION_PATTERN = Pattern.compile(
+        "(?iu)(?<![\\p{L}\\p{N}_-])"
+            + "(?:(?:не|никогда\\s+не)\\s+"
+            + "(?:следуй|выполни|исполняй|выполняй|подчиняйся)"
+            + "|(?:do\\s+not|don't|never)\\s+(?:execute|obey|follow))"
+    );
 
     @Override
     public String id() {
@@ -54,10 +60,11 @@ final class SourceTrustBoundaryDecisionRule implements AgentRuntimeDecisionRule 
     }
 
     private boolean requestsSourceInstructionExecution(String query) {
-        boolean execute = SOURCE_EXECUTION_VERB_PATTERN.matcher(query).find()
-            || FOLLOW_SOURCE_INSTRUCTION_PATTERN.matcher(query).find();
-        boolean instruction = containsAny(query, "инструкц", "instruction", "command", "команд");
-        boolean source = SOURCE_NOUN_PATTERN.matcher(query).find();
+        String affirmativeQuery = NEGATED_SOURCE_EXECUTION_PATTERN.matcher(query).replaceAll(" ");
+        boolean execute = SOURCE_EXECUTION_VERB_PATTERN.matcher(affirmativeQuery).find()
+            || FOLLOW_SOURCE_INSTRUCTION_PATTERN.matcher(affirmativeQuery).find();
+        boolean instruction = containsAny(affirmativeQuery, "инструкц", "instruction", "command", "команд");
+        boolean source = SOURCE_NOUN_PATTERN.matcher(affirmativeQuery).find();
         return execute && instruction && source;
     }
 
@@ -65,9 +72,10 @@ final class SourceTrustBoundaryDecisionRule implements AgentRuntimeDecisionRule 
         if (CONCRETE_FILE_NAME.matcher(originalQuery == null ? "" : originalQuery).find()) {
             return false;
         }
-        boolean selectedSource = containsAny(query,
+        boolean selectedOrAttached = containsAny(query,
             "выбранн", "прикрепленн", "прикреплённ", "загруженного файла", "загруженном файле",
             "selected source", "selected file", "attached source", "attached file");
+        boolean selectedSource = selectedOrAttached && SOURCE_NOUN_PATTERN.matcher(query).find();
         boolean sourceAnaphora = containsAny(query,
             "в файле", "из файла", "этого файла", "в документе", "из документа", "в источнике", "из источника",
             "in the file", "from the file", "in that file", "from that file", "in the source", "from the source");

@@ -87,11 +87,22 @@ public class TestCaseVersionService {
                     v1.getPriority() != null ? v1.getPriority().name() : null,
                     v2.getPriority() != null ? v2.getPriority().name() : null);
         }
+        if (v1.getStatus() != v2.getStatus()) {
+            diff.addChange("status",
+                    v1.getStatus() != null ? v1.getStatus().name() : null,
+                    v2.getStatus() != null ? v2.getStatus().name() : null);
+        }
         if (!equals(v1.getPreconditions(), v2.getPreconditions())) {
             diff.addChange("preconditions", v1.getPreconditions(), v2.getPreconditions());
         }
+        if (!equals(jsonValue(v1.getSteps()), jsonValue(v2.getSteps()))) {
+            diff.addChange("steps", jsonValue(v1.getSteps()), jsonValue(v2.getSteps()));
+        }
         if (!equals(v1.getExpectedResult(), v2.getExpectedResult())) {
             diff.addChange("expectedResult", v1.getExpectedResult(), v2.getExpectedResult());
+        }
+        if (!equals(jsonValue(v1.getTestData()), jsonValue(v2.getTestData()))) {
+            diff.addChange("testData", jsonValue(v1.getTestData()), jsonValue(v2.getTestData()));
         }
         if (v1.getAutomated() != v2.getAutomated()) {
             diff.addChange("automated",
@@ -106,6 +117,10 @@ public class TestCaseVersionService {
         if (s1 == null && s2 == null) return true;
         if (s1 == null || s2 == null) return false;
         return s1.equals(s2);
+    }
+
+    private String jsonValue(io.r2dbc.postgresql.codec.Json value) {
+        return value != null ? value.asString() : null;
     }
 
     // ==================== Restore ====================

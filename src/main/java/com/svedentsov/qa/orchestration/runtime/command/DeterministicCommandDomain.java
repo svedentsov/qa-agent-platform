@@ -5,6 +5,7 @@ package com.svedentsov.qa.orchestration.runtime.command;
  */
 public enum DeterministicCommandDomain {
     TMS,
+    ISSUES,
     SCHEDULE,
     INTEGRATION,
     AGENT_TASK_BOARD,

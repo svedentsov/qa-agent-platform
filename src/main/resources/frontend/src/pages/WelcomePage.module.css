@@ -15,3 +15,25 @@
     font-weight: 600;
     margin-bottom: 0.5rem;
 }
+
+.createChatButton {
+    min-height: 40px;
+    margin-top: 1rem;
+    padding: 0.625rem 1rem;
+    border: 1px solid hsl(var(--primary));
+    border-radius: var(--radius);
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.createChatButton:hover {
+    background: hsl(var(--primary) / 0.9);
+}
+
+.createChatButton:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+}

@@ -15,6 +15,7 @@ class DeterministicCommandParserBoundaryTest {
 
     private static final List<String> PARSER_FILES = List.of(
             "TmsDeterministicCommandParser.java",
+            "IssuesDeterministicCommandParser.java",
             "ScheduleDeterministicCommandParser.java",
             "IntegrationDeterministicCommandParser.java",
             "KnowledgeDeterministicCommandParser.java",
@@ -67,6 +68,7 @@ class DeterministicCommandParserBoundaryTest {
         assertThat(Files.readAllLines(support).size()).isLessThanOrEqualTo(240);
         assertThat(source)
                 .doesNotContain("DeterministicCommandDomain.TMS")
+                .doesNotContain("DeterministicCommandDomain.ISSUES")
                 .doesNotContain("DeterministicCommandDomain.SCHEDULE")
                 .doesNotContain("DeterministicCommandDomain.INTEGRATION")
                 .doesNotContain("DeterministicCommandDomain.KNOWLEDGE_BASE")

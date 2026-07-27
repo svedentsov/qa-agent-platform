@@ -27,6 +27,7 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeService;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
 import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
 import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
+import com.svedentsov.qa.orchestration.runtime.command.MultilingualDeterministicCommandParser;
 import com.svedentsov.qa.orchestration.runtime.evidence.DirectRagEvidenceCommitService;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeCitation;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeCitationProjector;
@@ -1441,6 +1442,114 @@ class AgentWorkflowUseCaseTest {
     }
 
     @Test
+    void handleSyncKeepsGroundedKnowledgeMutationInNativeRuntime() {
+        AgentWorkflowUseCase handler = handler();
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        UUID sourceId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "Переименуй страницу Knowledge http://localhost:8080/knowledge/"
+                        + pageId
+                        + "/edit в «[AE2E-20260726-140726-ACAAF5] Граничное ограничение количества товаров». "
+                        + "Содержимое и расположение страницы не изменяй.",
+                sessionId,
+                null,
+                List.of(pageId)
+        );
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        AcceptedUserTurn accepted = new AcceptedUserTurn(
+                sessionId,
+                request.clientTurnId(),
+                request.query(),
+                request.mode()
+        ).withSourceContext(new AcceptedTurnSourceContext(
+                List.of(),
+                List.of(pageId),
+                List.of(new SourceHandle(
+                        sourceId,
+                        versionId,
+                        "knowledge-page.md",
+                        List.of(),
+                        "c".repeat(64),
+                        "text/markdown",
+                        42,
+                        SourceLifecycleStatus.READY,
+                        null,
+                        null,
+                        Instant.parse("2026-07-10T08:00:00Z"),
+                        Instant.parse("2026-07-10T08:00:01Z")
+                )),
+                true
+        ));
+        UniversalRequest effectiveRequest = accepted.effectiveRequest(request);
+        AgentContext enrichedContext = new AgentContext(Map.of(
+                "query", effectiveRequest.query(),
+                "mode", "AGENT"
+        ));
+
+        when(conversationSessionService.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
+        acceptedTurn.set(accepted);
+        doReturn(Mono.just(accepted))
+                .when(turnAcceptanceService).accept(eq(expectedAcceptCommand(request)));
+        when(contextEnricher.enrich(effectiveRequest)).thenReturn(Mono.just(enrichedContext));
+        when(runtimeService.run(eq(effectiveRequest), any(AgentContext.class), eq(taskId)))
+                .thenReturn(Mono.just(runtimeAnswer("Страница переименована.")));
+
+        StepVerifier.create(handler.handleSync(request, taskId))
+                .assertNext(response -> {
+                    assertThat(response.answer()).isEqualTo("Страница переименована.");
+                    assertThat(response.runtimeStatus()).isEqualTo(AgentRuntimeStatus.COMPLETED);
+                })
+                .verifyComplete();
+
+        verify(runtimeService).run(eq(effectiveRequest), any(AgentContext.class), eq(taskId));
+        verify(ragApplicationService, never()).processAcceptedTurnAsync(
+                any(AcceptedUserTurn.class), any(AssistantTurnRequest.class), any(UUID.class));
+        verifyNoInteractions(orchestratorService);
+    }
+
+    @Test
+    void handleSyncKeepsUnsupportedKnowledgeCreateInNativeRuntimeBeforeQuotedSourceInference() {
+        AgentWorkflowUseCase handler = handler();
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "Создай в пространстве 95a4b388-adc7-41cb-aa57-8171cfaa7107 страницу "
+                        + "\"[AE2E-20260726-140726-ACAAF5] Правила проверки корзины\" "
+                        + "с кратким описанием границы 37/38.",
+                sessionId,
+                null,
+                null
+        );
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        AgentContext enrichedContext = new AgentContext(Map.of(
+                "query", request.query(),
+                "mode", "AGENT"
+        ));
+
+        when(conversationSessionService.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
+        when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
+        when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
+                .thenReturn(Mono.just(runtimeAnswer(
+                        "Создание Knowledge-страниц через агентский чат сейчас не поддерживается."
+                )));
+
+        StepVerifier.create(handler.handleSync(request, taskId))
+                .assertNext(response -> {
+                    assertThat(response.answer()).contains("не поддерживается");
+                    assertThat(response.runtimeStatus()).isEqualTo(AgentRuntimeStatus.COMPLETED);
+                })
+                .verifyComplete();
+
+        verify(runtimeService).run(eq(request), any(AgentContext.class), eq(taskId));
+        verify(ragApplicationService, never()).processAcceptedTurnAsync(
+                any(AcceptedUserTurn.class), any(AssistantTurnRequest.class), any(UUID.class));
+        verifyNoInteractions(orchestratorService);
+    }
+
+    @Test
     void handleSyncHandsUnscopedFileInventoryToRagBeforeNativePlanner() {
         AgentWorkflowUseCase handler = handler();
         UUID sessionId = UUID.randomUUID();
@@ -1924,6 +2033,7 @@ class AgentWorkflowUseCaseTest {
                 provenanceFollowUpService,
                 ragApplicationService,
                 directRagEvidenceCommitService,
+                new MultilingualDeterministicCommandParser(),
                 transcriptService
         );
     }

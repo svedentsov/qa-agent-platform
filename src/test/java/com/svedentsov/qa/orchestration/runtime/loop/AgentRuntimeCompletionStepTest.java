@@ -154,6 +154,8 @@ class AgentRuntimeCompletionStepTest {
                     assertThat(result.status()).isEqualTo(AgentRuntimeStatus.COMPLETED);
                     assertThat(result.finalAnswer()).isEqualTo(synthesis);
                     assertThat(result.observations()).containsExactly(observation);
+                    assertThat(result.trace().getLast().get("message"))
+                            .isEqualTo("Агентский режим вернул итоговое наблюдение как финальный ответ.");
                 })
                 .verifyComplete();
     }

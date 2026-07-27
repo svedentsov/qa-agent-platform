@@ -18,6 +18,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -290,6 +293,7 @@ class KnowledgeBaseServiceTest {
                 .id(pageId)
                 .title("Original")
                 .content("Original content")
+                .editRevision(3L)
                 .sourceFileId(fileId)
                 .changeDescription("Imported from file")
                 .build();
@@ -297,6 +301,7 @@ class KnowledgeBaseServiceTest {
                 .id(pageId)
                 .title("Edited")
                 .content("Edited content")
+                .editRevision(3L)
                 .build();
 
         when(repository.findById(pageId)).thenReturn(Mono.just(existing));
@@ -316,6 +321,74 @@ class KnowledgeBaseServiceTest {
         assertThat(savedCaptor.getValue().getStatus()).isEqualTo("PENDING");
         verify(sourceGrantService, never()).registerManualKnowledgePageSource(any(), any(), any());
         verify(indexingPipelineService, never()).process(any());
+    }
+
+    @Test
+    void savePageRejectsStaleOrMissingEditRevisionWithoutWriting() {
+        UUID pageId = UUID.randomUUID();
+        KnowledgePage existing = KnowledgePage.builder()
+                .id(pageId)
+                .title("Current")
+                .content("Committed content")
+                .editRevision(8L)
+                .build();
+        KnowledgePage stale = KnowledgePage.builder()
+                .id(pageId)
+                .title("Stale")
+                .content("Stale draft")
+                .editRevision(7L)
+                .build();
+        KnowledgePage missing = KnowledgePage.builder()
+                .id(pageId)
+                .title("Missing revision")
+                .content("Unversioned draft")
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(existing));
+
+        StepVerifier.create(service.savePage(stale))
+                .expectErrorSatisfies(this::assertEditConflict)
+                .verify();
+        StepVerifier.create(service.savePage(missing))
+                .expectErrorSatisfies(this::assertEditConflict)
+                .verify();
+
+        assertThat(existing.getTitle()).isEqualTo("Current");
+        assertThat(existing.getContent()).isEqualTo("Committed content");
+        verify(repository, never()).save(any(KnowledgePage.class));
+    }
+
+    @Test
+    void savePageMapsRepositoryOptimisticLockFailureToVisibleConflict() {
+        UUID pageId = UUID.randomUUID();
+        KnowledgePage existing = KnowledgePage.builder()
+                .id(pageId)
+                .title("Current")
+                .content("Committed content")
+                .editRevision(8L)
+                .build();
+        KnowledgePage incoming = KnowledgePage.builder()
+                .id(pageId)
+                .title("Concurrent")
+                .content("Concurrent draft")
+                .editRevision(8L)
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(existing));
+        when(repository.save(existing)).thenReturn(Mono.error(
+                new OptimisticLockingFailureException("concurrent update")
+        ));
+
+        StepVerifier.create(service.savePage(incoming))
+                .expectErrorSatisfies(this::assertEditConflict)
+                .verify();
+    }
+
+    private void assertEditConflict(Throwable error) {
+        assertThat(error).isInstanceOf(ResponseStatusException.class);
+        ResponseStatusException conflict = (ResponseStatusException) error;
+        assertThat(conflict.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(conflict.getReason())
+                .contains("изменена в другой вкладке")
+                .contains("не сохранены");
     }
 
     @Test

@@ -557,7 +557,7 @@ final class AgentRuntimeDecisionRepairService {
             return false;
         }
         String normalized = query.toLowerCase(Locale.ROOT);
-        return !normalized.contains("на английском")
+        return !normalized.contains("на английск")
                 && !normalized.contains("по-английски")
                 && !normalized.contains("in english")
                 && !normalized.contains("answer in english");

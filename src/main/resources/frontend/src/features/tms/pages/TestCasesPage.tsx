@@ -9,7 +9,12 @@ import { TestCaseProject } from '../types';
 import { usePageTitleStore } from '../../../state/usePageTitleStore';
 import { useRouter } from '../../../hooks/useRouter';
 import { useTestCasesStore } from '../useTestCasesStore';
-import { Content } from '../../../components/containers';
+import {
+  Heading,
+  SectionHeader,
+  SidebarLayoutShell,
+  SidebarToggleButton,
+} from '../../../components';
 import styles from './TestCasesPage.module.css';
 
 const VALID_PROJECT_TABS = new Set(['list', 'runs', 'plans', 'reports', 'traceability', 'sources']);
@@ -162,42 +167,61 @@ export const TestCasesPage: React.FC = () => {
     </div>
   );
 
-  if (isLoading) {
-    return (
-      <div className={styles.pageWrapper}>
-        <div className={styles.loadingState}>
-          <Loader2 className={styles.spinner} size={32} />
-          <span>Загрузка проектов...</span>
-        </div>
-      </div>
-    );
-  }
+  const projectSidebar = (
+    <ProjectListSidebar
+      currentProjectId={currentProject?.id || null}
+      onSelectProject={handleSelectProject}
+      onEditProject={handleEditProject}
+      onArchiveProject={handleArchiveProject}
+      onUnarchiveProject={handleUnarchiveProject}
+    />
+  );
+
+  const fallbackHeader = (
+    <SectionHeader
+      isPageHeader
+      icon={<SidebarToggleButton sidebarLabel="список проектов" />}
+      title={<Heading level={2}>Тестирование</Heading>}
+    />
+  );
 
   return (
     <div className={styles.pageWrapper}>
-      <div className={styles.layout}>
-        <ProjectListSidebar
-          currentProjectId={currentProject?.id || null}
-          onSelectProject={handleSelectProject}
-          onEditProject={handleEditProject}
-          onArchiveProject={handleArchiveProject}
-          onUnarchiveProject={handleUnarchiveProject}
+      {isLoading ? (
+        <SidebarLayoutShell
+          header={fallbackHeader}
+          sidebar={projectSidebar}
+          persistenceKey="tms-project-list"
+          workspaceClassName={styles.layout}
+          contentClassName={styles.content}
+        >
+          <div className={styles.loadingState}>
+            <Loader2 className={styles.spinner} size={32} />
+            <span>Загрузка проектов...</span>
+          </div>
+        </SidebarLayoutShell>
+      ) : currentProject ? (
+        <ProjectTestCasesContent
+          projectId={currentProject.id}
+          sidebar={projectSidebar}
+          onEditTestCase={handleOpenTestCaseEditor}
+          onCreateTestCase={() => handleOpenTestCaseEditor()}
         />
-
-        <Content className={styles.content}>
+      ) : (
+        <SidebarLayoutShell
+          header={fallbackHeader}
+          sidebar={projectSidebar}
+          persistenceKey="tms-project-list"
+          workspaceClassName={styles.layout}
+          contentClassName={styles.content}
+        >
           {projects.length === 0 ? (
             renderNoProjectsEmptyState()
-          ) : currentProject ? (
-            <ProjectTestCasesContent
-              projectId={currentProject.id}
-              onEditTestCase={handleOpenTestCaseEditor}
-              onCreateTestCase={() => handleOpenTestCaseEditor()}
-            />
           ) : (
             renderNoProjectSelected()
           )}
-        </Content>
-      </div>
+        </SidebarLayoutShell>
+      )}
 
       <ProjectPanel
         isOpen={isPanelOpen}

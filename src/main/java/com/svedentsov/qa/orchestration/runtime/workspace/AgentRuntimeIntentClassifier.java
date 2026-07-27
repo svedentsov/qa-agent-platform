@@ -395,7 +395,7 @@ public class AgentRuntimeIntentClassifier {
             return "";
         }
         return value
-            .replace(' ', ' ')
+            .replace('\u00A0', ' ')
             .toLowerCase(Locale.ROOT)
             .trim();
     }

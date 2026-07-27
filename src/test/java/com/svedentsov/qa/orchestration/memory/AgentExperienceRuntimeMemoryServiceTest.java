@@ -136,6 +136,36 @@ class AgentExperienceRuntimeMemoryServiceTest {
     }
 
     @Test
+    void retrieveForRuntimeScopesRegistryAgentFromExplicitSlashCommand() {
+        when(memoryService.retrieve(any(AgentExperienceRetrieveRequest.class)))
+                .thenReturn(Mono.just(new AgentExperienceRetrieveResponse(List.of(), 0, List.of())));
+
+        UniversalRequest request = new UniversalRequest(
+                "/test-case-generator Build checkout regression tests",
+                UUID.randomUUID(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                null,
+                InteractionMode.AGENT
+        );
+
+        StepVerifier.create(service.retrieveForRuntime(request, null, modeResolution(AgentRuntimeModeRegistry.AGENT_DEFAULT)))
+                .assertNext(block -> assertThat(block.retrievalEnabled()).isTrue())
+                .verifyComplete();
+
+        ArgumentCaptor<AgentExperienceRetrieveRequest> captor = ArgumentCaptor.forClass(AgentExperienceRetrieveRequest.class);
+        verify(memoryService).retrieve(captor.capture());
+        assertThat(captor.getValue().agentId()).isEqualTo("test-case-generator");
+    }
+
+    @Test
     void retrieveForRuntimeReturnsDisabledBlockWhenRetrievalDisabled() {
         properties.setRetrievalEnabled(false);
 

@@ -6,6 +6,7 @@ export interface KnowledgePage {
     content: string;
     status?: 'PENDING' | 'INDEXING' | 'SUCCESS' | 'FAILED';
     errorMessage?: string;
+    editRevision?: number;
     sourceFileId?: string;
     artifactPayload?: AgentRuntimeJsonObject;
     spaceId?: string | null;

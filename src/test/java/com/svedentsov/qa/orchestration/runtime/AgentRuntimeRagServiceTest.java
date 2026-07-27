@@ -5,6 +5,7 @@ import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeTmsEvidenceRegistrar;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.domain.model.RagAnswer;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
@@ -49,6 +50,9 @@ class AgentRuntimeRagServiceTest {
 
     @Mock
     private TestCaseSearchService testCaseSearchService;
+
+    @Mock
+    private AgentRuntimeTmsEvidenceRegistrar tmsEvidenceRegistrar;
 
     @Test
     void returnsObservationFromFastRagAnswerWithoutSavingChatTurn() {
@@ -179,6 +183,43 @@ class AgentRuntimeRagServiceTest {
                 })
                 .verifyComplete();
 
+        verifyNoInteractions(fastRagAnswerService);
+    }
+
+    @Test
+    void registersExactTmsReadBeforeReturningSuccessfulObservation() {
+        UUID testCaseId = UUID.fromString("114830ce-6bb5-43db-811a-01d9cc0c4db0");
+        TestCaseResponse testCase = testCase(testCaseId);
+        AgentRuntimeRagService service = new AgentRuntimeRagService(
+                fastRagAnswerService,
+                Optional.of(testCaseCrudService),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of(tmsEvidenceRegistrar)
+        );
+        when(testCaseCrudService.getTestCase(testCaseId)).thenReturn(Mono.just(testCase));
+        when(tmsEvidenceRegistrar.register(any(), any(), any())).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.retrieve(
+                        AgentRuntimeDecision.callRag(
+                                Map.of("testCaseId", testCaseId.toString()),
+                                "need durable TMS evidence"
+                        ),
+                        state("Прочитай точный тест-кейс")
+                ))
+                .assertNext(observation -> assertThat(observation.status())
+                        .isEqualTo(AgentRuntimeObservation.Status.SUCCESS))
+                .verifyComplete();
+
+        ArgumentCaptor<TestCaseResponse> testCaseCaptor =
+                ArgumentCaptor.forClass(TestCaseResponse.class);
+        ArgumentCaptor<String> excerptCaptor = ArgumentCaptor.forClass(String.class);
+        verify(tmsEvidenceRegistrar).register(any(), testCaseCaptor.capture(), excerptCaptor.capture());
+        assertThat(testCaseCaptor.getValue()).isEqualTo(testCase);
+        assertThat(excerptCaptor.getValue())
+                .contains("TMS test case content")
+                .contains("Priority: HIGH")
+                .contains("Open login page");
         verifyNoInteractions(fastRagAnswerService);
     }
 

@@ -17,8 +17,11 @@ import com.svedentsov.qa.web.application.service.FileContentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -42,6 +45,9 @@ public class KnowledgeBaseService {
     private static final String STATUS_INDEXING = "INDEXING";
     private static final String STATUS_SUCCESS = "SUCCESS";
     private static final String STATUS_FAILED = "FAILED";
+    private static final String EDIT_CONFLICT_MESSAGE =
+            "Страница была изменена в другой вкладке. Ваши изменения не сохранены. "
+                    + "Обновите страницу и повторите сохранение.";
 
     private final KnowledgePageRepository repository;
     private final KnowledgePageTreeNodeRepository treeNodeRepository;
@@ -290,6 +296,7 @@ public class KnowledgeBaseService {
                         .switchIfEmpty(pageNotFound(page.getId()))
                         .flatMap(existing -> requireWriteAccess(access, existing).thenReturn(existing))
                         .map(existing -> {
+                            requireCurrentEditRevision(page, existing);
                             existing.setTitle(normalizedTitle);
                             existing.setContent(page.getContent());
                             existing.setStatus(STATUS_PENDING);
@@ -313,7 +320,10 @@ public class KnowledgeBaseService {
             return pageToSave
                     .flatMap(repository::save)
                     .flatMap(saved -> registerManualSource(saved, access).thenReturn(saved));
-        }));
+        })).onErrorMap(
+                OptimisticLockingFailureException.class,
+                error -> editConflict()
+        );
     }
 
     @Transactional
@@ -331,7 +341,10 @@ public class KnowledgeBaseService {
                     })
                     .flatMap(repository::save)
                     .flatMap(saved -> registerManualSource(saved, access).thenReturn(saved));
-        }));
+        })).onErrorMap(
+                OptimisticLockingFailureException.class,
+                error -> editConflict()
+        );
     }
 
     private Mono<Void> registerManualSource(KnowledgePage page, UiAccess access) {
@@ -365,7 +378,22 @@ public class KnowledgeBaseService {
                                         access.username()
                                 )
                                 .then(treeNodeRepository.deleteByItemTypeAndItemId("PAGE", id))
-                                .thenReturn(saved)));
+                                .thenReturn(saved)))
+                .onErrorMap(
+                        OptimisticLockingFailureException.class,
+                        error -> editConflict()
+                );
+    }
+
+    private void requireCurrentEditRevision(KnowledgePage requested, KnowledgePage existing) {
+        if (requested.getEditRevision() == null
+                || !Objects.equals(requested.getEditRevision(), existing.getEditRevision())) {
+            throw editConflict();
+        }
+    }
+
+    private ResponseStatusException editConflict() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, EDIT_CONFLICT_MESSAGE);
     }
 
     private String normalizePageTitle(String title) {

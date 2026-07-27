@@ -21,7 +21,6 @@ import {
   MoreHorizontal20Regular,
   Open20Regular,
   Play20Regular,
-  Search20Regular,
 } from '@fluentui/react-icons';
 import {
   AppDataGrid,
@@ -343,7 +342,7 @@ export const AIAgentTestingScenariosPage = () => {
                 <SearchBox
                   value={query}
                   onChange={(_, data) => setQuery(data.value)}
-                  contentBefore={<Search20Regular />}
+                  contentBefore={null}
                   placeholder="Сценарий, код или пакет"
                 />
               </Field>

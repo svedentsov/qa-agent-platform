@@ -492,27 +492,21 @@ export const RunInspectorPage: React.FC = () => {
   };
 
   return (
-    <AgentOpsGovernanceTemplate title="" subtitle="" hideHeader>
-      <div className={styles.inspectorPage}>
-        <header className={styles.inspectorTopBar}>
-          <div className={styles.inspectorTitleBlock}>
-            <div className={styles.inspectorTitleRow}>
-              <h1>Инспектор запуска</h1>
-              <nav className={styles.inspectorBreadcrumbs} aria-label="Навигационная цепочка">
-                <Button
-                  type="button"
-                  appearance="subtle"
-                  className={styles.inspectorBreadcrumbLink}
-                  onClick={() => navigate('/ai-agent-testing/trajectories')}
-                >
-                  Запуски
-                </Button>
-                <span>/</span>
-                <span title={appliedRunId || runIdInput || undefined}>{display(appliedRunId || runIdInput)}</span>
-              </nav>
-            </div>
-          </div>
-          <div className={styles.inspectorActions}>
+    <AgentOpsGovernanceTemplate
+      title="Инспектор запуска"
+      subtitle={appliedRunId || runIdInput
+        ? `Трасса, сигналы и диагностические проверки запуска ${display(appliedRunId || runIdInput)}`
+        : 'Трасса, сигналы и диагностические проверки выбранного запуска'}
+      toolbar={(
+        <div className={styles.inspectorActions}>
+            <Button
+              type="button"
+              appearance="subtle"
+              className={styles.inspectorBreadcrumbLink}
+              onClick={() => navigate('/ai-agent-testing/trajectories')}
+            >
+              Запуски
+            </Button>
             <Label className={styles.inspectorRunSearch}>
               <Search size={15} />
               <Input
@@ -568,8 +562,10 @@ export const RunInspectorPage: React.FC = () => {
               <ShieldAlert size={16} />
               Аудит
             </Button>
-          </div>
-        </header>
+        </div>
+      )}
+    >
+      <div className={styles.inspectorPage}>
 
         {!appliedRunId ? (
           <div className={styles.inspectorEmptyState}>

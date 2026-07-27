@@ -12,7 +12,10 @@ import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeGroundedEvidenceCoordinator;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeSpec;
+import com.svedentsov.qa.orchestration.runtime.mode.ModeDecisionPolicy;
 import com.svedentsov.qa.orchestration.runtime.source.AcceptedTurnSourceContext;
 import com.svedentsov.qa.orchestration.runtime.source.SourceHandle;
 import com.svedentsov.qa.orchestration.runtime.source.SourceLifecycleStatus;
@@ -196,6 +199,31 @@ class ContextPacketAssemblerBoundaryTest {
         assertThatThrownBy(() -> capabilityScope(state,
             AgentRuntimeDecision.callAgent("OUTSIDE", Map.of(), "why")))
             .isInstanceOf(AgentContextPacketException.class);
+    }
+
+    @Test
+    void capabilityScopeAllowsExactBuiltInDeterministicCommandOnlyWhenRuntimeModeAllowsIt() {
+        AgentCapabilityCatalog catalog = mock(AgentCapabilityCatalog.class);
+        when(catalog.allCapabilityNames()).thenReturn(List.of("CALL_RAG", "SOURCE_READ"));
+        AgentRuntimeModeSpec mode = mock(AgentRuntimeModeSpec.class);
+        ModeDecisionPolicy decisions = mock(ModeDecisionPolicy.class);
+        when(catalog.runtimeMode()).thenReturn(mode);
+        when(mode.decisions()).thenReturn(decisions);
+        AgentRuntimeState state = state(Map.of(), catalog, List.of(), 0);
+        AgentRuntimeDecision deterministic = AgentRuntimeDecision.deterministicCommand(
+                Map.of("intent", "DELETE"),
+                "Удалить точный тест-кейс после подтверждения"
+        );
+
+        when(decisions.allows(AgentRuntimeDecisionType.DETERMINISTIC_COMMAND)).thenReturn(true);
+        assertThat(capabilityScope(state, deterministic))
+                .containsExactly("CALL_RAG", "SOURCE_READ", "DETERMINISTIC_COMMAND");
+
+        when(decisions.allows(AgentRuntimeDecisionType.DETERMINISTIC_COMMAND)).thenReturn(false);
+        assertThatThrownBy(() -> capabilityScope(state, deterministic))
+                .isInstanceOf(AgentContextPacketException.class)
+                .extracting(error -> ((AgentContextPacketException) error).failureCode())
+                .isEqualTo(AgentContextPacketFailureCode.CONTEXT_PACKET_SCOPE_EXPANSION);
     }
 
     @Test

@@ -106,6 +106,61 @@ class DirectRagEvidenceCommitServiceTest {
     }
 
     @Test
+    void agentRegistryTurnIgnoresSessionMemoryCitationsWhenCommittingSelectedSources() {
+        Fixture fixture = fixture();
+        SourceCitation selectedSource = new SourceCitation(
+                fixture.source().displayName(),
+                "Founded in 2005.",
+                Map.of("file_id", fixture.fileId().toString()),
+                "chunk-17",
+                0.91f
+        );
+        SourceCitation sessionMemory = new SourceCitation(
+                "chat_message",
+                "Compare the attached source with the prior conversation.",
+                Map.of(
+                        "source", "chat_message",
+                        "doc_type", "agent_session_memory",
+                        "sessionId", fixture.accepted().sessionId().toString()
+                ),
+                null,
+                0.2f
+        );
+        when(idSource.next("direct-rag-run")).thenReturn(fixture.runId());
+        when(idSource.next("direct-rag-tool-call")).thenReturn(fixture.toolCallId());
+        when(sourceResolution.resolveForEvidence(any())).thenReturn(Mono.just(fixture.source()));
+        when(evidenceLedger.appendAuthorizedBatch(any())).thenAnswer(invocation -> {
+            List<AgentRuntimeAuthorizedEvidenceAppend> batch = invocation.getArgument(0);
+            return Mono.just(List.of(record(
+                    fixture,
+                    batch.getFirst().draft(),
+                    UUID.fromString("528a70c0-a4cc-4a28-a307-fd36ba31cc9a")
+            )));
+        });
+
+        StepVerifier.create(service.prepare(
+                        fixture.accepted(),
+                        fixture.taskId(),
+                        List.of(selectedSource, sessionMemory)
+                ))
+                .assertNext(prepared -> {
+                    assertThat(prepared.evidenceIds()).hasSize(1);
+                    assertThat(prepared.sourceCitations()).singleElement()
+                            .satisfies(citation -> assertThat(citation.sourceName())
+                                    .isEqualTo(fixture.source().displayName()));
+                })
+                .verifyComplete();
+
+        verify(sourceResolution).resolveForEvidence(any());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<AgentRuntimeAuthorizedEvidenceAppend>> batch =
+                ArgumentCaptor.forClass(List.class);
+        verify(evidenceLedger).appendAuthorizedBatch(batch.capture());
+        assertThat(batch.getValue()).singleElement()
+                .satisfies(append -> assertThat(append.draft().chunkId()).isEqualTo("chunk-17"));
+    }
+
+    @Test
     void spoofedLineageFailsClosedBeforeEvidenceAppend() {
         Fixture fixture = fixture();
         String spoofedHash = "f".repeat(64);

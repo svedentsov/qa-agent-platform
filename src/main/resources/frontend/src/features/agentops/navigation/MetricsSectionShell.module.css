@@ -24,7 +24,6 @@
     overflow: auto;
 }
 
-.content :global([data-app-page-header]),
 .content :global([data-app-filter-bar]) {
     border-bottom: 0;
 }

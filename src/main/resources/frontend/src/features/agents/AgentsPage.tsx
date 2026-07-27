@@ -4,13 +4,24 @@ import type { AgentCategory, AgentDefinition, AgentLevel } from './types';
 import { useAgentsPageStore } from './useAgentsPageStore';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useRouter } from '../../hooks/useRouter';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import { AgentLevelIndicator } from './components/AgentLevelIndicator';
 import { CategoryCell } from './components/CategoryCell';
 import { DescriptionCell } from './components/DescriptionCell';
 import { TagsCountCell } from './components/TagsCountCell';
 import { AgentDetailsDrawer, DrawerTab } from './components/AgentDetailsDrawer';
 import { DRAFT_TESTBENCH_PATH, hasDraftTestbench } from './testbench/navigation';
-import { Button, FilterSidebar, Heading, SearchInput, SectionHeader, ToggleGroup, ToggleOption } from '../../components';
+import {
+  Button,
+  FilterSidebar,
+  Heading,
+  SearchInput,
+  SectionHeader,
+  SidebarToggleButton,
+  ToggleGroup,
+  ToggleOption,
+} from '../../components';
+import { SidebarLayoutShell } from '../../components/containers';
 import {
   CHECKBOX_COLUMN_WIDTH,
   ColumnDef,
@@ -294,12 +305,12 @@ export const AgentsPage: FC = () => {
     selectAgent(agent);
   }, [navigate, selectAgent]);
 
-  const handleDeleteAgent = useCallback((agent: AgentDefinition) => {
+  const handleDeleteAgent = useCallback(async (agent: AgentDefinition) => {
     if (!isCustomAgentDefinition(agent)) {
       return;
     }
 
-    if (!window.confirm(`Удалить агента "${agent.name}"?`)) {
+    if (!await confirmAction(`Удалить агента "${agent.name}"?`)) {
       return;
     }
 
@@ -379,19 +390,12 @@ export const AgentsPage: FC = () => {
 
   return (
     <div className={containerClass}>
-      <div className={`${sharedStyles.layout} ${styles.pageLayout}`}>
-        <FilterSidebar
-          className={styles.filterSidebar}
-          title="Категории"
-          items={sidebarItems}
-          activeId={categoryFilter}
-          onSelect={(id) => setCategoryFilter(id as AgentCategory | 'ALL')}
-        />
-
-        <div className={sharedStyles.content}>
+      <SidebarLayoutShell
+        header={(
           <SectionHeader
             className={styles.pageHeader}
             isPageHeader
+            icon={<SidebarToggleButton sidebarLabel="фильтры агентов" />}
             title={<Heading level={2}>Каталог агентов</Heading>}
             actions={
               <>
@@ -412,7 +416,20 @@ export const AgentsPage: FC = () => {
               </>
             }
           />
-
+        )}
+        sidebar={(
+          <FilterSidebar
+            className={styles.filterSidebar}
+            title="Категории"
+            items={sidebarItems}
+            activeId={categoryFilter}
+            onSelect={(id) => setCategoryFilter(id as AgentCategory | 'ALL')}
+          />
+        )}
+        persistenceKey="agents-filter-list"
+        workspaceClassName={`${sharedStyles.layout} ${styles.pageLayout}`}
+        contentClassName={sharedStyles.content}
+      >
           <div className={`${sharedStyles.contentInner} ${styles.contentBody}`}>
             <div className={styles.tableSection}>
               {error ? (
@@ -512,8 +529,7 @@ export const AgentsPage: FC = () => {
               onResize={setDrawerWidth}
             />
           </div>
-        </div>
-      </div>
+      </SidebarLayoutShell>
     </div>
   );
 };

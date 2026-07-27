@@ -33,8 +33,15 @@ export const KnowledgePageHeader: React.FC<KnowledgePageHeaderProps> = ({
   };
 
   return (
-    <div className={`${styles.knowledgePageHeader} ${className}`}>
-      <div className={styles.spacesSlot}>
+    <div
+      data-app-page-header="true"
+      data-page-header-layout="compact"
+      className={`${styles.knowledgePageHeader} ${className}`}
+    >
+      <div
+        data-app-page-header-leading="true"
+        className={styles.spacesSlot}
+      >
         <Button
           className={`${styles.headerIconButton} ${styles.homeButton}`}
           variant={currentSpaceId ? 'secondary' : 'black'}
@@ -50,7 +57,10 @@ export const KnowledgePageHeader: React.FC<KnowledgePageHeaderProps> = ({
           onOpenSpace={onOpenSpace}
         />
       </div>
-      <div className={styles.pageHeaderActions}>
+      <div
+        data-app-page-header-actions="true"
+        className={styles.pageHeaderActions}
+      >
         {onConfigClick && (
           <Button
             className={styles.headerIconButton}

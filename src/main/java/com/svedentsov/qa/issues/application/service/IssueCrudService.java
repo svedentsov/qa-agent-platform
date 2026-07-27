@@ -146,7 +146,9 @@ public class IssueCrudService {
 
     @Transactional
     public Mono<Void> bulkUpdateAssignee(java.util.List<UUID> ids, String assigneeId, String changedBy) {
-        UUID uuid = assigneeId != null && !assigneeId.isEmpty() ? UUID.fromString(assigneeId) : null;
+        UUID uuid = assigneeId != null && !assigneeId.isBlank()
+                ? UUID.fromString(assigneeId.trim())
+                : null;
         return IssueRepository.bulkUpdateAssignee(ids.toArray(new UUID[0]), uuid, changedBy)
                 .doOnSuccess(count -> log.info("Массово назначен исполнитель для задач: {} (by {})", count, changedBy))
                 .then();

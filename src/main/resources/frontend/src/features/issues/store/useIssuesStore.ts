@@ -9,6 +9,7 @@ import {
   IssueResponse,
   IssueSearchRequest,
   IssueAnalyticsDto,
+  AssigneeType,
   IssueCommentDto,
   IssueLinkDto,
   IssueStatus,
@@ -225,6 +226,7 @@ export const useIssuesStore = create<IssuesState>()(
           }));
         } catch (err) {
           set({ error: issueErrorMessage(err), loading: false });
+          throw err;
         }
       },
 
@@ -233,11 +235,18 @@ export const useIssuesStore = create<IssuesState>()(
         try {
           await issuesApi.bulkUpdateAssignee(ids, assigneeId);
           set(state => ({
-            issues: state.issues.map(i => ids.includes(i.id) ? { ...i, assigneeId } : i),
+            issues: state.issues.map(i => ids.includes(i.id) ? {
+              ...i,
+              assigneeId,
+              assigneeType: assigneeId ? AssigneeType.HUMAN : AssigneeType.UNASSIGNED,
+              assigneeName: null,
+              assignee: undefined,
+            } : i),
             loading: false
           }));
         } catch (err) {
           set({ error: issueErrorMessage(err), loading: false });
+          throw err;
         }
       },
 

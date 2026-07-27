@@ -281,8 +281,10 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
                                 <label className={styles.label}>Срок выполнения</label>
                                 <input
                                     type="date"
+                                    aria-label="Срок выполнения"
                                     className={styles.input}
                                     value={formData.dueDate || ''}
+                                    onInput={e => handleChange('dueDate', e.currentTarget.value || undefined)}
                                     onChange={e => handleChange('dueDate', e.target.value || undefined)}
                                 />
                             </div>

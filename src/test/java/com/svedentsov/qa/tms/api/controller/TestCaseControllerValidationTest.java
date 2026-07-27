@@ -25,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
@@ -103,6 +104,37 @@ class TestCaseControllerValidationTest {
                         .principal(Mono.just(authentication))
                         .build()))
                 .build();
+    }
+
+    @Test
+    void shouldHideArchivedTestCasesByDefault() {
+        UUID projectId = UUID.randomUUID();
+        when(testCaseCrudService.getTestCasesByProject(projectId, false)).thenReturn(Flux.empty());
+
+        webTestClient.get()
+                .uri("/api/v1/tms/projects/{projectId}/test-cases", projectId)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody().json("[]");
+
+        verify(testCaseCrudService).getTestCasesByProject(projectId, false);
+    }
+
+    @Test
+    void shouldIncludeArchivedTestCasesWhenRequested() {
+        UUID projectId = UUID.randomUUID();
+        when(testCaseCrudService.getTestCasesByProject(projectId, true)).thenReturn(Flux.empty());
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/tms/projects/{projectId}/test-cases")
+                        .queryParam("includeArchived", true)
+                        .build(projectId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody().json("[]");
+
+        verify(testCaseCrudService).getTestCasesByProject(projectId, true);
     }
 
     @Test

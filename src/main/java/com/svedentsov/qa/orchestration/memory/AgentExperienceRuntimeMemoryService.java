@@ -8,12 +8,17 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
  * Описывает вложенный компонент Agent Experience Runtime Memory Service, используемый в контуре памяти опыта агентов.
  */
 @Service
 @RequiredArgsConstructor
 public class AgentExperienceRuntimeMemoryService {
+
+    private static final Pattern REGISTRY_AGENT_COMMAND = Pattern.compile("^/([a-z0-9][a-z0-9-]{0,119})(?:\\s|$)");
 
     private final AgentExperienceMemoryService memoryService;
     private final AgentExperienceMemoryProperties properties;
@@ -50,11 +55,18 @@ public class AgentExperienceRuntimeMemoryService {
     }
 
     private String agentId(UniversalRequest request) {
-        if (request == null || request.agentMentions() == null || request.agentMentions().size() != 1) {
+        if (request == null) {
             return null;
         }
-        AgentInvocationDto agent = request.agentMentions().getFirst();
-        return firstNonBlank(agent.id(), agent.name());
+        if (request.agentMentions() != null && request.agentMentions().size() == 1) {
+            AgentInvocationDto agent = request.agentMentions().getFirst();
+            return firstNonBlank(agent.id(), agent.name());
+        }
+        if (request.agentMentions() != null && !request.agentMentions().isEmpty()) {
+            return null;
+        }
+        Matcher command = REGISTRY_AGENT_COMMAND.matcher(request.query() == null ? "" : request.query().trim());
+        return command.find() ? command.group(1) : null;
     }
 
     private String firstNonBlank(String... values) {

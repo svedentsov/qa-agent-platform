@@ -1,6 +1,6 @@
 .page {
   min-height: 100%;
-  padding: var(--density-gap);
+  padding: 0;
   color: hsl(var(--foreground));
   background: hsl(var(--background));
 }
@@ -10,6 +10,23 @@
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: var(--density-gap);
   align-items: start;
+  padding: 0 24px 24px;
+}
+
+.headerToolbar {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 24px;
+}
+
+.releaseMeta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
 }
 
 .mainColumn,

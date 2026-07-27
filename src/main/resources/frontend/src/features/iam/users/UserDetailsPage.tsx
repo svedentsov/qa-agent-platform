@@ -25,6 +25,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { AppDialog } from '../../../components/fluent/AppDialog';
+import { AppPageHeader } from '../../../components/fluent/AppPageHeader';
 import { AppPageState } from '../../../components/fluent/AppPageState';
 import { AppStatusBadge } from '../../../components/fluent/AppStatusBadge';
 import { useRouter } from '../../../hooks/useRouter';
@@ -230,16 +231,40 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
     });
   };
 
-  if (userQuery.isLoading) return <AppPageState kind="loading" title="Загружаем карточку пользователя…" />;
+  const backToUsersAction = (
+    <Button
+      appearance="transparent"
+      icon={<ArrowLeft20Regular />}
+      onClick={() => navigate('/users')}
+    >
+      Пользователи
+    </Button>
+  );
+
+  if (userQuery.isLoading) {
+    return (
+      <div className={`${styles.page} ${styles.userDetailsPage}`}>
+        <AppPageHeader title="Карточка пользователя" actions={backToUsersAction} />
+        <div className={styles.userDetailsBody}>
+          <AppPageState kind="loading" title="Загружаем карточку пользователя…" />
+        </div>
+      </div>
+    );
+  }
   if (userQuery.isError || !user) {
     return (
-      <AppPageState
-        kind="error"
-        title="Карточка пользователя недоступна"
-        description={errorMessage(userQuery.error)}
-        actionLabel="К списку пользователей"
-        onAction={() => navigate('/users')}
-      />
+      <div className={`${styles.page} ${styles.userDetailsPage}`}>
+        <AppPageHeader title="Карточка пользователя" actions={backToUsersAction} />
+        <div className={styles.userDetailsBody}>
+          <AppPageState
+            kind="error"
+            title="Карточка пользователя недоступна"
+            description={errorMessage(userQuery.error)}
+            actionLabel="К списку пользователей"
+            onAction={() => navigate('/users')}
+          />
+        </div>
+      </div>
     );
   }
 
@@ -251,34 +276,32 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
 
   return (
     <div className={`${styles.page} ${styles.userDetailsPage}`}>
-      <Button appearance="transparent" className={styles.backButton} icon={<ArrowLeft20Regular />} onClick={() => navigate('/users')}>
-        Пользователи
-      </Button>
-      <header className={styles.detailHeader}>
-        <span className={styles.largeAvatar} aria-hidden="true">{user.displayName.slice(0, 2).toUpperCase()}</span>
-        <div>
-          <div className={styles.titleLine}>
-            <h1>{user.displayName}</h1>
+      <AppPageHeader
+        title={user.displayName}
+        description={`${user.username}${user.email ? ` · ${user.email}` : ''}`}
+        actions={(
+          <>
             <AppStatusBadge tone={user.status === 'ACTIVE' ? 'success' : user.status === 'LOCKED' ? 'danger' : 'warning'}>
               {STATUS_LABELS[user.status]}
             </AppStatusBadge>
             {isSelf && <AppStatusBadge tone="brand">Это вы</AppStatusBadge>}
-          </div>
-          <p>{user.username}{user.email ? ` · ${user.email}` : ''}</p>
-        </div>
-      </header>
+            {backToUsersAction}
+          </>
+        )}
+      />
 
-      <nav className={styles.tabs} aria-label="Разделы карточки пользователя">
-        <TabList
-          selectedValue={tab}
-          onTabSelect={(_, data) => setTab(data.value as DetailTab)}
-          aria-label="Разделы карточки пользователя"
-        >
-          <Tab value="profile" icon={<UserRound size={17} />}>Профиль</Tab>
-          <Tab value="access" icon={<Shield size={17} />}>Доступ</Tab>
-          <Tab value="security" icon={<LockKeyhole size={17} />}>Безопасность</Tab>
-        </TabList>
-      </nav>
+      <div className={styles.userDetailsBody}>
+        <nav className={styles.tabs} aria-label="Разделы карточки пользователя">
+          <TabList
+            selectedValue={tab}
+            onTabSelect={(_, data) => setTab(data.value as DetailTab)}
+            aria-label="Разделы карточки пользователя"
+          >
+            <Tab value="profile" icon={<UserRound size={17} />}>Профиль</Tab>
+            <Tab value="access" icon={<Shield size={17} />}>Доступ</Tab>
+            <Tab value="security" icon={<LockKeyhole size={17} />}>Безопасность</Tab>
+          </TabList>
+        </nav>
 
       <div className={styles.liveRegion} aria-live="polite">{message}</div>
       {error && (
@@ -409,6 +432,7 @@ export const UserDetailsPage = ({ userId, canManage }: { userId: string; canMana
           </div>
         </section>
       )}
+      </div>
 
       {deactivationOpen ? (
       <AppDialog

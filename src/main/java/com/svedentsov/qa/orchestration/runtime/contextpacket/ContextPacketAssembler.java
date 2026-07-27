@@ -8,6 +8,7 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
 import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeEvidenceLedgerService;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeEvidenceRecord;
 import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeGroundedEvidenceCoordinator;
@@ -385,14 +386,37 @@ final class ContextPacketAssembler {
     private List<String> capabilityScope(AgentRuntimeState state, AgentRuntimeDecision decision) {
         List<String> capabilities = allCapabilities(state);
         String target = decision == null ? null : decision.target();
-        if (target == null || target.isBlank() || capabilities.contains(target)) {
-            return capabilities.stream()
+        boolean authorizedBuiltIn = authorizedBuiltInDecision(state, decision, target);
+        if (target == null || target.isBlank() || capabilities.contains(target) || authorizedBuiltIn) {
+            LinkedHashSet<String> scoped = new LinkedHashSet<>();
+            capabilities.stream()
                     .filter(name -> Objects.equals(name, target)
                             || READ_ONLY_CHILD_CAPABILITIES.contains(name.toUpperCase(java.util.Locale.ROOT)))
-                    .toList();
+                    .forEach(scoped::add);
+            if (authorizedBuiltIn) {
+                scoped.add(target);
+            }
+            return List.copyOf(scoped);
         }
         throw failure(AgentContextPacketFailureCode.CONTEXT_PACKET_SCOPE_EXPANSION,
                 "Delegated capability is outside parent capability catalog");
+    }
+
+    private boolean authorizedBuiltInDecision(
+            AgentRuntimeState state,
+            AgentRuntimeDecision decision,
+            String target
+    ) {
+        if (decision == null
+                || decision.type() != AgentRuntimeDecisionType.DETERMINISTIC_COMMAND
+                || !AgentRuntimeDecisionType.DETERMINISTIC_COMMAND.name().equals(target)
+                || state == null
+                || state.catalog() == null
+                || state.catalog().runtimeMode() == null
+                || state.catalog().runtimeMode().decisions() == null) {
+            return false;
+        }
+        return state.catalog().runtimeMode().decisions().allows(decision.type());
     }
 
     private List<String> allCapabilities(AgentRuntimeState state) {

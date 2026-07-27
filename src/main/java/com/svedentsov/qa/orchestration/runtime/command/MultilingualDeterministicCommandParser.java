@@ -14,6 +14,7 @@ public class MultilingualDeterministicCommandParser {
     public MultilingualDeterministicCommandParser() {
         this.registry = new DeterministicCommandParserRegistry(List.of(
                 new TmsDeterministicCommandParser(),
+                new IssuesDeterministicCommandParser(),
                 new ScheduleDeterministicCommandParser(),
                 new IntegrationDeterministicCommandParser(),
                 new KnowledgeDeterministicCommandParser(),

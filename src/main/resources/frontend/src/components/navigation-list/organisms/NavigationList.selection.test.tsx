@@ -96,6 +96,23 @@ describe('NavigationList selection', () => {
     expect(firstItem.getAttribute('data-selected')).toBeNull();
   });
 
+  it('reorders focused items with the accessible Alt+Arrow shortcut', () => {
+    const onReorder = vi.fn();
+    renderNavigationList({ onReorder });
+    const secondItem = getNavigationItem('Item 2');
+
+    expect(secondItem.closest('li')?.getAttribute('aria-keyshortcuts'))
+      .toBe('Alt+ArrowUp Alt+ArrowDown');
+
+    fireEvent.keyDown(secondItem, { key: 'ArrowUp', altKey: true });
+
+    expect(onReorder).toHaveBeenCalledWith(['item-2', 'item-1', 'item-3', 'item-4']);
+    expect(
+      Array.from(document.querySelectorAll('li[data-highlight-id]'))
+        .map((item) => item.getAttribute('data-highlight-id'))
+    ).toEqual(['item-2', 'item-1', 'item-3', 'item-4']);
+  });
+
   it('follows incoming item order when manual reordering is disabled', () => {
     const { rerender } = render(
       <NavigationList

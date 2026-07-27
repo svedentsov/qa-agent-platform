@@ -24,6 +24,8 @@ public final class PostgresAuditDatabasePrivilegeProbe implements AuditDatabaseP
                     ('qa_runtime', 'public.create_local_j3_platform_defect(uuid,character varying,character,uuid,character varying,uuid,uuid,character,character varying,character,character,character,character varying,character varying,text,text,timestamp with time zone)'),
                     ('qa_runtime', 'public.append_j4_local_browser_receipt(character varying,uuid,uuid,uuid,uuid,uuid,character varying,character,text,character,text,character,timestamp with time zone)'),
                     ('qa_runtime', 'public.purge_agent_j6_local_dataset(uuid,character varying,character,timestamp with time zone)'),
+                    ('qa_runtime', 'public.prepare_agent_chat_issue_defect_preview(uuid,uuid,uuid,uuid,uuid,uuid,character varying,text,text,jsonb,text,text,timestamp with time zone,timestamp with time zone)'),
+                    ('qa_runtime', 'public.confirm_agent_chat_issue_defect_preview(uuid,uuid,uuid,uuid,timestamp with time zone)'),
                     ('qa_audit_retention_operator', 'public.audit_retention_prepare_manifest(text,integer,text,interval)'),
                     ('qa_audit_retention_operator', 'public.audit_retention_apply_manifest(uuid,text,integer,text)')
             ),

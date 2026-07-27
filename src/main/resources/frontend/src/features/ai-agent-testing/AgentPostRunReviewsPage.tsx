@@ -14,6 +14,7 @@ import {
   AppDetailsDrawer,
   AppDialog,
   AppFilterBar,
+  AppFilterField,
   AppPageHeader,
   type AppDataGridColumn,
 } from '../../components/fluent';
@@ -674,19 +675,19 @@ export const AgentPostRunReviewsPage: React.FC = () => {
                 {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </Select>
             </Field>
-            <Field label="Итог" hint={REVIEW_HELP.noOp}>
+            <AppFilterField label="Итог" description={REVIEW_HELP.noOp}>
               <Select value={outcome} onChange={(_, data) => setOutcome(data.value)} aria-label="Фильтр по итогу ревью">
                 {OUTCOME_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </Select>
-            </Field>
+            </AppFilterField>
             <Field label="Источник">
               <Select value={source} onChange={(_, data) => setSource(data.value)} aria-label="Фильтр по источнику ревью">
                 {SOURCE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </Select>
             </Field>
-            <Field label="Режим выполнения" hint={REVIEW_HELP.fingerprint}>
+            <AppFilterField label="Режим выполнения" description={REVIEW_HELP.fingerprint}>
               <Input value={runtimeModeId} onChange={(_, data) => setRuntimeModeId(data.value)} placeholder="Например TMS_WORKER" />
-            </Field>
+            </AppFilterField>
             <Field label="Лимит">
               <Input type="number" min={1} max={200} value={String(limit)} onChange={(_, data) => setLimit(Number(data.value))} />
             </Field>

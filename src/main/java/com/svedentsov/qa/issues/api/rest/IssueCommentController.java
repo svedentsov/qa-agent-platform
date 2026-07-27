@@ -4,6 +4,7 @@ import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
 
 import com.svedentsov.qa.issues.api.dto.IssueCommentDto;
 import com.svedentsov.qa.issues.application.service.IssueCommentService;
+import com.svedentsov.qa.issues.application.service.IssueProjectScopeAuthorizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
@@ -20,17 +21,20 @@ import java.util.UUID;
 public class IssueCommentController {
 
     private final IssueCommentService commentService;
+    private final IssueProjectScopeAuthorizer scopeAuthorizer;
 
     @GetMapping
     public Flux<IssueCommentDto> getCommentsByIssue(@PathVariable UUID IssueId) {
-        return commentService.getCommentsByIssue(IssueId);
+        return scopeAuthorizer.requireIssueAccess(IssueId)
+                .thenMany(Flux.defer(() -> commentService.getCommentsByIssue(IssueId)));
     }
 
     @PostMapping
     public Mono<IssueCommentDto> addComment(@PathVariable UUID IssueId,
                                             @RequestBody String content,
                                             @CurrentUser String createdBy) {
-        return commentService.addComment(IssueId, content, createdBy);
+        return scopeAuthorizer.requireIssueAccess(IssueId)
+                .then(Mono.defer(() -> commentService.addComment(IssueId, content, createdBy)));
     }
 
     @PutMapping("/{commentId}")
@@ -38,7 +42,8 @@ public class IssueCommentController {
                                                @PathVariable UUID commentId,
                                                @RequestBody String content,
                                                @CurrentUser String updatedBy) {
-        return commentService.updateComment(commentId, content, updatedBy);
+        return scopeAuthorizer.requireIssueAccess(IssueId)
+                .then(Mono.defer(() -> commentService.updateComment(commentId, content, updatedBy)));
     }
 
     @DeleteMapping("/{commentId}")
@@ -46,6 +51,7 @@ public class IssueCommentController {
                                     @PathVariable UUID commentId,
                                     @CurrentUser String deletedBy) {
         // Note: deletedBy parameter is not used in current service implementation
-        return commentService.deleteComment(commentId);
+        return scopeAuthorizer.requireIssueAccess(IssueId)
+                .then(Mono.defer(() -> commentService.deleteComment(commentId)));
     }
 }

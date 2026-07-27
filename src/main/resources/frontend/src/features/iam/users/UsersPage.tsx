@@ -331,7 +331,6 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
       <AppPageHeader
         title="Пользователи"
         description="Учётные записи людей, их статус, роли и индивидуальные права."
-        className={styles.headerWithoutDivider}
         actions={canManage ? (
           <Button appearance="primary" icon={<Add20Regular />} onClick={() => setCreateOpen(true)}>
             Создать пользователя

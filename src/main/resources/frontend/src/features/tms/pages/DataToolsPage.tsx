@@ -207,7 +207,6 @@ export const DataToolsPage: React.FC = () => {
   return (
     <div className={styles.page}>
       <AppPageHeader
-        className={styles.pageHeader}
         title="Инструменты работы с данными"
         description="Генерация RAG-сценариев, обезличивание PII и подготовка датасетов в одном рабочем пространстве."
         actions={(

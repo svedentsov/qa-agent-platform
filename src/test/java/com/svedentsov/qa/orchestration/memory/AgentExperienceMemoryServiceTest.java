@@ -300,11 +300,11 @@ class AgentExperienceMemoryServiceTest {
                 null, null, null, null, null, null, "", 1, 0.1d, false);
         left.setTenantId("tenant-a");
         left.setProjectId("project-a");
-        assertThat(scopeMatches(left, missingRequestScope)).isTrue();
+        assertThat(scopeMatches(left, missingRequestScope)).isFalse();
         left.setTenantId(null);
         AgentExperienceRetrieveRequest missingProjectScope = new AgentExperienceRetrieveRequest(
                 null, "tenant-a", null, null, null, null, "", 1, 0.1d, false);
-        assertThat(scopeMatches(left, missingProjectScope)).isTrue();
+        assertThat(scopeMatches(left, missingProjectScope)).isFalse();
 
         AgentExperienceRetrieveRequest mismatchingScore = new AgentExperienceRetrieveRequest(
                 null, null, "other-project", "other-domain", null, "other-mode",
@@ -420,7 +420,7 @@ class AgentExperienceMemoryServiceTest {
 
         AgentExperienceRetrieveRequest request = new AgentExperienceRetrieveRequest(
                 null,
-                null,
+                "tenant-1",
                 "qa-agent-platform",
                 "payments",
                 null,
@@ -444,6 +444,57 @@ class AgentExperienceMemoryServiceTest {
                     });
                 })
                 .verifyComplete();
+    }
+
+    @Test
+    void scopedRetrievalFailsClosedForMissingOrMismatchedTenantProjectAgentAndMode() {
+        AgentExperienceRecord record = activeRecord(
+                UUID.randomUUID(),
+                "Scoped checkout retry lesson",
+                0.90d,
+                "qa-agent-platform",
+                List.of("trajectory:scoped")
+        );
+        record.setScopeJson(AgentExperienceJson.toObjectJson(Map.of(
+                "tenantId", "tenant-1",
+                "projectId", "qa-agent-platform",
+                "domain", "payments",
+                "agentIds", List.of("test-case-generator"),
+                "runtimeModes", List.of("agent-default"),
+                "global", false
+        ), objectMapper));
+
+        AgentExperienceRetrieveRequest matching = new AgentExperienceRetrieveRequest(
+                null, "tenant-1", "qa-agent-platform", "payments",
+                "TEST-CASE-GENERATOR", "AGENT_DEFAULT",
+                "checkout retry evidence", 5, 0.65d, false);
+        assertThat(scopeMatches(record, matching)).isTrue();
+
+        assertThat(scopeMatches(record, new AgentExperienceRetrieveRequest(
+                null, null, "qa-agent-platform", "payments",
+                "test-case-generator", "agent-default", "", 5, 0.65d, false))).isFalse();
+        assertThat(scopeMatches(record, new AgentExperienceRetrieveRequest(
+                null, "tenant-2", "qa-agent-platform", "payments",
+                "test-case-generator", "agent-default", "", 5, 0.65d, false))).isFalse();
+        assertThat(scopeMatches(record, new AgentExperienceRetrieveRequest(
+                null, "tenant-1", null, "payments",
+                "test-case-generator", "agent-default", "", 5, 0.65d, false))).isFalse();
+        assertThat(scopeMatches(record, new AgentExperienceRetrieveRequest(
+                null, "tenant-1", "billing-service", "payments",
+                "test-case-generator", "agent-default", "", 5, 0.65d, false))).isFalse();
+        assertThat(scopeMatches(record, new AgentExperienceRetrieveRequest(
+                null, "tenant-1", "qa-agent-platform", "payments",
+                null, "agent-default", "", 5, 0.65d, false))).isFalse();
+        assertThat(scopeMatches(record, new AgentExperienceRetrieveRequest(
+                null, "tenant-1", "qa-agent-platform", "payments",
+                "root-cause-analyzer", "agent-default", "", 5, 0.65d, false))).isFalse();
+        assertThat(scopeMatches(record, new AgentExperienceRetrieveRequest(
+                null, "tenant-1", "qa-agent-platform", "payments",
+                "test-case-generator", null, "", 5, 0.65d, false))).isFalse();
+        assertThat(scopeMatches(record, new AgentExperienceRetrieveRequest(
+                null, "tenant-1", "qa-agent-platform", "payments",
+                "test-case-generator", "chat-default", "", 5, 0.65d, false))).isFalse();
+        assertThat(scopeMatches(record, null)).isFalse();
     }
 
     @Test

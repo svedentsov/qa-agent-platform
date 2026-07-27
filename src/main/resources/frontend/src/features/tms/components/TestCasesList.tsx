@@ -5,6 +5,7 @@ import * as api from '../api/testCaseApi';
 import toast from 'react-hot-toast';
 import { TestCase } from '../types';
 import { useRouter } from '../../../hooks/useRouter';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import { TEST_CASE_DEFAULT_COLUMNS, TestCasesTableNew } from './TestCasesTable';
 import { TestCasesGrid } from './TestCasesGrid';
 import {
@@ -242,9 +243,10 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         });
     }, [enrichmentStates]);
 
+    const includeArchived = filters.status === 'ARCHIVED';
     const { data: testCases = [], isLoading: isTestCasesLoading } = useQuery({
-        queryKey: ['testCases', projectId],
-        queryFn: () => api.getTestCasesByProject(projectId),
+        queryKey: ['testCases', projectId, { includeArchived }],
+        queryFn: () => api.getTestCasesByProject(projectId, 0, 20, includeArchived),
         enabled: !!projectId,
     });
 
@@ -636,14 +638,14 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     const handleClone = async (tc: TestCase) => cloneMutation.mutate(tc.id);
 
     const handleDelete = async (tc: TestCase) => {
-        if (confirm(`Удалить тест-кейс "${tc.title}"? Это действие нельзя отменить.`)) {
+        if (await confirmAction(`Удалить тест-кейс "${tc.title}"? Это действие нельзя отменить.`)) {
             deleteMutation.mutate(tc.id);
         }
     };
 
     const handleBulkDelete = async (testCases: TestCase[]) => {
         const count = testCases.length;
-        if (confirm(`Удалить ${count} выбранных тест-кейсов? Это действие нельзя отменить.`)) {
+        if (await confirmAction(`Удалить ${count} выбранных тест-кейсов? Это действие нельзя отменить.`)) {
             bulkDeleteMutation.mutate(testCases.map(tc => tc.id));
         }
     };

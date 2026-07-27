@@ -13,7 +13,7 @@ final class IntegrationDeterministicCommandParser extends MultilingualCommandPar
     );
     private static final Pattern TEXT_ID = Pattern.compile(
             "(?iU)(?:integration|integrations|интеграц\\S*)"
-                    + "[\\s ]*(?:#|id|№|номер)?[\\s ]*(" + UUID_REGEX + ")"
+                    + "[\\s\u00A0]*(?:#|id|№|номер)?[\\s\u00A0]*(" + UUID_REGEX + ")"
     );
 
     IntegrationDeterministicCommandParser() {

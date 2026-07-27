@@ -9,6 +9,7 @@ import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.agent.orchestration.model.PendingApproval;
 import com.svedentsov.qa.orchestration.approval.AgentRuntimeApprovalRequestPort;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
+import com.svedentsov.qa.orchestration.runtime.contextpacket.AgentContextPacketException;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeMetrics;
 import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
 import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
@@ -71,7 +72,12 @@ final class AgentRuntimeApprovalObservationFactory {
                 AgentRuntimeApprovalPersistenceDetails.persisted(approval).toMap()))
             .onErrorResume(error -> Mono.just(degradedApprovalObservation(capability, decision, state, taskId,
                 AgentRuntimeApprovalPersistenceDetails
-                    .persistenceError(error.getClass().getSimpleName())
+                    .persistenceError(
+                            error.getClass().getSimpleName(),
+                            error instanceof AgentContextPacketException packet
+                                    ? packet.failureCode().name()
+                                    : null
+                    )
                     .toMap())));
     }
 

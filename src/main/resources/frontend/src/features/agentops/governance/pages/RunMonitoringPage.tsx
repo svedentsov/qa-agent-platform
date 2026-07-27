@@ -485,7 +485,7 @@ export const RunMonitoringPage: React.FC = () => {
 
   if (!runId) {
     return (
-      <AgentOpsGovernanceTemplate title="Мониторинг тестового прогона" subtitle="Последние прогоны" hideHeader>
+      <AgentOpsGovernanceTemplate title="Мониторинг тестового прогона" subtitle="Последние прогоны">
         <RecentRunsStartPage
           runs={recentRunsQuery.data?.runs ?? []}
           loading={recentRunsQuery.isLoading}
@@ -499,7 +499,7 @@ export const RunMonitoringPage: React.FC = () => {
 
   if (monitoringQuery.isLoading && !data) {
     return (
-      <AgentOpsGovernanceTemplate title="Мониторинг тестового прогона" subtitle="Загрузка" hideHeader>
+      <AgentOpsGovernanceTemplate title="Мониторинг тестового прогона" subtitle="Загрузка">
         <div className={styles.monitorPage}>
           <div className={styles.skeletonHeader} />
           <div className={styles.skeletonMeta} />
@@ -511,7 +511,7 @@ export const RunMonitoringPage: React.FC = () => {
 
   if (monitoringQuery.isError || !data) {
     return (
-      <AgentOpsGovernanceTemplate title="Мониторинг тестового прогона" subtitle="Ошибка" hideHeader>
+      <AgentOpsGovernanceTemplate title="Мониторинг тестового прогона" subtitle="Ошибка">
         <div className={styles.errorState}>
           <strong>Не удалось загрузить мониторинг</strong>
           <span>Запуск: {runId}</span>
@@ -524,9 +524,29 @@ export const RunMonitoringPage: React.FC = () => {
   }
 
   return (
-    <AgentOpsGovernanceTemplate title="Мониторинг тестового прогона" subtitle={runId} hideHeader>
+    <AgentOpsGovernanceTemplate
+      title="Мониторинг тестового прогона"
+      subtitle={runId}
+      meta={(
+        <>
+          <span className={`${styles.statusPill} ${toneClass(data.header.tone)}`}>
+            <span className={styles.statusDot} />
+            {data.header.statusLabel}
+          </span>
+          <span className={`${styles.refreshState} ${data.header.stale ? styles.refreshStale : ''}`}>
+            <RefreshCw size={14} />
+            {streamStatusLabel(stream.status, data.pageState.freshnessSeconds)}
+          </span>
+        </>
+      )}
+      toolbar={(
+        <Button type="button" className={styles.refreshButton} onClick={refresh} disabled={monitoringQuery.isFetching}>
+          <RefreshCw size={15} className={monitoringQuery.isFetching ? styles.spin : undefined} />
+          Обновить
+        </Button>
+      )}
+    >
       <div className={styles.monitorPage}>
-        <RunMonitoringHeader data={data} streamStatus={stream.status} onRefresh={refresh} refreshing={monitoringQuery.isFetching} />
         <MetadataStrip data={data} />
         <div className={styles.monitorGrid}>
           <EventLog

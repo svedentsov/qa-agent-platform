@@ -98,6 +98,7 @@ public record MetricRiskDashboardResponse(
     @Builder
     public record HardGateDto(
             boolean enabled,
+            boolean evaluated,
             boolean passed,
             BigDecimal failThreshold,
             String formattedFailThreshold,
@@ -426,12 +427,25 @@ public record MetricRiskDashboardResponse(
             String status,
             int currentSamples,
             int baselineSamples,
+            int currentAttempts,
+            int baselineAttempts,
+            int missingCurrentValues,
+            int missingBaselineValues,
             int sourceSignalCount,
             int staleSignalCount,
             int missingSignalCount,
             OffsetDateTime latestMetricAt,
+            OffsetDateTime latestAttemptAt,
             OffsetDateTime latestSignalAt,
+            List<CollectionIssueDto> collectionIssues,
             List<String> warnings
+    ) {
+    }
+
+    @Builder
+    public record CollectionIssueDto(
+            String reason,
+            int count
     ) {
     }
 
@@ -440,7 +454,9 @@ public record MetricRiskDashboardResponse(
             int limit,
             int returnedLatestRuns,
             int totalMetricResults,
-            int totalBaselineResults
+            int totalBaselineResults,
+            int totalMetricAttempts,
+            int totalBaselineAttempts
     ) {
     }
 }

@@ -111,6 +111,27 @@ public class BackgroundAuthorizationService {
     ) {
         String permission = requireHumanPermission(requiredPermission);
         Objects.requireNonNull(resourceScope, "resourceScope");
+        return Mono.deferContextual(context -> {
+            RequestIdentity requestIdentity = context.getOrDefault(RequestIdentity.CONTEXT_KEY, null);
+            if (requestIdentity != null
+                    && requestIdentity.trustLevel() == RequestIdentity.TrustLevel.SERVER_FIXED) {
+                BackgroundAuthorizationLease lease = BackgroundAuthorizationLease.external(
+                        requestIdentity,
+                        permission,
+                        resourceScope,
+                        clock.instant().plus(properties.getAuthorizationLease()),
+                        clock.instant()
+                );
+                return authorizedIdentity(lease).thenReturn(lease);
+            }
+            return captureAuthenticatedLease(permission, resourceScope);
+        });
+    }
+
+    private Mono<BackgroundAuthorizationLease> captureAuthenticatedLease(
+            String permission,
+            AuthorizationResourceScope resourceScope
+    ) {
         return ReactiveSecurityContextHolder.getContext()
                 .map(context -> context.getAuthentication())
                 .filter(this::authenticated)

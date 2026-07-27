@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import { UserPrompt } from '../types';
 import { usePromptStore } from '../store/usePromptStore';
 import { Button, Input, Textarea, Select } from '../../../components/elements';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import styles from './PromptEditorModal.module.css';
 
 interface PromptEditorModalProps {
@@ -59,12 +60,12 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
         content !== initialValues.content
     ), [categoryId, content, description, initialValues, name]);
 
-    const requestClose = useCallback(() => {
+    const requestClose = useCallback(async () => {
         if (isSaving) {
             return;
         }
 
-        if (isDirty && !confirm('Закрыть окно без сохранения изменений?')) {
+        if (isDirty && !await confirmAction('Закрыть окно без сохранения изменений?')) {
             return;
         }
 

@@ -16,11 +16,6 @@
   background: hsl(var(--background));
 }
 
-.headerWithoutDivider {
-  padding-bottom: 12px;
-  border-bottom: 0;
-}
-
 .content {
   display: flex;
   min-width: 0;
@@ -466,7 +461,6 @@
 }
 
 @media (max-width: 767px) {
-  .headerWithoutDivider { padding-bottom: 8px; }
   .filters { padding: 8px 16px; }
   .content { padding: 8px 16px 20px; }
   .filters { align-items: stretch; }

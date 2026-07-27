@@ -7,14 +7,9 @@
 .page-header {
   display: flex;
   align-items: center;
-  gap: var(--density-gap);
+  gap: var(--app-page-header-outer-gap);
   width: 100%;
   box-sizing: border-box;
-  padding: 0 var(--page-side-padding);
-  height: 48px;
-  min-height: 48px;
-  border-bottom: 1px solid hsl(var(--border-subtle));
-  background: hsl(var(--background));
   position: sticky;
   top: 0;
   z-index: 10;
@@ -24,7 +19,7 @@
 .header-content {
   display: flex;
   align-items: center;
-  gap: var(--density-gap);
+  gap: var(--app-page-header-outer-gap);
   flex: 0 1 208px;
   min-width: 0;
   max-width: 35%;
@@ -32,8 +27,10 @@
 
 .header-content h1 {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-family: var(--app-page-header-font-family);
+  font-size: var(--app-page-header-title-font-size);
+  font-weight: var(--app-page-header-title-font-weight);
+  line-height: var(--app-page-header-title-line-height);
   color: hsl(var(--foreground));
   white-space: nowrap;
   overflow: hidden;
@@ -48,7 +45,7 @@
 .header-actions {
   display: flex;
   align-items: center;
-  gap: var(--density-gap);
+  gap: var(--app-page-header-actions-gap);
   margin-left: auto;
   flex: 0 0 auto;
 }
@@ -69,6 +66,53 @@
   flex: 0 0 auto;
   padding-left: var(--page-side-padding);
   padding-right: var(--page-side-padding);
+}
+
+@media (max-width: 768px) {
+  .page-header {
+    height: var(--app-page-header-height);
+    min-height: var(--app-page-header-height);
+    max-height: var(--app-page-header-height);
+    flex-wrap: nowrap;
+    padding-block: 0;
+    padding-inline: var(--app-page-header-padding-inline);
+    overflow: hidden;
+  }
+
+  .header-content {
+    flex: 0 1 120px;
+    max-width: 35%;
+  }
+
+  .header-actions {
+    max-width: none;
+    overflow: visible;
+  }
+
+  .header-tab-list {
+    order: initial;
+    flex: 1 1 0;
+    min-width: 32px;
+  }
+
+  .header-actions [data-page-header-mobile-icon-only="true"] {
+    width: 32px;
+    min-width: 32px;
+    padding-inline: 6px;
+  }
+
+  .header-actions [data-page-header-mobile-icon-only="true"] [data-page-header-action-label="true"] {
+    display: none;
+  }
+
+  .navigation-controls {
+    gap: 0;
+    margin-right: 0;
+  }
+
+  .navigation-counter {
+    display: none;
+  }
 }
 
 /* Navigation Controls */
@@ -803,7 +847,10 @@
 
 /* Header subtitle */
 .header-subtitle {
-  font-size: 14px;
+  font-family: var(--app-page-header-font-family);
+  font-size: var(--app-page-header-meta-font-size);
+  font-weight: var(--app-page-header-meta-font-weight);
+  line-height: var(--app-page-header-meta-line-height);
   color: hsl(var(--muted-foreground));
-  margin-left: 8px;
+  margin-left: var(--app-page-header-outer-gap);
 }

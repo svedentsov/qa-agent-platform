@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Plus, GitBranch, User } from 'lucide-react';
-import { Heading, SectionHeader, Button } from '../../../components';
 import {
   TableColumnSettings,
   TablePagination,
@@ -15,9 +14,12 @@ import {
   ViewModeToggle,
 } from '../../../components/table-toolbar';
 import type { ContextMenuItem } from '../../../components/menu';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import { IssueFilterPanel } from './IssueFilterPanel';
+import { AssigneeChangeModal } from './AssigneeChangeModal';
 import { ISSUE_DEFAULT_COLUMNS, IssuesTableNew } from './IssuesTable/IssuesTableNew';
 import { KanbanBoard } from './Kanban';
+import { StatusChangeModal } from './StatusChangeModal';
 import { IssueResponse, IssueSearchRequest, IssueStatus } from '../types';
 import { useIssuesStore } from '../store/useIssuesStore';
 import { getActiveIssueFilterCount } from '../utils/filterCount';
@@ -50,6 +52,8 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [statusActionIssues, setStatusActionIssues] = useState<IssueResponse[]>([]);
+  const [assigneeActionIssues, setAssigneeActionIssues] = useState<IssueResponse[]>([]);
   const [viewMode, setViewMode] = useState<'table' | 'kanban'>(() => {
     if (typeof window === 'undefined') {
       return 'table';
@@ -119,32 +123,34 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     return request;
   }, [projectId, searchFilters, searchQuery]);
 
-  const handleChangeStatus = useCallback(async (actionIssues: IssueResponse[]) => {
+  const handleChangeStatus = useCallback((actionIssues: IssueResponse[]) => {
     if (actionIssues.length === 0) return;
-    const newStatus = prompt('Введите новый статус (OPEN, IN_PROGRESS, IN_REVIEW, RESOLVED, CLOSED):');
-    if (!newStatus) return;
-    if (!Object.values(IssueStatus).includes(newStatus as IssueStatus)) {
-      return;
-    }
-    try {
-      await bulkUpdateStatus(actionIssues.map(issue => issue.id), newStatus as IssueStatus);
-      clearSelection();
-    } catch (err) {
-      console.error('Не удалось обновить статус:', err);
-    }
-  }, [bulkUpdateStatus, clearSelection]);
+    setStatusActionIssues(actionIssues);
+  }, []);
 
-  const handleChangeAssignee = useCallback(async (actionIssues: IssueResponse[]) => {
+  const handleChangeAssignee = useCallback((actionIssues: IssueResponse[]) => {
     if (actionIssues.length === 0) return;
-    const assigneeId = prompt('Введите UUID исполнителя (или пусто для снятия назначения):');
-    if (assigneeId === null) return;
-    try {
-      await bulkUpdateAssignee(actionIssues.map(issue => issue.id), assigneeId || null);
-      clearSelection();
-    } catch (err) {
-      console.error('Не удалось обновить исполнителя:', err);
-    }
-  }, [bulkUpdateAssignee, clearSelection]);
+    setAssigneeActionIssues(actionIssues);
+  }, []);
+
+  const handleStatusSubmit = useCallback(async (status: IssueStatus) => {
+    await bulkUpdateStatus(statusActionIssues.map(issue => issue.id), status);
+    clearSelection();
+  }, [bulkUpdateStatus, clearSelection, statusActionIssues]);
+
+  const handleAssigneeSubmit = useCallback(async (assigneeId: string | null) => {
+    await bulkUpdateAssignee(assigneeActionIssues.map(issue => issue.id), assigneeId);
+    clearSelection();
+  }, [assigneeActionIssues, bulkUpdateAssignee, clearSelection]);
+
+  const commonStatus = statusActionIssues.length > 0
+    && statusActionIssues.every(issue => issue.status === statusActionIssues[0].status)
+    ? statusActionIssues[0].status
+    : null;
+  const commonAssigneeId = assigneeActionIssues.length > 0
+    && assigneeActionIssues.every(issue => issue.assigneeId === assigneeActionIssues[0].assigneeId)
+    ? assigneeActionIssues[0].assigneeId
+    : null;
 
   const handleEditIssue = useCallback((issue: IssueResponse) => {
     onEditIssue(issue.id);
@@ -159,7 +165,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
   }, [cloneIssue]);
 
   const handleDeleteIssue = useCallback(async (issue: IssueResponse) => {
-    if (!confirm(`Удалить задачу "${issue.title}"?`)) return;
+    if (!await confirmAction(`Удалить задачу "${issue.title}"?`)) return;
     try {
       await deleteIssue(issue.id);
     } catch (err) {
@@ -179,7 +185,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
 
   const handleBulkDelete = useCallback(async (bulkIssues: IssueResponse[]) => {
     if ((bulkIssues?.length ?? 0) === 0) return;
-    if (!confirm(`Удалить ${bulkIssues.length} выбранных задач?`)) return;
+    if (!await confirmAction(`Удалить ${bulkIssues.length} выбранных задач?`)) return;
     try {
       await bulkDeleteIssues(bulkIssues.map(i => i.id));
       clearSelection();
@@ -273,16 +279,6 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
 
   return (
     <div className={styles.container}>
-      <SectionHeader
-        isPageHeader
-        title={<><Heading level={2} className={styles.pageTitle}>Задачи</Heading></>}
-        actions={(
-          <Button variant="primary" icon={<Plus size={16} />} onClick={onCreateIssue}>
-            Создать задачу
-          </Button>
-        )}
-      />
-
       <div className={styles.contentLayout}>
         <div className={styles.content}>
           <DataTableToolbar
@@ -427,6 +423,21 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
         </div>
 
       </div>
+
+      <StatusChangeModal
+        isOpen={statusActionIssues.length > 0}
+        onClose={() => setStatusActionIssues([])}
+        issueCount={statusActionIssues.length}
+        currentStatus={commonStatus}
+        onSubmit={handleStatusSubmit}
+      />
+      <AssigneeChangeModal
+        isOpen={assigneeActionIssues.length > 0}
+        onClose={() => setAssigneeActionIssues([])}
+        issueCount={assigneeActionIssues.length}
+        currentAssigneeId={commonAssigneeId}
+        onSubmit={handleAssigneeSubmit}
+      />
     </div>
   );
 };

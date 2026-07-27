@@ -91,6 +91,25 @@ class AgentRuntimeApprovalPersistenceDetailsTest {
     }
 
     @Test
+    void exportsSafeContextPacketFailureCodeWithoutFailurePayload() {
+        Map<String, Object> details = AgentRuntimeApprovalPersistenceDetails
+                .persistenceError(
+                        "AgentContextPacketException",
+                        "CONTEXT_PACKET_INVALID_PAYLOAD"
+                )
+                .toMap();
+
+        assertThat(details)
+                .containsEntry("approvalPersisted", false)
+                .containsEntry("approvalPersistenceError", true)
+                .containsEntry("errorType", "AgentContextPacketException")
+                .containsEntry("failureCode", "CONTEXT_PACKET_INVALID_PAYLOAD")
+                .doesNotContainKeys("message", "approvalRawPayloadIncluded");
+        assertThatThrownBy(() -> details.put("later", "mutation"))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
     void redactsPersistedApprovalProvenanceBeforeExportingDetails() {
         String secret = "TOKEN_SECRET_APPROVAL_PERSISTENCE_TRACE_20260630";
         PendingApproval approval = PendingApproval.builder()

@@ -14,11 +14,6 @@
   padding-inline: 0 !important;
 }
 
-.page .pageHeader {
-  padding-bottom: 12px;
-  border-bottom: 0;
-}
-
 .toolTabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -2,6 +2,7 @@ import React, { FC, useState, useEffect, useMemo } from 'react';
 import { Trash2, CheckCircle2, Loader2, Save, ArrowLeft, Globe, Key, Database, Settings, Shield } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useRouter } from '../../hooks/useRouter';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import { api, IntegrationDto } from '../../api';
 import { INTEGRATIONS_CONFIG, IntegrationDef } from './IntegrationsConfig';
 import { integrationErrorMessage, parseIntegrationCustomParams } from './integrationFormUtils';
@@ -130,7 +131,7 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
     };
 
     const handleDelete = async () => {
-        if (!integrationId || !window.confirm('Вы уверены, что хотите удалить эту интеграцию?')) return;
+        if (!integrationId || !await confirmAction('Вы уверены, что хотите удалить эту интеграцию?')) return;
         try {
             await api.deleteIntegration(integrationId);
             toast.success('Интеграция удалена');

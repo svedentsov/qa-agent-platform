@@ -8,6 +8,7 @@ import * as traceabilityApi from '../api/traceabilityApi';
 import { api as fileApi } from '../../../api';
 import { ModalOverlay, Button } from '../../../components';
 import { FileDto, KnowledgePage, Page } from '../../../types';
+import { excludeLinkedKnowledgePages } from './traceabilitySelection';
 import styles from './ImportSourceModal.module.css';
 
 interface SourceAttachModalProps {
@@ -88,6 +89,12 @@ export const SourceAttachModal: React.FC<SourceAttachModalProps> = ({
     enabled: isOpen && sourceType === 'knowledge' && allowFiles
   });
 
+  const testCaseLinksQuery = useQuery<traceabilityApi.TraceabilityLinkDto[]>({
+    queryKey: ['traceability', 'test-case', testCaseId],
+    queryFn: () => traceabilityApi.getTestCaseLinks(testCaseId!),
+    enabled: isOpen && sourceType === 'knowledge' && Boolean(testCaseId)
+  });
+
   const availableFiles = useMemo(() => {
     const files = filesQuery.data || [];
     if (fileScope === 'unlinked') {
@@ -96,7 +103,13 @@ export const SourceAttachModal: React.FC<SourceAttachModalProps> = ({
     return files;
   }, [filesQuery.data, fileScope]);
 
-  const availablePages = useMemo(() => (knowledgeQuery.data || []).filter(hasKnowledgePageId), [knowledgeQuery.data]);
+  const availablePages = useMemo(() => {
+    const pages = (knowledgeQuery.data || []).filter(hasKnowledgePageId);
+    if (!testCaseId) {
+      return pages;
+    }
+    return excludeLinkedKnowledgePages(pages, testCaseLinksQuery.data || []);
+  }, [knowledgeQuery.data, testCaseId, testCaseLinksQuery.data]);
   const hasKnowledgeOptions = (allowKnowledge && availablePages.length > 0) || (allowFiles && availableFiles.length > 0);
 
   const importConfluenceMutation = useMutation({
@@ -270,7 +283,7 @@ export const SourceAttachModal: React.FC<SourceAttachModalProps> = ({
                 <label className={styles.label}>
                   Страницы <span className={styles.required}>*</span>
                 </label>
-                {knowledgeQuery.isLoading ? (
+                {knowledgeQuery.isLoading || (Boolean(testCaseId) && testCaseLinksQuery.isLoading) ? (
                   <div className={styles.loadingField}>
                     <Loader2 className="spin" size={16} />
                     <span>Загрузка страниц...</span>

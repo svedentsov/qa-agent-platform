@@ -102,6 +102,11 @@ public record ChatMessageDto(
     ) {
         GenerationStatsDto stats = generationStats(entity);
         String finalPromptToUse = auditPrompt != null ? auditPrompt : entity.getFinalPrompt();
+        String feedbackTargetId = requestId != null
+                ? requestId
+                : entity.getRole() == MessageRole.ASSISTANT && entity.getId() != null
+                        ? entity.getId().toString()
+                        : null;
         return new ChatMessageDto(
                 entity.getId(),
                 entity.getParentId(),
@@ -109,7 +114,7 @@ public record ChatMessageDto(
                 entity.getContent(),
                 entity.getCreatedAt(),
                 entity.getTaskId(),
-                requestId,
+                feedbackTargetId,
                 citations,
                 history,
                 finalPromptToUse,

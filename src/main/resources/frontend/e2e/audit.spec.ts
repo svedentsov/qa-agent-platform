@@ -531,6 +531,48 @@ test('E2E-001: anonymous deep link в Аудит переводит в login flo
   expect(state.auditRequests).toBe(0);
 });
 
+test('audit header keeps the chat header height with no title-to-description gap', async ({ page }) => {
+  await installAuditMocks(page, 'admin');
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/audit');
+
+    const header = page.locator('[data-app-page-header="true"]');
+    await expect(header).toBeVisible();
+
+    const metrics = await header.evaluate((element) => {
+      const headerRect = element.getBoundingClientRect();
+      const titleRect = element.querySelector('[data-app-page-header-title="true"]')?.getBoundingClientRect();
+      const descriptionRect = element.querySelector('[data-app-page-header-meta="true"]')?.getBoundingClientRect();
+      const expectedHeight = Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--app-page-header-height'),
+      );
+
+      return {
+        height: headerRect.height,
+        expectedHeight,
+        position: getComputedStyle(element).position,
+        top: getComputedStyle(element).top,
+        titleToDescriptionGap: titleRect && descriptionRect ? descriptionRect.top - titleRect.bottom : null,
+        contentFits:
+          Boolean(titleRect && descriptionRect)
+          && titleRect!.top >= headerRect.top
+          && descriptionRect!.bottom <= headerRect.bottom,
+      };
+    });
+
+    expect(metrics.height).toBe(metrics.expectedHeight);
+    expect(metrics.position).toBe('sticky');
+    expect(metrics.top).toBe('0px');
+    expect(metrics.titleToDescriptionGap).toBeLessThanOrEqual(0.5);
+    expect(metrics.contentFits).toBe(true);
+  }
+});
+
 test('ADMIN расследует snapshot, related и sensitive event без утечки credential', async ({ page }) => {
   const state = await installAuditMocks(page, 'admin');
   await page.goto('/audit');

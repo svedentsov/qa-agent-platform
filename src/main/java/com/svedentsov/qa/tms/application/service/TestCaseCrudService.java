@@ -40,15 +40,41 @@ public class TestCaseCrudService {
 
     @Transactional
     public Mono<TestCaseResponse> createTestCase(CreateTestCaseRequest request, String createdBy) {
+        return createTestCaseInternal(request, createdBy, null);
+    }
+
+    @Transactional
+    public Mono<TestCaseResponse> createTestCase(
+            CreateTestCaseRequest request,
+            String createdBy,
+            UUID agentCreationTurnId
+    ) {
+        return createTestCaseInternal(request, createdBy, agentCreationTurnId);
+    }
+
+    private Mono<TestCaseResponse> createTestCaseInternal(
+            CreateTestCaseRequest request,
+            String createdBy,
+            UUID agentCreationTurnId
+    ) {
         return validateReferences(request.projectId(), request.sourceId())
                 .then(Mono.defer(() -> {
                     TestCase testCase = mapper.toTestCaseEntity(request, createdBy);
+                    testCase.setAgentCreationTurnId(agentCreationTurnId);
                     return testCaseRepository.save(testCase);
                 }))
                 .map(testCase -> {
                     log.info("Создан тест-кейс: {} (id={})", testCase.getTitle(), testCase.getId());
                     return mapper.toTestCaseResponse(testCase);
                 });
+    }
+
+    public Mono<TestCaseResponse> findByAgentCreationTurnId(UUID agentCreationTurnId) {
+        if (agentCreationTurnId == null) {
+            return Mono.empty();
+        }
+        return testCaseRepository.findByAgentCreationTurnId(agentCreationTurnId)
+                .map(mapper::toTestCaseResponse);
     }
 
     public Mono<TestCaseResponse> getTestCase(UUID id) {
@@ -62,9 +88,15 @@ public class TestCaseCrudService {
     }
 
     public Flux<TestCaseResponse> getTestCasesByProject(UUID projectId) {
-        return testCaseRepository.findAllByProjectIdOrderByCreatedAtDesc(projectId)
-                .filter(tc -> tc.getStatus() != TestCaseStatus.ARCHIVED)
-                .map(mapper::toTestCaseResponse);
+        return getTestCasesByProject(projectId, false);
+    }
+
+    public Flux<TestCaseResponse> getTestCasesByProject(UUID projectId, boolean includeArchived) {
+        Flux<TestCase> testCases = testCaseRepository.findAllByProjectIdOrderByCreatedAtDesc(projectId);
+        if (!includeArchived) {
+            testCases = testCases.filter(tc -> tc.getStatus() != TestCaseStatus.ARCHIVED);
+        }
+        return testCases.map(mapper::toTestCaseResponse);
     }
 
     public Flux<TestCaseResponse> getTestCasesBySource(UUID sourceId) {

@@ -64,13 +64,21 @@
 
 .pageTitle {
     margin: 0;
-    font-weight: 600;
     color: hsl(var(--foreground));
     white-space: nowrap;
 }
 
 .projectPageHeader {
     min-width: 0;
+}
+
+.workspace {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
 }
 
 .pageTabs {
@@ -1946,7 +1954,7 @@
 
 .skeletonButton {
   width: 130px;
-  height: 36px;
+  height: 32px;
   background: hsl(var(--muted) / 0.5);
   border-radius: 6px;
   animation: skeleton-pulse 1.5s ease-in-out infinite;
@@ -1955,18 +1963,39 @@
 .tabsSkeleton {
   display: flex;
   gap: 0.5rem;
-  padding: 0 1.5rem;
-  border-bottom: 1px solid hsl(var(--border));
   height: 40px;
+  min-width: 0;
   align-items: center;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .skeletonTab {
-  width: 100px;
-  height: 28px;
+  flex: 0 0 100px;
+  height: 32px;
   background: hsl(var(--muted) / 0.5);
   border-radius: 4px;
   animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.skeletonTab:nth-child(2) {
+  flex-basis: 140px;
+}
+
+.skeletonTab:nth-child(3) {
+  flex-basis: 150px;
+}
+
+.skeletonTab:nth-child(4) {
+  flex-basis: 120px;
+}
+
+.skeletonTab:nth-child(5) {
+  flex-basis: 110px;
+}
+
+.skeletonTab:nth-child(6) {
+  flex-basis: 70px;
 }
 
 .skeletonSearchInput {
@@ -2155,13 +2184,20 @@
         min-width: 0;
     }
 
+    .workspace {
+        flex-direction: column;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
     .projectPageHeader.projectPageHeader {
         height: auto;
         min-height: 0;
         flex-wrap: wrap;
         align-items: center;
         gap: 8px;
-        padding: 8px 12px;
+        padding-block: 8px;
+        padding-inline: var(--app-page-header-padding-inline);
     }
 
     .projectPageHeader [class*="sectionTitleWrapper"] {
@@ -2172,11 +2208,6 @@
     .projectPageHeader [class*="sectionActions"] {
         flex: 0 0 auto;
         margin-left: 0;
-    }
-
-    .projectPageHeader .pageTitle {
-        font-size: 1rem;
-        line-height: 1.25;
     }
 
     .projectPageHeader .pageTabs.pageTabs {
@@ -2191,5 +2222,13 @@
 
     .projectPageHeader .pageTabs button {
         flex: 0 0 auto;
+    }
+
+    .projectPageHeader .tabsSkeleton.tabsSkeleton {
+        height: auto;
+        min-height: 40px;
+        align-content: flex-start;
+        box-sizing: border-box;
+        overflow: visible;
     }
 }

@@ -57,7 +57,7 @@ export const ObservabilityCostPerformancePage: React.FC = () => {
     setAgentGroup,
     setModel,
   } = useObservabilityFilters({ pathname, search, navigate });
-  const { data, isLoading, isError, error, refetch, isFetching } = useObservabilityDashboard(query);
+  const { data, isLoading, isError, error, refetch } = useObservabilityDashboard(query);
   const [runsFilter, setRunsFilter] = useState<RunsDrillDownFilter | null>(null);
 
   const handleRetryWidgets = () => {
@@ -104,11 +104,9 @@ export const ObservabilityCostPerformancePage: React.FC = () => {
       projectId={state.projectId}
       agentGroup={state.agentGroup}
       model={state.model}
-      isRefreshing={isFetching}
       widgetsLoading={widgetsLoading}
       widgetsErrorMessage={widgetErrorMessage}
       runsFilter={runsFilter}
-      onRefresh={() => void refetch()}
       onRetryWidgets={handleRetryWidgets}
       onPeriodPresetChange={setPeriodPreset}
       onCustomStartDateChange={setCustomStartDate}

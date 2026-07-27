@@ -100,24 +100,51 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   const containerStyle: React.CSSProperties = maxWidth ? { maxWidth } : {};
 
   return (
-    <div className={classNames} id={id} style={containerStyle}>
-      <div className={styles.sectionTitleWrapper}>
+    <div
+      data-app-page-header={isPageHeader ? 'true' : undefined}
+      data-page-header-layout={isPageHeader ? 'compact' : undefined}
+      data-page-header-sticky={isPageHeader ? 'true' : undefined}
+      className={classNames}
+      id={id}
+      style={containerStyle}
+    >
+      <div
+        data-app-page-header-leading={isPageHeader ? 'true' : undefined}
+        className={styles.sectionTitleWrapper}
+      >
         {icon && <span className={styles.sectionIcon}>{icon}</span>}
-        <div>
-          {typeof title === 'string' ? (
-            <Heading level={level} variant={headingVariant} size={size} className={styles.sectionTitle}>
-              {title}
-            </Heading>
-          ) : (
-            title
-          )}
+        <div className={styles.sectionText}>
+          <div
+            data-app-page-header-title={isPageHeader ? 'true' : undefined}
+            className={styles.sectionTitleSlot}
+          >
+            {typeof title === 'string' ? (
+              <Heading level={level} variant={headingVariant} size={size} className={styles.sectionTitle}>
+                {title}
+              </Heading>
+            ) : (
+              title
+            )}
+          </div>
           {subtitle && (
-            <p className={styles.sectionSubtitle}>{subtitle}</p>
+            <p
+              data-app-page-header-meta={isPageHeader ? 'true' : undefined}
+              className={styles.sectionSubtitle}
+            >
+              {subtitle}
+            </p>
           )}
         </div>
       </div>
       {children}
-      {actions && <div className={styles.sectionActions}>{actions}</div>}
+      {actions && (
+        <div
+          data-app-page-header-actions={isPageHeader ? 'true' : undefined}
+          className={styles.sectionActions}
+        >
+          {actions}
+        </div>
+      )}
     </div>
   );
 };

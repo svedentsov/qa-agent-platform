@@ -339,7 +339,28 @@ export const FailureDiagnosticsPage: React.FC = () => {
     <AgentOpsGovernanceTemplate
       title="Диагностика падения"
       subtitle="Анализ падений прогонов на уровне конкретного запуска."
-      hideHeader={Boolean(diagnostics)}
+      meta={diagnostics ? (
+        <StatusBadge
+          value={diagnostics.header.verdict ?? diagnostics.header.status}
+          tone={diagnostics.status.badgeTone}
+        />
+      ) : undefined}
+      toolbar={diagnostics ? (
+        <div className={styles.failureActions}>
+          <Button type="button" className={styles.failureButton} onClick={() => navigateWithContext(diagnostics.navigation.inspectorPath)}>
+            <ArrowUpRight size={16} />
+            Инспектор
+          </Button>
+          <Button type="button" className={styles.failureButton} onClick={() => navigateWithContext(diagnostics.navigation.lineagePath)}>
+            <GitBranch size={16} />
+            Трассировка
+          </Button>
+          <Button type="button" className={styles.failurePrimaryButton} disabled={retryDisabled} onClick={() => void handleRetry()}>
+            <RefreshCw size={16} className={retryMutation.isPending ? styles.failureSpin : ''} />
+            Повторить
+          </Button>
+        </div>
+      ) : undefined}
     >
       <div className={styles.failureDiagnosticsRoot}>
         {!runId ? (
@@ -361,11 +382,12 @@ export const FailureDiagnosticsPage: React.FC = () => {
 
         {diagnostics ? (
           <>
-            <header className={styles.failureCommandBar}>
+            <section className={styles.failureCommandBar} aria-label="Контекст запуска">
               <div className={styles.failureCommandMain}>
-                <StatusBadge value={diagnostics.header.verdict ?? diagnostics.header.status} tone={diagnostics.status.badgeTone} />
                 <div>
-                  <h1>{display(diagnostics.header.displayRunId, compactId(diagnostics.header.runId))}</h1>
+                  <strong className={styles.failureRunId}>
+                    {display(diagnostics.header.displayRunId, compactId(diagnostics.header.runId))}
+                  </strong>
                   <div className={styles.failureCommandMeta}>
                     <span>Старт: {formatDate(diagnostics.header.startedAt)}</span>
                     <span>Длительность: {formatDuration(diagnostics.header.durationMs)}</span>
@@ -376,21 +398,7 @@ export const FailureDiagnosticsPage: React.FC = () => {
                   </div>
                 </div>
               </div>
-              <div className={styles.failureActions}>
-                <Button type="button" className={styles.failureButton} onClick={() => navigateWithContext(diagnostics.navigation.inspectorPath)}>
-                  <ArrowUpRight size={16} />
-                  Инспектор
-                </Button>
-                <Button type="button" className={styles.failureButton} onClick={() => navigateWithContext(diagnostics.navigation.lineagePath)}>
-                  <GitBranch size={16} />
-                  Трассировка
-                </Button>
-                <Button type="button" className={styles.failurePrimaryButton} disabled={retryDisabled} onClick={() => void handleRetry()}>
-                  <RefreshCw size={16} className={retryMutation.isPending ? styles.failureSpin : ''} />
-                  Повторить
-                </Button>
-              </div>
-            </header>
+            </section>
 
             <nav className={styles.failureTabRail} aria-label="Разделы диагностики падения">
               {['Диагностика падения', 'Таймлайн выполнения', 'Шаги теста', 'Артефакты', 'Производительность', 'Конфигурация'].map((label, index) => (

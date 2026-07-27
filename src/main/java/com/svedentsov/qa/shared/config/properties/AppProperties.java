@@ -30,7 +30,10 @@ public record AppProperties(
     public record Context(@Min(512) @Max(16384) int maxTokens) {
     }
 
-    public record Chat(@NotNull History history) {
+    public record Chat(
+            @NotNull History history,
+            @Min(128) @Max(16384) int maxOutputTokens
+    ) {
         public record History(@Min(1) @Max(50) int maxMessages) {
         }
     }

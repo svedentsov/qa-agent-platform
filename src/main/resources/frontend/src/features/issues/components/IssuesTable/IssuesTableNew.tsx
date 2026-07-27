@@ -211,8 +211,8 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
               );
 
             case 'assignee':
-              return issue.assignee ? (
-                <AuthorCell author={issue.assignee.displayName} />
+              return issue.assigneeName || issue.assignee?.displayName || issue.assigneeId ? (
+                <AuthorCell author={issue.assigneeName || issue.assignee?.displayName || issue.assigneeId || ''} />
               ) : (
                 <span className={styles.tableTextMuted}>—</span>
               );

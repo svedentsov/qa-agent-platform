@@ -3,14 +3,9 @@
 .pageHeader {
   display: flex;
   align-items: center;
-  gap: var(--density-gap);
+  gap: var(--app-page-header-outer-gap);
   width: 100%;
   box-sizing: border-box;
-  padding: 0 var(--page-side-padding);
-  height: 48px;
-  min-height: 48px;
-  border-bottom: 1px solid hsl(var(--border-subtle));
-  background: hsl(var(--background));
   flex-shrink: 0;
 }
 
@@ -23,8 +18,14 @@
 .headerContent {
   display: flex;
   align-items: center;
-  gap: var(--density-gap);
-  flex: 0 0 auto;
+  gap: var(--app-page-header-outer-gap);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.headerTitleSlot {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .headerIcon {
@@ -35,21 +36,28 @@
 
 .headerTitle {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-family: var(--app-page-header-font-family);
+  font-size: var(--app-page-header-title-font-size);
+  font-weight: var(--app-page-header-title-font-weight);
+  line-height: var(--app-page-header-title-line-height);
   color: hsl(var(--foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .headerBadges {
   display: flex;
-  gap: var(--density-gap);
+  gap: var(--app-page-header-outer-gap);
 }
 
 .headerSubtitle {
-  font-size: 14px;
+  font-family: var(--app-page-header-font-family);
+  font-size: var(--app-page-header-meta-font-size);
+  font-weight: var(--app-page-header-meta-font-weight);
+  line-height: var(--app-page-header-meta-line-height);
   color: hsl(var(--muted-foreground));
-  margin-left: 8px;
+  margin-left: var(--app-page-header-outer-gap);
 }
 
 .headerNavigation {
@@ -66,6 +74,6 @@
 .headerActions {
   display: flex;
   align-items: center;
-  gap: var(--density-gap);
+  gap: var(--app-page-header-actions-gap);
   margin-left: auto;
 }

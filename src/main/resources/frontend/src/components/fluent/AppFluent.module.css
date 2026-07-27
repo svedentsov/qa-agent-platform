@@ -2,10 +2,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 24px;
+  gap: var(--app-page-header-outer-gap);
   padding: 20px 24px 16px;
-  border-bottom: 1px solid var(--colorNeutralStroke2);
-  background: var(--colorNeutralBackground1);
 }
 
 .pageHeading {
@@ -15,11 +13,25 @@
   flex: 1 1 auto;
   min-width: 0;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--app-page-header-actions-gap);
+}
+
+.pageHeaderCompact {
+  align-items: center;
+  padding: 5px 24px;
+}
+
+.pageHeadingCompact {
+  justify-content: center;
+  gap: 0;
 }
 
 .eyebrow {
   color: var(--colorNeutralForeground2);
+  font-family: var(--app-page-header-font-family);
+  font-size: var(--app-page-header-meta-font-size);
+  font-weight: var(--app-page-header-meta-font-weight);
+  line-height: var(--app-page-header-meta-line-height);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -27,7 +39,10 @@
 .title {
   margin: 0;
   color: var(--colorNeutralForeground1);
-  line-height: var(--lineHeightBase600);
+  font-family: var(--app-page-header-font-family);
+  font-size: var(--app-page-header-title-font-size);
+  font-weight: var(--app-page-header-title-font-weight);
+  line-height: var(--app-page-header-title-line-height);
 }
 
 .description {
@@ -35,27 +50,19 @@
   min-width: 0;
   overflow: hidden;
   color: var(--colorNeutralForeground2);
-  text-overflow: clip;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .description > * {
   display: block;
   overflow: hidden;
-  text-overflow: clip;
+  font-family: var(--app-page-header-font-family);
+  font-size: var(--app-page-header-meta-font-size);
+  font-weight: var(--app-page-header-meta-font-weight);
+  line-height: var(--app-page-header-meta-line-height);
+  text-overflow: ellipsis;
   white-space: nowrap;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    #000 0,
-    #000 calc(100% - 40px),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to right,
-    #000 0,
-    #000 calc(100% - 40px),
-    transparent 100%
-  );
 }
 
 .pageActions,
@@ -67,6 +74,23 @@
   justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.pageActions {
+  gap: var(--app-page-header-actions-gap);
+}
+
+.pageHeaderCompact .pageActions {
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.pageHeaderCompact .pageActions > * {
+  flex: 0 0 auto;
+}
+
+.pageHeaderCompact .pageActions :global(.fui-Button__content) {
+  white-space: nowrap;
 }
 
 .filterBar {
@@ -94,6 +118,35 @@
   align-items: end;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.filterFieldLabel {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  cursor: help;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--colorNeutralStroke1);
+  text-underline-offset: 3px;
+}
+
+.filterFieldLabel:focus-visible {
+  border-radius: var(--borderRadiusSmall);
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.filterFieldHint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  margin: -1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .filterMeta {
@@ -141,6 +194,17 @@
   min-width: 720px;
 }
 
+.dataGridFillWidthRow {
+  display: grid !important;
+  grid-template-columns: var(--app-data-grid-column-template);
+}
+
+.dataGridFillWidthCell {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
 .dataGridHeader {
   position: sticky;
   z-index: 2;
@@ -174,8 +238,34 @@
 @media (max-width: 767px) {
   .pageHeader {
     flex-direction: column;
-    gap: 12px;
+    gap: var(--app-page-header-outer-gap);
     padding: 16px;
+  }
+
+  .pageHeaderCompact {
+    flex-direction: row;
+    gap: var(--app-page-header-outer-gap);
+    padding: 5px 16px;
+  }
+
+  .pageHeaderCompact .pageActions {
+    width: auto;
+    max-width: 60%;
+    min-width: 0;
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .pageHeaderCompact .pageActions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pageHeaderCompact .pageActions > * {
+    flex: 0 0 auto;
   }
 
   .pageActions,
@@ -214,6 +304,11 @@
 
   .dataGridResponsiveCards .dataGrid {
     min-width: 0;
+  }
+
+  .dataGridResponsiveCards .dataGridFillWidthRow {
+    display: block !important;
+    grid-template-columns: none;
   }
 
   .dataGridResponsiveCards .dataGridHeader {

@@ -99,7 +99,7 @@ public final class AgentRuntimeDeterministicCommandExecutor {
         if (approvalId != null && !approvalId.isBlank()) {
             context.put("approvalId", approvalId);
         }
-        return commandRouter.route(new DeterministicCommandExecutionRequest(command, context))
+        return commandRouter.route(new DeterministicCommandExecutionRequest(command, context, state))
                 .flatMap(result -> toObservation(command, result, decision, state, taskId))
                 .map(observation -> approvalExecutionDecorator.decorate(
                         observation,
@@ -159,11 +159,16 @@ public final class AgentRuntimeDeterministicCommandExecutor {
     }
 
     private AgentRuntimeObservation failure(String summary, Map<String, Object> details) {
+        Map<String, Object> terminalDetails = new LinkedHashMap<>(
+                details == null ? Map.of() : details
+        );
+        terminalDetails.put("terminalAnswer", true);
+        terminalDetails.put("terminalAnswerReason", "DETERMINISTIC_COMMAND_EXECUTION_FAILED");
         return new AgentRuntimeObservation(
                 CAPABILITY_NAME,
                 AgentRuntimeObservation.Status.FAILURE,
                 summary,
-                details,
+                terminalDetails,
                 "tool",
                 "deterministic_command",
                 summary
@@ -205,19 +210,30 @@ public final class AgentRuntimeDeterministicCommandExecutor {
             DeterministicCommandExtraction command,
             DeterministicCommandExecutionResult result
     ) {
+        DeterministicCommandExecutionStatus commandStatus = result == null
+                ? DeterministicCommandExecutionStatus.FAILED
+                : result.status();
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("deterministicCommand", true);
         details.put("command", command.toMap());
-        details.put("commandStatus", result == null ? DeterministicCommandExecutionStatus.FAILED.name() : result.status().name());
+        details.put("commandStatus", commandStatus.name());
         details.put("oldValue", result == null ? null : result.oldValue());
         details.put("newValue", result == null ? null : result.newValue());
         if (result != null && result.status() == DeterministicCommandExecutionStatus.EXECUTED) {
             details.put("terminalAnswer", true);
             details.put("terminalAnswerReason", "DETERMINISTIC_COMMAND_EXECUTED");
         }
-        if (result != null && result.status() == DeterministicCommandExecutionStatus.VALIDATION_FAILED) {
+        if (commandStatus == DeterministicCommandExecutionStatus.VALIDATION_FAILED) {
             details.put("terminalAnswer", true);
             details.put("terminalAnswerReason", "DETERMINISTIC_COMMAND_VALIDATION_FAILED");
+        }
+        if (commandStatus == DeterministicCommandExecutionStatus.FAILED) {
+            details.put("terminalAnswer", true);
+            details.put("terminalAnswerReason", "DETERMINISTIC_COMMAND_EXECUTION_FAILED");
+        }
+        if (commandStatus == DeterministicCommandExecutionStatus.UNSUPPORTED) {
+            details.put("terminalAnswer", true);
+            details.put("terminalAnswerReason", "DETERMINISTIC_COMMAND_UNSUPPORTED");
         }
         if (result != null && result.details() != null) {
             details.putAll(result.details());

@@ -167,6 +167,18 @@ export interface IssueCommentDto {
   updatedAt: string;
 }
 
+export interface IssueActivityDto {
+  id: string;
+  issueId: string;
+  version: number;
+  fieldName: string;
+  oldValue: string | null;
+  newValue: string | null;
+  changeType: string | null;
+  changedBy: string | null;
+  changedAt: string;
+}
+
 export interface IssueLinkDto {
   id: string;
   sourceIssueId: string;

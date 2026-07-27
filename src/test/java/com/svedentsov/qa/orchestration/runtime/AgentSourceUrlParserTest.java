@@ -33,6 +33,28 @@ class AgentSourceUrlParserTest {
     }
 
     @Test
+    void acceptsCanonicalKnowledgeEditorUrl() {
+        UUID pageId = UUID.randomUUID();
+
+        AgentSourceUrlParser.ParsedSourceUrls parsed = parser.parse(
+            "изучи http://localhost:8080/knowledge/" + pageId + "/edit"
+        );
+
+        assertThat(parsed.knowledgePageIds()).containsExactly(pageId);
+    }
+
+    @Test
+    void rejectsUnknownKnowledgeRouteSuffix() {
+        UUID pageId = UUID.randomUUID();
+
+        AgentSourceUrlParser.ParsedSourceUrls parsed = parser.parse(
+            "изучи http://localhost:8080/knowledge/" + pageId + "/unexpected"
+        );
+
+        assertThat(parsed.knowledgePageIds()).containsExactly(AgentSourceUrlParser.MALFORMED_SOURCE_ID);
+    }
+
+    @Test
     void rejectsInvisibleAndBidiCharactersInsideKnowledgeUrl() {
         UUID pageId = UUID.randomUUID();
 

@@ -852,7 +852,10 @@ export const ScenarioBuilderPage = () => {
             </Button>
           </>
         )}
-      >
+      />
+
+      <div className={styles.pageBody} data-agent-testing-body>
+        <div className={styles.pageContext} data-agent-testing-toolbar="true">
         <nav className={styles.breadcrumbs} aria-label="Навигация сценария">
           <Link href="/ai-agent-testing/scenarios" onClick={(event) => { event.preventDefault(); requestNavigation('/ai-agent-testing/scenarios'); }}>Сценарии проверок</Link>
           <ChevronRight size={15} className={styles.breadcrumbSeparator} />
@@ -861,9 +864,7 @@ export const ScenarioBuilderPage = () => {
         <AppStatusBadge tone={isDirty ? 'warning' : 'success'}>
           {isDirty ? 'Есть несохранённые изменения' : currentDraftId ? 'Черновик сохранён' : 'Изменений нет'}
         </AppStatusBadge>
-      </AppPageHeader>
-
-      <div className={styles.pageBody} data-agent-testing-body>
+        </div>
         {launchedRunId ? (
         <div className={styles.banner}>
           <span className={styles.bannerText}>

@@ -1,22 +1,34 @@
 package com.svedentsov.qa.orchestration.runtime.command;
 
+import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.orchestration.dto.InteractionMode;
+import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeCorrelationIds;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
+import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeTmsEvidenceRegistrar;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.tms.api.dto.CloneDto.CloneRequest;
 import com.svedentsov.qa.tms.api.dto.CloneDto.CloneResponse;
 import com.svedentsov.qa.tms.api.dto.CreateTestCaseRequest;
+import com.svedentsov.qa.tms.api.dto.ImportFromKnowledgeRequest;
 import com.svedentsov.qa.tms.api.dto.QuickEditDto.QuickEditRequest;
 import com.svedentsov.qa.tms.api.dto.QuickEditDto.QuickEditResponse;
+import com.svedentsov.qa.tms.api.dto.SourceResponse;
 import com.svedentsov.qa.tms.api.dto.TestCaseResponse;
 import com.svedentsov.qa.tms.api.dto.TestCaseStep;
 import com.svedentsov.qa.tms.api.dto.UpdateTestCaseRequest;
+import com.svedentsov.qa.tms.application.mapper.TestCaseMapper;
 import com.svedentsov.qa.tms.application.service.CloneService;
+import com.svedentsov.qa.tms.application.service.SourceService;
 import com.svedentsov.qa.tms.application.service.TestCaseCrudService;
 import com.svedentsov.qa.tms.application.service.TestCaseWorkflowService;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
+import com.svedentsov.qa.tms.domain.testcase.entity.TestCaseSource;
 import com.svedentsov.qa.tms.domain.testcase.model.Priority;
 import com.svedentsov.qa.tms.domain.testcase.model.TestCaseStatus;
 import com.svedentsov.qa.tms.domain.testcase.model.TestType;
 import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseRepository;
+import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseSourceRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import reactor.core.publisher.Flux;
@@ -25,12 +37,14 @@ import reactor.test.StepVerifier;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -44,7 +58,11 @@ class TmsTestCaseCommandExecutorTest {
     @Test
     void createsTestCaseThroughCrudServiceWithMetadataAndContextUser() {
         TestCaseCrudService crudService = mock(TestCaseCrudService.class);
-        TmsTestCaseCreateCommandExecutor executor = new TmsTestCaseCreateCommandExecutor(crudService);
+        TmsTestCaseCreateCommandExecutor executor = new TmsTestCaseCreateCommandExecutor(
+                crudService,
+                mock(TestCaseSourceRepository.class),
+                mock(SourceService.class)
+        );
         when(crudService.createTestCase(any(CreateTestCaseRequest.class), eq("user-7")))
                 .thenReturn(Mono.just(testCaseResponse("Card payment smoke")));
 
@@ -79,6 +97,106 @@ class TmsTestCaseCommandExecutorTest {
     }
 
     @Test
+    void createsTestCaseOnceForAcceptedUserTurn() {
+        UUID acceptedTurnId = UUID.randomUUID();
+        TestCaseCrudService crudService = mock(TestCaseCrudService.class);
+        TmsTestCaseCreateCommandExecutor executor = new TmsTestCaseCreateCommandExecutor(
+                crudService,
+                mock(TestCaseSourceRepository.class),
+                mock(SourceService.class)
+        );
+        when(crudService.findByAgentCreationTurnId(acceptedTurnId)).thenReturn(Mono.empty());
+        when(crudService.createTestCase(
+                any(CreateTestCaseRequest.class),
+                eq("agent"),
+                eq(acceptedTurnId)
+        )).thenReturn(Mono.just(testCaseResponse("Card payment smoke")));
+
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(
+                        createCommand(),
+                        Map.of(),
+                        runtimeState(acceptedTurnId)
+                )))
+                .assertNext(result -> assertThat(result.details())
+                        .containsEntry("acceptedTurnId", acceptedTurnId.toString())
+                        .containsEntry("idempotentReplay", false)
+                        .containsEntry("testCaseId", CREATED_ID.toString()))
+                .verifyComplete();
+
+        verify(crudService).createTestCase(
+                any(CreateTestCaseRequest.class),
+                eq("agent"),
+                eq(acceptedTurnId)
+        );
+    }
+
+    @Test
+    void reusesCreatedTestCaseWhenSameAcceptedUserTurnIsRegenerated() {
+        UUID acceptedTurnId = UUID.randomUUID();
+        TestCaseCrudService crudService = mock(TestCaseCrudService.class);
+        TmsTestCaseCreateCommandExecutor executor = new TmsTestCaseCreateCommandExecutor(
+                crudService,
+                mock(TestCaseSourceRepository.class),
+                mock(SourceService.class)
+        );
+        when(crudService.findByAgentCreationTurnId(acceptedTurnId))
+                .thenReturn(Mono.just(testCaseResponse("Card payment smoke")));
+
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(
+                        createCommand(),
+                        Map.of(),
+                        runtimeState(acceptedTurnId)
+                )))
+                .assertNext(result -> {
+                    assertThat(result.newValue()).isEqualTo(CREATED_ID.toString());
+                    assertThat(result.details())
+                            .containsEntry("acceptedTurnId", acceptedTurnId.toString())
+                            .containsEntry("idempotentReplay", true);
+                })
+                .verifyComplete();
+
+        verify(crudService, never()).createTestCase(
+                any(CreateTestCaseRequest.class),
+                eq("agent"),
+                eq(acceptedTurnId)
+        );
+    }
+
+    @Test
+    void resolvesConcurrentCreateConflictToTheExistingTurnResult() {
+        UUID acceptedTurnId = UUID.randomUUID();
+        TestCaseCrudService crudService = mock(TestCaseCrudService.class);
+        TmsTestCaseCreateCommandExecutor executor = new TmsTestCaseCreateCommandExecutor(
+                crudService,
+                mock(TestCaseSourceRepository.class),
+                mock(SourceService.class)
+        );
+        when(crudService.findByAgentCreationTurnId(acceptedTurnId))
+                .thenReturn(
+                        Mono.empty(),
+                        Mono.just(testCaseResponse("Card payment smoke"))
+                );
+        when(crudService.createTestCase(
+                any(CreateTestCaseRequest.class),
+                eq("agent"),
+                eq(acceptedTurnId)
+        )).thenReturn(Mono.error(new org.springframework.dao.DataIntegrityViolationException(
+                "duplicate accepted turn"
+        )));
+
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(
+                        createCommand(),
+                        Map.of(),
+                        runtimeState(acceptedTurnId)
+                )))
+                .assertNext(result -> {
+                    assertThat(result.newValue()).isEqualTo(CREATED_ID.toString());
+                    assertThat(result.details()).containsEntry("idempotentReplay", true);
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void canonicalizesQuickEditFieldBeforeCallingCloneService() {
         CloneService cloneService = mock(CloneService.class);
         TmsTestCaseQuickEditCommandExecutor executor = new TmsTestCaseQuickEditCommandExecutor(
@@ -109,6 +227,32 @@ class TmsTestCaseCommandExecutorTest {
     }
 
     @Test
+    void reportsMissingQuickEditTargetAsValidationFailureWithoutSideEffect() {
+        CloneService cloneService = mock(CloneService.class);
+        TmsTestCaseQuickEditCommandExecutor executor = new TmsTestCaseQuickEditCommandExecutor(
+                cloneService,
+                mock(TestCaseCrudService.class)
+        );
+        when(cloneService.quickEdit(any(QuickEditRequest.class), eq("agent")))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(command(
+                        DeterministicCommandIntent.UPDATE_FIELD,
+                        "priority",
+                        "HIGH"
+                ))))
+                .assertNext(result -> {
+                    assertThat(result.status())
+                            .isEqualTo(DeterministicCommandExecutionStatus.VALIDATION_FAILED);
+                    assertThat(result.summary())
+                            .contains("Тест-кейс не найден")
+                            .contains(TEST_CASE_ID.toString())
+                            .contains("Изменения не выполнялись");
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void rejectsUnsupportedQuickEditFieldBeforeServiceCall() {
         TmsTestCaseQuickEditCommandExecutor executor = new TmsTestCaseQuickEditCommandExecutor(
                 mock(CloneService.class),
@@ -126,9 +270,107 @@ class TmsTestCaseCommandExecutorTest {
     }
 
     @Test
+    void rejectsUnknownStatusBeforeServiceCall() {
+        TmsTestCaseQuickEditCommandExecutor executor = new TmsTestCaseQuickEditCommandExecutor(
+                mock(CloneService.class),
+                mock(TestCaseCrudService.class)
+        );
+
+        DeterministicCommandValidationResult result = executor.validate(
+                new DeterministicCommandExecutionRequest(command(
+                        DeterministicCommandIntent.UPDATE_FIELD,
+                        "status",
+                        "ЗАВЕРШЁН НАВСЕГДА"
+                ))
+        );
+
+        assertThat(result.valid()).isFalse();
+        assertThat(result.message())
+                .contains("Invalid status value")
+                .contains("ЗАВЕРШЁН НАВСЕГДА");
+    }
+
+    @Test
+    void updatesPriorityAndExpectedResultAtomicallyWithoutChangingOtherFields() {
+        CloneService cloneService = mock(CloneService.class);
+        TestCaseCrudService crudService = mock(TestCaseCrudService.class);
+        TmsTestCaseQuickEditCommandExecutor executor =
+                new TmsTestCaseQuickEditCommandExecutor(cloneService, crudService);
+        String nextExpectedResult = "Значение 37 принимается, значение 38 отклоняется";
+        List<TestCaseStep> steps = List.of(
+                new TestCaseStep(1, "Enter 37", null, "Accepted"),
+                new TestCaseStep(2, "Enter 38", null, "Rejected")
+        );
+        when(crudService.getTestCase(TEST_CASE_ID))
+                .thenReturn(Mono.just(testCaseResponse(
+                        TEST_CASE_ID,
+                        "Boundary quantity",
+                        steps,
+                        Priority.HIGH,
+                        "Old expected result"
+                )));
+        when(crudService.updateTestCase(
+                eq(TEST_CASE_ID),
+                any(UpdateTestCaseRequest.class),
+                eq("user-7")
+        )).thenReturn(Mono.just(testCaseResponse(
+                TEST_CASE_ID,
+                "Boundary quantity",
+                steps,
+                Priority.MEDIUM,
+                nextExpectedResult
+        )));
+        DeterministicCommandExtraction command = atomicPriorityAndExpectedResultCommand(
+                nextExpectedResult
+        );
+
+        assertThat(executor.validate(new DeterministicCommandExecutionRequest(command)).valid())
+                .isTrue();
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(command))
+                        .contextWrite(context -> context.put(
+                                RequestIdentity.CONTEXT_KEY,
+                                new RequestIdentity("igor", "user-7", List.of(), List.of())
+                        )))
+                .assertNext(result -> {
+                    assertThat(result.status()).isEqualTo(
+                            DeterministicCommandExecutionStatus.EXECUTED
+                    );
+                    assertThat(result.details())
+                            .containsEntry("atomic", true)
+                            .containsEntry("testCaseId", TEST_CASE_ID.toString());
+                    assertThat(result.newValue()).isEqualTo(Map.of(
+                            TmsTestCaseCommandFields.PRIORITY, "MEDIUM",
+                            TmsTestCaseCommandFields.EXPECTED_RESULT, nextExpectedResult
+                    ));
+                })
+                .verifyComplete();
+
+        ArgumentCaptor<UpdateTestCaseRequest> requestCaptor =
+                ArgumentCaptor.forClass(UpdateTestCaseRequest.class);
+        verify(crudService).updateTestCase(
+                eq(TEST_CASE_ID),
+                requestCaptor.capture(),
+                eq("user-7")
+        );
+        UpdateTestCaseRequest request = requestCaptor.getValue();
+        assertThat(request.title()).isEqualTo("Boundary quantity");
+        assertThat(request.description()).isEqualTo("Successful card payment");
+        assertThat(request.type()).isEqualTo(TestType.POSITIVE);
+        assertThat(request.priority()).isEqualTo(Priority.MEDIUM);
+        assertThat(request.status()).isEqualTo(TestCaseStatus.DRAFT);
+        assertThat(request.steps()).isEqualTo(steps);
+        assertThat(request.expectedResult()).isEqualTo(nextExpectedResult);
+        assertThat(request.testData()).isEmpty();
+    }
+
+    @Test
     void createsTestCaseWithNumberedStepsFromCommandMetadata() {
         TestCaseCrudService crudService = mock(TestCaseCrudService.class);
-        TmsTestCaseCreateCommandExecutor executor = new TmsTestCaseCreateCommandExecutor(crudService);
+        TmsTestCaseCreateCommandExecutor executor = new TmsTestCaseCreateCommandExecutor(
+                crudService,
+                mock(TestCaseSourceRepository.class),
+                mock(SourceService.class)
+        );
         when(crudService.createTestCase(any(CreateTestCaseRequest.class), eq("agent")))
                 .thenReturn(Mono.just(testCaseResponse("Card payment smoke")));
 
@@ -146,6 +388,133 @@ class TmsTestCaseCommandExecutorTest {
         assertThat(request.steps()).extracting(TestCaseStep::order).containsExactly(1, 2, 3);
         assertThat(request.steps()).extracting(TestCaseStep::action)
                 .containsExactly("Open payment form", "Enter valid card", "Confirm payment");
+    }
+
+    @Test
+    void persistsImportedKnowledgeSourceForAttachedPage() {
+        UUID acceptedTurnId = UUID.randomUUID();
+        UUID knowledgePageId = UUID.randomUUID();
+        UUID sourceId = UUID.randomUUID();
+        TestCaseCrudService crudService = mock(TestCaseCrudService.class);
+        TestCaseSourceRepository sourceRepository = mock(TestCaseSourceRepository.class);
+        SourceService sourceService = mock(SourceService.class);
+        TmsTestCaseCreateCommandExecutor executor = new TmsTestCaseCreateCommandExecutor(
+                crudService,
+                sourceRepository,
+                sourceService
+        );
+        TestCaseSource source = TestCaseSource.builder()
+                .id(sourceId)
+                .projectId(PROJECT_ID)
+                .sourceType(TestCaseSource.SourceType.KNOWLEDGE_PAGE)
+                .knowledgePageId(knowledgePageId.toString())
+                .title("Checkout requirement")
+                .build();
+        when(sourceRepository
+                .findFirstByProjectIdAndSourceTypeAndKnowledgePageIdOrderByCreatedAtDesc(
+                        PROJECT_ID,
+                        TestCaseSource.SourceType.KNOWLEDGE_PAGE,
+                        knowledgePageId.toString()
+                ))
+                .thenReturn(Mono.just(source));
+        when(crudService.findByAgentCreationTurnId(acceptedTurnId)).thenReturn(Mono.empty());
+        when(crudService.createTestCase(
+                any(CreateTestCaseRequest.class),
+                eq("agent"),
+                eq(acceptedTurnId)
+        )).thenReturn(Mono.just(testCaseResponse("Card payment smoke")));
+
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(
+                        createCommand(),
+                        Map.of(),
+                        runtimeState(acceptedTurnId, List.of(knowledgePageId))
+                )))
+                .assertNext(result -> assertThat(result.details())
+                        .containsEntry("sourceId", sourceId.toString())
+                        .containsEntry("knowledgePageId", knowledgePageId.toString())
+                        .containsEntry("sourceAutoImported", false))
+                .verifyComplete();
+
+        ArgumentCaptor<CreateTestCaseRequest> requestCaptor =
+                ArgumentCaptor.forClass(CreateTestCaseRequest.class);
+        verify(crudService).createTestCase(
+                requestCaptor.capture(),
+                eq("agent"),
+                eq(acceptedTurnId)
+        );
+        assertThat(requestCaptor.getValue().sourceId()).isEqualTo(sourceId);
+        verify(sourceService, never()).importFromKnowledge(
+                any(ImportFromKnowledgeRequest.class),
+                any(String.class)
+        );
+    }
+
+    @Test
+    void importsAttachedKnowledgePageIntoTargetProjectBeforeCreatingTestCase() {
+        UUID acceptedTurnId = UUID.randomUUID();
+        UUID knowledgePageId = UUID.randomUUID();
+        UUID sourceId = UUID.randomUUID();
+        TestCaseCrudService crudService = mock(TestCaseCrudService.class);
+        TestCaseSourceRepository sourceRepository = mock(TestCaseSourceRepository.class);
+        SourceService sourceService = mock(SourceService.class);
+        TmsTestCaseCreateCommandExecutor executor = new TmsTestCaseCreateCommandExecutor(
+                crudService,
+                sourceRepository,
+                sourceService
+        );
+        when(sourceRepository
+                .findFirstByProjectIdAndSourceTypeAndKnowledgePageIdOrderByCreatedAtDesc(
+                        PROJECT_ID,
+                        TestCaseSource.SourceType.KNOWLEDGE_PAGE,
+                        knowledgePageId.toString()
+                ))
+                .thenReturn(Mono.empty());
+        when(sourceService.importFromKnowledge(
+                any(ImportFromKnowledgeRequest.class),
+                eq("agent")
+        )).thenReturn(Mono.just(new SourceResponse(
+                sourceId,
+                PROJECT_ID,
+                TestCaseSource.SourceType.KNOWLEDGE_PAGE,
+                "Checkout requirement",
+                "Boundary 37/38",
+                "content-hash",
+                null,
+                "agent",
+                null
+        )));
+        when(crudService.findByAgentCreationTurnId(acceptedTurnId)).thenReturn(Mono.empty());
+        when(crudService.createTestCase(
+                any(CreateTestCaseRequest.class),
+                eq("agent"),
+                eq(acceptedTurnId)
+        )).thenReturn(Mono.just(testCaseResponse("Card payment smoke")));
+
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(
+                        createCommand(),
+                        Map.of(),
+                        runtimeState(acceptedTurnId, List.of(knowledgePageId))
+                )))
+                .assertNext(result -> assertThat(result.details())
+                        .containsEntry("sourceId", sourceId.toString())
+                        .containsEntry("knowledgePageId", knowledgePageId.toString())
+                        .containsEntry("sourceAutoImported", true))
+                .verifyComplete();
+
+        ArgumentCaptor<ImportFromKnowledgeRequest> importCaptor =
+                ArgumentCaptor.forClass(ImportFromKnowledgeRequest.class);
+        verify(sourceService).importFromKnowledge(importCaptor.capture(), eq("agent"));
+        assertThat(importCaptor.getValue().projectId()).isEqualTo(PROJECT_ID);
+        assertThat(importCaptor.getValue().knowledgePageId()).isEqualTo(knowledgePageId.toString());
+
+        ArgumentCaptor<CreateTestCaseRequest> createCaptor =
+                ArgumentCaptor.forClass(CreateTestCaseRequest.class);
+        verify(crudService).createTestCase(
+                createCaptor.capture(),
+                eq("agent"),
+                eq(acceptedTurnId)
+        );
+        assertThat(createCaptor.getValue().sourceId()).isEqualTo(sourceId);
     }
 
     @Test
@@ -269,6 +638,79 @@ class TmsTestCaseCommandExecutorTest {
                             .containsEntry("readOnly", true)
                             .containsEntry("evidenceType", "TMS_TEST_CASE_TITLE_LOOKUP")
                             .containsEntry("returnedCount", 2);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void readOnlyListRegistersExactSnapshotsAtDeterministicReadBoundary() {
+        TestCaseRepository repository = mock(TestCaseRepository.class);
+        TestCaseMapper mapper = mock(TestCaseMapper.class);
+        AgentRuntimeTmsEvidenceRegistrar evidenceRegistrar = mock(AgentRuntimeTmsEvidenceRegistrar.class);
+        AgentRuntimeState runtimeState = mock(AgentRuntimeState.class);
+        TestCase entity = testCaseEntity("Ограничение количества товаров — 50 позиций");
+        TestCaseResponse snapshot = testCaseResponse(
+                entity.getId(),
+                entity.getTitle(),
+                List.of(),
+                Priority.MEDIUM,
+                entity.getExpectedResult()
+        );
+        when(repository.searchByTextInProject(PROJECT_ID, "ограничению количества товаров", 20, 0))
+                .thenReturn(Flux.just(entity));
+        when(mapper.toTestCaseResponse(entity)).thenReturn(snapshot);
+        when(evidenceRegistrar.registerTitleLookup(
+                runtimeState,
+                List.of(snapshot),
+                "DETERMINISTIC_COMMAND"
+        ))
+                .thenReturn(Mono.empty());
+        TmsTestCaseReadOnlyCommandExecutor executor = new TmsTestCaseReadOnlyCommandExecutor(
+                repository,
+                mapper,
+                Optional.of(evidenceRegistrar)
+        );
+
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(
+                        listCommand(5, "ограничению количества товаров", PROJECT_ID),
+                        Map.of(),
+                        runtimeState
+                )))
+                .assertNext(result -> assertThat(result.details())
+                        .containsEntry("sourceCount", 1)
+                        .containsEntry("testCaseIds", List.of(entity.getId().toString())))
+                .verifyComplete();
+
+        verify(evidenceRegistrar).registerTitleLookup(
+                runtimeState,
+                List.of(snapshot),
+                "DETERMINISTIC_COMMAND"
+        );
+    }
+
+    @Test
+    void projectScopedRunLookupFallsBackToVisibleCaseWhenFtsReturnsNothing() {
+        TestCaseRepository repository = mock(TestCaseRepository.class);
+        TmsTestCaseReadOnlyCommandExecutor executor = new TmsTestCaseReadOnlyCommandExecutor(repository);
+        String query = "ограничению количества товаров AE2E-20260726-140726-ACAAF5";
+        TestCase entity = testCaseEntity(
+                "[AE2E-20260726-140726-ACAAF5] Проверка верхней границы количества товаров"
+        );
+        when(repository.searchByTextInProject(PROJECT_ID, query, 20, 0))
+                .thenReturn(Flux.empty());
+        when(repository.findAllByProjectIdAndStatusNotOrderByCreatedAtDesc(
+                PROJECT_ID,
+                TestCaseStatus.ARCHIVED
+        )).thenReturn(Flux.just(entity));
+
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(
+                        listCommand(5, query, PROJECT_ID)
+                )))
+                .assertNext(result -> {
+                    assertThat(result.newValue()).isEqualTo(List.of(entity.getTitle()));
+                    assertThat(result.details())
+                            .containsEntry("sourceCount", 1)
+                            .containsEntry("testCaseIds", List.of(entity.getId().toString()));
                 })
                 .verifyComplete();
     }
@@ -558,6 +1000,52 @@ class TmsTestCaseCommandExecutorTest {
         );
     }
 
+    private AgentRuntimeState runtimeState(UUID acceptedTurnId) {
+        return runtimeState(acceptedTurnId, null);
+    }
+
+    private AgentRuntimeState runtimeState(
+            UUID acceptedTurnId,
+            List<UUID> knowledgePageIds
+    ) {
+        AgentRuntimeCorrelationIds correlation = AgentRuntimeCorrelationIds.forAcceptedTurn(
+                new AgentRuntimeCorrelationIds.AcceptedTurnCoordinates(
+                        new AgentRuntimeCorrelationIds.SessionId(UUID.randomUUID()),
+                        new AgentRuntimeCorrelationIds.BranchId(UUID.randomUUID()),
+                        new AgentRuntimeCorrelationIds.TurnId(acceptedTurnId)
+                ),
+                new AgentRuntimeCorrelationIds.TaskId(UUID.randomUUID()),
+                new AgentRuntimeCorrelationIds.RunId(UUID.randomUUID()),
+                null,
+                null
+        );
+        UniversalRequest request = knowledgePageIds == null
+                ? null
+                : new UniversalRequest(
+                        "Create a test case",
+                        UUID.randomUUID(),
+                        null,
+                        null,
+                        List.of(),
+                        null,
+                        null,
+                        null,
+                        knowledgePageIds,
+                        null,
+                        null,
+                        null,
+                        InteractionMode.AGENT,
+                        acceptedTurnId
+                );
+        return new AgentRuntimeState(
+                request,
+                new AgentContext(Map.of(AgentRuntimeCorrelationIds.CONTEXT_KEY, correlation)),
+                null,
+                List.of(),
+                0
+        );
+    }
+
     private DeterministicCommandExtraction stepCommand(int stepOrder, String value) {
         return new DeterministicCommandExtraction(
                 DeterministicCommandDomain.TMS,
@@ -592,6 +1080,31 @@ class TmsTestCaseCommandExecutorTest {
         );
     }
 
+    private DeterministicCommandExtraction atomicPriorityAndExpectedResultCommand(
+            String expectedResult
+    ) {
+        return new DeterministicCommandExtraction(
+                DeterministicCommandDomain.TMS,
+                DeterministicCommandIntent.UPDATE_FIELD,
+                "testCase",
+                TEST_CASE_ID.toString(),
+                TmsTestCaseCommandFields.PRIORITY,
+                "MEDIUM",
+                DeterministicCommandRisk.LOW,
+                false,
+                0.99d,
+                "test",
+                "lower priority and update expected result",
+                Map.of(
+                        TmsDeterministicCommandParser.FIELD_UPDATES_METADATA,
+                        Map.of(
+                                TmsTestCaseCommandFields.PRIORITY, "MEDIUM",
+                                TmsTestCaseCommandFields.EXPECTED_RESULT, expectedResult
+                        )
+                )
+        );
+    }
+
     private DeterministicCommandExtraction listCommand(int limit, String query, UUID projectId) {
         Map<String, Object> metadata = projectId == null
                 ? Map.of("limit", limit, "query", query, "titlesOnly", true, "includeArchived", false)
@@ -621,18 +1134,34 @@ class TmsTestCaseCommandExecutorTest {
     }
 
     private TestCaseResponse testCaseResponse(String title, List<TestCaseStep> steps) {
-        return new TestCaseResponse(
+        return testCaseResponse(
                 CREATED_ID,
+                title,
+                steps,
+                Priority.MEDIUM,
+                "Order is paid"
+        );
+    }
+
+    private TestCaseResponse testCaseResponse(
+            UUID id,
+            String title,
+            List<TestCaseStep> steps,
+            Priority priority,
+            String expectedResult
+    ) {
+        return new TestCaseResponse(
+                id,
                 PROJECT_ID,
                 null,
                 title,
                 "Successful card payment",
                 TestType.POSITIVE,
-                Priority.MEDIUM,
+                priority,
                 TestCaseStatus.DRAFT,
                 "",
                 steps,
-                "Order is paid",
+                expectedResult,
                 Map.of(),
                 false,
                 null,

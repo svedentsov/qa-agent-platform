@@ -20,6 +20,7 @@ class DeterministicCommandParserRegistryTest {
                 .extracting(DeterministicCommandParserDescriptor::id)
                 .containsExactly(
                         "tms-command-parser-v1",
+                        "issues-command-parser-v1",
                         "schedule-command-parser-v1",
                         "integration-command-parser-v1",
                         "knowledge-command-parser-v1",
@@ -30,6 +31,7 @@ class DeterministicCommandParserRegistryTest {
                 .extracting(DeterministicCommandParserDescriptor::domain)
                 .containsExactly(
                         DeterministicCommandDomain.TMS,
+                        DeterministicCommandDomain.ISSUES,
                         DeterministicCommandDomain.SCHEDULE,
                         DeterministicCommandDomain.INTEGRATION,
                         DeterministicCommandDomain.KNOWLEDGE_BASE,
@@ -43,6 +45,9 @@ class DeterministicCommandParserRegistryTest {
         DeterministicCommandParserRegistry registry = registry();
         List<CorpusCase> corpus = List.of(
                 new CorpusCase("Верни все названия тестов по оплате", DeterministicCommandDomain.TMS),
+                new CorpusCase(
+                        "Изучи задачу http://localhost:8080/issues/00000000-0000-4000-8000-000000000099",
+                        DeterministicCommandDomain.ISSUES),
                 new CorpusCase("Delete scheduled job 42", DeterministicCommandDomain.SCHEDULE),
                 new CorpusCase(
                         "Update integration 00000000-0000-4000-8000-000000000001 base URL to \"https://qa.example\"",
@@ -72,6 +77,8 @@ class DeterministicCommandParserRegistryTest {
         List<ParserCase> cases = List.of(
                 new ParserCase(new TmsDeterministicCommandParser(),
                         "Delete test case 00000000-0000-4000-8000-000000000010"),
+                new ParserCase(new IssuesDeterministicCommandParser(),
+                        "Изучи задачу /issues/00000000-0000-4000-8000-000000000099"),
                 new ParserCase(new ScheduleDeterministicCommandParser(), "Delete scheduled job 42"),
                 new ParserCase(new IntegrationDeterministicCommandParser(),
                         "Delete integration 00000000-0000-4000-8000-000000000011"),
@@ -115,6 +122,7 @@ class DeterministicCommandParserRegistryTest {
                 new KnowledgeDeterministicCommandParser(),
                 new IntegrationDeterministicCommandParser(),
                 new TmsDeterministicCommandParser(),
+                new IssuesDeterministicCommandParser(),
                 new AgentTaskDeterministicCommandParser(),
                 new ScheduleDeterministicCommandParser()
         ));

@@ -58,6 +58,7 @@ public record TraceabilityLinkDto(
     public static TraceabilityLinkDto from(TraceabilityLink link, DocumentRegistry document) {
         DocumentInfo docInfo = document != null ? new DocumentInfo(
                 document.getId(),
+                document.getExternalId(),
                 document.getTitle(),
                 document.getDocumentType().name(),
                 document.getSourceSystem().name(),
@@ -110,6 +111,7 @@ public record TraceabilityLinkDto(
      */
     public record DocumentInfo(
             UUID id,
+            String externalId,
             String title,
             String documentType,
             String sourceSystem,

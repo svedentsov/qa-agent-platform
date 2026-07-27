@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { History, RotateCcw, GitCompare, Loader2, Clock, User, ChevronDown, ChevronRight, FileText } from 'lucide-react';
 import * as api from '../api/testCaseVersionApi';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import { TestCaseVersion, TestCaseStatusLabels, PriorityLabels, TestTypeLabels } from '../types';
 import styles from './VersionsPanel.module.css';
 
@@ -274,8 +275,8 @@ export const VersionsPanel: React.FC<VersionsPanelProps> = ({ testCaseId }) => {
                     <div className={styles.versionActions}>
                       <button
                         className={styles.restoreButton}
-                        onClick={() => {
-                          if (confirm(`Восстановить версию v${version.versionNumber}?`)) {
+                        onClick={async () => {
+                          if (await confirmAction(`Восстановить версию v${version.versionNumber}?`)) {
                             restoreMutation.mutate(version.versionNumber);
                           }
                         }}

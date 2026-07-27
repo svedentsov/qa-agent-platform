@@ -1,8 +1,13 @@
 package com.svedentsov.qa.orchestration.runtime.command;
 
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
+import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeTmsEvidenceRegistrar;
+import com.svedentsov.qa.tms.api.dto.TestCaseResponse;
+import com.svedentsov.qa.tms.application.mapper.TestCaseMapper;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
 import com.svedentsov.qa.tms.domain.testcase.model.TestCaseStatus;
 import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -12,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -26,9 +32,22 @@ public class TmsTestCaseReadOnlyCommandExecutor implements DeterministicCommandE
     private static final int FALLBACK_SCAN_LIMIT = 1000;
 
     private final TestCaseRepository testCaseRepository;
+    private final TestCaseMapper testCaseMapper;
+    private final AgentRuntimeTmsEvidenceRegistrar evidenceRegistrar;
 
     public TmsTestCaseReadOnlyCommandExecutor(TestCaseRepository testCaseRepository) {
+        this(testCaseRepository, null, Optional.empty());
+    }
+
+    @Autowired
+    public TmsTestCaseReadOnlyCommandExecutor(
+            TestCaseRepository testCaseRepository,
+            TestCaseMapper testCaseMapper,
+            Optional<AgentRuntimeTmsEvidenceRegistrar> evidenceRegistrar
+    ) {
         this.testCaseRepository = testCaseRepository;
+        this.testCaseMapper = testCaseMapper;
+        this.evidenceRegistrar = evidenceRegistrar == null ? null : evidenceRegistrar.orElse(null);
     }
 
     @Override
@@ -59,7 +78,23 @@ public class TmsTestCaseReadOnlyCommandExecutor implements DeterministicCommandE
         UUID projectId = parseUuid(projectIdText(command));
         return findTestCases(projectId, query, limit)
                 .collectList()
-                .map(testCases -> result(command, testCases, query, projectId, limit));
+                .flatMap(testCases -> registerEvidence(request.runtimeState(), testCases)
+                        .thenReturn(result(command, testCases, query, projectId, limit)));
+    }
+
+    private Mono<Void> registerEvidence(AgentRuntimeState state, List<TestCase> testCases) {
+        if (state == null || testCaseMapper == null || evidenceRegistrar == null
+                || testCases == null || testCases.isEmpty()) {
+            return Mono.empty();
+        }
+        List<TestCaseResponse> snapshots = testCases.stream()
+                .map(testCaseMapper::toTestCaseResponse)
+                .toList();
+        return evidenceRegistrar.registerTitleLookup(
+                state,
+                snapshots,
+                "DETERMINISTIC_COMMAND"
+        );
     }
 
     private Flux<TestCase> findTestCases(UUID projectId, String query, int limit) {
@@ -108,6 +143,12 @@ public class TmsTestCaseReadOnlyCommandExecutor implements DeterministicCommandE
         details.put("targetType", command.targetType());
         details.put("limit", limit);
         details.put("returnedCount", titles.size());
+        details.put("sourceCount", titles.size());
+        details.put("testCaseIds", testCases.stream()
+                .filter(testCase -> testCase != null && testCase.getId() != null)
+                .map(TestCase::getId)
+                .map(UUID::toString)
+                .toList());
         if (projectId != null) {
             details.put("projectId", String.valueOf(projectId));
         }
@@ -206,12 +247,40 @@ public class TmsTestCaseReadOnlyCommandExecutor implements DeterministicCommandE
                 text(testCase == null ? null : testCase.getExpectedResult())
         ));
         for (String token : tokens) {
-            String stem = lookupStem(token);
-            if (!haystack.contains(token) && !haystack.contains(stem)) {
+            if (!matchesLookupToken(haystack, token)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private boolean matchesLookupToken(String haystack, String token) {
+        String stem = lookupStem(token);
+        if (haystack.contains(token) || haystack.contains(stem)) {
+            return true;
+        }
+        if (token.startsWith("огранич")) {
+            return containsAny(haystack, "гран", "лимит", "максим");
+        }
+        if (token.startsWith("границ")) {
+            return containsAny(haystack, "огранич", "лимит", "максим");
+        }
+        if (token.startsWith("лимит")) {
+            return containsAny(haystack, "огранич", "гран", "максим");
+        }
+        return false;
+    }
+
+    private boolean containsAny(String value, String... candidates) {
+        if (value == null || candidates == null) {
+            return false;
+        }
+        for (String candidate : candidates) {
+            if (MultilingualCommandText.hasText(candidate) && value.contains(candidate)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<String> meaningfulTokens(String query) {

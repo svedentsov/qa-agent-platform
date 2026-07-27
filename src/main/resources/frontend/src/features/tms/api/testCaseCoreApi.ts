@@ -19,8 +19,15 @@ export const testCaseExists = async (id: string): Promise<boolean> => {
   return response.data;
 };
 
-export const getTestCasesByProject = async (projectId: string, page = 0, size = 20): Promise<TestCase[]> => {
-  const response = await api.get<TestCase[]>(`${BASE_URL}/projects/${projectId}/test-cases`);
+export const getTestCasesByProject = async (
+  projectId: string,
+  page = 0,
+  size = 20,
+  includeArchived = false,
+): Promise<TestCase[]> => {
+  const response = await api.get<TestCase[]>(`${BASE_URL}/projects/${projectId}/test-cases`, {
+    params: { includeArchived },
+  });
   return response.data;
 };
 

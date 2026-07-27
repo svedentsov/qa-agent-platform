@@ -28,6 +28,17 @@ final class ConversationHistoryAnswers {
         if (namedFact.isPresent()) {
             return Optional.of(AgentRuntimeDecision.finalAnswer(namedFact.get()));
         }
+        Optional<String> transformed = ConversationHistoryTransformations.answer(state.request().history(), query);
+        if (transformed.isPresent()) {
+            return Optional.of(AgentRuntimeDecision.finalAnswer(transformed.orElseThrow()));
+        }
+        Optional<String> boundaryFollowUp = BoundaryRequirementHistoryAnswers.answer(state.request().history(), query);
+        if (boundaryFollowUp.isPresent()) {
+            return Optional.of(AgentRuntimeDecision.finalAnswer(boundaryFollowUp.orElseThrow()));
+        }
+        if (looksLikeHistoryTransformationRequest(query)) {
+            return Optional.empty();
+        }
         if (!looksLikeHistoryQuestion(query)) {
             return Optional.empty();
         }
@@ -96,6 +107,20 @@ final class ConversationHistoryAnswers {
             "прошлое сообщен",
             "прошлый ответ",
             "из того ответа"
+        );
+    }
+
+    static boolean looksLikeHistoryTransformationRequest(String query) {
+        if (!looksLikeHistoryQuestion(query)) {
+            return false;
+        }
+        String normalized = query.toLowerCase(Locale.ROOT);
+        return containsAny(
+            normalized,
+            "переведи", "translate", "локализ",
+            "сравни", "compare", "difference", "различ",
+            "сожми", "сократи", "summarize", "summarise", "compress",
+            "переформулир", "rephrase", "измени формат", "change the format"
         );
     }
 

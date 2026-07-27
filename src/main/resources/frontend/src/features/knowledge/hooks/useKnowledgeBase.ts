@@ -8,6 +8,7 @@ import type { FileDto } from '../types/fileApiTypes';
 import type { KnowledgePage } from '../types/knowledgeApiTypes';
 import { UnifiedItem, TypeFilter, DateFilter, SortBy, SortDirection, KnowledgeStats, PaginationState } from '../types';
 import { naturalCompare } from '../utils';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 
 export function useKnowledgeBase(
     searchTerm: string,
@@ -238,12 +239,12 @@ export function useKnowledgeBase(
         }
     });
 
-    const handleBulkDelete = useCallback((selectedItems: UnifiedItem[]) => {
+    const handleBulkDelete = useCallback(async (selectedItems: UnifiedItem[]) => {
         if (selectedItems.length === 0) {
             toast('Выберите элементы для удаления');
             return;
         }
-        if (confirm(`Удалить ${selectedItems.length} выбранных элементов?`)) {
+        if (await confirmAction(`Удалить ${selectedItems.length} выбранных элементов?`)) {
             const pageIds = selectedItems.filter(i => i.type === 'page').map(i => i.id);
             const fileIds = selectedItems.filter(i => i.type === 'file').map(i => i.id);
 
@@ -306,7 +307,7 @@ export function useKnowledgeBase(
         toast.success(`Скачано ${downloadedCount} файлов`, { id: toastId });
     }, []);
 
-    const handleBulkReindex = useCallback((selectedItems: UnifiedItem[]) => {
+    const handleBulkReindex = useCallback(async (selectedItems: UnifiedItem[]) => {
         const pageIds = selectedItems.filter(i => i.type === 'page').map(i => i.id);
         const fileIds = selectedItems.filter(i => i.type === 'file').map(i => i.id);
 
@@ -317,7 +318,7 @@ export function useKnowledgeBase(
 
         const totalCount = pageIds.length + fileIds.length;
 
-        if (confirm(`Переиндексировать ${totalCount} выбранных элементов?`)) {
+        if (await confirmAction(`Переиндексировать ${totalCount} выбранных элементов?`)) {
             if (fileIds.length > 0) {
                 setReindexingIds(prev => {
                     const next = new Set(prev);
@@ -365,7 +366,7 @@ export function useKnowledgeBase(
         }
     }, [queryClient]);
 
-    const handleReindexFailed = useCallback((selectedItems: UnifiedItem[]) => {
+    const handleReindexFailed = useCallback(async (selectedItems: UnifiedItem[]) => {
         const failedIds = selectedItems
             .filter(i => selectedIds.has(i.id) && i.type === 'page' && i.status === 'FAILED')
             .map(i => i.id);
@@ -375,7 +376,7 @@ export function useKnowledgeBase(
             return;
         }
 
-        if (confirm(`Переиндексировать ${failedIds.length} записей со статусом "Ошибка"?`)) {
+        if (await confirmAction(`Переиндексировать ${failedIds.length} записей со статусом "Ошибка"?`)) {
             knowledgeApi.reindexKnowledgePages(failedIds)
                 .then(() => {
                     queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
@@ -424,13 +425,13 @@ export function useKnowledgeBase(
         fileInputRef.current?.click();
     }, []);
 
-    const handleDelete = useCallback((item: UnifiedItem) => {
+    const handleDelete = useCallback(async (item: UnifiedItem) => {
         if (item.type === 'page') {
-            if (confirm(`Удалить страницу "${item.title}"?`)) {
+            if (await confirmAction(`Удалить страницу "${item.title}"?`)) {
                 deletePageMutation.mutate(item.id);
             }
         } else {
-            if (confirm(`Удалить файл "${item.title}"?`)) {
+            if (await confirmAction(`Удалить файл "${item.title}"?`)) {
                 deleteFileMutation.mutate([item.id]);
             }
         }

@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Folder, Loader2, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Content } from '../../../components/containers';
+import { Button, Heading, SectionHeader, SidebarToggleButton } from '../../../components';
+import { SidebarLayoutShell } from '../../../components/containers';
 import { useRouter } from '../../../hooks/useRouter';
 import * as testCaseApi from '../../tms/api/testCaseApi';
 import { ProjectListSidebar } from '../../tms/components/ProjectListSidebar';
@@ -163,31 +164,41 @@ export const IssuesPage: React.FC = () => {
         </div>
     );
 
-    if (isLoading) {
-        return (
-            <div className={styles.pageWrapper}>
-                <div className={styles.loadingState}>
-                    <Loader2 className={styles.spinner} size={32} />
-                    <span>Загрузка проектов...</span>
-                </div>
-            </div>
-        );
-    }
-
     return (
         <div className={styles.pageWrapper}>
-            <div className={styles.layout}>
-                <ProjectListSidebar
-                    currentProjectId={selectedProjectId}
-                    projectHrefBase="/issues/projects"
-                    onSelectProject={handleSelectProject}
-                    onEditProject={handleEditProject}
-                    onArchiveProject={(projectId) => archiveProjectMutation.mutate(projectId)}
-                    onUnarchiveProject={(projectId) => unarchiveProjectMutation.mutate(projectId)}
-                />
-
-                <Content>
-                    {projects.length === 0 ? (
+            <SidebarLayoutShell
+                header={(
+                    <SectionHeader
+                        className={styles.pageHeader}
+                        isPageHeader
+                        icon={<SidebarToggleButton sidebarLabel="список проектов" />}
+                        title={<Heading level={2}>Задачи</Heading>}
+                        actions={selectedProjectId && !isLoading ? (
+                            <Button variant="primary" icon={<Plus size={16} />} onClick={handleCreateIssue}>
+                                Создать задачу
+                            </Button>
+                        ) : undefined}
+                    />
+                )}
+                sidebar={(
+                    <ProjectListSidebar
+                        currentProjectId={selectedProjectId}
+                        projectHrefBase="/issues/projects"
+                        onSelectProject={handleSelectProject}
+                        onEditProject={handleEditProject}
+                        onArchiveProject={(projectId) => archiveProjectMutation.mutate(projectId)}
+                        onUnarchiveProject={(projectId) => unarchiveProjectMutation.mutate(projectId)}
+                    />
+                )}
+                persistenceKey="issues-project-list"
+                workspaceClassName={styles.layout}
+            >
+                    {isLoading ? (
+                        <div className={styles.loadingState}>
+                            <Loader2 className={styles.spinner} size={32} />
+                            <span>Загрузка проектов...</span>
+                        </div>
+                    ) : projects.length === 0 ? (
                         renderNoProjectsState()
                     ) : selectedProjectId ? (
                         <IssuesListContent
@@ -203,8 +214,7 @@ export const IssuesPage: React.FC = () => {
                     ) : (
                         renderNoProjectSelected()
                     )}
-                </Content>
-            </div>
+            </SidebarLayoutShell>
 
             <IssueFormModal
                 isOpen={isIssueModalOpen}

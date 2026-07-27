@@ -60,6 +60,7 @@ import { ScrollOverlay } from './scroll/organisms/ScrollOverlay';
 import { useUserStore } from '../state/useUserStore';
 import { useAuditNavigationCapability } from '../features/audit/hooks/useAuditNavigationCapability';
 import { canUseAdminControlPlane, PERMISSIONS } from '../features/iam/permissions/permissionSelectors';
+import { confirmAction } from './confirmation/confirmAction';
 import styles from './RootSidebar.module.css';
 
 interface NavLeaf {
@@ -192,7 +193,7 @@ const NavItem = ({ href, label, icon, isActive, isKeyboardHidden, isSubItem }: N
     }, 0);
   }, []);
 
-  const navigateFromPress = useCallback((event: ReactMouseEvent<HTMLButtonElement> | ReactPointerEvent<HTMLButtonElement>) => {
+  const navigateFromPress = useCallback(async (event: ReactMouseEvent<HTMLButtonElement> | ReactPointerEvent<HTMLButtonElement>) => {
     const button = event.button ?? 0;
 
     if (event.ctrlKey || event.metaKey || button === 1) {
@@ -206,7 +207,7 @@ const NavItem = ({ href, label, icon, isActive, isKeyboardHidden, isSubItem }: N
     }
 
     if (isOnTestCaseEditPage && isTestCaseFormDirty) {
-      const confirmed = confirm('Есть несохраненные изменения в тест-кейсе. Покинуть страницу без сохранения?');
+      const confirmed = await confirmAction('Есть несохраненные изменения в тест-кейсе. Покинуть страницу без сохранения?');
       if (!confirmed) {
         return true;
       }
@@ -219,7 +220,8 @@ const NavItem = ({ href, label, icon, isActive, isKeyboardHidden, isSubItem }: N
   const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.pointerType && event.pointerType !== 'mouse') return;
     if (event.button !== 0 && event.button !== 1 && event.button !== undefined) return;
-    suppressNextClickRef.current = navigateFromPress(event);
+    suppressNextClickRef.current = true;
+    void navigateFromPress(event);
   };
 
   const handlePointerUp = () => clearSuppressedClick();
@@ -232,7 +234,7 @@ const NavItem = ({ href, label, icon, isActive, isKeyboardHidden, isSubItem }: N
       suppressNextClickRef.current = false;
       return;
     }
-    navigateFromPress(event);
+    void navigateFromPress(event);
   };
   const handleAuxClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (suppressNextClickRef.current) {
@@ -240,7 +242,7 @@ const NavItem = ({ href, label, icon, isActive, isKeyboardHidden, isSubItem }: N
       suppressNextClickRef.current = false;
       return;
     }
-    navigateFromPress(event);
+    void navigateFromPress(event);
   };
 
   return (

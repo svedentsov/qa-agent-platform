@@ -23,15 +23,29 @@ public final record AgentRuntimeApprovalPersistenceDetails(
         PendingApproval approval,
         boolean approvalPersisted,
         boolean approvalPersistenceError,
-        String errorType
+        String errorType,
+        String failureCode
 ) {
 
     public static AgentRuntimeApprovalPersistenceDetails persisted(PendingApproval approval) {
-        return new AgentRuntimeApprovalPersistenceDetails(approval, true, false, null);
+        return new AgentRuntimeApprovalPersistenceDetails(approval, true, false, null, null);
     }
 
     public static AgentRuntimeApprovalPersistenceDetails persistenceError(String errorType) {
-        return new AgentRuntimeApprovalPersistenceDetails(null, false, true, errorType);
+        return persistenceError(errorType, null);
+    }
+
+    public static AgentRuntimeApprovalPersistenceDetails persistenceError(
+            String errorType,
+            String failureCode
+    ) {
+        return new AgentRuntimeApprovalPersistenceDetails(
+                null,
+                false,
+                true,
+                errorType,
+                failureCode
+        );
     }
 
     public Map<String, Object> toMap() {
@@ -40,6 +54,7 @@ public final record AgentRuntimeApprovalPersistenceDetails(
         if (approvalPersistenceError) {
             details.put("approvalPersistenceError", true);
             putIfPresent(details, "errorType", errorType);
+            putIfPresent(details, "failureCode", failureCode);
             return AgentRuntimeImmutableMaps.copyNullableValues(details);
         }
         AgentRuntimeApprovalContextPayload context = AgentRuntimeApprovalContextPayload.lenient(approval);

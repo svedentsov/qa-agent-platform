@@ -13,7 +13,7 @@ final class ScheduleDeterministicCommandParser extends MultilingualCommandParser
     );
     private static final Pattern TEXT_ID = Pattern.compile(
             "(?iU)(?:scheduled\\s+job|schedule\\s+job|job|задач\\S*|джоб\\S*)"
-                    + "[\\s ]*(?:#|id|№|номер)?[\\s ]*(\\d+)"
+                    + "[\\s\u00A0]*(?:#|id|№|номер)?[\\s\u00A0]*(\\d+)"
     );
 
     ScheduleDeterministicCommandParser() {

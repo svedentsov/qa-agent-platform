@@ -24,6 +24,28 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ChatMessageDtoTest {
 
     @Test
+    void exposesOwnedAssistantMessageIdAsFeedbackTargetWhenLegacyAuditIdIsAbsent() {
+        UUID assistantId = UUID.randomUUID();
+        ChatMessage assistant = ChatMessage.builder()
+                .id(assistantId)
+                .sessionId(UUID.randomUUID())
+                .role(MessageRole.ASSISTANT)
+                .content("Answer.")
+                .createdAt(OffsetDateTime.now())
+                .build();
+        ChatMessage user = ChatMessage.builder()
+                .id(UUID.randomUUID())
+                .sessionId(assistant.getSessionId())
+                .role(MessageRole.USER)
+                .content("Question.")
+                .createdAt(OffsetDateTime.now())
+                .build();
+
+        assertThat(ChatMessageDto.fromEntity(assistant).requestId()).isEqualTo(assistantId.toString());
+        assertThat(ChatMessageDto.fromEntity(user).requestId()).isNull();
+    }
+
+    @Test
     void reloadKeepsStoredFastAgentCitationsWithoutTrustingRuntimeFallbacks() {
         SourceCitation stored = new SourceCitation(
                 "requirements.txt",

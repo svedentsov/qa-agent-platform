@@ -652,14 +652,76 @@ describe('ChatInput', () => {
         expect(onClearSelection).toHaveBeenCalled();
     });
 
-    it('uses an Enter shortcut affordance for message submission', () => {
+    it('shows a text-only submit button without an Enter icon', () => {
+        const tooltipRoot = document.createElement('div');
+        tooltipRoot.id = 'tooltip-root';
+        document.body.appendChild(tooltipRoot);
         renderInput();
 
+        setEditorText(screen.getByRole('textbox'), 'Проверить подсказку');
         const sendButton = screen.getByRole('button', { name: 'Отправить запрос' });
         const sendIcon = sendButton.querySelector('svg');
+        const tooltipText = tooltipRoot.textContent;
+        tooltipRoot.remove();
 
         expect(sendButton.textContent).toContain('Отправить');
-        expect(sendIcon?.classList.contains('lucide-corner-down-left')).toBe(true);
+        expect(sendIcon).toBeNull();
+        expect(tooltipText).toContain('Отправить запрос (Enter)');
+        expect(tooltipText).toContain('Новая строка (Shift + Enter)');
+    });
+
+    it('submits with Enter or Ctrl+Enter, but keeps Shift+Enter and IME composition in the composer', () => {
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        const editor = screen.getByRole('textbox');
+        setEditorText(editor, 'Проверить сочетание клавиш');
+
+        const plainEnter = createEvent.keyDown(editor, {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+        });
+        fireEvent(editor, plainEnter);
+
+        expect(plainEnter.defaultPrevented).toBe(true);
+        expect(onSendMessage).toHaveBeenCalledTimes(1);
+
+        setEditorText(editor, 'Добавить перенос строки');
+        const shiftEnter = createEvent.keyDown(editor, {
+            key: 'Enter',
+            shiftKey: true,
+            bubbles: true,
+            cancelable: true,
+        });
+        fireEvent(editor, shiftEnter);
+
+        expect(shiftEnter.defaultPrevented).toBe(false);
+        expect(onSendMessage).toHaveBeenCalledTimes(1);
+
+        setEditorText(editor, 'Сохранить прежнее сочетание клавиш');
+        const ctrlEnter = createEvent.keyDown(editor, {
+            key: 'Enter',
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+        });
+        fireEvent(editor, ctrlEnter);
+
+        expect(ctrlEnter.defaultPrevented).toBe(true);
+        expect(onSendMessage).toHaveBeenCalledTimes(2);
+
+        setEditorText(editor, 'Завершить ввод через IME');
+        const composingEnter = createEvent.keyDown(editor, {
+            key: 'Enter',
+            isComposing: true,
+            bubbles: true,
+            cancelable: true,
+        });
+        fireEvent(editor, composingEnter);
+
+        expect(composingEnter.defaultPrevented).toBe(false);
+        expect(onSendMessage).toHaveBeenCalledTimes(2);
     });
 
     it('disables submit for an empty composer without context', () => {
@@ -671,7 +733,7 @@ describe('ChatInput', () => {
 
         expect(sendButton.disabled).toBe(true);
 
-        fireEvent.keyDown(editor, { key: 'Enter' });
+        fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
         expect(onSendMessage).not.toHaveBeenCalled();
 
         setEditorText(editor, 'Проверить чеклист');
@@ -691,7 +753,7 @@ describe('ChatInput', () => {
         expect(sendButton.title).toBe('Выберите агента или введите команду');
         expect(screen.getByText('Выберите агента')).toBeTruthy();
 
-        fireEvent.keyDown(editor, { key: 'Enter' });
+        fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
         expect(onSendMessage).not.toHaveBeenCalled();
     });
 
@@ -762,7 +824,7 @@ describe('ChatInput', () => {
 
         const editor = screen.getByRole('textbox');
         setEditorText(editor, 'Run the agent workflow');
-        fireEvent.keyDown(editor, { key: 'Enter' });
+        fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
 
         expect(onSendMessage).toHaveBeenCalledWith('Run the agent workflow', undefined, undefined, [], undefined, 'CHAT', []);
     });
@@ -803,7 +865,7 @@ describe('ChatInput', () => {
 
         const editor = screen.getByRole('textbox');
         setEditorText(editor, 'Explain coverage gaps');
-        fireEvent.keyDown(editor, { key: 'Enter' });
+        fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
 
         expect(onSendMessage).toHaveBeenCalledWith('Explain coverage gaps', undefined, undefined, [], 'llama3.2:latest', 'AGENT', []);
         expect(window.localStorage.getItem('chat.selectedModelName')).toBe('llama3.2:latest');
@@ -820,7 +882,7 @@ describe('ChatInput', () => {
 
         const editor = screen.getByRole('textbox');
         setEditorText(editor, 'Use the default model');
-        fireEvent.keyDown(editor, { key: 'Enter' });
+        fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
 
         expect(onSendMessage).toHaveBeenCalledWith('Use the default model', undefined, undefined, [], undefined, 'AGENT', []);
     });
@@ -847,7 +909,7 @@ describe('ChatInput', () => {
 
         const editor = screen.getByRole('textbox');
         setEditorText(editor, 'Use auto model');
-        fireEvent.keyDown(editor, { key: 'Enter' });
+        fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
 
         expect(onSendMessage).toHaveBeenCalledWith('Use auto model', undefined, undefined, [], undefined, 'AGENT', []);
     });
@@ -1052,7 +1114,7 @@ describe('ChatInput', () => {
         expect(editor.querySelectorAll('.knowledge-lozenge')).toHaveLength(2);
 
         insertTextAtCaret(editor, 'Compare both sources');
-        fireEvent.keyDown(editor, { key: 'Enter' });
+        fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
 
         expect(onSendMessage).toHaveBeenCalledWith(
             'Compare both sources',
@@ -1116,7 +1178,7 @@ describe('ChatInput', () => {
 
         expect(screen.getByText('2 агента')).toBeTruthy();
 
-        fireEvent.keyDown(editor, { key: 'Enter' });
+        fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
 
         expect(onSendMessage).toHaveBeenCalledWith(
             '/E2EMultiAlpha\u00A0/E2EMultiBeta\u00A0Run combined review',
@@ -1177,7 +1239,7 @@ describe('ChatInput', () => {
             get: () => '/SkillfulAgent\u00A0Review this test',
         });
         fireEvent.input(editor);
-        fireEvent.keyDown(editor, { key: 'Enter' });
+        fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
 
         expect(onSendMessage).toHaveBeenCalledWith(
             '/SkillfulAgent\u00A0Review this test',
@@ -1692,11 +1754,11 @@ describe('ChatInput', () => {
 
         editor.textContent = 'first prompt';
         fireEvent.input(editor);
-        fireEvent.keyDown(editor, { key: 'Enter' });
+        fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
 
         editor.textContent = 'second prompt';
         fireEvent.input(editor);
-        fireEvent.keyDown(editor, { key: 'Enter' });
+        fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true });
 
         expect(onSendMessage).toHaveBeenCalledTimes(2);
         expect(editor.textContent).toBe('');

@@ -31,4 +31,15 @@ class LlmClientTest {
         assertThat(options.getFormat()).isEqualTo("json");
     }
 
+    @Test
+    void applyMaxOutputTokensSetsProviderPredictionLimit() {
+        LlmClient client = new LlmClient(null, null, null, null, null);
+        OllamaChatOptions options = ReflectionTestUtils.invokeMethod(client, "buildOptions", "local-model", false);
+
+        ReflectionTestUtils.invokeMethod(client, "applyMaxOutputTokens", options, 2048);
+
+        assertThat(options).isNotNull();
+        assertThat(options.getNumPredict()).isEqualTo(2048);
+    }
+
 }

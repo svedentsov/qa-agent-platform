@@ -570,7 +570,7 @@ public class ChatApplicationService implements AssistantIntentHandler {
     }
 
     private String normalizeSpaces(String value) {
-        return value.replace(' ', ' ');
+        return value.replace('\u00A0', ' ');
     }
 
     private String trimLeadingSpaces(String value) {

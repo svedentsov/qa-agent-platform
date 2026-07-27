@@ -32,11 +32,11 @@ final class AgentRuntimeExecutionContextFactory {
     );
     private static final Pattern TEST_CASE_TEXT_ID = Pattern.compile(
             "(?iU)(?:test\\s*[- ]?case|testcase|tms\\s+case|tc|тест[\\s\\-‑]*кейс\\S*|тест\\S*)"
-                    + "[\\s ]*(?:#|id|№|номер)?[\\s ]*(" + UUID_REGEX + ")"
+                    + "[\\s\u00A0]*(?:#|id|№|номер)?[\\s\u00A0]*(" + UUID_REGEX + ")"
     );
     private static final Pattern PROJECT_TEXT_ID = Pattern.compile(
             "(?iU)(?:project(?:\\s+id)?|projectId|проект\\S*)"
-                    + "[\\s ]*(?:#|id|№|:|=)?[\\s ]*(" + UUID_REGEX + ")"
+                    + "[\\s\u00A0]*(?:#|id|№|:|=)?[\\s\u00A0]*(" + UUID_REGEX + ")"
     );
     private static final Pattern ARCHITECTURE_PRINCIPLES = Pattern.compile(
             "(?is)(?:architecturePrinciples|architecture\\s+principles)\\s*[:=]\\s*"

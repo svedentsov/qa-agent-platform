@@ -1,5 +1,9 @@
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
+import type {
+  CSSProperties,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+} from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -25,6 +29,7 @@ interface AppProps {
   onToggleChatSidebar?: () => void;
   onCreateChat?: () => void;
   onRenameChat?: (newName: string) => void;
+  workspaceLeading?: ReactNode;
 }
 
 type ChatScrollLongPressDirection = 'up' | 'down';
@@ -38,6 +43,7 @@ export const App: FC<AppProps> = ({
   onToggleChatSidebar,
   onCreateChat,
   onRenameChat,
+  workspaceLeading,
 }) => {
   const { state, actions, refs, scroll } = useChatController({ sessionId });
   const sendMessage = actions.sendMessage;
@@ -282,18 +288,7 @@ export const App: FC<AppProps> = ({
     <div
         className={styles.chatContainer}
         style={chatContainerStyle}
-        onDragEnter={actions.handleDragEnter}
-        onDragOver={actions.handleDragOver}
-        onDragLeave={actions.handleDragLeave}
-        onDrop={actions.handleDrop}
     >
-      {state.isDragging && (
-          <div className={styles.dragOverlay}>
-              <UploadCloud className={styles.dragIcon} />
-              <span className={styles.dragMessage}>Отпустите файлы здесь</span>
-          </div>
-      )}
-
       <ChatHeader
         headerTitle={headerTitle}
         messages={state.messages}
@@ -305,147 +300,168 @@ export const App: FC<AppProps> = ({
         onRenameChat={onRenameChat}
         onToggleContentLayout={toggleContentLayout}
         onToggleGenerationMetrics={toggleGenerationMetrics}
+        branchOptions={state.branchOptions}
+        onSelectBranch={actions.selectBranchOption}
       />
 
-      <ScrollOverlay
-        className={chatMessageContainerClass}
-        ref={refs.containerRef}
-        hideHorizontalScrollbar
-        hideVerticalScrollbar={isComposerHovered}
-        hideScrollbarsWhenIdle
-        verticalOverlayScope="self"
-      >
-        <div className={messagesWrapperClass}>
-          {state.isLoading && (
-             <div className={styles.centered}>
-                 <div className={styles.spinner} role="status" aria-label="Загрузка истории" />
-             </div>
-          )}
-
-          {state.error && (
-             <div className={styles.errorAlert}>
-                 Не удалось загрузить историю: {(state.error as Error).message}
-             </div>
-          )}
-
-          {!state.isLoading && state.messages.length === 0 && (
-             <div className={styles.emptyState}>
-                 <div className={styles.emptyIconWrapper}>
-                    <MessageSquarePlus className={styles.emptyIcon} />
-                 </div>
-                 <h2 className={styles.emptyTitle}>Чем могу помочь?</h2>
-                 <p className={styles.emptyDescription}>
-                     Задайте вопрос, попросите сгенерировать код или загрузите документы для анализа.
-                 </p>
-             </div>
-          )}
-
-          {!state.isLoading && state.messages.map((msg) => (
-            <div
-              key={msg.id}
-              ref={node => turnNavigation.registerMessageNode(msg.id, node)}
-              className={`${styles.messageAnchor} ${chatViewStyles.messageAnchor}`}
-              data-chat-message-id={msg.id}
-              data-chat-message-type={msg.type}
-              data-task-id={msg.taskId || undefined}
-              data-status={msg.runtimeStatus || undefined}
-            >
-              <ChatMessage
-                sessionId={sessionId}
-                message={msg}
-                isLastInTurn={isLastMessage(msg.id)}
-                branchInfo={state.messageBranchInfo.get(msg.id)}
-                isEditing={state.editingMessageId === msg.id}
-                highlightTerm={debouncedSearchTerm}
-                actions={{
-                    onStartEdit: () => actions.setEditingMessageId(msg.id),
-                    onCancelEdit: () => actions.setEditingMessageId(null),
-                    onRegenerate: () => actions.regenerate(msg),
-                    onUpdateContent: actions.updateMessage,
-                    onDelete: () => actions.deleteMessage(msg.id),
-                    onSelectBranch: (childId) => actions.selectBranch(msg.parentId!, childId),
-                    onSendFeedback: (isHelpful) => msg.requestId && actions.sendFeedback({ requestId: msg.requestId, isHelpful })
-                }}
-                isFeedbackSending={state.isFeedbackSending}
-              />
+      <div className={styles.chatWorkspace} data-chat-workspace="true">
+        {workspaceLeading}
+        <div
+          className={styles.chatMain}
+          data-chat-main="true"
+          onDragEnter={actions.handleDragEnter}
+          onDragOver={actions.handleDragOver}
+          onDragLeave={actions.handleDragLeave}
+          onDrop={actions.handleDrop}
+        >
+          {state.isDragging && (
+            <div className={styles.dragOverlay}>
+              <UploadCloud className={styles.dragIcon} />
+              <span className={styles.dragMessage}>Отпустите файлы здесь</span>
             </div>
-          ))}
+          )}
 
-          {state.isStreaming && !state.messages.some(m => m.isStreaming) && (
-              <div className={styles.streamingMessage}>
-                  <div className={styles.thinkingIndicator}>
-                      <div className={styles.avatar} aria-hidden="true">🤖</div>
-                      <div className={styles.thinkingBubble}>
-                          <div className={styles.dotFlashing}></div>
+          <ScrollOverlay
+            className={chatMessageContainerClass}
+            ref={refs.containerRef}
+            hideHorizontalScrollbar
+            hideVerticalScrollbar={isComposerHovered}
+            hideScrollbarsWhenIdle
+            verticalOverlayScope="self"
+          >
+            <div className={messagesWrapperClass}>
+              {state.isLoading && (
+                 <div className={styles.centered}>
+                     <div className={styles.spinner} role="status" aria-label="Загрузка истории" />
+                 </div>
+              )}
+
+              {state.error && (
+                 <div className={styles.errorAlert}>
+                     Не удалось загрузить историю: {(state.error as Error).message}
+                 </div>
+              )}
+
+              {!state.isLoading && state.messages.length === 0 && (
+                 <div className={styles.emptyState}>
+                     <div className={styles.emptyIconWrapper}>
+                        <MessageSquarePlus className={styles.emptyIcon} />
+                     </div>
+                     <h2 className={styles.emptyTitle}>Чем могу помочь?</h2>
+                     <p className={styles.emptyDescription}>
+                         Задайте вопрос, попросите сгенерировать код или загрузите документы для анализа.
+                     </p>
+                 </div>
+              )}
+
+              {!state.isLoading && state.messages.map((msg) => (
+                <div
+                  key={msg.id}
+                  ref={node => turnNavigation.registerMessageNode(msg.id, node)}
+                  className={`${styles.messageAnchor} ${chatViewStyles.messageAnchor}`}
+                  data-chat-message-id={msg.id}
+                  data-chat-message-type={msg.type}
+                  data-task-id={msg.taskId || undefined}
+                  data-status={msg.runtimeStatus || undefined}
+                >
+                  <ChatMessage
+                    sessionId={sessionId}
+                    message={msg}
+                    isLastInTurn={isLastMessage(msg.id)}
+                    branchInfo={state.messageBranchInfo.get(msg.id)}
+                    isEditing={state.editingMessageId === msg.id}
+                    highlightTerm={debouncedSearchTerm}
+                    actions={{
+                        onStartEdit: () => actions.setEditingMessageId(msg.id),
+                        onCancelEdit: () => actions.setEditingMessageId(null),
+                        onRegenerate: () => actions.regenerate(msg),
+                        onUpdateContent: actions.updateMessage,
+                        onDelete: () => actions.deleteMessage(msg.id),
+                        onSelectBranch: (childId) => actions.selectBranch(msg.parentId!, childId),
+                        onSendFeedback: (isHelpful) => msg.requestId && actions.sendFeedback({ requestId: msg.requestId, isHelpful })
+                    }}
+                    isFeedbackSending={state.isFeedbackSending}
+                  />
+                </div>
+              ))}
+
+              {state.isStreaming && !state.messages.some(m => m.isStreaming) && (
+                  <div className={styles.streamingMessage}>
+                      <div className={styles.thinkingIndicator}>
+                          <div className={styles.avatar} aria-hidden="true">🤖</div>
+                          <div className={styles.thinkingBubble}>
+                              <div className={styles.dotFlashing}></div>
+                          </div>
                       </div>
                   </div>
-              </div>
-          )}
-          {state.messages.length > 0 && (
-            <div className={styles.composerUnderlaySpacer} aria-hidden="true" />
-          )}
-          <div ref={refs.messagesEndRef} />
-        </div>
-      </ScrollOverlay>
+              )}
+              {state.messages.length > 0 && (
+                <div className={styles.composerUnderlaySpacer} aria-hidden="true" />
+              )}
+              <div ref={refs.messagesEndRef} />
+            </div>
+          </ScrollOverlay>
 
-      <div className={styles.chatInputOverlay} ref={composerOverlayRef}>
-        {shouldShowChatScrollControls && (
-          <div className={chatScrollControlsClass} aria-label="Навигация по чату">
-            <button
-              type="button"
-              data-button-height="auto"
-              data-button-width="auto"
-              className={scrollUpButtonClassName}
-              onPointerDown={(event) => handleScrollButtonPointerDown('up', event)}
-              onPointerUp={(event) => handleScrollButtonPointerUp('up', event)}
-              onPointerCancel={resetScrollButtonLongPress}
-              onClick={handleScrollUpClick}
-              disabled={!canScrollUp}
-              aria-label="Прокрутить к предыдущему сообщению пользователя"
+          <div className={styles.chatInputOverlay} ref={composerOverlayRef}>
+            {shouldShowChatScrollControls && (
+              <div className={chatScrollControlsClass} aria-label="Навигация по чату">
+                <button
+                  type="button"
+                  data-button-height="auto"
+                  data-button-width="auto"
+                  className={scrollUpButtonClassName}
+                  onPointerDown={(event) => handleScrollButtonPointerDown('up', event)}
+                  onPointerUp={(event) => handleScrollButtonPointerUp('up', event)}
+                  onPointerCancel={resetScrollButtonLongPress}
+                  onClick={handleScrollUpClick}
+                  disabled={!canScrollUp}
+                  aria-label="Прокрутить к предыдущему сообщению пользователя"
+                >
+                  <ArrowUp size={18} strokeWidth={2} />
+                </button>
+                <button
+                  type="button"
+                  data-button-height="auto"
+                  data-button-width="auto"
+                  className={scrollDownButtonClassName}
+                  onPointerDown={(event) => handleScrollButtonPointerDown('down', event)}
+                  onPointerUp={(event) => handleScrollButtonPointerUp('down', event)}
+                  onPointerCancel={resetScrollButtonLongPress}
+                  onClick={handleScrollDownClick}
+                  disabled={!canScrollDown}
+                  aria-label="Прокрутить к следующему сообщению пользователя"
+                >
+                  <ArrowDown size={18} strokeWidth={2} />
+                </button>
+              </div>
+            )}
+            <div
+              ref={composerHoverTargetRef}
+              className={styles.chatInputHoverTarget}
             >
-              <ArrowUp size={18} strokeWidth={2} />
-            </button>
-            <button
-              type="button"
-              data-button-height="auto"
-              data-button-width="auto"
-              className={scrollDownButtonClassName}
-              onPointerDown={(event) => handleScrollButtonPointerDown('down', event)}
-              onPointerUp={(event) => handleScrollButtonPointerUp('down', event)}
-              onPointerCancel={resetScrollButtonLongPress}
-              onClick={handleScrollDownClick}
-              disabled={!canScrollDown}
-              aria-label="Прокрутить к следующему сообщению пользователя"
-            >
-              <ArrowDown size={18} strokeWidth={2} />
-            </button>
+              <ChatInput
+                key={sessionId}
+                onSendMessage={actions.sendMessage}
+                isLoading={state.isStreaming}
+                onStopGenerating={actions.stopGenerating}
+                onRequestRuntimeStatus={actions.requestRuntimeStatus}
+                onSteerRuntime={actions.steerRuntime}
+                onApproveRuntime={actions.approveRuntime}
+                onRejectRuntime={actions.rejectRuntime}
+                onCancelRuntime={actions.cancelRuntime}
+                onResumeRuntime={actions.resumeRuntime}
+                onUpload={actions.uploadFile}
+                uploadFailures={state.uploadFailures}
+                onRetryUpload={actions.retryUpload}
+                onDismissUpload={actions.dismissUpload}
+                onToggleFileSelection={actions.toggleFileSelection}
+                isUploading={state.isUploading}
+                selectedFileIds={state.selectedFileIds}
+                onClearSelection={actions.clearFileSelection}
+                layoutMode={contentLayout}
+              />
+            </div>
           </div>
-        )}
-        <div
-          ref={composerHoverTargetRef}
-          className={styles.chatInputHoverTarget}
-        >
-          <ChatInput
-            key={sessionId}
-            onSendMessage={actions.sendMessage}
-            isLoading={state.isStreaming}
-            onStopGenerating={actions.stopGenerating}
-            onRequestRuntimeStatus={actions.requestRuntimeStatus}
-            onSteerRuntime={actions.steerRuntime}
-            onApproveRuntime={actions.approveRuntime}
-            onRejectRuntime={actions.rejectRuntime}
-            onCancelRuntime={actions.cancelRuntime}
-            onResumeRuntime={actions.resumeRuntime}
-            onUpload={actions.uploadFile}
-            uploadFailures={state.uploadFailures}
-            onRetryUpload={actions.retryUpload}
-            onDismissUpload={actions.dismissUpload}
-            onToggleFileSelection={actions.toggleFileSelection}
-            isUploading={state.isUploading}
-            selectedFileIds={state.selectedFileIds}
-            onClearSelection={actions.clearFileSelection}
-            layoutMode={contentLayout}
-          />
         </div>
       </div>
     </div>

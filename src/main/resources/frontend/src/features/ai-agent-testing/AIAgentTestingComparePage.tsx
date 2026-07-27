@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@fluentui/react-components';
+import { AppPageHeader } from '../../components/fluent/AppPageHeader';
 import {
   Activity,
   ArrowLeft,
@@ -86,40 +87,73 @@ export const AIAgentTestingComparePage: React.FC = () => {
 
   if (!params.candidateRunId) {
     return (
-      <div className={styles.page}>
-        <StateCard
-          icon={<TriangleAlert size={22} />}
-          title="Не выбран запуск-кандидат"
-          message="Для сравнения нужен ID запуска-кандидата в параметре rightRunId, candidateRunId, right или runId."
-          actionLabel="Открыть обзор"
-          onAction={() => navigate('/ai-agent-testing')}
+      <div className={styles.page} data-agent-testing-page="compare">
+        <AppPageHeader
+          title="Сравнение с эталоном"
+          description="Выберите запуск-кандидат для сопоставления с эталоном."
+          actions={(
+            <Button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing')} aria-label="К обзору тестирования">
+              <ArrowLeft size={17} />
+            </Button>
+          )}
         />
+        <div className={styles.content} data-agent-testing-body="true">
+          <StateCard
+            icon={<TriangleAlert size={22} />}
+            title="Не выбран запуск-кандидат"
+            message="Для сравнения нужен ID запуска-кандидата в параметре rightRunId, candidateRunId, right или runId."
+            actionLabel="Открыть обзор"
+            onAction={() => navigate('/ai-agent-testing')}
+          />
+        </div>
       </div>
     );
   }
 
   if (comparisonQuery.isLoading) {
     return (
-      <div className={styles.page}>
-        <StateCard
-          icon={<GitCompare size={22} />}
-          title="Собираем сравнение"
-          message="Загружаем кандидата, эталон, метрики, проверки, историю итогового балла и рекомендацию."
+      <div className={styles.page} data-agent-testing-page="compare">
+        <AppPageHeader
+          title="Сравнение с эталоном"
+          description="Загружаем кандидата, эталон и метрики."
+          actions={(
+            <Button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing')} aria-label="К обзору тестирования">
+              <ArrowLeft size={17} />
+            </Button>
+          )}
         />
+        <div className={styles.content} data-agent-testing-body="true">
+          <StateCard
+            icon={<GitCompare size={22} />}
+            title="Собираем сравнение"
+            message="Загружаем кандидата, эталон, метрики, проверки, историю итогового балла и рекомендацию."
+          />
+        </div>
       </div>
     );
   }
 
   if (comparisonQuery.isError || !comparisonQuery.data) {
     return (
-      <div className={styles.page}>
-        <StateCard
-          icon={<TriangleAlert size={22} />}
-          title="Сравнение недоступно"
-          message="Проверьте идентификаторы прогонов или повторите запрос."
-          actionLabel="Повторить"
-          onAction={() => comparisonQuery.refetch()}
+      <div className={styles.page} data-agent-testing-page="compare">
+        <AppPageHeader
+          title="Сравнение с эталоном"
+          description="Данные сравнения временно недоступны."
+          actions={(
+            <Button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing')} aria-label="К обзору тестирования">
+              <ArrowLeft size={17} />
+            </Button>
+          )}
         />
+        <div className={styles.content} data-agent-testing-body="true">
+          <StateCard
+            icon={<TriangleAlert size={22} />}
+            title="Сравнение недоступно"
+            message="Проверьте идентификаторы прогонов или повторите запрос."
+            actionLabel="Повторить"
+            onAction={() => comparisonQuery.refetch()}
+          />
+        </div>
       </div>
     );
   }
@@ -171,29 +205,18 @@ export const AIAgentTestingComparePage: React.FC = () => {
   ];
 
   return (
-    <div className={styles.page}>
-      <div className={styles.content}>
-        <header className={styles.header}>
-          <div className={styles.titleStack}>
-            <nav className={styles.breadcrumbs} aria-label="Навигация">
-              {data.breadcrumbs.map((crumb) => (
-                <Button
-                  key={crumb.label}
-                  type="button"
-                  disabled={crumb.current || !crumb.path}
-                  onClick={() => crumb.path && navigate(crumb.path)}
-                >
-                  {crumb.label}
-                </Button>
-              ))}
-            </nav>
-            <div className={styles.titleRow}>
-              <Button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing')}>
-                <ArrowLeft size={17} />
-              </Button>
-              <h1>Сравнение с эталоном</h1>
-            </div>
-          </div>
+    <div className={styles.page} data-agent-testing-page="compare">
+      <AppPageHeader
+        title="Сравнение с эталоном"
+        description="Сопоставление результата прогона с действующим эталоном и диагностическими данными."
+        actions={(
+          <Button type="button" className={styles.iconButton} onClick={() => navigate('/ai-agent-testing')} aria-label="К обзору тестирования">
+            <ArrowLeft size={17} />
+          </Button>
+        )}
+      />
+      <div className={styles.content} data-agent-testing-body="true">
+        <div className={styles.commandBar} data-agent-testing-toolbar="true">
           <div className={styles.headerActions}>
             <Button
               type="button"
@@ -223,7 +246,7 @@ export const AIAgentTestingComparePage: React.FC = () => {
               {rerunMutation.isPending ? 'Запускаем' : 'Запустить повторно'}
             </Button>
           </div>
-        </header>
+        </div>
 
         <div className={styles.tabs} role="tablist" aria-label="Разделы сравнения">
           {data.tabs.map((tab) => (

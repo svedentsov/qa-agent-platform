@@ -52,6 +52,7 @@ export interface EvaluationContext {
 
 export interface DocumentInfo {
   id: string;
+  externalId?: string;
   title: string;
   documentType: string;
   sourceSystem: string;
@@ -206,6 +207,16 @@ export async function getRequirementLinks(requirementId: string): Promise<Tracea
  */
 export async function getDocumentIncomingLinks(documentId: string): Promise<TraceabilityLinkDto[]> {
   const response = await api.get<TraceabilityLinkDto[]>(`${BASE_URL}/links/document/${documentId}/incoming`);
+  return response.data;
+}
+
+/**
+ * Получить TMS-связи страницы Knowledge по публичному ID страницы.
+ */
+export async function getKnowledgePageLinks(knowledgePageId: string): Promise<TraceabilityLinkDto[]> {
+  const response = await api.get<TraceabilityLinkDto[]>(
+    `${BASE_URL}/links/knowledge-page/${knowledgePageId}`
+  );
   return response.data;
 }
 

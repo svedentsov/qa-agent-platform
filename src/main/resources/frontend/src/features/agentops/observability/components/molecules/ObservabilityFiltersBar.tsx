@@ -61,42 +61,8 @@ export const ObservabilityFiltersBar: React.FC<ObservabilityFiltersBarProps> = (
     ];
   }, [formatRange, periodLabel]);
 
-  const advancedFilters = (
-    <>
-      <Field
-        label="UUID проекта"
-        validationState={isProjectIdValid ? 'none' : 'error'}
-        validationMessage={isProjectIdValid ? undefined : 'Введите корректный UUID проекта'}
-      >
-        <Input
-          value={projectId}
-          onChange={(_, data) => onProjectIdChange(data.value)}
-          placeholder="UUID проекта"
-          aria-invalid={!isProjectIdValid}
-        />
-      </Field>
-      <Field label="Группа агента">
-        <Input
-          value={agentGroup}
-          onChange={(_, data) => onAgentGroupChange(data.value)}
-          placeholder="Например, L4"
-        />
-      </Field>
-      <Field label="Модель">
-        <Input
-          value={model}
-          onChange={(_, data) => onModelChange(data.value)}
-          placeholder="Например, gpt-4o"
-        />
-      </Field>
-    </>
-  );
-
   return (
-    <MetricsFilterBar
-      label="Фильтры стоимости и скорости"
-      advancedFilters={advancedFilters}
-    >
+    <MetricsFilterBar label="Фильтры стоимости и скорости">
       <Field label="Период">
         <Select
           value={periodPreset}
@@ -138,6 +104,35 @@ export const ObservabilityFiltersBar: React.FC<ObservabilityFiltersBarProps> = (
           <option value="day">День</option>
           <option value="week">Неделя</option>
         </Select>
+      </Field>
+
+      <Field
+        label="UUID проекта"
+        validationState={isProjectIdValid ? 'none' : 'error'}
+        validationMessage={isProjectIdValid ? undefined : 'Введите корректный UUID проекта'}
+      >
+        <Input
+          value={projectId}
+          onChange={(_, data) => onProjectIdChange(data.value)}
+          placeholder="UUID проекта"
+          aria-invalid={!isProjectIdValid}
+        />
+      </Field>
+
+      <Field label="Группа агента">
+        <Input
+          value={agentGroup}
+          onChange={(_, data) => onAgentGroupChange(data.value)}
+          placeholder="Например, L4"
+        />
+      </Field>
+
+      <Field label="Модель">
+        <Input
+          value={model}
+          onChange={(_, data) => onModelChange(data.value)}
+          placeholder="Например, gpt-4o"
+        />
       </Field>
     </MetricsFilterBar>
   );

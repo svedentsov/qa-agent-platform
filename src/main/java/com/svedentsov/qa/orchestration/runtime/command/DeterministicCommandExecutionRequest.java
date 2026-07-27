@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime.command;
 
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
+
 import java.util.Map;
 import java.util.Objects;
 
@@ -8,7 +10,8 @@ import java.util.Objects;
  */
 public record DeterministicCommandExecutionRequest(
         DeterministicCommandExtraction command,
-        Map<String, Object> context
+        Map<String, Object> context,
+        AgentRuntimeState runtimeState
 ) {
     public static final String CONFIRMED_CONTEXT_KEY = "confirmed";
     public static final String APPROVAL_SATISFIED_CONTEXT_KEY = "approvalSatisfied";
@@ -18,8 +21,15 @@ public record DeterministicCommandExecutionRequest(
         context = context == null ? Map.of() : Map.copyOf(context);
     }
 
+    public DeterministicCommandExecutionRequest(
+            DeterministicCommandExtraction command,
+            Map<String, Object> context
+    ) {
+        this(command, context, null);
+    }
+
     public DeterministicCommandExecutionRequest(DeterministicCommandExtraction command) {
-        this(command, Map.of());
+        this(command, Map.of(), null);
     }
 
     public boolean confirmed() {

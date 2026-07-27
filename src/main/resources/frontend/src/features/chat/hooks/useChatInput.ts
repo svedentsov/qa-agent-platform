@@ -388,7 +388,13 @@ export const useChatInput = ({
         if (promptMenu.handleKeyDown(e)) return;
         if (handleHistoryNavigation(e)) return;
 
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (
+            e.key === 'Enter'
+            && !e.shiftKey
+            && !e.altKey
+            && !e.metaKey
+            && !e.nativeEvent.isComposing
+        ) {
             e.preventDefault();
             submitMessage();
         }

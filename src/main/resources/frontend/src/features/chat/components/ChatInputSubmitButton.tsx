@@ -1,6 +1,6 @@
 import { FC, ReactNode } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { CornerDownLeft, Square } from 'lucide-react';
+import { Square } from 'lucide-react';
 import { Tooltip } from '../../../components/Tooltip';
 import styles from './ChatInput.module.css';
 
@@ -49,10 +49,7 @@ export const ChatInputSubmitButton: FC<ChatInputSubmitButtonProps> = ({
                         <span className={styles.submitButtonLabel}>Стоп</span>
                     </>
                 ) : (
-                    <>
-                        <span className={styles.submitButtonLabel}>Отправить</span>
-                        <CornerDownLeft size={16} aria-hidden="true" />
-                    </>
+                    <span className={styles.submitButtonLabel}>Отправить</span>
                 )}
             </button>
         </Tooltip>

@@ -4,6 +4,7 @@ import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
 
 import com.svedentsov.qa.issues.api.dto.IssueAssignmentDto;
 import com.svedentsov.qa.issues.application.service.IssueAssignmentService;
+import com.svedentsov.qa.issues.application.service.IssueProjectScopeAuthorizer;
 import com.svedentsov.qa.issues.domain.entity.IssueAssignment;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -21,10 +22,12 @@ import java.util.UUID;
 public class IssueAssignmentController {
 
     private final IssueAssignmentService assignmentService;
+    private final IssueProjectScopeAuthorizer scopeAuthorizer;
 
     @GetMapping
     public Flux<IssueAssignmentDto> getAssignmentsByIssue(@PathVariable UUID IssueId) {
-        return assignmentService.getAssignmentsByIssue(IssueId);
+        return scopeAuthorizer.requireIssueAccess(IssueId)
+                .thenMany(Flux.defer(() -> assignmentService.getAssignmentsByIssue(IssueId)));
     }
 
     @PostMapping
@@ -32,13 +35,14 @@ public class IssueAssignmentController {
                                                 @RequestBody IssueAssignmentDto assignmentDto,
                                                 @CurrentUser String assignedBy) {
         // Extract fields from record - record uses accessor methods without "get" prefix
-        return assignmentService.assignIssue(
-                IssueId,
-                assignmentDto.assigneeId(),
-                assignmentDto.assigneeType(),
-                assignedBy,
-                assignmentDto.agentType()
-        );
+        return scopeAuthorizer.requireIssueAccess(IssueId)
+                .then(Mono.defer(() -> assignmentService.assignIssue(
+                        IssueId,
+                        assignmentDto.assigneeId(),
+                        assignmentDto.assigneeType(),
+                        assignedBy,
+                        assignmentDto.agentType()
+                )));
     }
 
     @PutMapping("/{assignmentId}/status")
@@ -48,13 +52,20 @@ public class IssueAssignmentController {
                                                            @RequestBody(required = false) String result) {
         // Convert string status to enum
         IssueAssignment.AssignmentStatus assignmentStatus = IssueAssignment.AssignmentStatus.valueOf(status);
-        return assignmentService.updateAssignmentStatus(assignmentId, assignmentStatus, result, null);
+        return scopeAuthorizer.requireIssueAccess(IssueId)
+                .then(Mono.defer(() -> assignmentService.updateAssignmentStatus(
+                        assignmentId,
+                        assignmentStatus,
+                        result,
+                        null
+                )));
     }
 
     @DeleteMapping("/{assignmentId}")
     public Mono<Void> unassignIssue(@PathVariable UUID IssueId,
                                     @PathVariable UUID assignmentId,
                                     @CurrentUser String removedBy) {
-        return assignmentService.removeAssignment(assignmentId);
+        return scopeAuthorizer.requireIssueAccess(IssueId)
+                .then(Mono.defer(() -> assignmentService.removeAssignment(assignmentId)));
     }
 }

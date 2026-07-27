@@ -15,6 +15,7 @@ import {
   BarChart3,
   ArrowLeft
 } from 'lucide-react';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import toast from 'react-hot-toast';
 import * as api from '../api/traceabilityApi';
 import { TraceabilityLinkDto, getLinkTypeLabel, getSourceSystemLabel, evaluateLinkConfidence, LinkConfidenceResult } from '../api/traceabilityApi';
@@ -196,9 +197,9 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
   };
 
   // Обработчик удаления связи
-  const handleDeleteLink = (link: TraceabilityLinkDto) => {
+  const handleDeleteLink = async (link: TraceabilityLinkDto) => {
     const docTitle = link.document?.title || 'документом';
-    if (confirm(`Удалить связь с "${docTitle}"?`)) {
+    if (await confirmAction(`Удалить связь с "${docTitle}"?`)) {
       deleteMutation.mutate(link.id);
     }
   };

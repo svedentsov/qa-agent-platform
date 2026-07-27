@@ -182,6 +182,15 @@ public class TraceabilityController {
     }
 
     /**
+     * Получить входящие TMS-связи для страницы Knowledge по публичному ID страницы.
+     */
+    @GetMapping("/links/knowledge-page/{knowledgePageId}")
+    public Flux<TraceabilityLinkDto> getKnowledgePageLinks(@PathVariable UUID knowledgePageId) {
+        return traceabilityService.getKnowledgePageIncomingLinks(knowledgePageId)
+                .map(tuple -> TraceabilityLinkDto.from(tuple.link()));
+    }
+
+    /**
      * Получить связи для проекта
      */
     @GetMapping("/links/project/{projectId}")

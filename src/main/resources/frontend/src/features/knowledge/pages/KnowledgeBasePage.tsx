@@ -1,6 +1,8 @@
 import React, { FC, useState, useCallback, useEffect } from 'react';
 import { useMemo } from 'react';
 import { UploadCloud, Settings, Upload } from 'lucide-react';
+import { Heading, SectionHeader, SidebarToggleButton } from '../../../components';
+import { SidebarLayoutShell } from '../../../components/containers';
 import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import { useFileUpload } from '../hooks/useFileUpload';
 import { useKnowledgeBase } from '../hooks/useKnowledgeBase';
@@ -235,29 +237,34 @@ export const KnowledgeBasePage: FC = () => {
 
     return (
         <div className={containerClass}>
-            <div
-                className={sharedStyles.layout}
+            <SidebarLayoutShell
+                header={(
+                    <SectionHeader
+                        isPageHeader
+                        icon={<SidebarToggleButton sidebarLabel="дерево базы знаний" />}
+                        title={<Heading level={2}>База знаний</Heading>}
+                    />
+                )}
+                sidebar={(
+                    <KnowledgeTreeSidebar
+                        className={sharedStyles.knowledgeTransitionSidebar}
+                        currentSpaceId={selectedSpaceId}
+                        onSelectSpace={handleSelectSpace}
+                        items={treeItems}
+                        isTreeLoading={isTreeLoading}
+                        activeItemId={selectedIds.size === 1 ? Array.from(selectedIds)[0] : null}
+                        onOpenItem={handleView}
+                    />
+                )}
+                persistenceKey="knowledge-tree"
+                workspaceClassName={sharedStyles.layout}
+                contentClassName={`${sharedStyles.content} ${sharedStyles.knowledgeTransitionContent}`}
+                contentProps={{ 'data-knowledge-transition-content': 'true' }}
                 onDragEnter={handleDragEnter}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
             >
-                {/* Left Sidebar */}
-                <KnowledgeTreeSidebar
-                    className={sharedStyles.knowledgeTransitionSidebar}
-                    currentSpaceId={selectedSpaceId}
-                    onSelectSpace={handleSelectSpace}
-                    items={treeItems}
-                    isTreeLoading={isTreeLoading}
-                    activeItemId={selectedIds.size === 1 ? Array.from(selectedIds)[0] : null}
-                    onOpenItem={handleView}
-                />
-
-                {/* Right Content */}
-                <div
-                    className={`${sharedStyles.content} ${sharedStyles.knowledgeTransitionContent}`}
-                    data-knowledge-transition-content="true"
-                >
                     {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
 
                     {isDragActive && (
@@ -418,8 +425,7 @@ export const KnowledgeBasePage: FC = () => {
                     />
 
                     <FileViewerModal file={viewingFile} onClose={() => setViewingFile(null)} />
-                </div>
-            </div>
+            </SidebarLayoutShell>
         </div>
     );
 };

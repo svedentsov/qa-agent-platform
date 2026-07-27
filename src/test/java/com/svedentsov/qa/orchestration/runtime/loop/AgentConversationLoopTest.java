@@ -752,6 +752,50 @@ class AgentConversationLoopTest {
     }
 
     @Test
+    void failedDeterministicMutationTerminatesWithoutPlannerFallback() {
+        AgentConversationLoop loop = loop();
+        UUID taskId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        UUID projectId = UUID.fromString("25f2ff16-4aa4-43e3-83fc-a9ed894becdc");
+        AgentRuntimeState state = state(
+                sessionId,
+                "Создай в TMS-проекте " + projectId
+                        + " тест-кейс «Граница 37/38». Сохрани тест-кейс в TMS."
+        );
+        AgentRuntimeObservation observation = new AgentRuntimeObservation(
+                "DETERMINISTIC_COMMAND",
+                AgentRuntimeObservation.Status.FAILURE,
+                "Не удалось выполнить детерминированную команду: IllegalStateException",
+                Map.of(
+                        "terminalAnswer", true,
+                        "terminalAnswerReason", "DETERMINISTIC_COMMAND_EXECUTION_FAILED",
+                        "commandStatus", "FAILED"
+                )
+        );
+
+        when(controlInbox.drain(eq(taskId), eq(sessionId))).thenReturn(List.of());
+        when(executionEngine.execute(
+                any(AgentRuntimeDecision.class),
+                any(AgentRuntimeState.class),
+                eq(taskId)
+        )).thenReturn(Mono.just(observation));
+
+        StepVerifier.create(loop.run(state, taskId, new ArrayList<>()))
+                .assertNext(result -> {
+                    assertThat(result.status()).isEqualTo(AgentRuntimeStatus.FAILED);
+                    assertThat(result.finalAnswer()).isEqualTo(observation.summary());
+                })
+                .verifyComplete();
+
+        verify(executionEngine).execute(
+                any(AgentRuntimeDecision.class),
+                any(AgentRuntimeState.class),
+                eq(taskId)
+        );
+        verifyNoInteractions(planner, llmClient);
+    }
+
+    @Test
     void executableDecisionsPairWithObservationsUsingDistinctRuntimeToolCallIds() {
         AgentConversationLoop loop = loop();
         UUID sessionId = UUID.randomUUID();

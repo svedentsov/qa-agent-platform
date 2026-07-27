@@ -110,6 +110,7 @@ public class KnowledgePageCommandExecutor implements DeterministicCommandExecuto
         page.setId(existing.getId());
         page.setTitle(existing.getTitle());
         page.setContent(KnowledgePageCommandFields.CONTENT.equals(field) ? value : existing.getContent());
+        page.setEditRevision(existing.getEditRevision());
         page.setChangeDescription(KnowledgePageCommandFields.CHANGE_DESCRIPTION.equals(field) ? value : existing.getChangeDescription());
         page.setSourceFileId(existing.getSourceFileId());
         page.setSpaceId(existing.getSpaceId());

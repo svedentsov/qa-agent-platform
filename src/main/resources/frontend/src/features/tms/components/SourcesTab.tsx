@@ -9,6 +9,7 @@ import { TraceabilityLinkDto, LinkConfidenceResult, evaluateLinkConfidence } fro
 import { api as fileApi } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
 import { FileDto } from '../../../types';
+import { confirmAction } from '@/components/confirmation/confirmAction';
 import { SourceTypeType, TestCase } from '../types';
 import styles from './shared/SourceTraceability.module.css';
 
@@ -179,14 +180,14 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
     },
   });
 
-  const handleDeleteSource = (sourceId: string, sourceTitle: string) => {
-    if (confirm(`Удалить источник "${sourceTitle}"? Это действие нельзя отменить.`)) {
+  const handleDeleteSource = async (sourceId: string, sourceTitle: string) => {
+    if (await confirmAction(`Удалить источник "${sourceTitle}"? Это действие нельзя отменить.`)) {
       deleteMutation.mutate(sourceId);
     }
   };
 
-  const handleUnlinkFile = (fileId: string, fileName: string) => {
-    if (confirm(`Отвязать файл "${fileName}" от проекта?`)) {
+  const handleUnlinkFile = async (fileId: string, fileName: string) => {
+    if (await confirmAction(`Отвязать файл "${fileName}" от проекта?`)) {
       unlinkFileMutation.mutate(fileId);
     }
   };
