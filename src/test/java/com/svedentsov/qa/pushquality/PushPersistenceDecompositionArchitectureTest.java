@@ -1,0 +1,152 @@
+package com.svedentsov.qa.pushquality;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@Tag("push-quality-architecture")
+class PushPersistenceDecompositionArchitectureTest {
+
+    private static final Path APPLICATION = Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/application"
+    );
+    private static final Path INFRASTRUCTURE = Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/infrastructure"
+    );
+
+    @Test
+    void compatibilityFacadesOwnTheOnlyOuterTransactionBoundary()
+            throws IOException {
+        String rowFacade = read("PostgresPushRowEvaluationRepository.java");
+        String rowPersistence = read(
+                "PostgresPushRowEvaluationPersistence.java"
+        );
+        String evaluationFacade = read(
+                "PostgresPushEvaluationRepository.java"
+        );
+        String evaluationPersistence = read(
+                "PostgresPushEvaluationPersistence.java"
+        );
+
+        assertThat(rowFacade)
+                .contains("TransactionalOperator")
+                .contains("CommandLedgerStore")
+                .contains("LeaseStore")
+                .contains("CompletionFactWriter")
+                .contains("ProjectionWriter")
+                .contains("ReadStore")
+                .doesNotContain("database.sql(");
+        assertThat(evaluationFacade)
+                .contains("TransactionalOperator")
+                .contains("ContextReadStore")
+                .contains("CompletionFactWriter")
+                .contains("ProjectionReadStore")
+                .doesNotContain("database.sql(");
+        assertThat(rowPersistence)
+                .doesNotContain(
+                        "TransactionalOperator",
+                        "ReactiveTransactionManager",
+                        ".transactional("
+                );
+        assertThat(evaluationPersistence)
+                .doesNotContain(
+                        "TransactionalOperator",
+                        "ReactiveTransactionManager",
+                        ".transactional("
+                );
+        assertThat(occurrences(rowFacade, ".transactional("))
+                .isEqualTo(6);
+        assertThat(occurrences(evaluationFacade, ".transactional("))
+                .isEqualTo(2);
+        assertThat(Files.readAllLines(INFRASTRUCTURE.resolve(
+                "PostgresPushRowEvaluationRepository.java"
+        ))).hasSizeLessThan(350);
+        assertThat(Files.readAllLines(INFRASTRUCTURE.resolve(
+                "PostgresPushEvaluationRepository.java"
+        ))).hasSizeLessThan(350);
+    }
+
+    @Test
+    void rowAuditWritesJoinTheFacadeOwnedTransaction() throws IOException {
+        String stores = read("PushRowEvaluationPersistenceStores.java");
+        String auditWriter = read(
+                "PostgresPushRowEvaluationAuditOutboxWriter.java"
+        );
+        String persistence = read(
+                "PostgresPushRowEvaluationPersistence.java"
+        );
+
+        assertThat(stores).contains("interface AuditOutboxWriter");
+        assertThat(auditWriter)
+                .contains("registerInCurrentTransaction")
+                .doesNotContain(
+                        "TransactionalOperator",
+                        "ReactiveTransactionManager"
+                );
+        assertThat(persistence)
+                .contains("auditOutbox.started(")
+                .contains("auditOutbox.retryRequested(")
+                .contains("auditOutbox.completed(")
+                .contains(".failed(")
+                .doesNotContain(
+                        "PushQualityAuditReceiptBoundary",
+                        "PushQualityAuditPort"
+                );
+    }
+
+    @Test
+    void applicationCallersDependOnNarrowRolePorts() throws IOException {
+        assertThat(readApplication("PushRowEvaluationService.java"))
+                .contains("PushRowEvaluationCommandPort")
+                .doesNotContain("PushRowEvaluationPort evaluations");
+        assertThat(readWorker("PushRowEvaluationWorker.java"))
+                .contains("PushRowEvaluationWorkPort")
+                .doesNotContain("PushRowEvaluationPort jobs");
+        assertThat(readApplication("PushBatchAggregationService.java"))
+                .contains("EvaluationProjectionReader")
+                .doesNotContain("EvaluationRepository repository");
+        assertThat(readApplication("PushRowEvaluationProcessor.java"))
+                .contains("EvaluationContextReader")
+                .doesNotContain("EvaluationRepository repository");
+        assertThat(readApplication("PushSemanticClusteringService.java"))
+                .contains("EvaluationContextReader")
+                .doesNotContain("EvaluationRepository evaluations");
+        assertThat(readApplication("PushDeterministicEvaluationService.java"))
+                .contains(
+                        "EvaluationContextReader contexts",
+                        "EvaluationFactWriter facts",
+                        "EvaluationProjectionReader projections"
+                )
+                .doesNotContain("EvaluationRepository repository;");
+    }
+
+    private static String read(String name) throws IOException {
+        return Files.readString(INFRASTRUCTURE.resolve(name));
+    }
+
+    private static String readApplication(String name) throws IOException {
+        return Files.readString(APPLICATION.resolve(name));
+    }
+
+    private static String readWorker(String name) throws IOException {
+        return Files.readString(Path.of(
+                "src/main/java/com/svedentsov/qa/pushquality/worker",
+                name
+        ));
+    }
+
+    private static int occurrences(String source, String token) {
+        int count = 0;
+        int offset = 0;
+        while ((offset = source.indexOf(token, offset)) >= 0) {
+            count++;
+            offset += token.length();
+        }
+        return count;
+    }
+}
