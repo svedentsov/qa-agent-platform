@@ -260,6 +260,65 @@ resilience4j:
 # Custom Application Properties (app.*)
 # ===================================================================
 app:
+  pushquality:
+    storage:
+      root: "${APP_PUSHQUALITY_STORAGE_ROOT:./data/pushquality}"
+      encryption-key: "${PUSHQUALITY_STORAGE_ENCRYPTION_KEY:}"
+    semantic-cache:
+      maximum-entries-per-project: "${APP_PUSHQUALITY_SEMANTIC_CACHE_ENTRIES_PER_PROJECT:128}"
+      maximum-projects: "${APP_PUSHQUALITY_SEMANTIC_CACHE_MAX_PROJECTS:64}"
+      cleanup-interval: "${APP_PUSHQUALITY_SEMANTIC_CACHE_CLEANUP_INTERVAL:PT15M}"
+    semantic-clustering:
+      embedding-model-name: "${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_MODEL_NAME:mxbai-embed-large}"
+      embedding-version: "${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_VERSION:mxbai-embed-large:1.0.0}"
+      # Empty by default: an enabled project profile must pin the actual local
+      # Ollama manifest digest explicitly before clustering can run.
+      embedding-model-digest: "${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_MODEL_DIGEST:}"
+      normalization-version: "${APP_PUSHQUALITY_CLUSTERING_NORMALIZATION_VERSION:push-title-body-nfc-l2-v1}"
+      dimensions: "${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_DIMENSIONS:1024}"
+    worker:
+      enabled: "${APP_PUSHQUALITY_WORKER_ENABLED:true}"
+      poll-delay: "${APP_PUSHQUALITY_WORKER_POLL_DELAY:PT1S}"
+      initial-delay: "${APP_PUSHQUALITY_WORKER_INITIAL_DELAY:PT5S}"
+      lease-duration: "${APP_PUSHQUALITY_WORKER_LEASE_DURATION:PT2M}"
+      max-attempts: "${APP_PUSHQUALITY_WORKER_MAX_ATTEMPTS:5}"
+      retry-base-delay: "${APP_PUSHQUALITY_WORKER_RETRY_BASE_DELAY:PT5S}"
+      retry-max-delay: "${APP_PUSHQUALITY_WORKER_RETRY_MAX_DELAY:PT5M}"
+      concurrency: "${APP_PUSHQUALITY_WORKER_CONCURRENCY:2}"
+    export-worker:
+      enabled: "${APP_PUSHQUALITY_EXPORT_WORKER_ENABLED:true}"
+      poll-delay: "${APP_PUSHQUALITY_EXPORT_WORKER_POLL_DELAY:PT1S}"
+      initial-delay: "${APP_PUSHQUALITY_EXPORT_WORKER_INITIAL_DELAY:PT5S}"
+      expiry-delay: "${APP_PUSHQUALITY_EXPORT_EXPIRY_DELAY:PT15M}"
+      expiry-initial-delay: "${APP_PUSHQUALITY_EXPORT_EXPIRY_INITIAL_DELAY:PT1M}"
+      artifact-retention: "${APP_PUSHQUALITY_EXPORT_ARTIFACT_RETENTION:PT24H}"
+      lease-duration: "${APP_PUSHQUALITY_EXPORT_LEASE_DURATION:PT2M}"
+      max-attempts: "${APP_PUSHQUALITY_EXPORT_MAX_ATTEMPTS:3}"
+      retry-base-delay: "${APP_PUSHQUALITY_EXPORT_RETRY_BASE_DELAY:PT5S}"
+      retry-max-delay: "${APP_PUSHQUALITY_EXPORT_RETRY_MAX_DELAY:PT5M}"
+    agentops-publication-worker:
+      enabled: "${APP_PUSHQUALITY_AGENTOPS_PUBLICATION_WORKER_ENABLED:true}"
+      poll-delay: "${APP_PUSHQUALITY_AGENTOPS_PUBLICATION_POLL_DELAY:PT1S}"
+      initial-delay: "${APP_PUSHQUALITY_AGENTOPS_PUBLICATION_INITIAL_DELAY:PT5S}"
+      lease-duration: "${APP_PUSHQUALITY_AGENTOPS_PUBLICATION_LEASE_DURATION:PT2M}"
+      max-attempts: "${APP_PUSHQUALITY_AGENTOPS_PUBLICATION_MAX_ATTEMPTS:5}"
+      retry-delay: "${APP_PUSHQUALITY_AGENTOPS_PUBLICATION_RETRY_DELAY:PT10S}"
+    profile-calibration-worker:
+      enabled: "${APP_PUSHQUALITY_PROFILE_CALIBRATION_WORKER_ENABLED:true}"
+      poll-delay: "${APP_PUSHQUALITY_PROFILE_CALIBRATION_POLL_DELAY:PT1S}"
+      initial-delay: "${APP_PUSHQUALITY_PROFILE_CALIBRATION_INITIAL_DELAY:PT5S}"
+      lease-duration: "${APP_PUSHQUALITY_PROFILE_CALIBRATION_LEASE_DURATION:PT2M}"
+    retention-worker:
+      enabled: "${APP_PUSHQUALITY_RETENTION_WORKER_ENABLED:true}"
+      cleanup-delay: "${APP_PUSHQUALITY_RETENTION_CLEANUP_DELAY:PT15M}"
+      initial-delay: "${APP_PUSHQUALITY_RETENTION_INITIAL_DELAY:PT1M}"
+      batch-size: "${APP_PUSHQUALITY_RETENTION_BATCH_SIZE:500}"
+      artifact-page-size: "${APP_PUSHQUALITY_RETENTION_ARTIFACT_PAGE_SIZE:500}"
+      lease-duration: "${APP_PUSHQUALITY_RETENTION_LEASE_DURATION:PT2M}"
+      max-attempts: "${APP_PUSHQUALITY_RETENTION_MAX_ATTEMPTS:10}"
+      retry-base-delay: "${APP_PUSHQUALITY_RETENTION_RETRY_BASE_DELAY:PT1M}"
+      retry-max-delay: "${APP_PUSHQUALITY_RETENTION_RETRY_MAX_DELAY:PT1H}"
+      orphan-grace: "${APP_PUSHQUALITY_RETENTION_ORPHAN_GRACE:PT24H}"
   audit:
     # Audit is available to authorized administrators out of the box. Export and
     # every mutating maintenance command remain independently disabled by default.
@@ -785,7 +844,6 @@ app:
         username: "${APP_SECURITY_IAM_BOOTSTRAP_USERNAME:}"
         display-name: "${APP_SECURITY_IAM_BOOTSTRAP_DISPLAY_NAME:}"
         email: "${APP_SECURITY_IAM_BOOTSTRAP_EMAIL:}"
-        password: "${APP_SECURITY_IAM_BOOTSTRAP_PASSWORD:}"
       recovery:
         enabled: ${APP_SECURITY_IAM_RECOVERY_ENABLED:false}
         username: "${APP_SECURITY_IAM_RECOVERY_USERNAME:}"

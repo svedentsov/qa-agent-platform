@@ -136,11 +136,13 @@ services:
       - APP_SECURITY_IDENTITY_FALLBACK_PROJECT_IDS=${APP_SECURITY_IDENTITY_FALLBACK_PROJECT_IDS:-}
       - APP_SECURITY_IDENTITY_FALLBACK_TENANT_IDS=${APP_SECURITY_IDENTITY_FALLBACK_TENANT_IDS:-}
       - SPRING_AI_OLLAMA_BASE_URL=http://ollama:11434
+      - APP_PUSHQUALITY_CLUSTERING_EMBEDDING_MODEL_DIGEST=${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_MODEL_DIGEST:-468836162de7f81e041c43663fedbbba921dcea9b9fefea135685a39b2d83dd8}
       - APP_INTEGRATIONS_NEO4J_URI=bolt://neo4j:7687
       - APP_INTEGRATIONS_NEO4J_USERNAME=neo4j
       - APP_FILE_STORAGE_UPLOAD_DIR=/app/uploads
       - APP_PROJECT_BASE_PATH=/app/state/agent-workspace
       - APP_AGENT_WORKFLOW_ARTIFACT_STORE_PATH=/app/runtime-artifacts
+      - APP_PUSHQUALITY_STORAGE_ROOT=/app/state/pushquality
       - APP_AGENT_WORKFLOW_SOURCE_REGISTRY_ENABLED=${APP_AGENT_WORKFLOW_SOURCE_REGISTRY_ENABLED:-true}
       - APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_ENABLED=${APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_ENABLED:-true}
       - APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_ENABLED=${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_ENABLED:-true}
@@ -177,6 +179,10 @@ services:
         target: app.security.auth.login-throttle.hmac-secret
       - source: signed_context_packet_secret
         target: app.agent-workflow.signed-context-packet-secret
+      - source: pushquality_storage_encryption_key
+        target: app.pushquality.storage.encryption-key
+      - source: iam_bootstrap_password
+        target: app.security.iam.bootstrap.password
       - source: neo4j_password
         target: app.integrations.neo4j.password
     depends_on:
@@ -291,6 +297,8 @@ services:
       # reclaimed by WSL instead of keeping host RAM under sustained pressure.
       - OLLAMA_KEEP_ALIVE=30s
       - OLLAMA_FLASH_ATTENTION=true
+      - OLLAMA_GPT_OSS_MODEL_DIGEST=${OLLAMA_GPT_OSS_MODEL_DIGEST:-17052f91a42e97930aa6e28a6c6c06a983e6a58dbb00434885a0cf5313e376f7}
+      - OLLAMA_EMBEDDING_MODEL_DIGEST=${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_MODEL_DIGEST:-468836162de7f81e041c43663fedbbba921dcea9b9fefea135685a39b2d83dd8}
     # Настройка ресурсов для GPU (требуется NVIDIA Container Toolkit на хосте)
     deploy:
       resources:
@@ -312,7 +320,13 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: [ "CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1" ]
+      test:
+        - CMD-SHELL
+        - >-
+          test "$$(sha256sum /root/.ollama/models/manifests/registry.ollama.ai/library/gpt-oss/20b 2>/dev/null | awk '{print $$1}')"
+          = "$${OLLAMA_GPT_OSS_MODEL_DIGEST}" &&
+          test "$$(sha256sum /root/.ollama/models/manifests/registry.ollama.ai/library/mxbai-embed-large/latest 2>/dev/null | awk '{print $$1}')"
+          = "$${OLLAMA_EMBEDDING_MODEL_DIGEST}"
       interval: 10s
       timeout: 15s
       retries: 5
@@ -327,9 +341,12 @@ services:
     build:
       context: ./scripts
       dockerfile: ollama-init.Dockerfile
+    environment:
+      - OLLAMA_GPT_OSS_MODEL_DIGEST=${OLLAMA_GPT_OSS_MODEL_DIGEST:-17052f91a42e97930aa6e28a6c6c06a983e6a58dbb00434885a0cf5313e376f7}
+      - OLLAMA_EMBEDDING_MODEL_DIGEST=${APP_PUSHQUALITY_CLUSTERING_EMBEDDING_MODEL_DIGEST:-468836162de7f81e041c43663fedbbba921dcea9b9fefea135685a39b2d83dd8}
     depends_on:
       ollama:
-        condition: service_healthy
+        condition: service_started
     restart: "no"
     networks:
       - data
@@ -432,6 +449,10 @@ secrets:
     file: ${APP_SECURITY_LOGIN_THROTTLE_HMAC_SECRET_FILE:-./.secrets/login-throttle-hmac-secret}
   signed_context_packet_secret:
     file: ${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_SECRET_FILE:-./.secrets/signed-context-packet-secret}
+  pushquality_storage_encryption_key:
+    file: ${APP_PUSHQUALITY_STORAGE_ENCRYPTION_KEY_FILE:-./build/local-secrets/pushquality-storage-encryption-key}
+  iam_bootstrap_password:
+    file: ${APP_SECURITY_IAM_BOOTSTRAP_PASSWORD_FILE:-./.secrets/iam-bootstrap-password}
   neo4j_password:
     file: ${APP_INTEGRATIONS_NEO4J_PASSWORD_FILE:-./.secrets/neo4j-password}
   neo4j_auth:

@@ -53,6 +53,8 @@ ext {
     jacksonVersion = '2.21.5'
     openTelemetryVersion = '1.62.0'
     commonsLangVersion = '3.20.0'
+    commonsCsvVersion = '1.14.1'
+    blockhoundVersion = '1.0.17.RELEASE'
 }
 
 // Override the matching Spring Boot BOM properties so every compile, runtime
@@ -136,6 +138,7 @@ dependencies {
     implementation "com.google.guava:guava:${guavaVersion}"
     implementation "org.bouncycastle:bcprov-jdk18on:${bouncyCastleVersion}"
     implementation "org.apache.commons:commons-lang3:${commonsLangVersion}"
+    implementation "org.apache.commons:commons-csv:${commonsCsvVersion}"
 
     // Agent Tooling & Code Analysis
     implementation "com.github.javaparser:javaparser-core:${javaparserVersion}"
@@ -158,6 +161,7 @@ dependencies {
     testImplementation 'org.testcontainers:junit-jupiter'
     testImplementation 'org.testcontainers:postgresql'
     testImplementation 'io.projectreactor:reactor-test'
+    testImplementation "io.projectreactor.tools:blockhound:${blockhoundVersion}"
     testImplementation "org.awaitility:awaitility:${awaitilityVersion}"
 }
 
@@ -178,7 +182,7 @@ processResources.dependsOn(tasks.named('npm_run_build'))
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
-    jvmArgs '-Xshare:off'
+    jvmArgs '-Xshare:off', '-XX:+AllowRedefinitionToAddDeleteMethods'
 }
 
 tasks.register('agentMetricsContractGate', Test) {
@@ -201,6 +205,123 @@ tasks.register('agentMetricsCollectorGate', Test) {
         includeTestsMatching 'com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepositoryIntegrationTest'
         includeTestsMatching 'com.svedentsov.qa.agentops.application.service.MetricCollectorSourceRoutingTest'
     }
+}
+
+def configurePushQualityEvidence = { Test task, boolean rejectSkipped ->
+    def executed = new java.util.concurrent.atomic.AtomicInteger()
+    def skipped = new java.util.concurrent.atomic.AtomicInteger()
+    task.outputs.upToDateWhen { false }
+    task.reports.junitXml.required = true
+    task.afterTest { descriptor, result ->
+        executed.incrementAndGet()
+        if (result.resultType ==
+                org.gradle.api.tasks.testing.TestResult.ResultType.SKIPPED) {
+            skipped.incrementAndGet()
+        }
+    }
+    task.doLast {
+        if (executed.get() == 0) {
+            throw new GradleException(
+                    "${task.path} discovered no tests; verification topology is incomplete"
+            )
+        }
+        if (rejectSkipped && skipped.get() > 0) {
+            throw new GradleException(
+                    "${task.path} skipped ${skipped.get()} selected tests"
+            )
+        }
+        def xmlDirectory = task.reports.junitXml.outputLocation.get().asFile
+        def xmlEvidence = task.project.fileTree(xmlDirectory) {
+            include '**/*.xml'
+        }
+        if (xmlEvidence.isEmpty()) {
+            throw new GradleException(
+                    "${task.path} produced no JUnit XML evidence"
+            )
+        }
+    }
+}
+
+tasks.register('pushQualityTopologyGate', Test) {
+    group = 'verification'
+    description = 'Rejects untagged or unselected Push Quality verification suites.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'push-quality-topology'
+    }
+    filter {
+        failOnNoMatchingTests = true
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityFastGate', Test) {
+    group = 'verification'
+    description = 'Runs the self-discovered non-container Push Quality fast suite.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        excludeTags 'push-quality-topology',
+                'push-quality-architecture',
+                'push-quality-postgres',
+                'push-quality-migration-contract',
+                'push-quality-soak',
+                'push-quality-live'
+    }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.pushquality.*'
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityArchitectureGate', Test) {
+    group = 'verification'
+    description = 'Runs self-discovered Push Quality architecture contracts.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'push-quality-architecture'
+    }
+    filter {
+        failOnNoMatchingTests = true
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualityMigrationGate', Test) {
+    group = 'verification'
+    description = 'Runs self-discovered Push Quality PostgreSQL and migration contracts.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'push-quality-postgres',
+                'push-quality-migration-contract'
+    }
+    jvmArgs '-Xshare:off'
+    filter {
+        failOnNoMatchingTests = true
+    }
+    configurePushQualityEvidence(delegate, true)
+}
+
+tasks.register('pushQualitySoakGate', Test) {
+    group = 'verification'
+    description = 'Runs self-discovered bounded Push Quality soak contracts.'
+    dependsOn tasks.named('pushQualityTopologyGate')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'push-quality-soak'
+    }
+    filter {
+        failOnNoMatchingTests = true
+    }
+    configurePushQualityEvidence(delegate, true)
 }
 
 tasks.register('securityContractGate', Test) {
