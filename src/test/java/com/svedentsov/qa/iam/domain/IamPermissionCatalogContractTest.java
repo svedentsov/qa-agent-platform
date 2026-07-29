@@ -48,6 +48,12 @@ class IamPermissionCatalogContractTest {
                 "src/main/resources/db/migration/V417__Seed_audit_permission_catalog.sql"
         )) + System.lineSeparator() + Files.readString(Path.of(
                 "src/main/resources/db/migration/V455__Seed_integration_permission_catalog.sql"
+        )) + System.lineSeparator() + Files.readString(Path.of(
+            "src/main/resources/db/migration/"
+                        + "V515__Seed_push_profile_builder_permissions.sql"
+        )) + System.lineSeparator() + Files.readString(Path.of(
+            "src/main/resources/db/migration/"
+                        + "V523__Seed_push_quality_llm_trace_permission.sql"
         ));
         Set<String> seeded = new LinkedHashSet<>();
         collectMatches(seed, SEEDED_PERMISSION, seeded);

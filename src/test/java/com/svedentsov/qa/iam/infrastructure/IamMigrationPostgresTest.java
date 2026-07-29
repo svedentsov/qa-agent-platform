@@ -70,7 +70,7 @@ class IamMigrationPostgresTest {
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
             resetIamUsers(statement);
-            assertThat(scalar(statement, "SELECT count(*) FROM iam_permissions")).isEqualTo(24L);
+            assertThat(scalar(statement, "SELECT count(*) FROM iam_permissions")).isEqualTo(29L);
             assertThat(scalar(statement, "SELECT count(*) FROM iam_roles WHERE code IN ('ADMIN', 'USER')"))
                     .isEqualTo(2L);
             assertThat(scalar(statement, """

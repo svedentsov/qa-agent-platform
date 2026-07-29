@@ -31,6 +31,17 @@ class AuditRuntimeSourceReceiptWriterAdapterTest {
         org.assertj.core.api.Assertions.assertThat(transaction.propagation())
                 .isEqualTo(Propagation.REQUIRES_NEW);
         org.assertj.core.api.Assertions.assertThat(transaction.readOnly()).isFalse();
+
+        Transactional joined = PostgresAuditRuntimeSourceReceiptWriter.class
+                .getMethod(
+                        "registerInCurrentTransaction",
+                        AuditRuntimeSourceReceipt.class
+                )
+                .getAnnotation(Transactional.class);
+        org.assertj.core.api.Assertions.assertThat(joined).isNotNull();
+        org.assertj.core.api.Assertions.assertThat(joined.propagation())
+                .isEqualTo(Propagation.MANDATORY);
+        org.assertj.core.api.Assertions.assertThat(joined.readOnly()).isFalse();
     }
 
     @Test

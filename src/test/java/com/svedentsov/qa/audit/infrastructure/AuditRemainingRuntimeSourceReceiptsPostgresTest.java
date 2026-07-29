@@ -87,6 +87,24 @@ class AuditRemainingRuntimeSourceReceiptsPostgresTest {
         for (AuditRuntimeSourceReceipt receipt : receipts) {
             writer.register(receipt).block(Duration.ofSeconds(10));
         }
+        writer.register(receipts.getFirst()).block(Duration.ofSeconds(10));
+        AuditRuntimeSourceReceipt first = receipts.getFirst();
+        AuditRuntimeSourceReceipt conflictingReplay =
+                new AuditRuntimeSourceReceipt(
+                        first.producerId(),
+                        first.expectedEventType(),
+                        first.occurredAt().plusSeconds(1),
+                        first.sourceSystem(),
+                        first.sourceRecordType(),
+                        first.sourceRecordId(),
+                        first.sourceSequence()
+                );
+        assertThatThrownBy(() -> writer.register(conflictingReplay)
+                .block(Duration.ofSeconds(10)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(
+                        "Runtime source receipt identity was reused"
+                );
 
         try (Connection connection = POSTGRES.createConnection("");
              Statement statement = connection.createStatement()) {
@@ -129,8 +147,8 @@ class AuditRemainingRuntimeSourceReceiptsPostgresTest {
 
         assertThat(snapshot).isNotNull();
         assertThat(snapshot.breadthComplete()).isTrue();
-        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(44);
-        assertThat(snapshot.catalogEventTypes()).isEqualTo(44);
+        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(55);
+        assertThat(snapshot.catalogEventTypes()).isEqualTo(55);
         assertThat(snapshot.expectedEvents()).isEqualTo(receipts.size());
         assertThat(snapshot.actualEvents()).isEqualTo(receipts.size());
         assertThat(snapshot.hasMeasuredViolation()).isFalse();

@@ -129,6 +129,19 @@ class ProductionSecurityStartupValidatorTest {
     }
 
     @Test
+    void rejectsMissingPushQualityEncryptionBoundary() {
+        MockEnvironment environment = hardenedEnvironment()
+                .withProperty("app.pushquality.storage.root", "")
+                .withProperty("app.pushquality.storage.encryption-key", "not-base64");
+
+        assertThatThrownBy(() -> new ProductionSecurityStartupValidator(environment).afterPropertiesSet())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Push Quality")
+                .hasMessageContaining("256-bit encryption key")
+                .hasMessageNotContaining("not-base64");
+    }
+
+    @Test
     void acceptsForwardedHeaderProcessingWithSanitizingProxyAttestation() {
         MockEnvironment environment = hardenedEnvironment()
                 .withProperty("server.forward-headers-strategy", "framework")
@@ -180,6 +193,11 @@ class ProductionSecurityStartupValidatorTest {
                 .withProperty("app.audit.query.rate-limit.enabled", "true")
                 .withProperty("app.audit.export.enabled", "false")
                 .withProperty("app.audit.rollout.export-gate-passed", "false")
+                .withProperty("app.pushquality.storage.root", "/srv/qa/pushquality")
+                .withProperty(
+                        "app.pushquality.storage.encryption-key",
+                        java.util.Base64.getEncoder().encodeToString(new byte[32])
+                )
                 .withProperty("app.security.deployment.expected-replicas", "1")
                 .withProperty("server.forward-headers-strategy", "none")
                 .withProperty("app.security.deployment.trusted-proxy-forwarded-headers", "false")

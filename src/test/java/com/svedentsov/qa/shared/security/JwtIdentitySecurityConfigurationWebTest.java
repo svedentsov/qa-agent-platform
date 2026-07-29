@@ -86,6 +86,7 @@ class JwtIdentitySecurityConfigurationWebTest {
                 .exchange()
                 .expectStatus().isNotFound()
                 .expectHeader().doesNotExist("WWW-Authenticate");
+
     }
 
     @RestController

@@ -3,6 +3,7 @@ package com.svedentsov.qa.shared.security.auth;
 import com.svedentsov.qa.iam.security.IamSecurityMetrics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
@@ -13,6 +14,7 @@ import java.util.HexFormat;
 
 @Slf4j
 @Component
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.REACTIVE)
 @ConditionalOnProperty(
         name = "app.security.identity.jwt.enabled",
         havingValue = "false",

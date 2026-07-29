@@ -133,6 +133,78 @@ class PermissionDecisionServiceTest {
         assertThat(canonical.get().permission()).isEqualTo(IamPermissionCatalog.IAM_USERS_MANAGE);
     }
 
+    @Test
+    void resourceDenialUsesCanonicalReceiptAndResourceCoordinates() {
+        SecurityContextAccessor security = new SecurityContextAccessor("");
+        AtomicReference<AuditRuntimeSourceReceipt> receipt = new AtomicReference<>();
+        AtomicReference<ResourceDeniedCall> canonical = new AtomicReference<>();
+        AuditRuntimeSourceReceiptWriter receiptWriter = value ->
+                reactor.core.publisher.Mono.fromRunnable(() -> receipt.set(value));
+        AuthorizationDeniedCanonicalAuditProducer denied =
+                new AuthorizationDeniedCanonicalAuditProducer() {
+                    @Override
+                    public reactor.core.publisher.Mono<Void> authorizationDenied(
+                            UUID id,
+                            Instant occurredAt,
+                            String permission
+                    ) {
+                        return reactor.core.publisher.Mono.error(
+                                new AssertionError("Permission denial was not expected")
+                        );
+                    }
+
+                    @Override
+                    public reactor.core.publisher.Mono<Void> resourceAuthorizationDenied(
+                            UUID id,
+                            Instant occurredAt,
+                            String policyCode,
+                            String targetType,
+                            String targetId
+                    ) {
+                        return reactor.core.publisher.Mono.fromRunnable(() ->
+                                canonical.set(new ResourceDeniedCall(
+                                        id,
+                                        occurredAt,
+                                        policyCode,
+                                        targetType,
+                                        targetId
+                                )));
+                    }
+                };
+        PermissionDecisionService target = new PermissionDecisionService(
+                security,
+                null,
+                null,
+                provider(denied),
+                provider(receiptWriter)
+        );
+
+        StepVerifier.create(target.recordResourceDenial(
+                        "push_quality_project_scope",
+                        "project",
+                        "7d193b11-3063-48b4-9abc-1df88c866eb1"
+                ))
+                .verifyComplete();
+
+        assertThat(receipt.get()).isNotNull();
+        assertThat(canonical.get()).isNotNull();
+        assertThat(receipt.get().producerId()).isEqualTo("authorization-boundary");
+        assertThat(receipt.get().expectedEventType())
+                .isEqualTo("authorization.request.denied");
+        assertThat(receipt.get().sourceSystem()).isEqualTo("iam");
+        assertThat(receipt.get().sourceRecordType())
+                .isEqualTo("authorization_decision");
+        assertThat(receipt.get().sourceRecordId())
+                .isEqualTo(canonical.get().id().toString());
+        assertThat(receipt.get().occurredAt())
+                .isEqualTo(canonical.get().occurredAt());
+        assertThat(canonical.get().policyCode())
+                .isEqualTo("PUSH_QUALITY_PROJECT_SCOPE");
+        assertThat(canonical.get().targetType()).isEqualTo("PROJECT");
+        assertThat(canonical.get().targetId())
+                .isEqualTo("7d193b11-3063-48b4-9abc-1df88c866eb1");
+    }
+
     private <T> reactor.core.publisher.Mono<T> withHumanPrincipal(
             reactor.core.publisher.Mono<T> operation,
             String role,
@@ -168,5 +240,14 @@ class PermissionDecisionServiceTest {
     }
 
     private record DeniedCall(UUID id, Instant occurredAt, String permission) {
+    }
+
+    private record ResourceDeniedCall(
+            UUID id,
+            Instant occurredAt,
+            String policyCode,
+            String targetType,
+            String targetId
+    ) {
     }
 }

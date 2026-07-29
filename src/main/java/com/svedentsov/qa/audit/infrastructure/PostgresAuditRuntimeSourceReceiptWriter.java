@@ -32,6 +32,14 @@ public class PostgresAuditRuntimeSourceReceiptWriter
         return Mono.defer(() -> insert(ownershipValidator.validate(receipt)));
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Mono<Void> registerInCurrentTransaction(
+            AuditRuntimeSourceReceipt receipt
+    ) {
+        return Mono.defer(() -> insert(ownershipValidator.validate(receipt)));
+    }
+
     private Mono<Void> insert(AuditRuntimeSourceReceipt receipt) {
         return databaseClient.sql("""
                         INSERT INTO audit_runtime_source_receipts (
@@ -41,6 +49,10 @@ public class PostgresAuditRuntimeSourceReceiptWriter
                             :producerId, :expectedEventType, :occurredAt,
                             :sourceSystem, :sourceRecordType, :sourceRecordId, :sourceSequence
                         )
+                        ON CONFLICT (
+                            source_system, source_record_type,
+                            source_record_id, source_sequence
+                        ) DO NOTHING
                         """)
                 .bind("producerId", receipt.producerId())
                 .bind("expectedEventType", receipt.expectedEventType())
@@ -53,8 +65,44 @@ public class PostgresAuditRuntimeSourceReceiptWriter
                 .rowsUpdated()
                 .flatMap(rows -> rows == 1
                         ? Mono.empty()
+                        : verifyIdempotentReplay(receipt));
+    }
+
+    private Mono<Void> verifyIdempotentReplay(
+            AuditRuntimeSourceReceipt receipt
+    ) {
+        return databaseClient.sql("""
+                        SELECT EXISTS (
+                            SELECT 1
+                              FROM audit_runtime_source_receipts
+                             WHERE source_system = :sourceSystem
+                               AND source_record_type = :sourceRecordType
+                               AND source_record_id = :sourceRecordId
+                               AND source_sequence = :sourceSequence
+                               AND producer_id = :producerId
+                               AND expected_event_type = :expectedEventType
+                               AND occurred_at = :occurredAt
+                        ) AS identical
+                        """)
+                .bind("sourceSystem", receipt.sourceSystem())
+                .bind("sourceRecordType", receipt.sourceRecordType())
+                .bind("sourceRecordId", receipt.sourceRecordId())
+                .bind("sourceSequence", receipt.sourceSequence())
+                .bind("producerId", receipt.producerId())
+                .bind("expectedEventType", receipt.expectedEventType())
+                .bind(
+                        "occurredAt",
+                        receipt.occurredAt().atOffset(ZoneOffset.UTC)
+                )
+                .map((row, metadata) -> Boolean.TRUE.equals(
+                        row.get("identical", Boolean.class)
+                ))
+                .one()
+                .flatMap(identical -> identical
+                        ? Mono.empty()
                         : Mono.error(new IllegalStateException(
-                                "Runtime source receipt insert did not affect exactly one row"
+                                "Runtime source receipt identity was reused "
+                                        + "with different content"
                         )));
     }
 }

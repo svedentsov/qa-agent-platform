@@ -22,4 +22,28 @@ class AuditProducerCoverageRegistryTest {
                     assertThat(coverage.acceptanceEvidence()).isNotEmpty().allMatch(value -> !value.isBlank());
                 });
     }
+
+    @Test
+    void pushQualityEventsHaveOneAccountableBoundary() {
+        java.util.Set.of(
+                        "pushquality.upload.completed",
+                        "pushquality.preflight.completed",
+                        "pushquality.preflight.failed",
+                        "pushquality.evaluation.started",
+                        "pushquality.corrected_run.admitted",
+                        "pushquality.row_evaluation.started",
+                        "pushquality.row_evaluation.retry_requested",
+                        "pushquality.row_evaluation.completed",
+                        "pushquality.row_evaluation.failed",
+                        "pushquality.export.requested",
+                        "pushquality.export.completed"
+                )
+                .forEach(eventType -> assertThat(
+                        AuditProducerCoverageRegistry.entries().get(eventType)
+                ).satisfies(coverage -> {
+                    assertThat(coverage.producerId()).isEqualTo("pushquality-boundary");
+                    assertThat(coverage.ownerRole()).isEqualTo("Push Quality");
+                    assertThat(coverage.acceptanceEvidence()).contains("PCQG-E1-14");
+                }));
+    }
 }

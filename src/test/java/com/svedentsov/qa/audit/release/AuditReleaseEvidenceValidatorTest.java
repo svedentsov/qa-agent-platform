@@ -422,7 +422,11 @@ class AuditReleaseEvidenceValidatorTest {
         assertArtifactMutationRejected(
                 "coverage-event-types", "producer-coverage",
                 details -> details.put("eventTypes", 42),
-                "eventTypes must equal the 44-event catalog");
+                "eventTypes must equal the 55-event catalog");
+        assertArtifactMutationRejected(
+                "coverage-source-classes", "producer-coverage",
+                details -> details.put("sourceClasses", 11),
+                "sourceClasses must cover all runtime source classes");
         assertArtifactMutationRejected(
                 "privacy-findings", "privacy-scan",
                 details -> details.put("findings", 1),
@@ -971,8 +975,8 @@ class AuditReleaseEvidenceValidatorTest {
             details.put("windowFinishedAt", "2026-07-20T11:00:00Z");
             details.put("matureExpectations", true);
             details.put("violations", 0);
-            details.put("eventTypes", 44);
-            details.put("sourceClasses", 10);
+            details.put("eventTypes", 55);
+            details.put("sourceClasses", 12);
             return details;
         }
 

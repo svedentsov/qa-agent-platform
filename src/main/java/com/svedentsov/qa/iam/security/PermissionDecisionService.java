@@ -122,6 +122,31 @@ public class PermissionDecisionService {
         return identityRepository.loadEffectiveAccess(userId);
     }
 
+    /**
+     * Persists the same fail-closed canonical denial evidence as a permission
+     * check, but identifies the protected resource and policy without claiming
+     * that a catalog permission was missing.
+     */
+    public Mono<Void> recordResourceDenial(
+            String policyCode,
+            String targetType,
+            String targetId
+    ) {
+        String policy = requireAuditCode(policyCode, "policyCode");
+        String resourceType = requireAuditCode(targetType, "targetType");
+        String resourceId = requireAuditIdentifier(targetId);
+        UUID decisionId = UUID.randomUUID();
+        Instant occurredAt = Instant.now();
+        return registerDenialReceipt(decisionId, occurredAt)
+                .then(deniedAudit.resourceAuthorizationDenied(
+                        decisionId,
+                        occurredAt,
+                        policy,
+                        resourceType,
+                        resourceId
+                ));
+    }
+
     private boolean isAllowed(RequestIdentity identity, String required) {
         PermissionDefinition definition = IamPermissionCatalog.requireDefinition(required);
         boolean authenticatedHuman = identity.trustLevel() == RequestIdentity.TrustLevel.AUTHENTICATED;
@@ -170,6 +195,18 @@ public class PermissionDecisionService {
     private Mono<Void> deny(String requiredPermission) {
         UUID decisionId = UUID.randomUUID();
         Instant occurredAt = Instant.now();
+        return registerDenialReceipt(decisionId, occurredAt)
+                .then(deniedAudit.authorizationDenied(
+                        decisionId,
+                        occurredAt,
+                        requiredPermission
+                ));
+    }
+
+    private Mono<Void> registerDenialReceipt(
+            UUID decisionId,
+            Instant occurredAt
+    ) {
         AuditRuntimeSourceReceipt receipt = new AuditRuntimeSourceReceipt(
                 "authorization-boundary",
                 "authorization.request.denied",
@@ -179,8 +216,29 @@ public class PermissionDecisionService {
                 decisionId.toString(),
                 0
         );
-        return runtimeReceipts.register(receipt)
-                .then(deniedAudit.authorizationDenied(decisionId, occurredAt, requiredPermission));
+        return runtimeReceipts.register(receipt);
+    }
+
+    private static String requireAuditCode(String value, String field) {
+        String normalized = value == null
+                ? ""
+                : value.trim().toUpperCase(Locale.ROOT);
+        if (!normalized.matches("[A-Z][A-Z0-9_]{0,99}")) {
+            throw new IllegalArgumentException(
+                    field + " must be an uppercase machine code of 1..100 characters"
+            );
+        }
+        return normalized;
+    }
+
+    private static String requireAuditIdentifier(String value) {
+        String normalized = value == null ? "" : value.trim();
+        if (normalized.isEmpty() || normalized.length() > 200) {
+            throw new IllegalArgumentException(
+                    "targetId must contain 1..200 characters"
+            );
+        }
+        return normalized;
     }
 
     private static <T> ObjectProvider<T> singletonProvider(T value) {

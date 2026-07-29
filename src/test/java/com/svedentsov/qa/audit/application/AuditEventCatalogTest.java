@@ -14,8 +14,8 @@ class AuditEventCatalogTest {
 
     @Test
     void catalogContainsTheCompleteP0EventSetWithoutDuplicates() {
-        assertThat(AuditEventCatalog.definitions()).hasSize(44);
-        assertThat(AuditEventCatalog.eventTypes()).hasSize(44).contains(
+        assertThat(AuditEventCatalog.definitions()).hasSize(55);
+        assertThat(AuditEventCatalog.eventTypes()).hasSize(55).contains(
                 "auth.login.succeeded",
                 "authorization.request.denied",
                 "access.role.permissions_replaced",
@@ -29,8 +29,127 @@ class AuditEventCatalogTest {
                 "integration.delivery.failed",
                 "audit.event.sensitive_viewed",
                 "audit.export.downloaded",
-                "audit.retention.completed"
+                "audit.retention.completed",
+                "pushquality.upload.completed",
+                "pushquality.preflight.completed",
+                "pushquality.preflight.failed",
+                "pushquality.evaluation.started",
+                "pushquality.corrected_run.admitted",
+                "pushquality.row_evaluation.started",
+                "pushquality.row_evaluation.retry_requested",
+                "pushquality.row_evaluation.completed",
+                "pushquality.row_evaluation.failed",
+                "pushquality.export.requested",
+                "pushquality.export.completed"
         );
+    }
+
+    @Test
+    void pushQualityEventsUseRedactedBoundedMetadataAndDedicatedRetention() {
+        assertThat(AuditEventCatalog.require("pushquality.upload.completed"))
+                .satisfies(definition -> {
+                    assertThat(definition.category()).isEqualTo(
+                            com.svedentsov.qa.audit.domain.AuditCategory.USER_ACTIVITY
+                    );
+                    assertThat(definition.severity()).isEqualTo(
+                            com.svedentsov.qa.audit.domain.AuditSeverity.INFO
+                    );
+                    assertThat(definition.dataClassification()).isEqualTo(
+                            com.svedentsov.qa.audit.domain.AuditDataClassification.SENSITIVE
+                    );
+                    assertThat(definition.retentionClass()).isEqualTo("PUSH_QUALITY_AUDIT");
+                    assertThat(definition.allowedMetadataKeys()).containsExactlyInAnyOrder(
+                            "evaluationStarted", "sourceSha256", "sourceBytes"
+                    );
+                });
+        assertThat(AuditEventCatalog.require("pushquality.preflight.completed").allowedMetadataKeys())
+                .containsExactlyInAnyOrder(
+                        "preflightStatus", "startAllowed", "rowCount", "columnCount",
+                        "evaluationStarted"
+                );
+        assertThat(AuditEventCatalog.require("pushquality.preflight.failed"))
+                .satisfies(definition -> {
+                    assertThat(definition.severity()).isEqualTo(
+                            com.svedentsov.qa.audit.domain.AuditSeverity.WARNING
+                    );
+                    assertThat(definition.allowedMetadataKeys()).containsExactlyInAnyOrder(
+                            "failureCode", "draftCreated", "evaluationStarted"
+                    );
+                });
+        assertThat(AuditEventCatalog.require("pushquality.evaluation.started").allowedMetadataKeys())
+                .containsExactlyInAnyOrder(
+                        "evaluationStarted", "runType", "profileVersion", "configFingerprint",
+                        "inputSnapshotHash", "approvalId"
+                );
+        assertThat(AuditEventCatalog.require(
+                "pushquality.corrected_run.admitted"
+        ).allowedMetadataKeys()).containsExactlyInAnyOrder(
+                "parentRunId", "sourceRowId", "rowEvaluationId", "runType"
+        );
+        assertThat(AuditEventCatalog.require(
+                "pushquality.row_evaluation.started"
+        ).allowedMetadataKeys()).containsExactlyInAnyOrder(
+                "evaluationMode", "semanticCachePolicy", "revisionNumber",
+                "parentRowEvaluationId", "attemptId", "contentHash",
+                "reasonReference", "previousStatus", "newStatus",
+                "contributesToBatchVerdict"
+        );
+        assertThat(AuditEventCatalog.require(
+                "pushquality.row_evaluation.retry_requested"
+        ).allowedMetadataKeys()).containsExactlyInAnyOrder(
+                "retryType", "attemptNumber", "attemptId",
+                "previousStatus", "newStatus",
+                "contributesToBatchVerdict"
+        );
+        assertThat(AuditEventCatalog.require(
+                "pushquality.row_evaluation.completed"
+        ).allowedMetadataKeys()).containsExactlyInAnyOrder(
+                "evaluationMode", "revisionNumber", "attemptNumber",
+                "previousStatus", "newStatus", "semanticCachePolicy",
+                "cacheStatus", "contentHash", "evaluationFingerprint",
+                "semanticState", "systemVerdict", "qualityScore",
+                "requiresHumanReview", "contributesToBatchVerdict"
+        );
+        assertThat(AuditEventCatalog.require(
+                "pushquality.row_evaluation.failed"
+        )).satisfies(definition -> {
+            assertThat(definition.severity()).isEqualTo(
+                    com.svedentsov.qa.audit.domain.AuditSeverity.ERROR
+            );
+            assertThat(definition.allowedMetadataKeys())
+                    .containsExactlyInAnyOrder(
+                            "evaluationMode", "revisionNumber",
+                            "attemptNumber", "previousStatus",
+                            "newStatus", "semanticCachePolicy",
+                            "cacheStatus", "contentHash",
+                            "failureCode", "contributesToBatchVerdict"
+                    );
+        });
+        assertThat(AuditEventCatalog.require("pushquality.export.requested").allowedMetadataKeys())
+                .containsExactlyInAnyOrder(
+                        "exportType", "selectionCount", "selectionFingerprint",
+                        "snapshotIdentity", "filterIdentity"
+                );
+        assertThat(AuditEventCatalog.require("pushquality.export.completed").allowedMetadataKeys())
+                .containsExactlyInAnyOrder(
+                        "exportType", "reportFingerprint", "rowCount", "manifestSchemaVersion",
+                        "csvSchemaVersion", "formulaEscapeVersion"
+                );
+        assertThat(AuditEventCatalog.definitions().stream()
+                .filter(definition -> definition.eventType().startsWith("pushquality.")))
+                .allSatisfy(definition -> {
+                    assertThat(definition.category()).isEqualTo(
+                            com.svedentsov.qa.audit.domain.AuditCategory.USER_ACTIVITY
+                    );
+                    assertThat(definition.dataClassification()).isEqualTo(
+                            com.svedentsov.qa.audit.domain.AuditDataClassification.SENSITIVE
+                    );
+                    assertThat(definition.retentionClass()).isEqualTo("PUSH_QUALITY_AUDIT");
+                    assertThat(definition.allowedMetadataKeys()).doesNotContain(
+                            "artifactSha", "artifactBytes", "artifactLocator", "downloadToken",
+                            "filename", "userId", "title", "description", "content"
+                    );
+                });
     }
 
     @Test

@@ -79,6 +79,7 @@ public final class ProductionSecurityStartupValidator implements InitializingBea
         validateBootstrapAndRecovery(violations);
         validateAuditGovernance(violations);
         validateCanonicalAuditConfiguration(violations);
+        validatePushQualityStorage(violations);
         validateIntegrationEncryption(violations);
         validateWebhookSecrets(violations);
 
@@ -256,6 +257,26 @@ public final class ProductionSecurityStartupValidator implements InitializingBea
         String keyFile = value("app.security.integration-encryption.key-file");
         if (!hasText(keyFile) || isPlaceholder(keyFile)) {
             violations.add("Integration encryption requires a mounted key file");
+        }
+    }
+
+    private void validatePushQualityStorage(List<String> violations) {
+        String artifactRoot = value("app.pushquality.storage.root");
+        if (!hasText(artifactRoot) || isPlaceholder(artifactRoot)) {
+            violations.add("Push Quality requires a dedicated non-placeholder artifact root");
+        }
+        String encryptionKey = value("app.pushquality.storage.encryption-key");
+        try {
+            if (isPlaceholder(encryptionKey)
+                    || Base64.getDecoder().decode(encryptionKey).length != 32) {
+                violations.add(
+                        "Push Quality requires a non-placeholder base64 256-bit encryption key"
+                );
+            }
+        } catch (IllegalArgumentException exception) {
+            violations.add(
+                    "Push Quality requires a non-placeholder base64 256-bit encryption key"
+            );
         }
     }
 

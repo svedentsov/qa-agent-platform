@@ -26,6 +26,12 @@ public final class PostgresAuditDatabasePrivilegeProbe implements AuditDatabaseP
                     ('qa_runtime', 'public.purge_agent_j6_local_dataset(uuid,character varying,character,timestamp with time zone)'),
                     ('qa_runtime', 'public.prepare_agent_chat_issue_defect_preview(uuid,uuid,uuid,uuid,uuid,uuid,character varying,text,text,jsonb,text,text,timestamp with time zone,timestamp with time zone)'),
                     ('qa_runtime', 'public.confirm_agent_chat_issue_defect_preview(uuid,uuid,uuid,uuid,timestamp with time zone)'),
+                    ('qa_runtime', 'public.resolve_push_content_revision_retention(uuid,uuid)'),
+                    ('qa_runtime', 'public.purge_push_semantic_clustering_source_data(uuid,uuid,uuid,character varying,uuid)'),
+                    ('qa_runtime', 'public.reserve_push_semantic_budget_attempt(uuid,uuid,uuid,uuid,uuid,uuid,character varying,integer,integer)'),
+                    ('qa_runtime', 'public.record_push_semantic_budget_usage(uuid,integer,integer)'),
+                    ('qa_runtime', 'public.stage_push_evaluation_batch(uuid,uuid,uuid,character varying,uuid,integer,integer,integer,character varying,jsonb)'),
+                    ('qa_runtime', 'public.promote_push_evaluation_batch(uuid)'),
                     ('qa_audit_retention_operator', 'public.audit_retention_prepare_manifest(text,integer,text,interval)'),
                     ('qa_audit_retention_operator', 'public.audit_retention_apply_manifest(uuid,text,integer,text)')
             ),

@@ -21,4 +21,14 @@ public class DefaultAuditOutboxWriter implements AuditOutboxWriter {
     public Mono<Void> enqueue(AuditEventDraft draft, TrustedAuditContext trustedContext) {
         return Mono.defer(() -> outboxRepository.enqueue(eventFactory.materialize(draft, trustedContext)));
     }
+
+    @Override
+    public Mono<Void> enqueueProjection(
+            AuditEventDraft draft,
+            TrustedAuditContext trustedContext
+    ) {
+        return Mono.defer(() -> outboxRepository.enqueue(
+                eventFactory.materializeProjection(draft, trustedContext)
+        ));
+    }
 }

@@ -33,6 +33,19 @@ public final class IamPermissionCatalog {
     public static final String INTEGRATION_MANAGE = "INTEGRATION_MANAGE";
     public static final String INTEGRATION_RUN = "INTEGRATION_RUN";
 
+    public static final String PUSH_QUALITY_PROFILE_READ =
+            "PUSH_QUALITY_PROFILE_READ";
+    public static final String PUSH_QUALITY_PROFILE_EDIT =
+            "PUSH_QUALITY_PROFILE_EDIT";
+    public static final String PUSH_QUALITY_PROMPT_EDIT =
+            "PUSH_QUALITY_PROMPT_EDIT";
+    public static final String PUSH_QUALITY_PROMPT_CALIBRATE =
+            "PUSH_QUALITY_PROMPT_CALIBRATE";
+    public static final String PUSH_QUALITY_PROFILE_PUBLISH =
+            "PUSH_QUALITY_PROFILE_PUBLISH";
+    public static final String PUSH_QUALITY_LLM_TRACE_READ =
+            "PUSH_QUALITY_LLM_TRACE_READ";
+
     public static final String AGENTOPS_VIEW = "AGENTOPS_VIEW";
     public static final String AGENTOPS_MANAGE = "AGENTOPS_MANAGE";
     public static final String AGENTOPS_MODEL_EDIT = "AGENTOPS_MODEL_EDIT";
@@ -159,6 +172,43 @@ public final class IamPermissionCatalog {
                 PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
                 PermissionGrantPolicy.ADMIN_ONLY, false, 620,
                 INTEGRATION_VIEW, INTEGRATION_RUN));
+
+        definitions.add(permission(PUSH_QUALITY_PROFILE_READ, "PUSH_QUALITY",
+                "Просмотр профилей push-проверки",
+                "Просмотр каталога, версий и статусов профилей оценки push-уведомлений.",
+                PermissionRiskLevel.LOW, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 700,
+                PLATFORM_USE));
+        definitions.add(permission(PUSH_QUALITY_PROFILE_EDIT, "PUSH_QUALITY",
+                "Редактирование профилей push-проверки",
+                "Создание, изменение и проверка черновиков профилей оценки.",
+                PermissionRiskLevel.MEDIUM, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 710,
+                PUSH_QUALITY_PROFILE_READ));
+        definitions.add(permission(PUSH_QUALITY_PROMPT_EDIT, "PUSH_QUALITY",
+                "Редактирование промптов push-проверки",
+                "Просмотр и изменение сырых промптов только в черновиках профилей.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 720,
+                PUSH_QUALITY_PROFILE_EDIT));
+        definitions.add(permission(PUSH_QUALITY_PROMPT_CALIBRATE, "PUSH_QUALITY",
+                "Контроль качества промптов",
+                "Запуск development-проверок и полного контроля качества промптов.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 730,
+                PUSH_QUALITY_PROMPT_EDIT));
+        definitions.add(permission(PUSH_QUALITY_PROFILE_PUBLISH, "PUSH_QUALITY",
+                "Публикация профилей push-проверки",
+                "Публикация, назначение по умолчанию и вывод версий из использования.",
+                PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 740,
+                PUSH_QUALITY_PROFILE_EDIT));
+        definitions.add(permission(PUSH_QUALITY_LLM_TRACE_READ, "PUSH_QUALITY",
+                "Просмотр LLM-трассировки push-проверки",
+                "Расшифровка точного запроса и принятого структурированного ответа LLM для аудита push-контента.",
+                PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ADMIN_ONLY, false, 750,
+                PLATFORM_USE));
 
         definitions.add(permission(AGENTOPS_VIEW, "AGENTOPS", "Просмотр AgentOps",
                 "Просмотр моделей, запусков и метрик AgentOps.", PermissionRiskLevel.LOW,

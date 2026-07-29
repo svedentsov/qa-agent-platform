@@ -38,6 +38,57 @@ public final class AuditEventCatalog {
             "exportFormat", "eventCount", "retentionClass", "affectedSources", "failureCode",
             "policyVersion", "cutoffAt", "manifestId", "manifestDigest"
     );
+    private static final Set<String> PUSH_UPLOAD_METADATA = Set.of(
+            "evaluationStarted", "sourceSha256", "sourceBytes"
+    );
+    private static final Set<String> PUSH_PREFLIGHT_COMPLETED_METADATA = Set.of(
+            "preflightStatus", "startAllowed", "rowCount", "columnCount", "evaluationStarted"
+    );
+    private static final Set<String> PUSH_PREFLIGHT_FAILED_METADATA = Set.of(
+            "failureCode", "draftCreated", "evaluationStarted"
+    );
+    private static final Set<String> PUSH_EVALUATION_STARTED_METADATA = Set.of(
+            "evaluationStarted", "runType", "profileVersion", "configFingerprint",
+            "inputSnapshotHash", "approvalId"
+    );
+    private static final Set<String> PUSH_CORRECTED_RUN_ADMITTED_METADATA =
+            Set.of(
+                    "parentRunId",
+                    "sourceRowId",
+                    "rowEvaluationId",
+                    "runType"
+            );
+    private static final Set<String> PUSH_ROW_EVALUATION_STARTED_METADATA = Set.of(
+            "evaluationMode", "semanticCachePolicy", "revisionNumber",
+            "parentRowEvaluationId", "attemptId", "contentHash",
+            "reasonReference", "previousStatus", "newStatus",
+            "contributesToBatchVerdict"
+    );
+    private static final Set<String> PUSH_ROW_EVALUATION_RETRY_METADATA = Set.of(
+            "retryType", "attemptNumber", "attemptId", "previousStatus",
+            "newStatus", "contributesToBatchVerdict"
+    );
+    private static final Set<String> PUSH_ROW_EVALUATION_COMPLETED_METADATA = Set.of(
+            "evaluationMode", "revisionNumber", "attemptNumber",
+            "previousStatus", "newStatus", "semanticCachePolicy",
+            "cacheStatus", "contentHash", "evaluationFingerprint",
+            "semanticState", "systemVerdict", "qualityScore",
+            "requiresHumanReview", "contributesToBatchVerdict"
+    );
+    private static final Set<String> PUSH_ROW_EVALUATION_FAILED_METADATA = Set.of(
+            "evaluationMode", "revisionNumber", "attemptNumber",
+            "previousStatus", "newStatus", "semanticCachePolicy",
+            "cacheStatus", "contentHash", "failureCode",
+            "contributesToBatchVerdict"
+    );
+    private static final Set<String> PUSH_EXPORT_REQUESTED_METADATA = Set.of(
+            "exportType", "selectionCount", "selectionFingerprint", "snapshotIdentity",
+            "filterIdentity"
+    );
+    private static final Set<String> PUSH_EXPORT_COMPLETED_METADATA = Set.of(
+            "exportType", "reportFingerprint", "rowCount", "manifestSchemaVersion",
+            "csvSchemaVersion", "formulaEscapeVersion"
+    );
     private static final Set<String> ACCESS_CHANGES = Set.of(
             "status", "displayName", "accountType", "identitySource", "roles", "permissions",
             "sessionCount", "recoveryState"
@@ -134,6 +185,45 @@ public final class AuditEventCatalog {
         add(definitions, AuditCategory.CONTROL_PLANE, AuditSeverity.ERROR,
                 AuditDataClassification.SENSITIVE, "CONTROL_PLANE", AUDIT_METADATA, Set.of(),
                 "audit.export.failed");
+
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_UPLOAD_METADATA, Set.of(), "pushquality.upload.completed");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_PREFLIGHT_COMPLETED_METADATA, Set.of(), "pushquality.preflight.completed");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.WARNING,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_PREFLIGHT_FAILED_METADATA, Set.of(), "pushquality.preflight.failed");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_EVALUATION_STARTED_METADATA, Set.of(), "pushquality.evaluation.started");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_CORRECTED_RUN_ADMITTED_METADATA, Set.of(),
+                "pushquality.corrected_run.admitted");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_ROW_EVALUATION_STARTED_METADATA, Set.of(),
+                "pushquality.row_evaluation.started");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_ROW_EVALUATION_RETRY_METADATA, Set.of(),
+                "pushquality.row_evaluation.retry_requested");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_ROW_EVALUATION_COMPLETED_METADATA, Set.of(),
+                "pushquality.row_evaluation.completed");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.ERROR,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_ROW_EVALUATION_FAILED_METADATA, Set.of(),
+                "pushquality.row_evaluation.failed");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_EXPORT_REQUESTED_METADATA, Set.of(), "pushquality.export.requested");
+        add(definitions, AuditCategory.USER_ACTIVITY, AuditSeverity.INFO,
+                AuditDataClassification.SENSITIVE, "PUSH_QUALITY_AUDIT",
+                PUSH_EXPORT_COMPLETED_METADATA, Set.of(), "pushquality.export.completed");
 
         LinkedHashMap<String, AuditEventDefinition> result = new LinkedHashMap<>();
         for (AuditEventDefinition definition : definitions) {

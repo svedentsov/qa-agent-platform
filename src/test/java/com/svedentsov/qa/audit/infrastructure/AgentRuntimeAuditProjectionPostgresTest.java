@@ -262,8 +262,8 @@ class AgentRuntimeAuditProjectionPostgresTest {
                 .block();
 
         assertThat(snapshot).isNotNull();
-        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(44);
-        assertThat(snapshot.catalogEventTypes()).isEqualTo(44);
+        assertThat(snapshot.instrumentedEventTypes()).isEqualTo(55);
+        assertThat(snapshot.catalogEventTypes()).isEqualTo(55);
         assertThat(snapshot.breadthComplete()).isTrue();
         AuditRuntimeProducerCompleteness agent = snapshot.producers().get("agent-runtime-projection");
         assertThat(agent).isNotNull();

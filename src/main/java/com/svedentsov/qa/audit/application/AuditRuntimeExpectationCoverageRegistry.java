@@ -150,6 +150,24 @@ public final class AuditRuntimeExpectationCoverageRegistry {
                 "producer-runtime:sensitive-view",
                 Set.of("audit.event.sensitive_viewed")
         ));
+        add(producers, new InstrumentedProducer(
+                "pushquality-boundary",
+                "pushquality",
+                "producer-runtime:pushquality",
+                Set.of(
+                        "pushquality.upload.completed",
+                        "pushquality.preflight.completed",
+                        "pushquality.preflight.failed",
+                        "pushquality.evaluation.started",
+                        "pushquality.corrected_run.admitted",
+                        "pushquality.row_evaluation.started",
+                        "pushquality.row_evaluation.retry_requested",
+                        "pushquality.row_evaluation.completed",
+                        "pushquality.row_evaluation.failed",
+                        "pushquality.export.requested",
+                        "pushquality.export.completed"
+                )
+        ));
         return Collections.unmodifiableMap(producers);
     }
 

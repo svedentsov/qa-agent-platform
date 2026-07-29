@@ -17,10 +17,32 @@ class AuditRuntimeCompletenessTest {
 
     @Test
     void registryDeclaresIndependentlyInstrumentedFullCatalogBreadth() {
-        assertThat(AuditRuntimeExpectationCoverageRegistry.producers()).hasSize(11);
-        assertThat(AuditRuntimeExpectationCoverageRegistry.instrumentedEventTypes()).hasSize(44);
-        assertThat(AuditRuntimeExpectationCoverageRegistry.catalogEventTypeCount()).isEqualTo(44);
+        assertThat(AuditRuntimeExpectationCoverageRegistry.producers()).hasSize(12);
+        assertThat(AuditRuntimeExpectationCoverageRegistry.instrumentedEventTypes()).hasSize(55);
+        assertThat(AuditRuntimeExpectationCoverageRegistry.catalogEventTypeCount()).isEqualTo(55);
         assertThat(AuditRuntimeExpectationCoverageRegistry.complete()).isTrue();
+        assertThat(AuditRuntimeExpectationCoverageRegistry.producers())
+                .containsEntry(
+                        "pushquality-boundary",
+                        new AuditRuntimeExpectationCoverageRegistry.InstrumentedProducer(
+                                "pushquality-boundary",
+                                "pushquality",
+                                "producer-runtime:pushquality",
+                                java.util.Set.of(
+                                        "pushquality.upload.completed",
+                                        "pushquality.preflight.completed",
+                                        "pushquality.preflight.failed",
+                                        "pushquality.evaluation.started",
+                                        "pushquality.corrected_run.admitted",
+                                        "pushquality.row_evaluation.started",
+                                        "pushquality.row_evaluation.retry_requested",
+                                        "pushquality.row_evaluation.completed",
+                                        "pushquality.row_evaluation.failed",
+                                        "pushquality.export.requested",
+                                        "pushquality.export.completed"
+                                )
+                        )
+                );
         assertThat(AuditRuntimeExpectationCoverageRegistry.instrumentedEventTypes())
                 .contains(
                         "access.user.created",
@@ -49,7 +71,18 @@ class AuditRuntimeCompletenessTest {
                         "authorization.request.denied",
                         "system.settings.updated",
                         "integration.delivery.completed",
-                        "audit.event.sensitive_viewed"
+                        "audit.event.sensitive_viewed",
+                        "pushquality.upload.completed",
+                        "pushquality.preflight.completed",
+                        "pushquality.preflight.failed",
+                        "pushquality.evaluation.started",
+                        "pushquality.corrected_run.admitted",
+                        "pushquality.row_evaluation.started",
+                        "pushquality.row_evaluation.retry_requested",
+                        "pushquality.row_evaluation.completed",
+                        "pushquality.row_evaluation.failed",
+                        "pushquality.export.requested",
+                        "pushquality.export.completed"
                 );
     }
 
@@ -82,7 +115,7 @@ class AuditRuntimeCompletenessTest {
                 registry, "audit.source.runtime.instrumented.window.expected"
         ).value()).isEqualTo(5.0d);
         assertThat(registry.find("audit.source.runtime.instrumented.window.expected")
-                .gauges()).hasSize(12);
+                .gauges()).hasSize(13);
         assertThat(registry.get("audit.source.runtime.instrumented.window.missing")
                 .tag("source_class", "iam").gauge().value()).isEqualTo(1.0d);
         assertThat(registry.get("audit.source.runtime.instrumented.window.integrity.mismatches")
@@ -95,7 +128,7 @@ class AuditRuntimeCompletenessTest {
                 .flatMap(meter -> meter.getId().getTags().stream())
                 .map(tag -> tag.getKey() + "=" + tag.getValue()))
                 .allMatch(tag -> tag.matches(
-                        "source_class=(all|iam|scheduler|retention|export|agent|assistant|authentication|authorization|settings|integration|sensitive-view)"
+                        "source_class=(all|iam|scheduler|retention|export|agent|assistant|authentication|authorization|settings|integration|sensitive-view|pushquality)"
                 ));
 
         metrics.unavailable();

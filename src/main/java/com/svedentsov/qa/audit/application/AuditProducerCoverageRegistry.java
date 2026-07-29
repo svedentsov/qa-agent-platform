@@ -88,6 +88,20 @@ public final class AuditProducerCoverageRegistry {
         add(result, "audit-retention-receipt-projector", "Audit/Operations", "PROD-AUD-002,RET-003",
                 "audit.retention.completed");
 
+        add(result, "pushquality-boundary", "Push Quality",
+                "PCQG-E1-14,PCQG-E2-16,AC-FUNC-02,AC-FUNC-17,AC-SEC-06,AC-SEC-12,AC-OPS-02",
+                "pushquality.upload.completed",
+                "pushquality.preflight.completed",
+                "pushquality.preflight.failed",
+                "pushquality.evaluation.started",
+                "pushquality.corrected_run.admitted",
+                "pushquality.row_evaluation.started",
+                "pushquality.row_evaluation.retry_requested",
+                "pushquality.row_evaluation.completed",
+                "pushquality.row_evaluation.failed",
+                "pushquality.export.requested",
+                "pushquality.export.completed");
+
         validate(result);
         return Collections.unmodifiableMap(result);
     }

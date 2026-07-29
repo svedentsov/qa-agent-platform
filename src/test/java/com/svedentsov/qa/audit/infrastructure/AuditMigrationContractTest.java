@@ -267,4 +267,39 @@ class AuditMigrationContractTest {
                 .contains("runtimeReceipts.register(receipt)")
                 .contains("writer.append(draft, context)");
     }
+
+    @Test
+    void pushQualityBoundaryExtendsClosedRuntimeShapesAndApprovedRetention()
+            throws IOException {
+        String migration = Files.readString(Path.of(
+                "src/main/resources/db/migration/"
+                        + "V471__Register_push_quality_audit_boundary.sql"
+        ));
+
+        assertThat(migration)
+                .contains("'pushquality-boundary'")
+                .contains("source_system = 'pushquality'")
+                .contains("source_record_type = 'push_evaluation_lifecycle_event'")
+                .contains("source_record_type = 'push_export_lifecycle_event'")
+                .contains("source_sequence = 0")
+                .contains(":UPLOAD_COMPLETED$")
+                .contains(":PREFLIGHT_COMPLETED$")
+                .contains(":PREFLIGHT_FAILED$")
+                .contains(":EVALUATION_STARTED$")
+                .contains(":EXPORT_REQUESTED$")
+                .contains(":EXPORT_COMPLETED$")
+                .contains("ck_audit_source_expectation_producer")
+                .contains("ck_audit_source_expectation_contract")
+                .contains("ck_audit_runtime_receipt_producer")
+                .contains("ck_audit_runtime_receipt_contract")
+                .contains("'PUSH_QUALITY_AUDIT'")
+                .contains("INTERVAL '365 days'")
+                .contains("TRUE")
+                .contains("'PCQG-E0-08_APPROVED'")
+                .contains("ON CONFLICT (retention_class) DO UPDATE")
+                .doesNotContain(
+                        "artifact_sha", "artifact_bytes", "artifact_locator",
+                        "download_token", "filename", "user_id", "title", "description"
+                );
+    }
 }

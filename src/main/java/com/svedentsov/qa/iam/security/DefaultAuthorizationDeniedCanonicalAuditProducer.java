@@ -45,11 +45,6 @@ public class DefaultAuthorizationDeniedCanonicalAuditProducer
     ) {
         return Mono.defer(() -> {
             String permission = normalizePermission(requiredPermission);
-            String stableDecisionId = requireDecisionId(decisionId).toString();
-            AuditCorrelation correlation = new AuditCorrelation(
-                    null, stableDecisionId, null, null, null, null,
-                    null, null, null, null, null, null, null, null, null
-            );
             AuditEventDraft draft = new AuditEventDraft(
                     "authorization.request.denied",
                     (short) 1,
@@ -58,37 +53,102 @@ public class DefaultAuthorizationDeniedCanonicalAuditProducer
                     "PERMISSION_REQUIRED",
                     null,
                     new AuditTarget("PERMISSION", permission, null),
-                    new AuditSource(
-                            "iam", "authorization_decision", stableDecisionId, 0,
-                            AuditProvenance.NATIVE
-                    ),
+                    source(decisionId),
                     List.of(),
                     Map.of(
                             "permissionCodes", List.of(permission),
-                            "authorizationDecisionId", stableDecisionId,
+                            "authorizationDecisionId", decisionId.toString(),
                             "policyCode", "SERVER_PERMISSION_CHECK"
                     )
             );
-            Mono<TrustedAuditContext> context = contextResolver.currentIdentity(
-                            AuditResourceScope.instance(), correlation, null, null
-                    )
-                    .onErrorResume(IllegalStateException.class, ignored -> Mono.just(
-                            contextResolver.systemContext(
-                                    "authorization-gateway",
-                                    AuditResourceScope.instance(),
-                                    correlation
-                            )
-                    ));
-            return context.flatMap(trusted -> outboxWriter.enqueue(draft, trusted));
+            return enqueue(draft, decisionId);
         });
     }
 
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Mono<Void> resourceAuthorizationDenied(
+            UUID decisionId,
+            Instant occurredAt,
+            String policyCode,
+            String targetType,
+            String targetId
+    ) {
+        return Mono.defer(() -> {
+            String policy = normalizeCode(policyCode, "UNKNOWN_POLICY");
+            String resourceType = normalizeCode(targetType, "RESOURCE");
+            String resourceId = normalizeTargetId(targetId);
+            AuditEventDraft draft = new AuditEventDraft(
+                    "authorization.request.denied",
+                    (short) 1,
+                    requireOccurredAt(occurredAt),
+                    AuditOutcome.DENIED,
+                    "RESOURCE_SCOPE_REQUIRED",
+                    null,
+                    new AuditTarget(resourceType, resourceId, null),
+                    source(decisionId),
+                    List.of(),
+                    Map.of(
+                            "authorizationDecisionId", decisionId.toString(),
+                            "policyCode", policy
+                    )
+            );
+            return enqueue(draft, decisionId);
+        });
+    }
+
+    private Mono<Void> enqueue(
+            AuditEventDraft draft,
+            UUID decisionId
+    ) {
+        String stableDecisionId = requireDecisionId(decisionId).toString();
+        AuditCorrelation correlation = new AuditCorrelation(
+                null, stableDecisionId, null, null, null, null,
+                null, null, null, null, null, null, null, null, null
+        );
+        Mono<TrustedAuditContext> context = contextResolver.currentIdentity(
+                        AuditResourceScope.instance(), correlation, null, null
+                )
+                .onErrorResume(IllegalStateException.class, ignored -> Mono.just(
+                        contextResolver.systemContext(
+                                "authorization-gateway",
+                                AuditResourceScope.instance(),
+                                correlation
+                        )
+                ));
+        return context.flatMap(trusted -> outboxWriter.enqueue(draft, trusted));
+    }
+
+    private AuditSource source(UUID decisionId) {
+        String stableDecisionId = requireDecisionId(decisionId).toString();
+        return new AuditSource(
+                "iam",
+                "authorization_decision",
+                stableDecisionId,
+                0,
+                AuditProvenance.NATIVE
+        );
+    }
+
     private String normalizePermission(String value) {
-        String normalized = value == null ? "UNKNOWN" : value.trim().toUpperCase(Locale.ROOT);
+        return normalizeCode(value, "UNKNOWN");
+    }
+
+    private String normalizeCode(String value, String fallback) {
+        String normalized = value == null
+                ? fallback
+                : value.trim().toUpperCase(Locale.ROOT);
         if (normalized.matches("[A-Z][A-Z0-9_]{0,99}")) {
             return normalized;
         }
-        return "UNKNOWN";
+        return fallback;
+    }
+
+    private String normalizeTargetId(String value) {
+        String normalized = value == null ? "" : value.trim();
+        return normalized.isEmpty() || normalized.length() > 200
+                ? "UNKNOWN"
+                : normalized;
     }
 
     private UUID requireDecisionId(UUID value) {

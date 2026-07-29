@@ -258,9 +258,9 @@ final class AuditReleaseArtifactValidator {
                 "artifact.details.matureExpectations must be true");
         require(integer(details, "violations", "artifact.details") == 0,
                 "artifact.details.violations must be zero");
-        require(integer(details, "eventTypes", "artifact.details") == 44,
-                "artifact.details.eventTypes must equal the 44-event catalog");
-        require(integer(details, "sourceClasses", "artifact.details") >= 10,
+        require(integer(details, "eventTypes", "artifact.details") == 55,
+                "artifact.details.eventTypes must equal the 55-event catalog");
+        require(integer(details, "sourceClasses", "artifact.details") >= 12,
                 "artifact.details.sourceClasses must cover all runtime source classes");
         interval(details, "windowStartedAt", "windowFinishedAt", document.producedAt(), "artifact.details");
     }
