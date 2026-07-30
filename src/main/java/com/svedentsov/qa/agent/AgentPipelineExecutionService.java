@@ -199,6 +199,8 @@ public class AgentPipelineExecutionService {
                 .status(ExecutionState.Status.RUNNING)
                 .planSteps(scheduledGraph.nodes())
                 .accumulatedContext(executionStateContextCodec.durableSnapshot(initialContext.payload()))
+                .sessionId(extractSessionId(initialContext))
+                .traceId(initialContext.traceId())
                 .currentStepIndex(0)
                 .resumedAfterApproval(approvalSatisfied)
                 .executionHistory(new ArrayList<>())
@@ -206,7 +208,7 @@ public class AgentPipelineExecutionService {
                 .updatedAt(now);
 
         if (sessionId != null) {
-            builder.id(sessionId).sessionId(extractSessionId(initialContext));
+            builder.id(sessionId);
         }
 
         ExecutionState state = builder.build();

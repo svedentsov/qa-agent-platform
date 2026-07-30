@@ -29,6 +29,9 @@ public class ExecutionState {
     @Column("session_id")
     private UUID sessionId;
 
+    @Column("trace_id")
+    private String traceId;
+
     @Column("status")
     private Status status;
 

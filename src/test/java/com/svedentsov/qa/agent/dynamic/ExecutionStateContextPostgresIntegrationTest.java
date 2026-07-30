@@ -73,6 +73,7 @@ class ExecutionStateContextPostgresIntegrationTest {
                 (
                     id UUID PRIMARY KEY,
                     session_id UUID,
+                    trace_id VARCHAR(255),
                     status VARCHAR(50) NOT NULL,
                     plan_steps JSONB,
                     accumulated_context JSONB,

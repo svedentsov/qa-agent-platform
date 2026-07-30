@@ -78,6 +78,31 @@ class AgentStepPreflightServiceTest {
     }
 
     @Test
+    void preservesDurableSessionAndTraceCorrelationInPreparedContext() {
+        ComputableGraph.Node node = node("reader", Map.of());
+        ExecutionState state = state(Map.of("mode", "AGENT"));
+        UUID sessionId = UUID.randomUUID();
+        String traceId = "trace-" + UUID.randomUUID();
+        state.setSessionId(sessionId);
+        state.setTraceId(traceId);
+
+        when(agentRegistryService.getAgent("reader"))
+                .thenReturn(Optional.of(agent));
+        when(agentRegistryService.getDefinition("reader"))
+                .thenReturn(Optional.of(
+                        definition("reader", AgentPolicy.none())
+                ));
+        when(agent.canHandle(any(AgentContext.class))).thenReturn(true);
+
+        AgentStepPreflightResult result = service.validate(node, state);
+
+        assertThat(result.allowed()).isTrue();
+        assertThat(result.context().sessionId()).isEqualTo(sessionId);
+        assertThat(result.context().traceId()).isEqualTo(traceId);
+        verify(agent).canHandle(result.context());
+    }
+
+    @Test
     void resolvesWorkflowOutputReferenceBeforeCanHandle() {
         ComputableGraph.Node node = node("reader", Map.of(
                 "artifact", Map.of("$ref", "workflowSteps.step-1.details.artifact")

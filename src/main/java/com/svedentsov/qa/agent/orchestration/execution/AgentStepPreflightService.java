@@ -96,6 +96,8 @@ public class AgentStepPreflightService {
             stepPayload.putAll(outputReferenceResolver.resolveArguments(node.arguments(), state.getAccumulatedContext()));
         }
         return AgentContext.builder()
+                .sessionId(state.getSessionId())
+                .traceId(state.getTraceId())
                 .payload(stepPayload)
                 .build();
     }
