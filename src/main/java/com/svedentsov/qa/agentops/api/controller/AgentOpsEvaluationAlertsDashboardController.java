@@ -5,6 +5,7 @@ import com.svedentsov.qa.agentops.api.dto.response.AgentOpsEvaluationAlertsDashb
 import com.svedentsov.qa.agentops.application.service.AgentOpsEvaluationAlertsDashboardService;
 import com.svedentsov.qa.agentops.application.service.AgentOpsIncidentService;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
+import com.svedentsov.qa.agentops.application.service.AgentOpsProjectScopeAuthorizer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ public class AgentOpsEvaluationAlertsDashboardController {
     private final AgentOpsEvaluationAlertsDashboardService dashboardService;
     private final AgentOpsIncidentService incidentService;
     private final AgentOpsPermissionService permissionService;
+    private final AgentOpsProjectScopeAuthorizer projectScopeAuthorizer;
 
     @GetMapping("/dashboard")
     @Operation(summary = "Получить операционный экран оповещений об оценках")
@@ -54,7 +56,10 @@ public class AgentOpsEvaluationAlertsDashboardController {
             @RequestParam(defaultValue = "0") int offset,
             @RequestParam(defaultValue = "25") int limit
     ) {
-        return permissionService.require("AGENTOPS_VIEW")
+        Mono<Void> access = projectId == null
+                ? permissionService.require("AGENTOPS_VIEW")
+                : projectScopeAuthorizer.requireProjectAccess(projectId);
+        return access
                 .then(dashboardService.getDashboard(
                         projectId,
                         modelVersionId,

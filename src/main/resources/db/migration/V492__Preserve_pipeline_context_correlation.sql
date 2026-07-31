@@ -1,0 +1,2 @@
+ALTER TABLE IF EXISTS pipeline_executions
+    ADD COLUMN IF NOT EXISTS trace_id VARCHAR(255);

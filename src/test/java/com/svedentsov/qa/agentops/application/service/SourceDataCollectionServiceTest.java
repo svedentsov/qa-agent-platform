@@ -13,6 +13,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
+import reactor.core.scheduler.Schedulers;
 import reactor.test.StepVerifier;
 
 import java.math.BigDecimal;
@@ -21,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -29,6 +32,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -353,6 +358,141 @@ class SourceDataCollectionServiceTest {
                 .verifyComplete();
 
         verify(rawSignalRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldMoveCpuBoundRefreshOffRepositoryEventLoop() {
+        Scheduler repositoryEventLoop = Schedulers.newSingle("simulated-r2dbc");
+        try {
+            AgentOpsRawSignal promptTokens = signal("prompt_tokens");
+            AgentRunReadModel run = run(
+                    "SUCCESS",
+                    "PASS",
+                    100,
+                    25,
+                    0.01D,
+                    Map.of("answer", "ok")
+            );
+            AtomicReference<String> saveThread = new AtomicReference<>();
+
+            when(rawSignalRepository.findAllByOrderByCodeAsc())
+                    .thenReturn(Flux.just(promptTokens).publishOn(repositoryEventLoop));
+            when(runReadModelRepository.findRuns(any(), any(), isNull(), anyInt()))
+                    .thenReturn(Flux.just(run).publishOn(repositoryEventLoop));
+            when(rawSignalRepository.save(any())).thenAnswer(invocation -> {
+                saveThread.set(Thread.currentThread().getName());
+                return Mono.just(invocation.getArgument(0));
+            });
+
+            StepVerifier.create(service.refreshFromRunReadModel())
+                    .expectNext(1)
+                    .verifyComplete();
+
+            assertNotNull(saveThread.get());
+            assertTrue(
+                    !saveThread.get().startsWith("simulated-r2dbc"),
+                    () -> "CPU-bound signal refresh ran on repository event loop: "
+                            + saveThread.get()
+            );
+        } finally {
+            repositoryEventLoop.dispose();
+        }
+    }
+
+    @Test
+    void shouldParseEachRunPayloadOnlyOnceAcrossConfiguredSignals() {
+        AgentOpsRawSignal promptThreshold = signal(
+                "prompt_threshold",
+                Map.of(
+                        "operator", "threshold_flag",
+                        "input", "prompt_tokens",
+                        "condition", "gt",
+                        "threshold", 50
+                )
+        );
+        AgentOpsRawSignal completionThreshold = signal(
+                "completion_threshold",
+                Map.of(
+                        "operator", "threshold_flag",
+                        "input", "completion_tokens",
+                        "condition", "gt",
+                        "threshold", 10
+                )
+        );
+        AgentRunReadModel run = run(
+                "SUCCESS",
+                "PASS",
+                100,
+                25,
+                0.01D,
+                Map.of("answer", "ok")
+        );
+        AgentOpsJsonService countingJsonService = spy(jsonService);
+        service = new SourceDataCollectionService(
+                rawSignalRepository,
+                runReadModelRepository,
+                countingJsonService,
+                new MetricFormulaEvaluator()
+        );
+        when(rawSignalRepository.findAllByOrderByCodeAsc())
+                .thenReturn(Flux.just(promptThreshold, completionThreshold));
+
+        StepVerifier.create(service.collectNumericSignalValues(run))
+                .assertNext(values -> {
+                    assertEquals(BigDecimal.ONE, values.get("prompt_threshold"));
+                    assertEquals(BigDecimal.ONE, values.get("completion_threshold"));
+                })
+                .verifyComplete();
+
+        verify(countingJsonService, times(1)).toMap(run.inputPayload());
+        verify(countingJsonService, times(1)).toMap(run.outputResult());
+    }
+
+    @Test
+    void shouldReuseParsedPayloadAcrossPayloadLookupSignals() {
+        AgentOpsRawSignal firstLookup = signal(
+                "first_lookup",
+                Map.of(
+                        "operator", "payload_value",
+                        "keys", List.of("firstValue"),
+                        "valueType", "number"
+                )
+        );
+        AgentOpsRawSignal secondLookup = signal(
+                "second_lookup",
+                Map.of(
+                        "operator", "payload_value",
+                        "keys", List.of("secondValue"),
+                        "valueType", "number"
+                )
+        );
+        AgentRunReadModel run = run(
+                "SUCCESS",
+                "PASS",
+                100,
+                25,
+                0.01D,
+                Map.of("firstValue", 11, "secondValue", 22)
+        );
+        AgentOpsJsonService countingJsonService = spy(jsonService);
+        service = new SourceDataCollectionService(
+                rawSignalRepository,
+                runReadModelRepository,
+                countingJsonService,
+                new MetricFormulaEvaluator()
+        );
+        when(rawSignalRepository.findAllByOrderByCodeAsc())
+                .thenReturn(Flux.just(firstLookup, secondLookup));
+
+        StepVerifier.create(service.collectNumericSignalValues(run))
+                .assertNext(values -> {
+                    assertEquals(0, new BigDecimal("11").compareTo(values.get("first_lookup")));
+                    assertEquals(0, new BigDecimal("22").compareTo(values.get("second_lookup")));
+                })
+                .verifyComplete();
+
+        verify(countingJsonService, times(1)).toMap(run.inputPayload());
+        verify(countingJsonService, times(1)).toMap(run.outputResult());
     }
 
     @Test

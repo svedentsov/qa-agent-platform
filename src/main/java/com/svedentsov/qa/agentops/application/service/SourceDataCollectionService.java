@@ -4,10 +4,12 @@ import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
 import com.svedentsov.qa.agentops.domain.rawsignal.entity.AgentOpsRawSignal;
 import com.svedentsov.qa.agentops.domain.rawsignal.repository.AgentOpsRawSignalRepository;
+import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -19,6 +21,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,6 +30,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 @Service
 @RequiredArgsConstructor
@@ -44,6 +48,7 @@ public class SourceDataCollectionService {
     private final AgentOpsRunReadModelRepository runReadModelRepository;
     private final AgentOpsJsonService jsonService;
     private final MetricFormulaEvaluator formulaEvaluator;
+    private final ThreadLocal<JsonReadCache> jsonReadCache = new ThreadLocal<>();
 
     public Mono<Integer> refreshFromRunReadModel() {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
@@ -52,7 +57,12 @@ public class SourceDataCollectionService {
         return rawSignalRepository.findAllByOrderByCodeAsc()
                 .collectList()
                 .zipWith(runReadModelRepository.findRuns(start, end, null, RUN_LIMIT).collectList())
-                .flatMap(tuple -> {
+                // The calculation recursively inspects large JSON payloads for every signal.
+                // Keep that CPU-bound work off the R2DBC network event loop that delivers
+                // the collected rows, otherwise unrelated database-backed HTTP requests can
+                // stall while the scheduled refresh is running.
+                .publishOn(Schedulers.parallel())
+                .flatMap(tuple -> withJsonReadCache(() -> {
                     List<AgentOpsRawSignal> refreshed = refreshSignals(tuple.getT1(), tuple.getT2(), now);
                     if (refreshed.isEmpty()) {
                         return Mono.just(0);
@@ -61,7 +71,7 @@ public class SourceDataCollectionService {
                             .concatMap(rawSignalRepository::save)
                             .count()
                             .map(Long::intValue);
-                });
+                }));
     }
 
     public Mono<Map<String, BigDecimal>> collectNumericSignalValues(AgentRunReadModel run) {
@@ -70,18 +80,27 @@ public class SourceDataCollectionService {
         }
         return rawSignalRepository.findAllByOrderByCodeAsc()
                 .collectList()
-                .map(signals -> {
+                .publishOn(Schedulers.parallel())
+                .map(signals -> withJsonReadCache(() -> {
                     Map<String, AgentOpsRawSignal> signalByCode = indexSignals(signals);
+                    Map<AgentRunReadModel, Map<String, BigDecimal>> numericValuesByRun =
+                            new IdentityHashMap<>();
                     Map<String, BigDecimal> values = new LinkedHashMap<>();
                     for (AgentOpsRawSignal signal : signals) {
                         if (signal == null || signal.getCode() == null || signal.getCode().isBlank()) {
                             continue;
                         }
-                        numericValue(extractValue(signal, run, signalByCode, new LinkedHashSet<>()))
+                        numericValue(extractValue(
+                                signal,
+                                run,
+                                signalByCode,
+                                numericValuesByRun,
+                                new LinkedHashSet<>()
+                        ))
                                 .ifPresent(value -> putVariable(values, signal.getCode(), value));
                     }
                     return values;
-                });
+                }));
     }
 
     private List<AgentOpsRawSignal> refreshSignals(
@@ -93,12 +112,19 @@ public class SourceDataCollectionService {
             return List.of();
         }
         Map<String, AgentOpsRawSignal> signalByCode = indexSignals(signals);
+        Map<AgentRunReadModel, Map<String, BigDecimal>> numericValuesByRun =
+                new IdentityHashMap<>();
         List<AgentOpsRawSignal> refreshed = new ArrayList<>();
         for (AgentOpsRawSignal signal : signals) {
             if (signal == null || signal.getCode() == null || signal.getCode().isBlank()) {
                 continue;
             }
-            SignalObservations observations = collectObservations(signal, runs, signalByCode);
+            SignalObservations observations = collectObservations(
+                    signal,
+                    runs,
+                    signalByCode,
+                    numericValuesByRun
+            );
             if (observations.totalRuns() <= 0) {
                 continue;
             }
@@ -125,11 +151,18 @@ public class SourceDataCollectionService {
     private SignalObservations collectObservations(
             AgentOpsRawSignal signal,
             List<AgentRunReadModel> runs,
-            Map<String, AgentOpsRawSignal> signalByCode
+            Map<String, AgentOpsRawSignal> signalByCode,
+            Map<AgentRunReadModel, Map<String, BigDecimal>> numericValuesByRun
     ) {
         List<SignalObservation> observations = new ArrayList<>();
         for (AgentRunReadModel run : runs) {
-            Object value = extractValue(signal, run, signalByCode, new LinkedHashSet<>());
+            Object value = extractValue(
+                    signal,
+                    run,
+                    signalByCode,
+                    numericValuesByRun,
+                    new LinkedHashSet<>()
+            );
             if (value != null) {
                 observations.add(new SignalObservation(run, value));
             }
@@ -192,6 +225,7 @@ public class SourceDataCollectionService {
             AgentOpsRawSignal signal,
             AgentRunReadModel run,
             Map<String, AgentOpsRawSignal> signalByCode,
+            Map<AgentRunReadModel, Map<String, BigDecimal>> numericValuesByRun,
             Set<String> resolving
     ) {
         String code = normalizeText(signal == null ? null : signal.getCode());
@@ -201,7 +235,13 @@ public class SourceDataCollectionService {
         if (!resolving.add(code)) {
             return null;
         }
-        Object configuredValue = configuredSignalValue(signal, run, signalByCode, resolving);
+        Object configuredValue = configuredSignalValue(
+                signal,
+                run,
+                signalByCode,
+                numericValuesByRun,
+                resolving
+        );
         resolving.remove(code);
         if (configuredValue != null) {
             return configuredValue;
@@ -216,6 +256,7 @@ public class SourceDataCollectionService {
             AgentOpsRawSignal signal,
             AgentRunReadModel run,
             Map<String, AgentOpsRawSignal> signalByCode,
+            Map<AgentRunReadModel, Map<String, BigDecimal>> numericValuesByRun,
             Set<String> resolving
     ) {
         Map<String, Object> config = safeMap(signal.getFormulaConfig());
@@ -223,9 +264,17 @@ public class SourceDataCollectionService {
         if (config.isEmpty() && (formula == null || formula.isBlank())) {
             return null;
         }
-        Map<String, BigDecimal> variables = numericRunValues(run);
-        for (String sourceCode : jsonService.toStringList(signal.getSourceSignalCodes())) {
-            Object value = resolveSourceSignal(sourceCode, run, signalByCode, resolving);
+        Map<String, BigDecimal> variables = new LinkedHashMap<>(
+                numericValuesByRun.computeIfAbsent(run, this::numericRunValues)
+        );
+        for (String sourceCode : safeStringList(signal.getSourceSignalCodes())) {
+            Object value = resolveSourceSignal(
+                    sourceCode,
+                    run,
+                    signalByCode,
+                    numericValuesByRun,
+                    resolving
+            );
             numericValue(value).ifPresent(numeric -> putVariable(variables, sourceCode, numeric));
         }
         Optional<Object> configuredOperatorValue = configuredOperatorValue(config, run, variables);
@@ -240,6 +289,7 @@ public class SourceDataCollectionService {
             String sourceCode,
             AgentRunReadModel run,
             Map<String, AgentOpsRawSignal> signalByCode,
+            Map<AgentRunReadModel, Map<String, BigDecimal>> numericValuesByRun,
             Set<String> resolving
     ) {
         String normalized = normalizeText(sourceCode);
@@ -248,7 +298,13 @@ public class SourceDataCollectionService {
         }
         AgentOpsRawSignal sourceSignal = signalByCode == null ? null : signalByCode.get(normalized);
         if (sourceSignal != null) {
-            return extractValue(sourceSignal, run, signalByCode, resolving);
+            return extractValue(
+                    sourceSignal,
+                    run,
+                    signalByCode,
+                    numericValuesByRun,
+                    resolving
+            );
         }
         return valueForConfiguredSource(sourceCode, run).orElse(null);
     }
@@ -741,11 +797,49 @@ public class SourceDataCollectionService {
         return !safeMap(run.outputResult()).isEmpty();
     }
 
-    private Map<String, Object> safeMap(io.r2dbc.postgresql.codec.Json json) {
+    private Map<String, Object> safeMap(Json json) {
+        if (json == null) {
+            return Map.of();
+        }
         try {
-            return jsonService.toMap(json);
+            JsonReadCache cache = jsonReadCache.get();
+            return cache == null
+                    ? jsonService.toMap(json)
+                    : cache.maps().computeIfAbsent(json, jsonService::toMap);
         } catch (RuntimeException ignored) {
             return Map.of();
+        }
+    }
+
+    private List<String> safeStringList(Json json) {
+        if (json == null) {
+            return List.of();
+        }
+        try {
+            JsonReadCache cache = jsonReadCache.get();
+            return cache == null
+                    ? jsonService.toStringList(json)
+                    : cache.stringLists().computeIfAbsent(
+                            json,
+                            jsonService::toStringList
+                    );
+        } catch (RuntimeException ignored) {
+            return List.of();
+        }
+    }
+
+    private <T> T withJsonReadCache(Supplier<T> work) {
+        if (jsonReadCache.get() != null) {
+            return work.get();
+        }
+        jsonReadCache.set(new JsonReadCache(
+                new IdentityHashMap<>(),
+                new IdentityHashMap<>()
+        ));
+        try {
+            return work.get();
+        } finally {
+            jsonReadCache.remove();
         }
     }
 
@@ -966,7 +1060,16 @@ public class SourceDataCollectionService {
     }
 
     private String normalizeKey(String value) {
-        return normalizeText(value).replaceAll("[^a-z0-9]", "");
+        String normalized = normalizeText(value);
+        StringBuilder result = new StringBuilder(normalized.length());
+        for (int index = 0; index < normalized.length(); index++) {
+            char character = normalized.charAt(index);
+            if (character >= 'a' && character <= 'z'
+                    || character >= '0' && character <= '9') {
+                result.append(character);
+            }
+        }
+        return result.toString();
     }
 
     private Object objectValue(Map<?, ?> map, String key) {
@@ -975,6 +1078,12 @@ public class SourceDataCollectionService {
                 .map(Map.Entry::getValue)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private record JsonReadCache(
+            Map<Json, Map<String, Object>> maps,
+            Map<Json, List<String>> stringLists
+    ) {
     }
 
     private record SignalObservations(int totalRuns, List<SignalObservation> values) {

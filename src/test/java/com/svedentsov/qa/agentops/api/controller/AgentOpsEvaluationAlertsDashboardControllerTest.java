@@ -4,6 +4,7 @@ import com.svedentsov.qa.agentops.api.dto.response.AgentOpsEvaluationAlertsDashb
 import com.svedentsov.qa.agentops.application.service.AgentOpsEvaluationAlertsDashboardService;
 import com.svedentsov.qa.agentops.application.service.AgentOpsIncidentService;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
+import com.svedentsov.qa.agentops.application.service.AgentOpsProjectScopeAuthorizer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +22,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,11 +39,18 @@ class AgentOpsEvaluationAlertsDashboardControllerTest {
     @Mock
     private AgentOpsPermissionService permissionService;
 
+    @Mock
+    private AgentOpsProjectScopeAuthorizer projectScopeAuthorizer;
+
     @BeforeEach
     void setUp() {
-        when(permissionService.require(any())).thenReturn(Mono.empty());
         webTestClient = WebTestClient.bindToController(
-                new AgentOpsEvaluationAlertsDashboardController(dashboardService, incidentService, permissionService)
+                new AgentOpsEvaluationAlertsDashboardController(
+                        dashboardService,
+                        incidentService,
+                        permissionService,
+                        projectScopeAuthorizer
+                )
         ).build();
     }
 
@@ -49,6 +58,8 @@ class AgentOpsEvaluationAlertsDashboardControllerTest {
     void shouldReturnDashboardAndCheckPermission() {
         UUID projectId = UUID.randomUUID();
         UUID modelVersionId = UUID.randomUUID();
+        when(projectScopeAuthorizer.requireProjectAccess(projectId))
+                .thenReturn(Mono.empty());
         when(dashboardService.getDashboard(
                 eq(projectId),
                 eq(modelVersionId),
@@ -91,12 +102,50 @@ class AgentOpsEvaluationAlertsDashboardControllerTest {
                 .jsonPath("$.activeAlerts[0].metricCode").isEqualTo("hallucination_risk")
                 .jsonPath("$.escalationRoute.steps[0].stage").isEqualTo("L1");
 
+        verify(projectScopeAuthorizer).requireProjectAccess(projectId);
+        verify(permissionService, never()).require("AGENTOPS_VIEW");
+    }
+
+    @Test
+    void shouldRequireGlobalPermissionWhenProjectScopeIsAbsent() {
+        when(permissionService.require("AGENTOPS_VIEW"))
+                .thenReturn(Mono.empty());
+        when(dashboardService.getDashboard(
+                null,
+                null,
+                "15m",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0,
+                25
+        )).thenReturn(Mono.just(response()));
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/evaluation-alerts/dashboard")
+                        .queryParam("period", "15m")
+                        .build())
+                .exchange()
+                .expectStatus().isOk();
+
         verify(permissionService).require("AGENTOPS_VIEW");
+        verify(projectScopeAuthorizer, never())
+                .requireProjectAccess(any());
     }
 
     @Test
     void shouldCreateIncidentAndCheckManagePermission() {
         UUID alertId = UUID.randomUUID();
+        when(permissionService.require("AGENTOPS_MANAGE"))
+                .thenReturn(Mono.empty());
         when(incidentService.createFromAlert(eq(alertId), any()))
                 .thenReturn(Mono.just(AgentOpsEvaluationAlertsDashboardResponse.IncidentDto.builder()
                         .code("INC-20260517-0001")
