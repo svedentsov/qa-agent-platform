@@ -10,7 +10,6 @@ import java.util.Arrays;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -57,19 +56,23 @@ class UnifiedLlmClientTest {
 
     @Test
     void forwardsOllamaModelOverrideToTypedClient() {
+        LlmRequestOptions options = new LlmRequestOptions(
+                LlmProvider.OLLAMA,
+                "qwen3:30b",
+                true,
+                false,
+                null
+        );
         when(defaultLlmClient.callChatWithTokenUsage(
                 any(Prompt.class),
                 eq(ModelCapability.FAST_RELIABLE),
-                eq(true),
-                eq(false),
-                isNull(),
-                eq("qwen3:30b")
+                eq(options)
         )).thenReturn(Mono.just(new LlmClient.TokenUsageResult("{}", 5, 3, "qwen3:30b")));
 
         UnifiedLlmClient.TokenUsageResponse response = client.callForJsonWithTokenUsage(
                 "Plan with the configured model",
                 ModelCapability.FAST_RELIABLE,
-                new LlmRequestOptions(LlmProvider.OLLAMA, "qwen3:30b", true, false, null)
+                options
         ).block();
 
         assertThat(response).isNotNull();
@@ -78,10 +81,7 @@ class UnifiedLlmClientTest {
         verify(defaultLlmClient).callChatWithTokenUsage(
                 any(Prompt.class),
                 eq(ModelCapability.FAST_RELIABLE),
-                eq(true),
-                eq(false),
-                isNull(),
-                eq("qwen3:30b")
+                eq(options)
         );
         verifyNoInteractions(openAiResponsesClient);
     }

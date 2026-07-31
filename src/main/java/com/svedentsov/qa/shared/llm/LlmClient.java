@@ -5,6 +5,7 @@ import com.svedentsov.qa.consciousness.SystemPromptAdvisor;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
+import org.springframework.ai.ollama.api.ThinkOption;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -178,18 +179,52 @@ public class LlmClient {
             boolean applySystemPrompt,
             Integer maxOutputTokens,
             String modelNameOverride) {
-        Mono<String> systemInstructionMono = applySystemPrompt
+        return callChatWithTokenUsage(
+                prompt,
+                capability,
+                new LlmRequestOptions(
+                        LlmProvider.OLLAMA,
+                        modelNameOverride,
+                        isJson,
+                        applySystemPrompt,
+                        maxOutputTokens
+                )
+        );
+    }
+
+    public Mono<TokenUsageResult> callChatWithTokenUsage(
+            Prompt prompt,
+            ModelCapability capability,
+            LlmRequestOptions requestOptions
+    ) {
+        LlmRequestOptions safeOptions = requestOptions == null
+                ? LlmRequestOptions.ollama(false, false, null)
+                : requestOptions;
+        if (safeOptions.effectiveProvider() != LlmProvider.OLLAMA) {
+            return Mono.error(new IllegalArgumentException(
+                    "LlmClient supports only Ollama request options"
+            ));
+        }
+        Mono<String> systemInstructionMono = safeOptions.applySystemPrompt()
                 ? systemPromptAdvisor.getPersonalityInjection()
                 : Mono.just("");
 
-        return Mono.zip(llmRouterService.getModelFor(capability, modelNameOverride), systemInstructionMono)
+        return Mono.zip(
+                        llmRouterService.getModelFor(
+                                capability,
+                                safeOptions.modelName()
+                        ),
+                        systemInstructionMono
+                )
                 .flatMap(tuple -> {
                     String modelName = tuple.getT1();
                     String systemInstruction = tuple.getT2();
 
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
-                    OllamaChatOptions options = buildOptions(modelName, isJson);
-                    applyMaxOutputTokens(options, maxOutputTokens);
+                    OllamaChatOptions options = buildOptions(
+                            modelName,
+                            safeOptions
+                    );
 
                     return resilientExecutor.execute(() -> llmGateway.call(finalPrompt, options), options)
                             .map(chatResponse -> {
@@ -225,13 +260,50 @@ public class LlmClient {
     }
 
     private OllamaChatOptions buildOptions(String modelName, boolean isJson) {
+        return buildOptions(
+                modelName,
+                LlmRequestOptions.ollama(isJson, false, null)
+        );
+    }
+
+    private OllamaChatOptions buildOptions(
+            String modelName,
+            LlmRequestOptions requestOptions
+    ) {
         OllamaChatOptions options = new OllamaChatOptions();
         options.setModel(modelName);
         options.setInternalToolExecutionEnabled(false);
-        if (isJson) {
+        if (requestOptions.hasStructuredOutputSchema()) {
+            options.setFormat(
+                    requestOptions.structuredOutputSchema().schema()
+            );
+        } else if (requestOptions.json()) {
             options.setFormat("json");
         }
+        applyMaxOutputTokens(options, requestOptions.maxOutputTokens());
+        applyRuntimeOptions(options, requestOptions.ollamaRuntimeOptions());
         return options;
+    }
+
+    private void applyRuntimeOptions(
+            OllamaChatOptions options,
+            OllamaRuntimeOptions runtimeOptions
+    ) {
+        if (runtimeOptions == null) {
+            return;
+        }
+        options.setTemperature(runtimeOptions.temperature());
+        options.setSeed(runtimeOptions.seed());
+        options.setNumCtx(runtimeOptions.numContextTokens());
+        options.setTopP(runtimeOptions.topP());
+        options.setTopK(runtimeOptions.topK());
+        options.setMinP(runtimeOptions.minP());
+        options.setRepeatPenalty(runtimeOptions.repeatPenalty());
+        options.setThinkOption(switch (runtimeOptions.reasoningLevel()) {
+            case LOW -> ThinkOption.ThinkLevel.LOW;
+            case MEDIUM -> ThinkOption.ThinkLevel.MEDIUM;
+            case HIGH -> ThinkOption.ThinkLevel.HIGH;
+        });
     }
 
     private void applyMaxOutputTokens(OllamaChatOptions options, Integer maxOutputTokens) {

@@ -14,7 +14,8 @@ public record LlmRequestOptions(
         Object toolChoice,
         List<Map<String, Object>> inputItems,
         String previousResponseId,
-        Boolean store
+        Boolean store,
+        OllamaRuntimeOptions ollamaRuntimeOptions
 ) {
     public LlmRequestOptions {
         tools = tools == null ? List.of() : List.copyOf(tools);
@@ -22,6 +23,22 @@ public record LlmRequestOptions(
         previousResponseId = previousResponseId == null || previousResponseId.isBlank()
                 ? null
                 : previousResponseId.trim();
+    }
+
+    public LlmRequestOptions(
+            LlmProvider provider,
+            String modelName,
+            boolean json,
+            boolean applySystemPrompt,
+            Integer maxOutputTokens,
+            JsonSchemaResponseFormat structuredOutputSchema,
+            List<Map<String, Object>> tools,
+            Object toolChoice,
+            List<Map<String, Object>> inputItems,
+            String previousResponseId,
+            Boolean store) {
+        this(provider, modelName, json, applySystemPrompt, maxOutputTokens, structuredOutputSchema,
+                tools, toolChoice, inputItems, previousResponseId, store, null);
     }
 
     public LlmRequestOptions(
@@ -63,12 +80,13 @@ public record LlmRequestOptions(
 
     public LlmRequestOptions withStructuredOutputSchema(JsonSchemaResponseFormat schema) {
         return new LlmRequestOptions(provider, modelName, json, applySystemPrompt, maxOutputTokens, schema,
-                tools, toolChoice, inputItems, previousResponseId, store);
+                tools, toolChoice, inputItems, previousResponseId, store, ollamaRuntimeOptions);
     }
 
     public LlmRequestOptions withTools(List<Map<String, Object>> tools, Object toolChoice) {
         return new LlmRequestOptions(provider, modelName, json, applySystemPrompt, maxOutputTokens,
-                structuredOutputSchema, tools, toolChoice, inputItems, previousResponseId, store);
+                structuredOutputSchema, tools, toolChoice, inputItems, previousResponseId, store,
+                ollamaRuntimeOptions);
     }
 
     public LlmRequestOptions withProviderContinuation(
@@ -76,12 +94,19 @@ public record LlmRequestOptions(
             List<Map<String, Object>> inputItems
     ) {
         return new LlmRequestOptions(provider, modelName, json, applySystemPrompt, maxOutputTokens,
-                structuredOutputSchema, tools, toolChoice, inputItems, previousResponseId, store);
+                structuredOutputSchema, tools, toolChoice, inputItems, previousResponseId, store,
+                ollamaRuntimeOptions);
     }
 
     public LlmRequestOptions withStore(Boolean store) {
         return new LlmRequestOptions(provider, modelName, json, applySystemPrompt, maxOutputTokens,
-                structuredOutputSchema, tools, toolChoice, inputItems, previousResponseId, store);
+                structuredOutputSchema, tools, toolChoice, inputItems, previousResponseId, store,
+                ollamaRuntimeOptions);
+    }
+
+    public LlmRequestOptions withOllamaRuntimeOptions(OllamaRuntimeOptions options) {
+        return new LlmRequestOptions(provider, modelName, json, applySystemPrompt, maxOutputTokens,
+                structuredOutputSchema, tools, toolChoice, inputItems, previousResponseId, store, options);
     }
 
     public boolean hasInputItems() {

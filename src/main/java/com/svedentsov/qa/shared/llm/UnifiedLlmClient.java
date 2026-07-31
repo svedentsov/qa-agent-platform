@@ -110,10 +110,7 @@ public class UnifiedLlmClient {
                 : defaultLlmClient.callChatWithTokenUsage(
                                 new Prompt(prompt),
                                 capability,
-                                safeOptions.json(),
-                                safeOptions.applySystemPrompt(),
-                                safeOptions.maxOutputTokens(),
-                                safeOptions.modelName())
+                                safeOptions)
                         .map(response -> new TokenUsageResponse(
                                 response.text(),
                                 response.promptTokens(),
@@ -227,10 +224,7 @@ public class UnifiedLlmClient {
                         : defaultLlmClient.callChatWithTokenUsage(
                                         new Prompt(prompt),
                                         capability,
-                                        safeOptions.json(),
-                                        safeOptions.applySystemPrompt(),
-                                        safeOptions.maxOutputTokens(),
-                                        safeOptions.modelName())
+                                        safeOptions)
                                 .map(response -> new TokenUsageResponse(
                                         response.text(),
                                         response.promptTokens(),

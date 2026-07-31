@@ -17,7 +17,7 @@ import java.util.Map;
 
 @Slf4j
 @Service
-public class OllamaManagementService {
+public class OllamaManagementService implements LocalModelManifestReader {
 
     private final WebClient webClient;
 
@@ -72,6 +72,19 @@ public class OllamaManagementService {
                     log.error("Ollama сервис недоступен: {}", e.getMessage());
                     return new OllamaUnavailableException("Ollama сервис недоступен. Проверьте, что Ollama запущен на localhost:11434", e);
                 });
+    }
+
+    @Override
+    public Mono<List<ModelManifest>> readLocalModels() {
+        return listModels().map(models -> models == null
+                ? List.of()
+                : models.stream()
+                .map(model -> new ModelManifest(
+                        model.name(),
+                        model.model(),
+                        model.digest()
+                ))
+                .toList());
     }
 
     public Mono<ModelDetailsResponse> showModel(String name) {
