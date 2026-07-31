@@ -1,0 +1,23 @@
+{
+  "corpusVersion": "push-semantic-ru-oracle-corpus-v3",
+  "generatorVersion": "push-semantic-calibration-generator-v3",
+  "oracleVersion": "push-semantic-calibration-oracle-v2",
+  "seed": 424242,
+  "locale": "ru-RU",
+  "modelCapabilityProfileVersion": "gpt-oss-20b-local-v1",
+  "rubricRegistryVersion": "push-semantic-rubrics-v1",
+  "privacyClassification": "SYNTHETIC_NO_RECIPIENT_DATA",
+  "totalCaseCount": 800,
+  "developmentCaseCount": 200,
+  "heldOutCaseCount": 600,
+  "heldOutHardNegativeCount": 200,
+  "heldOutAmbiguousOrOodCount": 100,
+  "heldOutVerifierCandidateCount": 600,
+  "heldOutRemediationCaseCount": 300,
+  "minimumCasesPerReleaseAffectingScenario": 50,
+  "clusterDisjoint": true,
+  "manualLabelsRequired": false,
+  "inputDigest": "5e5cd11488bd8d4b086e239ea14ef3d421a1f1b91faf1245b36e5c0ef27c83ef",
+  "expectedOutputDigest": "a26cb0712527e3536db380dfc8203c6e03cc62b272cf63449e65dc13eeb69983",
+  "manifestDigest": "2912fae4d0e414274caeff2e9b5940981cb7adbcf5f016eac363ccf0dfb119f0"
+}
