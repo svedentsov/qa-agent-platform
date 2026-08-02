@@ -1,0 +1,314 @@
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { PushRowFilters } from './types';
+
+/**
+ * Push Quality resource identities are intentionally centralized. Factories
+ * retain the deployed cache-key wire shape while preventing aliases such as
+ * `push-quality-run-status` from creating a second cache entry for one run.
+ */
+export const pushQualityKeys = {
+  projects: () => ['push-quality-projects'] as const,
+  profiles: (projectId: string) => (
+    ['push-quality-profiles', projectId] as const
+  ),
+  referenceSnapshots: (projectId: string) => (
+    ['push-quality-reference-snapshots', projectId] as const
+  ),
+  referenceSnapshot: (projectId: string, snapshotId: string) => (
+    ['push-quality-reference-snapshot', projectId, snapshotId] as const
+  ),
+  run: (runId: string | undefined) => (
+    ['push-quality-run', runId] as const
+  ),
+  scoreExplanation: (runId: string) => (
+    ['push-quality-score-explanation', runId] as const
+  ),
+  historyRoot: (projectId: string) => (
+    ['push-quality-history', projectId] as const
+  ),
+  history: (projectId: string, page: number, pageSize: number) => (
+    ['push-quality-history', projectId, page, pageSize] as const
+  ),
+  dashboardRoot: (runId: string) => (
+    ['push-quality-dashboard', runId] as const
+  ),
+  dashboard: (runId: string, filters: PushRowFilters) => (
+    ['push-quality-dashboard', runId, filters] as const
+  ),
+  trendsRoot: (projectId: string) => (
+    ['push-quality-trends', projectId] as const
+  ),
+  trends: (
+    projectId: string,
+    metricKey: string,
+    from: string,
+    to: string,
+  ) => ['push-quality-trends', projectId, metricKey, from, to] as const,
+  operationalDashboardRoot: (projectId: string) => (
+    ['push-quality-operational-dashboard', projectId] as const
+  ),
+  operationalDashboard: (
+    projectId: string,
+    from: string,
+    to: string,
+  ) => ['push-quality-operational-dashboard', projectId, from, to] as const,
+  rowsRoot: (runId: string) => ['push-quality-rows', runId] as const,
+  rows: (
+    runId: string,
+    filters: PushRowFilters,
+    page: number,
+    pageSize: number,
+    snapshotToken: string | null,
+  ) => [
+    'push-quality-rows',
+    runId,
+    filters,
+    page,
+    pageSize,
+    snapshotToken,
+  ] as const,
+  sourceRowsRoot: (runId: string) => (
+    ['push-quality-source-rows', runId] as const
+  ),
+  sourceRows: (
+    runId: string,
+    page: number,
+    pageSize: number,
+    snapshotToken: string | null,
+    live: boolean,
+  ) => [
+    'push-quality-source-rows',
+    runId,
+    page,
+    pageSize,
+    snapshotToken,
+    live,
+  ] as const,
+  rowRoot: (runId: string, rowId: string) => (
+    ['push-quality-row', runId, rowId] as const
+  ),
+  row: (
+    runId: string,
+    rowId: string,
+    rowEvaluationId?: string | null,
+  ) => [
+    'push-quality-row',
+    runId,
+    rowId,
+    rowEvaluationId ?? 'latest',
+  ] as const,
+  semanticExchange: (
+    runId: string,
+    rowId: string,
+    rowEvaluationId: string,
+    stageAttemptId: string,
+  ) => [
+    'push-quality-semantic-exchange',
+    runId,
+    rowId,
+    rowEvaluationId,
+    stageAttemptId,
+  ] as const,
+  correctedExport: (runId: string, exportId?: string) => (
+    ['push-quality-corrected-export', runId, exportId] as const
+  ),
+  compareRoot: (projectId: string) => (
+    ['push-quality-compare', projectId] as const
+  ),
+  compare: (
+    projectId: string,
+    baselineRunId?: string,
+    candidateRunId?: string,
+  ) => [
+    'push-quality-compare',
+    projectId,
+    baselineRunId,
+    candidateRunId,
+  ] as const,
+  personalizationContexts: (projectId: string) => (
+    ['push-personalization-contexts', projectId] as const
+  ),
+  personalizationActions: (projectId: string) => (
+    ['push-personalization-actions', projectId] as const
+  ),
+  personalizationExperiments: (projectId: string) => (
+    ['push-personalization-experiments', projectId] as const
+  ),
+  personalizationExperiment: (
+    projectId: string,
+    experimentId: string,
+  ) => ['push-personalization-experiment', projectId, experimentId] as const,
+  banditReadiness: (projectId: string, experimentId: string) => (
+    ['push-bandit-readiness', projectId, experimentId] as const
+  ),
+  shuffleTest: (projectId: string, experimentId: string) => (
+    ['push-shuffle-test', projectId, experimentId] as const
+  ),
+  incrementalLiftRoot: (projectId: string, experimentId: string) => (
+    ['push-incremental-lift', projectId, experimentId] as const
+  ),
+  incrementalLift: (
+    projectId: string,
+    experimentId: string,
+    outcomeType?: string,
+  ) => [
+    'push-incremental-lift',
+    projectId,
+    experimentId,
+    outcomeType,
+  ] as const,
+};
+
+/** Explicitly overrides the application-wide cross-key previous-data policy. */
+export const pushIdentityQuery = {
+  placeholderData: undefined,
+} as const;
+
+export type PushQualityMutationEvent =
+  | {
+    type: 'RUN_SNAPSHOT_APPLIED';
+    projectId: string;
+    runId: string;
+  }
+  | {
+    type: 'ROW_REVIEWED';
+    projectId: string;
+    runId: string;
+    rowId: string;
+  }
+  | {
+    type: 'ROW_CHANGED';
+    projectId: string;
+    runId: string;
+    rowId: string;
+  }
+  | {
+    type: 'HISTORY_CHANGED';
+    projectId: string;
+  }
+  | {
+    type: 'REFERENCE_PUBLISHED';
+    projectId: string;
+    snapshotId: string;
+  }
+  | {
+    type: 'PERSONALIZATION_CONTEXT_PUBLISHED';
+    projectId: string;
+  }
+  | {
+    type: 'PERSONALIZATION_ACTION_REGISTERED';
+    projectId: string;
+  }
+  | {
+    type: 'PERSONALIZATION_EXPERIMENT_PUBLISHED';
+    projectId: string;
+    experimentId: string;
+  }
+  | {
+    type: 'PERSONALIZATION_OUTCOME_RECORDED';
+    projectId: string;
+    experimentId: string;
+  };
+
+export const pushQualityMutationInvalidations = (
+  event: PushQualityMutationEvent,
+): readonly QueryKey[] => {
+  switch (event.type) {
+    case 'RUN_SNAPSHOT_APPLIED':
+      return [
+        pushQualityKeys.historyRoot(event.projectId),
+        pushQualityKeys.dashboardRoot(event.runId),
+        pushQualityKeys.rowsRoot(event.runId),
+        pushQualityKeys.sourceRowsRoot(event.runId),
+        pushQualityKeys.operationalDashboardRoot(event.projectId),
+        pushQualityKeys.trendsRoot(event.projectId),
+        pushQualityKeys.compareRoot(event.projectId),
+      ];
+    case 'ROW_REVIEWED':
+    case 'ROW_CHANGED':
+      return [
+        pushQualityKeys.rowRoot(event.runId, event.rowId),
+        pushQualityKeys.run(event.runId),
+        pushQualityKeys.historyRoot(event.projectId),
+        pushQualityKeys.dashboardRoot(event.runId),
+        pushQualityKeys.rowsRoot(event.runId),
+        pushQualityKeys.sourceRowsRoot(event.runId),
+        pushQualityKeys.operationalDashboardRoot(event.projectId),
+        pushQualityKeys.trendsRoot(event.projectId),
+        pushQualityKeys.compareRoot(event.projectId),
+      ];
+    case 'HISTORY_CHANGED':
+      return [
+        pushQualityKeys.historyRoot(event.projectId),
+        pushQualityKeys.operationalDashboardRoot(event.projectId),
+        pushQualityKeys.trendsRoot(event.projectId),
+        pushQualityKeys.compareRoot(event.projectId),
+      ];
+    case 'REFERENCE_PUBLISHED':
+      return [
+        pushQualityKeys.referenceSnapshots(event.projectId),
+        pushQualityKeys.referenceSnapshot(
+          event.projectId,
+          event.snapshotId,
+        ),
+      ];
+    case 'PERSONALIZATION_CONTEXT_PUBLISHED':
+      return [pushQualityKeys.personalizationContexts(event.projectId)];
+    case 'PERSONALIZATION_ACTION_REGISTERED':
+      return [pushQualityKeys.personalizationActions(event.projectId)];
+    case 'PERSONALIZATION_EXPERIMENT_PUBLISHED':
+      return [
+        pushQualityKeys.personalizationExperiments(event.projectId),
+        pushQualityKeys.personalizationExperiment(
+          event.projectId,
+          event.experimentId,
+        ),
+        pushQualityKeys.banditReadiness(
+          event.projectId,
+          event.experimentId,
+        ),
+        pushQualityKeys.shuffleTest(event.projectId, event.experimentId),
+        pushQualityKeys.incrementalLiftRoot(
+          event.projectId,
+          event.experimentId,
+        ),
+      ];
+    case 'PERSONALIZATION_OUTCOME_RECORDED':
+      return [
+        pushQualityKeys.banditReadiness(
+          event.projectId,
+          event.experimentId,
+        ),
+        pushQualityKeys.incrementalLiftRoot(
+          event.projectId,
+          event.experimentId,
+        ),
+      ];
+  }
+};
+
+export const invalidatePushQualityMutation = async (
+  queryClient: QueryClient,
+  event: PushQualityMutationEvent,
+): Promise<void> => {
+  await Promise.all(
+    pushQualityMutationInvalidations(event).map((queryKey) => (
+      queryClient.invalidateQueries({ queryKey })
+    )),
+  );
+};
+
+export type PushQualityProject = { id: string };
+
+export const resolvePushQualityProjectId = (
+  requestedProjectId: string,
+  currentProjectId: string,
+  storedProjectId: string | null,
+  projects: readonly PushQualityProject[],
+): string => {
+  const projectIds = new Set(projects.map((project) => project.id));
+  return [requestedProjectId, currentProjectId, storedProjectId ?? '']
+    .find((candidate) => candidate && projectIds.has(candidate))
+    ?? projects[0]?.id
+    ?? '';
+};

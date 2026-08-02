@@ -1,0 +1,144 @@
+.shell {
+  --density-gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: hsl(var(--background));
+}
+
+.header {
+  min-width: 0;
+}
+
+.header h1 {
+  overflow: hidden;
+  font-family: var(--app-page-header-font-family);
+  font-size: var(--app-page-header-title-font-size);
+  font-weight: var(--app-page-header-title-font-weight);
+  line-height: var(--app-page-header-title-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell.shell > :global([data-app-page-header]) {
+  padding-inline: var(--app-page-header-padding-inline) !important;
+}
+
+.workspace {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sidebar {
+  display: flex;
+  flex: 0 0 var(--project-sidebar-width);
+  flex-direction: column;
+  width: var(--project-sidebar-width);
+  max-width: calc(100vw - 56px);
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: hsl(var(--background));
+  border-right: 1px solid hsl(var(--border-subtle));
+}
+
+.sidebarList {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--density-gap) 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--muted-foreground) / 0.2) transparent;
+}
+
+.content {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sectionNavigationRow {
+  display: flex;
+  box-sizing: border-box;
+  width: calc(100% - (var(--density-gap) * 2));
+  max-width: calc(100% - (var(--density-gap) * 2));
+  height: 36px;
+  min-height: 36px;
+  flex: 0 0 36px;
+  align-items: center;
+  gap: var(--density-gap);
+  margin: var(--density-gap) var(--density-gap) 0;
+}
+
+.toggleGroupNav {
+  display: flex;
+  box-sizing: border-box;
+  width: auto;
+  max-width: none;
+  height: 36px;
+  min-height: 36px;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background-color: transparent !important;
+  box-shadow: none;
+  scrollbar-width: none;
+  user-select: none;
+}
+
+.sectionToggleGroup {
+  min-width: max-content;
+  flex: 1 1 auto;
+}
+
+.sectionToggleGroup button {
+  flex: 0 0 auto;
+}
+
+.sectionNavigationActions {
+  display: flex;
+  height: 36px;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-left: auto;
+}
+
+.toggleGroupNav::-webkit-scrollbar {
+  display: none;
+}
+
+.sectionBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 760px) {
+  .header {
+    gap: var(--density-gap);
+  }
+
+  .sidebar {
+    flex-basis: 100%;
+    width: 100%;
+    max-width: none;
+  }
+
+  .shell[data-sidebar-layout-sidebar-visible="true"] .content {
+    display: none;
+  }
+}

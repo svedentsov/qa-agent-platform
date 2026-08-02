@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  PUSH_QUALITY_API_VERSION,
+  PUSH_QUALITY_OPERATIONS,
+  PUSH_QUALITY_PAGE_LIMITS,
+  createPushQualityContractClient,
+  pushQualityOperationEndpoint,
+  pushQualityOperationPath,
+  type PushEvaluationRow,
+  type PushQualityTransport,
+  type PushQualityTransportRequest,
+} from './pushQualityApiContract.generated';
+
+describe('generated Push Quality API contract', () => {
+  it('publishes every split-controller operation and canonical limits', () => {
+    expect(PUSH_QUALITY_API_VERSION).toBe('1.10.0');
+    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(49);
+    expect(new Set(Object.values(PUSH_QUALITY_OPERATIONS)
+      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(49);
+    expect(PUSH_QUALITY_OPERATIONS.getPushScoreExplanation)
+      .toMatchObject({ method: 'GET' });
+    expect(PUSH_QUALITY_OPERATIONS.getPushSemanticExchange)
+      .toMatchObject({ method: 'GET' });
+    expect(PUSH_QUALITY_OPERATIONS.updatePushEvaluationProfileDraftPrompt)
+      .toMatchObject({ method: 'PUT' });
+    expect(PUSH_QUALITY_OPERATIONS.startPushProfileDevelopmentCheck)
+      .toMatchObject({ method: 'POST' });
+    expect(PUSH_QUALITY_PAGE_LIMITS).toEqual({
+      history: {
+        serverDefault: 20,
+        uiDefault: 50,
+        max: 200,
+        options: [50, 100, 200],
+      },
+      rows: {
+        serverDefault: 50,
+        uiDefault: 50,
+        max: 200,
+        options: [50, 100, 200],
+      },
+      profileFamilies: {
+        serverDefault: 200,
+        max: 200,
+      },
+      profileVersions: {
+        serverDefault: 25,
+        max: 200,
+      },
+    });
+  });
+
+  it('encodes required path parameters for full and API-client paths', () => {
+    expect(pushQualityOperationPath('getPushRowDetail', {
+      runId: 'run/with spaces',
+      rowId: 'row?1',
+    })).toBe(
+      '/api/v1/push-evaluations/run%2Fwith%20spaces/rows/row%3F1',
+    );
+    expect(pushQualityOperationEndpoint('listPushEvaluationHistory', {
+      projectId: 'project/1',
+    })).toBe('/projects/project%2F1/push-evaluations');
+    expect(() => pushQualityOperationPath('getPushEvaluation'))
+      .toThrow('Missing path parameter runId for getPushEvaluation');
+  });
+
+  it('passes typed operation metadata and inputs to a transport', async () => {
+    let captured: PushQualityTransportRequest | undefined;
+    const transport: PushQualityTransport = vi.fn(async <TResponse>(request) => {
+      captured = request;
+      return {
+        projectId: 'project-1',
+        page: 0,
+        size: 200,
+        totalItems: 0,
+        totalPages: 0,
+        items: [],
+      } as TResponse;
+    });
+    const client = createPushQualityContractClient(transport);
+
+    const response = await client.request('listPushEvaluationHistory', {
+      path: { projectId: 'project-1' },
+      query: { page: 0, size: 200 },
+    });
+
+    expect(response.size).toBe(200);
+    expect(captured).toEqual({
+      operationId: 'listPushEvaluationHistory',
+      method: 'GET',
+      path: '/api/v1/projects/project-1/push-evaluations',
+      query: { page: 0, size: 200 },
+      headers: undefined,
+      body: undefined,
+      requestMediaType: null,
+      responseMediaType: 'application/json',
+    });
+  });
+
+  it('keeps nullable source-row content nullable in generated types', () => {
+    const row: PushEvaluationRow = {
+      rowId: '69000000-0000-0000-0000-000000000001',
+      rowNumber: 1,
+      systemVerdict: null,
+      effectiveVerdict: null,
+      qualityScore: null,
+      maxSeverity: null,
+      requiresHumanReview: false,
+      clusterId: null,
+      clusterSize: 0,
+      semanticNearDuplicate: false,
+      semanticState: 'NOT_REQUESTED',
+      reviewState: 'UNREVIEWED',
+      sourceState: 'AVAILABLE',
+      contentVisibility: 'FULL',
+      maskedUserId: 'u-***-0001',
+      content: null,
+      rowVersion: 0,
+      reviewVersion: 0,
+      initialRowEvaluationId: null,
+      latestRowEvaluationId: null,
+      latestRevisionNumber: null,
+      latestRevisionStatus: null,
+      updatedAt: '2026-08-02T00:00:00Z',
+      detailUrl: '/api/v1/push-evaluations/run/rows/row',
+    };
+
+    expect(row.content).toBeNull();
+  });
+});
