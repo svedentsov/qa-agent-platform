@@ -209,7 +209,7 @@ describe('AgentPostRunReviewsPage', () => {
     expect(navigateMock).toHaveBeenCalledWith(expect.stringContaining('outcome=CANDIDATES_CREATED'));
     expect(navigateMock).toHaveBeenCalledWith(expect.stringContaining('source=agent_task_board'));
     expect(navigateMock).toHaveBeenCalledWith(expect.stringContaining('runtimeModeId=AGENT_DEFAULT'));
-    expect(navigateMock).toHaveBeenCalledWith(expect.stringContaining('limit=25'));
+    expect(navigateMock).toHaveBeenCalledWith(expect.stringContaining('limit=50'));
   });
 
   it('retries retryable reviews and refreshes the queue', async () => {

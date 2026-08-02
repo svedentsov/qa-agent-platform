@@ -6,6 +6,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { Menu, MenuItem } from '../../menu';
+import { TABLE_PAGE_SIZE_OPTIONS } from '../types';
 import styles from './TablePagination.module.css';
 
 export interface TablePaginationProps {
@@ -13,6 +14,7 @@ export interface TablePaginationProps {
   totalPages: number;
   pageSize: number;
   pageSizeOptions?: number[];
+  showAllRowsOption?: boolean;
   selectedRowCount: number;
   totalRowCount: number;
   className?: string;
@@ -20,13 +22,12 @@ export interface TablePaginationProps {
   onPageSizeChange: (pageSize: number) => void;
 }
 
-const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
-
 export const TablePagination: React.FC<TablePaginationProps> = ({
   currentPage,
   totalPages,
   pageSize,
-  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
+  pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS,
+  showAllRowsOption = true,
   selectedRowCount,
   totalRowCount,
   className = '',
@@ -68,14 +69,16 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
 
     const rect = rangeButtonRef.current?.getBoundingClientRect();
     if (rect) {
-      const menuHeight = (pageSizeOptions.length + 1) * 32;
+      const menuHeight = (
+        pageSizeOptions.length + Number(showAllRowsOption)
+      ) * 32;
       setRangeMenuPosition({
         top: rect.top - menuHeight - 6,
         left: rect.left,
       });
     }
     setIsRangeMenuOpen(true);
-  }, [isRangeMenuOpen, pageSizeOptions.length]);
+  }, [isRangeMenuOpen, pageSizeOptions.length, showAllRowsOption]);
 
   useEffect(() => {
     if (safeSelectedRowCount > 0) {
@@ -126,11 +129,13 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
                       onClick={() => handleRangePageSize(option)}
                     />
                   ))}
-                  <MenuItem
-                    label="Все строки"
-                    className={isAllRowsShown ? styles.rangeMenuItemSelected : undefined}
-                    onClick={() => handleRangePageSize(Math.max(1, safeTotalRowCount))}
-                  />
+                  {showAllRowsOption && (
+                    <MenuItem
+                      label="Все строки"
+                      className={isAllRowsShown ? styles.rangeMenuItemSelected : undefined}
+                      onClick={() => handleRangePageSize(Math.max(1, safeTotalRowCount))}
+                    />
+                  )}
                 </div>
               </Menu>
             </>

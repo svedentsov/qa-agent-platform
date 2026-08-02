@@ -58,6 +58,12 @@ import {
     PipelinesPage,
     ProfileComparisonPage,
     PromptsPage,
+    PushProfileBuilderPage,
+    PushOperationalDashboardPage,
+    PushPersonalizationLabPage,
+    PushQualityPage,
+    PushQualityRowPage,
+    PushReferenceSnapshotsPage,
     RagEvaluationDashboardPage,
     RawSignalRegistryPage,
     RunInspectorPage,
@@ -132,6 +138,11 @@ const routes: AppRoute[] = [
     { path: '/audit', PageComponent: AuditPage },
     { path: '/schedule', PageComponent: SchedulePage },
     { path: '/ai-agent-testing', PageComponent: AIAgentTestingPage },
+    { path: '/ai-agent-testing/push-quality/profiles', PageComponent: PushProfileBuilderPage },
+    { path: '/ai-agent-testing/push-quality/operations', PageComponent: PushOperationalDashboardPage },
+    { path: '/ai-agent-testing/push-quality/personalization', PageComponent: PushPersonalizationLabPage },
+    { path: '/ai-agent-testing/push-quality/references', PageComponent: PushReferenceSnapshotsPage },
+    { path: '/ai-agent-testing/push-quality', PageComponent: PushQualityPage },
     { path: '/agents/builder', PageComponent: AgentBuilderPage },
     { path: '/agents', PageComponent: AgentsPage },
     { path: '/agent-history', PageComponent: AgentHistoryPage },
@@ -316,6 +327,19 @@ const PageRouter = () => {
         return <WelcomePage />;
     }
 
+    const pushRowMatch = pathname.match(
+        /^\/ai-agent-testing\/push-quality\/([^/]+)\/rows\/([^/]+)(?:\/evaluations\/([^/]+))?$/,
+    );
+    if (pushRowMatch) {
+        return (
+            <PushQualityRowPage
+                runId={decodeURIComponent(pushRowMatch[1])}
+                rowId={decodeURIComponent(pushRowMatch[2])}
+                rowEvaluationId={pushRowMatch[3] ? decodeURIComponent(pushRowMatch[3]) : undefined}
+            />
+        );
+    }
+
     if (pathname.startsWith('/chat') || pathname === '/') {
         return <ChatPage />;
     }
@@ -325,6 +349,17 @@ const PageRouter = () => {
             <React.Suspense fallback={<div className="page-loading">Загрузка доски задач агентского режима...</div>}>
                 <AgentRuntimeTaskBoardPage />
             </React.Suspense>
+        );
+    }
+
+    const pushRunMatch = pathname.match(
+        /^\/ai-agent-testing\/push-quality\/(?!(?:operations|personalization|profiles|references)$)([^/]+)$/,
+    );
+    if (pushRunMatch) {
+        return (
+            <PushQualityPage
+                initialRunId={decodeURIComponent(pushRunMatch[1])}
+            />
         );
     }
 
@@ -530,6 +565,10 @@ const AppShell = () => {
     const authIssue = useAuthStore((state) => state.authIssue);
     const user = useAuthStore((state) => state.user);
     const bootstrap = useAuthStore((state) => state.bootstrap);
+    const isAnonymousRoot = status === 'anonymous'
+        && window.location.pathname === '/'
+        && window.location.search === ''
+        && window.location.hash === '';
 
     React.useEffect(() => {
         if (status === 'unknown') void bootstrap();
@@ -548,15 +587,15 @@ const AppShell = () => {
     }, [pathname, replace, search]);
 
     React.useEffect(() => {
-        if (pathname !== '/login' && status === 'anonymous') {
+        if (pathname !== '/login' && status === 'anonymous' && !isAnonymousRoot) {
             const navigationReason = authIssue === 'session-expired' || authIssue === 'password-changed'
                 ? authIssue
                 : undefined;
             replace(createLoginPath(pathname, search, navigationReason));
         }
-    }, [authIssue, pathname, replace, search, status]);
+    }, [authIssue, isAnonymousRoot, pathname, replace, search, status]);
 
-    if (pathname === '/login') return <LoginPage />;
+    if (pathname === '/login' || isAnonymousRoot) return <LoginPage />;
     if (status !== 'authenticated') return <AuthLoadingScreen />;
     if (user?.mustChangePassword) return <PasswordChangeGate />;
 

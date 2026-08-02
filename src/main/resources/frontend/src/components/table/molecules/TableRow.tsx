@@ -185,14 +185,21 @@ export const TableRow = <T,>({
     <ContextMenu items={contextMenuItems}>
       <div
         ref={rowRef}
+        data-table-row="true"
         data-row-id={getItemId(item)}
+        role="row"
         className={`${styles.tableRow} ${isSelected ? styles.selected : ''} ${isDetailing ? styles.detailing : ''} ${isProcessing ? styles.processing : ''}`}
         onAuxClick={handleAuxClick}
       >
         {visibleColumns.map(col => {
           if (col.key === 'checkbox') {
             return (
-              <div key={col.key} data-row-id={getItemId(item)} className={`${styles.cell} ${styles.checkboxCell}`}>
+              <div
+                key={col.key}
+                data-row-id={getItemId(item)}
+                className={`${styles.cell} ${styles.checkboxCell}`}
+                role="cell"
+              >
                 {onSelect && (
                   <TableCheckbox
                     checked={isSelected}
@@ -212,6 +219,7 @@ export const TableRow = <T,>({
                 key={col.key}
                 data-row-id={getItemId(item)}
                 className={`${styles.cell} ${styles.cellCenter}`}
+                role="cell"
                 onClick={handleActionCellClick}
               >
                 {renderActions ? (
@@ -233,6 +241,7 @@ export const TableRow = <T,>({
               key={col.key}
               data-row-id={getItemId(item)}
               className={`${styles.cell} ${hasCheckboxColumn && col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.align === 'right' ? styles.cellRight : col.align === 'center' ? styles.cellCenter : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
+              role="cell"
               onClick={handleRowClick}
               onMouseDown={handleMouseDown}
               onMouseEnter={handleMouseEnter}

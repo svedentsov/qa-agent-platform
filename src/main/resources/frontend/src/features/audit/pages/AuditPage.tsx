@@ -103,7 +103,7 @@ export const AuditPage = () => {
     const focusFrame = window.requestAnimationFrame(() => {
       const target = Array.from(document.querySelectorAll<HTMLElement>('[data-event-id]'))
         .find((row) => row.dataset.eventId === focusEventId)
-        ?.querySelector<HTMLElement>('button');
+        ?? null;
       if (!target) return;
       target.focus({ preventScroll: true });
       auditPendingFocusEventId = undefined;
@@ -124,7 +124,7 @@ export const AuditPage = () => {
     navigate(serializeAuditUrl({ ...next, eventId: undefined }));
   }, [navigate]);
 
-  const openEvent = useCallback((event: AuditEventListItem, trigger: HTMLButtonElement) => {
+  const openEvent = useCallback((event: AuditEventListItem, trigger: HTMLElement) => {
     auditDrawerOriginEventId = event.eventId;
     openerRef.current = trigger;
     navigate(serializeAuditUrl({ ...state, eventId: event.eventId }));
@@ -291,6 +291,7 @@ export const AuditPage = () => {
       {events.length > 0 && (
         <AuditEventsTable
           events={events}
+          selectedEventId={state.eventId}
           onOpen={openEvent}
           onLoadMore={() => void queries.events.fetchNextPage()}
           hasMore={Boolean(lastPage?.hasMore && !cursorError)}

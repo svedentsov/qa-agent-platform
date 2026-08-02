@@ -398,14 +398,16 @@ export const AuditEventDetailPanel = ({
         onOpenChange={(open) => {
           if (!open && !drawerSuspended) closePanel();
         }}
-        size="large"
+        size="medium"
+        modalType="non-modal"
         closeLabel="Закрыть детали"
         ariaLabel={event ? eventTypeLabel(event.eventType) : 'Детали события'}
         title={(
-          <div>
-            <p className={styles.eyebrow}>Событие аудита</p>
-            <h2 id="audit-detail-title">{event ? eventTypeLabel(event.eventType) : 'Детали события'}</h2>
-            <p id="audit-detail-description"><code>{eventId}</code></p>
+          <div className={styles.auditDrawerTitle}>
+            <h2 id="audit-detail-title">Событие аудита</h2>
+            <p id="audit-detail-description" title={eventId}>
+              {event ? eventTypeLabel(event.eventType) : eventId}
+            </p>
           </div>
         )}
       >

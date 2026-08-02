@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { promptAction } from '@/components/confirmation/confirmAction';
 import toast from 'react-hot-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
@@ -883,14 +884,21 @@ export const EvaluationModelsPage: React.FC = () => {
           }
           saveVersionParametersMutation.mutate();
         }}
-        onCreateModel={() => {
-          const name = window.prompt('Название политики', '');
+        onCreateModel={async () => {
+          const name = await promptAction({
+            title: 'Название политики',
+            confirmLabel: 'Создать',
+          });
           if (name?.trim()) {
             createModelMutation.mutate({ name: name.trim() });
           }
         }}
-        onCreateVersion={() => {
-          const version = window.prompt('Номер версии', `v${versions.length + 1}.0`);
+        onCreateVersion={async () => {
+          const version = await promptAction({
+            title: 'Номер версии',
+            defaultValue: `v${versions.length + 1}.0`,
+            confirmLabel: 'Создать',
+          });
           if (version?.trim()) {
             createVersionMutation.mutate({ version: version.trim() });
           }

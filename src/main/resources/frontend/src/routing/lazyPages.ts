@@ -42,6 +42,12 @@ export const AgentRuntimeTaskBoardPage = lazyNamedPage(() => import('../features
 export const AgentTaskWorkspacesPage = lazyNamedPage(() => import('../features/ai-agent-testing/AgentTaskWorkspacesPage'), 'AgentTaskWorkspacesPage');
 export const AgentRuntimeTrajectoriesPage = lazyNamedPage(() => import('../features/ai-agent-testing/AgentRuntimeTrajectoriesPage'), 'AgentRuntimeTrajectoriesPage');
 export const AgentPostRunReviewsPage = lazyNamedPage(() => import('../features/ai-agent-testing/AgentPostRunReviewsPage'), 'AgentPostRunReviewsPage');
+export const PushQualityPage = lazyNamedPage(() => import('../features/push-quality/PushQualityPage'), 'PushQualityPage');
+export const PushProfileBuilderPage = lazyNamedPage(() => import('../features/push-quality/PushProfileBuilderPage'), 'PushProfileBuilderPage');
+export const PushQualityRowPage = lazyNamedPage(() => import('../features/push-quality/PushQualityRowPage'), 'PushQualityRowPage');
+export const PushOperationalDashboardPage = lazyNamedPage(() => import('../features/push-quality/PushOperationalDashboardPage'), 'PushOperationalDashboardPage');
+export const PushReferenceSnapshotsPage = lazyNamedPage(() => import('../features/push-quality/PushReferenceSnapshotsPage'), 'PushReferenceSnapshotsPage');
+export const PushPersonalizationLabPage = lazyNamedPage(() => import('../features/push-quality/PushPersonalizationLabPage'), 'PushPersonalizationLabPage');
 
 export const ScenarioBuilderPage = lazyNamedPage(() => import('../features/agentops/scenario-builder'), 'ScenarioBuilderPage');
 export const ScenarioLibraryPage = lazyNamedPage(() => import('../features/agentops/scenario-library'), 'ScenarioLibraryPage');

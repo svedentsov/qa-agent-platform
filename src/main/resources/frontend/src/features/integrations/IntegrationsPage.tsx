@@ -7,7 +7,10 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api, IntegrationDto } from '../../api';
-import { confirmAction } from '@/components/confirmation/confirmAction';
+import {
+    confirmAction,
+    promptAction,
+} from '@/components/confirmation/confirmAction';
 import {
     Button,
     FilterSidebar,
@@ -282,7 +285,12 @@ export const IntegrationsPage: FC = () => {
             spaceKey = spaceKey.split(',')[0].trim();
         }
         if (!spaceKey) {
-            spaceKey = prompt('Введите Space Key:', 'DS') || '';
+            spaceKey = await promptAction({
+                title: 'Space Key для синхронизации',
+                inputLabel: 'Space Key',
+                defaultValue: 'DS',
+                confirmLabel: 'Запустить',
+            }) || '';
         }
 
         if (!spaceKey || !integration.id) {

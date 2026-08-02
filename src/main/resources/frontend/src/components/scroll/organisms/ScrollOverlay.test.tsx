@@ -177,6 +177,64 @@ describe('ScrollOverlay wheel routing', () => {
     expect(scrollArea.scrollTop).toBe(120);
   });
 
+  it('updates the vertical thumb without remeasuring fixed overlay geometry on native scroll', async () => {
+    render(
+      <ScrollOverlay data-testid="scroll-area" hideHorizontalScrollbar scrollRight={false}>
+        <div>Tall content</div>
+      </ScrollOverlay>
+    );
+
+    const scrollArea = screen.getByTestId('scroll-area') as HTMLDivElement;
+    defineElementMetric(scrollArea, 'scrollWidth', 400);
+    defineElementMetric(scrollArea, 'clientWidth', 400);
+    const measureScrollHeight = vi.fn(() => 1000);
+    Object.defineProperty(scrollArea, 'scrollHeight', {
+      configurable: true,
+      get: measureScrollHeight,
+    });
+    defineElementMetric(scrollArea, 'clientHeight', 300);
+    Object.defineProperty(scrollArea, 'scrollTop', {
+      configurable: true,
+      value: 0,
+      writable: true,
+    });
+
+    const measureScrollArea = vi.fn(() => ({
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 300,
+      width: 400,
+      height: 300,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    }));
+    Object.defineProperty(scrollArea, 'getBoundingClientRect', {
+      configurable: true,
+      value: measureScrollArea,
+    });
+
+    fireEvent.scroll(scrollArea);
+
+    const thumb = await waitFor(() => {
+      const element = document.querySelector('[data-scrollbar-thumb="true"]') as HTMLDivElement | null;
+      expect(element).not.toBeNull();
+      return element as HTMLDivElement;
+    });
+    await waitFor(() => expect(measureScrollArea).toHaveBeenCalled());
+    const measurementsAfterLayout = measureScrollArea.mock.calls.length;
+    const dimensionReadsAfterLayout = measureScrollHeight.mock.calls.length;
+    const initialThumbPositionClass = thumb.className;
+
+    scrollArea.scrollTop = 120;
+    fireEvent.scroll(scrollArea);
+
+    await waitFor(() => expect(thumb.className).not.toBe(initialThumbPositionClass));
+    expect(measureScrollArea).toHaveBeenCalledTimes(measurementsAfterLayout);
+    expect(measureScrollHeight).toHaveBeenCalledTimes(dimensionReadsAfterLayout);
+  });
+
   it('keeps the idle vertical overlay hidden until the pointer enters the scroll area', async () => {
     render(
       <ScrollOverlay
@@ -304,10 +362,15 @@ describe('ScrollOverlay wheel routing', () => {
       expect(overlay).not.toBeNull();
       expect(overlay?.className).toContain('overlayHiddenIdle');
       expect(overlay?.getAttribute('data-scrollbar-emphasis')).toBe('thin');
+      expect(overlay?.getAttribute('data-orientation')).toBe('vertical');
+      expect(overlay?.getAttribute('data-state')).toBe('hidden');
+      expect(overlay?.getAttribute('role')).toBe('none');
       const track = overlay?.querySelector('[data-scrollbar-track="true"]') as HTMLDivElement | null;
       const thumb = overlay?.querySelector('[data-scrollbar-thumb="true"]') as HTMLDivElement | null;
       expect(track).not.toBeNull();
       expect(thumb).not.toBeNull();
+      expect(track?.getAttribute('data-orientation')).toBe('vertical');
+      expect(thumb?.getAttribute('data-orientation')).toBe('vertical');
       expect(overlay?.querySelector('button')).toBeNull();
       return overlay as HTMLDivElement;
     });
@@ -321,6 +384,7 @@ describe('ScrollOverlay wheel routing', () => {
 
     await waitFor(() => {
       expect(verticalOverlay.className).toContain('overlayVisible');
+      expect(verticalOverlay.getAttribute('data-state')).toBe('visible');
     });
 
     const scrollbarPointerMoveEvent = new Event('pointermove');

@@ -7,6 +7,39 @@ import { AuditFiltersBar } from './AuditFiltersBar';
 describe('AuditFiltersBar', () => {
   afterEach(cleanup);
 
+  it('показывает представление и период как выпадающие списки', async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(
+      <AuditFiltersBar
+        value={{ ...EMPTY_AUDIT_URL_STATE }}
+        eventTypes={[]}
+        maxRangeDays={31}
+        onApply={onApply}
+      />,
+    );
+
+    const view = screen.getByLabelText('Представление') as HTMLSelectElement;
+    const period = screen.getByLabelText('Период') as HTMLSelectElement;
+    expect(view.value).toBe('all');
+    expect(period.value).toBe('24h');
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('button', { name: '15 минут' })).toBeNull();
+
+    await user.selectOptions(view, 'system');
+    expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({
+      view: 'system',
+      categories: [],
+      eventTypes: [],
+      outcomes: [],
+      severities: [],
+    }));
+
+    await user.selectOptions(period, '15m');
+    const applied = onApply.mock.calls.at(-1)?.[0];
+    expect(Date.parse(applied.to) - Date.parse(applied.from)).toBe(15 * 60_000);
+  });
+
   it('применяет основные select-фильтры сразу после выбора значения', async () => {
     const user = userEvent.setup();
     const onApply = vi.fn();
@@ -66,7 +99,6 @@ describe('AuditFiltersBar', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: /Точные фильтры и период/ }));
     await user.type(screen.getByLabelText('ID проекта'), 'not-a-uuid');
     await user.click(screen.getByRole('button', { name: 'Применить фильтры' }));
     expect(screen.getByRole('alert').textContent).toContain('ID проекта должен быть UUID');
@@ -92,11 +124,25 @@ describe('AuditFiltersBar', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: /Точные фильтры и период/ }));
     fireEvent.input(screen.getByLabelText('От (локальное время)'), { target: { value: '2026-07-17T12:00' } });
     fireEvent.input(screen.getByLabelText('До (локальное время)'), { target: { value: '2026-07-17T11:00' } });
     await user.click(screen.getByRole('button', { name: 'Применить фильтры' }));
 
     expect(screen.getByRole('alert').textContent).toContain('Период должен быть положительным');
+  });
+
+  it('показывает точные фильтры рядом с основными без отдельного раскрывающегося блока', () => {
+    render(
+      <AuditFiltersBar
+        value={{ ...EMPTY_AUDIT_URL_STATE }}
+        eventTypes={[]}
+        maxRangeDays={31}
+        onApply={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText('ID проекта')).toBeTruthy();
+    expect(screen.getByLabelText('Trace ID')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Точные фильтры и период/ })).toBeNull();
   });
 });

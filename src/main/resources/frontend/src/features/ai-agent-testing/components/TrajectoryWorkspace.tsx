@@ -216,10 +216,10 @@ export const TrajectoryWorkspace = ({
             <Field label="Лимит">
               <Input
                 type="number"
-                min={1}
+                min={50}
                 max={200}
                 value={String(limit)}
-                onChange={(_, data) => onLimitChange(Math.max(1, Math.min(Number(data.value) || 50, 200)))}
+                onChange={(_, data) => onLimitChange(Math.max(50, Math.min(Number(data.value) || 50, 200)))}
               />
             </Field>
           </AppFilterBar>

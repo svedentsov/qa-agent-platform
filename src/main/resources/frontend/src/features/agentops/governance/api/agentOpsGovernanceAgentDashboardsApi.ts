@@ -24,6 +24,13 @@ export const agentOpsGovernanceAgentDashboardsApi = {
     return response.data;
   },
 
+  async getPushQualityMetricsHub(projectId: string, runId: string): Promise<MetricsHubResponse> {
+    const response = await api.get<MetricsHubResponse>(
+      `/projects/${encodeURIComponent(projectId)}/push-evaluations/${encodeURIComponent(runId)}/agentops-scorecard`
+    );
+    return response.data;
+  },
+
   async getAgentEvaluationOverview(query: AgentEvaluationQuery = {}): Promise<AgentEvaluationOverviewResponse> {
     const response = await api.get<AgentEvaluationOverviewResponse>('/agentops/agents/evaluation-overview', {
       params: stripEmpty(query),

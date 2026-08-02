@@ -8,7 +8,32 @@
   min-width: 0;
   overflow: auto;
   padding: var(--density-gap) var(--page-side-padding);
+  scrollbar-color: hsl(var(--muted-foreground) / 0.42) transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
   background: var(--page-background-color);
+}
+
+.page::-webkit-scrollbar {
+  display: block;
+  width: 8px;
+  height: 8px;
+}
+
+.page::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.page::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: hsl(var(--muted-foreground) / 0.42);
+  background-clip: padding-box;
+}
+
+.page:hover::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.68);
+  background-clip: padding-box;
 }
 
 .profileComparisonRoot {

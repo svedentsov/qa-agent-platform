@@ -341,7 +341,7 @@ describe('Дашборд сбоев расписаний', () => {
     vi.clearAllMocks();
   });
 
-  it('показывает полноширинную оболочку без служебной подписи и верхнего счётчика', async () => {
+  it('показывает полноширинную оболочку с описанием и без верхнего счётчика', async () => {
     vi.mocked(scheduleApi.getJobs).mockResolvedValue([]);
     vi.mocked(scheduleApi.getStats).mockResolvedValue({
       totalJobs: 0,
@@ -359,10 +359,19 @@ describe('Дашборд сбоев расписаний', () => {
     await waitFor(() => expect(scheduleApi.getScheduleTimeline).toHaveBeenCalled());
 
     expect(screen.getByRole('heading', { name: 'Расписание задач' })).toBeTruthy();
-    expect(screen.queryByText('Планирование и выполнение')).toBeNull();
+    expect(screen.getByText('Планирование и выполнение')).toBeTruthy();
     expect(screen.queryByText(/0 всего/)).toBeNull();
     expect(container.querySelector('[data-schedule-page="true"]')).toBeTruthy();
     expect(container.querySelector('[data-schedule-content="true"]')).toBeTruthy();
+    const headerTabs = container.querySelector('[data-elevenlabs-tabs="true"]');
+    const timelineTab = screen.getByRole('tab', { name: 'Лента' });
+    expect(headerTabs?.classList.contains('elevenlabs-tabs')).toBe(true);
+    expect(headerTabs?.querySelector('[role="tablist"]')).toBeTruthy();
+    expect(headerTabs?.parentElement?.getAttribute('data-schedule-content')).toBe('true');
+    expect(timelineTab.getAttribute('aria-selected')).toBe('true');
+    expect(timelineTab.getAttribute('data-state')).toBe('active');
+    expect(timelineTab.hasAttribute('data-radix-collection-item')).toBe(true);
+    expect(screen.getByRole('tab', { name: 'Сбои' }).getAttribute('data-state')).toBe('inactive');
   });
 
   it('показывает triage сбоев без действий импорта и экспорта', async () => {

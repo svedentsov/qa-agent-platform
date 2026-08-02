@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { promptAction } from '@/components/confirmation/confirmAction';
 import {
   Button,
   Checkbox,
@@ -272,8 +273,14 @@ export const DomainProfilesPage: React.FC = () => {
     window.localStorage.setItem(COLUMN_SETTINGS_STORAGE_KEY, JSON.stringify(visibleColumns));
   }, [visibleColumns]);
 
-  const createProfile = () => {
-    const name = window.prompt('Название профиля', selectedProfile ? `${selectedProfile.name} - копия` : 'Новый профиль домена');
+  const createProfile = async () => {
+    const name = await promptAction({
+      title: 'Название профиля',
+      defaultValue: selectedProfile
+        ? `${selectedProfile.name} — копия`
+        : 'Новый профиль домена',
+      confirmLabel: 'Создать',
+    });
     if (!name?.trim()) {
       return;
     }
@@ -320,7 +327,7 @@ export const DomainProfilesPage: React.FC = () => {
     );
   };
 
-  const quickOverride = (row: DomainProfileMetricRowDto) => {
+  const quickOverride = async (row: DomainProfileMetricRowDto) => {
     const modelVersionId = workspace?.matrix.modelVersionId;
     if (!modelVersionId) {
       return;
@@ -329,7 +336,17 @@ export const DomainProfilesPage: React.FC = () => {
       toast.error('Сначала выберите сохраненную среду');
       return;
     }
-    const nextWarn = window.prompt('Порог предупреждения для выбранной среды', String(row.environmentOverride?.warnThreshold ?? row.rule.warnThreshold ?? ''));
+    const nextWarn = await promptAction({
+      title: 'Порог предупреждения',
+      message: `Новое значение для среды «${environment}».`,
+      inputLabel: 'Порог',
+      defaultValue: String(
+        row.environmentOverride?.warnThreshold
+          ?? row.rule.warnThreshold
+          ?? '',
+      ),
+      confirmLabel: 'Сохранить',
+    });
     if (nextWarn === null) {
       return;
     }

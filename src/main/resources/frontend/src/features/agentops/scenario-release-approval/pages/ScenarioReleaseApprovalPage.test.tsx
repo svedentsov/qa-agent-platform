@@ -330,8 +330,9 @@ describe('ScenarioReleaseApprovalPage', () => {
   it('показывает разделы дашборда согласования публикации', () => {
     renderPage();
 
-    expect(screen.getByText('Пакет поддержки клиентов')).toBeTruthy();
-    expect(screen.getByText('Тестирование ИИ-агентов')).toBeTruthy();
+    expect(screen.getByRole('heading', {
+      name: 'Пакет сценариев: Пакет поддержки клиентов',
+    })).toBeTruthy();
     expect(screen.getByText('Готовность к публикации')).toBeTruthy();
     expect(screen.getByText('Требуемые согласования')).toBeTruthy();
     expect(screen.getByText('Проверки и требования')).toBeTruthy();

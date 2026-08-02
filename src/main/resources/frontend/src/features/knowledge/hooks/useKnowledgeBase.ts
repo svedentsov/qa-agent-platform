@@ -21,7 +21,7 @@ export function useKnowledgeBase(
     const [statusFilter, setStatusFilter] = useState<string>('ALL');
     const [sortBy, setSortBy] = useState<SortBy>('title');
     const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
-    const [filePagination, setFilePagination] = useState<PaginationState>({ page: 0, size: 20 });
+    const [filePagination, setFilePagination] = useState<PaginationState>({ page: 0, size: 50 });
     const [reindexingIds, setReindexingIds] = useState<Set<string>>(new Set());
 
     const fileInputRef = useRef<HTMLInputElement>(null);

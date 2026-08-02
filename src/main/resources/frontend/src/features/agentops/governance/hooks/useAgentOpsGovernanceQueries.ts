@@ -177,11 +177,12 @@ export const useRawSignalFilters = () =>
     queryFn: () => agentOpsGovernanceApi.getRawSignalFilters(),
   });
 
-export const useEvaluationModels = (projectId?: string) =>
+export const useEvaluationModels = (projectId?: string, enabled = true) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'evaluation-models', projectId ?? 'global'],
     queryFn: () => agentOpsGovernanceApi.getEvaluationModels(projectId),
     placeholderData: (previousData) => previousData,
+    enabled,
   });
 
 export const useEvaluationProfilePresets = () =>
@@ -598,11 +599,22 @@ export const useSaveWhatIfScenario = () => {
   });
 };
 
-export const useMetricsHub = (query: MetricsHubQuery) =>
+export const useMetricsHub = (query: MetricsHubQuery, enabled = true) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'metrics-hub', query],
     queryFn: () => agentOpsGovernanceApi.getMetricsHub(query),
     placeholderData: (previousData) => previousData,
+    enabled,
+  });
+
+export const usePushQualityMetricsHub = (projectId?: string, runId?: string) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'push-quality-metrics-hub', projectId, runId],
+    queryFn: () => agentOpsGovernanceApi.getPushQualityMetricsHub(
+      projectId as string,
+      runId as string,
+    ),
+    enabled: Boolean(projectId && runId),
   });
 
 export const useMetricRelations = (query: MetricRelationsQuery) =>

@@ -22,11 +22,19 @@ export const TableHeader = <T,>({
   const firstDataColumnKey = visibleColumns.find(col => col.key !== 'checkbox')?.key;
 
   return (
-    <div className={styles.headerGrid} style={{ gridTemplateColumns, width: minTableWidth }}>
+    <div
+      className={styles.headerGrid}
+      style={{ gridTemplateColumns, width: minTableWidth }}
+      role="row"
+    >
       {visibleColumns.map((col) => {
         if (col.key === 'checkbox') {
           return (
-            <div key={col.key} className={`${styles.headerCell} ${styles.checkboxCell}`}>
+            <div
+              key={col.key}
+              className={`${styles.headerCell} ${styles.checkboxCell}`}
+              role="columnheader"
+            >
               {onSelectAll && (
                 <TableCheckbox
                   checked={isAllSelected}
@@ -40,7 +48,11 @@ export const TableHeader = <T,>({
 
         if (col.key === 'actions') {
           return (
-            <div key={col.key} className={`${styles.headerCell} ${styles.headerCellActions}`}>
+            <div
+              key={col.key}
+              className={`${styles.headerCell} ${styles.headerCellActions}`}
+              role="columnheader"
+            >
               {renderColumnSettings?.()}
             </div>
           );

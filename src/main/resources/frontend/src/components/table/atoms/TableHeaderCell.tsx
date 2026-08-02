@@ -26,6 +26,8 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
   return (
     <div
       className={`${styles.headerCell} ${sortable ? styles.sortable : ''} ${alignClass} ${firstClass} ${className}`}
+      role="columnheader"
+      aria-sort={sortable && sorted ? (desc ? 'descending' : 'ascending') : undefined}
       onClick={handleClick}
     >
       {sortable ? (

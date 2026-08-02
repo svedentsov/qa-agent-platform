@@ -18,6 +18,7 @@ export const ScrollThumb: React.FC<ScrollThumbProps> = ({ position, size, orient
       className={`${styles.thumb} ${orientation === 'horizontal' ? styles.thumbHorizontal : styles.thumbVertical}`}
       style={style}
       onMouseDown={onMouseDown}
+      data-orientation={orientation}
       data-scrollbar-thumb="true"
     />
   );

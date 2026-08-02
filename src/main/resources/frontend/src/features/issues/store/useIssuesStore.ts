@@ -76,7 +76,7 @@ export const useIssuesStore = create<IssuesState>()(
       totalPages: 0,
       searchFilters: {
         page: 0,
-        size: 20,
+        size: 50,
         sort: 'updatedAt',
         sortDir: 'DESC'
       },

@@ -105,7 +105,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     const request: IssueSearchRequest = {
       projectId,
       page: searchFilters.page ?? 0,
-      size: searchFilters.size ?? 20,
+      size: searchFilters.size ?? 50,
       sort: searchFilters.sort ?? 'updatedAt',
       sortDir: searchFilters.sortDir ?? 'DESC'
     };
@@ -405,8 +405,8 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
           {projectId && totalElements > 0 && (
             <TablePagination
               currentPage={(searchFilters.page || 0) + 1}
-              totalPages={Math.max(1, Math.ceil(totalElements / (searchFilters.size || 20)))}
-              pageSize={searchFilters.size || 20}
+              totalPages={Math.max(1, Math.ceil(totalElements / (searchFilters.size || 50)))}
+              pageSize={searchFilters.size || 50}
               selectedRowCount={selectedIds.size}
               totalRowCount={totalElements}
               onPageChange={(page) => setSearchFilters({

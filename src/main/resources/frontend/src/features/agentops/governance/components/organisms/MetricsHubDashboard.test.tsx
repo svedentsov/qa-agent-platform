@@ -133,4 +133,106 @@ describe('MetricsHubDashboard', () => {
     expect(within(kpis).getByText('0.0')).toBeTruthy();
     expect(within(kpis).queryByText('Нет данных')).toBeNull();
   });
+
+  it('показывает безопасную lineage и ссылку на точное push-оповещение', () => {
+    const pushDashboard: MetricsHubResponse = {
+      ...dashboard,
+      batchAggregates: {
+        totalRows: 4,
+        partialFailureCount: 0,
+        rowVerdictRates: [
+          {
+            code: 'BLOCK',
+            count: 1,
+            denominator: 4,
+            denominatorCode: 'FILTERED_ROWS',
+            rate: 0.25,
+          },
+          {
+            code: 'REVIEW',
+            count: 0,
+            denominator: 4,
+            denominatorCode: 'FILTERED_ROWS',
+            rate: 0,
+          },
+          {
+            code: 'WARN',
+            count: 0,
+            denominator: 4,
+            denominatorCode: 'FILTERED_ROWS',
+            rate: 0,
+          },
+          {
+            code: 'PASS',
+            count: 3,
+            denominator: 4,
+            denominatorCode: 'FILTERED_ROWS',
+            rate: 0.75,
+          },
+        ],
+        issueRates: [
+          {
+            code: 'UNRESOLVED_PLACEHOLDER',
+            count: 1,
+            denominator: 1,
+            denominatorCode: 'FILTERED_FINDINGS',
+            rate: 1,
+          },
+        ],
+      },
+      lineage: {
+        profileVersion: 2,
+        ruleVersion: 'push-deterministic-rules-v1',
+        promptVersion: 'push-semantic-initial-prompts-v1',
+        rubricVersion: 'push-semantic-rubrics-v1',
+        modelCapabilityProfileVersion: 'gpt-oss-20b-local-v1',
+        modelFingerprint:
+          '2531630ead84edeec59c117a8e9eb32a347dcc14873aef0f'
+          + 'bdd8a15325e3ba1d',
+        calibrationProfileVersion: 'gpt-oss-20b-ru-v15',
+        calibrationStatus: 'UNCALIBRATED',
+        recommendationPolicyVersion: 'push-remediation-v1',
+        sourceSha256:
+          '7a764dd5d7a6531b6de152b6b4c6b1122dd20b582109308'
+          + 'f5b46ba5a253dc9e5',
+        configFingerprint:
+          'c4bfe1af755e41f13012c4c609f2bd430aad484ceecbe80'
+          + '249eb46f87debe60d',
+        decisionVersion: 1,
+        rootRunId: 'run-42',
+        parentRunId: null,
+      },
+      relatedAlert: {
+        alertId: 'alert-42',
+        severity: 'CRITICAL',
+        status: 'ACTIVE',
+        detailsUrl:
+          '/agentops/evaluation-alerts?period=24h&projectId=project-42'
+          + '&pushRunId=run-42&alertId=alert-42',
+      },
+    };
+
+    render(<MetricsHubDashboard dashboard={pushDashboard} />);
+
+    expect(screen.getByText('Согласованные агрегаты push-аудита')).toBeTruthy();
+    expect(screen.getByRole('list', {
+      name: 'Распределение вердиктов push-аудита',
+    })).toBeTruthy();
+    expect(screen.getByRole('list', {
+      name: 'Доли проблем push-аудита',
+    })).toBeTruthy();
+    expect(screen.getByText('UNRESOLVED_PLACEHOLDER')).toBeTruthy();
+    expect(screen.getByText('100.0%')).toBeTruthy();
+    expect(screen.getByText('Линия происхождения push-аудита')).toBeTruthy();
+    expect(screen.getByText('push-deterministic-rules-v1')).toBeTruthy();
+    expect(screen.getByText('gpt-oss-20b-ru-v15')).toBeTruthy();
+    expect(screen.getByText('UNCALIBRATED')).toBeTruthy();
+    expect(screen.getByRole('link', {
+      name: 'Открыть связанное оповещение',
+    }).getAttribute('href')).toBe(
+      '/agentops/evaluation-alerts?period=24h&projectId=project-42'
+      + '&pushRunId=run-42&alertId=alert-42',
+    );
+    expect(screen.queryByText(/user_id|push text/i)).toBeNull();
+  });
 });

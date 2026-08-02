@@ -350,7 +350,6 @@ describe('AIAgentTestingRuntimeDiagnosticsPage', () => {
     renderPage();
 
     expect(await screen.findByText('Диагностика выполнения')).toBeTruthy();
-    expect(await screen.findByText('Тестирование ИИ-агентов')).toBeTruthy();
     expect(await screen.findByText('План и факт: выполнение сценария')).toBeTruthy();
     expect((await screen.findAllByText('Полнота трассы')).length).toBeGreaterThan(0);
     expect(await screen.findByText('События выполнения')).toBeTruthy();

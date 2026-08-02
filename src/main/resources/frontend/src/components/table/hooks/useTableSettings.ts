@@ -3,6 +3,10 @@ import { ColumnDef, TableSettings } from '../types';
 
 const STORAGE_KEY_PREFIX = 'table-settings-';
 
+const cloneColumns = <T,>(columns: ColumnDef<T>[]): ColumnDef<T>[] => (
+  columns.map(column => ({ ...column }))
+);
+
 export function useTableSettings<T>(
   tableId: string,
   defaultColumns: ColumnDef<T>[]
@@ -10,7 +14,7 @@ export function useTableSettings<T>(
   const storageKey = `${STORAGE_KEY_PREFIX}${tableId}`;
 
   const [settings, setSettings] = useState<TableSettings<T>>(() => ({
-    columns: defaultColumns,
+    columns: cloneColumns(defaultColumns),
   }));
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -61,7 +65,8 @@ export function useTableSettings<T>(
 
   const moveColumn = useCallback((key: string, direction: 'up' | 'down') => {
     setSettings(prev => {
-      const columns = [...prev.columns];
+      const columns = cloneColumns(prev.columns)
+        .sort((left, right) => left.order - right.order);
       const index = columns.findIndex(col => col.key === key);
       if (index === -1) return prev;
 
@@ -69,15 +74,19 @@ export function useTableSettings<T>(
       if (newIndex < 0 || newIndex >= columns.length) return prev;
 
       [columns[index], columns[newIndex]] = [columns[newIndex], columns[index]];
-      columns.forEach((col, i) => col.order = i);
-
-      return { ...prev, columns };
+      return {
+        ...prev,
+        columns: columns.map((column, columnIndex) => ({
+          ...column,
+          order: columnIndex,
+        })),
+      };
     });
   }, []);
 
   const resetSettings = useCallback(() => {
     setSettings({
-      columns: defaultColumns,
+      columns: cloneColumns(defaultColumns),
     });
   }, [defaultColumns]);
 

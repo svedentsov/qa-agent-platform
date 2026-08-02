@@ -52,6 +52,16 @@ const compareModeLabel = (value?: string | null): string => {
   return raw ? labels[raw.toLowerCase()] ?? raw : 'Сравнение не задано';
 };
 
+const rowVerdictLabel = (code: string): string => {
+  const labels: Record<string, string> = {
+    BLOCK: 'Заблокировано',
+    REVIEW: 'Требует проверки',
+    WARN: 'С предупреждением',
+    PASS: 'Пройдено',
+  };
+  return labels[code] ?? code;
+};
+
 export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
   dashboard,
   isLoading = false,
@@ -96,6 +106,9 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
   const generatedAt = dashboard.headerMeta?.generatedAt;
   const dataFreshness = dashboard.headerMeta?.dataFreshness;
   const compareSummary = dashboard.compareSummary ?? null;
+  const batchAggregates = dashboard.batchAggregates ?? null;
+  const lineage = dashboard.lineage ?? null;
+  const relatedAlert = dashboard.relatedAlert ?? null;
   const passedHardGates = hardGateResults.filter((gate) => gate.passed).length;
   const failedHardGates = hardGateResults.length - passedHardGates;
   const compareDelta = compareSummary?.scoreDelta;
@@ -248,6 +261,120 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({
               betterWhen="up"
             />
           </div>
+        </SectionPanel>
+      ) : null}
+
+      {batchAggregates ? (
+        <SectionPanel
+          title="Согласованные агрегаты push-аудита"
+          subtitle="Значения получены из завершённого batch decision и неизменяемых findings; AgentOps их не пересчитывает."
+        >
+          <div
+            className={styles.detailList}
+            data-push-quality-aggregates
+          >
+            <div className={styles.detailRow}>
+              <span>Всего строк</span>
+              <strong>{batchAggregates.totalRows}</strong>
+            </div>
+            <div className={styles.detailRow}>
+              <span>Частичные технические ошибки</span>
+              <strong>{batchAggregates.partialFailureCount}</strong>
+            </div>
+          </div>
+
+          <div className={styles.cardMeta}>
+            <Text weight="semibold">Распределение вердиктов</Text>
+          </div>
+          <ul
+            className={metricStyles.summaryList}
+            aria-label="Распределение вердиктов push-аудита"
+          >
+            {batchAggregates.rowVerdictRates.map((item) => (
+              <li className={metricStyles.summaryItem} key={item.code}>
+                <div className={metricStyles.summaryItemText}>
+                  <Text weight="semibold">
+                    {rowVerdictLabel(item.code)}
+                  </Text>
+                  <Text size={200}>
+                    {item.count} из {item.denominator} · {item.denominatorCode}
+                  </Text>
+                </div>
+                <Text weight="semibold">
+                  {formatPercent(item.rate * 100, 1)}
+                </Text>
+              </li>
+            ))}
+          </ul>
+
+          <div className={styles.cardMeta}>
+            <Text weight="semibold">Доли проблем</Text>
+          </div>
+          {batchAggregates.issueRates.length ? (
+            <ul
+              className={metricStyles.summaryList}
+              aria-label="Доли проблем push-аудита"
+            >
+              {batchAggregates.issueRates.map((item) => (
+                <li className={metricStyles.summaryItem} key={item.code}>
+                  <div className={metricStyles.summaryItemText}>
+                    <Text weight="semibold">{item.code}</Text>
+                    <Text size={200}>
+                      {item.count} из {item.denominator} · {item.denominatorCode}
+                    </Text>
+                  </div>
+                  <Text weight="semibold">
+                    {formatPercent(item.rate * 100, 1)}
+                  </Text>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Text>Проблемы не обнаружены.</Text>
+          )}
+        </SectionPanel>
+      ) : null}
+
+      {lineage ? (
+        <SectionPanel
+          title="Линия происхождения push-аудита"
+          subtitle="Версии и отпечатки взяты из неизменяемого project-scoped результата, а не пересчитаны в AgentOps."
+        >
+          <div className={styles.detailList} data-push-quality-lineage>
+            {[
+              ['Профиль оценки', `v${lineage.profileVersion}`],
+              ['Набор правил', lineage.ruleVersion],
+              ['Версия prompt', lineage.promptVersion ?? 'Нет данных'],
+              ['Версия rubric', lineage.rubricVersion ?? 'Нет данных'],
+              ['Профиль модели', lineage.modelCapabilityProfileVersion ?? 'Нет данных'],
+              ['Отпечаток модели', lineage.modelFingerprint ?? 'Нет данных'],
+              ['Профиль калибровки', lineage.calibrationProfileVersion ?? 'Нет данных'],
+              ['Статус калибровки', lineage.calibrationStatus],
+              ['Политика рекомендаций', lineage.recommendationPolicyVersion],
+              ['SHA-256 исходника', lineage.sourceSha256],
+              ['Отпечаток конфигурации', lineage.configFingerprint],
+              ['Версия решения', String(lineage.decisionVersion)],
+              ['Корневой запуск', lineage.rootRunId],
+              ['Родительский запуск', lineage.parentRunId ?? 'Нет'],
+            ].map(([label, value]) => (
+              <div className={styles.detailRow} key={label}>
+                <span>{label}</span>
+                <strong>{value}</strong>
+              </div>
+            ))}
+          </div>
+          {relatedAlert ? (
+            <div className={styles.cardMeta}>
+              <a
+                className={styles.secondaryButton}
+                href={relatedAlert.detailsUrl}
+              >
+                Открыть связанное оповещение
+              </a>
+              <MetricStatusBadge status={relatedAlert.severity} />
+              <MetricStatusBadge status={relatedAlert.status} />
+            </div>
+          ) : null}
         </SectionPanel>
       ) : null}
 

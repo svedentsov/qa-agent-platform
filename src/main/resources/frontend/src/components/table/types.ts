@@ -2,6 +2,9 @@ import React from 'react';
 
 import type { ContextMenuItem } from '../menu/molecules';
 
+export const DEFAULT_TABLE_PAGE_SIZE = 50;
+export const TABLE_PAGE_SIZE_OPTIONS = [50, 100, 200];
+
 export interface SortState {
   field: string;
   desc: boolean;
@@ -19,6 +22,8 @@ export interface ColumnDef<T = unknown> {
   sortable: boolean;
   visible: boolean;
   order: number;
+  /** Колонка отображается в настройках, но её видимость нельзя изменить. */
+  hideable?: boolean;
   align?: 'left' | 'center' | 'right';
   hideSortIcon?: boolean;
   render?: (item: T, column: ColumnDef<T>) => React.ReactNode;
@@ -141,6 +146,7 @@ export interface DataTableProps<T = unknown> {
   data: T[];
   columns: ColumnDef<T>[];
   getItemId: (item: T) => string;
+  ariaLabel?: string;
   generationRow?: GenerationRowConfig;
   onEdit?: (item: T) => void;
   onClone?: (item: T) => void;
@@ -181,6 +187,9 @@ export interface DataTableProps<T = unknown> {
   isLoading?: boolean;
   emptyMessage?: string;
   className?: string;
+  compact?: boolean;
+  /** Route ordinary vertical wheel gestures to the nearest scrollable page. */
+  routeVerticalWheelToAncestor?: boolean;
   detailingIds?: Set<string>;
   processingIds?: Set<string>;
 }

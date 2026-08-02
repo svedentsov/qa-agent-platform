@@ -32,6 +32,14 @@ const scheduleViewPaths: Record<ScheduleView, string> = {
     list: '/schedule/list',
 };
 
+const scheduleViews: Array<{ value: ScheduleView; label: string }> = [
+    { value: 'timeline', label: 'Лента' },
+    { value: 'failures', label: 'Сбои' },
+    { value: 'reliability', label: 'Надёжность' },
+    { value: 'mappings', label: 'Сопоставления' },
+    { value: 'list', label: 'Список' },
+];
+
 const resolveScheduleView = (pathname: string): ScheduleView => {
     if (pathname.startsWith('/schedule/failures')) return 'failures';
     if (pathname.startsWith('/schedule/reliability')) return 'reliability';
@@ -226,6 +234,7 @@ export const SchedulePage: React.FC = () => {
     const scheduleHeader = (
         <AppPageHeader
             title="Расписание задач"
+            description="Планирование и выполнение"
             actions={(
                 <Button appearance="primary" icon={<Add20Regular />} onClick={() => setIsCreateModalOpen(true)}>
                     {activeView === 'mappings' ? 'Создать сопоставление' : 'Создать задачу'}
@@ -234,11 +243,43 @@ export const SchedulePage: React.FC = () => {
         />
     );
 
+    const scheduleNavigation = (
+        <nav
+            className={`${styles.elevenLabsTabsNav} elevenlabs-tabs`}
+            aria-label="Представления расписания"
+            data-elevenlabs-tabs="true"
+        >
+            <TabList
+                className={styles.elevenLabsTabList}
+                selectedValue={activeView}
+                onTabSelect={(_, data) => navigate(scheduleViewPaths[data.value as ScheduleView])}
+            >
+                {scheduleViews.map(({ value, label }) => {
+                    const isActive = activeView === value;
+                    return (
+                        <Tab
+                            key={value}
+                            className={styles.elevenLabsTab}
+                            value={value}
+                            data-state={isActive ? 'active' : 'inactive'}
+                            data-radix-collection-item=""
+                        >
+                            {label}
+                        </Tab>
+                    );
+                })}
+            </TabList>
+        </nav>
+    );
+
     if (isLoading) {
         return (
             <div className={styles.pageWrapper} data-schedule-page="true">
                 {scheduleHeader}
-                <AppPageState kind="loading" title="Загружаем расписание…" />
+                <div className={styles.sectionContent} data-schedule-content="true">
+                    {scheduleNavigation}
+                    <AppPageState kind="loading" title="Загружаем расписание…" />
+                </div>
             </div>
         );
     }
@@ -248,19 +289,7 @@ export const SchedulePage: React.FC = () => {
             {scheduleHeader}
 
             <div className={styles.sectionContent} data-schedule-content="true">
-                <nav className={styles.viewNavigation} aria-label="Представления расписания">
-                    <TabList
-                        selectedValue={activeView}
-                        onTabSelect={(_, data) => navigate(scheduleViewPaths[data.value as ScheduleView])}
-                    >
-                        <Tab value="timeline">Лента</Tab>
-                        <Tab value="failures">Сбои</Tab>
-                        <Tab value="reliability">Надёжность</Tab>
-                        <Tab value="mappings">Сопоставления</Tab>
-                        <Tab value="list">Список</Tab>
-                    </TabList>
-                </nav>
-
+                {scheduleNavigation}
                 {activeView === 'list' ? (
                     <ScheduleListView
                         jobs={jobs}

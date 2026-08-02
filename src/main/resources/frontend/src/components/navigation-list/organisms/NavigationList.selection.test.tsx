@@ -96,6 +96,19 @@ describe('NavigationList selection', () => {
     expect(firstItem.getAttribute('data-selected')).toBeNull();
   });
 
+  it.each(['Enter', ' '])(
+    'navigates a focused item with the %s key',
+    (key) => {
+      const { onNavigate } = renderNavigationList();
+      const firstItem = getNavigationItem('Item 1');
+
+      firstItem.focus();
+      fireEvent.keyDown(firstItem, { key });
+
+      expect(onNavigate).toHaveBeenCalledWith('item-1');
+    },
+  );
+
   it('reorders focused items with the accessible Alt+Arrow shortcut', () => {
     const onReorder = vi.fn();
     renderNavigationList({ onReorder });

@@ -1,8 +1,7 @@
 import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Bot, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { syncSidebarClass, useSidebarStore } from '../state/useSidebarStore';
-import { PlatformMark } from './PlatformMark';
 import styles from './SidebarHeader.module.css';
 
 const isPrimaryMousePointer = (event: React.PointerEvent<HTMLElement>) => (
@@ -123,7 +122,7 @@ export const SidebarHeader: FC = () => {
                             <PanelLeftClose className={styles.logoIcon} />
                         )
                     ) : (
-                        <PlatformMark className={styles.logoIcon} />
+                        <Bot className={styles.logoIcon} data-sidebar-brand-icon="bot" />
                     )}
                 </button>
                 <div className={styles.infoBox}>

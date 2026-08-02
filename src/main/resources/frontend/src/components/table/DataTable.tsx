@@ -1,6 +1,10 @@
 import React, { useMemo, useCallback, useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { DataTableProps } from './types';
+import {
+  DataTableProps,
+  DEFAULT_TABLE_PAGE_SIZE,
+  TABLE_PAGE_SIZE_OPTIONS,
+} from './types';
 import { naturalSortCompare } from '../../utils/formatters';
 import { TableHeader } from './molecules/TableHeader';
 import { TableRow } from './molecules/TableRow';
@@ -26,12 +30,60 @@ const extractMinTrackWidth = (width: string): number => {
   return 120;
 };
 
+const PIXELS_PER_WHEEL_LINE = 16;
+
+const normalizeVerticalWheelDelta = (
+  event: WheelEvent,
+  pageSize: number,
+): number => {
+  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+    return event.deltaY * PIXELS_PER_WHEEL_LINE;
+  }
+  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+    return event.deltaY * pageSize;
+  }
+  return event.deltaY;
+};
+
+const canConsumeVerticalDelta = (
+  element: HTMLElement,
+  delta: number,
+): boolean => {
+  const overflowY = window.getComputedStyle(element).overflowY;
+  if (!/(auto|scroll|overlay)/.test(overflowY)) return false;
+
+  const maxScrollTop = element.scrollHeight - element.clientHeight;
+  if (maxScrollTop <= 1) return false;
+  return delta < 0
+    ? element.scrollTop > 0
+    : element.scrollTop < maxScrollTop;
+};
+
+const findVerticalScrollHost = (
+  element: HTMLElement | null,
+  delta: number,
+): HTMLElement | null => {
+  let current = element?.parentElement ?? null;
+
+  while (current && current !== document.body) {
+    if (canConsumeVerticalDelta(current, delta)) return current;
+    current = current.parentElement;
+  }
+
+  const documentScroller = document.scrollingElement;
+  return documentScroller instanceof HTMLElement
+    && canConsumeVerticalDelta(documentScroller, delta)
+    ? documentScroller
+    : null;
+};
+
 type SelectionUpdater = Set<string> | ((current: Set<string>) => Set<string>);
 
 export const DataTable = <T,>({
   data,
   columns,
   getItemId,
+  ariaLabel,
   generationRow,
   onEdit,
   onClone,
@@ -58,17 +110,19 @@ export const DataTable = <T,>({
   isLoading = false,
   emptyMessage = 'Данные не найдены',
   className = '',
+  compact = false,
+  routeVerticalWheelToAncestor = false,
   detailingIds,
   processingIds,
 }: DataTableProps<T>) => {
   const activeSortState = sortState ?? { field: '', desc: true };
   const paginationEnabled = pagination !== false;
   const pageSizeOptions = pagination === false
-    ? [10, 20, 50, 100]
-    : pagination?.pageSizeOptions ?? [10, 20, 50, 100];
+    ? TABLE_PAGE_SIZE_OPTIONS
+    : pagination?.pageSizeOptions ?? TABLE_PAGE_SIZE_OPTIONS;
   const initialPageSize = pagination === false
-    ? 20
-    : pagination?.initialPageSize ?? 20;
+    ? DEFAULT_TABLE_PAGE_SIZE
+    : pagination?.initialPageSize ?? DEFAULT_TABLE_PAGE_SIZE;
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
 
@@ -377,7 +431,51 @@ export const DataTable = <T,>({
     return total > 0 ? `${Math.ceil(total)}px` : '100%';
   }, [columns]);
 
-  const tableWidth = useMemo(() => `max(100%, ${minTableWidth})`, [minTableWidth]);
+  // The scroll viewport already gives both grids `min-width: 100%`.
+  // Keep the explicit width definite so long cell content cannot make the
+  // body intrinsically wider than the header. Together these two constraints
+  // are equivalent to max(100%, minTableWidth), including narrow viewports.
+  const tableWidth = minTableWidth;
+
+  const handleTableWheel = useCallback((event: WheelEvent) => {
+    if (
+      !routeVerticalWheelToAncestor
+      || event.shiftKey
+      || event.ctrlKey
+      || event.metaKey
+      || event.deltaY === 0
+      || Math.abs(event.deltaX) > Math.abs(event.deltaY)
+    ) return;
+
+    const viewport = tableContainerRef.current;
+    const delta = normalizeVerticalWheelDelta(
+      event,
+      viewport?.clientHeight || window.innerHeight,
+    );
+    if (delta === 0) return;
+
+    const scrollHost = findVerticalScrollHost(viewport, delta);
+    if (!scrollHost) return;
+
+    const maxScrollTop = scrollHost.scrollHeight - scrollHost.clientHeight;
+    const nextScrollTop = Math.max(
+      0,
+      Math.min(scrollHost.scrollTop + delta, maxScrollTop),
+    );
+    if (nextScrollTop === scrollHost.scrollTop) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    scrollHost.scrollTop = nextScrollTop;
+  }, [routeVerticalWheelToAncestor]);
+
+  useEffect(() => {
+    const viewport = tableContainerRef.current;
+    if (!viewport || !routeVerticalWheelToAncestor) return undefined;
+
+    viewport.addEventListener('wheel', handleTableWheel, { passive: false });
+    return () => viewport.removeEventListener('wheel', handleTableWheel);
+  }, [data.length, handleTableWheel, isLoading, routeVerticalWheelToAncestor]);
 
   const renderColumnSettingsControl = () => {
     if (columnSettings) {
@@ -492,8 +590,10 @@ export const DataTable = <T,>({
 
       <StorybookScrollArea
         ref={tableContainerRef}
-        rootClassName={`${styles.tableScrollRoot} ${className}`}
+        rootClassName={`${styles.tableScrollRoot} ${compact ? styles.compactTable : ''} ${className}`}
         className={styles.tableContainer}
+        role="table"
+        aria-label={ariaLabel}
         showHorizontalScrollbar
         onMouseDown={handleTableContainerMouseDown}
         onMouseMove={handleMouseMove}
@@ -516,6 +616,7 @@ export const DataTable = <T,>({
         <div
           className={`${styles.tableContent} ${isDragSelecting ? styles.dragSelecting : ''}`}
           style={{ gridTemplateColumns, width: tableWidth }}
+          role="rowgroup"
           onMouseDown={handleTableContentMouseDown}
         >
           {displayedData.map((item) => {

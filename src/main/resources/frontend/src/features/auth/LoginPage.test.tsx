@@ -33,47 +33,48 @@ describe('LoginPage', () => {
     expect(username.getAttribute('autocomplete')).toBe('username');
     expect(username.getAttribute('placeholder')).toBe('Введите логин');
     expect(username.getAttribute('inputmode')).toBe('text');
-    expect(screen.getByLabelText('Пароль').getAttribute('autocomplete')).toBe('current-password');
-    expect(screen.getByRole('button', { name: 'Войти' }).getAttribute('data-button-height')).toBe('auto');
+    expect(username.getAttribute('enterkeyhint')).toBe('next');
+    const password = screen.getByLabelText('Пароль');
+    expect(password.getAttribute('autocomplete')).toBe('current-password');
+    expect(password.getAttribute('enterkeyhint')).toBe('go');
+    const submit = screen.getByRole('button', { name: 'Войти' }) as HTMLButtonElement;
+    expect(submit.getAttribute('data-button-height')).toBe('auto');
+    expect(submit.disabled).toBe(true);
   });
 
-  it('shows landing headlines without trailing periods and omits footer statistics', () => {
+  it('renders a quiet single-screen product shell without the legacy marketing story', () => {
     const { container } = renderPage();
 
-    expect(screen.getByRole('heading', { name: 'Контроль качества' })).toBeTruthy();
-    expect(screen.getByText('01 / Контроль')).toBeTruthy();
-    expect(screen.queryByText(/Multi-agent QA/i)).toBeNull();
-    expect(screen.getByText('QA Agent Platform: Legion')).toBeTruthy();
-    expect(screen.getByText('Legion')).toBeTruthy();
-    expect(screen.getByText('02 / Агенты')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Распределение проверок' })).toBeTruthy();
-    expect(screen.getByText('03 / Тестирование')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Аудит решений' })).toBeTruthy();
-    expect(screen.queryByText('Уровни автономии')).toBeNull();
-    expect(screen.queryByText('AI-агентов')).toBeNull();
-    expect(screen.queryByText('Качество под контролем')).toBeNull();
-    expect(screen.queryByText('System online')).toBeNull();
-    const landingMark = container.querySelector('[class*="visualNav"] [data-platform-mark="true"]');
-    expect(landingMark?.querySelector('circle[data-ring="outer"][data-segments="5"]')).toBeTruthy();
-    expect(landingMark?.querySelector('circle[data-ring="inner"][data-segments="3"]')).toBeTruthy();
-    expect(container.querySelectorAll('circle[data-ring="outer"][data-segments="5"]')).toHaveLength(2);
-    expect(container.querySelectorAll('circle[data-ring="inner"][data-segments="3"]')).toHaveLength(2);
+    expect(screen.getByRole('heading', { name: 'С возвращением' })).toBeTruthy();
+    expect(screen.queryByText('Legion')).toBeNull();
+    expect(screen.queryByText('Защищённый вход')).toBeNull();
+    expect(screen.queryByText('© 2026 Legion')).toBeNull();
+    expect(screen.queryByText('QA Agent Platform')).toBeNull();
+    expect(container.querySelector('[data-quality-target-3d]')).toBeNull();
+    expect(container.querySelectorAll('[data-platform-mark="true"]')).toHaveLength(0);
   });
 
-  it('switches the complete login page between light and dark themes', async () => {
+  it('clears the login return path when the welcome title is clicked', async () => {
     const user = userEvent.setup();
+    renderPage();
+
+    const homeLink = screen.getByRole('link', { name: 'С возвращением' });
+    expect(homeLink.getAttribute('href')).toBe('/');
+    await user.click(homeLink);
+
+    expect(window.location.pathname).toBe('/');
+    expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('');
+  });
+
+  it('keeps the login page light without changing the saved application theme', () => {
+    useThemeStore.setState({ colorMode: 'dark' });
     const { container } = renderPage();
     const page = container.querySelector<HTMLElement>('[data-auth-scroll]');
-    const target = container.querySelector<HTMLElement>('[data-quality-target-3d]');
 
     expect(page?.dataset.colorMode).toBe('light');
-    expect(target?.dataset.colorMode).toBe('light');
-
-    await user.click(screen.getByRole('button', { name: 'Включить тёмную тему' }));
-
-    expect(page?.dataset.colorMode).toBe('dark');
-    expect(target?.dataset.colorMode).toBe('dark');
-    expect(screen.getByRole('button', { name: 'Включить светлую тему' }).getAttribute('aria-pressed')).toBe('true');
+    expect(useThemeStore.getState().colorMode).toBe('dark');
+    expect(screen.queryByRole('button', { name: /Включить (?:светлую|тёмную) тему/ })).toBeNull();
   });
 
   it('renders the login page only in Russian without a language switch', () => {
@@ -84,62 +85,35 @@ describe('LoginPage', () => {
     expect(page?.getAttribute('lang')).toBe('ru');
     expect(document.title).toBe('Вход · Legion');
     expect(screen.getByRole('heading', { name: 'С возвращением' })).toBeTruthy();
-    expect(screen.getByText('01 / Контроль')).toBeTruthy();
-    expect(screen.getByText('QA Agent Platform: Legion')).toBeTruthy();
-    expect(container.querySelector('[class*="displayControls"]')?.querySelectorAll('button')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Включить тёмную тему' })).toBeTruthy();
+    expect(screen.getByText('Войдите, чтобы продолжить работу')).toBeTruthy();
+    expect(container.querySelectorAll('header button')).toHaveLength(0);
   });
 
-  it('eases wheel input instead of applying the entire delta in one frame', async () => {
-    const { container } = renderPage();
-    const scroller = container.querySelector<HTMLElement>('[data-auth-scroll]') as HTMLElement;
-    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 800 });
-    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 2_400 });
-
-    fireEvent.wheel(scroller, { deltaY: 400 });
-
-    await waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0));
-    expect(scroller.scrollTop).toBeLessThan(400);
-  });
-
-  it('contains repeated wheel input while easing into the bottom boundary', async () => {
-    const { container } = renderPage();
-    const scroller = container.querySelector<HTMLElement>('[data-auth-scroll]') as HTMLElement;
-    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 800 });
-    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 2_400 });
-
-    fireEvent.wheel(scroller, { deltaY: 2_000 });
-    await waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0));
-    expect(scroller.scrollTop).toBeLessThan(1_600);
-
-    const repeatedWheel = new WheelEvent('wheel', { deltaY: 400, cancelable: true });
-    expect(scroller.dispatchEvent(repeatedWheel)).toBe(false);
-    expect(repeatedWheel.defaultPrevented).toBe(true);
-    expect(scroller.scrollTop).toBeLessThan(1_600);
-  });
-
-  it('contains repeated wheel input while easing into the top boundary', async () => {
-    const { container } = renderPage();
-    const scroller = container.querySelector<HTMLElement>('[data-auth-scroll]') as HTMLElement;
-    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 800 });
-    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 2_400 });
-    scroller.scrollTop = 800;
-
-    fireEvent.wheel(scroller, { deltaY: -2_000 });
-    await waitFor(() => expect(scroller.scrollTop).toBeLessThan(800));
-    expect(scroller.scrollTop).toBeGreaterThan(0);
-
-    const repeatedWheel = new WheelEvent('wheel', { deltaY: -400, cancelable: true });
-    expect(scroller.dispatchEvent(repeatedWheel)).toBe(false);
-    expect(repeatedWheel.defaultPrevented).toBe(true);
-    expect(scroller.scrollTop).toBeGreaterThan(0);
-  });
-
-  it('reports required fields and links errors with aria-describedby', async () => {
+  it('enables submission only when both fields contain meaningful values', async () => {
     const user = userEvent.setup();
     renderPage();
+    const username = screen.getByLabelText('Логин');
+    const password = screen.getByLabelText('Пароль');
+    const submit = screen.getByRole('button', { name: 'Войти' }) as HTMLButtonElement;
 
-    await user.click(screen.getByRole('button', { name: 'Войти' }));
+    expect(submit.disabled).toBe(true);
+    await user.type(username, 'demo-operator');
+    expect(submit.disabled).toBe(true);
+    await user.type(password, 'secret');
+    expect(submit.disabled).toBe(false);
+    await user.clear(username);
+    await user.type(username, '   ');
+    expect(submit.disabled).toBe(true);
+    await user.clear(username);
+    await user.type(username, 'demo-operator');
+    await user.clear(password);
+    await user.type(password, '   ');
+    expect(submit.disabled).toBe(true);
+  });
+
+  it('reports required fields and links errors with aria-describedby for defensive submissions', () => {
+    const { container } = renderPage();
+    fireEvent.submit(container.querySelector('form') as HTMLFormElement);
 
     expect(screen.getByText('Введите логин.')).toBeTruthy();
     expect(screen.getByText('Введите пароль.')).toBeTruthy();

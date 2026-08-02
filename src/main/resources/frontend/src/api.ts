@@ -72,7 +72,7 @@ type ApiRequestOptions = {
     responseType?: 'json' | 'text' | 'blob' | string;
 };
 
-class ApiError extends Error {
+export class ApiError extends Error {
     constructor(public status: number, public responseBody: unknown, message?: string) {
         super(message || `Ошибка API: ${status}`);
         this.name = 'ApiError';
@@ -287,7 +287,10 @@ export const api = {
                 url = `${endpoint}?${queryString}`;
             }
         }
-        const response = await handleApi(() => apiClient<T>(url, { signal: options?.signal }));
+        const response = await handleApi(() => apiClient<T>(url, {
+            signal: options?.signal,
+            headers: options?.headers,
+        }));
         return { data: response };
     },
     post: async <T = unknown>(endpoint: string, data?: unknown, options?: ApiRequestOptions): Promise<{ data: T }> => {

@@ -208,6 +208,46 @@ export interface MetricsHubResponse {
     compareScore?: number | null;
     scoreDelta?: number | null;
   };
+  batchAggregates?: {
+    totalRows: number;
+    partialFailureCount: number;
+    rowVerdictRates: Array<{
+      code: string;
+      count: number;
+      denominator: number;
+      denominatorCode: string;
+      rate: number;
+    }>;
+    issueRates: Array<{
+      code: string;
+      count: number;
+      denominator: number;
+      denominatorCode: string;
+      rate: number;
+    }>;
+  } | null;
+  lineage?: {
+    profileVersion: number;
+    ruleVersion: string;
+    promptVersion?: string | null;
+    rubricVersion?: string | null;
+    modelCapabilityProfileVersion?: string | null;
+    modelFingerprint?: string | null;
+    calibrationProfileVersion?: string | null;
+    calibrationStatus: string;
+    recommendationPolicyVersion: string;
+    sourceSha256: string;
+    configFingerprint: string;
+    decisionVersion: number;
+    rootRunId: string;
+    parentRunId?: string | null;
+  } | null;
+  relatedAlert?: {
+    alertId: string;
+    severity: string;
+    status: string;
+    detailsUrl: string;
+  } | null;
   compareSummary?: {
     mode: string;
     baselineFound: boolean;

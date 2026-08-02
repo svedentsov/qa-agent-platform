@@ -28,13 +28,15 @@ const outcomeTone = (outcome: string): AppStatusTone => {
 
 export const AuditEventsTable = ({
   events,
+  selectedEventId,
   onOpen,
   onLoadMore,
   hasMore,
   loadingMore,
 }: {
   events: AuditEventListItem[];
-  onOpen: (event: AuditEventListItem, trigger: HTMLButtonElement) => void;
+  selectedEventId?: string;
+  onOpen: (event: AuditEventListItem, trigger: HTMLElement) => void;
   onLoadMore: () => void;
   hasMore: boolean;
   loadingMore: boolean;
@@ -137,12 +139,9 @@ export const AuditEventsTable = ({
       minWidth: 52,
       idealWidth: 52,
       renderCell: (event) => (
-        <Button
-          appearance="subtle"
-          icon={<ChevronRight20Regular />}
-          aria-label={`Открыть событие: ${eventTypeLabel(event.eventType)}`}
-          onClick={(clickEvent) => onOpen(event, clickEvent.currentTarget)}
-        />
+        <span className={styles.rowChevron} aria-hidden="true">
+          <ChevronRight20Regular />
+        </span>
       ),
     },
   ], [onOpen]);
@@ -155,7 +154,12 @@ export const AuditEventsTable = ({
         columns={columns}
         getRowId={(event) => event.eventId}
         getRowLabel={(event) => `${eventTypeLabel(event.eventType)}, ${formatLocalTime(event.occurredAt)}`}
-        getRowProps={(event) => ({ 'data-event-id': event.eventId })}
+        getRowProps={(event) => ({
+          'data-event-id': event.eventId,
+          'aria-current': event.eventId === selectedEventId ? 'true' : undefined,
+          className: event.eventId === selectedEventId ? styles.auditGridRowSelected : undefined,
+        })}
+        onRowClick={onOpen}
         ariaLabel="События аудита в порядке от новых к старым"
         responsiveCards
       />

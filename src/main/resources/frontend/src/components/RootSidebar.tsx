@@ -309,7 +309,7 @@ const NavGroupItem = ({ group, isActive, isOpen, isCollapsed, activeNavId, onTog
         onPointerCancel={handlePointerCancel}
         onClick={handleClick}
         aria-expanded={isOpen}
-        aria-controls={`${group.id}-items`}
+        aria-controls={isOpen ? `${group.id}-items` : undefined}
         data-sidebar-nav-item="true"
         data-button-height="auto"
       >
@@ -349,6 +349,7 @@ export const RootSidebar = () => {
   const navRef = useRef<HTMLUListElement>(null);
   const resizeSessionRef = useRef<SidebarResizeSession | null>(null);
   const previousCompactViewportRef = useRef<boolean | null>(null);
+  const restoreExpandedSidebarRef = useRef(false);
   const [viewportWidth, setViewportWidth] = useState(() => (
     typeof window === 'undefined' ? 1440 : window.innerWidth
   ));
@@ -391,12 +392,24 @@ export const RootSidebar = () => {
   }, []);
 
   useLayoutEffect(() => {
-    const enteredCompactViewport = isCompactViewport && previousCompactViewportRef.current !== true;
+    const wasCompactViewport = previousCompactViewportRef.current;
+    const enteredCompactViewport = isCompactViewport && wasCompactViewport !== true;
+    const leftCompactViewport = !isCompactViewport && wasCompactViewport === true;
     previousCompactViewportRef.current = isCompactViewport;
+
     if (enteredCompactViewport) {
+      restoreExpandedSidebarRef.current = !isCollapsed;
       collapseSidebar();
+      return;
     }
-  }, [collapseSidebar, isCompactViewport]);
+
+    if (leftCompactViewport) {
+      if (restoreExpandedSidebarRef.current) {
+        expandSidebar();
+      }
+      restoreExpandedSidebarRef.current = false;
+    }
+  }, [collapseSidebar, expandSidebar, isCollapsed, isCompactViewport]);
 
   useLayoutEffect(() => () => {
     document.documentElement.classList.remove('sidebar-resizing');
@@ -479,6 +492,7 @@ export const RootSidebar = () => {
       icon: <FlaskConical size={20} />,
       children: [
         { href: '/ai-agent-testing', label: 'Обзор', icon: <Sparkles size={18} /> },
+        { href: '/ai-agent-testing/push-quality', label: 'Аудит push-контента', icon: <ClipboardCheck size={18} /> },
         { href: '/ai-agent-testing/scenarios', label: 'Сценарии', icon: <ClipboardCheck size={18} /> },
         { href: '/ai-agent-testing/scenarios/new', label: 'Новый сценарий', icon: <Sparkles size={18} /> },
         { href: '/ai-agent-testing/trajectories', label: 'Записи выполнения', icon: <Activity size={18} /> },

@@ -34,6 +34,7 @@ const AUTH_SCOPED_SESSION_STORAGE_PREFIXES = [
   'requirementMatchingTask_',
   'knowledge-tree-scroll:',
   'knowledge-tree-collapsed:',
+  'push-quality:',
 ];
 
 const removeKeys = (storage: Storage, keys: string[]) => {

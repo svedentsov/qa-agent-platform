@@ -79,6 +79,8 @@ describe('TablePagination', () => {
       name: 'Изменить количество отображаемых строк: 60-68 из 68 строк показано',
     }));
     expect(screen.getByRole('menu')).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: '20 строк' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: '50 строк' })).toBeTruthy();
     expect(screen.getByText('Все строки')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('menuitem', { name: '100 строк' }));
@@ -107,6 +109,29 @@ describe('TablePagination', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Все строки' }));
     expect(onPageSizeChange).toHaveBeenLastCalledWith(68);
     expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('can hide the all-rows option when the backend has a page-size limit', () => {
+    render(
+      <TablePagination
+        currentPage={1}
+        totalPages={3}
+        pageSize={200}
+        pageSizeOptions={[50, 100, 200]}
+        showAllRowsOption={false}
+        selectedRowCount={0}
+        totalRowCount={500}
+        onPageChange={vi.fn()}
+        onPageSizeChange={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Изменить количество отображаемых строк: 0-200 из 500 строк показано',
+    }));
+
+    expect(screen.queryByRole('menuitem', { name: 'Все строки' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: '200 строк' })).toBeTruthy();
   });
 
   it('applies a page-specific footer class', () => {

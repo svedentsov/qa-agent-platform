@@ -12,7 +12,7 @@ import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
 import { Button, Checkbox, Input, Label, Select } from '@fluentui/react-components';
 
-const MIN_LIMIT = 1;
+const MIN_LIMIT = 50;
 const MAX_LIMIT = 100;
 
 const toIsoDateTime = (value: string): string | undefined => {
@@ -34,8 +34,8 @@ export const SourceHealthPage: React.FC = () => {
   const [openOnly, setOpenOnly] = useState(true);
   const [periodStart, setPeriodStart] = useState('');
   const [periodEnd, setPeriodEnd] = useState('');
-  const [limit, setLimit] = useState(25);
-  const normalizedLimit = Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, Number.isFinite(limit) ? limit : 25));
+  const [limit, setLimit] = useState(50);
+  const normalizedLimit = Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, Number.isFinite(limit) ? limit : 50));
   const query = useMemo(
     () => ({
       sourceId: sourceId || undefined,

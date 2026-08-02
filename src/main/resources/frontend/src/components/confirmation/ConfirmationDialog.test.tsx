@@ -1,7 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmationDialogHost } from './ConfirmationDialog';
-import { confirmAction, dismissPendingConfirmations } from './confirmAction';
+import {
+  alertAction,
+  confirmAction,
+  dismissPendingConfirmations,
+  promptAction,
+} from './confirmAction';
 
 describe('ConfirmationDialogHost', () => {
   afterEach(() => {
@@ -66,5 +71,47 @@ describe('ConfirmationDialogHost', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Восстановить' }));
     await expect(second).resolves.toBe(true);
+  });
+
+  it('collects text without using the browser prompt', async () => {
+    render(<ConfirmationDialogHost />);
+
+    let result!: Promise<string | null>;
+    act(() => {
+      result = promptAction({
+        title: 'Название представления',
+        defaultValue: 'Моё представление',
+        confirmLabel: 'Сохранить',
+      });
+    });
+
+    const dialog = screen.getByRole('dialog', { name: 'Название представления' });
+    const input = screen.getByRole('textbox', { name: 'Название представления' });
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(input).toHaveProperty('value', 'Моё представление');
+
+    fireEvent.change(input, { target: { value: 'Командное представление' } });
+    fireEvent.submit(dialog.querySelector('form')!);
+
+    await expect(result).resolves.toBe('Командное представление');
+  });
+
+  it('renders application alerts and resolves them on close', async () => {
+    render(<ConfirmationDialogHost />);
+
+    let result!: Promise<void>;
+    act(() => {
+      result = alertAction({
+        title: 'Удаление недоступно',
+        message: 'Модель используется активной ролью.',
+      });
+    });
+
+    expect(screen.getByRole('alertdialog', {
+      name: 'Удаление недоступно',
+    })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Понятно' }));
+
+    await expect(result).resolves.toBeUndefined();
   });
 });

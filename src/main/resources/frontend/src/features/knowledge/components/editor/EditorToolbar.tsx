@@ -8,6 +8,7 @@
  * - Динамическое включение/отключение кнопок
  */
 import React, { FC, useCallback, useState, useRef, useEffect } from 'react';
+import { promptAction } from '@/components/confirmation/confirmAction';
 import { FileCode2 } from 'lucide-react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
@@ -441,8 +442,13 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
     }, [editor, onBlockChange]);
 
     // Вставка ссылки
-    const insertLink = useCallback(() => {
-        const url = prompt('Введите URL:', 'https://');
+    const insertLink = useCallback(async () => {
+        const url = await promptAction({
+            title: 'Вставить ссылку',
+            inputLabel: 'URL',
+            defaultValue: 'https://',
+            confirmLabel: 'Вставить',
+        });
         if (url) {
             editor.dispatchCommand(TOGGLE_LINK_COMMAND, { url, target: '_blank' });
         }
@@ -457,11 +463,19 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
     }, [editor]);
 
     // Вставка таблицы
-    const insertTable = useCallback(() => {
-        const rows = prompt('Количество строк:', '3');
-        const cols = prompt('Количество столбцов:', '3');
+    const insertTable = useCallback(async () => {
+        const rows = await promptAction({
+            title: 'Количество строк',
+            defaultValue: '3',
+        });
+        if (rows === null) return;
+        const cols = await promptAction({
+            title: 'Количество столбцов',
+            defaultValue: '3',
+            confirmLabel: 'Вставить таблицу',
+        });
 
-    if (rows && cols) {
+        if (rows && cols) {
             editor.dispatchCommand(INSERT_TABLE_COMMAND, {
                 columns: parseInt(cols, 10).toString(),
                 rows: parseInt(rows, 10).toString(),

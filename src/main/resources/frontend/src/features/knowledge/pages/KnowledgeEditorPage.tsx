@@ -217,19 +217,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
         }
     }, [navigateWithTransition, pageId, pendingTransferUsername]);
     
-    // Предупреждение при закрытии страницы с несохранёнными изменениями
-    useEffect(() => {
-        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-            if (!effectiveReadOnly && isDirty) {
-                e.preventDefault();
-                e.returnValue = '';
-            }
-        };
-        
-        window.addEventListener('beforeunload', handleBeforeUnload);
-        return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-    }, [effectiveReadOnly, isDirty]);
-    
     // Горячие клавиши
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {

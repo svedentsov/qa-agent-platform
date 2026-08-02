@@ -316,12 +316,12 @@ export const AgentEvaluationPage: React.FC = () => {
           <Input
             className={styles.input}
             type="number"
-            min={1}
+            min={50}
             max={200}
             value={String(limit)}
             onChange={(event) => {
               const nextLimit = Number(event.target.value);
-              setLimit(Number.isFinite(nextLimit) ? Math.min(200, Math.max(1, nextLimit)) : 50);
+              setLimit(Number.isFinite(nextLimit) ? Math.min(200, Math.max(50, nextLimit)) : 50);
               setOffset(0);
             }}
           />

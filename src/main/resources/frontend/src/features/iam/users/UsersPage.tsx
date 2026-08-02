@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Avatar,
@@ -6,11 +15,6 @@ import {
   Field,
   Input,
   Link,
-  Menu,
-  MenuItem,
-  MenuList,
-  MenuPopover,
-  MenuTrigger,
   MessageBar,
   MessageBarBody,
   SearchBox,
@@ -44,6 +48,7 @@ import { useRouter } from '../../../hooks/useRouter';
 import { queryClient } from '../../../queryClient';
 import { useAuthStore } from '../../../state/useUserStore';
 import { iamApi, IamApiError } from '../api/iamApi';
+import { cspClassName } from '../../../security/cspDynamicStyles';
 import type {
   CreatedIamUser,
   IamUserStatus,
@@ -86,6 +91,153 @@ const shouldUseClientNavigation = (event: ReactMouseEvent<HTMLAnchorElement>) =>
   && !event.shiftKey
   && !event.altKey
 );
+
+const UserActionsMenu = ({
+  user,
+  canDelete,
+  onOpen,
+  onDelete,
+}: {
+  user: IamUserSummary;
+  canDelete: boolean;
+  onOpen: () => void;
+  onDelete: () => void;
+}) => {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const menuId = `user-actions-${user.id}`;
+
+  const close = useCallback((restoreFocus = false) => {
+    setOpen(false);
+    if (restoreFocus) window.requestAnimationFrame(() => triggerRef.current?.focus());
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const focusFrame = window.requestAnimationFrame(() => {
+      menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    });
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!menuRef.current?.contains(target) && !triggerRef.current?.contains(target)) close();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close(true);
+    };
+    const onViewportChange = () => close();
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('scroll', onViewportChange, true);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('scroll', onViewportChange, true);
+    };
+  }, [close, open]);
+
+  const toggle = () => {
+    if (open) {
+      close();
+      return;
+    }
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const menuWidth = 220;
+    const estimatedHeight = canDelete ? 76 : 40;
+    const viewportGap = 8;
+    const below = rect.bottom + 4;
+    const top = below + estimatedHeight <= window.innerHeight - viewportGap
+      ? below
+      : Math.max(viewportGap, rect.top - estimatedHeight - 4);
+    const left = Math.min(
+      Math.max(viewportGap, rect.right - menuWidth),
+      Math.max(viewportGap, window.innerWidth - menuWidth - viewportGap),
+    );
+    setPosition({ top, left });
+    setOpen(true);
+  };
+
+  const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+    if (!items.length) return;
+    event.preventDefault();
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? items.length - 1
+        : event.key === 'ArrowDown'
+          ? (current + 1) % items.length
+          : (current - 1 + items.length) % items.length;
+    items[next]?.focus();
+  };
+
+  const portalTarget = triggerRef.current?.closest<HTMLElement>('.fui-FluentProvider') ?? document.body;
+
+  return (
+    <>
+      <Button
+        ref={triggerRef}
+        size="small"
+        appearance="subtle"
+        icon={<MoreHorizontal20Regular />}
+        aria-label={`Действия для пользователя ${user.displayName}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={toggle}
+      />
+      {open && createPortal(
+        <div
+          ref={menuRef}
+          id={menuId}
+          className={cspClassName({
+            top: position.top,
+            left: position.left,
+          }, styles.actionsMenu)}
+          role="menu"
+          aria-label={`Действия для пользователя ${user.displayName}`}
+          onKeyDown={handleMenuKeyDown}
+        >
+          <button
+            className={styles.actionsMenuItem}
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              onOpen();
+            }}
+          >
+            <Open20Regular aria-hidden="true" />
+            <span>Открыть пользователя</span>
+          </button>
+          {canDelete && (
+            <button
+              className={`${styles.actionsMenuItem} ${styles.actionsMenuItemDanger}`}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close();
+                onDelete();
+              }}
+            >
+              <Delete20Regular aria-hidden="true" />
+              <span>Удалить пользователя</span>
+            </button>
+          )}
+        </div>,
+        portalTarget,
+      )}
+    </>
+  );
+};
 
 export const UsersPage = ({ canManage }: { canManage: boolean }) => {
   const { search, navigate } = useRouter();
@@ -288,35 +440,16 @@ export const UsersPage = ({ canManage }: { canManage: boolean }) => {
       minWidth: 70,
       idealWidth: 80,
       renderCell: (user) => (
-        <Menu>
-          <MenuTrigger disableButtonEnhancement>
-            <Button
-              size="small"
-              appearance="subtle"
-              icon={<MoreHorizontal20Regular />}
-              aria-label={`Действия для пользователя ${user.displayName}`}
-            />
-          </MenuTrigger>
-          <MenuPopover>
-            <MenuList>
-              <MenuItem icon={<Open20Regular />} onClick={() => openUser(user.id)}>
-                Открыть пользователя
-              </MenuItem>
-              {canManage && user.id !== currentUser?.id && (
-                <MenuItem
-                  icon={<Delete20Regular />}
-                  onClick={() => {
-                    setUserToDelete(user);
-                    setDeleteReason('');
-                    setDeleteError('');
-                  }}
-                >
-                  Удалить пользователя
-                </MenuItem>
-              )}
-            </MenuList>
-          </MenuPopover>
-        </Menu>
+        <UserActionsMenu
+          user={user}
+          canDelete={canManage && user.id !== currentUser?.id}
+          onOpen={() => openUser(user.id)}
+          onDelete={() => {
+            setUserToDelete(user);
+            setDeleteReason('');
+            setDeleteError('');
+          }}
+        />
       ),
     },
   ], [canManage, currentUser?.id, navigate]);

@@ -4,6 +4,12 @@ import styles from '../styles/ToggleGroup.module.css';
 export interface ToggleButtonProps {
     /** Уникальный идентификатор кнопки */
     id: string;
+    /** DOM id for accessibility relationships. */
+    elementId?: string;
+    /** ID of the region controlled by this option. */
+    ariaControls?: string;
+    /** Semantic role of the option. */
+    semanticRole?: 'radio' | 'tab';
     /** Текст кнопки */
     label: string;
     /** Иконка (опционально) */
@@ -18,6 +24,8 @@ export interface ToggleButtonProps {
     disabled?: boolean;
     /** Дополнительный className */
     className?: string;
+    /** Позиция кнопки в последовательности фокуса */
+    tabIndex?: number;
 }
 
 /**
@@ -36,6 +44,9 @@ export interface ToggleButtonProps {
  */
 export const ToggleButton = forwardRef<HTMLButtonElement, ToggleButtonProps>(({
     id,
+    elementId,
+    ariaControls,
+    semanticRole = 'radio',
     label,
     icon,
     iconOnly = false,
@@ -43,14 +54,20 @@ export const ToggleButton = forwardRef<HTMLButtonElement, ToggleButtonProps>(({
     onClick,
     disabled = false,
     className,
+    tabIndex,
 }, ref) => {
     return (
         <button
             ref={ref}
+            id={elementId}
             data-highlight-id={id}
-            role="radio"
-            aria-checked={isActive}
+            data-state={isActive ? 'active' : 'inactive'}
+            role={semanticRole}
+            aria-checked={semanticRole === 'radio' ? isActive : undefined}
+            aria-selected={semanticRole === 'tab' ? isActive : undefined}
+            aria-controls={ariaControls}
             disabled={disabled}
+            tabIndex={tabIndex}
             title={iconOnly ? label : undefined}
             className={`${styles.toggleButton} ${isActive ? styles.toggleButtonActive : ''} ${iconOnly ? styles.toggleButtonIconOnly : ''} ${className || ''}`}
             onClick={onClick}

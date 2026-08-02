@@ -15,11 +15,21 @@ interface ThemeState {
   reset: () => void;
 }
 
-const initialState = {
+const getPreferredColorMode = (): ColorMode => (
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light'
+);
+
+const createInitialState = () => ({
     theme: 'default' as Theme,
     radius: 0.5 as Radius,
-    colorMode: 'light' as ColorMode,
-};
+    colorMode: getPreferredColorMode(),
+});
+
+const initialState = createInitialState();
 
 export const useThemeStore = create<ThemeState>()(
   persist(
@@ -28,7 +38,7 @@ export const useThemeStore = create<ThemeState>()(
       setTheme: (theme) => set({ theme }),
       setRadius: (radius) => set({ radius }),
       setColorMode: (mode) => set({ colorMode: mode }),
-      reset: () => set(initialState),
+      reset: () => set(createInitialState()),
     }),
     {
       name: 'ui-theme-storage',

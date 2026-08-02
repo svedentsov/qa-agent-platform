@@ -9,3 +9,6 @@ export type { FilterButtonProps } from './FilterButton';
 
 export { FilterSelect } from './FilterSelect';
 export type { FilterSelectProps } from './FilterSelect';
+
+export { FilterInput } from './FilterInput';
+export type { FilterInputProps } from './FilterInput';

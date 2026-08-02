@@ -66,8 +66,8 @@ const EMPTY_FILTERS: TestCasesFilters = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_PAGE_SIZE = 20;
-const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+const DEFAULT_PAGE_SIZE = 50;
+const PAGE_SIZE_OPTIONS = [DEFAULT_PAGE_SIZE, 100, 200];
 const PAGE_SIZE_STORAGE_KEY = 'testCasesPageSize';
 
 const matchesDatePreset = (dateString: string | undefined, preset: string | null): boolean => {

@@ -802,6 +802,7 @@ describe('ChatInput', () => {
         const uploadButton = screen.getByRole('button', { name: 'Прикрепить файл' });
         const fileButton = screen.getByRole('button', { name: 'Выбрать загруженный файл' });
 
+        expect(agentButton.textContent).toBe('@');
         expect(toolbarButtons.indexOf(agentButton)).toBe(toolbarButtons.indexOf(modeButton) + 1);
         expect(toolbarButtons.indexOf(promptButton)).toBe(toolbarButtons.indexOf(agentButton) + 1);
         expect(toolbarButtons.indexOf(uploadButton)).toBe(toolbarButtons.indexOf(promptButton) + 1);

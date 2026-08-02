@@ -72,6 +72,28 @@
     min-width: 0;
 }
 
+.sectionNavigationRow {
+    display: flex;
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    max-width: calc(100% - 16px);
+    height: 36px;
+    min-height: 36px;
+    flex: 0 0 36px;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 8px 0;
+}
+
+.sectionNavigationActions {
+    display: flex;
+    height: 36px;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
 .workspace {
     display: flex;
     flex: 1 1 auto;
@@ -96,6 +118,10 @@
 
 .pageTabs::-webkit-scrollbar {
     display: none;
+}
+
+.sectionNavigationRow .pageTabs button {
+    flex: 0 0 auto;
 }
 
 /* Tabs styles moved to components/Tabs.module.css */
@@ -1963,7 +1989,7 @@
 .tabsSkeleton {
   display: flex;
   gap: 0.5rem;
-  height: 40px;
+  height: 36px;
   min-width: 0;
   align-items: center;
   box-sizing: border-box;
@@ -2190,45 +2216,22 @@
         overflow-y: auto;
     }
 
-    .projectPageHeader.projectPageHeader {
-        height: auto;
-        min-height: 0;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px;
-        padding-block: 8px;
-        padding-inline: var(--app-page-header-padding-inline);
-    }
-
-    .projectPageHeader [class*="sectionTitleWrapper"] {
-        flex: 1 1 auto;
-        min-width: 120px;
-    }
-
-    .projectPageHeader [class*="sectionActions"] {
-        flex: 0 0 auto;
-        margin-left: 0;
-    }
-
-    .projectPageHeader .pageTabs.pageTabs {
-        order: 3;
-        flex: 1 0 100% !important;
+    .sectionNavigationRow .pageTabs.pageTabs {
         min-width: 0;
         max-width: 100%;
-        flex-wrap: wrap;
-        row-gap: 4px;
-        overflow-x: visible;
+        flex-wrap: nowrap;
+        overflow-x: auto;
     }
 
-    .projectPageHeader .pageTabs button {
+    .sectionNavigationRow .pageTabs button {
         flex: 0 0 auto;
     }
 
-    .projectPageHeader .tabsSkeleton.tabsSkeleton {
-        height: auto;
-        min-height: 40px;
+    .sectionNavigationRow .tabsSkeleton.tabsSkeleton {
+        height: 36px;
+        min-height: 36px;
         align-content: flex-start;
         box-sizing: border-box;
-        overflow: visible;
+        overflow: hidden;
     }
 }

@@ -198,14 +198,16 @@ describe('AuditPage', () => {
     expect(within(sourceDrawer).getByText('agent-runtime')).toBeTruthy();
     await user.keyboard('{Escape}');
     const opener = await screen.findByRole(
-      'button',
-      { name: 'Открыть событие: Запуск агента завершён' },
+      'row',
+      { name: /Запуск агента завершён,/ },
       { timeout: 5_000 },
     );
     await user.click(opener);
     const dialog = await screen.findByRole('dialog', { name: 'Запуск агента завершён' });
     expect(window.location.search).toContain(`event=${newest.eventId}`);
     expect(within(dialog).getByText('Часть полей скрыта')).toBeTruthy();
+    expect(document.querySelector('.fui-OverlayDrawer__backdrop')).toBeNull();
+    expect(screen.getByRole('grid', { name: 'События аудита в порядке от новых к старым' })).toBeTruthy();
     const closeButton = within(dialog).getByRole('button', { name: 'Закрыть детали' });
     await waitFor(() => {
       expect(document.activeElement).toBe(closeButton);
@@ -252,8 +254,8 @@ describe('AuditPage', () => {
     });
 
     renderPage();
-    await user.click(await screen.findByRole('button', {
-      name: 'Открыть событие: Сообщение ассистента завершилось ошибкой',
+    await user.click(await screen.findByRole('row', {
+      name: /Сообщение ассистента завершилось ошибкой,/,
     }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Сообщение ассистента завершилось ошибкой' });
@@ -337,7 +339,7 @@ describe('AuditPage', () => {
     }));
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Открыть событие: Запуск агента завершён' }));
+    await user.click(await screen.findByRole('row', { name: /Запуск агента завершён,/ }));
     const relatedButton = await screen.findByRole('button', { name: /Запуск агента завершился ошибкой.*Родительский или дочерний запуск/i });
     await user.click(relatedButton);
     await waitFor(() => expect(window.location.search).toContain(`event=${older.eventId}`));
@@ -359,12 +361,11 @@ describe('AuditPage', () => {
     }));
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Открыть событие: Запуск агента завершён' }));
+    await user.click(await screen.findByRole('row', { name: /Запуск агента завершён,/ }));
     const allowed = await screen.findByRole('link', { name: 'Открыть траекторию агента' });
     expect(allowed.getAttribute('href')).toBe('/ai-agent-testing/trajectories?sessionId=550e8400-e29b-41d4-a716-446655440000');
-    await user.keyboard('{Escape}');
 
-    await user.click(screen.getByRole('button', { name: 'Открыть событие: Запуск агента завершился ошибкой' }));
+    await user.click(screen.getByRole('row', { name: /Запуск агента завершился ошибкой,/ }));
     const deletedDialog = await screen.findByRole('dialog', { name: 'Запуск агента завершился ошибкой' });
     expect(within(deletedDialog).getByText('Run')).toBeTruthy();
     expect(within(deletedDialog).queryByRole('link', { name: 'Открыть траекторию агента' })).toBeNull();
@@ -383,7 +384,7 @@ describe('AuditPage', () => {
       });
     const { queryClient } = renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Открыть событие: Запуск агента завершён' }));
+    await user.click(await screen.findByRole('row', { name: /Запуск агента завершён,/ }));
     await user.click(await screen.findByRole('button', { name: 'Показать чувствительные поля' }));
     expect(await screen.findByRole('heading', { name: 'Подтвердите действие' })).toBeTruthy();
     await user.type(await screen.findByLabelText('Текущий пароль'), 'Current-Password!42');

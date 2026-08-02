@@ -3,7 +3,10 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Heading, SectionHeader } from '../../../components';
-import { confirmAction } from '@/components/confirmation/confirmAction';
+import {
+    alertAction,
+    confirmAction,
+} from '@/components/confirmation/confirmAction';
 import {
     CHECKBOX_COLUMN_WIDTH,
     ColumnDef,
@@ -368,7 +371,10 @@ export const ModelsPage: FC = () => {
                 return;
             }
             if (model.activeRoles.length > 0) {
-                alert(`Невозможно удалить модель "${model.name}", так как она используется в ролях: ${model.activeRoles.join(', ')}.`);
+                await alertAction({
+                    title: 'Удаление модели недоступно',
+                    message: `Модель «${model.name}» используется в ролях: ${model.activeRoles.join(', ')}.`,
+                });
                 return;
             }
             if (await confirmAction(`Удалить ${model.name}?`)) {
@@ -383,7 +389,10 @@ export const ModelsPage: FC = () => {
             const readyModels = actionModels.filter((model) => !model.isPulling);
             const lockedModels = readyModels.filter((model) => model.activeRoles.length > 0);
             if (lockedModels.length > 0) {
-                alert(`Невозможно удалить модели, используемые системой: ${lockedModels.map((model) => model.name).join(', ')}.`);
+                await alertAction({
+                    title: 'Удаление моделей недоступно',
+                    message: `Эти модели используются системой: ${lockedModels.map((model) => model.name).join(', ')}.`,
+                });
                 return;
             }
             if (readyModels.length === 0 || !await confirmAction(`Удалить ${readyModels.length} моделей?`)) {

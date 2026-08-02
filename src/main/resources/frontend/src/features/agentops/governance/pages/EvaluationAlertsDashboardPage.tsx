@@ -91,6 +91,8 @@ const DEFAULT_DASHBOARD_QUERY: EvaluationAlertsDashboardQuery = {
   limit: 25,
 };
 const QUERY_STRING_FIELDS: Array<keyof EvaluationAlertsDashboardQuery> = [
+  'projectId',
+  'modelVersionId',
   'period',
   'severity',
   'domain',
@@ -243,6 +245,7 @@ type SavedAlertView = { id: string; name: string; query: EvaluationAlertsDashboa
 
 export const EvaluationAlertsDashboardPage: React.FC = () => {
   const [query, setQuery] = useState<EvaluationAlertsDashboardQuery>(() => readDashboardQueryFromLocation());
+  const [linkedAlertId] = useState(readLinkedAlertIdFromLocation);
   const dashboardQuery = useEvaluationAlertsDashboard(query);
   const acknowledgeAlert = useAcknowledgeAlert();
   const resolveAlert = useResolveAlert();
@@ -268,6 +271,15 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
     || commentAlert.isPending
     || createIncident.isPending;
   const activeAlerts = data?.activeAlerts ?? [];
+  useEffect(() => {
+    if (!linkedAlertId || selectedAlert?.id === linkedAlertId) {
+      return;
+    }
+    const linkedAlert = activeAlerts.find((alert) => alert.id === linkedAlertId);
+    if (linkedAlert) {
+      setSelectedAlert(linkedAlert);
+    }
+  }, [activeAlerts, linkedAlertId, selectedAlert?.id]);
   const operatorCounters = useMemo(() => buildOperatorCounters(activeAlerts), [activeAlerts]);
   const safeBulkAlerts = useMemo(() => activeAlerts.filter(isSafeBulkAlert), [activeAlerts]);
   const trendData = data?.trend ?? [];
@@ -307,7 +319,13 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
   };
 
   const clearFilters = () => {
-    setQuery({ ...DEFAULT_DASHBOARD_QUERY, period: query.period ?? DEFAULT_DASHBOARD_QUERY.period, offset: 0 });
+    setQuery({
+      ...DEFAULT_DASHBOARD_QUERY,
+      projectId: query.projectId,
+      modelVersionId: query.modelVersionId,
+      period: query.period ?? DEFAULT_DASHBOARD_QUERY.period,
+      offset: 0,
+    });
   };
 
   const saveCurrentView = () => {
@@ -733,6 +751,7 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
                 getRowId={(alert) => alert.id}
                 getRowLabel={(alert) => `${readLabel(alert.metricName ?? alert.metricCode)}, ${alert.severity}, ${alert.status}`}
                 ariaLabel="Активные оповещения об оценках"
+                getRowProps={(alert) => ({ 'data-event-id': alert.id })}
                 loading={dashboardQuery.isLoading}
                 emptyTitle="Активных оповещений нет"
                 emptyDescription={hasActiveFilters ? 'По выбранным фильтрам ничего не найдено. Сбросьте часть условий.' : 'Нарушений, требующих действий, сейчас нет.'}
@@ -1205,6 +1224,15 @@ const readDashboardQueryFromLocation = (): EvaluationAlertsDashboardQuery => {
     }
   });
   return query;
+};
+
+const readLinkedAlertIdFromLocation = (): string => {
+  if (typeof window === 'undefined') {
+    return '';
+  }
+  return new URLSearchParams(window.location.search)
+    .get('alertId')
+    ?.trim() ?? '';
 };
 
 const syncDashboardQueryToLocation = (query: EvaluationAlertsDashboardQuery) => {

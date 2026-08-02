@@ -22,10 +22,13 @@ export const AgentRuntimeTrajectoriesPage: React.FC = () => {
   const runtimeSessionId = searchParams.get('sessionId') || '';
   const assistantMessageId = searchParams.get('assistantMessageId') || '';
   const executionId = searchParams.get('executionId') || '';
-  const initialLimit = Number(searchParams.get('limit') || 50);
+  const requestedLimit = Number(searchParams.get('limit') || 50);
+  const initialLimit = Number.isFinite(requestedLimit)
+    ? Math.min(200, Math.max(50, requestedLimit))
+    : 50;
   const [sessionIdInput, setSessionIdInput] = useState(runtimeSessionId);
   const [assistantMessageIdInput, setAssistantMessageIdInput] = useState(assistantMessageId);
-  const [limit, setLimit] = useState(Number.isFinite(initialLimit) ? initialLimit : 50);
+  const [limit, setLimit] = useState(initialLimit);
   const [selectedTrajectoryId, setSelectedTrajectoryId] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(Boolean(assistantMessageId || executionId));
   const [artifactTab, setArtifactTab] = useState<ArtifactTab>('trace');

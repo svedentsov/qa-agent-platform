@@ -568,16 +568,6 @@ export const ScenarioBuilderPage = () => {
   const isDirty = hydrated && Boolean(cleanPayloadKey) && payloadKey !== cleanPayloadKey;
 
   useEffect(() => {
-    if (!isDirty) return undefined;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [isDirty]);
-
-  useEffect(() => {
     if (!workspaceQuery.data || !hydrated) {
       return undefined;
     }

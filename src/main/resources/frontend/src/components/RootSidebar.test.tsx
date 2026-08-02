@@ -58,16 +58,17 @@ describe('Клавиатурная навигация RootSidebar', () => {
     HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
   });
 
-  it('использует мишень как главный знак системного меню', () => {
+  it('использует робота как главный знак системного меню', () => {
     const { container } = render(
       <RouterProvider>
         <RootSidebar />
       </RouterProvider>
     );
 
-    const platformMark = container.querySelector('[data-platform-mark="true"]');
-    expect(platformMark?.querySelector('circle[data-ring="outer"][data-segments="5"]')).toBeTruthy();
-    expect(platformMark?.querySelector('circle[data-ring="inner"][data-segments="3"]')).toBeTruthy();
+    const brandIcon = container.querySelector('[data-sidebar-brand-icon="bot"]');
+    expect(brandIcon).not.toBeNull();
+    expect(brandIcon?.classList.contains('lucide-bot')).toBe(true);
+    expect(container.querySelector('[data-platform-mark="true"]')).toBeNull();
   });
 
   it('использует оверлейную прокрутку ElevenLabs без системного scrollbar', () => {
@@ -141,8 +142,10 @@ describe('Клавиатурная навигация RootSidebar', () => {
     );
 
     const metricsButton = screen.getByRole('button', { name: 'Метрики' });
+    expect(metricsButton.getAttribute('aria-controls')).toBeNull();
     fireEvent.click(metricsButton);
 
+    expect(metricsButton.getAttribute('aria-controls')).toBe('metrics-items');
     expect(document.getElementById('metrics-items')).not.toBeNull();
   });
 

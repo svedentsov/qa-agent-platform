@@ -122,6 +122,8 @@ describe('UsersPage account management', () => {
     await user.click(await screen.findByRole('button', {
       name: 'Действия для пользователя Demo Operator',
     }));
+    expect(screen.getByText('demo-operator@example.invalid')).not.toBeNull();
+    expect(screen.getByRole('grid', { name: 'Список пользователей' })).not.toBeNull();
     await user.click(await screen.findByRole('menuitem', { name: 'Удалить пользователя' }));
 
     const dialog = await screen.findByRole('alertdialog', { name: 'Удалить Demo Operator?' });

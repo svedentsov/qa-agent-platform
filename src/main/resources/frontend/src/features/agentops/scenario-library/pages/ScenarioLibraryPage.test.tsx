@@ -21,6 +21,11 @@ import { ScenarioLibraryPage } from './ScenarioLibraryPage';
 const navigateMock = vi.hoisted(() => vi.fn());
 const runMutateMock = vi.hoisted(() => vi.fn());
 const mutationMock = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
+const promptActionMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@/components/confirmation/confirmAction', () => ({
+  promptAction: promptActionMock,
+}));
 
 vi.mock('react-hot-toast', () => ({
   default: Object.assign(vi.fn(), {
@@ -273,6 +278,7 @@ const renderPage = () => render(<ScenarioLibraryPage />);
 
 describe('ScenarioLibraryPage', () => {
   beforeEach(() => {
+    promptActionMock.mockReset();
     vi.mocked(useRouter).mockReturnValue({
       pathname: '/ai-agent-testing/scenario-library',
       search: '',
@@ -375,15 +381,15 @@ describe('ScenarioLibraryPage', () => {
 
   it('создает копию пакета из быстрых действий', async () => {
     const user = userEvent.setup();
-    const promptSpy = vi.spyOn(window, 'prompt')
-      .mockReturnValueOnce('Копия базового банкинга')
-      .mockReturnValueOnce('core-banking-copy');
+    promptActionMock
+      .mockResolvedValueOnce('Копия базового банкинга')
+      .mockResolvedValueOnce('core-banking-copy');
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Базовый банкинг' }));
     await user.click(screen.getByRole('button', { name: /Создать копию пакета/ }));
 
-    expect(promptSpy).toHaveBeenCalledTimes(2);
+    expect(promptActionMock).toHaveBeenCalledTimes(2);
     expect(mutationMock.mutate).toHaveBeenCalledWith(
       expect.objectContaining({
         packageId: 'pkg-1',
@@ -395,18 +401,17 @@ describe('ScenarioLibraryPage', () => {
       }),
       expect.any(Object)
     );
-    promptSpy.mockRestore();
   });
 
   it('отправляет пакет на новое утверждение из быстрых действий', async () => {
     const user = userEvent.setup();
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValueOnce('Готово к ревью');
+    promptActionMock.mockResolvedValueOnce('Готово к ревью');
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Базовый банкинг' }));
     await user.click(screen.getByRole('button', { name: /Запросить новое утверждение/ }));
 
-    expect(promptSpy).toHaveBeenCalledTimes(1);
+    expect(promptActionMock).toHaveBeenCalledTimes(1);
     expect(mutationMock.mutate).toHaveBeenCalledWith(
       expect.objectContaining({
         packageId: 'pkg-1',
@@ -414,7 +419,6 @@ describe('ScenarioLibraryPage', () => {
       }),
       expect.any(Object)
     );
-    promptSpy.mockRestore();
   });
 
   it('утверждает пакет из быстрых действий', async () => {

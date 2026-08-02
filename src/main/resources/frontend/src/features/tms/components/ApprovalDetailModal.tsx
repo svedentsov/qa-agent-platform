@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Check, XCircle, Edit, MessageSquare, GitCompare } from 'lucide-react';
 import { PendingApproval } from '../types';
 import { ModalOverlay, Button } from '../../../components';
+import { alertAction } from '@/components/confirmation/confirmAction';
 import styles from './ApprovalDetailModal.module.css';
 
 interface ApprovalDetailModalProps {
@@ -31,17 +32,23 @@ export const ApprovalDetailModal: React.FC<ApprovalDetailModalProps> = ({
     onApprove(approval.id, comments || undefined);
   };
 
-  const handleReject = () => {
+  const handleReject = async () => {
     if (!comments.trim()) {
-      alert('Пожалуйста, укажите причину отклонения');
+      await alertAction({
+        title: 'Нужна причина отклонения',
+        message: 'Пожалуйста, укажите причину отклонения.',
+      });
       return;
     }
     onReject(approval.id, comments);
   };
 
-  const handleRequestChanges = () => {
+  const handleRequestChanges = async () => {
     if (!comments.trim()) {
-      alert('Пожалуйста, укажите необходимые изменения');
+      await alertAction({
+        title: 'Опишите необходимые изменения',
+        message: 'Пожалуйста, укажите, что необходимо изменить.',
+      });
       return;
     }
     onRequestChanges(approval.id, comments);

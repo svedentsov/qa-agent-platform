@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RouterProvider } from '../hooks/useRouter';
@@ -52,5 +52,44 @@ describe('RootSidebar compact overlay', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Главное меню' })).toBeNull();
     });
+  });
+
+  it('restores an expanded sidebar after returning from a compact viewport', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1920 });
+
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>,
+    );
+
+    expect(useSidebarStore.getState().isCollapsed).toBe(false);
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
+    fireEvent(window, new Event('resize'));
+    await waitFor(() => expect(useSidebarStore.getState().isCollapsed).toBe(true));
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1920 });
+    fireEvent(window, new Event('resize'));
+    await waitFor(() => expect(useSidebarStore.getState().isCollapsed).toBe(false));
+  });
+
+  it('keeps a manually collapsed sidebar closed after a compact viewport cycle', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1920 });
+    useSidebarStore.setState({ isCollapsed: true });
+
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>,
+    );
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
+    fireEvent(window, new Event('resize'));
+    await waitFor(() => expect(useSidebarStore.getState().isCollapsed).toBe(true));
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1920 });
+    fireEvent(window, new Event('resize'));
+    await waitFor(() => expect(useSidebarStore.getState().isCollapsed).toBe(true));
   });
 });

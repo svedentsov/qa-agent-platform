@@ -70,7 +70,7 @@ export const ChatInputPrimaryToolbar: FC<ChatInputPrimaryToolbarProps> = ({
                 onKeyDown={(event) => activateButtonAction(event, openAgentMenu)}
                 disabled={isLoading}
             >
-                <Bot size={18} />
+                <span className={styles.agentInvokeIcon} aria-hidden="true">@</span>
             </button>
         </Tooltip>
         <Tooltip content="Вставить промпт" position="top">

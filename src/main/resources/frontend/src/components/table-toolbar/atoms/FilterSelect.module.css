@@ -32,3 +32,8 @@
     border-color: hsl(var(--ring));
     box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
 }
+
+.select:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}

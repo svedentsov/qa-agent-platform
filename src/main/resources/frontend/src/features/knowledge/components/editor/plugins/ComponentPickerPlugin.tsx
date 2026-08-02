@@ -10,6 +10,7 @@ import {
 } from '@lexical/react/LexicalTypeaheadMenuPlugin';
 import { createPortal } from 'react-dom';
 import { useCallback, useMemo, useState } from 'react';
+import { promptAction } from '@/components/confirmation/confirmAction';
 import {
   $getSelection,
   $isRangeSelection,
@@ -136,9 +137,17 @@ function getBaseOptions(editor: LexicalEditor): ComponentPickerOption[] {
           });
         break;
       case 'table':
-        onSelect = () => {
-          const rows = prompt('Количество строк:', '3');
-          const cols = prompt('Количество столбцов:', '3');
+        onSelect = async () => {
+          const rows = await promptAction({
+            title: 'Количество строк',
+            defaultValue: '3',
+          });
+          if (rows === null) return;
+          const cols = await promptAction({
+            title: 'Количество столбцов',
+            defaultValue: '3',
+            confirmLabel: 'Вставить таблицу',
+          });
           if (rows && cols) {
             editor.dispatchCommand(INSERT_TABLE_COMMAND, {
               columns: parseInt(cols, 10).toString(),
@@ -149,8 +158,13 @@ function getBaseOptions(editor: LexicalEditor): ComponentPickerOption[] {
         };
         break;
       case 'link':
-        onSelect = () => {
-          const url = prompt('Введите URL:', 'https://');
+        onSelect = async () => {
+          const url = await promptAction({
+            title: 'Вставить ссылку',
+            inputLabel: 'URL',
+            defaultValue: 'https://',
+            confirmLabel: 'Вставить',
+          });
           if (url) {
             editor.dispatchCommand(TOGGLE_LINK_COMMAND, { url, target: '_blank' });
           }

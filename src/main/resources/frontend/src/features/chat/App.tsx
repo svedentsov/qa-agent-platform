@@ -300,8 +300,6 @@ export const App: FC<AppProps> = ({
         onRenameChat={onRenameChat}
         onToggleContentLayout={toggleContentLayout}
         onToggleGenerationMetrics={toggleGenerationMetrics}
-        branchOptions={state.branchOptions}
-        onSelectBranch={actions.selectBranchOption}
       />
 
       <div className={styles.chatWorkspace} data-chat-workspace="true">

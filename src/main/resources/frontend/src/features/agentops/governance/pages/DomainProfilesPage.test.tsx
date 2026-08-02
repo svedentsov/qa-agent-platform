@@ -10,6 +10,12 @@ import {
 import type { DomainProfilesWorkspaceResponse } from '../types';
 import { DomainProfilesPage } from './DomainProfilesPage';
 
+const promptActionMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@/components/confirmation/confirmAction', () => ({
+  promptAction: promptActionMock,
+}));
+
 vi.mock('react-hot-toast', () => ({
   default: {
     success: vi.fn(),
@@ -246,6 +252,7 @@ describe('DomainProfilesPage', () => {
   afterEach(() => {
     cleanup();
     window.localStorage.removeItem('agentops.domainProfiles.visibleColumns');
+    promptActionMock.mockReset();
     vi.clearAllMocks();
     vi.restoreAllMocks();
   });
@@ -271,7 +278,7 @@ describe('DomainProfilesPage', () => {
 
   it('creates a profile inherited from the selected profile', async () => {
     const user = userEvent.setup();
-    vi.spyOn(window, 'prompt').mockReturnValue('RAG Quality Copy');
+    promptActionMock.mockResolvedValue('RAG Quality Copy');
     renderPage();
 
     await user.click(screen.getByRole('button', { name: /Создать профиль/ }));
@@ -292,7 +299,7 @@ describe('DomainProfilesPage', () => {
 
   it('updates supported agent types and environment metric override', async () => {
     const user = userEvent.setup();
-    vi.spyOn(window, 'prompt').mockReturnValue('0.91');
+    promptActionMock.mockResolvedValue('0.91');
     renderPage();
 
     await user.click(screen.getByRole('button', { name: /incident-commander/ }));

@@ -1,8 +1,103 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { TableColumnSettingsProps } from '../types';
-import { Eye, EyeOff, ChevronUp, ChevronDown, RotateCcw } from 'lucide-react';
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import type { DragEndEvent, Modifier } from '@dnd-kit/core';
+import {
+  sortableKeyboardCoordinates,
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { GripVertical, LockKeyhole, RotateCcw, X } from 'lucide-react';
+import type { ColumnDef, TableColumnSettingsProps } from '../types';
 import styles from '../styles/Table.module.css';
+
+const NON_CONFIGURABLE_COLUMN_KEYS = new Set(['checkbox', 'actions']);
+const restrictToVerticalAxis: Modifier = ({ transform }) => ({
+  ...transform,
+  x: 0,
+});
+const COLUMN_SORT_MODIFIERS: Modifier[] = [restrictToVerticalAxis];
+
+interface SortableColumnItemProps<T> {
+  column: ColumnDef<T>;
+  canReorder: boolean;
+  onToggleVisibility: (key: string) => void;
+}
+
+const SortableColumnItem = <T,>({
+  column,
+  canReorder,
+  onToggleVisibility,
+}: SortableColumnItemProps<T>) => {
+  const {
+    attributes,
+    isDragging,
+    listeners,
+    setActivatorNodeRef,
+    setNodeRef,
+    transform,
+    transition,
+  } = useSortable({ id: column.key, disabled: !canReorder });
+
+  const itemStyle: CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+  const isHideable = column.hideable !== false;
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`${styles.columnVisibilityItem} ${isDragging ? styles.columnVisibilityItemDragging : ''}`}
+      style={itemStyle}
+    >
+      <label
+        className={`${styles.columnVisibilityLabel} ${!isHideable ? styles.columnVisibilityLabelLocked : ''}`}
+        title={!isHideable ? 'Эту колонку нельзя скрыть' : undefined}
+      >
+        <input
+          type="checkbox"
+          className={styles.checkbox}
+          checked={column.visible}
+          disabled={!isHideable}
+          onChange={() => onToggleVisibility(column.key)}
+        />
+        <span className={styles.columnVisibilityName}>{column.label}</span>
+        {!isHideable && <LockKeyhole size={14} aria-hidden="true" />}
+      </label>
+
+      <button
+        ref={setActivatorNodeRef}
+        type="button"
+        className={styles.columnDragHandle}
+        disabled={!canReorder}
+        title="Перетащить для изменения порядка"
+        {...listeners}
+        {...attributes}
+        aria-label={`Изменить порядок колонки «${column.label}»`}
+      >
+        <GripVertical size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
+};
 
 export const TableColumnSettings = <T,>({
   columns,
@@ -12,121 +107,175 @@ export const TableColumnSettings = <T,>({
   trigger,
 }: TableColumnSettingsProps<T>) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLDivElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const sortedColumns = useMemo(
+    () => [...columns].sort((left, right) => left.order - right.order),
+    [columns],
+  );
+  const configurableColumns = useMemo(
+    () => sortedColumns.filter(column => !NON_CONFIGURABLE_COLUMN_KEYS.has(column.key)),
+    [sortedColumns],
+  );
+  const visibleColumnCount = configurableColumns.filter(column => column.visible).length;
+  const hiddenHideableColumns = configurableColumns.filter(
+    column => !column.visible && column.hideable !== false,
+  );
+
+  const closeDrawer = useCallback(() => {
+    setIsOpen(false);
+    previouslyFocusedRef.current?.focus();
+  }, []);
 
   const handleTriggerClick = useCallback(() => {
-    if (triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      setPosition({
-        top: rect.bottom + 4,
-        left: Math.min(rect.left, window.innerWidth - 300),
-      });
+    if (isOpen) {
+      closeDrawer();
+      return;
     }
-    setIsOpen(prev => !prev);
-  }, []);
+
+    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
+    setIsOpen(true);
+  }, [closeDrawer, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
 
-    const handleClickOutside = (e: MouseEvent) => {
+    closeButtonRef.current?.focus();
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeDrawer();
+      }
+    };
+    const handlePointerDownOutside = (event: PointerEvent) => {
+      const target = event.target as Node | null;
       if (
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target as Node) &&
-        triggerRef.current &&
-        !triggerRef.current.contains(e.target as Node)
-      ) {
-        setIsOpen(false);
-      }
+        !target
+        || drawerRef.current?.contains(target)
+        || triggerRef.current?.contains(target)
+      ) return;
+      closeDrawer();
     };
 
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
-
+    document.addEventListener('pointerdown', handlePointerDownOutside);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
+      document.removeEventListener('pointerdown', handlePointerDownOutside);
     };
-  }, [isOpen]);
+  }, [closeDrawer, isOpen]);
 
-  const sortedColumns = [...columns].sort((a, b) => a.order - b.order);
+  const handleSelectAll = useCallback(() => {
+    hiddenHideableColumns.forEach(column => onToggleVisibility(column.key));
+  }, [hiddenHideableColumns, onToggleVisibility]);
 
-  const popoverContent = isOpen && (
-    <div
-      ref={popoverRef}
-      className={styles.popover}
-      style={{ top: position.top, left: position.left }}
+  const handleDragEnd = useCallback((event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const activeIndex = sortedColumns.findIndex(column => column.key === active.id);
+    const overIndex = sortedColumns.findIndex(column => column.key === over.id);
+    if (activeIndex === -1 || overIndex === -1) return;
+
+    const direction = activeIndex < overIndex ? 'down' : 'up';
+    const moveCount = Math.abs(activeIndex - overIndex);
+    for (let index = 0; index < moveCount; index += 1) {
+      onMoveColumn(String(active.id), direction);
+    }
+  }, [onMoveColumn, sortedColumns]);
+
+  const drawer = isOpen ? (
+    <aside
+      ref={drawerRef}
+      className={styles.columnSettingsDrawer}
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
     >
-      <div className={styles.popoverHeader}>
-        <h4>Настройка колонок</h4>
-        <div className={styles.headerActions}>
+      <p id={descriptionId} className={styles.visuallyHidden}>
+        Выберите видимые колонки и измените их порядок перетаскиванием.
+      </p>
+
+      <header className={styles.columnSettingsHeader}>
+        <h2 id={titleId} className={styles.columnSettingsTitle}>Видимость колонок</h2>
+        <div className={styles.columnSettingsHeaderActions}>
           <button
-            className={styles.iconBtn}
-            onClick={() => {
-              onReset();
-              setIsOpen(false);
-            }}
-            title="Сбросить настройки"
+            type="button"
+            className={styles.columnSettingsSelectAllButton}
+            onClick={handleSelectAll}
+            disabled={hiddenHideableColumns.length === 0}
+            aria-label={`Выбрать все колонки: отображается ${visibleColumnCount} из ${configurableColumns.length}`}
+            title="Выбрать все колонки"
           >
-            <RotateCcw size={14} />
+            <span>Все</span>
+            <span className={styles.columnSettingsCount} aria-hidden="true">
+              {visibleColumnCount}/{configurableColumns.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            className={styles.columnSettingsResetButton}
+            onClick={onReset}
+            aria-label="Восстановить по умолчанию"
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            <span>По умолчанию</span>
+          </button>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            className={styles.columnSettingsCloseButton}
+            onClick={closeDrawer}
+            aria-label="Закрыть настройки колонок"
+          >
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
-      </div>
-      <div className={styles.popoverContent}>
-        {sortedColumns.map((col, index) => {
-          if (col.key === 'checkbox' || col.key === 'actions') return null;
+      </header>
 
-          return (
-            <div
-              key={col.key}
-              className={`${styles.columnItem} ${!col.visible ? styles.hidden : ''}`}
-            >
-              <button
-                className={styles.visibilityBtn}
-                onClick={() => onToggleVisibility(col.key)}
-                title={col.visible ? 'Скрыть' : 'Показать'}
-              >
-                {col.visible ? <Eye size={14} /> : <EyeOff size={14} />}
-              </button>
-              <span className={styles.columnName}>{col.label}</span>
-              <div className={styles.moveButtons}>
-                <button
-                  className={styles.moveBtn}
-                  onClick={() => onMoveColumn(col.key, 'up')}
-                  disabled={index === 0}
-                  title="Переместить вверх"
-                >
-                  <ChevronUp size={14} />
-                </button>
-                <button
-                  className={styles.moveBtn}
-                  onClick={() => onMoveColumn(col.key, 'down')}
-                  disabled={index === sortedColumns.length - 1}
-                  title="Переместить вниз"
-                >
-                  <ChevronDown size={14} />
-                </button>
-              </div>
+      <div className={styles.columnSettingsScrollArea}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          modifiers={COLUMN_SORT_MODIFIERS}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext
+            items={configurableColumns.map(column => column.key)}
+            strategy={verticalListSortingStrategy}
+          >
+            <div className={styles.columnVisibilityList}>
+              {configurableColumns.map(column => (
+                <SortableColumnItem
+                  key={column.key}
+                  column={column}
+                  canReorder={configurableColumns.length > 1}
+                  onToggleVisibility={onToggleVisibility}
+                />
+              ))}
             </div>
-          );
-        })}
+          </SortableContext>
+        </DndContext>
       </div>
-    </div>
-  );
+    </aside>
+  ) : null;
 
   return (
     <>
       <div ref={triggerRef} className={styles.triggerWrapper} onClick={handleTriggerClick}>
         {trigger}
       </div>
-      {popoverContent && createPortal(popoverContent, document.body)}
+      {drawer && typeof document !== 'undefined' ? createPortal(drawer, document.body) : null}
     </>
   );
 };

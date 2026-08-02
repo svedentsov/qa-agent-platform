@@ -348,36 +348,6 @@
     display: inline-flex;
 }
 
-.headerBranchControls {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 0 2px;
-    border: 1px solid hsl(var(--border));
-    border-radius: 10px;
-    background: hsl(var(--background));
-}
-
-.headerBranchControls .headerIconButton {
-    width: 30px;
-    min-width: 30px;
-    height: 30px;
-    min-height: 30px;
-    max-height: 30px;
-}
-
-.headerBranchIndicator {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-width: 58px;
-    color: hsl(var(--muted-foreground));
-    font-size: var(--app-page-header-meta-font-size);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
 .headerSidebarButton {
     width: var(--app-page-header-compact-rail-height);
     min-width: var(--app-page-header-compact-rail-height);

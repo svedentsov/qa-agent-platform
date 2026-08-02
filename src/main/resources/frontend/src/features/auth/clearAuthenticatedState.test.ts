@@ -29,6 +29,10 @@ describe('clearAuthenticatedClientState', () => {
     window.sessionStorage.setItem('requirementMatchingTask_project-42', 'sensitive');
     window.sessionStorage.setItem('knowledge-tree-scroll:space-42', 'sensitive');
     window.sessionStorage.setItem('knowledge-tree-collapsed:space-42', 'sensitive');
+    window.sessionStorage.setItem(
+      'push-quality:row-command:v2:run-42:row-7',
+      'sensitive',
+    );
     window.localStorage.setItem('ui-theme-storage', 'preference');
     window.localStorage.setItem('sidebar-state', 'preference');
 
@@ -52,6 +56,9 @@ describe('clearAuthenticatedClientState', () => {
     expect(window.sessionStorage.getItem('requirementMatchingTask_project-42')).toBeNull();
     expect(window.sessionStorage.getItem('knowledge-tree-scroll:space-42')).toBeNull();
     expect(window.sessionStorage.getItem('knowledge-tree-collapsed:space-42')).toBeNull();
+    expect(window.sessionStorage.getItem(
+      'push-quality:row-command:v2:run-42:row-7',
+    )).toBeNull();
     expect(window.localStorage.getItem('ui-theme-storage')).toBe('preference');
     expect(window.localStorage.getItem('sidebar-state')).toBe('preference');
   });

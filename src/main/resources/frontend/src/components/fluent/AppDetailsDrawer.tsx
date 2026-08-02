@@ -5,6 +5,7 @@ import {
   DrawerFooter,
   DrawerHeader,
   DrawerHeaderTitle,
+  InlineDrawer,
   OverlayDrawer,
 } from '@fluentui/react-components';
 import { Dismiss24Regular } from '@fluentui/react-icons';
@@ -18,6 +19,7 @@ interface AppDetailsDrawerProps {
   actions?: ReactNode;
   position?: 'start' | 'end';
   size?: 'small' | 'medium' | 'large' | 'full';
+  modalType?: 'modal' | 'non-modal' | 'alert';
   closeLabel?: string;
   ariaLabel?: string;
 }
@@ -30,6 +32,7 @@ export const AppDetailsDrawer = ({
   actions,
   position = 'end',
   size = 'medium',
+  modalType = 'modal',
   closeLabel = 'Закрыть панель',
   ariaLabel,
 }: AppDetailsDrawerProps) => {
@@ -60,15 +63,17 @@ export const AppDetailsDrawer = ({
     };
   }, [open]);
 
-  return (
-    <OverlayDrawer
-      open={open}
-      unmountOnClose
-      position={position}
-      size={size}
-      aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}
-      onOpenChange={(_, data) => onOpenChange(data.open)}
-    >
+  useEffect(() => {
+    if (!open || modalType !== 'non-modal') return undefined;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) onOpenChange(false);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [modalType, onOpenChange, open]);
+
+  const content = (
+    <>
       <DrawerHeader>
         <DrawerHeaderTitle
           action={(
@@ -86,6 +91,36 @@ export const AppDetailsDrawer = ({
       </DrawerHeader>
       <DrawerBody className={styles.drawerBody}>{children}</DrawerBody>
       {actions && <DrawerFooter className={styles.drawerActions}>{actions}</DrawerFooter>}
+    </>
+  );
+
+  if (modalType === 'non-modal') {
+    return (
+      <InlineDrawer
+        open={open}
+        unmountOnClose
+        position={position}
+        size={size}
+        role="dialog"
+        aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}
+        className={styles.nonModalDrawer}
+      >
+        {content}
+      </InlineDrawer>
+    );
+  }
+
+  return (
+    <OverlayDrawer
+      open={open}
+      unmountOnClose
+      position={position}
+      size={size}
+      modalType={modalType}
+      aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}
+      onOpenChange={(_, data) => onOpenChange(data.open)}
+    >
+      {content}
     </OverlayDrawer>
   );
 };

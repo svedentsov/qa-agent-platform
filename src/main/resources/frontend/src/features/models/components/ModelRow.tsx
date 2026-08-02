@@ -2,6 +2,7 @@ import React, { FC } from 'react';
 import { Trash2 } from 'lucide-react';
 import { OllamaModel } from '../../../types';
 import { formatFileSize } from '../../../utils/formatters';
+import { alertAction } from '@/components/confirmation/confirmAction';
 import styles from './ModelRow.module.css';
 
 interface ModelRowProps {
@@ -29,10 +30,13 @@ export const ModelRow: FC<ModelRowProps> = ({ model, onDelete }) => {
         } catch (e) {}
     }
 
-    const handleDeleteClick = (e: React.MouseEvent) => {
+    const handleDeleteClick = async (e: React.MouseEvent) => {
         e.stopPropagation();
         if (hasActiveRoles) {
-            alert(`Невозможно удалить модель "${model.name}", так как она используется в настройках для ролей: ${model.activeRoles?.join(', ')}. \n\nПожалуйста, измените настройки в разделе "Система и ИИ" -> "Подключение к языковой модели" перед удалением.`);
+            await alertAction({
+                title: 'Удаление модели недоступно',
+                message: `Модель «${model.name}» используется в настройках ролей: ${model.activeRoles?.join(', ')}.\n\nИзмените настройки в разделе «Система и ИИ» → «Подключение к языковой модели» перед удалением.`,
+            });
             return;
         }
         onDelete();

@@ -430,21 +430,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     setTestCaseFormDirty(isDirty);
   }, [isDirty, setTestCaseFormDirty]);
 
-  // Обработчик beforeunload для предупреждения при закрытии/перезагрузке страницы
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isDirty) {
-        // Стандартное сообщение браузера (современные браузеры игнорируют custom текст)
-        e.preventDefault();
-        e.returnValue = '';
-        return '';
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [isDirty]);
-
   // Cleanup: сбрасываем флаг грязной формы при размонтировании
   useEffect(() => {
     return () => {

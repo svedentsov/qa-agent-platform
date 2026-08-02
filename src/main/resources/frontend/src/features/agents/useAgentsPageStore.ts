@@ -58,7 +58,7 @@ export const useAgentsPageStore = create<AgentsPageState>((set, get) => ({
       const categories = await api.getAgentCategories();
       set({ categories });
     } catch (error) {
-      console.error('Не удалось загрузить категории:', error);
+      set({ error: error as Error });
     }
   },
 

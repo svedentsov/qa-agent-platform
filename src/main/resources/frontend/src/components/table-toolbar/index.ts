@@ -30,6 +30,9 @@ export type { FilterButtonProps } from './atoms';
 export { FilterSelect } from './atoms';
 export type { FilterSelectProps } from './atoms';
 
+export { FilterInput } from './atoms';
+export type { FilterInputProps } from './atoms';
+
 // Molecules
 export { BulkActionButton } from './molecules';
 export type { BulkActionButtonProps } from './molecules';

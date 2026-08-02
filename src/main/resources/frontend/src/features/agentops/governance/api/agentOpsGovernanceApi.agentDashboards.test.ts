@@ -90,4 +90,14 @@ describe('API агентских дашбордов AgentOps', () => {
       temperature: 0,
     });
   });
+
+  it('loads the exact project-scoped push-quality scorecard', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { headerMeta: { runId: 'run/42' } } });
+
+    await agentOpsGovernanceApi.getPushQualityMetricsHub('project one', 'run/42');
+
+    expect(api.get).toHaveBeenCalledWith(
+      '/projects/project%20one/push-evaluations/run%2F42/agentops-scorecard'
+    );
+  });
 });

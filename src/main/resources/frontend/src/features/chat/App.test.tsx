@@ -334,26 +334,20 @@ describe('App chat scroll controls', () => {
     expect(onRenameChat).toHaveBeenCalledWith('Release readiness updated');
   });
 
-  it('renders durable branch controls and switches to the selected branch', () => {
-    const controllerState = createControllerState(false, {}, {
+  it('never renders branch navigation in the chat header', () => {
+    mocks.useChatController.mockReturnValue(createControllerState(false, {}, {
       branchOptions: [
         { assistantMessageId: 'assistant-1', active: false },
         { assistantMessageId: 'assistant-2', active: true },
         { assistantMessageId: 'assistant-3', active: false },
       ],
-    });
-    mocks.useChatController.mockReturnValue(controllerState);
+    }));
 
     render(<App sessionId="session-1" />);
 
-    expect(screen.getByLabelText('Навигация по веткам')).not.toBeNull();
-    expect(screen.getByLabelText('Активная ветка').textContent).toContain('2 / 3');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Предыдущая ветка' }));
-    expect(controllerState.actions.selectBranchOption).toHaveBeenCalledWith('assistant-1');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Следующая ветка' }));
-    expect(controllerState.actions.selectBranchOption).toHaveBeenCalledWith('assistant-3');
+    expect(screen.queryByLabelText('Навигация по веткам')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Предыдущая ветка' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Следующая ветка' })).toBeNull();
   });
 
   it('uses fast-route duration instead of a zero-token chip when only duration is available', () => {

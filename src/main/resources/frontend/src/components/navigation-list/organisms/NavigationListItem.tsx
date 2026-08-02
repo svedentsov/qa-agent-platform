@@ -191,6 +191,18 @@ export const NavigationListItem: React.FC<NavigationListItemProps> = memo(({
     window.open(itemUrl, '_blank');
   }, [getItemUrl, item]);
 
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (
+      isEditing
+      || (e.key !== 'Enter' && e.key !== ' ')
+      || isInteractiveTarget(e.target)
+    ) {
+      return;
+    }
+    e.preventDefault();
+    onNavigate(item.id);
+  }, [isEditing, isInteractiveTarget, item.id, onNavigate]);
+
   const handleMouseEnter = useCallback(() => {
     onMouseEnter();
     onItemIntent?.(item.id);
@@ -240,6 +252,7 @@ export const NavigationListItem: React.FC<NavigationListItemProps> = memo(({
       onMouseDown={handleMouseDown}
       onClick={handleClick}
       onAuxClick={handleAuxClick}
+      onKeyDown={handleKeyDown}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={onMouseLeave}
       className={itemClasses}

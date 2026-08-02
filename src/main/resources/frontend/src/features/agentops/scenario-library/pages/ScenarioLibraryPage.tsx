@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { promptAction } from '@/components/confirmation/confirmAction';
 import {
   Button,
   Checkbox,
@@ -735,8 +736,12 @@ export const ScenarioLibraryPage: React.FC = () => {
     setSelectedPackageIds(new Set());
   };
 
-  const handleSaveView = () => {
-    const name = window.prompt('Название представления', 'Мое представление');
+  const handleSaveView = async () => {
+    const name = await promptAction({
+      title: 'Название представления',
+      defaultValue: 'Моё представление',
+      confirmLabel: 'Сохранить',
+    });
     if (!name?.trim()) {
       return;
     }
@@ -781,13 +786,19 @@ export const ScenarioLibraryPage: React.FC = () => {
     });
   };
 
-  const handleBulkAction = (action: string) => {
+  const handleBulkAction = async (action: string) => {
     const packageIds = Array.from(selectedPackageIds);
     if (packageIds.length === 0) {
       toast.error('Выберите пакеты');
       return;
     }
-    const owner = action === 'change_owner' ? window.prompt('Новый владелец') : undefined;
+    const owner = action === 'change_owner'
+      ? await promptAction({
+        title: 'Изменить владельца',
+        inputLabel: 'Новый владелец',
+        confirmLabel: 'Изменить',
+      })
+      : undefined;
     if (action === 'change_owner' && !owner?.trim()) {
       return;
     }
@@ -851,15 +862,23 @@ export const ScenarioLibraryPage: React.FC = () => {
     );
   };
 
-  const handleCopyPackage = () => {
+  const handleCopyPackage = async () => {
     if (!selectedPackage) {
       return;
     }
-    const name = window.prompt('Название копии', `${selectedPackage.name} копия`);
+    const name = await promptAction({
+      title: 'Название копии',
+      defaultValue: `${selectedPackage.name} копия`,
+      confirmLabel: 'Продолжить',
+    });
     if (name === null) {
       return;
     }
-    const code = window.prompt('Код копии', `${selectedPackage.code}-copy`);
+    const code = await promptAction({
+      title: 'Код копии',
+      defaultValue: `${selectedPackage.code}-copy`,
+      confirmLabel: 'Создать копию',
+    });
     if (code === null) {
       return;
     }
@@ -876,11 +895,17 @@ export const ScenarioLibraryPage: React.FC = () => {
     );
   };
 
-  const handleRequestApproval = () => {
+  const handleRequestApproval = async () => {
     if (!selectedPackage) {
       return;
     }
-    const comment = window.prompt('Комментарий для ревью QA', 'Готово к повторному утверждению');
+    const comment = await promptAction({
+      title: 'Комментарий для ревью QA',
+      inputLabel: 'Комментарий',
+      defaultValue: 'Готово к повторному утверждению',
+      confirmLabel: 'Отправить',
+      multiline: true,
+    });
     if (comment === null) {
       return;
     }

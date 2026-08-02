@@ -6,6 +6,10 @@ import styles from '../styles/ToggleGroup.module.css';
 export interface ToggleOption {
     /** Уникальный идентификатор опции */
     id: string;
+    /** DOM id for accessibility relationships. */
+    elementId?: string;
+    /** ID of the region controlled by this option. */
+    ariaControls?: string;
     /** Текст опции */
     label: string;
     /** Иконка (опционально) */
@@ -35,6 +39,10 @@ export interface ToggleGroupProps {
     persistenceKey?: string;
     /** Для двух опций: клик по активной кнопке переключает на вторую */
     toggleOnActiveClick?: boolean;
+    /** Доступное имя группы переключателей */
+    ariaLabel?: string;
+    /** Semantic role of the group; radiogroup remains the default. */
+    semanticRole?: 'radiogroup' | 'tablist';
 }
 
 /**
@@ -67,6 +75,8 @@ export const ToggleGroup: FC<ToggleGroupProps> = ({
     persistState = true,
     persistenceKey,
     toggleOnActiveClick = false,
+    ariaLabel,
+    semanticRole = 'radiogroup',
 }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [highlightKey, setHighlightKey] = useState(0);
@@ -180,6 +190,47 @@ export const ToggleGroup: FC<ToggleGroupProps> = ({
         }
     };
 
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        const currentButton = (event.target as HTMLElement)
+            .closest<HTMLButtonElement>('button[data-highlight-id]');
+        if (!currentButton) {
+            return;
+        }
+
+        const buttons = Array.from(
+            event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                'button[data-highlight-id]:not(:disabled)'
+            )
+        );
+        const currentIndex = buttons.indexOf(currentButton);
+        if (currentIndex < 0 || buttons.length === 0) {
+            return;
+        }
+
+        let nextIndex: number | null = null;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+            nextIndex = (currentIndex + 1) % buttons.length;
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+            nextIndex = (currentIndex - 1 + buttons.length) % buttons.length;
+        } else if (event.key === 'Home') {
+            nextIndex = 0;
+        } else if (event.key === 'End') {
+            nextIndex = buttons.length - 1;
+        }
+
+        if (nextIndex === null) {
+            return;
+        }
+
+        event.preventDefault();
+        const nextButton = buttons[nextIndex];
+        nextButton.focus();
+        const nextOptionId = nextButton.dataset.highlightId;
+        if (nextOptionId && nextOptionId !== activeOption) {
+            onChange(nextOptionId);
+        }
+    };
+
     // Определяем классы для варианта и размера
     const variantClass = {
         default: styles.toggleGroupDefault,
@@ -200,18 +251,24 @@ export const ToggleGroup: FC<ToggleGroupProps> = ({
         <div
             ref={containerRef}
             className={`${styles.toggleGroup} ${variantClass} ${sizeClass} ${hoverClass} ${className || ''}`}
-            role="radiogroup"
+            role={semanticRole}
+            aria-label={ariaLabel}
             onClick={handleContainerClick}
+            onKeyDown={handleKeyDown}
         >
             <ToggleHighlight style={highlightStyle} />
             {options.map((option) => (
                 <ToggleButton
                     key={option.id}
                     id={option.id}
+                    elementId={option.elementId}
+                    ariaControls={option.ariaControls}
+                    semanticRole={semanticRole === 'tablist' ? 'tab' : 'radio'}
                     label={option.label}
                     icon={option.icon}
                     iconOnly={option.iconOnly}
                     isActive={activeOption === option.id}
+                    tabIndex={activeOption === option.id ? 0 : -1}
                     onClick={() => onChange(option.id)}
                 />
             ))}

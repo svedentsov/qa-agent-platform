@@ -570,6 +570,12 @@
     cursor: not-allowed;
 }
 
+.agentInvokeIcon {
+    font-size: 18px;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1;
+}
+
 .modeToggleButton {
     display: inline-flex;
     align-items: center;

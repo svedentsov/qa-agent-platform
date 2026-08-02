@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { promptAction } from '@/components/confirmation/confirmAction';
 import { agentCollaborationApi } from '../api/agentCollaborationApi';
 import {
   CollaborationDashboard as CollaborationDashboardType,
@@ -174,7 +175,13 @@ const DelegationsPanel: React.FC<{ projectId: string }> = ({ projectId }) => {
   };
 
   const handleReject = async (id: string) => {
-    const reason = prompt('Введите причину отклонения:');
+    const reason = await promptAction({
+      title: 'Отклонить делегирование',
+      inputLabel: 'Причина отклонения',
+      confirmLabel: 'Отклонить',
+      tone: 'danger',
+      multiline: true,
+    });
     if (reason) {
       try {
         await agentCollaborationApi.rejectDelegation(id, reason);
@@ -248,7 +255,15 @@ const ApprovalsPanel: React.FC<{ projectId: string }> = ({ projectId }) => {
   };
 
   const handleApprove = async (id: string) => {
-    const notes = prompt('Введите комментарий (опционально):');
+    const notes = await promptAction({
+      title: 'Согласовать workflow',
+      inputLabel: 'Комментарий (опционально)',
+      confirmLabel: 'Согласовать',
+      multiline: true,
+    });
+    if (notes === null) {
+      return;
+    }
     try {
       await agentCollaborationApi.approveWorkflow(id, notes || undefined);
       loadWorkflows();
@@ -258,7 +273,13 @@ const ApprovalsPanel: React.FC<{ projectId: string }> = ({ projectId }) => {
   };
 
   const handleReject = async (id: string) => {
-    const reason = prompt('Введите причину отклонения:');
+    const reason = await promptAction({
+      title: 'Отклонить workflow',
+      inputLabel: 'Причина отклонения',
+      confirmLabel: 'Отклонить',
+      tone: 'danger',
+      multiline: true,
+    });
     if (reason) {
       try {
         await agentCollaborationApi.rejectWorkflow(id, reason);

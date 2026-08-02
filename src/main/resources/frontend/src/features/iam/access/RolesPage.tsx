@@ -90,13 +90,6 @@ export const RolesPage = ({ canManage }: { canManage: boolean }) => {
     setImpactOpen(false);
   }, [role?.id, role?.version]);
 
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const preventAccidentalClose = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', preventAccidentalClose);
-    return () => window.removeEventListener('beforeunload', preventAccidentalClose);
-  }, [dirty]);
-
   const pageHeader = (
     <AppPageHeader
       title="Права и роли"

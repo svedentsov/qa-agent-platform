@@ -10,9 +10,10 @@
     max-width: 100%;
     min-width: 0;
     min-height: 0;
-    gap: 12px;
+    gap: 0;
     padding: 0 !important;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
     position: relative;
     background-color: transparent;
 }
@@ -30,25 +31,119 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    min-height: 0;
-    flex: 1 1 auto;
+    min-height: calc(100% - var(--app-page-header-height));
+    flex: 0 0 auto;
     flex-direction: column;
     gap: 12px;
-    padding: 0 var(--schedule-side-padding) 12px;
-    overflow: hidden;
+    padding: 12px var(--schedule-side-padding);
+    overflow: visible;
 }
 
-.viewNavigation {
-    flex: 0 0 auto;
+.elevenLabsTabsNav {
+    --eleven-tab-active-background: rgb(0 0 0 / 4.3%);
+    --eleven-tab-active-foreground: #0f0f10;
+    --eleven-tab-inactive-foreground: rgb(0 0 0 / 53%);
+    --eleven-tab-hover-background: rgb(0 0 0 / 4.3%);
+    display: flex;
+    box-sizing: border-box;
     width: 100%;
+    max-width: 100%;
+    height: 36px;
+    min-height: 36px;
+    flex: 0 0 36px;
+    align-items: center;
     padding: 0;
+    background-color: transparent !important;
+    box-shadow: none;
     overflow-x: auto;
-    border-bottom: 0;
-    background: transparent;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    user-select: none;
 }
 
-.viewNavigation :global(.fui-TabList) {
+.elevenLabsTabsNav::-webkit-scrollbar {
+    display: none;
+}
+
+.elevenLabsTabList {
+    display: inline-flex !important;
+    box-sizing: border-box;
+    width: max-content;
     min-width: max-content;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    gap: 0 !important;
+    padding: 0 !important;
+    border-radius: 10px;
+    background: transparent !important;
+    color: var(--eleven-tab-inactive-foreground);
+    font-family: Inter, var(--font-family-sans), sans-serif;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.elevenLabsTab {
+    display: flex !important;
+    box-sizing: border-box !important;
+    height: 36px !important;
+    min-width: 0 !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 12px !important;
+    border: 0 !important;
+    border-radius: 7px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--eleven-tab-inactive-foreground) !important;
+    font-family: inherit !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    line-height: 20px !important;
+    text-align: center;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background-color 120ms cubic-bezier(0.4, 0, 0.2, 1),
+        color 120ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.elevenLabsTab::after {
+    display: none !important;
+}
+
+.elevenLabsTab[data-state="active"] {
+    background: var(--eleven-tab-active-background) !important;
+    color: var(--eleven-tab-active-foreground) !important;
+}
+
+.elevenLabsTab[data-state="inactive"]:hover {
+    background: var(--eleven-tab-hover-background) !important;
+    color: var(--eleven-tab-active-foreground) !important;
+}
+
+.elevenLabsTab:focus-visible {
+    outline: 2px solid rgb(0 0 0 / 16%);
+    outline-offset: -2px;
+}
+
+.elevenLabsTab :global(.fui-Tab__content) {
+    overflow: hidden;
+    color: inherit;
+    font: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.elevenLabsTab :global(.fui-Tab__content--reserved-space) {
+    display: none;
+}
+
+:global(html[data-color-mode="dark"]) .elevenLabsTabsNav {
+    --eleven-tab-active-background: rgb(255 255 255 / 8%);
+    --eleven-tab-active-foreground: #f5f5f5;
+    --eleven-tab-inactive-foreground: rgb(255 255 255 / 53%);
+    --eleven-tab-hover-background: rgb(255 255 255 / 8%);
 }
 
 .pageWrapper :global([data-schedule-view]) {
@@ -60,8 +155,8 @@
 
 .pageWrapper :global([data-schedule-view='list']) {
     display: flex;
-    min-height: 0;
-    flex: 1 1 auto;
+    min-height: auto;
+    flex: 0 0 auto;
     flex-direction: column;
     gap: 12px;
 }
@@ -357,16 +452,16 @@
 
 .layout {
     display: flex;
-    flex: 1;
+    flex: 0 0 auto;
     min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    position: relative;
+    min-height: auto;
+    overflow: visible;
 }
 
 .content {
-    flex: 1;
-    overflow: auto;
+    flex: 0 0 auto;
+    width: 100%;
+    overflow: visible;
     padding: 0;
     min-width: 0;
 }
@@ -1703,7 +1798,7 @@
     }
 
     .sectionContent {
-        padding: 0 var(--schedule-side-padding) 12px;
+        padding: 12px var(--schedule-side-padding);
     }
 
     .pageWrapper :global([data-app-filter-bar]) :global(.fui-Field):has(:global(.fui-Select)),

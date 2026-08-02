@@ -30,12 +30,18 @@ export interface RowActionsMenuProps {
   onClone?: () => void;
   /** Callback для удаления */
   onDelete?: () => void;
+  /** Отключено ли редактирование */
+  editDisabled?: boolean;
+  /** Отключено ли удаление */
+  deleteDisabled?: boolean;
   /** Кастомные пункты меню (заменяют стандартные) */
   items?: RowActionItem[];
   /** Идёт ли процесс детализации */
   isDetailing?: boolean;
   /** Дополнительный className */
   className?: string;
+  /** Доступное имя кнопки для конкретной строки */
+  triggerAriaLabel?: string;
 }
 
 /**
@@ -47,8 +53,11 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
   onEdit,
   onClone,
   onDelete,
+  editDisabled = false,
+  deleteDisabled = false,
   items: customItems,
   className,
+  triggerAriaLabel = 'Действия',
 }) => {
   // Стандартные пункты меню
   const defaultItems: DropdownItem[] = [
@@ -57,6 +66,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
       label: 'Редактировать',
       icon: <Pencil size={14} />,
       onClick: onEdit,
+      disabled: editDisabled,
     },
     ...(onClone
       ? [{
@@ -72,6 +82,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
       icon: <Trash2 size={14} />,
       onClick: onDelete,
       variant: 'danger' as const,
+      disabled: deleteDisabled,
     },
   ];
 
@@ -108,7 +119,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
         items={menuItems}
         triggerIcon={<MoreVertical size={14} />}
         minWidth={160}
-        triggerAriaLabel="Действия"
+        triggerAriaLabel={triggerAriaLabel}
       />
     </div>
   );

@@ -2,13 +2,20 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Field,
   Input,
+  Link,
+  MessageBar,
+  MessageBarBody,
   SearchBox,
   Select,
 } from '@fluentui/react-components';
 import { MetricsFilterBar } from '../../metrics/components';
 import { MetricsHubDashboard } from '../components/organisms/MetricsHubDashboard';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
-import { useEvaluationModels, useMetricsHub } from '../hooks/useAgentOpsGovernanceQueries';
+import {
+  useEvaluationModels,
+  useMetricsHub,
+  usePushQualityMetricsHub,
+} from '../hooks/useAgentOpsGovernanceQueries';
 import { useRouter } from '../../../../hooks/useRouter';
 
 type CompareMode = 'period' | 'model' | 'none';
@@ -20,6 +27,11 @@ interface MetricsHubFilters {
   compareModelVersionId: string;
   startDate: string;
   endDate: string;
+}
+
+interface PushQualityContext {
+  projectId: string;
+  runId: string;
 }
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
@@ -63,8 +75,28 @@ const parseFilters = (search: string): MetricsHubFilters => {
   };
 };
 
-const filtersToSearch = (filters: MetricsHubFilters): string => {
+const parsePushQualityContext = (
+  search: string,
+): PushQualityContext | null => {
+  const params = new URLSearchParams(search);
+  const projectId = params.get('projectId')?.trim();
+  const runId = params.get('pushRunId')?.trim();
+  if (params.get('source') !== 'push-quality' || !projectId || !runId) {
+    return null;
+  }
+  return { projectId, runId };
+};
+
+const filtersToSearch = (
+  filters: MetricsHubFilters,
+  pushQualityContext?: PushQualityContext | null,
+): string => {
   const params = new URLSearchParams();
+  if (pushQualityContext) {
+    params.set('source', 'push-quality');
+    params.set('projectId', pushQualityContext.projectId);
+    params.set('pushRunId', pushQualityContext.runId);
+  }
   if (filters.agentName) params.set('agent', filters.agentName);
   if (filters.modelVersionId) params.set('model', filters.modelVersionId);
   if (filters.startDate) params.set('start', filters.startDate);
@@ -77,6 +109,10 @@ const filtersToSearch = (filters: MetricsHubFilters): string => {
 
 export const MetricsHubPage: React.FC = () => {
   const { pathname, search, navigate } = useRouter();
+  const pushQualityContext = useMemo(
+    () => parsePushQualityContext(search),
+    [search],
+  );
   const [draftFilters, setDraftFilters] = useState<MetricsHubFilters>(() => parseFilters(search));
   const [appliedFilters, setAppliedFilters] = useState<MetricsHubFilters>(() => parseFilters(search));
 
@@ -103,8 +139,16 @@ export const MetricsHubPage: React.FC = () => {
     };
   }, [appliedFilters]);
 
-  const modelsQuery = useEvaluationModels();
-  const dashboardQuery = useMetricsHub(query);
+  const genericDashboardEnabled = !pushQualityContext;
+  const modelsQuery = useEvaluationModels(undefined, genericDashboardEnabled);
+  const genericDashboardQuery = useMetricsHub(query, genericDashboardEnabled);
+  const pushDashboardQuery = usePushQualityMetricsHub(
+    pushQualityContext?.projectId,
+    pushQualityContext?.runId,
+  );
+  const dashboardQuery = pushQualityContext
+    ? pushDashboardQuery
+    : genericDashboardQuery;
   const modelOptions = useMemo(
     () => (modelsQuery.data ?? [])
       .filter((model) => model.publishedVersionId || model.draftVersionId)
@@ -117,13 +161,16 @@ export const MetricsHubPage: React.FC = () => {
   const applyFilters = () => {
     if (!draftDateRangeValid) return;
     setAppliedFilters(draftFilters);
-    navigate(`${pathname}${filtersToSearch(draftFilters)}`);
+    navigate(`${pathname}${filtersToSearch(
+      draftFilters,
+      pushQualityContext,
+    )}`);
   };
   const resetFilters = () => {
     const reset = defaultFilters();
     setDraftFilters(reset);
     setAppliedFilters(reset);
-    navigate(pathname);
+    navigate(`${pathname}${filtersToSearch(reset, pushQualityContext)}`);
   };
 
   const dateValidationMessage = draftDateRangeValid
@@ -135,7 +182,24 @@ export const MetricsHubPage: React.FC = () => {
       title="Центр метрик"
       subtitle="Оценка качества агентов: KPI, жесткие правила, вклады и рекомендации в одном рабочем пространстве."
     >
-      <MetricsFilterBar
+      {pushQualityContext && (
+        <MessageBar intent="info">
+          <MessageBarBody>
+            Контекст push-аудита: project{' '}
+            <code>{pushQualityContext.projectId}</code>, run{' '}
+            <code>{pushQualityContext.runId}</code>.{' '}
+            <Link
+              href={`/ai-agent-testing/push-quality/${
+                encodeURIComponent(pushQualityContext.runId)
+              }`}
+            >
+              Вернуться к evaluation run
+            </Link>
+          </MessageBarBody>
+        </MessageBar>
+      )}
+      {!pushQualityContext && (
+        <MetricsFilterBar
         isRefreshing={dashboardQuery.isFetching}
         applyDisabled={!draftDateRangeValid}
         onApply={applyFilters}
@@ -212,14 +276,17 @@ export const MetricsHubPage: React.FC = () => {
             <option value="none">Без сравнения</option>
           </Select>
         </Field>
-      </MetricsFilterBar>
+        </MetricsFilterBar>
+      )}
 
       <MetricsHubDashboard
         dashboard={dashboardQuery.data}
         isLoading={dashboardQuery.isLoading}
         errorMessage={dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null}
         onRetry={() => void dashboardQuery.refetch()}
-        onOpenMetricRiskDashboard={(metricCode) => navigate(`/agentops/metrics/${encodeURIComponent(metricCode)}/risk-dashboard`)}
+        onOpenMetricRiskDashboard={pushQualityContext
+          ? undefined
+          : (metricCode) => navigate(`/agentops/metrics/${encodeURIComponent(metricCode)}/risk-dashboard`)}
       />
     </AgentOpsGovernanceTemplate>
   );

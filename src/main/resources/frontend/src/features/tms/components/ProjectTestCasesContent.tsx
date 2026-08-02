@@ -286,6 +286,8 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         return null;
     };
 
+    const tabActions = project ? getActionsForTab() : null;
+
     return (
         <div className={styles.container}>
             <SidebarLayoutShell
@@ -297,18 +299,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                         className={project ? styles.projectPageHeader : undefined}
                         icon={<SidebarToggleButton sidebarLabel="список проектов" />}
                         title={<><Heading level={2} className={styles.pageTitle}>Тестирование</Heading></>}
-                        actions={project ? getActionsForTab() : undefined}
-                    >
-                        {project && (
-                            <ToggleGroup
-                                options={TEST_TABS}
-                                activeOption={activeTab}
-                                onChange={handleTabChange}
-                                persistState={false}
-                                className={styles.pageTabs}
-                            />
-                        )}
-                    </SectionHeader>
+                    />
                 )}
                 sidebar={sidebar}
                 persistenceKey="tms-project-list"
@@ -316,13 +307,33 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                 contentClassName={styles.content}
             >
                 {showSkeleton ? (
-                    <TestingPageSkeleton />
+                    <>
+                        <TestingPageSkeleton part="navigation" />
+                        <TestingPageSkeleton />
+                    </>
                 ) : !project ? (
                     <div className={styles.emptyState}>
                         <p>Проект не найден</p>
                     </div>
                 ) : (
                     <>
+                        <div
+                            className={styles.sectionNavigationRow}
+                            data-tms-section-navigation-row="true"
+                        >
+                            <ToggleGroup
+                                options={TEST_TABS}
+                                activeOption={activeTab}
+                                onChange={handleTabChange}
+                                persistState={false}
+                                className={styles.pageTabs}
+                            />
+                            {tabActions && (
+                                <div className={styles.sectionNavigationActions}>
+                                    {tabActions}
+                                </div>
+                            )}
+                        </div>
                         {/* Content based on active tab - без key чтобы не ре-маунтить при переключении */}
                         {activeTab === 'list' && <TestCasesList projectId={projectId} onCreateTestCase={onCreateTestCase} />}
                         {activeTab === 'runs' && <TestRunsTab projectId={projectId} isCreateModalOpen={isCreateRunModalOpen} onCloseCreateModal={() => setIsCreateRunModalOpen(false)} />}

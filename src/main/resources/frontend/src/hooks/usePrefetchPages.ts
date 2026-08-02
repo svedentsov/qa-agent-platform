@@ -6,11 +6,15 @@ import type { IntegrationDto } from '../features/integrations/integrationApiType
 import type { KnowledgePage } from '../features/knowledge/types/knowledgeApiTypes';
 import type { PipelineDefinition } from '../features/pipelines/types/pipelineApiTypes';
 import type { TestCaseProject } from '../features/tms/types';
+import { can } from '../features/iam/permissions/permissionSelectors';
+import { useAuthStore } from '../state/useUserStore';
 
 export const usePrefetchPages = () => {
     const queryClient = useQueryClient();
     const fetchAgents = useAgentsPageStore((state) => state.fetchAgents);
     const fetchCategories = useAgentsPageStore((state) => state.fetchCategories);
+    const user = useAuthStore((state) => state.user);
+    const canPrefetchIntegrations = can(user, 'INTEGRATION_VIEW');
     const hasPrefetched = useRef(false);
 
     useEffect(() => {
@@ -24,10 +28,14 @@ export const usePrefetchPages = () => {
                         queryKey: ['testCaseProjects'],
                         queryFn: async () => (await api.get<TestCaseProject[]>('/tms/projects')).data,
                     }),
-                    queryClient.prefetchQuery({
-                        queryKey: ['integrations'],
-                        queryFn: async () => (await api.get<IntegrationDto[]>('/integrations-config')).data,
-                    }),
+                    ...(canPrefetchIntegrations ? [
+                        queryClient.prefetchQuery({
+                            queryKey: ['integrations'],
+                            queryFn: async () => (
+                                await api.get<IntegrationDto[]>('/integrations-config')
+                            ).data,
+                        }),
+                    ] : []),
                     queryClient.prefetchQuery({
                         queryKey: ['pipelines'],
                         queryFn: async () => (await api.get<PipelineDefinition[]>('/pipelines')).data,
@@ -45,5 +53,10 @@ export const usePrefetchPages = () => {
         };
 
         setTimeout(prefetchData, 100);
-    }, [queryClient, fetchAgents, fetchCategories]);
+    }, [
+        canPrefetchIntegrations,
+        queryClient,
+        fetchAgents,
+        fetchCategories,
+    ]);
 };

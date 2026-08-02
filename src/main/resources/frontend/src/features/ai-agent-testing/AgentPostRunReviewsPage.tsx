@@ -398,13 +398,16 @@ export const AgentPostRunReviewsPage: React.FC = () => {
   const appliedSource = searchParams.get('source') || '';
   const appliedRuntimeModeId = searchParams.get('runtimeModeId') || '';
   const appliedReviewId = searchParams.get('reviewId') || '';
-  const appliedLimit = Number(searchParams.get('limit') || 100);
+  const requestedLimit = Number(searchParams.get('limit') || 100);
+  const appliedLimit = Number.isFinite(requestedLimit)
+    ? Math.min(200, Math.max(50, requestedLimit))
+    : 100;
 
   const [status, setStatus] = useState(appliedStatus);
   const [outcome, setOutcome] = useState(appliedOutcome);
   const [source, setSource] = useState(appliedSource);
   const [runtimeModeId, setRuntimeModeId] = useState(appliedRuntimeModeId);
-  const [limit, setLimit] = useState(Number.isFinite(appliedLimit) ? appliedLimit : 100);
+  const [limit, setLimit] = useState(appliedLimit);
   const [selectedReviewId, setSelectedReviewId] = useState(appliedReviewId);
   const [detailsOpen, setDetailsOpen] = useState(Boolean(appliedReviewId));
   const [retryDialogOpen, setRetryDialogOpen] = useState(false);
@@ -412,14 +415,14 @@ export const AgentPostRunReviewsPage: React.FC = () => {
   const [sortField, setSortField] = useState<SortField>('createdAt');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(50);
 
   useEffect(() => {
     setStatus(appliedStatus);
     setOutcome(appliedOutcome);
     setSource(appliedSource);
     setRuntimeModeId(appliedRuntimeModeId);
-    setLimit(Number.isFinite(appliedLimit) ? appliedLimit : 100);
+    setLimit(appliedLimit);
     setSelectedReviewId(appliedReviewId);
     setDetailsOpen(Boolean(appliedReviewId));
   }, [appliedLimit, appliedOutcome, appliedReviewId, appliedRuntimeModeId, appliedSource, appliedStatus]);
@@ -689,7 +692,13 @@ export const AgentPostRunReviewsPage: React.FC = () => {
               <Input value={runtimeModeId} onChange={(_, data) => setRuntimeModeId(data.value)} placeholder="Например TMS_WORKER" />
             </AppFilterField>
             <Field label="Лимит">
-              <Input type="number" min={1} max={200} value={String(limit)} onChange={(_, data) => setLimit(Number(data.value))} />
+              <Input
+                type="number"
+                min={50}
+                max={200}
+                value={String(limit)}
+                onChange={(_, data) => setLimit(Math.min(200, Math.max(50, Number(data.value) || 50)))}
+              />
             </Field>
           </AppFilterBar>
         </form>
@@ -739,7 +748,7 @@ export const AgentPostRunReviewsPage: React.FC = () => {
               </Button>
               <Field label="На странице">
                 <Select value={String(pageSize)} onChange={(_, data) => setPageSize(Number(data.value))} aria-label="Количество строк на странице">
-                  {[10, 20, 50].map((value) => <option key={value} value={value}>{value}</option>)}
+                  {[50, 100, 200].map((value) => <option key={value} value={value}>{value}</option>)}
                 </Select>
               </Field>
             </AppFilterBar>

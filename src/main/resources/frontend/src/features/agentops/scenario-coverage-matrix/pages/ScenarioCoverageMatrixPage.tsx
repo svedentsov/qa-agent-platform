@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { promptAction } from '@/components/confirmation/confirmAction';
 import { Checkbox, Field, Radio, RadioGroup, Select } from '@fluentui/react-components';
 import {
   AlertTriangle,
@@ -775,8 +776,12 @@ export const ScenarioCoverageMatrixPage: React.FC = () => {
     limit: 20000,
   });
 
-  const saveServerView = () => {
-    const name = window.prompt('Название представления', `Матрица ${new Date().toLocaleDateString('ru-RU')}`);
+  const saveServerView = async () => {
+    const name = await promptAction({
+      title: 'Название представления',
+      defaultValue: `Матрица ${new Date().toLocaleDateString('ru-RU')}`,
+      confirmLabel: 'Сохранить',
+    });
     if (!name?.trim()) {
       return;
     }

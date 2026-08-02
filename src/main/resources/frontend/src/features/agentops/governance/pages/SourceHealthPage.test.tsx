@@ -122,7 +122,7 @@ describe('SourceHealthPage', () => {
           riskLevel: 'high',
           problemOnly: true,
           openOnly: true,
-          limit: 25,
+          limit: 50,
         })
       );
     });

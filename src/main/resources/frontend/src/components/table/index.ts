@@ -47,4 +47,8 @@ export { useSelectionHandlers } from './hooks/useSelectionHandlers';
 export type { UseSelectionHandlersOptions, SelectionHandlers } from './hooks/useSelectionHandlers';
 
 // Constants
-export { CHECKBOX_COLUMN_WIDTH } from './types';
+export {
+  CHECKBOX_COLUMN_WIDTH,
+  DEFAULT_TABLE_PAGE_SIZE,
+  TABLE_PAGE_SIZE_OPTIONS,
+} from './types';

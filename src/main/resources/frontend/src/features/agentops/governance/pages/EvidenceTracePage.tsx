@@ -595,7 +595,7 @@ export const EvidenceTracePage: React.FC = () => {
     ? searchParams.get('graphMode')
     : 'full') as GraphMode;
   const offset = Math.max(0, parseIntParam(searchParams.get('offset'), 0));
-  const limit = Math.min(Math.max(1, parseIntParam(searchParams.get('limit'), 25)), 100);
+  const limit = Math.min(Math.max(50, parseIntParam(searchParams.get('limit'), 50)), 100);
   const query = useMemo(() => ({
     modelVersionId: searchParams.get('modelVersionId') ?? undefined,
     projectId: searchParams.get('projectId') ?? undefined,
@@ -1150,9 +1150,8 @@ export const EvidenceTracePage: React.FC = () => {
                     <ChevronRight size={16} />
                   </Button>
                   <Select value={limit} onChange={(event) => updateQuery({ limit: Number(event.target.value) })}>
-                    <option value={10}>10 / стр.</option>
-                    <option value={25}>25 / стр.</option>
                     <option value={50}>50 / стр.</option>
+                    <option value={100}>100 / стр.</option>
                   </Select>
                 </div>
               </footer>

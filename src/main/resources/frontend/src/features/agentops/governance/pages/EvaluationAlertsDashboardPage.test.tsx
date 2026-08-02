@@ -286,4 +286,35 @@ describe('EvaluationAlertsDashboardPage', () => {
     expect(screen.getByText('Полный')).toBeTruthy();
     expect(screen.getAllByText('История выполнения агента').length).toBeGreaterThanOrEqual(3);
   });
+
+  it('opens the exact alert addressed by an AgentOps scorecard deep link', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/agentops/evaluation-alerts?period=24h&projectId=project-42'
+        + '&pushRunId=run-42&alertId=alert-runtime-2',
+    );
+    setupHooks();
+
+    render(<EvaluationAlertsDashboardPage />);
+
+    expect(useEvaluationAlertsDashboard).toHaveBeenCalledWith(
+      expect.objectContaining({
+        period: '24h',
+        projectId: 'project-42',
+      }),
+    );
+    const linkedRow = document.querySelector(
+      '[data-event-id="alert-runtime-2"]',
+    );
+    expect(linkedRow).not.toBeNull();
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', {
+        name: 'Детали оповещения Billing Latency',
+      })).toBeTruthy();
+    });
+    expect(window.location.search).toContain('alertId=alert-runtime-2');
+    expect(window.location.search).toContain('projectId=project-42');
+    expect(window.location.search).toContain('pushRunId=run-42');
+  });
 });

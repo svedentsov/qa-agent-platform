@@ -44,7 +44,7 @@ interface AppDataGridProps<T> {
   selectionMode?: 'single' | 'multiselect';
   selectedItems?: Set<TableRowId>;
   onSelectionChange?: (selectedItems: Set<TableRowId>) => void;
-  onRowClick?: (item: T) => void;
+  onRowClick?: (item: T, trigger: HTMLElement) => void;
   getRowLabel?: (item: T) => string;
   getRowProps?: (item: T) => AppDataGridRowProps;
   pageSize?: number;
@@ -182,36 +182,48 @@ export const AppDataGrid = <T,>({
             </DataGridRow>
           </DataGridHeader>
           <DataGridBody<T>>
-            {({ item, rowId }) => (
-              <DataGridRow<T>
-                key={rowId}
-                {...getRowProps?.(item)}
-                aria-label={getRowLabel?.(item)}
-                className={`${getRowProps?.(item).className ?? ''} ${onRowClick ? styles.dataGridRowInteractive : ''} ${fillAvailableWidth ? styles.dataGridFillWidthRow : ''}`.trim() || undefined}
-                onClick={onRowClick ? (event) => {
-                  const target = event.target as HTMLElement;
-                  if (target.closest('a, button, input, select, textarea, [role="menuitem"]')) return;
-                  onRowClick(item);
-                } : undefined}
-                selectionCell={selectionMode ? {
-                  checkboxIndicator: {
-                    'aria-label': `Выбрать ${getRowLabel?.(item) ?? `строку ${String(rowId)}`}`,
-                  },
-                } : undefined}
-              >
-                {({ renderCell, columnId }: { renderCell: (item: T) => ReactNode; columnId: TableColumnId }) => (
-                  <DataGridCell
-                    key={String(columnId)}
-                    className={getColumnClassName(columnId)}
-                    data-label={typeof columns.find((column) => column.columnId === columnId)?.label === 'string'
-                      ? columns.find((column) => column.columnId === columnId)?.label as string
-                      : undefined}
-                  >
-                    {renderCell(item)}
-                  </DataGridCell>
-                )}
-              </DataGridRow>
-            )}
+            {({ item, rowId }) => {
+              const rowProps = getRowProps?.(item);
+              return (
+                <DataGridRow<T>
+                  key={rowId}
+                  {...rowProps}
+                  aria-label={getRowLabel?.(item)}
+                  className={`${rowProps?.className ?? ''} ${onRowClick ? styles.dataGridRowInteractive : ''} ${fillAvailableWidth ? styles.dataGridFillWidthRow : ''}`.trim() || undefined}
+                  tabIndex={onRowClick ? 0 : rowProps?.tabIndex}
+                  onClick={onRowClick ? (event) => {
+                    const target = event.target as HTMLElement;
+                    if (target.closest('a, button, input, select, textarea, [role="menuitem"]')) return;
+                    onRowClick(item, event.currentTarget);
+                  } : rowProps?.onClick}
+                  onKeyDown={onRowClick ? (event) => {
+                    rowProps?.onKeyDown?.(event);
+                    if (event.defaultPrevented || (event.key !== 'Enter' && event.key !== ' ')) return;
+                    const target = event.target as HTMLElement;
+                    if (target.closest('a, button, input, select, textarea, [role="menuitem"]')) return;
+                    event.preventDefault();
+                    onRowClick(item, event.currentTarget);
+                  } : rowProps?.onKeyDown}
+                  selectionCell={selectionMode ? {
+                    checkboxIndicator: {
+                      'aria-label': `Выбрать ${getRowLabel?.(item) ?? `строку ${String(rowId)}`}`,
+                    },
+                  } : undefined}
+                >
+                  {({ renderCell, columnId }: { renderCell: (item: T) => ReactNode; columnId: TableColumnId }) => (
+                    <DataGridCell
+                      key={String(columnId)}
+                      className={getColumnClassName(columnId)}
+                      data-label={typeof columns.find((column) => column.columnId === columnId)?.label === 'string'
+                        ? columns.find((column) => column.columnId === columnId)?.label as string
+                        : undefined}
+                    >
+                      {renderCell(item)}
+                    </DataGridCell>
+                  )}
+                </DataGridRow>
+              );
+            }}
           </DataGridBody>
         </DataGrid>
       </div>

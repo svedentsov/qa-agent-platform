@@ -96,6 +96,50 @@
   white-space: nowrap;
 }
 
+.actionsMenu {
+  position: fixed;
+  z-index: 2000;
+  display: grid;
+  width: 220px;
+  padding: 4px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorNeutralForeground1);
+  background: var(--colorNeutralBackground1);
+  box-shadow: var(--shadow16);
+}
+
+.actionsMenuItem {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--borderRadiusSmall);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.actionsMenuItem:hover,
+.actionsMenuItem:focus-visible {
+  outline: none;
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.actionsMenuItemDanger {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.actionsMenuItemDanger:hover,
+.actionsMenuItemDanger:focus-visible {
+  color: var(--colorPaletteRedForeground1);
+  background: var(--colorPaletteRedBackground1);
+}
+
 .pagination {
   display: flex;
   align-items: center;

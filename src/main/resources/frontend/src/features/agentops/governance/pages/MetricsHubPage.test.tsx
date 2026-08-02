@@ -2,12 +2,17 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RouterProvider } from '../../../../hooks/useRouter';
-import { useEvaluationModels, useMetricsHub } from '../hooks/useAgentOpsGovernanceQueries';
+import {
+  useEvaluationModels,
+  useMetricsHub,
+  usePushQualityMetricsHub,
+} from '../hooks/useAgentOpsGovernanceQueries';
 import { MetricsHubPage } from './MetricsHubPage';
 
 vi.mock('../hooks/useAgentOpsGovernanceQueries', () => ({
   useEvaluationModels: vi.fn(),
   useMetricsHub: vi.fn(),
+  usePushQualityMetricsHub: vi.fn(),
 }));
 
 describe('MetricsHubPage', () => {
@@ -133,5 +138,54 @@ describe('MetricsHubPage', () => {
     await user.click(screen.getByRole('button', { name: 'Дополнительные фильтры' }));
     const baselineSelect = await screen.findByRole('combobox', { name: 'Базовая версия модели' });
     expect(baselineSelect.tagName).toBe('SELECT');
+  });
+
+  it('loads an immutable project-scoped scorecard and links back to the exact evaluation run', () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/agentops/metrics-hub?source=push-quality'
+        + '&projectId=project-1&pushRunId=run-42',
+    );
+    vi.mocked(useEvaluationModels).mockReturnValue({
+      data: [],
+    } as ReturnType<typeof useEvaluationModels>);
+    vi.mocked(useMetricsHub).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useMetricsHub>);
+    vi.mocked(usePushQualityMetricsHub).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof usePushQualityMetricsHub>);
+
+    render(
+      <RouterProvider>
+        <MetricsHubPage />
+      </RouterProvider>,
+    );
+
+    expect(screen.getByText(/Контекст push-аудита/)).toBeTruthy();
+    expect(screen.getByRole('link', {
+      name: 'Вернуться к evaluation run',
+    }).getAttribute('href')).toBe(
+      '/ai-agent-testing/push-quality/run-42',
+    );
+    expect(screen.queryByRole('searchbox', { name: 'Агент' })).toBeNull();
+    expect(useEvaluationModels).toHaveBeenCalledWith(undefined, false);
+    expect(useMetricsHub).toHaveBeenCalledWith(
+      expect.objectContaining({ useCache: true }),
+      false,
+    );
+    expect(usePushQualityMetricsHub).toHaveBeenCalledWith(
+      'project-1',
+      'run-42',
+    );
   });
 });
