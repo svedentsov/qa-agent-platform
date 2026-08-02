@@ -1,0 +1,318 @@
+package com.svedentsov.qa.pushquality.domain;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+/** Read-only contracts explaining a persisted score and its LLM provenance. */
+public final class PushScoreExplanationContracts {
+
+    public static final String CONTRACT_VERSION =
+            "push-score-explanation-v1";
+
+    private PushScoreExplanationContracts() {
+    }
+
+    public record ScoreExplanation(
+            String contractVersion,
+            UUID runId,
+            UUID projectId,
+            String runStatus,
+            BigDecimal totalScore,
+            BigDecimal recomputedTotalScore,
+            boolean totalsMatch,
+            String verdict,
+            String formulaCode,
+            int roundingScale,
+            String roundingMode,
+            BigDecimal scoreSum,
+            int includedRowCount,
+            int excludedRowCount,
+            int totalRowCount,
+            int partialFailureCount,
+            BigDecimal minimumRowScore,
+            BigDecimal maximumRowScore,
+            List<VerdictBreakdown> verdicts,
+            List<DimensionBreakdown> dimensions,
+            String scoreDefinitionVersion,
+            String thresholdVersion,
+            String hardGatePolicyVersion,
+            boolean versionsConsistent,
+            SemanticUsage semanticUsage,
+            boolean llmTraceAccess
+    ) {
+
+        public ScoreExplanation {
+            contractVersion = required(contractVersion, "contractVersion");
+            Objects.requireNonNull(runId, "runId");
+            Objects.requireNonNull(projectId, "projectId");
+            runStatus = required(runStatus, "runStatus");
+            verdict = nullable(verdict);
+            formulaCode = required(formulaCode, "formulaCode");
+            roundingMode = required(roundingMode, "roundingMode");
+            if (roundingScale < 0
+                    || includedRowCount < 0
+                    || excludedRowCount < 0
+                    || totalRowCount < 0
+                    || partialFailureCount < 0
+                    || includedRowCount + excludedRowCount
+                    != totalRowCount) {
+                throw new IllegalArgumentException(
+                        "score explanation counters are invalid"
+                );
+            }
+            verdicts = List.copyOf(verdicts);
+            dimensions = List.copyOf(dimensions);
+            scoreDefinitionVersion = required(
+                    scoreDefinitionVersion,
+                    "scoreDefinitionVersion"
+            );
+            thresholdVersion = required(
+                    thresholdVersion,
+                    "thresholdVersion"
+            );
+            hardGatePolicyVersion = required(
+                    hardGatePolicyVersion,
+                    "hardGatePolicyVersion"
+            );
+            Objects.requireNonNull(semanticUsage, "semanticUsage");
+        }
+    }
+
+    public record VerdictBreakdown(String verdict, int rowCount) {
+
+        public VerdictBreakdown {
+            verdict = required(verdict, "verdict");
+            if (rowCount < 0) {
+                throw new IllegalArgumentException(
+                        "verdict rowCount cannot be negative"
+                );
+            }
+        }
+    }
+
+    public record DimensionBreakdown(
+            String code,
+            BigDecimal weightPercent,
+            BigDecimal averageScore,
+            BigDecimal averageContribution
+    ) {
+
+        public DimensionBreakdown {
+            code = required(code, "code");
+            Objects.requireNonNull(weightPercent, "weightPercent");
+        }
+    }
+
+    public record SemanticUsage(
+            int attemptCount,
+            int completedAttemptCount,
+            long inputTokens,
+            long outputTokens,
+            long latencyMillis
+    ) {
+
+        public SemanticUsage {
+            if (attemptCount < 0
+                    || completedAttemptCount < 0
+                    || completedAttemptCount > attemptCount
+                    || inputTokens < 0
+                    || outputTokens < 0
+                    || latencyMillis < 0) {
+                throw new IllegalArgumentException(
+                        "semantic usage counters are invalid"
+                );
+            }
+        }
+    }
+
+    public enum TraceContentState {
+        AVAILABLE,
+        NOT_PRODUCED,
+        EXPIRED,
+        UNAVAILABLE
+    }
+
+    public record SemanticExchange(
+            String contractVersion,
+            UUID runId,
+            UUID rowId,
+            UUID rowEvaluationId,
+            UUID stageAttemptId,
+            String taskType,
+            int attemptNumber,
+            String attemptStatus,
+            String failureReasonCode,
+            Instant startedAt,
+            Instant completedAt,
+            Instant retentionDeadline,
+            TraceContentState requestState,
+            String requestReasonCode,
+            LlmRequestSnapshot request,
+            TraceContentState responseState,
+            String responseReasonCode,
+            LlmResponseSnapshot response,
+            boolean rawProviderResponseStored,
+            boolean reasoningStored
+    ) {
+
+        public SemanticExchange {
+            contractVersion = required(contractVersion, "contractVersion");
+            Objects.requireNonNull(runId, "runId");
+            Objects.requireNonNull(rowId, "rowId");
+            Objects.requireNonNull(rowEvaluationId, "rowEvaluationId");
+            Objects.requireNonNull(stageAttemptId, "stageAttemptId");
+            taskType = required(taskType, "taskType");
+            if (attemptNumber < 1) {
+                throw new IllegalArgumentException(
+                        "attemptNumber must be positive"
+                );
+            }
+            attemptStatus = required(attemptStatus, "attemptStatus");
+            failureReasonCode = nullable(failureReasonCode);
+            Objects.requireNonNull(startedAt, "startedAt");
+            Objects.requireNonNull(retentionDeadline, "retentionDeadline");
+            requestState = Objects.requireNonNull(
+                    requestState,
+                    "requestState"
+            );
+            requestReasonCode = nullable(requestReasonCode);
+            responseState = Objects.requireNonNull(
+                    responseState,
+                    "responseState"
+            );
+            responseReasonCode = nullable(responseReasonCode);
+            if ((requestState == TraceContentState.AVAILABLE)
+                    != (request != null)
+                    || (responseState == TraceContentState.AVAILABLE)
+                    != (response != null)
+                    || rawProviderResponseStored
+                    || reasoningStored) {
+                throw new IllegalArgumentException(
+                        "semantic exchange content policy is invalid"
+                );
+            }
+        }
+
+        @Override
+        public String toString() {
+            return "SemanticExchange[runId=" + runId
+                    + ", rowId=" + rowId
+                    + ", rowEvaluationId=" + rowEvaluationId
+                    + ", stageAttemptId=" + stageAttemptId
+                    + ", request=[PRIVATE_TRACE]"
+                    + ", response=[PRIVATE_TRACE]]";
+        }
+    }
+
+    public record LlmMessage(String role, String content) {
+
+        public LlmMessage {
+            role = required(role, "role");
+            content = Objects.requireNonNull(content, "content");
+        }
+
+        @Override
+        public String toString() {
+            return "LlmMessage[role=" + role + ", content=[PRIVATE]]";
+        }
+    }
+
+    public record LlmRequestSnapshot(
+            String provider,
+            String model,
+            List<LlmMessage> messages,
+            int maximumOutputTokens,
+            String responseSchemaName,
+            JsonNode responseSchema,
+            JsonNode runtimeOptions,
+            boolean toolsEnabled,
+            boolean providerStorageEnabled,
+            String inputDigest,
+            String envelopeDigest,
+            String securedRequestDigest
+    ) {
+
+        public LlmRequestSnapshot {
+            provider = required(provider, "provider");
+            model = required(model, "model");
+            messages = List.copyOf(messages);
+            if (messages.size() != 2 || maximumOutputTokens < 1) {
+                throw new IllegalArgumentException(
+                        "LLM request snapshot is invalid"
+                );
+            }
+            responseSchemaName = required(
+                    responseSchemaName,
+                    "responseSchemaName"
+            );
+            Objects.requireNonNull(responseSchema, "responseSchema");
+            Objects.requireNonNull(runtimeOptions, "runtimeOptions");
+            inputDigest = hash(inputDigest, "inputDigest");
+            envelopeDigest = hash(envelopeDigest, "envelopeDigest");
+            securedRequestDigest = hash(
+                    securedRequestDigest,
+                    "securedRequestDigest"
+            );
+        }
+
+        @Override
+        public String toString() {
+            return "LlmRequestSnapshot[provider=" + provider
+                    + ", model=" + model
+                    + ", messages=[PRIVATE]"
+                    + ", securedRequestDigest=" + securedRequestDigest
+                    + "]";
+        }
+    }
+
+    public record LlmResponseSnapshot(
+            String representation,
+            String schemaVersion,
+            JsonNode payload,
+            String outputFingerprint
+    ) {
+
+        public LlmResponseSnapshot {
+            representation = required(representation, "representation");
+            schemaVersion = required(schemaVersion, "schemaVersion");
+            Objects.requireNonNull(payload, "payload");
+            outputFingerprint = hash(
+                    outputFingerprint,
+                    "outputFingerprint"
+            );
+        }
+
+        @Override
+        public String toString() {
+            return "LlmResponseSnapshot[representation=" + representation
+                    + ", schemaVersion=" + schemaVersion
+                    + ", payload=[PRIVATE]"
+                    + ", outputFingerprint=" + outputFingerprint + "]";
+        }
+    }
+
+    private static String required(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        return value.trim();
+    }
+
+    private static String nullable(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static String hash(String value, String field) {
+        String normalized = required(value, field);
+        if (!normalized.matches("[0-9a-f]{64}")) {
+            throw new IllegalArgumentException(field + " is invalid");
+        }
+        return normalized;
+    }
+}
+
