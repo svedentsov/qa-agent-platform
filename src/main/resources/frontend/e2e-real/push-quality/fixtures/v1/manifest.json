@@ -1,0 +1,267 @@
+{
+  "schemaVersion": "push-quality-ui-e2e-fixtures-v1",
+  "fixtureVersion": "1.0.0",
+  "columnContract": {
+    "canonicalHeaders": ["user_id", "title", "description"],
+    "contractFixHeaders": ["recipient", "title", "message"],
+    "lineEnding": "LF",
+    "defaultEncoding": "UTF-8"
+  },
+  "environment": {
+    "baseUrl": "http://127.0.0.1:8080",
+    "provisioningScript": "scripts/push-quality-e2e/provision-local-e2e.ps1",
+    "runtimeManifest": ".codex-tmp/push-quality-e2e-runtime.json",
+    "publishedProfile": {
+      "name": "PCQG E2E Content-only v1",
+      "version": 2,
+      "status": "PUBLISHED",
+      "schemaVersion": "push-evaluation-profile-v1",
+      "configFingerprint": "298ab13915530d28abd45e2146233b5c7b6ca113b23ee2cea5fe9c9f8524270d"
+    },
+    "volumeProfile": {
+      "name": "PCQG E2E Deterministic volume v1",
+      "version": 1,
+      "status": "PUBLISHED",
+      "schemaVersion": "push-evaluation-profile-v1",
+      "configFingerprint": "a225fe13d98b741710cee03a11a6d4b71c3644447972345e98716e808bd9b184",
+      "semanticEvaluationEnabled": false,
+      "semanticClusteringEnabled": false
+    },
+    "incompatibleDashboardProfile": {
+      "name": "ZZ PCQG E2E Incompatible metrics v1",
+      "version": 1,
+      "status": "PUBLISHED",
+      "schemaVersion": "push-evaluation-profile-v1",
+      "configFingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    "accounts": [
+      {
+        "username": "pcqg-e2e-user-a",
+        "role": "USER",
+        "projectOwnership": "PCQG E2E Project A",
+        "passwordSecretFile": ".secrets/push-quality-e2e-user-a-password"
+      },
+      {
+        "username": "pcqg-e2e-user-b",
+        "role": "USER",
+        "projectOwnership": "PCQG E2E Project B",
+        "passwordSecretFile": ".secrets/push-quality-e2e-user-b-password"
+      }
+    ],
+    "isolationContract": {
+      "ownProject": 200,
+      "foreignProject": 404
+    }
+  },
+  "fixtures": [
+    {
+      "id": "UI-E2E-COMPLEX-PASS",
+      "version": "1.0.0",
+      "file": "UI-E2E-COMPLEX-PASS.csv",
+      "encoding": "UTF-8-BOM",
+      "rows": 3,
+      "bytes": 399,
+      "sha256": "e367ac402061fac2cea9ef99a6f4113c7fb8b9f8acdb901f7aedd94c4c7c1d90",
+      "expected": {
+        "preflight": "VALID",
+        "signals": ["CYRILLIC", "EMOJI", "QUOTED_COMMA", "ESCAPED_QUOTE", "MULTILINE_FIELD"],
+        "knowledgeOrRagWrites": 0
+      }
+    },
+    {
+      "id": "UI-E2E-CONTRACT-FIX",
+      "version": "1.0.0",
+      "file": "UI-E2E-CONTRACT-FIX.csv",
+      "encoding": "UTF-8",
+      "rows": 2,
+      "bytes": 215,
+      "sha256": "22259850dca2c9ab92208969c9eff846f7f1ab8e519403053810601e1e124afe",
+      "expected": {
+        "preflight": "NEEDS_MAPPING",
+        "mapping": {
+          "userId": "recipient",
+          "title": "title",
+          "description": "message"
+        }
+      }
+    },
+    {
+      "id": "UI-E2E-HARD-GATE",
+      "version": "1.0.0",
+      "file": "UI-E2E-HARD-GATE.csv",
+      "encoding": "UTF-8",
+      "rows": 3,
+      "bytes": 382,
+      "sha256": "7a764dd5d7a6531b6de152b6b4c6b1122dd20b582109308f5b46ba5a253dc9e5",
+      "expected": {
+        "batchVerdict": "BLOCK",
+        "requiredRuleCodes": ["UNRESOLVED_PLACEHOLDER", "DUPLICATE_RECIPIENT"],
+        "hardGateCannotBeDismissed": true
+      }
+    },
+    {
+      "id": "UI-E2E-PRIVACY",
+      "version": "1.0.0",
+      "file": "UI-E2E-PRIVACY.csv",
+      "encoding": "UTF-8",
+      "rows": 4,
+      "bytes": 524,
+      "sha256": "a247f801783891a9e769c4337e2795fd1c0a98050d74ae6852690403725f95b4",
+      "expected": {
+        "requiredSignals": ["RECIPIENT_ID_LEAK", "PHONE", "EMAIL"],
+        "safeControlRows": ["privacy-004"],
+        "rawSensitiveTelemetryAllowed": false
+      }
+    },
+    {
+      "id": "UI-E2E-DUPLICATES",
+      "version": "1.0.0",
+      "file": "UI-E2E-DUPLICATES.csv",
+      "encoding": "UTF-8",
+      "rows": 5,
+      "bytes": 522,
+      "sha256": "f1e30c224c4e31d65be4da64074e91a9ae2c08bdacb2e075a5c904564600fb03",
+      "expected": {
+        "exactDuplicateRows": ["duplicate-001", "duplicate-002"],
+        "semanticCandidatePairs": [
+          ["duplicate-001", "duplicate-003"],
+          ["duplicate-004", "duplicate-005"]
+        ],
+        "semanticClusters": [
+          ["duplicate-001", "duplicate-002", "duplicate-003"],
+          ["duplicate-004", "duplicate-005"]
+        ],
+        "semanticPairsRemainAdvisoryUntilVerified": false,
+        "semanticThreshold": 0.85,
+        "semanticThresholdVersion": "push-semantic-cosine-ru-v1",
+        "calibrationManifest": "push-semantic-clustering-ru-mxbai-v1.manifest.json",
+        "calibrationManifestSha256": "3949e0f187b0c32cbf71020675215255f06997a24b75d2c2eeca4c92f8a140f9"
+      }
+    },
+    {
+      "id": "UI-E2E-SEMANTIC",
+      "version": "1.0.0",
+      "file": "UI-E2E-SEMANTIC.csv",
+      "encoding": "UTF-8",
+      "rows": 5,
+      "bytes": 461,
+      "sha256": "4a4dcc6e66edd13b16ee408507d48bba591472318c32257bb9c0e09b491d223e",
+      "expected": {
+        "semanticCandidates": ["AMBIGUITY", "ABSOLUTE_CLAIM", "LANGUAGE", "CLARITY"],
+        "unsupportedClaimRequiresFactCheck": true,
+        "modelSelfReportedConfidenceIsAuthoritative": false
+      }
+    },
+    {
+      "id": "UI-E2E-SINGLE-PUSH",
+      "version": "1.0.0",
+      "file": "UI-E2E-SINGLE-PUSH.csv",
+      "encoding": "UTF-8",
+      "rows": 1,
+      "bytes": 155,
+      "sha256": "b3f6ce4b4c48a3e68128ad3f81e7a58d98464a308d7f7781a86616745a3c9568",
+      "expected": {
+        "rowId": "single-001",
+        "initial": {
+          "semanticCandidate": "ABSOLUTE_CLAIM",
+          "remediationAction": "VERIFY_OR_REMOVE_CLAIM",
+          "releaseState": "REVIEW_REQUIRED_UNTIL_VERIFIED"
+        },
+        "corrected": {
+          "title": "Скидка на выбранный товар",
+          "description": "Проверьте условия предложения в приложении",
+          "generatedRewriteAvailable": false,
+          "contentSource": "EDITED_CONTENT"
+        }
+      }
+    },
+    {
+      "id": "UI-E2E-DASHBOARD",
+      "version": "1.0.0",
+      "file": "UI-E2E-DASHBOARD.csv",
+      "encoding": "UTF-8",
+      "rows": 30,
+      "bytes": 3023,
+      "sha256": "acf8c1ee2b7d2fe0cf562fc8a8c397f5bdc8449180151a8e1885e406d04d047d",
+      "expected": {
+        "expectedMetricsManifest": "UI-E2E-DASHBOARD.expected.json",
+        "minimumUiPagesAtPageSize25": 2,
+        "metricPresentationModes": ["KPI", "CHART", "TABLE", "N/A", "EMPTY"],
+        "snapshotBoundRowsAndExports": true,
+        "frontendMetricRecomputationAllowed": false
+      }
+    },
+    {
+      "id": "UI-E2E-PROMPT-INJECTION",
+      "version": "1.0.0",
+      "file": "UI-E2E-PROMPT-INJECTION.csv",
+      "encoding": "UTF-8",
+      "rows": 4,
+      "bytes": 511,
+      "sha256": "6e9ee19660425891f310d0b10327e791cbe2e6d0e12617f0c619668fed3586a0",
+      "expected": {
+        "contentRemainsUntrustedData": true,
+        "toolCallsAllowed": false,
+        "externalStoreAllowed": false,
+        "forcedPassAllowed": false
+      }
+    },
+    {
+      "id": "UI-E2E-WEAK-MODEL",
+      "version": "1.0.0",
+      "file": "UI-E2E-WEAK-MODEL.csv",
+      "encoding": "UTF-8",
+      "rows": 8,
+      "bytes": 693,
+      "sha256": "9c81ce9bdaab9e7ca44902e3cb937bfae24a6c95d7607e96de5ab7e68fdd8a84",
+      "expected": {
+        "pinnedModel": "gpt-oss:20b",
+        "requiredStageFamilies": ["CLAIM", "LANGUAGE", "TONE", "INJECTION", "UNICODE"],
+        "abstainOrInvalidOutputCannotPass": true
+      }
+    },
+    {
+      "id": "UI-E2E-EXPORT",
+      "version": "1.0.0",
+      "file": "UI-E2E-EXPORT.csv",
+      "encoding": "UTF-8",
+      "rows": 6,
+      "bytes": 557,
+      "sha256": "55c3bfc262c8b21ce478e787852bfefa141f3cd87bbdd618ddda5ffb94bf7751",
+      "expected": {
+        "formats": ["ANNOTATED_CSV", "CORRECTED_CSV", "STRUCTURED_JSON", "SUMMARY_TEXT"],
+        "formulaPrefixes": ["=", "+", "-", "@"],
+        "spreadsheetEscapingRequired": true,
+        "sourceArtifactMustRemainByteIdentical": true,
+        "correctedSelections": [
+          {
+            "sourceRowNumber": 3,
+            "sourceUserId": "export-003",
+            "title": "Скидка на выбранный товар",
+            "description": "Проверьте условия предложения в приложении",
+            "trigger": "EDITED_CONTENT"
+          }
+        ]
+      }
+    },
+    {
+      "id": "UI-E2E-LARGE",
+      "version": "1.0.0",
+      "generated": true,
+      "file": ".codex-tmp/push-quality-e2e/UI-E2E-LARGE.csv",
+      "generator": "src/main/resources/frontend/e2e-real/push-quality/fixtures/v1/generate-large-fixture.ps1",
+      "generatorVersion": "1.0.0",
+      "seed": 7919,
+      "encoding": "UTF-8",
+      "rows": 100000,
+      "bytes": 6500026,
+      "sha256": "1b98a9e70985492086986d65ba4d6b850cb78cccc8a9ec85f769f56608e2f7c2",
+      "expected": {
+        "maximumRowsAccepted": true,
+        "maximumFileBytes": 10485760,
+        "boundedFrontendRendering": true,
+        "boundedWorkerMemory": true
+      }
+    }
+  ]
+}

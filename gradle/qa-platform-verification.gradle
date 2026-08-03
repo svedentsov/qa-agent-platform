@@ -119,6 +119,44 @@ tasks.register('ragFastPathGate', Test) {
     }
 }
 
+tasks.register('pushAgentOpsPublicationPostgresTest', Test) {
+    group = 'verification'
+    description = 'Runs the Docker-backed Push Quality to AgentOps publication contract.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs '-Xshare:off'
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching(
+                'com.svedentsov.qa.pushquality.infrastructure.'
+                        + 'PostgresPushAgentOpsPublicationRepositoryPostgresTest'
+        )
+    }
+}
+
+tasks.register('pushSemanticPersistencePostgresTest', Test) {
+    group = 'verification'
+    description = 'Runs the Docker-backed Push semantic persistence contract.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs '-Xshare:off'
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching(
+                'com.svedentsov.qa.pushquality.application.'
+                        + 'PostgresPushSemanticRepositoryPostgresTest'
+        )
+        includeTestsMatching(
+                'com.svedentsov.qa.pushquality.infrastructure.'
+                        + 'PostgresPushSemanticClusteringRepositoryPostgresTest'
+        )
+    }
+}
+
 tasks.register('agentRuntimeContractGate', Test) {
     group = 'verification'
     description = 'Runs runtime, source, evidence, API and persistence contract tests.'

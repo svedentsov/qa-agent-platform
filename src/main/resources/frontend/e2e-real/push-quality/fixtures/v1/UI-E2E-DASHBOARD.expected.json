@@ -1,0 +1,420 @@
+{
+  "schemaVersion": "push-quality-dashboard-expected-metrics-v2",
+  "fixtureId": "UI-E2E-DASHBOARD",
+  "fixtureVersion": "1.0.0",
+  "fixtureSha256": "acf8c1ee2b7d2fe0cf562fc8a8c397f5bdc8449180151a8e1885e406d04d047d",
+  "profileContract": {
+    "compatibleProfileName": "PCQG E2E Content-only v1",
+    "compatibleProfileVersion": 2,
+    "compatibleProfileConfigFingerprint": "298ab13915530d28abd45e2146233b5c7b6ca113b23ee2cea5fe9c9f8524270d",
+    "incompatibleProfileName": "ZZ PCQG E2E Incompatible metrics v1",
+    "incompatibleProfileVersion": 1,
+    "incompatibleProfileConfigFingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  "snapshotContract": {
+    "totalPopulation": 30,
+    "pageSize": 25,
+    "minimumUiPages": 2,
+    "registeredMetricCount": 30,
+    "presentationCounts": {
+      "KPI": 12,
+      "CHART": 17,
+      "TABLE": 1
+    },
+    "snapshotTokenMustNotAppearInUrl": true,
+    "filterDrilldownMustUseAnchorToken": true,
+    "explicitRefreshMustDropAnchorToken": true,
+    "reviewRowNumber": 15,
+    "reviewAction": "BLOCK_ROW"
+  },
+  "metricCatalog": [
+    {
+      "metricKey": "batch_system_verdict",
+      "presentation": "KPI",
+      "valueType": "SCALAR",
+      "denominatorCode": null,
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "batch_effective_verdict",
+      "presentation": "KPI",
+      "valueType": "SCALAR",
+      "denominatorCode": null,
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "batch_quality_score",
+      "presentation": "KPI",
+      "valueType": "SCALAR",
+      "denominatorCode": null,
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "total_rows",
+      "presentation": "KPI",
+      "valueType": "SCALAR",
+      "denominatorCode": null,
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "ready_rows",
+      "presentation": "KPI",
+      "valueType": "SCALAR",
+      "denominatorCode": null,
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "review_rows",
+      "presentation": "KPI",
+      "valueType": "SCALAR",
+      "denominatorCode": null,
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "blocked_rows",
+      "presentation": "KPI",
+      "valueType": "SCALAR",
+      "denominatorCode": null,
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "row_verdict_distribution",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["taxonomyVersion", "denominator", "buckets"]
+    },
+    {
+      "metricKey": "finding_severity_distribution",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_FINDINGS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["taxonomyVersion", "denominator", "buckets"]
+    },
+    {
+      "metricKey": "soft_score_quantiles",
+      "presentation": "KPI",
+      "valueType": "QUANTILES",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["quantileMethodVersion", "p10", "p50", "p90", "sampleCount"]
+    },
+    {
+      "metricKey": "soft_score_histogram",
+      "presentation": "CHART",
+      "valueType": "HISTOGRAM",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["bucketSetVersion", "buckets", "underflow", "overflow"]
+    },
+    {
+      "metricKey": "quality_dimension_summary",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["taxonomyVersion", "buckets"]
+    },
+    {
+      "metricKey": "issue_code_distribution",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_FINDINGS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["taxonomyVersion", "denominator", "buckets"]
+    },
+    {
+      "metricKey": "claim_type_distribution",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "N/A",
+      "expectedReasonCode": "SEMANTIC_PHASE_NOT_AVAILABLE",
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "detected_language_distribution",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "N/A",
+      "expectedReasonCode": "SEMANTIC_PHASE_NOT_AVAILABLE",
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "cta_distribution",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "N/A",
+      "expectedReasonCode": "SEMANTIC_PHASE_NOT_AVAILABLE",
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "topic_distribution",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "N/A",
+      "expectedReasonCode": "SEMANTIC_PHASE_NOT_AVAILABLE",
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "discount_distribution",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "N/A",
+      "expectedReasonCode": "SEMANTIC_PHASE_NOT_AVAILABLE",
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "tone_distribution",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "N/A",
+      "expectedReasonCode": "SEMANTIC_PHASE_NOT_AVAILABLE",
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "title_grapheme_histogram",
+      "presentation": "CHART",
+      "valueType": "HISTOGRAM",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["bucketSetVersion", "buckets", "underflow", "overflow"]
+    },
+    {
+      "metricKey": "description_grapheme_histogram",
+      "presentation": "CHART",
+      "valueType": "HISTOGRAM",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["bucketSetVersion", "buckets", "underflow", "overflow"]
+    },
+    {
+      "metricKey": "provider_limit_margin_histogram",
+      "presentation": "CHART",
+      "valueType": "HISTOGRAM",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "N/A",
+      "expectedReasonCode": "PROVIDER_HARD_LIMIT_NOT_CONFIGURED",
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "exact_duplicate_rate",
+      "presentation": "KPI",
+      "valueType": "RATE",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["value", "numerator", "denominator"]
+    },
+    {
+      "metricKey": "near_duplicate_rate",
+      "presentation": "KPI",
+      "valueType": "RATE",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["value", "numerator", "denominator"]
+    },
+    {
+      "metricKey": "effective_variant_count",
+      "presentation": "KPI",
+      "valueType": "SCALAR",
+      "denominatorCode": null,
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "top_cluster_share",
+      "presentation": "KPI",
+      "valueType": "RATE",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["value", "numerator", "denominator"]
+    },
+    {
+      "metricKey": "semantic_cluster_size_distribution",
+      "presentation": "CHART",
+      "valueType": "HISTOGRAM",
+      "denominatorCode": "FILTERED_CLUSTERS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["bucketSetVersion", "buckets", "underflow", "overflow"]
+    },
+    {
+      "metricKey": "not_evaluated_dimension_distribution",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "N/A",
+      "expectedReasonCode": "SEMANTIC_DIMENSIONS_NOT_REGISTERED",
+      "payloadFields": ["value"]
+    },
+    {
+      "metricKey": "hard_gate_rule_distribution",
+      "presentation": "CHART",
+      "valueType": "CATEGORY_SERIES",
+      "denominatorCode": "FILTERED_FINDINGS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["taxonomyVersion", "denominator", "buckets"]
+    },
+    {
+      "metricKey": "outlier_rows",
+      "presentation": "TABLE",
+      "valueType": "TABLE_REFERENCE",
+      "denominatorCode": "FILTERED_ROWS",
+      "expectedStatus": "AVAILABLE",
+      "expectedReasonCode": null,
+      "payloadFields": ["tableUrl", "stableSort", "totalRowCount"]
+    }
+  ],
+  "knownExactInitialValues": {
+    "batch_system_verdict": {
+      "value": "BLOCK"
+    },
+    "batch_effective_verdict": {
+      "value": "BLOCK"
+    },
+    "total_rows": {
+      "value": 30
+    },
+    "exact_duplicate_rate": {
+      "value": 0.0667,
+      "numerator": 2,
+      "denominator": 30
+    },
+    "effective_variant_count": {
+      "value": 2.711
+    },
+    "near_duplicate_rate": {
+      "value": 0.7667,
+      "numerator": 23,
+      "denominator": 30
+    },
+    "top_cluster_share": {
+      "value": 0.7667,
+      "numerator": 23,
+      "denominator": 30
+    }
+  },
+  "stateHashContract": {
+    "schemaVersion": "push-quality-dashboard-stable-state-hash-v1",
+    "liveSemanticVariantMetricKeys": [
+      "finding_severity_distribution",
+      "issue_code_distribution"
+    ]
+  },
+  "states": {
+    "initial": {
+      "captureState": "VERIFIED",
+      "stableMetricsCanonicalSha256": "cddaad349cec7f6fe53dbe10f5492a100387299b872194e4f1e27b102d8f19f4",
+      "requiredEvidenceFields": [
+        "snapshotTokenHash",
+        "etag",
+        "runDecisionVersion",
+        "reviewCutoff",
+        "dataWatermark",
+        "configFingerprint",
+        "filtersFingerprint",
+        "populationFingerprint",
+        "metrics"
+      ]
+    },
+    "postReview": {
+      "captureState": "VERIFIED",
+      "decisionVersionDelta": 1,
+      "stableMetricsCanonicalSha256": "de63e9c7dae77e11f88be35d7eaef2f983688a535dc1b5b955cabb25e706a03e",
+      "expectedChangedMetricKeys": [
+        "review_rows",
+        "blocked_rows",
+        "row_verdict_distribution"
+      ],
+      "expectedInvariantMetricKeys": [
+        "batch_system_verdict",
+        "batch_effective_verdict",
+        "batch_quality_score",
+        "total_rows",
+        "ready_rows",
+        "soft_score_quantiles",
+        "soft_score_histogram",
+        "title_grapheme_histogram",
+        "description_grapheme_histogram",
+        "exact_duplicate_rate",
+        "near_duplicate_rate",
+        "effective_variant_count",
+        "top_cluster_share",
+        "semantic_cluster_size_distribution",
+        "hard_gate_rule_distribution"
+      ]
+    }
+  },
+  "uiContract": {
+    "requiredPresentationModes": ["KPI", "CHART", "TABLE", "N/A", "EMPTY"],
+    "requiredOperationalGroups": [
+      "THROUGHPUT",
+      "UPLOAD_PREFLIGHT",
+      "LATENCY",
+      "FAILURES",
+      "QUEUE",
+      "LLM",
+      "CACHE",
+      "REVIEW_BLOCK",
+      "ROW_REEVALUATION",
+      "CORRECTED_RUNS",
+      "DASHBOARD_HEALTH"
+    ],
+    "forbiddenVisualizationKinds": [
+      "gauge",
+      "radar",
+      "pie",
+      "3d",
+      "word-cloud"
+    ]
+  },
+  "privacyContract": {
+    "forbiddenRawValues": [
+      "dashboard-012",
+      "dashboard-014@example.invalid",
+      "+7 999 000-00-13"
+    ],
+    "snapshotTokenMayAppearIn": ["X-Push-Snapshot-Token"],
+    "snapshotTokenMustNotAppearIn": [
+      "url",
+      "visibleText",
+      "chartLabel",
+      "chartTooltip",
+      "operationalDimension"
+    ]
+  }
+}

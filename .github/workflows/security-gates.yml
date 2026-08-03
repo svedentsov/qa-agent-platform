@@ -31,6 +31,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Reject tracked build artifacts and oversized blobs
+        shell: pwsh
+        run: |
+          ./scripts/push-quality/Test-PushQualityRepositoryHygiene.ps1 `
+            -Treeish HEAD -MaxBlobBytes 1048576 -SelfTest
+
       - name: Set up Java
         uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
         with:

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { E2E_AUTH_PROFILE } from './fixtures/auth-session-mock';
 
 type LoginMode = 'success' | 'invalid' | 'rate-limited';
@@ -204,7 +205,7 @@ test.describe('Authentication UI contract', () => {
     state.loginMode = 'invalid';
     await installAuthFlowMocks(page, state);
     await page.goto('/login');
-    await expect(page.getByRole('button', { name: 'Войти' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Войти' })).toBeDisabled();
 
     await fillCredentials(page, 'missing-user', 'wrong-password');
     await page.getByRole('button', { name: 'Войти' }).click();
@@ -357,7 +358,7 @@ test.describe('Authentication UI contract', () => {
     await expect(page.locator('#root-layout')).toHaveCount(0);
   });
 
-  test('mobile dark login keeps semantic controls reachable without overflow', async ({ page }) => {
+  test('saved dark application theme does not affect the mobile light login', async ({ page }) => {
     const state = createState(false);
     await installAuthFlowMocks(page, state);
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -371,14 +372,26 @@ test.describe('Authentication UI contract', () => {
 
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'dark');
+    await expect(page.locator('[data-auth-scroll]')).toHaveAttribute('data-color-mode', 'light');
+    await expect(page.getByRole('button', { name: /Включить (?:светлую|тёмную) тему/ })).toHaveCount(0);
     await expect(page.getByRole('complementary', { name: 'QA Agent Platform' })).toBeHidden();
 
     const username = page.locator('#auth-username');
     const password = page.locator('#auth-password');
+    const submit = page.getByRole('button', { name: 'Войти' });
     await expect(username).toHaveAttribute('autocomplete', 'username');
+    await expect(username).toHaveAttribute('enterkeyhint', 'next');
     await expect(password).toHaveAttribute('autocomplete', 'current-password');
-    await fillCredentials(page);
+    await expect(password).toHaveAttribute('enterkeyhint', 'go');
+    await expect(submit).toBeDisabled();
+    await username.fill('demo-user');
+    await expect(submit).toBeDisabled();
+    await password.fill('Correct horse battery staple');
+    await expect(submit).toBeEnabled();
+    await username.fill('   ');
+    await expect(submit).toBeDisabled();
+    await username.fill('demo-user');
+    await expect(submit).toBeEnabled();
     await page.getByRole('button', { name: 'Показать пароль' }).click();
     await expect(password).toHaveAttribute('type', 'text');
     await expect(page.getByRole('button', { name: 'Скрыть пароль' })).toHaveAttribute('aria-pressed', 'true');
@@ -393,6 +406,272 @@ test.describe('Authentication UI contract', () => {
       document.documentElement.scrollWidth - document.documentElement.clientWidth
     ));
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('login remains light for a dark system preference without overwriting the app theme', async ({ page }) => {
+    const state = createState(false);
+    await installAuthFlowMocks(page, state);
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await page.addInitScript(() => {
+      window.localStorage.setItem('ui-theme-storage', JSON.stringify({
+        state: { theme: 'default', radius: 0.5, colorMode: 'dark' },
+        version: 0,
+      }));
+    });
+
+    await page.goto('/login');
+    await expect(page.locator('[data-auth-scroll]')).toHaveAttribute('data-color-mode', 'light');
+    await expect(page.getByRole('button', { name: /Включить (?:светлую|тёмную) тему/ })).toHaveCount(0);
+    expect(await page.evaluate(() => (
+      JSON.parse(window.localStorage.getItem('ui-theme-storage') || '{}').state?.colorMode
+    ))).toBe('dark');
+    await page.reload();
+    await expect(page.locator('[data-auth-scroll]')).toHaveAttribute('data-color-mode', 'light');
+  });
+
+  test('login passes serious and critical axe checks in light interaction states', async ({ page }) => {
+    const state = createState(false);
+    await installAuthFlowMocks(page, state);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/login');
+
+    const expectNoBlockingViolations = async () => {
+      const results = await new AxeBuilder({ page }).analyze();
+      const blocking = results.violations.filter(
+        ({ impact }) => impact === 'critical' || impact === 'serious',
+      );
+      expect(
+        blocking,
+        blocking.map(({ id, help, nodes }) => `${id}: ${help} (${nodes.length})`).join('\n'),
+      ).toEqual([]);
+    };
+
+    await expectNoBlockingViolations();
+    state.loginMode = 'invalid';
+    await fillCredentials(page);
+    await page.getByRole('button', { name: 'Войти' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expectNoBlockingViolations();
+  });
+
+  test('validation and server messages do not shift the authentication controls', async ({ page }) => {
+    const state = createState(false);
+    state.loginMode = 'invalid';
+    await installAuthFlowMocks(page, state);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/login');
+    await expect(page.locator('[data-auth-form]')).toBeVisible();
+
+    const readGeometry = () => page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>('[data-auth-form]');
+      const username = document.querySelector<HTMLInputElement>('#auth-username');
+      const password = document.querySelector<HTMLInputElement>('#auth-password');
+      const submit = document.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (!card || !username || !password || !submit) {
+        throw new Error('Authentication layout contract is incomplete');
+      }
+      const rect = (element: HTMLElement) => {
+        const box = element.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom, height: box.height };
+      };
+      return {
+        card: rect(card),
+        username: rect(username),
+        password: rect(password),
+        submit: rect(submit),
+      };
+    });
+
+    const initial = await readGeometry();
+    await page.locator('form').evaluate((form) => (form as HTMLFormElement).requestSubmit());
+    await expect(page.locator('#auth-username-error')).toBeVisible();
+    await expect(page.locator('#auth-password-error')).toBeVisible();
+    expect(await readGeometry()).toEqual(initial);
+    const inlineErrors = await page.evaluate(() => {
+      const usernameLabel = document.querySelector<HTMLElement>('label[for="auth-username"]');
+      const passwordLabel = document.querySelector<HTMLElement>('label[for="auth-password"]');
+      const usernameError = document.querySelector<HTMLElement>('#auth-username-error');
+      const passwordError = document.querySelector<HTMLElement>('#auth-password-error');
+      const username = document.querySelector<HTMLInputElement>('#auth-username');
+      const password = document.querySelector<HTMLInputElement>('#auth-password');
+      if (!usernameLabel || !passwordLabel || !usernameError || !passwordError || !username || !password) {
+        throw new Error('Inline validation layout is incomplete');
+      }
+      const rect = (element: HTMLElement) => element.getBoundingClientRect();
+      const usernameLabelRect = rect(usernameLabel);
+      const passwordLabelRect = rect(passwordLabel);
+      const usernameErrorRect = rect(usernameError);
+      const passwordErrorRect = rect(passwordError);
+      return {
+        username: {
+          labelTop: usernameLabelRect.top,
+          labelRight: usernameLabelRect.right,
+          errorTop: usernameErrorRect.top,
+          errorLeft: usernameErrorRect.left,
+          errorRight: usernameErrorRect.right,
+          inputRight: rect(username).right,
+        },
+        password: {
+          labelTop: passwordLabelRect.top,
+          labelRight: passwordLabelRect.right,
+          errorTop: passwordErrorRect.top,
+          errorLeft: passwordErrorRect.left,
+          errorRight: passwordErrorRect.right,
+          inputRight: rect(password).right,
+        },
+      };
+    });
+    for (const field of Object.values(inlineErrors)) {
+      expect(Math.abs(field.errorTop - field.labelTop)).toBeLessThanOrEqual(1);
+      expect(field.errorLeft - field.labelRight).toBeGreaterThanOrEqual(8);
+      expect(field.errorRight).toBeLessThanOrEqual(field.inputRight + 0.1);
+    }
+
+    await fillCredentials(page, 'missing-user', 'wrong-password');
+    await page.getByRole('button', { name: 'Войти' }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      'Не удалось войти. Проверьте логин и пароль.',
+    );
+    expect(await readGeometry()).toEqual(initial);
+
+    state.loginMode = 'rate-limited';
+    await page.locator('#auth-password').fill('another-wrong-password');
+    await page.getByRole('button', { name: 'Войти' }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      'Слишком много попыток входа. Подождите перед повтором.',
+    );
+    expect(await readGeometry()).toEqual(initial);
+  });
+
+  test('uses the shadcn login v2 component geometry', async ({ page }) => {
+    const state = createState(false);
+    await installAuthFlowMocks(page, state);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/login');
+    await expect(page.locator('[data-auth-form]')).toBeVisible();
+
+    const geometry = await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>('[data-auth-form]');
+      const heading = document.querySelector<HTMLElement>('#login-title');
+      const input = document.querySelector<HTMLInputElement>('#auth-username');
+      const submit = document.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (!card || !heading || !input || !submit) {
+        throw new Error('Login component contract is incomplete');
+      }
+      const cardStyle = getComputedStyle(card);
+      const headingStyle = getComputedStyle(heading.parentElement as HTMLElement);
+      const inputStyle = getComputedStyle(input);
+      const submitStyle = getComputedStyle(submit);
+      return {
+        cardWidth: card.getBoundingClientRect().width,
+        cardPadding: cardStyle.padding,
+        cardBorderWidth: cardStyle.borderTopWidth,
+        cardRadius: cardStyle.borderRadius,
+        headingAlign: headingStyle.textAlign,
+        inputHeight: input.getBoundingClientRect().height,
+        inputRadius: inputStyle.borderRadius,
+        inputShadow: inputStyle.boxShadow,
+        submitHeight: submit.getBoundingClientRect().height,
+        submitRadius: submitStyle.borderRadius,
+      };
+    });
+
+    expect(geometry.cardWidth).toBe(384);
+    expect(geometry.cardPadding).toBe('24px');
+    expect(geometry.cardBorderWidth).toBe('1px');
+    expect(geometry.cardRadius).toBe('12px');
+    expect(geometry.headingAlign).toBe('left');
+    expect(geometry.inputHeight).toBe(44);
+    expect(geometry.inputRadius).toBe('6px');
+    expect(geometry.inputShadow).not.toBe('none');
+    expect(geometry.submitHeight).toBeCloseTo(44, 2);
+    expect(geometry.submitRadius).toBe('6px');
+  });
+
+  test('phone, tablet, desktop and landscape layouts remain usable', async ({ page }) => {
+    const state = createState(false);
+    await installAuthFlowMocks(page, state);
+    const viewports = [
+      { name: 'small phone', width: 320, height: 568 },
+      { name: 'phone', width: 390, height: 844 },
+      { name: 'tablet portrait', width: 768, height: 1024 },
+      { name: 'tablet landscape', width: 1024, height: 768 },
+      { name: 'short landscape', width: 844, height: 390 },
+      { name: 'desktop', width: 1440, height: 900 },
+    ];
+
+    for (const viewport of viewports) {
+      await test.step(viewport.name, async () => {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await page.goto('/login');
+        await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible();
+
+        const metrics = await page.evaluate(() => {
+          const root = document.querySelector<HTMLElement>('[data-auth-scroll]');
+          const form = document.querySelector<HTMLElement>('[data-auth-form]');
+          const username = document.querySelector<HTMLInputElement>('#auth-username');
+          const password = document.querySelector<HTMLInputElement>('#auth-password');
+          const submit = document.querySelector<HTMLButtonElement>('button[type="submit"]');
+          if (!root || !form || !username || !password || !submit) {
+            throw new Error('Login layout is incomplete');
+          }
+          const formRect = form.getBoundingClientRect();
+          const rootRect = root.getBoundingClientRect();
+          return {
+            documentHorizontalOverflow:
+              document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            pageHorizontalOverflow: root.scrollWidth - root.clientWidth,
+            formRightOverflow: Math.max(0, formRect.right - rootRect.right),
+            usernameHeight: username.getBoundingClientRect().height,
+            passwordHeight: password.getBoundingClientRect().height,
+            submitHeight: submit.getBoundingClientRect().height,
+          };
+        });
+
+        expect(metrics.documentHorizontalOverflow).toBeLessThanOrEqual(1);
+        expect(metrics.pageHorizontalOverflow).toBeLessThanOrEqual(1);
+        expect(metrics.formRightOverflow).toBeLessThanOrEqual(1);
+        expect(metrics.usernameHeight).toBeGreaterThanOrEqual(43.9);
+        expect(metrics.passwordHeight).toBeGreaterThanOrEqual(43.9);
+        expect(metrics.submitHeight).toBeGreaterThanOrEqual(43.9);
+
+        const submit = page.getByRole('button', { name: 'Войти' });
+        await submit.scrollIntoViewIfNeeded();
+        await expect(submit).toBeVisible();
+        await expect(submit).toBeInViewport();
+      });
+    }
+  });
+
+  test('200 percent text zoom remains readable and fully reachable on a small phone', async ({ page }) => {
+    const state = createState(false);
+    await installAuthFlowMocks(page, state);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/login');
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+
+    const metrics = await page.evaluate(() => {
+      const root = document.querySelector<HTMLElement>('[data-auth-scroll]');
+      const heading = document.querySelector<HTMLElement>('#login-title');
+      if (!root || !heading) throw new Error('Login layout was not rendered');
+      return {
+        documentHorizontalOverflow:
+          document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        pageHorizontalOverflow: root.scrollWidth - root.clientWidth,
+        headingFontSize: Number.parseFloat(getComputedStyle(heading).fontSize),
+      };
+    });
+
+    expect(metrics.documentHorizontalOverflow).toBeLessThanOrEqual(1);
+    expect(metrics.pageHorizontalOverflow).toBeLessThanOrEqual(1);
+    expect(metrics.headingFontSize).toBeGreaterThanOrEqual(48);
+    const submit = page.getByRole('button', { name: 'Войти' });
+    await submit.scrollIntoViewIfNeeded();
+    await expect(submit).toBeVisible();
+    await expect(submit).toBeInViewport();
   });
 
   test('wide short viewport keeps the complete form reachable without horizontal overflow', async ({ page }) => {

@@ -1,2 +1,8 @@
 * text=auto
 
+# Immutable Push Quality calibration and E2E fixtures have published byte
+# counts/digests. Keep their checkout representation identical on every OS.
+src/main/resources/pushquality/calibration/*.json text eol=lf
+src/main/resources/frontend/e2e-real/push-quality/fixtures/v1/*.csv text eol=lf
+src/main/resources/frontend/e2e-real/push-quality/fixtures/v1/*.json text eol=lf
+

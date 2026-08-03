@@ -59,3 +59,7 @@ src/test/java/com/svedentsov/qa/rag/fast/FastRagAnswerServiceTest.java:generic-a
 src/test/java/com/svedentsov/qa/rag/fast/FastRagAnswerServiceTest.java:generic-api-key:2480
 src/main/resources/frontend/src/features/qa-assistant/qaAssistantClient.test.ts:generic-api-key:420
 src/main/resources/frontend/src/features/qa-assistant/qaAssistantClient.test.ts:generic-api-key:455
+
+# Reviewed 2026-08-01: a slash-separated list of statistical estimator names in
+# the Push Quality progress journal, not a credential or API key.
+98824457a4b6931e90cccc6dbbd81c4716b394ee:docs/plans/push-content-quality-gate-progress.md:generic-api-key:383
