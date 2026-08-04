@@ -60,8 +60,6 @@ public final class PushOperationalMetricCatalog {
             "push_evaluation_semantic_candidates_total";
     public static final String SEMANTIC_BUDGET_EXHAUSTIONS_TOTAL =
             "push_evaluation_semantic_budget_exhaustions_total";
-    public static final String MODEL_CALIBRATION_STATUS =
-            "push_evaluation_model_calibration_status";
     public static final String LLM_CACHE_EVENTS_TOTAL =
             "push_evaluation_llm_cache_events_total";
     public static final String LLM_COST_UNITS_TOTAL =
@@ -249,19 +247,6 @@ public final class PushOperationalMetricCatalog {
                         "REMEDIATION_CALLS", "WALL_TIME", "CIRCUIT_OPEN",
                         "OTHER", "UNKNOWN"
                 ))
-        ));
-        add(result, gauge(
-                MODEL_CALIBRATION_STATUS,
-                "status",
-                tags(
-                        "model_family", MODEL_FAMILY,
-                        "task_type", SEMANTIC_TASK,
-                        "status", values(
-                                "UNCALIBRATED", "CALIBRATED", "DEGRADED",
-                                "UNKNOWN"
-                        )
-                ),
-                GAUGE_FRESHNESS
         ));
         add(result, counter(
                 LLM_CACHE_EVENTS_TOTAL,

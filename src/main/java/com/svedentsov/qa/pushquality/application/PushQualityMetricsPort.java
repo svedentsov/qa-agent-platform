@@ -52,12 +52,6 @@ public interface PushQualityMetricsPort {
 
     default void recordSemanticBudgetExhaustion(BudgetType budgetType) { }
 
-    default void observeCalibrationStatus(
-            ModelFamily modelFamily,
-            SemanticTaskType taskType,
-            CalibrationStatus status
-    ) { }
-
     default void recordLlmCacheEvent(CacheStatus status) { }
 
     default void recordLlmCost(
@@ -174,6 +168,7 @@ public interface PushQualityMetricsPort {
         CLAIM_EXTRACT,
         LANGUAGE_RELATION_EVALUATE,
         TONE_SAFETY_CLASSIFY,
+        CONFIGURABLE_EVALUATOR_EXECUTE,
         FINDING_VERIFY,
         REMEDIATION_PLAN,
         OTHER,
@@ -192,14 +187,12 @@ public interface PushQualityMetricsPort {
         QUEUE_CONCURRENCY,
         VERIFIER_CALLS,
         REMEDIATION_CALLS,
+        CONFIGURABLE_EVALUATOR_CALLS,
+        CONFIGURABLE_EVALUATOR_ADMISSION,
         WALL_TIME,
         CIRCUIT_OPEN,
         OTHER,
         UNKNOWN
-    }
-
-    enum CalibrationStatus {
-        UNCALIBRATED, CALIBRATED, DEGRADED, UNKNOWN
     }
 
     enum CacheStatus {

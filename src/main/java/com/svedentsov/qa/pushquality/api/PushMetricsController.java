@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.api;
 
+import com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService;
 import com.svedentsov.qa.pushquality.application.PushMetricQueryService;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.CompareResponse;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts
@@ -24,19 +26,25 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+import static com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService.ApiVersion.V1;
+
 /** Snapshot dashboard, trends and cross-run comparison resources. */
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "Push Quality Metrics")
 public final class PushMetricsController {
 
+    private final PushAuditTransportVersionService versions;
     private final PushMetricQueryService metricQueries;
     private final PushEvaluationFilterParser filterParser;
 
     public PushMetricsController(
+            PushAuditTransportVersionService versions,
             PushMetricQueryService metricQueries,
             PushEvaluationFilterParser filterParser
     ) {
+        this.versions = Objects.requireNonNull(versions, "versions");
         this.metricQueries = Objects.requireNonNull(
                 metricQueries,
                 "metricQueries"
@@ -61,11 +69,12 @@ public final class PushMetricsController {
             String snapshotAnchorToken,
             @RequestParam MultiValueMap<String, String> parameters
     ) {
-        return metricQueries.dashboard(
+        return versions.requireRun(runId, V1)
+                .then(metricQueries.dashboard(
                         runId,
                         snapshotAnchorToken,
                         filterParser.parse(parameters, Set.of())
-                )
+                ))
                 .map(response -> ResponseEntity.ok()
                         .eTag(response.etag())
                         .cacheControl(CacheControl.noStore())
@@ -89,7 +98,8 @@ public final class PushMetricsController {
                 metricKey,
                 profileId,
                 from,
-                to
+                to,
+                V1
         );
     }
 
@@ -103,10 +113,15 @@ public final class PushMetricsController {
             @RequestParam UUID baselineRunId,
             @RequestParam UUID candidateRunId
     ) {
-        return metricQueries.compare(
-                projectId,
-                baselineRunId,
-                candidateRunId
-        );
+        return versions.requireRun(baselineRunId, V1)
+                .then(Mono.defer(() -> versions.requireRun(
+                        candidateRunId,
+                        V1
+                )))
+                .then(Mono.defer(() -> metricQueries.compare(
+                        projectId,
+                        baselineRunId,
+                        candidateRunId
+                )));
     }
 }

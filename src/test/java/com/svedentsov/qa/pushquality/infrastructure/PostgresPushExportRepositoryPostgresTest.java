@@ -62,6 +62,8 @@ class PostgresPushExportRepositoryPostgresTest {
     private static final UUID PROFILE_ID = UUID.fromString(
             "51000000-0000-0000-0000-000000000002"
     );
+    private static final Instant ACTIVE_RUN_BASE =
+            Instant.now().minus(Duration.ofDays(1));
 
     private static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:16-alpine")
@@ -69,15 +71,16 @@ class PostgresPushExportRepositoryPostgresTest {
                     .withUsername("qa")
                     .withPassword("qa");
 
-    private static final String LEGACY_ROW_QUERY = """
+    private static final String DIRECT_ROW_QUERY = """
             SELECT r.id, r.origin_row_id, r.initial_row_evaluation_id,
                    r.row_number, r.user_id_hmac, r.content_hash,
                    r.system_verdict, r.effective_verdict, r.quality_score,
                    r.max_severity, r.cluster_id, r.requires_human_review,
                    e.profile_version, e.rule_version,
                    e.model_capability_profile_version, e.model_fingerprint,
-                   e.calibration_profile_version,
                    e.recommendation_policy_version,
+                   r.display_metrics_json -> 'evaluatorResults'
+                       AS evaluator_results,
                    COALESCE((
                        SELECT jsonb_agg(x.rule_code ORDER BY x.rule_code)
                          FROM (
@@ -121,13 +124,7 @@ class PostgresPushExportRepositoryPostgresTest {
                                'validationStatus',
                                    f.remediation_validation_status,
                                'definitionVersion',
-                                   f.remediation_definition_version,
-                               'calibrationStatus',
-                                   f.calibration_status,
-                               'calibratedReliability',
-                                   f.calibrated_reliability,
-                               'calibrationProfileVersion',
-                                   f.calibration_profile_version
+                                   f.remediation_definition_version
                            ))
                            ORDER BY f.rule_code, f.id
                        )
@@ -196,11 +193,11 @@ class PostgresPushExportRepositoryPostgresTest {
                         id, project_id, name, version, status,
                         profile_schema_version, platform_profile, brand_policy,
                         rules_json, thresholds_json, model_capability_profile,
-                        calibration_policy, config_fingerprint, created_by
+                        config_fingerprint, created_by
                     ) VALUES (
                         '%s', '%s', 'default', 1, 'PUBLISHED',
                         'push-evaluation-profile-v1', '{}', '{}', '{}', '{}',
-                        '{}', '{}', repeat('a', 64), 'owner-1'
+                        '{}', repeat('a', 64), 'owner-1'
                     )
                     """.formatted(PROFILE_ID, PROJECT_ID));
         }
@@ -248,7 +245,7 @@ class PostgresPushExportRepositoryPostgresTest {
     @Test
     void explicitSelectionIdempotencyFencingImmutabilityAndExpiryAreDurable()
             throws SQLException {
-        Instant runCreatedAt = Instant.parse("2026-07-28T06:00:00Z");
+        Instant runCreatedAt = ACTIVE_RUN_BASE;
         Seed seed = seedCompletedRun(runCreatedAt);
         ExportRunContext context = repository.findCompletedRun(seed.runId()).block();
 
@@ -548,7 +545,7 @@ class PostgresPushExportRepositoryPostgresTest {
     void filteredExportRowsUseTheSharedIndexedSnapshotSelection()
             throws SQLException {
         Seed seed = seedCompletedRun(
-                Instant.parse("2026-07-28T06:30:00Z")
+                ACTIVE_RUN_BASE.plus(Duration.ofMinutes(30))
         );
         var source = metricRepository.loadSource(
                 PROJECT_ID,
@@ -631,20 +628,20 @@ class PostgresPushExportRepositoryPostgresTest {
     }
 
     @Test
-    void canonicalProjectionMatchesLegacyRowsAggregatesAndReportFingerprint()
+    void canonicalProjectionMatchesDirectRowsAggregatesAndReportFingerprint()
             throws SQLException {
         Seed seed = seedCompletedRun(
-                Instant.parse("2026-07-28T06:40:00Z")
+                ACTIVE_RUN_BASE.plus(Duration.ofMinutes(40))
         );
         ExportRunContext context = repository.findCompletedRun(
                 seed.runId()
         ).block();
         assertThat(context).isNotNull();
 
-        List<ExportRow> legacyRows = database.sql(LEGACY_ROW_QUERY)
+        List<ExportRow> directRows = database.sql(DIRECT_ROW_QUERY)
                 .bind("projectId", PROJECT_ID)
                 .bind("runId", seed.runId())
-                .map((row, metadata) -> mapLegacyRow(row))
+                .map((row, metadata) -> mapDirectRow(row))
                 .all()
                 .collectList()
                 .block();
@@ -658,10 +655,10 @@ class PostgresPushExportRepositoryPostgresTest {
         assertThat(canonicalRows)
                 .extracting(ExportRow::rowId)
                 .containsExactlyElementsOf(
-                        legacyRows.stream().map(ExportRow::rowId).toList()
+                        directRows.stream().map(ExportRow::rowId).toList()
                 );
-        assertThat(aggregate(canonicalRows)).isEqualTo(aggregate(legacyRows));
-        assertThat(canonicalRows).containsExactlyElementsOf(legacyRows);
+        assertThat(aggregate(canonicalRows)).isEqualTo(aggregate(directRows));
+        assertThat(canonicalRows).containsExactlyElementsOf(directRows);
 
         String selectionFingerprint =
                 PushReportFingerprint.selectionFingerprint(
@@ -669,10 +666,10 @@ class PostgresPushExportRepositoryPostgresTest {
                         seed.runId(),
                         List.of()
                 );
-        String legacyFingerprint = PushReportFingerprint.reportFingerprint(
+        String directFingerprint = PushReportFingerprint.reportFingerprint(
                 ExportType.ANNOTATED_CSV,
                 context,
-                legacyRows,
+                directRows,
                 List.of(),
                 selectionFingerprint
         );
@@ -685,13 +682,13 @@ class PostgresPushExportRepositoryPostgresTest {
         );
         assertThat(canonicalFingerprint)
                 .matches("[0-9a-f]{64}")
-                .isEqualTo(legacyFingerprint);
+                .isEqualTo(directFingerprint);
     }
 
     @Test
     void tombstoneIsAuditOnlyAcrossMetricTrendAndExportProductReads()
             throws SQLException {
-        Instant createdAt = Instant.parse("2026-07-28T06:45:00Z");
+        Instant createdAt = ACTIVE_RUN_BASE.plus(Duration.ofMinutes(45));
         Seed seed = seedCompletedRun(createdAt);
 
         assertThat(metricRepository.loadSource(
@@ -705,6 +702,23 @@ class PostgresPushExportRepositoryPostgresTest {
                 createdAt.plus(Duration.ofDays(1))
         ).block()).extracting(value -> value.runId())
                 .contains(seed.runId());
+        assertThat(metricRepository.loadTrendSources(
+                PROJECT_ID,
+                null,
+                createdAt.minusSeconds(1),
+                createdAt.plus(Duration.ofDays(1)),
+                "V1"
+        ).block()).extracting(value -> value.runId())
+                .contains(seed.runId());
+        assertThatThrownBy(() -> metricRepository.loadTrendSources(
+                PROJECT_ID,
+                null,
+                createdAt.minusSeconds(1),
+                createdAt.plus(Duration.ofDays(1)),
+                "V3"
+        ).block())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Push audit API version must be V1");
         assertThat(repository.findCompletedRun(seed.runId()).block())
                 .isNotNull();
         assertThat(repository.loadRowPage(
@@ -759,7 +773,7 @@ class PostgresPushExportRepositoryPostgresTest {
     @Test
     void canonicalAuditFailureRollsBackExportCreationAndCompletion()
             throws SQLException {
-        Instant runCreatedAt = Instant.parse("2026-07-28T07:00:00Z");
+        Instant runCreatedAt = ACTIVE_RUN_BASE.plus(Duration.ofHours(1));
         Seed seed = seedCompletedRun(runCreatedAt);
         ExportRunContext context = repository.findCompletedRun(seed.runId()).block();
         assertThat(context).isNotNull();
@@ -855,7 +869,7 @@ class PostgresPushExportRepositoryPostgresTest {
     void cleanupLagCannotExposeSourceOrCommitAnExportPastDatabaseDeadline()
             throws SQLException {
         Seed seed = seedCompletedRun(
-                Instant.parse("2026-07-28T07:30:00Z")
+                ACTIVE_RUN_BASE.plus(Duration.ofMinutes(90))
         );
         ExportRunContext live = repository.findCompletedRun(seed.runId()).block();
         assertThat(live).isNotNull();
@@ -1127,7 +1141,7 @@ class PostgresPushExportRepositoryPostgresTest {
                     INSERT INTO push_evaluation_findings (
                         id, project_id, run_id, row_id,
                         row_evaluation_id, rule_code, severity,
-                        verification_status, calibration_status,
+                        verification_status,
                         evidence, details_json, source, rule_version,
                         remediation_status, remediation_action_code,
                         remediation_target_fields, remediation_guidance,
@@ -1138,7 +1152,7 @@ class PostgresPushExportRepositoryPostgresTest {
                     ) VALUES (
                         '%s', '%s', '%s', '%s', '%s',
                         'GRAMMAR', 'LOW', 'NOT_REQUIRED',
-                        'NOT_APPLICABLE', '[]', '{}', 'DETERMINISTIC',
+                        '[]', '{}', 'DETERMINISTIC',
                         'grammar-v1', 'AVAILABLE',
                         'FIX_LANGUAGE_OR_GRAMMAR', '["title"]',
                         'Исправьте локальную языковую или грамматическую проблему.',
@@ -1224,7 +1238,6 @@ class PostgresPushExportRepositoryPostgresTest {
                     quality_score, max_severity, semantic_state,
                     profile_version, rule_version,
                     model_capability_profile_version, model_fingerprint,
-                    calibration_profile_version, calibration_status,
                     recommendation_policy_version, improvement_plan_json,
                     evaluation_fingerprint, semantic_cache_policy,
                     cache_status, attempt_count, version,
@@ -1236,7 +1249,6 @@ class PostgresPushExportRepositoryPostgresTest {
                     %d, '%s', 'COMPLETED', %s, 'PASS', 91, 'LOW',
                     'NOT_REQUESTED', 1, 'push-rules-v1',
                     'push-model-capability-v1', repeat('c', 64),
-                    'push-calibration-v1', 'CALIBRATED',
                     'push-remediation-v1', %s, repeat('d', 64),
                     'ALLOW_REUSE', 'MISS', 1, 1, '%s',
                     'EXPORT_TEST_FIXTURE', 'owner-1', '%s', '%s', '%s'
@@ -1332,7 +1344,7 @@ class PostgresPushExportRepositoryPostgresTest {
         );
     }
 
-    private static ExportRow mapLegacyRow(Row row) {
+    private static ExportRow mapDirectRow(Row row) {
         try {
             return (ExportRow) EXPORT_ROW_MAPPER.invoke(repository, row);
         } catch (IllegalAccessException exception) {

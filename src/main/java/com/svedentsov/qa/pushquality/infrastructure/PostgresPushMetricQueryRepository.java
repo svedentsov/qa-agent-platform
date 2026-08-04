@@ -35,6 +35,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -1167,9 +1168,25 @@ public class PostgresPushMetricQueryRepository
             Instant from,
             Instant to
     ) {
+        return loadTrendSources(projectId, profileReference, from, to, null);
+    }
+
+    @Override
+    public Mono<List<SnapshotSource>> loadTrendSources(
+            UUID projectId,
+            String profileReference,
+            Instant from,
+            Instant to,
+            String auditApiVersion
+    ) {
+        if (auditApiVersion != null && !"V1".equals(auditApiVersion)) {
+            return Mono.error(new IllegalArgumentException(
+                    "Push audit API version must be V1"
+            ));
+        }
         DatabaseClient.GenericExecuteSpec query = database.sql("""
                         SELECT run.id
-                          FROM push_quality_product_runs_v1 run
+                          FROM push_quality_product_runs_v1_api run
                           JOIN push_evaluation_profiles profile
                             ON profile.id = run.profile_id
                            AND profile.project_id = run.project_id
@@ -1177,7 +1194,11 @@ public class PostgresPushMetricQueryRepository
                          WHERE run.project_id = :projectId
                            AND run.status = 'COMPLETED'
                            AND run.completed_at >= :from
-                           AND run.completed_at <= :to
+                            AND run.completed_at <= :to
+                            AND (
+                                :apiVersion IS NULL
+                                OR run.audit_api_version = :apiVersion
+                            )
                            AND run.run_type IN (
                                'INITIAL', 'FULL_RESCORE', 'ROW_CORRECTION'
                            )
@@ -1195,6 +1216,9 @@ public class PostgresPushMetricQueryRepository
         query = profileReference == null
                 ? query.bindNull("profileReference", String.class)
                 : query.bind("profileReference", profileReference);
+        query = auditApiVersion == null
+                ? query.bindNull("apiVersion", String.class)
+                : query.bind("apiVersion", auditApiVersion);
         return query
                 .map((row, metadata) -> row.get("id", UUID.class))
                 .all()

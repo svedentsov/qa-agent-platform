@@ -84,8 +84,9 @@ public class PostgresPushExportRepository implements ExportRepository {
                    r.cluster_id, r.requires_human_review,
                    r.profile_version, r.rule_version,
                    r.model_capability_profile_version, r.model_fingerprint,
-                   r.calibration_profile_version,
                    r.recommendation_policy_version,
+                   r.display_metrics_json -> 'evaluatorResults'
+                       AS evaluator_results,
                    COALESCE((
                        SELECT jsonb_agg(x.rule_code ORDER BY x.rule_code)
                          FROM (
@@ -128,13 +129,7 @@ public class PostgresPushExportRepository implements ExportRepository {
                                'validationStatus',
                                    f.remediation_validation_status,
                                'definitionVersion',
-                                   f.remediation_definition_version,
-                               'calibrationStatus',
-                                   f.calibration_status,
-                               'calibratedReliability',
-                                   f.calibrated_reliability,
-                               'calibrationProfileVersion',
-                                   f.calibration_profile_version
+                                   f.remediation_definition_version
                            ))
                            ORDER BY f.rule_code, f.id
                        )
@@ -317,7 +312,6 @@ public class PostgresPushExportRepository implements ExportRepository {
                                e.profile_version, e.rule_version,
                                e.model_capability_profile_version,
                                e.model_fingerprint,
-                               e.calibration_profile_version,
                                e.recommendation_policy_version,
                                c.content_hash, c.encrypted_artifact_locator,
                                requested.logical_order,
@@ -399,10 +393,6 @@ public class PostgresPushExportRepository implements ExportRepository {
                                 String.class
                         ),
                         row.get("model_fingerprint", String.class),
-                        row.get(
-                                "calibration_profile_version",
-                                String.class
-                        ),
                         row.get(
                                 "recommendation_policy_version",
                                 String.class
@@ -1124,11 +1114,11 @@ public class PostgresPushExportRepository implements ExportRepository {
                         String.class
                 ),
                 row.get("model_fingerprint", String.class),
-                row.get("calibration_profile_version", String.class),
                 row.get(
                         "recommendation_policy_version",
                         String.class
-                )
+                ),
+                nullableJsonString(row.get("evaluator_results"))
         );
     }
 
@@ -1249,6 +1239,10 @@ public class PostgresPushExportRepository implements ExportRepository {
         } catch (Exception exception) {
             throw new IllegalStateException("Stored export evidence is invalid", exception);
         }
+    }
+
+    private String nullableJsonString(Object raw) {
+        return raw == null ? null : jsonString(raw);
     }
 
     private JsonNode jsonNode(Object raw) {

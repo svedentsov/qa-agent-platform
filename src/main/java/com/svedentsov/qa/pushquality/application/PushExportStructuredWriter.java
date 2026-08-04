@@ -257,15 +257,22 @@ public final class PushExportStructuredWriter {
                 "modelFingerprint",
                 row.modelFingerprint()
         );
-        nullableString(
-                generator,
-                "calibrationProfileVersion",
-                row.calibrationProfileVersion()
-        );
         generator.writeStringField(
                 "recommendationPolicyVersion",
                 row.recommendationPolicyVersion()
         );
+        if (row.evaluatorResultsJson() != null) {
+            JsonNode evaluatorResults = json.readTree(
+                    row.evaluatorResultsJson()
+            );
+            if (evaluatorResults == null || !evaluatorResults.isArray()) {
+                throw new IllegalStateException(
+                        "Export evaluator results must be a JSON array"
+                );
+            }
+            generator.writeFieldName("evaluatorResults");
+            generator.writeTree(evaluatorResults);
+        }
         generator.writeBooleanField(
                 "generatedRewriteAvailable",
                 false

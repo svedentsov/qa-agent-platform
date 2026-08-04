@@ -1,6 +1,8 @@
 package com.svedentsov.qa.pushquality.api;
 
 import com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService;
+import com.svedentsov.qa.pushquality.application
         .PushScoreExplanationService;
 import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
         .ScoreExplanation;
@@ -20,17 +22,23 @@ import reactor.core.publisher.Mono;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Score arithmetic and explicitly authorized private LLM trace reads. */
+import static com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService.ApiVersion.V1;
+
+/** V1 score arithmetic and explicitly authorized private LLM trace reads. */
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "Push Quality Score Explanation")
 public final class PushScoreExplanationController {
 
+    private final PushAuditTransportVersionService versions;
     private final PushScoreExplanationService explanations;
 
     public PushScoreExplanationController(
+            PushAuditTransportVersionService versions,
             PushScoreExplanationService explanations
     ) {
+        this.versions = Objects.requireNonNull(versions, "versions");
         this.explanations = Objects.requireNonNull(
                 explanations,
                 "explanations"
@@ -45,7 +53,8 @@ public final class PushScoreExplanationController {
     public Mono<ResponseEntity<ScoreExplanation>> explanation(
             @PathVariable UUID runId
     ) {
-        return explanations.explain(runId)
+        return versions.requireRun(runId, V1)
+                .then(explanations.explain(runId))
                 .map(body -> ResponseEntity.ok()
                         .cacheControl(CacheControl.noStore())
                         .body(body));
@@ -64,15 +73,15 @@ public final class PushScoreExplanationController {
             @PathVariable UUID rowEvaluationId,
             @PathVariable UUID stageAttemptId
     ) {
-        return explanations.exchange(
+        return versions.requireRun(runId, V1)
+                .then(explanations.exchange(
                         runId,
                         rowId,
                         rowEvaluationId,
                         stageAttemptId
-                )
+                ))
                 .map(body -> ResponseEntity.ok()
                         .cacheControl(CacheControl.noStore())
                         .body(body));
     }
 }
-

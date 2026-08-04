@@ -6,6 +6,7 @@ import {
 } from '@fluentui/react-components';
 import {
   ArrowClockwise20Regular,
+  Open16Regular,
   Open20Regular,
 } from '@fluentui/react-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -51,8 +52,9 @@ type Props = {
   projectId: string;
   runId: string;
   sourceState: string;
-  view?: 'all' | 'metrics' | 'findings' | 'sourceRows';
+  view?: 'all' | 'metrics' | 'findings' | 'sourceRows' | 'unified';
   onOpenFindings?: () => void;
+  sourceRowsSectionId?: string;
 };
 
 const EMPTY_FILTERS: PushRowFilters = {};
@@ -61,6 +63,13 @@ type MetricBucket = {
   key: string;
   value: number;
   rate: number | null;
+};
+
+type MetricDistributionRow = {
+  id: string;
+  metric: PushMetricResult;
+  definition: PushMetricPresentationDefinition;
+  buckets: MetricBucket[];
 };
 
 const FILTER_KEYS: (keyof PushRowFilters)[] = [
@@ -225,6 +234,91 @@ const metricPopulation = (metric: PushMetricResult): string => (
   }`
 );
 
+const bucketValueText = (bucket: MetricBucket): string => (
+  bucket.value.toLocaleString('ru-RU')
+);
+
+const bucketRateText = (bucket: MetricBucket): string | null => (
+  bucket.rate == null
+    ? null
+    : `${(bucket.rate * 100).toLocaleString('ru-RU', {
+      maximumFractionDigits: 2,
+    })}%`
+);
+
+const MetricDistributionCell: React.FC<{
+  row: MetricDistributionRow;
+  onDrilldown: (
+    definition: PushMetricPresentationDefinition,
+    key: string,
+  ) => void;
+}> = ({ row, onDrilldown }) => {
+  if (row.buckets.length === 0) {
+    const reason = row.metric.reasonCode
+      ? `${pushReasonLabel(row.metric.reasonCode)} · ${row.metric.reasonCode}`
+      : 'Нет данных';
+    return <span className={styles.metricDistributionEmpty}>{reason}</span>;
+  }
+
+  return (
+    <div
+      className={styles.metricDistributionCell}
+      aria-label={`${row.definition.label}: ${row.buckets.map((bucket) => {
+        const rate = bucketRateText(bucket);
+        return `${bucket.key} ${bucketValueText(bucket)}${rate ? `, ${rate}` : ''}`;
+      }).join('; ')}`}
+    >
+      {row.buckets.map((bucket) => {
+        const rate = bucketRateText(bucket);
+        const interactive = Boolean(row.definition.drilldownFilter);
+        const content = (
+          <>
+            {bucket.rate != null && bucket.rate > 0 && (
+              <span
+                className={styles.metricDistributionFill}
+                style={{
+                  width: `${Math.min(100, bucket.rate * 100)}%`,
+                }}
+                aria-hidden="true"
+              />
+            )}
+            <span className={styles.metricDistributionBucketContent}>
+              <span className={styles.metricDistributionBucketLabel}>
+                {bucket.key}
+              </span>
+              <strong>{bucketValueText(bucket)}</strong>
+              {rate && <small>{rate}</small>}
+              {interactive && <Open16Regular aria-hidden="true" />}
+            </span>
+          </>
+        );
+
+        return interactive ? (
+          <button
+            key={bucket.key}
+            type="button"
+            className={styles.metricDistributionBucket}
+            aria-label={`Показать строки: ${bucket.key}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onDrilldown(row.definition, bucket.key);
+            }}
+          >
+            {content}
+          </button>
+        ) : (
+          <span
+            key={bucket.key}
+            className={styles.metricDistributionBucket}
+          >
+            {content}
+          </span>
+        );
+      })}
+    </div>
+  );
+};
+
 const trendValue = (metric: PushMetricResult): number | null => {
   if (metric.status === 'N/A' || metric.status === 'EMPTY') return null;
   if (metric.valueType === 'QUANTILES') return asNumber(metric.p50);
@@ -273,6 +367,46 @@ const METRIC_REGISTRY_COLUMNS: ColumnDef<PushMetricResult>[] = [
     visible: true,
     order: 3,
     render: metric => pushMachineValueLabel(metric.status),
+  },
+];
+
+const KPI_COLUMNS: ColumnDef<PushMetricResult>[] = [
+  {
+    key: 'metricKey',
+    label: 'Показатель',
+    width: 'minmax(200px, 1.4fr)',
+    sortable: true,
+    visible: true,
+    order: 0,
+    render: metric => pushMetricPresentation(metric).label,
+  },
+  {
+    key: 'status',
+    label: 'Статус',
+    width: 'minmax(100px, 0.7fr)',
+    sortable: true,
+    visible: true,
+    order: 1,
+    render: metric => pushMachineValueLabel(metric.status),
+  },
+  {
+    key: 'value',
+    label: 'Значение',
+    width: 'minmax(110px, 0.8fr)',
+    sortable: false,
+    visible: true,
+    order: 2,
+    align: 'right',
+    render: metric => <strong>{metricValue(metric)}</strong>,
+  },
+  {
+    key: 'population',
+    label: 'Оценено / допустимо / всего',
+    width: 'minmax(180px, 1fr)',
+    sortable: false,
+    visible: true,
+    order: 3,
+    render: metric => metricPopulation(metric),
   },
 ];
 
@@ -391,145 +525,13 @@ const TREND_COLUMNS: ColumnDef<PushTrendPoint>[] = [
   },
 ];
 
-const KpiCard: React.FC<{
-  definition: PushMetricPresentationDefinition;
-  metric: PushMetricResult;
-}> = ({ definition, metric }) => (
-  <article
-    className={`${styles.metricKpi} ${
-      definition.group === 'safety' ? styles.metricKpiCritical : ''
-    }`}
-  >
-    <span>{definition.label}</span>
-    <strong>{metricValue(metric)}</strong>
-    <small>
-      {statusText(metric)} · охват {metricPopulation(metric)}
-    </small>
-  </article>
-);
-
-const MetricChart: React.FC<{
-  definition: PushMetricPresentationDefinition;
-  metric: PushMetricResult;
-  onDrilldown: (definition: PushMetricPresentationDefinition, key: string) => void;
-}> = ({ definition, metric, onDrilldown }) => {
-  const buckets = metricBuckets(metric);
-  const maxValue = Math.max(1, ...buckets.map((bucket) => bucket.value));
-  const bucketColumns = useMemo<ColumnDef<MetricBucket>[]>(() => [
-    {
-      key: 'key',
-      label: 'Категория / интервал',
-      width: 'minmax(180px, 1.2fr)',
-      sortable: true,
-      visible: true,
-      order: 0,
-    },
-    {
-      key: 'value',
-      label: 'Значение',
-      width: 'minmax(100px, 0.6fr)',
-      sortable: true,
-      visible: true,
-      order: 1,
-      align: 'right',
-      render: bucket => bucket.value.toLocaleString('ru-RU'),
-    },
-    {
-      key: 'rate',
-      label: 'Доля',
-      width: 'minmax(100px, 0.6fr)',
-      sortable: true,
-      visible: true,
-      order: 2,
-      align: 'right',
-      render: bucket => bucket.rate == null
-        ? 'Нет данных'
-        : `${(bucket.rate * 100).toLocaleString('ru-RU', {
-          maximumFractionDigits: 2,
-        })}%`,
-    },
-  ], []);
-  return (
-    <article className={styles.metricChart}>
-      <header>
-        <div>
-          <h3>{definition.label}</h3>
-          <span>
-            {statusText(metric)} · охват {metricPopulation(metric)}
-          </span>
-        </div>
-        <code>{metric.metricKey}</code>
-      </header>
-      {buckets.length === 0 ? (
-        <MessageBar intent={metric.status === 'N/A' ? 'warning' : 'info'}>
-          <MessageBarBody>
-            {pushMachineValueLabel(metric.status)}:{' '}
-            {metric.reasonCode
-              ? (
-                <>
-                  {pushReasonLabel(metric.reasonCode)}{' '}
-                  <code>{metric.reasonCode}</code>
-                </>
-              )
-              : 'данные отсутствуют'}
-          </MessageBarBody>
-        </MessageBar>
-      ) : (
-        <>
-          <div
-            className={styles.metricBars}
-            role="img"
-            aria-label={`${definition.label}: ${buckets.map((bucket) => (
-              `${bucket.key} ${bucket.value}`
-            )).join(', ')}`}
-          >
-            {buckets.map((bucket) => (
-              <div className={styles.metricBarRow} key={bucket.key}>
-                <span title={bucket.key}>{bucket.key}</span>
-                <div aria-hidden="true">
-                  <i style={{
-                    width: `${Math.max(2, (bucket.value / maxValue) * 100)}%`,
-                  }} />
-                </div>
-                <strong>{bucket.value.toLocaleString('ru-RU')}</strong>
-              </div>
-            ))}
-          </div>
-          <details className={styles.metricFallback}>
-            <summary>Табличное представление</summary>
-            <PushDataTable<MetricBucket>
-              framed
-              tableId={`push-quality-metric-buckets-${metric.metricKey}-v2`}
-              ariaLabel={`${definition.label}, резервное табличное представление`}
-              data={buckets}
-              defaultColumns={bucketColumns}
-              getItemId={bucket => bucket.key}
-              pagination={false}
-              onRowClick={definition.drilldownFilter
-                ? bucket => onDrilldown(definition, bucket.key)
-                : undefined}
-              getAdditionalContextMenuItems={definition.drilldownFilter
-                ? (bucket): ContextMenuItem[] => [{
-                    key: 'open',
-                    label: 'Показать строки',
-                    icon: <Open20Regular />,
-                    onClick: () => onDrilldown(definition, bucket.key),
-                  }]
-                : undefined}
-            />
-          </details>
-        </>
-      )}
-    </article>
-  );
-};
-
 export const PushMetricDashboard: React.FC<Props> = ({
   projectId,
   runId,
   sourceState,
   view = 'all',
   onOpenFindings,
+  sourceRowsSectionId,
 }) => {
   const { pathname, search, replace } = useRouter();
   const filters = useMemo(() => filtersFromSearch(search), [search]);
@@ -548,7 +550,7 @@ export const PushMetricDashboard: React.FC<Props> = ({
     freshMountSnapshot.current = { runId, ready: false };
     snapshotAnchor.current = null;
   }
-  const focusFindingsAfterDrilldown = useRef(false);
+  const focusResultsAfterDrilldown = useRef(false);
   const trendRange = useMemo(() => {
     const to = new Date();
     const from = new Date(to);
@@ -590,12 +592,14 @@ export const PushMetricDashboard: React.FC<Props> = ({
       trendMetricKey,
       trendRange.from,
       trendRange.to,
+      runId,
     ),
     queryFn: () => getPushMetricTrends(
       projectId,
       trendMetricKey,
       trendRange.from,
       trendRange.to,
+      runId,
     ),
     enabled: Boolean(projectId),
     ...pushIdentityQuery,
@@ -619,7 +623,7 @@ export const PushMetricDashboard: React.FC<Props> = ({
     key: string,
   ) => {
     if (!definition.drilldownFilter) return;
-    focusFindingsAfterDrilldown.current = true;
+    focusResultsAfterDrilldown.current = true;
     setFilters({
       ...filters,
       [definition.drilldownFilter]:
@@ -640,10 +644,14 @@ export const PushMetricDashboard: React.FC<Props> = ({
     ? dashboard.data
     : undefined;
   useEffect(() => {
-    if (!data || !focusFindingsAfterDrilldown.current) return;
-    focusFindingsAfterDrilldown.current = false;
-    document.getElementById('push-findings-title')?.focus();
-  }, [data]);
+    if (!data || !focusResultsAfterDrilldown.current) return;
+    focusResultsAfterDrilldown.current = false;
+    document.getElementById(
+      view === 'unified' || view === 'sourceRows'
+        ? 'push-source-rows-title'
+        : 'push-findings-title',
+    )?.focus();
+  }, [data, view]);
   const coverage = data
     ? pushMetricPresentationCoverage(data.metrics)
     : null;
@@ -668,8 +676,7 @@ export const PushMetricDashboard: React.FC<Props> = ({
   const trendSegments = new Set(
     trends.data?.points.map((point) => point.segment) ?? [],
   );
-  const exactMetricColumns = useMemo<ColumnDef<PushMetricResult>[]>(() => [
-    {
+  const exactMetricColumns = useMemo<ColumnDef<PushMetricResult>[]>(() => [{
       key: 'metricKey',
       label: 'Метрика',
       width: 'minmax(220px, 1.2fr)',
@@ -705,7 +712,31 @@ export const PushMetricDashboard: React.FC<Props> = ({
       order: 3,
       render: metric => metricPopulation(metric),
     },
-  ], []);
+    {
+      key: 'action',
+      label: 'Действие',
+      width: 'minmax(150px, 0.7fr)',
+      sortable: false,
+      visible: true,
+      order: 4,
+      render: metric => {
+        const definition = pushMetricPresentation(metric);
+        return definition.drilldownFilter ? (
+          <Button
+            appearance="subtle"
+            icon={<Open20Regular />}
+            aria-label={`Показать строки: ${definition.label}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              drilldown(definition, 'true');
+            }}
+          >
+            Показать строки
+          </Button>
+        ) : null;
+      },
+    },
+  ], [drilldown]);
 
   const drilldownMetric = useCallback((metric: PushMetricResult) => {
     const definition = pushMetricPresentation(metric);
@@ -724,10 +755,74 @@ export const PushMetricDashboard: React.FC<Props> = ({
       onClick: () => drilldown(definition, 'true'),
     }] : [];
   }, [drilldown]);
+  const distributionRows = useMemo<MetricDistributionRow[]>(() => (
+    charts.map((metric) => ({
+      id: metric.metricKey,
+      metric,
+      definition: pushMetricPresentation(metric),
+      buckets: metricBuckets(metric),
+    }))
+  ), [charts]);
+  const distributionColumns = useMemo<ColumnDef<MetricDistributionRow>[]>(() => [
+    {
+      key: 'metric',
+      label: 'Показатель',
+      width: 'minmax(180px, 1.1fr)',
+      sortable: true,
+      visible: true,
+      order: 0,
+      render: row => (
+        <span className={styles.metricDistributionIdentity}>
+          <span>{row.definition.label}</span>
+          <code title={row.metric.metricKey}>{row.metric.metricKey}</code>
+        </span>
+      ),
+    },
+    {
+      key: 'distribution',
+      label: 'Распределение',
+      width: 'minmax(280px, 2fr)',
+      sortable: false,
+      visible: true,
+      order: 1,
+      render: row => (
+        <MetricDistributionCell row={row} onDrilldown={drilldown} />
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Статус',
+      width: 'minmax(95px, 0.65fr)',
+      sortable: true,
+      visible: true,
+      order: 2,
+      render: row => (
+        <span
+          className={styles.metricDistributionStatus}
+          data-status={row.metric.status}
+        >
+          {statusText(row.metric)}
+        </span>
+      ),
+    },
+    {
+      key: 'population',
+      label: 'Охват',
+      width: 'minmax(110px, 0.7fr)',
+      sortable: false,
+      visible: true,
+      order: 3,
+      render: row => (
+        <span title="Оценено / допустимо / всего">
+          {metricPopulation(row.metric)}
+        </span>
+      ),
+    },
+  ], [drilldown]);
 
   return (
     <>
-      {(view === 'all' || view === 'metrics') && (
+      {(view === 'all' || view === 'metrics' || view === 'unified') && (
         <>
       <section className={styles.card} aria-labelledby="push-metrics-title">
         <div className={styles.sectionHeading}>
@@ -821,29 +916,31 @@ export const PushMetricDashboard: React.FC<Props> = ({
 
             <section aria-labelledby="push-kpi-title">
               <h3 id="push-kpi-title">Ключевые показатели</h3>
-              <div className={styles.metricKpiGrid}>
-                {kpis.map((metric) => (
-                  <KpiCard
-                    key={metric.metricKey}
-                    definition={pushMetricPresentation(metric)}
-                    metric={metric}
-                  />
-                ))}
-              </div>
+              <PushDataTable<PushMetricResult>
+                framed
+                tableId="push-quality-key-metrics-v1"
+                ariaLabel="Ключевые показатели аудита push-контента"
+                data={kpis}
+                defaultColumns={KPI_COLUMNS}
+                getItemId={metric => metric.metricKey}
+                pagination={false}
+                emptyMessage="Ключевые показатели для текущего среза отсутствуют"
+              />
             </section>
 
             <section aria-labelledby="push-chart-title">
               <h3 id="push-chart-title">Распределения и состав</h3>
-              <div className={styles.metricChartGrid}>
-                {charts.map((metric) => (
-                  <MetricChart
-                    key={metric.metricKey}
-                    definition={pushMetricPresentation(metric)}
-                    metric={metric}
-                    onDrilldown={drilldown}
-                  />
-                ))}
-              </div>
+              <PushDataTable<MetricDistributionRow>
+                framed
+                className={styles.metricDistributionTable}
+                tableId="push-quality-distribution-metrics-v1"
+                ariaLabel="Распределения и состав показателей аудита"
+                data={distributionRows}
+                defaultColumns={distributionColumns}
+                getItemId={row => row.id}
+                pagination={false}
+                emptyMessage="Для текущего среза распределения отсутствуют"
+              />
             </section>
 
             {tables.length > 0 && (
@@ -968,25 +1065,6 @@ export const PushMetricDashboard: React.FC<Props> = ({
         )}
       </section>
 
-      <section className={styles.card} aria-labelledby="push-ops-link-title">
-        <div className={styles.sectionHeading}>
-          <div>
-            <h2 id="push-ops-link-title">Операционные метрики — отдельно</h2>
-            <p>
-              Пропускная способность, задержки, ошибки, очередь и телеметрия
-              модели и кеша не смешиваются с качеством конкретного CSV.
-            </p>
-          </div>
-          <a
-            className={styles.exportLink}
-            href={`/ai-agent-testing/push-quality/operations?projectId=${
-              encodeURIComponent(projectId)
-            }`}
-          >
-            Открыть операционный дашборд
-          </a>
-        </div>
-      </section>
         </>
       )}
 
@@ -1008,6 +1086,22 @@ export const PushMetricDashboard: React.FC<Props> = ({
           sourceState={sourceState}
           snapshotToken={data.snapshotToken}
         />
+      )}
+      {view === 'unified' && data && (
+        <section
+          id={sourceRowsSectionId}
+          className={styles.runReportSection}
+          aria-label="Строки файла"
+        >
+          <PushSourceRowsTable
+            runId={runId}
+            live={false}
+            sourceState={sourceState}
+            snapshotToken={data.snapshotToken}
+            filters={filters}
+            onFiltersChange={setFilters}
+          />
+        </section>
       )}
     </>
   );

@@ -17,21 +17,22 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.V
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileScorePolicy;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ProfileEvaluationResult;
+        .EvaluatorResultEnvelope;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ProfileEvaluationStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .PromptBindingStatus;
+        .EvaluatorResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.EnumMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -180,66 +181,192 @@ class PushEvaluationAggregatorTest {
     }
 
     @Test
-    void managedProfileUsesConfiguredWeightsAndReweightsUnavailableChecks() {
-        EnumMap<SemanticTaskType, Integer> weights =
-                new EnumMap<>(SemanticTaskType.class);
-        weights.put(SemanticTaskType.CLAIM_EXTRACT, 50);
-        weights.put(SemanticTaskType.LANGUAGE_RELATION_EVALUATE, 20);
-        weights.put(SemanticTaskType.TONE_SAFETY_CLASSIFY, 10);
-        weights.put(SemanticTaskType.FINDING_VERIFY, 10);
-        weights.put(SemanticTaskType.REMEDIATION_PLAN, 10);
-        ProfileScorePolicy policy = new ProfileScorePolicy(
-                weights,
+    void commonPolicyUsesOpenCodesAndReweightsUnavailableEvaluators() {
+        ProfileScorePolicy policy = policy(
                 70,
-                75,
-                "REVIEW"
+                "CHECK_CLARITY",
+                "CHECK_BREVITY",
+                "CHECK_BRAND"
         );
-        List<ProfileEvaluationResult> evaluations = List.of(
-                calculated(
-                        "claims",
-                        SemanticTaskType.CLAIM_EXTRACT,
-                        20,
-                        50
-                ),
-                calculated(
-                        "language",
-                        SemanticTaskType.LANGUAGE_RELATION_EVALUATE,
-                        100,
-                        20
-                ),
-                unavailable(
-                        "tone",
-                        SemanticTaskType.TONE_SAFETY_CLASSIFY,
-                        10
-                ),
-                unavailable(
-                        "verification",
-                        SemanticTaskType.FINDING_VERIFY,
-                        10
-                ),
-                unavailable(
-                        "remediation",
-                        SemanticTaskType.REMEDIATION_PLAN,
-                        10
-                )
+        List<EvaluatorResultEnvelope> evaluations = List.of(
+                completed("CHECK_CLARITY", 20),
+                completed("CHECK_BREVITY", 100),
+                unavailable("CHECK_BRAND")
         );
 
-        var decision = aggregator.aggregateProfileRow(
-                new RowInput(
-                        UUID.randomUUID(),
-                        List.of(),
-                        Map.of(),
-                        false
-                ),
+        var decision = aggregator.aggregateEvaluatorRow(
+                evaluatorInput(),
+                evaluations,
+                policy
+        );
+
+        assertThat(policy.weights()).containsExactlyInAnyOrderEntriesOf(
+                Map.of(
+                        "CHECK_CLARITY", 1,
+                        "CHECK_BREVITY", 1,
+                        "CHECK_BRAND", 1
+                )
+        );
+        assertThat(decision.softScore().total())
+                .isEqualByComparingTo("60.000");
+        assertThat(decision.softScore().dimensions())
+                .containsOnlyKeys("check_clarity", "check_brevity");
+        assertThat(decision.softScore().definitionVersion()).isEqualTo(
+                PushSoftScoringAdapter.EVALUATOR_SCORE_DEFINITION_VERSION
+        );
+        assertThat(decision.verdict()).isEqualTo(Verdict.REVIEW);
+    }
+
+    @Test
+    void savedRowThresholdChangesVerdictForTheSameEvaluatorResults() {
+        List<EvaluatorResultEnvelope> evaluations = List.of(
+                completed("CHECK_CLARITY", 75),
+                completed("CHECK_BREVITY", 75)
+        );
+
+        var lowerThreshold = aggregator.aggregateEvaluatorRow(
+                evaluatorInput(),
+                evaluations,
+                policy(70, "CHECK_CLARITY", "CHECK_BREVITY")
+        );
+        var higherThreshold = aggregator.aggregateEvaluatorRow(
+                evaluatorInput(),
+                evaluations,
+                policy(80, "CHECK_CLARITY", "CHECK_BREVITY")
+        );
+
+        assertThat(lowerThreshold.softScore().total())
+                .isEqualByComparingTo(higherThreshold.softScore().total());
+        assertThat(lowerThreshold.verdict()).isEqualTo(Verdict.PASS);
+        assertThat(higherThreshold.verdict()).isEqualTo(Verdict.REVIEW);
+    }
+
+    @ParameterizedTest(name = "scores {0} produce {1} at a zero profile threshold")
+    @MethodSource("zeroThresholdScoreCases")
+    void zeroProfileThresholdCannotTurnViolationIntoPass(
+            List<EvaluatorResultEnvelope> evaluations,
+            Verdict expectedVerdict,
+            String expectedScore
+    ) {
+        var decision = aggregator.aggregateEvaluatorRow(
+                evaluatorInput(),
+                evaluations,
+                policy(0, "CHECK_CLARITY", "CHECK_BRAND")
+        );
+
+        assertThat(decision.softScore().total())
+                .isEqualByComparingTo(expectedScore);
+        assertThat(decision.verdict()).isEqualTo(expectedVerdict);
+        assertThat(decision.requiresHumanReview())
+                .isEqualTo(expectedVerdict == Verdict.REVIEW);
+    }
+
+    @Test
+    void evaluatorRowsWithoutSavedPolicyKeepPlatformDefaultThresholds() {
+        var decision = aggregator.aggregateEvaluatorRow(
+                evaluatorInput(),
+                List.of(completed("CHECK_CLARITY", 75))
+        );
+
+        assertThat(decision.softScore().total())
+                .isEqualByComparingTo("75.000");
+        assertThat(decision.verdict()).isEqualTo(Verdict.WARN);
+    }
+
+    @Test
+    void abstainedAndUnavailableEvaluatorsCannotSilentlyPass() {
+        ProfileScorePolicy policy = policy(
+                90,
+                "CHECK_CLARITY",
+                "CHECK_BRAND",
+                "CHECK_CONTEXT"
+        );
+        List<EvaluatorResultEnvelope> evaluations = List.of(
+                completed("CHECK_CLARITY", 100),
+                abstained("CHECK_BRAND"),
+                unavailable("CHECK_CONTEXT")
+        );
+
+        var decision = aggregator.aggregateEvaluatorRow(
+                evaluatorInput(),
                 evaluations,
                 policy
         );
 
         assertThat(decision.softScore().total())
-                .isEqualByComparingTo("42.857");
+                .isEqualByComparingTo("100.000");
         assertThat(decision.softScore().dimensions())
-                .containsOnlyKeys("claims", "language");
+                .containsOnlyKeys("check_clarity");
         assertThat(decision.verdict()).isEqualTo(Verdict.REVIEW);
+        assertThat(decision.requiresHumanReview()).isTrue();
+    }
+
+    @ParameterizedTest(name = "applicable evaluator status {0} requires review")
+    @MethodSource("applicableFailureStatuses")
+    void applicableFailureStatusesCannotSilentlyPass(
+            EvaluatorResultStatus status
+    ) {
+        EvaluatorResultEnvelope incomplete = switch (status) {
+            case ABSTAINED -> abstained("CHECK_CONTEXT");
+            case UNAVAILABLE -> unavailable("CHECK_CONTEXT");
+            case FAILED -> failed("CHECK_CONTEXT");
+            default -> throw new IllegalArgumentException(
+                    "test case is not an applicable failure status"
+            );
+        };
+
+        var decision = aggregator.aggregateEvaluatorRow(
+                evaluatorInput(),
+                List.of(completed("CHECK_CLARITY", 100), incomplete),
+                policy(0, "CHECK_CLARITY", "CHECK_CONTEXT")
+        );
+
+        assertThat(decision.softScore().total())
+                .isEqualByComparingTo("100.000");
+        assertThat(decision.verdict()).isEqualTo(Verdict.REVIEW);
+        assertThat(decision.requiresHumanReview()).isTrue();
+    }
+
+    @Test
+    void skippedNotApplicableEvaluatorDoesNotDegradeCompletedScore() {
+        var decision = aggregator.aggregateEvaluatorRow(
+                evaluatorInput(),
+                List.of(
+                        completed("CHECK_CLARITY", 100),
+                        skipped("CHECK_CONTEXT")
+                ),
+                policy(0, "CHECK_CLARITY", "CHECK_CONTEXT")
+        );
+
+        assertThat(decision.softScore().total())
+                .isEqualByComparingTo("100.000");
+        assertThat(decision.verdict()).isEqualTo(Verdict.PASS);
+        assertThat(decision.requiresHumanReview()).isFalse();
+    }
+
+    @Test
+    void rejectsMissingPolicyCoverageAndRowsWithoutCompletedEvaluators() {
+        ProfileScorePolicy policy = policy(
+                70,
+                "CHECK_CLARITY",
+                "CHECK_BRAND"
+        );
+        assertThatThrownBy(() -> aggregator.aggregateEvaluatorRow(
+                evaluatorInput(),
+                List.of(completed("CHECK_CLARITY", 100)),
+                policy
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("coverage");
+
+        assertThatThrownBy(() -> aggregator.aggregateEvaluatorRow(
+                evaluatorInput(),
+                List.of(
+                        unavailable("CHECK_CLARITY"),
+                        abstained("CHECK_BRAND")
+                ),
+                policy
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("completed evaluator");
     }
 
     @Test
@@ -301,56 +428,148 @@ class PushEvaluationAggregatorTest {
         );
     }
 
-    private static ProfileEvaluationResult calculated(
-            String code,
-            SemanticTaskType taskType,
-            int score,
-            int weight
+    private static RowInput evaluatorInput() {
+        return new RowInput(UUID.randomUUID(), List.of(), Map.of(), false);
+    }
+
+    private static ProfileScorePolicy policy(
+            int rowThreshold,
+            String... evaluatorCodes
     ) {
-        return new ProfileEvaluationResult(
+        Map<String, Integer> weights = java.util.Arrays.stream(evaluatorCodes)
+                .collect(java.util.stream.Collectors.toMap(
+                        code -> code,
+                        ignored -> 1
+                ));
+        return new ProfileScorePolicy(weights, rowThreshold, 75, "REVIEW");
+    }
+
+    private static EvaluatorResultEnvelope completed(
+            String code,
+            int score
+    ) {
+        return evaluatorResult(
                 code,
-                taskType,
-                ProfileEvaluationStatus.CALCULATED,
-                BigDecimal.valueOf(score),
-                weight,
-                BigDecimal.valueOf(weight),
+                EvaluatorResultStatus.COMPLETED,
+                true,
+                "COMPLIANT",
                 BigDecimal.valueOf(score)
-                        .multiply(BigDecimal.valueOf(weight))
-                        .movePointLeft(2),
-                0,
-                0,
-                "TEST_FORMULA",
-                "TEST_EXPLANATION",
-                "built-in:test-v1",
-                "a".repeat(64),
-                "built-in:test-v1",
-                "a".repeat(64),
-                PromptBindingStatus.MATCH
         );
     }
 
-    private static ProfileEvaluationResult unavailable(
-            String code,
-            SemanticTaskType taskType,
-            int weight
-    ) {
-        return new ProfileEvaluationResult(
+    private static EvaluatorResultEnvelope unavailable(String code) {
+        return evaluatorResult(
                 code,
-                taskType,
-                ProfileEvaluationStatus.UNAVAILABLE,
+                EvaluatorResultStatus.UNAVAILABLE,
+                true,
                 null,
-                weight,
-                null,
-                null,
-                0,
-                0,
-                "TEST_FORMULA",
-                "TEST_UNAVAILABLE",
-                "built-in:test-v1",
-                "a".repeat(64),
-                "built-in:test-v1",
-                "a".repeat(64),
-                PromptBindingStatus.MATCH
+                null
         );
     }
+
+    private static EvaluatorResultEnvelope failed(String code) {
+        return evaluatorResult(
+                code,
+                EvaluatorResultStatus.FAILED,
+                true,
+                null,
+                null
+        );
+    }
+
+    private static EvaluatorResultEnvelope skipped(String code) {
+        return evaluatorResult(
+                code,
+                EvaluatorResultStatus.SKIPPED,
+                false,
+                null,
+                null
+        );
+    }
+
+    private static EvaluatorResultEnvelope abstained(String code) {
+        return evaluatorResult(
+                code,
+                EvaluatorResultStatus.ABSTAINED,
+                true,
+                "ABSTAIN",
+                null
+        );
+    }
+
+    private static EvaluatorResultEnvelope evaluatorResult(
+            String code,
+            EvaluatorResultStatus status,
+            boolean applicable,
+            String outcome,
+            BigDecimal score
+    ) {
+        return new EvaluatorResultEnvelope(
+                code,
+                UUID.nameUUIDFromBytes(code.getBytes(
+                        java.nio.charset.StandardCharsets.UTF_8
+                )),
+                1,
+                "a".repeat(64),
+                "CONTENT_QUALITY",
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                status,
+                applicable,
+                EvaluatorResultEnvelope.RESULT_SCHEMA_VERSION,
+                outcome,
+                status == EvaluatorResultStatus.COMPLETED
+                        ? "RULE_COMPLIANT"
+                        : status == EvaluatorResultStatus.ABSTAINED
+                        ? "MANUAL_REVIEW_REQUIRED"
+                        : status == EvaluatorResultStatus.SKIPPED
+                        ? "EVALUATOR_NOT_APPLICABLE"
+                        : status == EvaluatorResultStatus.FAILED
+                        ? "EVALUATOR_EXECUTION_FAILED"
+                        : "EVALUATOR_NOT_CALLED",
+                score,
+                null,
+                null,
+                status == EvaluatorResultStatus.COMPLETED
+                        ? "DECISION_ELIGIBLE"
+                        : "NOT_AVAILABLE"
+        );
+    }
+
+    private static Stream<Arguments> zeroThresholdScoreCases() {
+        return Stream.of(
+                Arguments.of(
+                        List.of(
+                                completed("CHECK_CLARITY", 100),
+                                completed("CHECK_BRAND", 100)
+                        ),
+                        Verdict.PASS,
+                        "100.000"
+                ),
+                Arguments.of(
+                        List.of(
+                                completed("CHECK_CLARITY", 100),
+                                completed("CHECK_BRAND", 0)
+                        ),
+                        Verdict.REVIEW,
+                        "50.000"
+                ),
+                Arguments.of(
+                        List.of(
+                                completed("CHECK_CLARITY", 0),
+                                completed("CHECK_BRAND", 0)
+                        ),
+                        Verdict.REVIEW,
+                        "0.000"
+                )
+        );
+    }
+
+    private static Stream<Arguments> applicableFailureStatuses() {
+        return Stream.of(
+                Arguments.of(EvaluatorResultStatus.ABSTAINED),
+                Arguments.of(EvaluatorResultStatus.UNAVAILABLE),
+                Arguments.of(EvaluatorResultStatus.FAILED)
+        );
+    }
+
 }

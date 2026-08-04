@@ -26,7 +26,6 @@ class PushOperationalMetricCatalogTest {
             "push_evaluation_semantic_stage_attempts_total",
             "push_evaluation_semantic_candidates_total",
             "push_evaluation_semantic_budget_exhaustions_total",
-            "push_evaluation_model_calibration_status",
             "push_evaluation_llm_cache_events_total",
             "push_evaluation_llm_cost_units_total",
             "push_evaluation_manual_reviews_total",
@@ -49,8 +48,9 @@ class PushOperationalMetricCatalogTest {
                 .containsAll(REQUIRED)
                 .contains(
                         PushOperationalMetricCatalog.SERIES_REJECTIONS_TOTAL
-                );
-        assertThat(REQUIRED).hasSize(28);
+                )
+                .doesNotContain("push_evaluation_model_calibration_status");
+        assertThat(REQUIRED).hasSize(27);
         assertThat(PushOperationalMetricCatalog.GLOBAL_SERIES_BUDGET)
                 .isEqualTo(2_000);
         assertThat(PushOperationalMetricCatalog.INSTRUMENT_SERIES_BUDGET)

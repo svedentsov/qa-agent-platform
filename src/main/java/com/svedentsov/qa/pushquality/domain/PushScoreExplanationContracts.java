@@ -315,4 +315,3 @@ public final class PushScoreExplanationContracts {
         return normalized;
     }
 }
-

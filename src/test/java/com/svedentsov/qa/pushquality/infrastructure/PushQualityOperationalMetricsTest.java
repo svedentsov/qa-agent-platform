@@ -4,17 +4,11 @@ import com.svedentsov.qa.pushquality.domain.PushOperationalMetricCatalog;
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
         .BatchVerdict;
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .CalibrationStatus;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
         .EvaluationStage;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .ModelFamily;
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
         .OperationStatus;
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
         .RunMetricStatus;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .SemanticTaskType;
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort
         .LeaseEvent;
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort
@@ -103,33 +97,6 @@ class PushQualityOperationalMetricsTest {
                 .noneMatch(tag -> tag.getKey().matches(
                         "project_id|run_id|row_id|user_id|profile_id"
                 ));
-    }
-
-    @Test
-    void calibrationGaugeIsFreshOneHotAndThenBecomesUnknownByStaleness() {
-        MutableClock clock = new MutableClock(
-                Instant.parse("2026-07-28T10:00:00Z")
-        );
-        SimpleMeterRegistry registry = new SimpleMeterRegistry();
-        PushMetricCardinalityGuard guard =
-                new PushMetricCardinalityGuard();
-        registry.config().meterFilter(guard);
-        PushQualityOperationalMetrics metrics =
-                new PushQualityOperationalMetrics(registry, guard, clock);
-
-        metrics.observeCalibrationStatus(
-                ModelFamily.GPT_OSS_20B,
-                SemanticTaskType.CLAIM_EXTRACT,
-                CalibrationStatus.CALIBRATED
-        );
-
-        assertThat(calibration(registry, "CALIBRATED")).isEqualTo(1);
-        assertThat(calibration(registry, "UNCALIBRATED")).isZero();
-
-        clock.advance(Duration.ofSeconds(61));
-
-        assertThat(calibration(registry, "CALIBRATED")).isNaN();
-        assertThat(calibration(registry, "UNCALIBRATED")).isNaN();
     }
 
     @Test
@@ -254,22 +221,6 @@ class PushQualityOperationalMetricsTest {
                         "row_id",
                         "user_id"
                 );
-    }
-
-    private static double calibration(
-            SimpleMeterRegistry registry,
-            String status
-    ) {
-        return registry.get(
-                        PushOperationalMetricCatalog.MODEL_CALIBRATION_STATUS
-                )
-                .tags(
-                        "model_family", "GPT_OSS_20B",
-                        "task_type", "CLAIM_EXTRACT",
-                        "status", status
-                )
-                .gauge()
-                .value();
     }
 
     private static final class MutableClock extends Clock {

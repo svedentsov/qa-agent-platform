@@ -56,6 +56,8 @@ import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
         .PUSH_QUALITY_LLM_TRACE_READ;
 import static com.svedentsov.qa.pushquality.domain
         .PushScoreExplanationContracts.CONTRACT_VERSION;
+import static com.svedentsov.qa.pushquality.application.PushQualityFailure
+        .FailureKind.CONFLICT;
 
 /** Authorized facade for reproducible score and private semantic provenance. */
 @Service
@@ -77,6 +79,7 @@ public final class PushScoreExplanationService {
     private final PushSemanticStageResultReadPort resultReader;
     private final PushProfileRunPromptMaterialResolver promptMaterials;
     private final PushSemanticProviderRequestFactory requestFactory;
+    private final PushSemanticLlmExchangePort llmExchanges;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
@@ -91,6 +94,7 @@ public final class PushScoreExplanationService {
             PushSemanticStageResultReadPort resultReader,
             PushProfileRunPromptMaterialResolver promptMaterials,
             PushSemanticProviderRequestFactory requestFactory,
+            PushSemanticLlmExchangePort llmExchanges,
             ObjectMapper objectMapper,
             Clock clock
     ) {
@@ -119,6 +123,10 @@ public final class PushScoreExplanationService {
                 requestFactory,
                 "requestFactory"
         );
+        this.llmExchanges = Objects.requireNonNull(
+                llmExchanges,
+                "llmExchanges"
+        );
         this.objectMapper = Objects.requireNonNull(
                 objectMapper,
                 "objectMapper"
@@ -142,6 +150,21 @@ public final class PushScoreExplanationService {
             UUID rowEvaluationId,
             UUID stageAttemptId
     ) {
+        return attempt(
+                runId,
+                rowId,
+                rowEvaluationId,
+                stageAttemptId
+        )
+                .flatMap(binding -> renderExchange(runId, binding));
+    }
+
+    private Mono<SemanticAttemptBinding> attempt(
+            UUID runId,
+            UUID rowId,
+            UUID rowEvaluationId,
+            UUID stageAttemptId
+    ) {
         if (rowId == null
                 || rowEvaluationId == null
                 || stageAttemptId == null) {
@@ -157,8 +180,7 @@ public final class PushScoreExplanationService {
                                 rowEvaluationId,
                                 stageAttemptId
                         ))))
-                .switchIfEmpty(Mono.error(notFound()))
-                .flatMap(binding -> renderExchange(runId, binding));
+                .switchIfEmpty(Mono.error(notFound()));
     }
 
     private ScoreExplanation explanation(
@@ -322,15 +344,17 @@ public final class PushScoreExplanationService {
             PushSemanticBatchAccess access,
             SemanticAttemptBinding binding
     ) {
-        return Mono.zip(
-                        batchReader.read(access),
-                        promptMaterials.resolveOptional(access)
-                )
-                .map(tuple -> requestFactory.create(
-                        binding.stageAttemptId(),
-                        exactReplayInput(access, tuple.getT1(), tuple.getT2()),
-                        tuple.getT2().orElse(null)
-                ))
+        return batchReader.read(access)
+                .flatMap(batch -> promptMaterials.resolveOptional(
+                                access,
+                                batch
+                        )
+                        .flatMap(instruction -> exactReplayRequest(
+                                access,
+                                binding,
+                                batch,
+                                instruction
+                        )))
                 .map(this::requestSnapshot)
                 .map(TracePart::available)
                 .onErrorResume(error -> Mono.just(TracePart.unavailable(
@@ -339,21 +363,70 @@ public final class PushScoreExplanationService {
                 )));
     }
 
-    private SemanticTaskInput exactReplayInput(
+    private Mono<SecuredRequest> exactReplayRequest(
             PushSemanticBatchAccess access,
+            SemanticAttemptBinding binding,
             PrivateSemanticBatch batch,
             Optional<ProfileTaskInstruction> profileInstruction
     ) {
         var input = batch.taskInput();
         var instruction = profileInstruction.orElse(null);
-        if (!requestFactory.canReconstructExactRequest(
+        if (requestFactory.canReconstructExactRequest(
                 access.versions(),
                 input.taskType(),
                 instruction
         )) {
-            throw new HistoricalPromptVersionUnavailableException();
+            return Mono.fromCallable(() -> requestFactory.create(
+                    binding.stageAttemptId(),
+                    input,
+                    instruction
+            ));
         }
-        return input;
+        UUID exchangeId = binding.semanticExecutionId() == null
+                ? binding.stageAttemptId()
+                : binding.semanticExecutionId();
+        return llmExchanges.find(
+                        access.projectId(),
+                        access.runId(),
+                        access.semanticBatchId(),
+                        exchangeId
+                )
+                .switchIfEmpty(Mono.error(
+                        new HistoricalPromptVersionUnavailableException()
+                ))
+                .flatMap(stored -> Mono.fromCallable(() -> requestFactory
+                                .create(
+                                        binding.stageAttemptId(),
+                                        input,
+                                        instruction
+                                ))
+                        .filter(request -> exactRecordedRequest(
+                                access,
+                                instruction,
+                                request,
+                                stored
+                        ))
+                        .switchIfEmpty(Mono.error(
+                                new HistoricalPromptVersionUnavailableException()
+                        )));
+    }
+
+    private static boolean exactRecordedRequest(
+            PushSemanticBatchAccess access,
+            ProfileTaskInstruction instruction,
+            SecuredRequest request,
+            PushSemanticLlmExchangePort.Exchange stored
+    ) {
+        String promptVersion = instruction == null
+                ? access.versions().promptVersion()
+                : instruction.versionBinding();
+        return stored.taskType().equals(access.taskType().name())
+                && stored.modelName().equals(
+                request.requestOptions().modelName())
+                && stored.promptVersion().equals(promptVersion)
+                && stored.requestText().equals(
+                PushSemanticLlmExchangePort.visibleRequest(request)
+        );
     }
 
     private Mono<TracePart<LlmResponseSnapshot>> responsePart(

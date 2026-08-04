@@ -87,8 +87,8 @@ class PushExportCsvWriterTest {
 
         assertThat(sha256(output.toByteArray()))
                 .isEqualTo(
-                        "611fb28aaeb3c96241763f98577de2a4"
-                                + "9b2dcee74ca200531d050e6df93b4b07"
+                        "f6a9dd52c857fd4b2d733f8147b79503"
+                                + "752b43e256873edff79d314d45325d30"
                 );
 
         try (CSVParser parsed = CSVFormat.DEFAULT.builder()
@@ -115,7 +115,6 @@ class PushExportCsvWriterTest {
                     "evaluation_profile_version",
                     "model_capability_profile_version",
                     "model_fingerprint",
-                    "calibration_profile_version",
                     "recommendation_policy_version"
             );
             var record = parsed.getRecords().getFirst();
@@ -179,7 +178,6 @@ class PushExportCsvWriterTest {
                 "rules-v1",
                 null,
                 null,
-                null,
                 "recommend-v1"
         );
         ExportRunContext context = context(projectId, runId);
@@ -211,8 +209,8 @@ class PushExportCsvWriterTest {
 
         assertThat(sha256(output.toByteArray()))
                 .isEqualTo(
-                        "35b8dcce3e6af5b8a6ff8b8cda0b9b"
-                                + "d46ddf8e556ffb0af21a2788491f4eeb78"
+                        "6585ad92e8c8ef7cb3b73a17650ccb58"
+                                + "1505f9eefafc394d255d516cc79d584b"
                 );
 
         String result = output.toString(StandardCharsets.UTF_8);
@@ -223,6 +221,7 @@ class PushExportCsvWriterTest {
                 .contains("evaluation_profile_version")
                 .contains("model_capability_profile_version")
                 .contains("recommendation_policy_version")
+                .doesNotContain("calibration_profile_version")
                 .doesNotContain("original title");
         String restored = artifacts.readSource(
                 projectId,
@@ -414,7 +413,6 @@ class PushExportCsvWriterTest {
                 true,
                 1,
                 "rules-v1",
-                null,
                 null,
                 null,
                 "push-remediation-v1"

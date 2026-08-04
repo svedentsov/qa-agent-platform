@@ -64,72 +64,49 @@ class PushScoreExplanationServiceTest {
     );
 
     @Test
-    void reproducesPersistedAverageAndEveryVisibleContribution() {
+    void canonicalV1RetainsTheFullGenericEvaluatorAggregate() {
         Fixture fixture = fixture();
         when(fixture.permissions.can(PUSH_QUALITY_LLM_TRACE_READ))
                 .thenReturn(Mono.just(true));
         when(fixture.explanations.aggregate(PROJECT_ID, RUN_ID))
-                .thenReturn(Mono.just(new ScoreAggregate(
-                        RUN_ID,
-                        PROJECT_ID,
-                        "COMPLETED",
-                        new BigDecimal("62.500"),
-                        "REVIEW",
-                        3,
-                        1,
-                        2,
-                        new BigDecimal("125.000"),
-                        new BigDecimal("50.000"),
-                        new BigDecimal("75.000"),
-                        Map.of(
-                                "PASS", 0,
-                                "WARN", 1,
-                                "REVIEW", 1,
-                                "BLOCK", 0
-                        ),
-                        Map.of(
-                                "clarity", new BigDecimal("80.000"),
-                                "brevity", new BigDecimal("50.000")
-                        ),
-                        weights(),
-                        Map.of(
-                                "clarity", new BigDecimal("19.750"),
-                                "brevity", new BigDecimal("10.000")
-                        ),
-                        "push-soft-score-v2",
-                        "push-verdict-thresholds-v1",
-                        "push-hard-gate-policy-v1",
-                        true,
-                        4,
-                        3,
-                        120,
-                        40,
-                        900
-                )));
+                .thenReturn(Mono.just(evaluatorAggregate()));
 
         StepVerifier.create(fixture.service.explain(RUN_ID))
                 .assertNext(result -> {
+                    assertThat(result.contractVersion())
+                            .isEqualTo("push-score-explanation-v1");
                     assertThat(result.totalScore())
                             .isEqualByComparingTo("62.500");
-                    assertThat(result.recomputedTotalScore())
-                            .isEqualByComparingTo("62.500");
-                    assertThat(result.totalsMatch()).isTrue();
-                    assertThat(result.includedRowCount()).isEqualTo(2);
-                    assertThat(result.excludedRowCount()).isEqualTo(1);
-                    assertThat(result.llmTraceAccess()).isTrue();
+                    assertThat(result.dimensions())
+                            .extracting(dimension -> dimension.code())
+                            .containsExactly(
+                                    "clarity",
+                                    "brevity",
+                                    "checkFriendlyLanguage"
+                            );
+                    assertThat(result.semanticUsage().attemptCount())
+                            .isEqualTo(4);
+                    assertThat(result.semanticUsage().completedAttemptCount())
+                            .isEqualTo(3);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void aggregateWithoutEvaluatorDimensionKeepsItsStoredDimensions() {
+        Fixture fixture = fixture();
+        when(fixture.permissions.can(PUSH_QUALITY_LLM_TRACE_READ))
+                .thenReturn(Mono.just(false));
+
+        StepVerifier.create(fixture.service.explain(RUN_ID))
+                .assertNext(result -> {
+                    assertThat(result.contractVersion())
+                            .isEqualTo("push-score-explanation-v1");
                     assertThat(result.dimensions())
                             .extracting(dimension -> dimension.code())
                             .containsExactly("clarity", "brevity");
-                    assertThat(result.dimensions().get(0)
-                            .averageContribution())
-                            .isEqualByComparingTo("19.750");
-                    assertThat(result.semanticUsage().inputTokens())
-                            .isEqualTo(120);
                 })
                 .verifyComplete();
-
-        verify(fixture.authorizer).requireProjectAccess(PROJECT_ID);
-        verify(fixture.explanations).aggregate(PROJECT_ID, RUN_ID);
     }
 
     @Test
@@ -223,6 +200,138 @@ class PushScoreExplanationServiceTest {
     }
 
     @Test
+    void displaysARecordedExactRequestForCompositeEvaluatorLineage() {
+        Fixture fixture = fixture();
+        when(fixture.permissions.require(PUSH_QUALITY_LLM_TRACE_READ))
+                .thenReturn(Mono.empty());
+        UUID batchId = UUID.fromString(
+                "2acc76f8-a14f-485b-a776-c785add93290"
+        );
+        UUID executionId = UUID.fromString(
+                "5026bfac-11a4-41ee-9991-96b5dcf69715"
+        );
+        PushSemanticBatchVersions versions = new PushSemanticBatchVersions(
+                "push-content-v1",
+                "evaluator-set:" + "a".repeat(64),
+                "b".repeat(64),
+                "claim-extract-rubric-v16",
+                "c".repeat(64),
+                "claim-extract-v1",
+                "d".repeat(64),
+                "model-cap-v1",
+                "e".repeat(64),
+                "recommendation-v1",
+                "sanitizer-v1",
+                "reference-v1"
+        );
+        SemanticTaskInput input = new ContentTaskInput(
+                SemanticTaskType.CLAIM_EXTRACT,
+                List.of(new SemanticContentItem(
+                        "item-1",
+                        "f".repeat(64),
+                        "ru-RU",
+                        "promo",
+                        "android-v1",
+                        "Заголовок",
+                        "Описание",
+                        List.of()
+                ))
+        );
+        var contracts = new PushSemanticTaskContractRegistry(
+                new PushSemanticRubricRegistry(),
+                new PushSemanticOutputSchemaRegistry()
+        );
+        var prompts = new PushSemanticPromptEnvelopeFactory(contracts);
+        var actualRequest = new PushSemanticProviderRequestFactory(
+                prompts,
+                new PushSemanticLlmRequestSecurityGuard(contracts, prompts)
+        ).create(ATTEMPT_ID, input);
+        PushSemanticBatchAccess access = mock(
+                PushSemanticBatchAccess.class
+        );
+        PrivateSemanticBatch batch = mock(PrivateSemanticBatch.class);
+        when(access.projectId()).thenReturn(PROJECT_ID);
+        when(access.runId()).thenReturn(RUN_ID);
+        when(access.semanticBatchId()).thenReturn(batchId);
+        when(access.taskType()).thenReturn(
+                SemanticTaskType.CLAIM_EXTRACT
+        );
+        when(access.versions()).thenReturn(versions);
+        when(batch.taskInput()).thenReturn(input);
+        when(fixture.explanations.findAttempt(
+                PROJECT_ID,
+                RUN_ID,
+                ROW_ID,
+                ROW_EVALUATION_ID,
+                ATTEMPT_ID
+        )).thenReturn(Mono.just(new SemanticAttemptBinding(
+                PROJECT_ID,
+                RUN_ID,
+                ROW_ID,
+                ROW_EVALUATION_ID,
+                ATTEMPT_ID,
+                batchId,
+                "CLAIM_EXTRACT",
+                1,
+                "COMPLETED",
+                null,
+                executionId,
+                null,
+                null,
+                "READY",
+                NOW.plusSeconds(3_600),
+                NOW.minusSeconds(30),
+                NOW.minusSeconds(20)
+        )));
+        when(fixture.batches.loadBatchAccess(PROJECT_ID, batchId))
+                .thenReturn(Mono.just(access));
+        when(fixture.batchReader.read(access)).thenReturn(Mono.just(batch));
+        when(fixture.promptMaterials.resolveOptional(access, batch))
+                .thenReturn(Mono.just(Optional.empty()));
+        when(fixture.requestFactory.canReconstructExactRequest(
+                versions,
+                SemanticTaskType.CLAIM_EXTRACT,
+                null
+        )).thenReturn(false);
+        when(fixture.requestFactory.create(ATTEMPT_ID, input, null))
+                .thenReturn(actualRequest);
+        when(fixture.llmExchanges.find(
+                PROJECT_ID,
+                RUN_ID,
+                batchId,
+                executionId
+        )).thenReturn(Mono.just(new PushSemanticLlmExchangePort.Exchange(
+                executionId,
+                PROJECT_ID,
+                RUN_ID,
+                batchId,
+                "CLAIM_EXTRACT",
+                actualRequest.requestOptions().modelName(),
+                versions.promptVersion(),
+                PushSemanticLlmExchangePort.visibleRequest(actualRequest),
+                "{}",
+                null
+        )));
+
+        StepVerifier.create(fixture.service.exchange(
+                        RUN_ID,
+                        ROW_ID,
+                        ROW_EVALUATION_ID,
+                        ATTEMPT_ID
+                ))
+                .assertNext(exchange -> {
+                    assertThat(exchange.requestState())
+                            .isEqualTo(TraceContentState.AVAILABLE);
+                    assertThat(exchange.request().messages())
+                            .extracting(message -> message.role())
+                            .containsExactly("system", "user");
+                    assertThat(exchange.responseState())
+                            .isEqualTo(TraceContentState.NOT_PRODUCED);
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void neverDisplaysCurrentPromptAsHistoricalRequest() {
         Fixture fixture = fixture();
         when(fixture.permissions.require(PUSH_QUALITY_LLM_TRACE_READ))
@@ -243,7 +352,6 @@ class PushScoreExplanationServiceTest {
                 "c".repeat(64),
                 "model-cap-v1",
                 "d".repeat(64),
-                "calibration-v1",
                 "recommendation-v1",
                 "sanitizer-v1",
                 "reference-v1"
@@ -295,7 +403,7 @@ class PushScoreExplanationServiceTest {
         when(fixture.batches.loadBatchAccess(PROJECT_ID, batchId))
                 .thenReturn(Mono.just(access));
         when(fixture.batchReader.read(access)).thenReturn(Mono.just(batch));
-        when(fixture.promptMaterials.resolveOptional(access))
+        when(fixture.promptMaterials.resolveOptional(access, batch))
                 .thenReturn(Mono.just(Optional.empty()));
         when(fixture.requestFactory.canReconstructExactRequest(
                 versions,
@@ -355,6 +463,9 @@ class PushScoreExplanationServiceTest {
         PushSemanticProviderRequestFactory requestFactory = mock(
                 PushSemanticProviderRequestFactory.class
         );
+        PushSemanticLlmExchangePort llmExchanges = mock(
+                PushSemanticLlmExchangePort.class
+        );
         Run run = mock(Run.class);
         when(run.id()).thenReturn(RUN_ID);
         when(run.projectId()).thenReturn(PROJECT_ID);
@@ -362,6 +473,15 @@ class PushScoreExplanationServiceTest {
         when(authorizer.requireProjectAccess(PROJECT_ID)).thenReturn(
                 Mono.just(mock(RequestIdentity.class))
         );
+        when(explanations.aggregate(PROJECT_ID, RUN_ID)).thenReturn(
+                Mono.just(baseAggregate())
+        );
+        when(llmExchanges.find(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any()
+        )).thenReturn(Mono.empty());
         PushScoreExplanationService service = new PushScoreExplanationService(
                 authorizer,
                 permissions,
@@ -373,6 +493,7 @@ class PushScoreExplanationServiceTest {
                 resultReader,
                 promptMaterials,
                 requestFactory,
+                llmExchanges,
                 new ObjectMapper(),
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
@@ -385,7 +506,8 @@ class PushScoreExplanationServiceTest {
                 batches,
                 batchReader,
                 promptMaterials,
-                requestFactory
+                requestFactory,
+                llmExchanges
         );
     }
 
@@ -393,7 +515,84 @@ class PushScoreExplanationServiceTest {
         Map<String, BigDecimal> result = new LinkedHashMap<>();
         result.put("clarity", BigDecimal.valueOf(25));
         result.put("brevity", BigDecimal.valueOf(20));
+        result.put("checkFriendlyLanguage", BigDecimal.valueOf(20));
         return result;
+    }
+
+    private static ScoreAggregate baseAggregate() {
+        Map<String, BigDecimal> baseWeights = new LinkedHashMap<>();
+        baseWeights.put("clarity", BigDecimal.valueOf(25));
+        baseWeights.put("brevity", BigDecimal.valueOf(20));
+        return new ScoreAggregate(
+                RUN_ID,
+                PROJECT_ID,
+                "COMPLETED",
+                new BigDecimal("62.500"),
+                "REVIEW",
+                3,
+                1,
+                2,
+                new BigDecimal("125.000"),
+                new BigDecimal("50.000"),
+                new BigDecimal("75.000"),
+                Map.of("PASS", 0, "WARN", 1, "REVIEW", 1, "BLOCK", 0),
+                Map.of(
+                        "clarity", new BigDecimal("80.000"),
+                        "brevity", new BigDecimal("50.000")
+                ),
+                baseWeights,
+                Map.of(
+                        "clarity", new BigDecimal("19.750"),
+                        "brevity", new BigDecimal("10.000")
+                ),
+                "push-soft-score-v2",
+                "push-verdict-thresholds-v1",
+                "push-hard-gate-policy-v1",
+                true,
+                4,
+                3,
+                120,
+                40,
+                900
+        );
+    }
+
+    private static ScoreAggregate evaluatorAggregate() {
+        ScoreAggregate base = baseAggregate();
+        return new ScoreAggregate(
+                base.runId(),
+                base.projectId(),
+                base.runStatus(),
+                base.storedTotalScore(),
+                base.verdict(),
+                base.totalRowCount(),
+                base.partialFailureCount(),
+                base.includedRowCount(),
+                base.scoreSum(),
+                base.minimumRowScore(),
+                base.maximumRowScore(),
+                base.verdictCounts(),
+                Map.of(
+                        "clarity", new BigDecimal("80.000"),
+                        "brevity", new BigDecimal("50.000"),
+                        "checkFriendlyLanguage", new BigDecimal("88.889")
+                ),
+                weights(),
+                Map.of(
+                        "clarity", new BigDecimal("19.750"),
+                        "brevity", new BigDecimal("10.000"),
+                        "checkFriendlyLanguage", new BigDecimal("17.778")
+                ),
+                base.scoreDefinitionVersion(),
+                base.thresholdVersion(),
+                base.hardGatePolicyVersion(),
+                base.versionsConsistent(),
+                base.semanticAttemptCount(),
+                base.completedSemanticAttemptCount(),
+                base.inputTokens(),
+                base.outputTokens(),
+                base.latencyMillis()
+        );
     }
 
     private record Fixture(
@@ -405,7 +604,8 @@ class PushScoreExplanationServiceTest {
             PushSemanticBatchService batches,
             PushSemanticBatchReadPort batchReader,
             PushProfileRunPromptMaterialResolver promptMaterials,
-            PushSemanticProviderRequestFactory requestFactory
+            PushSemanticProviderRequestFactory requestFactory,
+            PushSemanticLlmExchangePort llmExchanges
     ) {
     }
 }

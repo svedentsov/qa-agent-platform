@@ -111,8 +111,8 @@ public final class PushExportContracts {
             String ruleVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
-            String recommendationPolicyVersion
+            String recommendationPolicyVersion,
+            String evaluatorResultsJson
     ) {
 
         public ExportRow {
@@ -147,14 +147,72 @@ public final class PushExportContracts {
             if (modelFingerprint != null) {
                 requireHash(modelFingerprint, "modelFingerprint");
             }
-            calibrationProfileVersion = optionalText(
-                    calibrationProfileVersion,
-                    80
-            );
             recommendationPolicyVersion = required(
                     recommendationPolicyVersion,
                     "recommendationPolicyVersion",
                     80
+            );
+            evaluatorResultsJson = optionalText(
+                    evaluatorResultsJson,
+                    1_000_000
+            );
+            evaluatorResultsJson =
+                    PushEvaluatorResultExportProjection.safeJson(
+                            evaluatorResultsJson
+                    );
+        }
+
+        /** Legacy constructor keeps v1/v2 exports byte-for-byte unchanged. */
+        public ExportRow(
+                UUID rowId,
+                UUID originRowId,
+                UUID rowEvaluationId,
+                int rowNumber,
+                String userIdHmac,
+                String contentHash,
+                String systemVerdict,
+                String effectiveVerdict,
+                BigDecimal qualityScore,
+                String maximumSeverity,
+                List<String> issueCodes,
+                String evidenceJson,
+                List<String> recommendationCodes,
+                String recommendationSummary,
+                String remediationsJson,
+                List<String> claimTypes,
+                UUID clusterId,
+                boolean requiresHumanReview,
+                int profileVersion,
+                String ruleVersion,
+                String modelCapabilityProfileVersion,
+                String modelFingerprint,
+                String recommendationPolicyVersion
+        ) {
+            this(
+                    rowId,
+                    originRowId,
+                    rowEvaluationId,
+                    rowNumber,
+                    userIdHmac,
+                    contentHash,
+                    systemVerdict,
+                    effectiveVerdict,
+                    qualityScore,
+                    maximumSeverity,
+                    issueCodes,
+                    evidenceJson,
+                    recommendationCodes,
+                    recommendationSummary,
+                    remediationsJson,
+                    claimTypes,
+                    clusterId,
+                    requiresHumanReview,
+                    profileVersion,
+                    ruleVersion,
+                    modelCapabilityProfileVersion,
+                    modelFingerprint,
+                    recommendationPolicyVersion,
+                    null
             );
         }
     }
@@ -176,7 +234,6 @@ public final class PushExportContracts {
             String ruleVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
             String recommendationPolicyVersion
     ) {
 
@@ -203,10 +260,6 @@ public final class PushExportContracts {
             if (modelFingerprint != null) {
                 requireHash(modelFingerprint, "modelFingerprint");
             }
-            calibrationProfileVersion = optionalText(
-                    calibrationProfileVersion,
-                    80
-            );
             recommendationPolicyVersion = required(
                     recommendationPolicyVersion,
                     "recommendationPolicyVersion",

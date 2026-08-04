@@ -1,10 +1,13 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort
         .ScoreAggregate;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort
         .SemanticAttemptBinding;
+import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.Row;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
@@ -18,26 +21,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.BREVITY;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.CLARITY;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.LANGUAGE_STYLE;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.PROFILE_CLAIMS;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.PROFILE_LANGUAGE;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.PROFILE_REMEDIATION;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.PROFILE_TONE;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.PROFILE_VERIFICATION;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.TITLE_BODY_COMPLEMENTARITY;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.TITLE_BODY_CONSISTENCY;
 import static com.svedentsov.qa.pushquality.domain
         .PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
 import static com.svedentsov.qa.pushquality.domain
@@ -50,7 +33,7 @@ import static com.svedentsov.qa.pushquality.domain
 public class PostgresPushScoreExplanationRepository
         implements PushScoreExplanationPort {
 
-    private static final String AGGREGATE_SQL = """
+    static final String AGGREGATE_SQL = """
             WITH scoped_run AS (
                 SELECT run.id,
                        run.project_id,
@@ -58,29 +41,14 @@ public class PostgresPushScoreExplanationRepository
                        run.total_score,
                        run.verdict,
                        run.total_rows,
-                       run.partial_failure_count,
-                       NULLIF(profile.thresholds_json -> 'weights'
-                           ->> 'CLAIMS', '')::numeric AS claims_weight,
-                       NULLIF(profile.thresholds_json -> 'weights'
-                           ->> 'LANGUAGE', '')::numeric AS language_weight,
-                       NULLIF(profile.thresholds_json -> 'weights'
-                           ->> 'TONE', '')::numeric AS tone_weight,
-                       NULLIF(profile.thresholds_json -> 'weights'
-                           ->> 'VERIFICATION', '')::numeric
-                           AS verification_weight,
-                       NULLIF(profile.thresholds_json -> 'weights'
-                           ->> 'REMEDIATION', '')::numeric
-                           AS remediation_weight
+                       run.partial_failure_count
                   FROM push_evaluation_runs run
-                  JOIN push_evaluation_profiles profile
-                    ON profile.id = run.profile_id
-                   AND profile.project_id = run.project_id
-                   AND profile.version = run.profile_version
                  WHERE run.project_id = :projectId
                    AND run.id = :runId
             ),
             scored_rows AS (
-                SELECT row.quality_score,
+                SELECT row.id AS row_id,
+                       row.quality_score,
                        row.effective_verdict,
                        row.display_metrics_json
                   FROM push_evaluation_rows row
@@ -108,86 +76,6 @@ public class PostgresPushScoreExplanationRepository
                        count(*) FILTER (
                            WHERE effective_verdict = 'BLOCK'
                        )::integer AS blocked_rows,
-                       avg(NULLIF(
-                           display_metrics_json -> 'dimensions'
-                               ->> 'clarity', ''
-                       )::numeric) AS clarity_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'dimensions'
-                               ->> 'brevity', ''
-                       )::numeric) AS brevity_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'dimensions'
-                               ->> 'title_body_consistency', ''
-                       )::numeric) AS consistency_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'dimensions'
-                               ->> 'title_body_complementarity', ''
-                       )::numeric) AS complementarity_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'dimensions'
-                               ->> 'language_style', ''
-                       )::numeric) AS language_style_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'dimensions'
-                               ->> 'claims', ''
-                       )::numeric) AS claims_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'dimensions'
-                               ->> 'language', ''
-                       )::numeric) AS profile_language_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'dimensions'
-                               ->> 'tone', ''
-                       )::numeric) AS tone_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'dimensions'
-                               ->> 'verification', ''
-                       )::numeric) AS verification_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'dimensions'
-                               ->> 'remediation', ''
-                       )::numeric) AS remediation_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'profileEffectiveWeights'
-                               ->> 'claims', ''
-                       )::numeric) AS claims_effective_weight_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'profileEffectiveWeights'
-                               ->> 'language', ''
-                       )::numeric) AS language_effective_weight_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'profileEffectiveWeights'
-                               ->> 'tone', ''
-                       )::numeric) AS tone_effective_weight_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'profileEffectiveWeights'
-                               ->> 'verification', ''
-                       )::numeric) AS verification_effective_weight_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'profileEffectiveWeights'
-                               ->> 'remediation', ''
-                       )::numeric) AS remediation_effective_weight_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'profileContributions'
-                               ->> 'claims', ''
-                       )::numeric) AS claims_contribution_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'profileContributions'
-                               ->> 'language', ''
-                       )::numeric) AS language_contribution_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'profileContributions'
-                               ->> 'tone', ''
-                       )::numeric) AS tone_contribution_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'profileContributions'
-                               ->> 'verification', ''
-                       )::numeric) AS verification_contribution_average,
-                       avg(NULLIF(
-                           display_metrics_json -> 'profileContributions'
-                               ->> 'remediation', ''
-                       )::numeric) AS remediation_contribution_average,
                        min(display_metrics_json
                                ->> 'scoreDefinitionVersion')
                            AS score_definition_version,
@@ -212,6 +100,51 @@ public class PostgresPushScoreExplanationRepository
                                ->> 'hardGatePolicyVersion') <= 1
                        ) AS versions_consistent
                   FROM scored_rows
+            ),
+            dimension_observations AS (
+                SELECT scored.row_id,
+                       dimension.key AS dimension_code,
+                       (dimension.value #>> '{}')::numeric AS score
+                  FROM scored_rows scored
+                  CROSS JOIN LATERAL jsonb_each(COALESCE(
+                      scored.display_metrics_json -> 'dimensions',
+                      '{}'::jsonb
+                  )) dimension
+                 WHERE jsonb_typeof(dimension.value) = 'number'
+            ),
+            dimension_counts AS (
+                SELECT row_id,
+                       count(*)::numeric AS dimension_count
+                  FROM dimension_observations
+                 GROUP BY row_id
+            ),
+            dimension_rollup AS (
+                SELECT observation.dimension_code,
+                       avg(observation.score) AS average_score,
+                       avg(100::numeric / count.dimension_count)
+                           AS average_weight
+                  FROM dimension_observations observation
+                  JOIN dimension_counts count
+                    ON count.row_id = observation.row_id
+                 GROUP BY observation.dimension_code
+            ),
+            dimension_stats AS (
+                SELECT COALESCE(jsonb_object_agg(
+                           dimension_code,
+                           average_score
+                           ORDER BY dimension_code
+                       ), '{}'::jsonb) AS dimension_averages,
+                       COALESCE(jsonb_object_agg(
+                           dimension_code,
+                           average_weight
+                           ORDER BY dimension_code
+                       ), '{}'::jsonb) AS dimension_weights,
+                       COALESCE(jsonb_object_agg(
+                           dimension_code,
+                           average_score * average_weight / 100
+                           ORDER BY dimension_code
+                       ), '{}'::jsonb) AS dimension_contributions
+                  FROM dimension_rollup
             ),
             semantic_stats AS (
                 SELECT count(attempt.id)::integer AS attempt_count,
@@ -240,15 +173,12 @@ public class PostgresPushScoreExplanationRepository
                    run.verdict,
                    run.total_rows,
                    run.partial_failure_count,
-                   run.claims_weight,
-                   run.language_weight,
-                   run.tone_weight,
-                   run.verification_weight,
-                   run.remediation_weight,
                    row_stats.*,
+                   dimension_stats.*,
                    semantic_stats.*
               FROM scoped_run run
               CROSS JOIN row_stats
+              CROSS JOIN dimension_stats
               CROSS JOIN semantic_stats
             """;
 
@@ -311,9 +241,17 @@ public class PostgresPushScoreExplanationRepository
             """;
 
     private final DatabaseClient database;
+    private final ObjectMapper objectMapper;
 
-    public PostgresPushScoreExplanationRepository(DatabaseClient database) {
+    public PostgresPushScoreExplanationRepository(
+            DatabaseClient database,
+            ObjectMapper objectMapper
+    ) {
         this.database = Objects.requireNonNull(database, "database");
+        this.objectMapper = Objects.requireNonNull(
+                objectMapper,
+                "objectMapper"
+        );
     }
 
     @Override
@@ -350,86 +288,24 @@ public class PostgresPushScoreExplanationRepository
                 .one();
     }
 
-    private static ScoreAggregate aggregate(Row row) {
+    private ScoreAggregate aggregate(Row row) {
         Map<String, Integer> verdicts = new LinkedHashMap<>();
         verdicts.put("PASS", integer(row, "passed_rows"));
         verdicts.put("WARN", integer(row, "warning_rows"));
         verdicts.put("REVIEW", integer(row, "review_rows"));
         verdicts.put("BLOCK", integer(row, "blocked_rows"));
-        Map<String, BigDecimal> dimensions = new LinkedHashMap<>();
-        putIfPresent(dimensions, CLARITY, decimal(row, "clarity_average"));
-        putIfPresent(dimensions, BREVITY, decimal(row, "brevity_average"));
-        putIfPresent(
-                dimensions,
-                TITLE_BODY_CONSISTENCY,
-                decimal(row, "consistency_average")
+        Map<String, BigDecimal> dimensions = decimalMap(
+                row,
+                "dimension_averages"
         );
-        putIfPresent(
-                dimensions,
-                TITLE_BODY_COMPLEMENTARITY,
-                decimal(row, "complementarity_average")
+        Map<String, BigDecimal> weights = decimalMap(
+                row,
+                "dimension_weights"
         );
-        putIfPresent(
-                dimensions,
-                LANGUAGE_STYLE,
-                decimal(row, "language_style_average")
+        Map<String, BigDecimal> contributions = decimalMap(
+                row,
+                "dimension_contributions"
         );
-        putIfPresent(dimensions, PROFILE_CLAIMS, decimal(
-                row,
-                "claims_average"
-        ));
-        putIfPresent(dimensions, PROFILE_LANGUAGE, decimal(
-                row,
-                "profile_language_average"
-        ));
-        putIfPresent(dimensions, PROFILE_TONE, decimal(
-                row,
-                "tone_average"
-        ));
-        putIfPresent(dimensions, PROFILE_VERIFICATION, decimal(
-                row,
-                "verification_average"
-        ));
-        putIfPresent(dimensions, PROFILE_REMEDIATION, decimal(
-                row,
-                "remediation_average"
-        ));
-        Map<String, BigDecimal> weights = new LinkedHashMap<>();
-        putIfPresent(weights, PROFILE_CLAIMS, decimalOr(
-                row, "claims_effective_weight_average", "claims_weight"
-        ));
-        putIfPresent(weights, PROFILE_LANGUAGE, decimalOr(
-                row, "language_effective_weight_average", "language_weight"
-        ));
-        putIfPresent(weights, PROFILE_TONE, decimalOr(
-                row, "tone_effective_weight_average", "tone_weight"
-        ));
-        putIfPresent(weights, PROFILE_VERIFICATION, decimalOr(
-                row,
-                "verification_effective_weight_average",
-                "verification_weight"
-        ));
-        putIfPresent(weights, PROFILE_REMEDIATION, decimalOr(
-                row,
-                "remediation_effective_weight_average",
-                "remediation_weight"
-        ));
-        Map<String, BigDecimal> contributions = new LinkedHashMap<>();
-        putIfPresent(contributions, PROFILE_CLAIMS, decimal(
-                row, "claims_contribution_average"
-        ));
-        putIfPresent(contributions, PROFILE_LANGUAGE, decimal(
-                row, "language_contribution_average"
-        ));
-        putIfPresent(contributions, PROFILE_TONE, decimal(
-                row, "tone_contribution_average"
-        ));
-        putIfPresent(contributions, PROFILE_VERIFICATION, decimal(
-                row, "verification_contribution_average"
-        ));
-        putIfPresent(contributions, PROFILE_REMEDIATION, decimal(
-                row, "remediation_contribution_average"
-        ));
         return new ScoreAggregate(
                 required(row, "run_id", UUID.class),
                 required(row, "project_id", UUID.class),
@@ -463,6 +339,36 @@ public class PostgresPushScoreExplanationRepository
         );
     }
 
+    private Map<String, BigDecimal> decimalMap(Row row, String column) {
+        Json encoded = row.get(column, Json.class);
+        if (encoded == null) {
+            return Map.of();
+        }
+        try {
+            JsonNode object = objectMapper.readTree(encoded.asString());
+            if (object == null || !object.isObject()) {
+                throw new IllegalStateException(column + " is not an object");
+            }
+            Map<String, BigDecimal> values = new LinkedHashMap<>();
+            object.fields().forEachRemaining(entry -> {
+                if (!entry.getValue().isNumber()) {
+                    throw new IllegalStateException(
+                            column + " contains a non-numeric value"
+                    );
+                }
+                values.put(entry.getKey(), entry.getValue().decimalValue());
+            });
+            return values;
+        } catch (IllegalStateException error) {
+            throw error;
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                    "Stored score dimension map is invalid: " + column,
+                    error
+            );
+        }
+    }
+
     private static SemanticAttemptBinding attempt(Row row) {
         return new SemanticAttemptBinding(
                 required(row, "project_id", UUID.class),
@@ -483,16 +389,6 @@ public class PostgresPushScoreExplanationRepository
                 instant(row, "started_at"),
                 nullableInstant(row, "completed_at")
         );
-    }
-
-    private static void putIfPresent(
-            Map<String, BigDecimal> values,
-            String key,
-            BigDecimal value
-    ) {
-        if (value != null) {
-            values.put(key, value);
-        }
     }
 
     private static int integer(Row row, String name) {
@@ -528,15 +424,6 @@ public class PostgresPushScoreExplanationRepository
             return new BigDecimal(number.toString());
         }
         return new BigDecimal(value.toString());
-    }
-
-    private static BigDecimal decimalOr(
-            Row row,
-            String preferred,
-            String fallback
-    ) {
-        BigDecimal value = decimal(row, preferred);
-        return value == null ? decimal(row, fallback) : value;
     }
 
     private static String textOr(Row row, String name, String fallback) {

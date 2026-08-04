@@ -6,6 +6,8 @@ import com.svedentsov.qa.pushquality.api.PushEvaluationApi
         .ExportCreatedResponse;
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi
         .ExportStatusResponse;
+import com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluationExportService;
 import com.svedentsov.qa.pushquality.application.PushMetricQueryService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -44,6 +46,8 @@ import static com.svedentsov.qa.pushquality.domain.PushExportContracts
         .CORRECTED_CSV_SCHEMA_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts
         .FORMULA_ESCAPE_VERSION;
+import static com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService.ApiVersion.V1;
 
 /** Snapshot-bound report exports and durable corrected-export resources. */
 @RestController
@@ -51,15 +55,18 @@ import static com.svedentsov.qa.pushquality.domain.PushExportContracts
 @Tag(name = "Push Quality Exports")
 public final class PushExportController {
 
+    private final PushAuditTransportVersionService versions;
     private final PushEvaluationExportService exports;
     private final PushMetricQueryService metricQueries;
     private final PushEvaluationFilterParser filterParser;
 
     public PushExportController(
+            PushAuditTransportVersionService versions,
             PushEvaluationExportService exports,
             PushMetricQueryService metricQueries,
             PushEvaluationFilterParser filterParser
     ) {
+        this.versions = Objects.requireNonNull(versions, "versions");
         this.exports = Objects.requireNonNull(exports, "exports");
         this.metricQueries = Objects.requireNonNull(
                 metricQueries,
@@ -92,11 +99,12 @@ public final class PushExportController {
                     "Only annotated_csv is supported by this endpoint"
             ));
         }
-        return metricQueries.selection(
+        return versions.requireRun(runId, V1)
+                .then(metricQueries.selection(
                         runId,
                         snapshotToken,
                         filterParser.parse(parameters, Set.of("format"))
-                )
+                ))
                 .flatMap(selection -> exports.annotated(
                         runId,
                         selection,
@@ -139,11 +147,12 @@ public final class PushExportController {
             String snapshotToken,
             @RequestParam MultiValueMap<String, String> parameters
     ) {
-        return metricQueries.selection(
+        return versions.requireRun(runId, V1)
+                .then(metricQueries.selection(
                         runId,
                         snapshotToken,
                         filterParser.parse(parameters, Set.of())
-                )
+                ))
                 .flatMap(selection -> exports.structuredJson(
                         runId,
                         selection,
@@ -181,11 +190,12 @@ public final class PushExportController {
             String snapshotToken,
             @RequestParam MultiValueMap<String, String> parameters
     ) {
-        return metricQueries.selection(
+        return versions.requireRun(runId, V1)
+                .then(metricQueries.selection(
                         runId,
                         snapshotToken,
                         filterParser.parse(parameters, Set.of())
-                )
+                ))
                 .flatMap(selection -> exports.humanSummary(
                         runId,
                         selection,
@@ -228,11 +238,12 @@ public final class PushExportController {
             String idempotencyKey,
             @Valid @RequestBody CorrectedExportRequest request
     ) {
-        return exports.createCorrected(
+        return versions.requireRun(runId, V1)
+                .then(exports.createCorrected(
                         runId,
                         idempotencyKey,
                         request.toDomain()
-                )
+                ))
                 .map(created -> ResponseEntity.status(HttpStatus.ACCEPTED)
                         .location(URI.create(
                                 "/api/v1/push-evaluations/" + runId
@@ -253,7 +264,8 @@ public final class PushExportController {
             @PathVariable UUID runId,
             @PathVariable UUID exportId
     ) {
-        return exports.status(runId, exportId)
+        return versions.requireRun(runId, V1)
+                .then(exports.status(runId, exportId))
                 .map(ExportStatusResponse::from);
     }
 
@@ -272,12 +284,13 @@ public final class PushExportController {
             )
             String downloadToken
     ) {
-        return exports.download(
+        return versions.requireRun(runId, V1)
+                .then(exports.download(
                         runId,
                         exportId,
                         downloadToken,
                         DefaultDataBufferFactory.sharedInstance
-                )
+                ))
                 .map(download -> ResponseEntity.ok()
                         .contentType(csvMediaType())
                         .contentLength(download.job().artifactBytes())

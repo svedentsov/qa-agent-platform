@@ -11,17 +11,17 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.V
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileScorePolicy;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ProfileEvaluationResult;
+        .EvaluatorResultEnvelope;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ProfileEvaluationStatus;
+        .EvaluatorResultStatus;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.THRESHOLD_VERSION;
@@ -47,52 +47,92 @@ public final class PushEvaluationAggregator {
                 input,
                 softScore,
                 REVIEW_THRESHOLD,
-                PASS_THRESHOLD
+                PASS_THRESHOLD,
+                false
         );
     }
 
-    public RowDecision aggregateProfileRow(
+    public RowDecision aggregateEvaluatorRow(
             RowInput input,
-            List<ProfileEvaluationResult> profileEvaluations,
+            List<EvaluatorResultEnvelope> evaluatorResults
+    ) {
+        return aggregateEvaluatorRow(input, evaluatorResults, null);
+    }
+
+    /**
+     * Applies the saved generic evaluator score policy. Profiles without a
+     * policy keep the platform's default review/pass thresholds for backward
+     * compatibility; a saved row threshold is the single release boundary.
+     */
+    public RowDecision aggregateEvaluatorRow(
+            RowInput input,
+            List<EvaluatorResultEnvelope> evaluatorResults,
             ProfileScorePolicy policy
     ) {
-        List<ProfileEvaluationResult> evaluations = List.copyOf(
-                profileEvaluations == null
+        List<EvaluatorResultEnvelope> results = List.copyOf(
+                evaluatorResults == null
                         ? List.of()
-                        : profileEvaluations
+                        : evaluatorResults
         );
-        if (evaluations.size() != com.svedentsov.qa.pushquality.domain
-                .PushSemanticRubricContracts.SemanticTaskType
-                .values().length) {
-            throw new IllegalArgumentException(
-                    "managed profile evaluation coverage is incomplete"
-            );
-        }
-        Map<String, BigDecimal> scores = new LinkedHashMap<>();
-        Map<String, Integer> weights = new LinkedHashMap<>();
-        evaluations.forEach(evaluation -> {
-            Integer expectedWeight = policy.weights().get(
-                    evaluation.taskType()
-            );
-            if (expectedWeight == null
-                    || expectedWeight
-                    != evaluation.configuredWeightPercent()) {
+        if (policy != null) {
+            Set<String> resultCodes = new HashSet<>();
+            boolean duplicate = results.stream().map(
+                            EvaluatorResultEnvelope::evaluatorCode
+                    )
+                    .anyMatch(code -> !resultCodes.add(code));
+            if (duplicate || !resultCodes.equals(policy.weights().keySet())) {
                 throw new IllegalArgumentException(
-                        "profile evaluation weight binding mismatch"
+                        "evaluator result coverage must match score policy"
                 );
             }
-            weights.put(evaluation.code(), expectedWeight);
-            if (evaluation.status()
-                    == ProfileEvaluationStatus.CALCULATED) {
-                scores.put(evaluation.code(), evaluation.score());
-            }
-        });
-        var softScore = scoring.calculateProfile(scores, weights);
+        }
+        var softScore = scoring.calculateEvaluators(results);
+        BigDecimal reviewThreshold = policy == null
+                ? REVIEW_THRESHOLD
+                : BigDecimal.valueOf(policy.rowThreshold());
+        BigDecimal passThreshold = policy == null
+                ? PASS_THRESHOLD
+                : BigDecimal.valueOf(policy.rowThreshold());
+        boolean evaluatorReviewRequired = results.stream()
+                .anyMatch(PushEvaluationAggregator::requiresEvaluatorReview);
         return aggregateRow(
                 input,
                 softScore,
-                BigDecimal.valueOf(policy.rowThreshold()),
-                BigDecimal.valueOf(policy.rowThreshold())
+                reviewThreshold,
+                passThreshold,
+                evaluatorReviewRequired
+        );
+    }
+
+    /**
+     * A configurable threshold may tune non-zero scores, but it cannot turn
+     * an applicable violation or missing evaluator result into an automatic
+     * pass. Non-applicable evaluations are explicitly excluded.
+     */
+    static boolean requiresEvaluatorReview(
+            EvaluatorResultEnvelope result
+    ) {
+        return result.applicable()
+                && (result.status() != EvaluatorResultStatus.COMPLETED
+                || result.score() == null
+                || result.score().signum() == 0);
+    }
+
+    RowDecision requireReview(RowDecision decision) {
+        Verdict verdict = Verdict.worst(decision.verdict(), Verdict.REVIEW);
+        if (verdict == decision.verdict()
+                && decision.requiresHumanReview()) {
+            return decision;
+        }
+        return new RowDecision(
+                decision.rowId(),
+                decision.softScore(),
+                verdict,
+                decision.maximumSeverity(),
+                true,
+                decision.deterministicHardGateCount(),
+                decision.thresholdVersion(),
+                decision.hardGatePolicyVersion()
         );
     }
 
@@ -101,7 +141,8 @@ public final class PushEvaluationAggregator {
             com.svedentsov.qa.pushquality.domain
                     .PushEvaluationAggregationContracts.SoftScore softScore,
             BigDecimal reviewThreshold,
-            BigDecimal passThreshold
+            BigDecimal passThreshold,
+            boolean evaluatorReviewRequired
     ) {
         List<RuleFinding> findings = input.findings();
         long hardGateCount = findings.stream()
@@ -124,7 +165,8 @@ public final class PushEvaluationAggregator {
                 .map(RuleFinding::severity)
                 .max(Comparator.comparingInt(Enum::ordinal))
                 .orElse(null);
-        boolean requiresReview = input.semanticIncomplete()
+        boolean requiresReview = evaluatorReviewRequired
+                || input.semanticIncomplete()
                 || findings.stream().anyMatch(RuleFinding::requiresHumanReview);
 
         Verdict verdict;

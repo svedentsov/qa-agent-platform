@@ -5,8 +5,11 @@ import {
 } from '@fluentui/react-components';
 import { useQuery } from '@tanstack/react-query';
 import React from 'react';
+import {
+  AppStatusBadge,
+  type AppStatusTone,
+} from '../../components/fluent';
 import { getPushScoreExplanation } from './api';
-import { PushSourceRowsTable } from './PushSourceRowsTable';
 import type {
   PushScoreDimensionBreakdown,
 } from './pushQualityApiContract.generated';
@@ -22,7 +25,6 @@ import styles from './PushQualityPage.module.css';
 
 type Props = {
   runId: string;
-  sourceState: string;
 };
 
 const dimensionLabels: Record<string, string> = {
@@ -53,9 +55,15 @@ const contributionText = (
     numberText(dimension.weightPercent, 0)
   } баллов`;
 
+const verdictTone = (verdict: string): AppStatusTone => {
+  if (verdict === 'READY' || verdict === 'PASS') return 'success';
+  if (verdict === 'REVIEW') return 'warning';
+  if (verdict === 'BLOCK' || verdict === 'FAIL') return 'danger';
+  return 'neutral';
+};
+
 export const PushScoreExplanation: React.FC<Props> = ({
   runId,
-  sourceState,
 }) => {
   const explanationQuery = useQuery({
     queryKey: pushQualityKeys.scoreExplanation(runId),
@@ -64,7 +72,6 @@ export const PushScoreExplanation: React.FC<Props> = ({
     ...pushIdentityQuery,
   });
   const explanation = explanationQuery.data;
-
   return (
     <div className={styles.scoreExplanation} data-score-explanation>
       <section
@@ -76,10 +83,6 @@ export const PushScoreExplanation: React.FC<Props> = ({
             <h2 id="push-score-explanation-title">
               Общая оценка всего аудита
             </h2>
-            <p>
-              Это результат всего загруженного файла. Он считается как
-              среднее арифметическое оценок отдельных строк.
-            </p>
           </div>
           {explanationQuery.isFetching && (
             <Spinner size="small" label="Обновляем расчёт" />
@@ -120,93 +123,51 @@ export const PushScoreExplanation: React.FC<Props> = ({
             )}
 
             <div
-              className={styles.scoreReadingGuide}
-              aria-label="Как перейти от общей оценки к промптам"
-            >
-              <article>
-                <span>1</span>
-                <div>
-                  <strong>Общая оценка</strong>
-                  <p>Результат всего аудита показан в формуле ниже.</p>
-                </div>
-              </article>
-              <article>
-                <span>2</span>
-                <div>
-                  <strong>Оценка отдельной строки</strong>
-                  <p>
-                    Нажмите на число в колонке «Оценка строки» в таблице.
-                  </p>
-                </div>
-              </article>
-              <article>
-                <span>3</span>
-                <div>
-                  <strong>Промпты и ответы LLM</strong>
-                  <p>
-                    В карточке строки выберите конкретный LLM-вызов.
-                  </p>
-                </div>
-              </article>
-            </div>
-
-            <div
               className={styles.scoreFormula}
               aria-label="Формула общей оценки аудита"
             >
               <div className={styles.scoreFormulaResult}>
                 <span>Общая оценка аудита</span>
-                <strong>{numberText(explanation.totalScore, 3)}</strong>
-                <small>из 100</small>
+                <div className={styles.scoreFormulaValue}>
+                  <strong>{numberText(explanation.totalScore, 3)}</strong>
+                  <small>из 100</small>
+                </div>
+                <div
+                  className={styles.scoreFormulaMeter}
+                  role="meter"
+                  aria-label="Общая оценка аудита"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={explanation.totalScore ?? undefined}
+                >
+                  <i style={{
+                    width: `${Math.max(0, Math.min(100, explanation.totalScore ?? 0))}%`,
+                  }} />
+                </div>
+                <AppStatusBadge tone={verdictTone(explanation.verdict)}>
+                  {pushMachineValueLabel(explanation.verdict)}
+                </AppStatusBadge>
               </div>
-              <span className={styles.scoreFormulaEquals}>=</span>
-              <div>
-                <strong>{numberText(explanation.scoreSum, 3)}</strong>
-                <span>сумма оценок строк</span>
+              <div className={styles.scoreFormulaEquation}>
+                <div>
+                  <strong>{numberText(explanation.scoreSum, 3)}</strong>
+                  <span>сумма оценок строк</span>
+                </div>
+                <span className={styles.scoreFormulaEquals}>÷</span>
+                <div>
+                  <strong>
+                    {explanation.includedRowCount.toLocaleString('ru-RU')}
+                  </strong>
+                  <span>учтённых строк</span>
+                </div>
+                <span className={styles.scoreFormulaEquals}>=</span>
+                <div>
+                  <strong>
+                    {numberText(explanation.recomputedTotalScore, 3)}
+                  </strong>
+                  <span>контрольный пересчёт</span>
+                </div>
               </div>
-              <span className={styles.scoreFormulaEquals}>÷</span>
-              <div>
-                <strong>
-                  {explanation.includedRowCount.toLocaleString('ru-RU')}
-                </strong>
-                <span>учтённых строк</span>
-              </div>
-              <span className={styles.scoreFormulaEquals}>=</span>
-              <div>
-                <strong>
-                  {numberText(explanation.recomputedTotalScore, 3)}
-                </strong>
-                <span>контрольный пересчёт</span>
-              </div>
-            </div>
-
-            <div className={styles.summaryGrid}>
-              <article className={styles.metricCard}>
-                <span>Учтено строк</span>
-                <strong>
-                  {explanation.includedRowCount.toLocaleString('ru-RU')}
-                  {' / '}
-                  {explanation.totalRowCount.toLocaleString('ru-RU')}
-                </strong>
-              </article>
-              <article className={styles.metricCard}>
-                <span>Диапазон оценок</span>
-                <strong>
-                  {numberText(explanation.minimumRowScore, 1)} —{' '}
-                  {numberText(explanation.maximumRowScore, 1)}
-                </strong>
-              </article>
-              <article className={styles.metricCard}>
-                <span>Вердикт</span>
-                <strong>{pushMachineValueLabel(explanation.verdict)}</strong>
-              </article>
-              <article className={styles.metricCard}>
-                <span>LLM-вызовы</span>
-                <strong>
-                  {explanation.semanticUsage.completedAttemptCount}
-                  {' / '}{explanation.semanticUsage.attemptCount}
-                </strong>
-              </article>
             </div>
 
             <div className={styles.scoreColumns}>
@@ -273,19 +234,18 @@ export const PushScoreExplanation: React.FC<Props> = ({
               </section>
             </div>
 
-            <MessageBar intent={explanation.semanticUsage.attemptCount === 0
-              ? 'info'
-              : explanation.llmTraceAccess ? 'info' : 'warning'}>
-              <MessageBarBody>
-                {explanation.semanticUsage.attemptCount === 0
-                  ? 'В этом аудите LLM не запускалась: промптов и ответов нет. Оценка рассчитана без вызова модели.'
-                  : explanation.llmTraceAccess
-                    ? `В этом аудите было ${
-                      explanation.semanticUsage.attemptCount
-                    } LLM-вызовов. Нажмите оценку отдельной строки ниже, затем выберите нужный вызов — откроются полный промпт и принятый ответ.`
-                    : 'В этом аудите LLM запускалась. Состав оценки доступен, но для просмотра полных промптов и ответов требуется отдельное право на чувствительную трассировку.'}
-              </MessageBarBody>
-            </MessageBar>
+            {(explanation.semanticUsage.attemptCount === 0
+              || !explanation.llmTraceAccess) && (
+              <MessageBar intent={explanation.semanticUsage.attemptCount === 0
+                ? 'info'
+                : 'warning'}>
+                <MessageBarBody>
+                  {explanation.semanticUsage.attemptCount === 0
+                    ? 'Оценка рассчитана без вызовов LLM.'
+                    : 'Для просмотра полных промптов и ответов требуется право на чувствительную трассировку.'}
+                </MessageBarBody>
+              </MessageBar>
+            )}
 
             <details className={styles.runTechnical}>
               <summary>Версии и правило округления</summary>
@@ -315,14 +275,6 @@ export const PushScoreExplanation: React.FC<Props> = ({
         )}
       </section>
 
-      {explanation && (
-        <PushSourceRowsTable
-          runId={runId}
-          live={false}
-          sourceState={sourceState}
-          scoreExplanationMode
-        />
-      )}
     </div>
   );
 };

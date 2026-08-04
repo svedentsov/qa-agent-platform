@@ -17,8 +17,6 @@ import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
         .CacheStatus;
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .CalibrationStatus;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
         .CandidateOutcome;
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
         .Currency;
@@ -83,8 +81,6 @@ public final class PushQualityOperationalMetrics
     private final AtomicLong queueDepth = new AtomicLong();
     private final AtomicReference<Instant> queueObservedAt =
             new AtomicReference<>();
-    private final Map<CalibrationKey, CalibrationState> calibrationStates =
-            new ConcurrentHashMap<>();
     private final Map<WorkerKind, WorkerQueueState> workerQueues =
             new ConcurrentHashMap<>();
 
@@ -268,28 +264,6 @@ public final class PushQualityOperationalMetrics
                 1,
                 "budget_type",
                 code(budgetType)
-        );
-    }
-
-    public void observeCalibrationStatus(
-            ModelFamily modelFamily,
-            SemanticTaskType taskType,
-            CalibrationStatus status
-    ) {
-        if (registry == null) {
-            return;
-        }
-        CalibrationKey key = new CalibrationKey(
-                modelFamily == null ? ModelFamily.UNKNOWN : modelFamily,
-                taskType == null ? SemanticTaskType.UNKNOWN : taskType
-        );
-        CalibrationState state = calibrationStates.computeIfAbsent(
-                key,
-                this::registerCalibrationGauges
-        );
-        state.observe(
-                status == null ? CalibrationStatus.UNKNOWN : status,
-                clock.instant()
         );
     }
 
@@ -489,36 +463,6 @@ public final class PushQualityOperationalMetrics
         }
     }
 
-    private CalibrationState registerCalibrationGauges(CalibrationKey key) {
-        CalibrationState state = new CalibrationState();
-        InstrumentDefinition definition = PushOperationalMetricCatalog.require(
-                PushOperationalMetricCatalog.MODEL_CALIBRATION_STATUS
-        );
-        for (CalibrationStatus status : CalibrationStatus.values()) {
-            Gauge.builder(
-                            definition.name(),
-                            state,
-                            current -> current.value(status, clock)
-                    )
-                    .tags(
-                            "model_family",
-                            key.modelFamily().name(),
-                            "task_type",
-                            key.taskType().name(),
-                            "status",
-                            status.name()
-                    )
-                    .description(
-                            "Fresh one-hot Push Quality model calibration state"
-                                    + " (unit: "
-                                    + definition.baseUnit()
-                                    + ")"
-                    )
-                    .register(registry);
-        }
-        return state;
-    }
-
     private double freshQueueDepth() {
         Instant observedAt = queueObservedAt.get();
         if (observedAt == null
@@ -573,35 +517,6 @@ public final class PushQualityOperationalMetrics
         return value == null
                 ? "UNKNOWN"
                 : value.name().toUpperCase(Locale.ROOT);
-    }
-
-    private record CalibrationKey(
-            ModelFamily modelFamily,
-            SemanticTaskType taskType
-    ) {
-    }
-
-    private static final class CalibrationState {
-
-        private final AtomicReference<CalibrationStatus> status =
-                new AtomicReference<>(CalibrationStatus.UNKNOWN);
-        private final AtomicReference<Instant> observedAt =
-                new AtomicReference<>();
-
-        void observe(CalibrationStatus value, Instant at) {
-            status.set(value);
-            observedAt.set(at);
-        }
-
-        double value(CalibrationStatus candidate, Clock clock) {
-            Instant at = observedAt.get();
-            if (at == null
-                    || at.plus(PushOperationalMetricCatalog.GAUGE_FRESHNESS)
-                    .isBefore(clock.instant())) {
-                return Double.NaN;
-            }
-            return status.get() == candidate ? 1 : 0;
-        }
     }
 
     private static final class WorkerQueueState {

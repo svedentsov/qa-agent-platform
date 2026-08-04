@@ -53,7 +53,6 @@ public final class PushExportCsvWriter {
             "evaluation_profile_version",
             "model_capability_profile_version",
             "model_fingerprint",
-            "calibration_profile_version",
             "recommendation_policy_version"
     };
     private static final String[] CORRECTED_HEADER = {
@@ -65,7 +64,6 @@ public final class PushExportCsvWriter {
             "evaluation_profile_version",
             "model_capability_profile_version",
             "model_fingerprint",
-            "calibration_profile_version",
             "recommendation_policy_version"
     };
 
@@ -227,7 +225,6 @@ public final class PushExportCsvWriter {
                 Integer.toString(row.profileVersion()),
                 safe(row.modelCapabilityProfileVersion()),
                 safe(row.modelFingerprint()),
-                safe(row.calibrationProfileVersion()),
                 safe(row.recommendationPolicyVersion())
         ));
     }
@@ -266,9 +263,6 @@ public final class PushExportCsvWriter {
                 safe(selection == null
                         ? row.modelFingerprint()
                         : selection.modelFingerprint()),
-                safe(selection == null
-                        ? row.calibrationProfileVersion()
-                        : selection.calibrationProfileVersion()),
                 safe(selection == null
                         ? row.recommendationPolicyVersion()
                         : selection.recommendationPolicyVersion())

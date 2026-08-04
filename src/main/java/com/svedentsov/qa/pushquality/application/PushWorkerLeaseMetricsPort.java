@@ -26,8 +26,7 @@ public interface PushWorkerLeaseMetricsPort {
         ROW,
         EXPORT,
         RETENTION,
-        PUBLICATION,
-        PROFILE_CALIBRATION
+        PUBLICATION
     }
 
     enum LeaseEvent {

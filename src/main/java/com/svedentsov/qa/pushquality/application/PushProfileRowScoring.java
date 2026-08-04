@@ -1,11 +1,15 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
+        .RowDecision;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
         .RowInput;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileRuntimeSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
         .PersistedRowEvaluation;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
+        .EvaluatorResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
         .SemanticCompletion;
 
@@ -29,20 +33,42 @@ final class PushProfileRowScoring {
         Objects.requireNonNull(semantic, "semantic");
         if (profile == null
                 || !profile.managed()
-                || profile.scorePolicy() == null
-                || semantic.profileEvaluations().isEmpty()) {
+                || semantic.evaluatorResults().isEmpty()) {
             return source;
         }
-        var decision = aggregator.aggregateProfileRow(
+        boolean hasContributingEvaluation = semantic.evaluatorResults()
+                .stream()
+                .anyMatch(result -> result.status()
+                        == EvaluatorResultStatus.COMPLETED
+                        && result.score() != null);
+        if (!hasContributingEvaluation) {
+            boolean reviewRequired = semantic.evaluatorResults().stream()
+                    .anyMatch(PushEvaluationAggregator
+                            ::requiresEvaluatorReview);
+            return reviewRequired
+                    ? withDecision(
+                            source,
+                            aggregator.requireReview(source.decision())
+                    )
+                    : source;
+        }
+        var decision = aggregator.aggregateEvaluatorRow(
                 new RowInput(
                         source.rowId(),
                         source.findings(),
                         Map.of(),
                         semantic.reviewRequired()
                 ),
-                semantic.profileEvaluations(),
+                semantic.evaluatorResults(),
                 profile.scorePolicy()
         );
+        return withDecision(source, decision);
+    }
+
+    private static PersistedRowEvaluation withDecision(
+            PersistedRowEvaluation source,
+            RowDecision decision
+    ) {
         return new PersistedRowEvaluation(
                 source.rowId(),
                 source.originRowId(),

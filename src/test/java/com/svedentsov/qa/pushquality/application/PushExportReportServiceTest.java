@@ -131,7 +131,6 @@ class PushExportReportServiceTest {
                 "rules-v1",
                 null,
                 null,
-                null,
                 "recommend-v1"
         );
     }

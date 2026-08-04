@@ -461,7 +461,7 @@ class PushEvaluationExportServiceTest {
 
         CreatedExport created = service.createCorrected(
                 RUN_ID,
-                "push-op-v3:corrected-export:g5:"
+                "push-op-v1:corrected-export:g5:"
                         + "71000000-0000-0000-0000-000000000005",
                 List.of(requested)
         ).block();
@@ -670,7 +670,6 @@ class PushEvaluationExportServiceTest {
                 List.of(),
                 1,
                 "rules-v1",
-                null,
                 null,
                 null,
                 "recommend-v1"

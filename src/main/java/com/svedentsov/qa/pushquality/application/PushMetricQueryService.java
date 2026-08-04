@@ -30,6 +30,7 @@ import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
 import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
         .SnapshotStaleReason;
 import com.svedentsov.qa.shared.exception.NotFoundException;
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -72,6 +73,7 @@ public final class PushMetricQueryService {
     private final Clock clock;
     private final PushQualityMetricsPort metrics;
     private final PushProjectOperationalObservationPort observations;
+    private final BackgroundTaskSupervisor backgroundTasks;
 
     @Autowired
     public PushMetricQueryService(
@@ -83,7 +85,8 @@ public final class PushMetricQueryService {
             PushDashboardTokenPort tokens,
             Clock clock,
             PushQualityMetricsPort metrics,
-            PushProjectOperationalObservationPort observations
+            PushProjectOperationalObservationPort observations,
+            BackgroundTaskSupervisor backgroundTasks
     ) {
         this.authorizer = authorizer;
         this.runs = runs;
@@ -94,6 +97,7 @@ public final class PushMetricQueryService {
         this.clock = clock;
         this.metrics = metrics;
         this.observations = observations;
+        this.backgroundTasks = backgroundTasks;
     }
 
     public PushMetricQueryService(
@@ -115,7 +119,8 @@ public final class PushMetricQueryService {
                 tokens,
                 clock,
                 metrics,
-                PushProjectOperationalObservationPort.noop()
+                PushProjectOperationalObservationPort.noop(),
+                null
         );
     }
 
@@ -266,6 +271,24 @@ public final class PushMetricQueryService {
             Instant from,
             Instant to
     ) {
+        return trends(
+                projectId,
+                metricKey,
+                profileReference,
+                from,
+                to,
+                null
+        );
+    }
+
+    public Mono<TrendResponse> trends(
+            UUID projectId,
+            String metricKey,
+            String profileReference,
+            Instant from,
+            Instant to,
+            PushAuditTransportVersionService.ApiVersion apiVersion
+    ) {
         registry.require(metricKey);
         String normalizedProfile = profileReference == null
                 ? null
@@ -293,7 +316,8 @@ public final class PushMetricQueryService {
                         projectId,
                         normalizedProfile,
                         normalizedFrom,
-                        normalizedTo
+                        normalizedTo,
+                        apiVersion == null ? null : apiVersion.name()
                 ))
                 .flatMapMany(Flux::fromIterable)
                 .concatMap(source -> snapshot(
@@ -865,9 +889,15 @@ public final class PushMetricQueryService {
             UUID projectId,
             PushProjectOperationalObservation observation
     ) {
-        Mono.defer(() -> observations.record(projectId, observation))
-                .onErrorComplete()
-                .subscribe();
+        if (backgroundTasks == null) {
+            return;
+        }
+        backgroundTasks.launch(
+                "push-quality-operational-observation",
+                Mono.defer(() -> observations.record(projectId, observation))
+                        .onErrorComplete()
+                        .then()
+        );
     }
 
     private static PushQualityFailure snapshotExpired() {

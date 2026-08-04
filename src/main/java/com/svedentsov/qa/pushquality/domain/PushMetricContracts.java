@@ -245,7 +245,7 @@ public final class PushMetricContracts {
         );
         private static final Set<String> SEMANTIC_STATES = Set.of(
                 "NOT_REQUESTED", "QUEUED", "RUNNING", "COMPLETED",
-                "PARTIAL", "ABSTAINED", "FAILED", "UNCALIBRATED"
+                "PARTIAL", "ABSTAINED", "FAILED"
         );
         private static final Set<String> REVIEW_STATES = Set.of(
                 "UNREVIEWED", "PENDING", "APPROVED",

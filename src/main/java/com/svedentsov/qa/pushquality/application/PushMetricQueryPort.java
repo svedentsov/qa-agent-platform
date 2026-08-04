@@ -53,4 +53,14 @@ public interface PushMetricQueryPort {
             Instant from,
             Instant to
     );
+
+    default Mono<List<SnapshotSource>> loadTrendSources(
+            UUID projectId,
+            String profileReference,
+            Instant from,
+            Instant to,
+            String auditApiVersion
+    ) {
+        return loadTrendSources(projectId, profileReference, from, to);
+    }
 }

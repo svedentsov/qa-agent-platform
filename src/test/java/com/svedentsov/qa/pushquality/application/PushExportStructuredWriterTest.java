@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -44,8 +45,8 @@ class PushExportStructuredWriterTest {
 
         assertThat(sha256(output.toByteArray()))
                 .isEqualTo(
-                        "5acae453990a49815e79e70738ec768c"
-                                + "0eacc415794795e0da67728cd60ae1ac"
+                        "c62abd5204e16078866f2d98a00aed72"
+                                + "108ca51a649d56926c97c88e664c0959"
                 );
 
         JsonNode document = json.readTree(output.toByteArray());
@@ -96,7 +97,57 @@ class PushExportStructuredWriterTest {
                 .doesNotContain("private title", "recipient-raw");
     }
 
+    @Test
+    void writesSafeReproducibleEvaluatorResults()
+            throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        PushExportStructuredWriter writer = new PushExportStructuredWriter(
+                repository(rowWithEvaluatorResults()),
+                json
+        );
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        writer.writeStructuredJson(snapshot(), REPORT, output).block();
+
+        JsonNode results = json.readTree(output.toByteArray())
+                .path("rows").get(0).path("evaluatorResults");
+        assertThat(results).hasSize(1);
+        JsonNode result = results.get(0);
+        assertThat(result.path("evaluatorCode").asText())
+                .isEqualTo("TOV_FRIENDLY_TONE");
+        assertThat(result.path("status").asText())
+                .isEqualTo("COMPLETED");
+        assertThat(result.path("score").decimalValue())
+                .isEqualByComparingTo("88.889");
+        assertThat(result.toString())
+                .doesNotContain(
+                        "rawPrompt",
+                        "recipient",
+                        "reasoning"
+                );
+    }
+
+    @Test
+    void rejectsMalformedOrInvalidEvaluatorExportContent() {
+        assertThatThrownBy(() -> withEvaluatorResults(row(), "{}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("bounded array");
+        assertThatThrownBy(() -> withEvaluatorResults(row(), "{not-json"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("are invalid");
+        assertThatThrownBy(() -> withEvaluatorResults(
+                row(),
+                "[{\"status\":{\"rawPrompt\":\"private\"}}]"
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("status");
+    }
+
     private static ExportRepository repository() {
+        return repository(row());
+    }
+
+    private static ExportRepository repository(ExportRow exportRow) {
         ExportRepository repository = mock(ExportRepository.class);
         ExportSnapshot snapshot = snapshot();
         when(repository.loadRowPage(
@@ -104,7 +155,7 @@ class PushExportStructuredWriterTest {
                 RUN_ID,
                 0,
                 PushExportReportService.ROW_PAGE_SIZE
-        )).thenReturn(Mono.just(List.of(row())));
+        )).thenReturn(Mono.just(List.of(exportRow)));
         when(repository.loadRowPage(
                 PROJECT_ID,
                 RUN_ID,
@@ -187,8 +238,60 @@ class PushExportStructuredWriterTest {
                 "rules-v2",
                 "capability-v1",
                 "e".repeat(64),
-                "calibration-v1",
                 "push-remediation-v1"
+        );
+    }
+
+    private static ExportRow rowWithEvaluatorResults() {
+        return withEvaluatorResults(
+                row(),
+                """
+                        [{
+                          "evaluatorCode":"TOV_FRIENDLY_TONE",
+                          "evaluatorVersionId":"7a000000-0000-4000-8000-000000000007",
+                          "evaluatorVersion":2,
+                          "familyCode":"TOV",
+                          "status":"COMPLETED",
+                          "score":88.889,
+                          "safeSummaryCode":"PASS",
+                          "applicable":true,
+                          "rawPrompt":"do not export me",
+                          "recipient":"recipient-raw",
+                          "reasoning":"private reasoning"
+                        }]
+                        """
+        );
+    }
+
+    private static ExportRow withEvaluatorResults(
+            ExportRow source,
+            String evaluatorResults
+    ) {
+        return new ExportRow(
+                source.rowId(),
+                source.originRowId(),
+                source.rowEvaluationId(),
+                source.rowNumber(),
+                source.userIdHmac(),
+                source.contentHash(),
+                source.systemVerdict(),
+                source.effectiveVerdict(),
+                source.qualityScore(),
+                source.maximumSeverity(),
+                source.issueCodes(),
+                source.evidenceJson(),
+                source.recommendationCodes(),
+                source.recommendationSummary(),
+                source.remediationsJson(),
+                source.claimTypes(),
+                source.clusterId(),
+                source.requiresHumanReview(),
+                source.profileVersion(),
+                source.ruleVersion(),
+                source.modelCapabilityProfileVersion(),
+                source.modelFingerprint(),
+                source.recommendationPolicyVersion(),
+                evaluatorResults
         );
     }
 
