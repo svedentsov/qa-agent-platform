@@ -73,7 +73,6 @@ export interface PushProfileCatalogItem {
   campaignTypes: string[];
   locales: string[];
   isDefault: boolean;
-  calibrationLabel: string;
   updatedAt: string;
   updatedBy: string;
   auditCount: number;
@@ -217,7 +216,6 @@ export const DEMO_PUSH_PROFILE_CATALOG: PushProfileCatalogItem[] = [
     campaignTypes: ['Промо', 'Сервисное'],
     locales: ['Русский'],
     isDefault: true,
-    calibrationLabel: '5 из 5 проверок готовы',
     updatedAt: 'Сегодня, 10:24',
     updatedBy: 'Мария Соколова',
     auditCount: 128,
@@ -231,7 +229,6 @@ export const DEMO_PUSH_PROFILE_CATALOG: PushProfileCatalogItem[] = [
     campaignTypes: ['Промо'],
     locales: ['Русский', 'Казахский'],
     isDefault: false,
-    calibrationLabel: 'Промпт изменён — нужна проверка качества',
     updatedAt: 'Вчера, 18:42',
     updatedBy: 'Иван Петров',
     auditCount: 0,
@@ -245,7 +242,6 @@ export const DEMO_PUSH_PROFILE_CATALOG: PushProfileCatalogItem[] = [
     campaignTypes: ['Сервисное'],
     locales: ['Русский'],
     isDefault: false,
-    calibrationLabel: 'AI работает только как подсказка',
     updatedAt: '29 июля, 12:10',
     updatedBy: 'Анна Лебедева',
     auditCount: 34,

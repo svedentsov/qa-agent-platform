@@ -323,7 +323,6 @@ public final class PushProfileBuilderContracts {
             Map<String, Object> rules,
             Map<String, Object> thresholds,
             Map<String, Object> modelCapabilityProfile,
-            Map<String, Object> calibrationPolicy,
             List<ProfilePromptSnapshot> prompts,
             String configFingerprint
     ) {
@@ -334,7 +333,6 @@ public final class PushProfileBuilderContracts {
             rules = Map.copyOf(rules);
             thresholds = Map.copyOf(thresholds);
             modelCapabilityProfile = Map.copyOf(modelCapabilityProfile);
-            calibrationPolicy = Map.copyOf(calibrationPolicy);
             prompts = List.copyOf(prompts);
             configFingerprint = hash(
                     configFingerprint,
@@ -353,7 +351,6 @@ public final class PushProfileBuilderContracts {
             UUID draftId,
             Long draftRevision,
             boolean defaultProfile,
-            String calibrationLabel,
             Instant updatedAt,
             String updatedBy,
             long auditCount
@@ -374,12 +371,6 @@ public final class PushProfileBuilderContracts {
                         "Draft revision must be positive"
                 );
             }
-            calibrationLabel = requiredText(
-                    calibrationLabel,
-                    "calibrationLabel",
-                    240,
-                    false
-            );
             Objects.requireNonNull(updatedAt, "updatedAt");
             updatedBy = requiredText(
                     updatedBy,

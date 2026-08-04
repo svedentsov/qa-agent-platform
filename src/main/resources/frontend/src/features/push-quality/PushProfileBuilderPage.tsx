@@ -1,8 +1,6 @@
 import React from 'react';
-import { PushProfileBuilderWorkspace } from './PushProfileBuilderWorkspace';
+import { PushProfileWorkspace } from './PushProfileWorkspace';
 
-export const PushProfileBuilderPage: React.FC = () => (
-  <PushProfileBuilderWorkspace />
-);
+export const PushProfileBuilderPage: React.FC = () => <PushProfileWorkspace />;
 
 export default PushProfileBuilderPage;

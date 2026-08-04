@@ -182,7 +182,6 @@ export const pushProfileFamilyFromApi = (
   campaignTypes: [],
   locales: [],
   isDefault: family.defaultProfile,
-  calibrationLabel: family.calibrationLabel,
   updatedAt: new Date(family.updatedAt).toLocaleString('ru-RU', {
     day: '2-digit',
     month: 'short',
