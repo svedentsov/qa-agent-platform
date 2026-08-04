@@ -175,10 +175,6 @@ public final class PushEvaluationContextRowMapper {
                                 "modelCapabilityProfileVersion"
                         ),
                         nullableJsonText(versions, "modelFingerprint"),
-                        nullableJsonText(
-                                versions,
-                                "calibrationProfileVersion"
-                        ),
                         Optional.ofNullable(nullableJsonText(
                                         versions,
                                         "recommendationPolicyVersion"

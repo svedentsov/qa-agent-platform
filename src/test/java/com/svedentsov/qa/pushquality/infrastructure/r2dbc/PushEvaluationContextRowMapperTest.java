@@ -1,19 +1,13 @@
 package com.svedentsov.qa.pushquality.infrastructure.r2dbc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ProfilePromptRunLineage;
+import com.svedentsov.qa.pushquality.application
+        .PushEvaluatorProfilePublicationCompiler;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileRuntimeSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
+        .PublishedProfile;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
-import com.svedentsov.qa.pushquality.domain.PushProfileCalibrationContracts
-        .PromptBinding;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptProtection;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptQualityState;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptSource;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
@@ -29,10 +23,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REMEDIATION_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushProfilePromptContracts.MAX_PROMPT_CHARACTERS;
-import static com.svedentsov.qa.pushquality.domain
-        .PushProfilePromptContracts.PROMPT_TOKEN_BUDGET;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -115,8 +105,7 @@ class PushEvaluationContextRowMapperTest {
                                 "promptVersion", "prompt-v4",
                                 "rubricVersion", "rubric-v3",
                                 "modelCapabilityProfileVersion", "cap-v2",
-                                "modelFingerprint", "d".repeat(64),
-                                "calibrationProfileVersion", "cal-v5"
+                                "modelFingerprint", "d".repeat(64)
                         ),
                         "profileRuntime", profileRuntime
                 ))
@@ -154,8 +143,8 @@ class PushEvaluationContextRowMapperTest {
                 .isEqualTo(REMEDIATION_VERSION);
         assertThat(result.batchSemantic().profileRuntime())
                 .isEqualTo(profileRuntime);
-        assertThat(result.batchSemantic().profileRuntime().prompts())
-                .hasSize(5);
+        assertThat(result.batchSemantic().profileRuntime()
+                .evaluatorPublication().bindings()).hasSize(1);
     }
 
     @Test
@@ -234,61 +223,59 @@ class PushEvaluationContextRowMapperTest {
     }
 
     private static ProfileRuntimeSnapshot profileRuntime() {
-        PromptProtection protection = new PromptProtection(
-                "safety-envelope-v1",
-                "rubric-v1",
-                "e".repeat(64),
-                "schema-v1",
-                "f".repeat(64),
-                "model-binding-v1",
-                List.of("message.title"),
-                MAX_PROMPT_CHARACTERS,
-                PROMPT_TOKEN_BUDGET,
-                List.of("NO_TOOLS")
+        UUID profileId = UUID.fromString(
+                "72000000-0000-0000-0000-000000000001"
         );
-        List<ProfilePromptRunLineage> prompts = java.util.Arrays.stream(
-                        SemanticTaskType.values()
-                )
-                .map(task -> new ProfilePromptRunLineage(
-                        new PromptBinding(
-                                task,
-                                PromptSource.BUILT_IN,
-                                null,
-                                null,
-                                "built-in-v1",
-                                Integer.toHexString(task.ordinal() + 1)
-                                        .repeat(64),
-                                protection
-                        ),
-                        PromptQualityState.NEEDS_CHECK,
-                        PromptQualityState.NEEDS_CHECK,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null
-                ))
-                .toList();
+        UUID familyId = UUID.fromString(
+                "72000000-0000-0000-0000-000000000002"
+        );
+        PublishedProfile source = new PublishedProfile(
+                profileId,
+                UUID.fromString("72000000-0000-0000-0000-000000000003"),
+                familyId,
+                3,
+                "PUBLISHED",
+                "push-evaluation-profile-v1",
+                "9".repeat(64),
+                "DECISION",
+                true,
+                null
+        );
+        var publication = new PushEvaluatorProfilePublicationCompiler()
+                .compileBindings(
+                        source.projectId(),
+                        profileId,
+                        3,
+                        List.of(new com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorProfileContracts.EvaluatorBinding(
+                                "TOV_TITLE_LENGTH",
+                                "TONE_OF_VOICE",
+                                com.svedentsov.qa.pushquality.domain
+                                        .PushSemanticRubricContracts.SemanticTaskType
+                                        .CONFIGURABLE_EVALUATOR_EXECUTE,
+                                UUID.fromString(
+                                        "10000000-0000-0000-0000-000000000001"
+                                ),
+                                1,
+                                "a".repeat(64)
+                        )),
+                        com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorProfileContracts
+                                .RuntimeConfiguration.from(source),
+                        Instant.parse("2026-08-02T01:02:03Z")
+                );
         return new ProfileRuntimeSnapshot(
                 "push-profile-run-lineage-v1",
-                UUID.fromString(
-                        "72000000-0000-0000-0000-000000000001"
-                ),
-                UUID.fromString(
-                        "72000000-0000-0000-0000-000000000002"
-                ),
+                profileId,
+                familyId,
                 3,
                 "push-evaluation-profile-v2",
                 "9".repeat(64),
                 "DECISION",
                 "ADVISORY",
-                prompts,
-                Instant.parse("2026-08-02T01:02:03Z")
+                Instant.parse("2026-08-02T01:02:03Z"),
+                null,
+                publication
         );
     }
 

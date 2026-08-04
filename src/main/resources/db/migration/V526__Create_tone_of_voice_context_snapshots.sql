@@ -1,0 +1,154 @@
+-- Immutable actual-context snapshots for Tone of Voice evaluation.
+-- Profile defaults remain in the profile schema and never assert run facts.
+
+SET LOCAL lock_timeout = '2s';
+SET LOCAL statement_timeout = '30s';
+
+CREATE TABLE push_tone_of_voice_run_contexts
+(
+    id UUID PRIMARY KEY,
+    project_id UUID NOT NULL,
+    run_id UUID NOT NULL,
+    schema_version VARCHAR(80) NOT NULL,
+    locale VARCHAR(35) NOT NULL,
+    payload_json JSONB NOT NULL,
+    snapshot_digest VARCHAR(64) NOT NULL,
+    created_by VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+
+    CONSTRAINT uq_push_tov_run_context_scope
+        UNIQUE (project_id, run_id),
+    CONSTRAINT uq_push_tov_run_context_identity
+        UNIQUE (id, project_id, run_id),
+    CONSTRAINT fk_push_tov_run_context_scope
+        FOREIGN KEY (project_id, run_id)
+        REFERENCES push_evaluation_runs(project_id, id)
+        ON DELETE RESTRICT,
+    CONSTRAINT chk_push_tov_run_context_schema
+        CHECK (
+            schema_version = 'push-tone-of-voice-context-v1'
+            AND payload_json ->> 'schemaVersion' = schema_version
+        ),
+    CONSTRAINT chk_push_tov_run_context_locale
+        CHECK (
+            locale ~ '^(und|[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*)$'
+            AND payload_json ->> 'locale' = locale
+        ),
+    CONSTRAINT chk_push_tov_run_context_binding
+        CHECK (
+            payload_json ->> 'id' = id::TEXT
+            AND payload_json ->> 'projectId' = project_id::TEXT
+            AND payload_json ->> 'runId' = run_id::TEXT
+            AND payload_json ->> 'snapshotDigest' = snapshot_digest
+            AND payload_json ->> 'createdBy' = created_by
+        ),
+    CONSTRAINT chk_push_tov_run_context_payload
+        CHECK (
+            jsonb_typeof(payload_json) = 'object'
+            AND jsonb_typeof(payload_json -> 'facts') = 'array'
+            AND jsonb_typeof(payload_json -> 'localeProvenance') = 'object'
+            AND payload_json #>> '{localeProvenance,source}' IS NOT NULL
+            AND payload_json #>> '{localeProvenance,sourceField}' IS NOT NULL
+            AND payload_json #>> '{localeProvenance,sourceVersion}' IS NOT NULL
+            AND payload_json #>> '{localeProvenance,sourceDigest}' IS NOT NULL
+            AND payload_json #>> '{localeProvenance,actorId}' IS NOT NULL
+            AND payload_json #>> '{localeProvenance,capturedAt}' IS NOT NULL
+            AND jsonb_array_length(payload_json -> 'facts') = 9
+            AND pg_column_size(payload_json) <= 262144
+        ),
+    CONSTRAINT chk_push_tov_run_context_digest
+        CHECK (snapshot_digest ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT chk_push_tov_run_context_actor
+        CHECK (btrim(created_by) <> '')
+);
+
+CREATE TABLE push_tone_of_voice_row_contexts
+(
+    id UUID PRIMARY KEY,
+    project_id UUID NOT NULL,
+    run_id UUID NOT NULL,
+    row_id UUID NOT NULL,
+    schema_version VARCHAR(80) NOT NULL,
+    payload_json JSONB NOT NULL,
+    snapshot_digest VARCHAR(64) NOT NULL,
+    created_by VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+
+    CONSTRAINT uq_push_tov_row_context_scope
+        UNIQUE (project_id, run_id, row_id),
+    CONSTRAINT uq_push_tov_row_context_identity
+        UNIQUE (id, project_id, run_id, row_id),
+    CONSTRAINT fk_push_tov_row_context_scope
+        FOREIGN KEY (project_id, run_id, row_id)
+        REFERENCES push_evaluation_rows(project_id, run_id, id)
+        ON DELETE RESTRICT,
+    CONSTRAINT chk_push_tov_row_context_schema
+        CHECK (
+            schema_version = 'push-tone-of-voice-context-v1'
+            AND payload_json ->> 'schemaVersion' = schema_version
+        ),
+    CONSTRAINT chk_push_tov_row_context_binding
+        CHECK (
+            payload_json ->> 'id' = id::TEXT
+            AND payload_json ->> 'projectId' = project_id::TEXT
+            AND payload_json ->> 'runId' = run_id::TEXT
+            AND payload_json ->> 'rowId' = row_id::TEXT
+            AND payload_json ->> 'snapshotDigest' = snapshot_digest
+            AND payload_json ->> 'createdBy' = created_by
+        ),
+    CONSTRAINT chk_push_tov_row_context_payload
+        CHECK (
+            jsonb_typeof(payload_json) = 'object'
+            AND jsonb_typeof(payload_json -> 'facts') = 'array'
+            AND jsonb_array_length(payload_json -> 'facts') BETWEEN 1 AND 9
+            AND pg_column_size(payload_json) <= 262144
+        ),
+    CONSTRAINT chk_push_tov_row_context_digest
+        CHECK (snapshot_digest ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT chk_push_tov_row_context_actor
+        CHECK (btrim(created_by) <> '')
+);
+
+CREATE INDEX idx_push_tov_row_context_run
+    ON push_tone_of_voice_row_contexts(project_id, run_id, row_id);
+
+CREATE OR REPLACE FUNCTION protect_push_tone_of_voice_context_snapshot()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $protect_push_tone_of_voice_context_snapshot$
+BEGIN
+    RAISE EXCEPTION 'Tone of Voice context snapshots are immutable'
+        USING ERRCODE = '55000';
+END
+$protect_push_tone_of_voice_context_snapshot$;
+
+CREATE TRIGGER trg_push_tov_run_context_immutable
+    BEFORE UPDATE OR DELETE ON push_tone_of_voice_run_contexts
+    FOR EACH ROW
+    EXECUTE FUNCTION protect_push_tone_of_voice_context_snapshot();
+
+CREATE TRIGGER trg_push_tov_row_context_immutable
+    BEFORE UPDATE OR DELETE ON push_tone_of_voice_row_contexts
+    FOR EACH ROW
+    EXECUTE FUNCTION protect_push_tone_of_voice_context_snapshot();
+
+REVOKE ALL ON TABLE push_tone_of_voice_run_contexts FROM PUBLIC;
+REVOKE ALL ON TABLE push_tone_of_voice_row_contexts FROM PUBLIC;
+
+DO $push_tov_context_acl$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qa_runtime') THEN
+        GRANT SELECT, INSERT
+            ON TABLE push_tone_of_voice_run_contexts TO qa_runtime;
+        GRANT SELECT, INSERT
+            ON TABLE push_tone_of_voice_row_contexts TO qa_runtime;
+    END IF;
+END
+$push_tov_context_acl$;
+
+COMMENT ON TABLE push_tone_of_voice_run_contexts IS
+    'Immutable actual run context with per-field provenance; not profile defaults.';
+COMMENT ON TABLE push_tone_of_voice_row_contexts IS
+    'Immutable row-specific overrides over an immutable run context.';
+COMMENT ON COLUMN push_tone_of_voice_run_contexts.payload_json IS
+    'Typed context only; raw recipient identifiers and raw push content are forbidden by contract.';
