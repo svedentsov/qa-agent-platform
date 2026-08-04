@@ -25,6 +25,11 @@ class IamPermissionCatalogContractTest {
     private static final Pattern SEEDED_DEPENDENCY = Pattern.compile(
             "\\('([A-Z][A-Z0-9_]+)',\\s*'([A-Z][A-Z0-9_]+)'\\)"
     );
+    private static final String LEGACY_DICTIONARY_PERMISSION = "TOV_REFERENCE_EDIT";
+    private static final String DICTIONARY_PERMISSION = "PUSH_QUALITY_DICTIONARY_EDIT";
+    private static final String RETIRED_CALIBRATION_PERMISSION =
+            "PUSH_QUALITY_PROMPT_CALIBRATE";
+    private static final String RETIRED_POLICY_PERMISSION = "TOV_POLICY_PUBLISH";
 
     @Test
     void everyPermissionLiteralUsedByRequireIsKnown() throws IOException {
@@ -42,7 +47,7 @@ class IamPermissionCatalogContractTest {
 
     @Test
     void flywaySeedAndExecutableCatalogCannotDrift() throws IOException {
-        String seed = Files.readString(Path.of(
+        String historicalSeed = Files.readString(Path.of(
                 "src/main/resources/db/migration/V412__Seed_iam_permission_catalog_and_system_roles.sql"
         )) + System.lineSeparator() + Files.readString(Path.of(
                 "src/main/resources/db/migration/V417__Seed_audit_permission_catalog.sql"
@@ -54,22 +59,73 @@ class IamPermissionCatalogContractTest {
         )) + System.lineSeparator() + Files.readString(Path.of(
             "src/main/resources/db/migration/"
                         + "V523__Seed_push_quality_llm_trace_permission.sql"
+        )) + System.lineSeparator() + Files.readString(Path.of(
+            "src/main/resources/db/migration/"
+                        + "V525__Seed_tone_of_voice_permissions.sql"
+        )) + System.lineSeparator() + Files.readString(Path.of(
+            "src/main/resources/db/migration/"
+                        + "V546__Create_push_evaluator_definition_lifecycle.sql"
         ));
+        String genericCutover = Files.readString(Path.of(
+                "src/main/resources/db/migration/"
+                        + "V579__Remove_push_quality_legacy_profile_storage.sql"
+        ));
+        String retiredPolicyCutover = Files.readString(Path.of(
+                "src/main/resources/db/migration/"
+                        + "V582__Remove_retired_push_quality_policy_permission.sql"
+        ));
+        assertThat(genericCutover).contains(
+                "SET code = '" + DICTIONARY_PERMISSION + "'",
+                "WHERE code = '" + LEGACY_DICTIONARY_PERMISSION + "'",
+                "WHERE code = '" + RETIRED_CALIBRATION_PERMISSION + "'",
+                "DELETE FROM iam_permissions"
+        );
+        assertThat(retiredPolicyCutover).contains(
+                "WHERE code = '" + RETIRED_POLICY_PERMISSION + "'",
+                "SET required_permission = 'PUSH_QUALITY_PROFILE_PUBLISH'",
+                "DELETE FROM iam_permissions"
+        );
+
         Set<String> seeded = new LinkedHashSet<>();
-        collectMatches(seed, SEEDED_PERMISSION, seeded);
+        collectMatches(historicalSeed, SEEDED_PERMISSION, seeded);
+        applyGenericPushQualityCutover(seeded);
+        assertThat(seeded.remove(RETIRED_POLICY_PERMISSION)).isTrue();
 
         assertThat(seeded).containsExactlyInAnyOrderElementsOf(IamPermissionCatalog.codes());
 
         Set<String> seededEdges = new LinkedHashSet<>();
-        Matcher matcher = SEEDED_DEPENDENCY.matcher(seed.substring(seed.indexOf(
+        Matcher matcher = SEEDED_DEPENDENCY.matcher(historicalSeed.substring(historicalSeed.indexOf(
                 "INSERT INTO iam_permission_dependencies")));
         while (matcher.find()) {
             seededEdges.add(matcher.group(1) + "->" + matcher.group(2));
         }
+        applyGenericPushQualityCutoverToEdges(seededEdges);
+        seededEdges.removeIf(edge -> edge.contains(RETIRED_POLICY_PERMISSION));
         Set<String> catalogEdges = new LinkedHashSet<>();
         IamPermissionCatalog.definitions().forEach(definition -> definition.dependencies()
                 .forEach(dependency -> catalogEdges.add(definition.code() + "->" + dependency)));
         assertThat(seededEdges).containsExactlyInAnyOrderElementsOf(catalogEdges);
+    }
+
+    private static void applyGenericPushQualityCutover(Set<String> permissions) {
+        assertThat(permissions.remove(LEGACY_DICTIONARY_PERMISSION)).isTrue();
+        assertThat(permissions.add(DICTIONARY_PERMISSION)).isTrue();
+        assertThat(permissions.remove(RETIRED_CALIBRATION_PERMISSION)).isTrue();
+    }
+
+    private static void applyGenericPushQualityCutoverToEdges(Set<String> edges) {
+        Set<String> effectiveEdges = new LinkedHashSet<>();
+        for (String edge : edges) {
+            if (edge.contains(RETIRED_CALIBRATION_PERMISSION)) {
+                continue;
+            }
+            effectiveEdges.add(edge.replace(
+                    LEGACY_DICTIONARY_PERMISSION,
+                    DICTIONARY_PERMISSION
+            ));
+        }
+        edges.clear();
+        edges.addAll(effectiveEdges);
     }
 
     @Test

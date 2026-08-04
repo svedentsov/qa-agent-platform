@@ -39,12 +39,22 @@ public final class IamPermissionCatalog {
             "PUSH_QUALITY_PROFILE_EDIT";
     public static final String PUSH_QUALITY_PROMPT_EDIT =
             "PUSH_QUALITY_PROMPT_EDIT";
-    public static final String PUSH_QUALITY_PROMPT_CALIBRATE =
-            "PUSH_QUALITY_PROMPT_CALIBRATE";
     public static final String PUSH_QUALITY_PROFILE_PUBLISH =
             "PUSH_QUALITY_PROFILE_PUBLISH";
     public static final String PUSH_QUALITY_LLM_TRACE_READ =
             "PUSH_QUALITY_LLM_TRACE_READ";
+    public static final String PUSH_QUALITY_EVALUATOR_CREATE =
+            "PUSH_QUALITY_EVALUATOR_CREATE";
+    public static final String PUSH_QUALITY_EVALUATOR_EDIT =
+            "PUSH_QUALITY_EVALUATOR_EDIT";
+    public static final String PUSH_QUALITY_EVALUATOR_ARCHIVE =
+            "PUSH_QUALITY_EVALUATOR_ARCHIVE";
+    public static final String PUSH_QUALITY_EVALUATOR_RESTORE =
+            "PUSH_QUALITY_EVALUATOR_RESTORE";
+    public static final String PUSH_QUALITY_EVALUATOR_DELETE =
+            "PUSH_QUALITY_EVALUATOR_DELETE";
+    public static final String PUSH_QUALITY_DICTIONARY_EDIT =
+            "PUSH_QUALITY_DICTIONARY_EDIT";
 
     public static final String AGENTOPS_VIEW = "AGENTOPS_VIEW";
     public static final String AGENTOPS_MANAGE = "AGENTOPS_MANAGE";
@@ -185,18 +195,42 @@ public final class IamPermissionCatalog {
                 PermissionRiskLevel.MEDIUM, PermissionAudience.HUMAN,
                 PermissionGrantPolicy.ASSIGNABLE, true, 710,
                 PUSH_QUALITY_PROFILE_READ));
+        definitions.add(permission(PUSH_QUALITY_EVALUATOR_CREATE, "PUSH_QUALITY",
+                "Создание push-проверок",
+                "Создание project-scoped проверок только из разрешённых серверных шаблонов.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 711,
+                PUSH_QUALITY_PROFILE_READ));
+        definitions.add(permission(PUSH_QUALITY_EVALUATOR_EDIT, "PUSH_QUALITY",
+                "Редактирование push-проверок",
+                "Версионное изменение метаданных project-scoped проверок.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 712,
+                PUSH_QUALITY_PROFILE_READ));
+        definitions.add(permission(PUSH_QUALITY_EVALUATOR_ARCHIVE, "PUSH_QUALITY",
+                "Архивация push-проверок",
+                "Исключение проверки из новых bindings с сохранением исторической lineage.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 713,
+                PUSH_QUALITY_PROFILE_READ));
+        definitions.add(permission(PUSH_QUALITY_EVALUATOR_RESTORE, "PUSH_QUALITY",
+                "Восстановление push-проверок",
+                "Возврат архивной проверки после повторной серверной валидации.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 714,
+                PUSH_QUALITY_PROFILE_READ));
+        definitions.add(permission(PUSH_QUALITY_EVALUATOR_DELETE, "PUSH_QUALITY",
+                "Удаление черновиков push-проверок",
+                "Физическое удаление только пустого никогда не использованного project draft.",
+                PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 715,
+                PUSH_QUALITY_PROFILE_READ));
         definitions.add(permission(PUSH_QUALITY_PROMPT_EDIT, "PUSH_QUALITY",
                 "Редактирование промптов push-проверки",
                 "Просмотр и изменение сырых промптов только в черновиках профилей.",
                 PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
                 PermissionGrantPolicy.ASSIGNABLE, true, 720,
                 PUSH_QUALITY_PROFILE_EDIT));
-        definitions.add(permission(PUSH_QUALITY_PROMPT_CALIBRATE, "PUSH_QUALITY",
-                "Контроль качества промптов",
-                "Запуск development-проверок и полного контроля качества промптов.",
-                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
-                PermissionGrantPolicy.ASSIGNABLE, true, 730,
-                PUSH_QUALITY_PROMPT_EDIT));
         definitions.add(permission(PUSH_QUALITY_PROFILE_PUBLISH, "PUSH_QUALITY",
                 "Публикация профилей push-проверки",
                 "Публикация, назначение по умолчанию и вывод версий из использования.",
@@ -209,7 +243,12 @@ public final class IamPermissionCatalog {
                 PermissionRiskLevel.CRITICAL, PermissionAudience.HUMAN,
                 PermissionGrantPolicy.ADMIN_ONLY, false, 750,
                 PLATFORM_USE));
-
+        definitions.add(permission(PUSH_QUALITY_DICTIONARY_EDIT, "PUSH_QUALITY",
+                "Редактирование справочников push-контента",
+                "Создание, изменение и публикация версионируемых справочников проекта.",
+                PermissionRiskLevel.HIGH, PermissionAudience.HUMAN,
+                PermissionGrantPolicy.ASSIGNABLE, true, 760,
+                PUSH_QUALITY_PROFILE_EDIT));
         definitions.add(permission(AGENTOPS_VIEW, "AGENTOPS", "Просмотр AgentOps",
                 "Просмотр моделей, запусков и метрик AgentOps.", PermissionRiskLevel.LOW,
                 PermissionAudience.HUMAN, PermissionGrantPolicy.ASSIGNABLE, true, 300));

@@ -6,6 +6,8 @@ import com.svedentsov.qa.orchestration.security
         .OrchestrationAuthorizationWebFilter;
 import com.svedentsov.qa.pushquality.application.PushCorrectedRunService;
 import com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService;
+import com.svedentsov.qa.pushquality.application
         .PushEvaluationApplicationService;
 import com.svedentsov.qa.pushquality.application.PushEvaluationExportService;
 import com.svedentsov.qa.pushquality.application
@@ -93,6 +95,8 @@ class PushApiSecurityWebTest {
     private PushCorrectedRunService correctedRunService;
     @MockBean
     private PushEvaluationExportService exportService;
+    @MockBean
+    private PushAuditTransportVersionService transportVersionService;
 
     @Test
     void everySplitControllerRemainsBehindTheJsonAuthenticationEntryPoint() {
