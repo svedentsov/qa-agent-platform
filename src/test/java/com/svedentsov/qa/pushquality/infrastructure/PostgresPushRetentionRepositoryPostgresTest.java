@@ -107,11 +107,11 @@ class PostgresPushRetentionRepositoryPostgresTest {
                     id, project_id, name, version, status,
                     profile_schema_version, platform_profile, brand_policy,
                     rules_json, thresholds_json, model_capability_profile,
-                    calibration_policy, config_fingerprint, created_by
+                    config_fingerprint, created_by
                 ) VALUES (
                     '%s', '%s', 'default', 1, 'PUBLISHED',
                     'push-evaluation-profile-v1', '{}', '{}', '{}', '{}',
-                    '{}', '{}', repeat('a', 64), 'retention-owner'
+                    '{}', repeat('a', 64), 'retention-owner'
                 )
                 """.formatted(PROFILE_ID, PROJECT_ID));
     }
@@ -637,7 +637,7 @@ class PostgresPushRetentionRepositoryPostgresTest {
                     revision_number, trigger, status,
                     contributes_to_batch_verdict, system_verdict,
                     quality_score, semantic_state, profile_version,
-                    rule_version, calibration_status,
+                    rule_version,
                     recommendation_policy_version, improvement_plan_json,
                     semantic_cache_policy, cache_status, attempt_count,
                     version, idempotency_key_hash, created_by,
@@ -646,7 +646,7 @@ class PostgresPushRetentionRepositoryPostgresTest {
                     '%s', '%s', '%s', '%s', '%s', '%s', '%s',
                     1, 'BATCH_INITIAL', 'COMPLETED', true, 'PASS',
                     90, 'NOT_REQUESTED', 1, 'push-rules-v1',
-                    'NOT_APPLICABLE', 'push-remediation-v1',
+                    'push-remediation-v1',
                     jsonb_build_object(
                         'status', 'NOT_APPLICABLE',
                         'reasonCode', 'NO_ACTION_REQUIRED',
@@ -1103,7 +1103,7 @@ class PostgresPushRetentionRepositoryPostgresTest {
                     profile_version, algorithm_version,
                     candidate_index_version, embedding_version,
                     embedding_model_digest, normalization_version,
-                    threshold_version, calibration_manifest_digest,
+                    threshold_version,
                     cosine_threshold, max_candidates_per_content,
                     input_fingerprint, total_rows, eligible_rows,
                     embedded_rows, clustered_rows, unique_content_count,
@@ -1116,7 +1116,7 @@ class PostgresPushRetentionRepositoryPostgresTest {
                        'pgvector-hnsw-cosine-v1',
                        'mxbai-embed-large:1.0.0', repeat('8', 64),
                        'push-title-body-nfc-l2-v1',
-                       'push-near-duplicate-ru-v1', repeat('9', 64),
+                       'push-near-duplicate-ru-v1',
                        0.90000000, 32, repeat('6', 64), 1, 1, 1, 1,
                        1, 1, 0, 1.0, '{}'::jsonb, clock_timestamp(),
                        %s
