@@ -2,63 +2,33 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts
         .IssueSeverity;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .BUILT_IN_PROMPT_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .BUILT_IN_PROMPT_VERSION_V2;
+import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
+        .SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PushProfilePromptCompilerTest {
 
     private final PushProfilePromptCompiler compiler = compiler();
 
     @Test
-    void exposesFiveSafeBuiltInPromptsWithExactProtectionMetadata() {
-        for (SemanticTaskType taskType : SemanticTaskType.values()) {
-            String prompt = compiler.builtInPrompt(taskType);
+    void exposesProtectionMetadataForTheConfigurableEvaluatorContract() {
+        var protection = compiler.protection(
+                CONFIGURABLE_EVALUATOR_EXECUTE
+        );
 
-            assertThat(prompt).isNotBlank();
-            assertThat(compiler.lint(prompt)).isEmpty();
-            assertThat(compiler.digest(prompt)).matches("[0-9a-f]{64}");
-            assertThat(compiler.protection(taskType).rubricDigest())
-                    .matches("[0-9a-f]{64}");
-            assertThat(compiler.protection(taskType).outputSchemaDigest())
-                    .matches("[0-9a-f]{64}");
-        }
-    }
-
-    @Test
-    void preservesHistoricalBuiltInPromptsByExactVersionAndDigest() {
-        String legacyLanguage = """
-                Оцени, можно ли однозначно понять заголовок и основной текст.
-                Проверь, что заголовок не противоречит описанию.
-                Опирайся только на переданный текст сообщения.
-                """.strip();
-        String legacyDigest = compiler.digest(legacyLanguage);
-
-        assertThat(compiler.builtInPromptVersion(
-                SemanticTaskType.LANGUAGE_RELATION_EVALUATE
-        )).isEqualTo(BUILT_IN_PROMPT_VERSION_V2);
-        assertThat(compiler.builtInPrompt(
-                SemanticTaskType.LANGUAGE_RELATION_EVALUATE,
-                BUILT_IN_PROMPT_VERSION,
-                legacyDigest
-        )).isEqualTo(legacyLanguage);
-        assertThat(compiler.builtInPromptVersion(
-                SemanticTaskType.TONE_SAFETY_CLASSIFY
-        )).isEqualTo(BUILT_IN_PROMPT_VERSION);
-        assertThatThrownBy(() -> compiler.builtInPrompt(
-                SemanticTaskType.LANGUAGE_RELATION_EVALUATE,
-                BUILT_IN_PROMPT_VERSION,
-                "0".repeat(64)
-        )).isInstanceOf(IllegalArgumentException.class);
+        assertThat(protection.rubricDigest()).matches("[0-9a-f]{64}");
+        assertThat(protection.outputSchemaDigest())
+                .matches("[0-9a-f]{64}");
+        assertThat(protection.allowedVariables()).containsExactly(
+                "title",
+                "description",
+                "locale",
+                "campaign_type"
+        );
     }
 
     @Test

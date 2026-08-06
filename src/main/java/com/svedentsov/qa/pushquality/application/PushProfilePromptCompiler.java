@@ -31,6 +31,8 @@ import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
 import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
         .BUILT_IN_PROMPT_VERSION_V2;
 import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
+        .BUILT_IN_PROMPT_VERSION_V3;
+import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
         .MAX_PROMPT_BYTES;
 import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
         .MAX_PROMPT_CHARACTERS;
@@ -112,6 +114,10 @@ public final class PushProfilePromptCompiler {
         String claimV2 = claimV1 + "\n"
                 + "Если платформа передала точную подсказку для уже выбранного "
                 + "типа факта, используй её фрагмент и границы без расширения.";
+        String claimV3 = claimV2 + "\n"
+                + "Если явных проверяемых утверждений нет, верни status=NO_FINDINGS, "
+                + "claimCandidates=[] и abstainReason=null. Не используй ABSTAIN "
+                + "только из-за отсутствия утверждений.";
         String languageV1 = """
                 Оцени, можно ли однозначно понять заголовок и основной текст.
                 Проверь, что заголовок не противоречит описанию.
@@ -122,6 +128,10 @@ public final class PushProfilePromptCompiler {
                 + "измерений.\n"
                 + "Если платформа передала однозначную точную подсказку, "
                 + "используй её фрагмент и границы без расширения.";
+        String languageV3 = languageV2 + "\n"
+                + "Если текст понятен и отдельный языковой дефект не найден, "
+                + "верни status=NO_FINDINGS, signals=[] и abstainReason=null. "
+                + "Не используй ABSTAIN только из-за отсутствия дефектов.";
         String toneV1 = """
                 Определи, использует ли сообщение давление или необоснованную срочность.
                 Отличай нейтральный срок от угрозы потерять выгоду.
@@ -141,11 +151,11 @@ public final class PushProfilePromptCompiler {
         EnumMap<SemanticTaskType, BuiltInPrompt> prompts =
                 new EnumMap<>(SemanticTaskType.class);
         prompts.put(SemanticTaskType.CLAIM_EXTRACT, new BuiltInPrompt(
-                BUILT_IN_PROMPT_VERSION_V2,
-                claimV2
+                BUILT_IN_PROMPT_VERSION_V3,
+                claimV3
         ));
         prompts.put(SemanticTaskType.LANGUAGE_RELATION_EVALUATE,
-                new BuiltInPrompt(BUILT_IN_PROMPT_VERSION_V2, languageV2));
+                new BuiltInPrompt(BUILT_IN_PROMPT_VERSION_V3, languageV3));
         prompts.put(SemanticTaskType.TONE_SAFETY_CLASSIFY,
                 new BuiltInPrompt(BUILT_IN_PROMPT_VERSION, toneV1));
         prompts.put(SemanticTaskType.FINDING_VERIFY,
@@ -159,10 +169,14 @@ public final class PushProfilePromptCompiler {
                 BUILT_IN_PROMPT_VERSION, claimV1);
         registerBuiltIn(history, SemanticTaskType.CLAIM_EXTRACT,
                 BUILT_IN_PROMPT_VERSION_V2, claimV2);
+        registerBuiltIn(history, SemanticTaskType.CLAIM_EXTRACT,
+                BUILT_IN_PROMPT_VERSION_V3, claimV3);
         registerBuiltIn(history, SemanticTaskType.LANGUAGE_RELATION_EVALUATE,
                 BUILT_IN_PROMPT_VERSION, languageV1);
         registerBuiltIn(history, SemanticTaskType.LANGUAGE_RELATION_EVALUATE,
                 BUILT_IN_PROMPT_VERSION_V2, languageV2);
+        registerBuiltIn(history, SemanticTaskType.LANGUAGE_RELATION_EVALUATE,
+                BUILT_IN_PROMPT_VERSION_V3, languageV3);
         registerBuiltIn(history, SemanticTaskType.TONE_SAFETY_CLASSIFY,
                 BUILT_IN_PROMPT_VERSION, toneV1);
         registerBuiltIn(history, SemanticTaskType.FINDING_VERIFY,
