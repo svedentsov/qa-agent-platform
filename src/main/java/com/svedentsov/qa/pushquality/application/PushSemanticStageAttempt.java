@@ -25,7 +25,6 @@ public record PushSemanticStageAttempt(
         String promptVersion,
         String rubricVersion,
         String outputSchemaVersion,
-        String calibrationProfileVersion,
         String inputFingerprint,
         String outputFingerprint,
         FailureReason failureReason,
@@ -66,10 +65,6 @@ public record PushSemanticStageAttempt(
         version(promptVersion, "promptVersion");
         version(rubricVersion, "rubricVersion");
         version(outputSchemaVersion, "outputSchemaVersion");
-        version(
-                calibrationProfileVersion,
-                "calibrationProfileVersion"
-        );
         hash(inputFingerprint, "inputFingerprint");
         if (outputFingerprint != null) {
             hash(outputFingerprint, "outputFingerprint");
@@ -150,7 +145,6 @@ public record PushSemanticStageAttempt(
                 versions.promptVersion(),
                 versions.rubricVersion(),
                 versions.outputSchemaVersion(),
-                versions.calibrationProfileVersion(),
                 inputFingerprint,
                 null,
                 null,
@@ -221,9 +215,6 @@ public record PushSemanticStageAttempt(
                 && promptVersion.equals(other.promptVersion)
                 && rubricVersion.equals(other.rubricVersion)
                 && outputSchemaVersion.equals(other.outputSchemaVersion)
-                && calibrationProfileVersion.equals(
-                other.calibrationProfileVersion
-        )
                 && inputFingerprint.equals(other.inputFingerprint);
     }
 
@@ -250,7 +241,6 @@ public record PushSemanticStageAttempt(
                 promptVersion,
                 rubricVersion,
                 outputSchemaVersion,
-                calibrationProfileVersion,
                 inputFingerprint,
                 nextOutputFingerprint,
                 nextFailure,

@@ -29,8 +29,7 @@ public final class PostgresPushSemanticStageAttemptAdapter
             row_evaluation_id, semantic_task_type, candidate_ref,
             attempt_number, status, model_fingerprint,
             prompt_version, rubric_version, output_schema_version,
-            calibration_profile_version, input_fingerprint,
-            output_fingerprint, failure_reason_code,
+            input_fingerprint, output_fingerprint, failure_reason_code,
             input_tokens, output_tokens, latency_millis,
             started_at, completed_at
             """;
@@ -58,7 +57,6 @@ public final class PostgresPushSemanticStageAttemptAdapter
                             attempt_number, status, model_fingerprint,
                             prompt_version, rubric_version,
                             output_schema_version,
-                            calibration_profile_version,
                             semantic_execution_id, failure_reason_code,
                             input_fingerprint, output_fingerprint,
                             input_tokens, output_tokens, latency_millis,
@@ -69,7 +67,6 @@ public final class PostgresPushSemanticStageAttemptAdapter
                             :attemptNumber, :status, :modelFingerprint,
                             :promptVersion, :rubricVersion,
                             :outputSchemaVersion,
-                            :calibrationProfileVersion,
                             :semanticExecutionId, NULL,
                             :inputFingerprint, NULL,
                             0, 0, 0, :startedAt, NULL
@@ -91,10 +88,6 @@ public final class PostgresPushSemanticStageAttemptAdapter
                 .bind(
                         "outputSchemaVersion",
                         attempt.outputSchemaVersion()
-                )
-                .bind(
-                        "calibrationProfileVersion",
-                        attempt.calibrationProfileVersion()
                 )
                 .bind(
                         "semanticExecutionId",
@@ -260,7 +253,6 @@ public final class PostgresPushSemanticStageAttemptAdapter
                 attempt.promptVersion(),
                 attempt.rubricVersion(),
                 attempt.outputSchemaVersion(),
-                attempt.calibrationProfileVersion(),
                 attempt.inputFingerprint(),
                 attempt.outputFingerprint(),
                 attempt.failureReason(),
@@ -298,11 +290,6 @@ public final class PostgresPushSemanticStageAttemptAdapter
                 required(row, "prompt_version", String.class),
                 required(row, "rubric_version", String.class),
                 required(row, "output_schema_version", String.class),
-                required(
-                        row,
-                        "calibration_profile_version",
-                        String.class
-                ),
                 required(row, "input_fingerprint", String.class),
                 row.get("output_fingerprint", String.class),
                 failure == null

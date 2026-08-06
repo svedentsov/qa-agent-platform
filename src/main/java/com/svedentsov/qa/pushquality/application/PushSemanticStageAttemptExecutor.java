@@ -2,10 +2,6 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
         .Command;
-import com.svedentsov.qa.pushquality.application
-        .PushRowSemanticInitialEvaluationService.EvaluationCommand;
-import com.svedentsov.qa.pushquality.application
-        .PushRowSemanticInitialEvaluationService.StageReceipt;
 import com.svedentsov.qa.pushquality.application.PushSemanticCircuitBreaker
         .CircuitKey;
 import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt
@@ -23,6 +19,8 @@ import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 
 import java.time.Clock;
@@ -33,6 +31,10 @@ import java.util.UUID;
 /** Shared durable attempt/retry/circuit lifecycle for every semantic stage. */
 @Component
 public final class PushSemanticStageAttemptExecutor {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(
+            PushSemanticStageAttemptExecutor.class
+    );
 
     private static final String RESULT_INVALID =
             PushSemanticStageReceiptMapper.RESULT_INVALID;
@@ -77,27 +79,23 @@ public final class PushSemanticStageAttemptExecutor {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    Mono<StageReceipt> execute(
-            EvaluationCommand evaluation,
+    Mono<PushSemanticStageReceipt> execute(
+            PushSemanticEvaluationCommand evaluation,
             PlannedCall call,
             PushSemanticBatchAccess access
     ) {
         return invokeAttempt(evaluation, call, access, 1);
     }
 
-    private Mono<StageReceipt> invokeAttempt(
-            EvaluationCommand evaluation,
+    private Mono<PushSemanticStageReceipt> invokeAttempt(
+            PushSemanticEvaluationCommand evaluation,
             PlannedCall call,
             PushSemanticBatchAccess access,
             int attemptNumber
     ) {
         return Mono.defer(() -> {
-            if (!PushRowSemanticInitialEvaluationService.validAccess(
-                    evaluation,
-                    call,
-                    access
-            )) {
-                return Mono.just(StageReceipt.failed(
+            if (!validAccess(evaluation, call, access)) {
+                return Mono.just(PushSemanticStageReceipt.failed(
                         call,
                         access,
                         RESULT_INVALID,
@@ -138,25 +136,30 @@ public final class PushSemanticStageAttemptExecutor {
                             access,
                             decision
                     ))
-                    .onErrorResume(ignored -> Mono.just(
-                            StageReceipt.failed(
-                                    call,
-                                    access,
-                                    ATTEMPT_UNAVAILABLE,
-                                    true
-                            )
-                    ));
+                    .onErrorResume(error -> {
+                        LOGGER.warn(
+                                "Semantic stage attempt could not start for task {}",
+                                call.taskType(),
+                                error
+                        );
+                        return Mono.just(PushSemanticStageReceipt.failed(
+                                call,
+                                access,
+                                ATTEMPT_UNAVAILABLE,
+                                true
+                        ));
+                    });
         });
     }
 
-    private Mono<StageReceipt> invokeStarted(
-            EvaluationCommand evaluation,
+    private Mono<PushSemanticStageReceipt> invokeStarted(
+            PushSemanticEvaluationCommand evaluation,
             PlannedCall call,
             PushSemanticBatchAccess access,
             StartDecision decision
     ) {
         if (decision == null) {
-            return Mono.just(StageReceipt.failed(
+            return Mono.just(PushSemanticStageReceipt.failed(
                     call,
                     access,
                     ATTEMPT_UNAVAILABLE,
@@ -164,7 +167,7 @@ public final class PushSemanticStageAttemptExecutor {
             ));
         }
         if (decision.disposition() == StartDisposition.UNAVAILABLE) {
-            return Mono.just(StageReceipt.failed(
+            return Mono.just(PushSemanticStageReceipt.failed(
                     call,
                     access,
                     unavailableFailureCode(decision),
@@ -172,7 +175,7 @@ public final class PushSemanticStageAttemptExecutor {
             ));
         }
         if (decision.disposition() == StartDisposition.REPLAY) {
-            return Mono.just(StageReceipt.failed(
+            return Mono.just(PushSemanticStageReceipt.failed(
                     call,
                     access,
                     REPLAY_REQUIRES_REVIEW,
@@ -181,7 +184,7 @@ public final class PushSemanticStageAttemptExecutor {
         }
         StartedAttempt started = decision.startedAttempt();
         if (started == null) {
-            return Mono.just(StageReceipt.failed(
+            return Mono.just(PushSemanticStageReceipt.failed(
                     call,
                     access,
                     ATTEMPT_UNAVAILABLE,
@@ -202,8 +205,8 @@ public final class PushSemanticStageAttemptExecutor {
         );
     }
 
-    private Mono<StageReceipt> invokeWithinPermit(
-            EvaluationCommand evaluation,
+    private Mono<PushSemanticStageReceipt> invokeWithinPermit(
+            PushSemanticEvaluationCommand evaluation,
             PlannedCall call,
             PushSemanticBatchAccess access,
             StartedAttempt started
@@ -212,7 +215,7 @@ public final class PushSemanticStageAttemptExecutor {
                 || !call.plannedCallId().equals(
                 started.attempt().semanticExecutionId()
         )) {
-            return Mono.just(StageReceipt.failed(
+            return Mono.just(PushSemanticStageReceipt.failed(
                     call,
                     access,
                     ATTEMPT_UNAVAILABLE,
@@ -226,7 +229,7 @@ public final class PushSemanticStageAttemptExecutor {
                         evaluation.semanticCachePolicy()
                 ))
                 .map(result -> receipts.map(call, access, result))
-                .onErrorReturn(StageReceipt.failed(
+                .onErrorReturn(PushSemanticStageReceipt.failed(
                         call,
                         access,
                         INVOCATION_FAILED,
@@ -239,7 +242,7 @@ public final class PushSemanticStageAttemptExecutor {
                                 started,
                                 receipt
                         )
-                        .onErrorReturn(StageReceipt.failed(
+                        .onErrorReturn(PushSemanticStageReceipt.failed(
                                 call,
                                 access,
                                 ATTEMPT_FINALIZATION_FAILED,
@@ -251,16 +254,16 @@ public final class PushSemanticStageAttemptExecutor {
         return runtime.abandon(started, clock.instant());
     }
 
-    private Mono<StageReceipt> finishAttempt(
-            EvaluationCommand evaluation,
+    private Mono<PushSemanticStageReceipt> finishAttempt(
+            PushSemanticEvaluationCommand evaluation,
             PlannedCall call,
             PushSemanticBatchAccess access,
             StartedAttempt started,
-            StageReceipt receipt
+            PushSemanticStageReceipt receipt
     ) {
         Instant completedAt = clock.instant();
         if (receipt.status()
-                == PushRowSemanticInitialEvaluationService.StageStatus.STORED) {
+                == PushSemanticStageReceipt.Status.STORED) {
             return runtime.completeSuccess(
                             started,
                             receipt.outputFingerprint(),
@@ -281,7 +284,7 @@ public final class PushSemanticStageAttemptExecutor {
                 .flatMap(completion -> {
                     var decision = completion.retryDecision();
                     if (!decision.retry()) {
-                        return Mono.just(StageReceipt.failed(
+                        return Mono.just(PushSemanticStageReceipt.failed(
                                 call,
                                 access,
                                 receipt.failureCode(),
@@ -318,7 +321,7 @@ public final class PushSemanticStageAttemptExecutor {
     }
 
     private static PushSemanticStageAttempt queuedAttempt(
-            EvaluationCommand evaluation,
+            PushSemanticEvaluationCommand evaluation,
             PlannedCall call,
             PushSemanticBatchAccess access,
             int attemptNumber,
@@ -331,16 +334,13 @@ public final class PushSemanticStageAttemptExecutor {
                 call.plannedCallId(),
                 evaluation.rowEvaluationId(),
                 call.taskType(),
-                PushRowSemanticInitialEvaluationService.candidateRef(
-                        call.batchCommand().taskInput()
-                ),
+                null,
                 attemptNumber,
                 AttemptStatus.QUEUED,
                 versions.modelFingerprint(),
                 versions.promptVersion(),
                 versions.rubricVersion(),
                 versions.outputSchemaVersion(),
-                versions.calibrationProfileVersion(),
                 access.taskInputFingerprint(),
                 null,
                 null,
@@ -350,6 +350,30 @@ public final class PushSemanticStageAttemptExecutor {
                 queuedAt,
                 null
         );
+    }
+
+    private static boolean validAccess(
+            PushSemanticEvaluationCommand evaluation,
+            PlannedCall call,
+            PushSemanticBatchAccess access
+    ) {
+        if (evaluation instanceof PushConfigurableEvaluatorExecutionContext
+                .EvaluationCommand configurable) {
+            return PushConfigurableEvaluatorExecutionContext.validAccess(
+                    configurable,
+                    call,
+                    access
+            );
+        }
+        if (evaluation instanceof PushRowSemanticInitialEvaluationService
+                .EvaluationCommand legacy) {
+            return PushRowSemanticInitialEvaluationService.validAccess(
+                    legacy,
+                    call,
+                    access
+            );
+        }
+        return false;
     }
 
     private static PlannedCall freshRetryCall(
