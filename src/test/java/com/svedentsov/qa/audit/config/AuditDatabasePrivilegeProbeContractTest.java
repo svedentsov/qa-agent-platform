@@ -36,10 +36,10 @@ class AuditDatabasePrivilegeProbeContractTest {
     }
 
     @Test
-    void startupProbeUsesTheFourteenRuntimeAndTwoRetentionExactSignatures() {
+    void startupProbeUsesTheFifteenRuntimeAndTwoRetentionExactSignatures() {
         String sql = PostgresAuditDatabasePrivilegeProbe.VALIDATION_SQL;
 
-        assertThat(occurrences(sql, "('qa_runtime', 'public.")).isEqualTo(14);
+        assertThat(occurrences(sql, "('qa_runtime', 'public.")).isEqualTo(15);
         assertThat(occurrences(sql, "('qa_audit_retention_operator', 'public.")).isEqualTo(2);
         assertThat(sql)
                 .contains("prepare_agent_chat_issue_defect_preview")
@@ -49,6 +49,9 @@ class AuditDatabasePrivilegeProbeContractTest {
                                 + "(uuid,uuid,uuid,character varying,uuid)"
                 )
                 .contains("reserve_push_semantic_budget_attempt")
+                .contains(
+                        "reserve_push_semantic_budget_attempt_schema_aware"
+                )
                 .contains("record_push_semantic_budget_usage")
                 .contains("stage_push_evaluation_batch")
                 .contains("promote_push_evaluation_batch");
