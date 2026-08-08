@@ -1,9 +1,11 @@
 package com.svedentsov.qa.tms.application.service;
 
 import com.svedentsov.qa.shared.exception.NotFoundException;
+import com.svedentsov.qa.projects.api.ProjectPatchRequest;
 import com.svedentsov.qa.tms.api.dto.CreateProjectRequest;
 import com.svedentsov.qa.tms.api.dto.ProjectResponse;
 import com.svedentsov.qa.tms.application.mapper.TestCaseMapper;
+import com.svedentsov.qa.tms.application.port.ProjectDeletionCleanup;
 import com.svedentsov.qa.tms.domain.integration.entity.TestCaseProject;
 import com.svedentsov.qa.tms.domain.integration.repository.TestCaseProjectRepository;
 import com.svedentsov.qa.tms.domain.testcase.model.TestCaseStatus;
@@ -32,6 +34,7 @@ public class ProjectService {
     private final TestCaseProjectRepository projectRepository;
     private final TestCaseRepository testCaseRepository;
     private final TestCaseMapper mapper;
+    private final List<ProjectDeletionCleanup> projectDeletionCleanups;
 
     public Mono<ProjectResponse> createProject(CreateProjectRequest request, String createdBy) {
         return projectRepository.existsByName(request.name())
@@ -197,25 +200,81 @@ public class ProjectService {
 
     @Transactional
     public Mono<ProjectResponse> updateProject(UUID id, CreateProjectRequest request, String updatedBy) {
+        return patchProject(id, new ProjectPatchRequest(
+                request.name(),
+                request.description(),
+                request.confluenceUrl(),
+                request.jiraProjectKey()
+        ), updatedBy);
+    }
+
+    /**
+     * Applies only supplied project metadata. Optional empty values explicitly
+     * clear a field; omitted values keep the stored value intact.
+     */
+    @Transactional
+    public Mono<ProjectResponse> patchProject(UUID id, ProjectPatchRequest request, String updatedBy) {
         return projectRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Проект не найден: " + id)))
-                .flatMap(project -> {
-                    project.setName(request.name());
-                    project.setDescription(request.description());
-                    project.setConfluenceUrl(request.confluenceUrl());
-                    project.setJiraProjectKey(request.jiraProjectKey());
-                    project.setUpdatedAt(OffsetDateTime.now());
-                    return projectRepository.save(project);
-                })
+                .flatMap(project -> validateNameChange(project, request.name())
+                        .thenReturn(project))
+                .map(project -> applyPatch(project, request))
+                .flatMap(projectRepository::save)
                 .flatMap(this::toProjectWithStats)
                 .doOnSuccess(p -> log.info("Проект обновлен: {} (by {})", id, updatedBy));
+    }
+
+    private Mono<Void> validateNameChange(TestCaseProject project, String requestedName) {
+        if (requestedName == null) {
+            return Mono.empty();
+        }
+        String name = trimToNull(requestedName);
+        if (name == null) {
+            return Mono.error(new IllegalArgumentException("Название проекта обязательно"));
+        }
+        if (name.equals(project.getName())) {
+            return Mono.empty();
+        }
+        return projectRepository.findByName(name)
+                .filter(existing -> !existing.getId().equals(project.getId()))
+                .flatMap(existing -> Mono.<Void>error(new IllegalArgumentException(
+                        "Проект с названием '" + name + "' уже существует")))
+                .then();
+    }
+
+    private static TestCaseProject applyPatch(TestCaseProject project, ProjectPatchRequest request) {
+        if (request.name() != null) {
+            project.setName(trimToNull(request.name()));
+        }
+        if (request.description() != null) {
+            project.setDescription(trimToNull(request.description()));
+        }
+        if (request.confluenceUrl() != null) {
+            project.setConfluenceUrl(trimToNull(request.confluenceUrl()));
+        }
+        if (request.jiraProjectKey() != null) {
+            project.setJiraProjectKey(trimToNull(request.jiraProjectKey()));
+        }
+        project.setUpdatedAt(OffsetDateTime.now());
+        return project;
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     @Transactional
     public Mono<Void> deleteProject(UUID id) {
         return projectRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Проект не найден: " + id)))
-                .flatMap(projectRepository::delete)
+                .flatMap(project -> projectRepository.delete(project)
+                        .thenMany(Flux.fromIterable(projectDeletionCleanups)
+                                .concatMap(cleanup -> cleanup.deleteProjectStorage(id)))
+                        .then())
                 .doOnSuccess(v -> log.info("Проект удален: {}", id));
     }
 }
