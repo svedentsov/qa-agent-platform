@@ -19,12 +19,18 @@ public interface SemanticBudgetLedgerPort {
 
     int MAX_CALLS_PER_ROW = PushSemanticPlanningBudget.MAX_CALLS_PER_ROW;
     int MAX_TOKENS_PER_ROW = PushSemanticPlanningBudget.MAX_TOKENS_PER_ROW;
+    int MAX_CALLS_PER_CONFIGURABLE_ROW =
+            PushSemanticPlanningBudget.MAX_CALLS_PER_CONFIGURABLE_ROW;
+    int MAX_TOKENS_PER_CONFIGURABLE_ROW =
+            PushSemanticPlanningBudget.MAX_TOKENS_PER_CONFIGURABLE_ROW;
     int MAX_CALLS_PER_RUN = PushSemanticPlanningBudget.MAX_CALLS_PER_RUN;
     int MAX_TOKENS_PER_RUN = PushSemanticPlanningBudget.MAX_TOKENS_PER_RUN;
     int MAX_VERIFIER_CALLS_PER_ROW =
             PushSemanticPlanningBudget.MAX_VERIFIER_CALLS_PER_ROW;
     int MAX_REMEDIATION_CALLS_PER_ROW =
             PushSemanticPlanningBudget.MAX_REMEDIATION_CALLS_PER_ROW;
+    int MAX_CONFIGURABLE_EVALUATOR_CALLS_PER_ROW =
+            PushSemanticPlanningBudget.MAX_CONFIGURABLE_EVALUATOR_CALLS_PER_ROW;
 
     Mono<ReservationDecision> reserve(ReservationCommand command);
 
@@ -131,6 +137,7 @@ public interface SemanticBudgetLedgerPort {
     record BudgetSnapshot(
             Instant budgetStartedAt,
             int runReservedCalls,
+            int runConfigurableEvaluatorCalls,
             long runReservedTokens,
             long runActualInputTokens,
             long runActualOutputTokens,
@@ -139,6 +146,7 @@ public interface SemanticBudgetLedgerPort {
             long rowReservedTokens,
             int rowVerifierCalls,
             int rowRemediationCalls,
+            int rowConfigurableEvaluatorCalls,
             long rowActualInputTokens,
             long rowActualOutputTokens,
             int rowTelemetryAttempts
@@ -148,6 +156,7 @@ public interface SemanticBudgetLedgerPort {
             Objects.requireNonNull(budgetStartedAt, "budgetStartedAt");
             if (runReservedCalls < 0
                     || runReservedTokens < 0
+                    || runConfigurableEvaluatorCalls < 0
                     || runActualInputTokens < 0
                     || runActualOutputTokens < 0
                     || runTelemetryAttempts < 0
@@ -155,6 +164,7 @@ public interface SemanticBudgetLedgerPort {
                     || rowReservedTokens < 0
                     || rowVerifierCalls < 0
                     || rowRemediationCalls < 0
+                    || rowConfigurableEvaluatorCalls < 0
                     || rowActualInputTokens < 0
                     || rowActualOutputTokens < 0
                     || rowTelemetryAttempts < 0) {
@@ -162,6 +172,40 @@ public interface SemanticBudgetLedgerPort {
                         "semantic budget snapshot cannot be negative"
                 );
             }
+        }
+
+        public BudgetSnapshot(
+                Instant budgetStartedAt,
+                int runReservedCalls,
+                long runReservedTokens,
+                long runActualInputTokens,
+                long runActualOutputTokens,
+                int runTelemetryAttempts,
+                int rowReservedCalls,
+                long rowReservedTokens,
+                int rowVerifierCalls,
+                int rowRemediationCalls,
+                long rowActualInputTokens,
+                long rowActualOutputTokens,
+                int rowTelemetryAttempts
+        ) {
+            this(
+                    budgetStartedAt,
+                    runReservedCalls,
+                    0,
+                    runReservedTokens,
+                    runActualInputTokens,
+                    runActualOutputTokens,
+                    runTelemetryAttempts,
+                    rowReservedCalls,
+                    rowReservedTokens,
+                    rowVerifierCalls,
+                    rowRemediationCalls,
+                    0,
+                    rowActualInputTokens,
+                    rowActualOutputTokens,
+                    rowTelemetryAttempts
+            );
         }
     }
 
@@ -172,6 +216,8 @@ public interface SemanticBudgetLedgerPort {
         ROW_CALL_BUDGET_EXHAUSTED,
         ROW_TOKEN_BUDGET_EXHAUSTED,
         VERIFIER_CALL_BUDGET_EXHAUSTED,
-        REMEDIATION_CALL_BUDGET_EXHAUSTED
+        REMEDIATION_CALL_BUDGET_EXHAUSTED,
+        CONFIGURABLE_EVALUATOR_TASK_NOT_ADMITTED,
+        CONFIGURABLE_EVALUATOR_CALL_BUDGET_EXHAUSTED
     }
 }

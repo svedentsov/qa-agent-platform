@@ -28,7 +28,6 @@ class OllamaPushSemanticEmbeddingAdapterTest {
     private static final String CONTENT_HASH = "a".repeat(64);
     private static final String SECOND_CONTENT_HASH = "b".repeat(64);
     private static final String EMBEDDING_DIGEST = "c".repeat(64);
-    private static final String CALIBRATION_DIGEST = "d".repeat(64);
     private static final String EMBEDDING_MODEL = "mxbai-embed-large";
     private static final String SECRET_TEXT =
             "private push text must never appear in diagnostics";
@@ -261,7 +260,6 @@ class OllamaPushSemanticEmbeddingAdapterTest {
                 ),
                 EMBEDDING_DIGEST,
                 "l2-normalization-v1",
-                CALIBRATION_DIGEST,
                 1_024,
                 embeddingBatchSize,
                 2_048

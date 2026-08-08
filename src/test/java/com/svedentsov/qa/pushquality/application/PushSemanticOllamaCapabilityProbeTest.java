@@ -4,10 +4,6 @@ import com.svedentsov.qa.pushquality.application
         .PushSemanticOllamaCapabilityProbe.ProbeMismatch;
 import com.svedentsov.qa.pushquality.application
         .PushSemanticRuntimeCapabilityPort.RuntimeFacts;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .CalibrationStatus;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .GatingMode;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 
@@ -18,28 +14,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PushSemanticOllamaCapabilityProbeTest {
 
     @Test
-    void exactPinnedRuntimePreservesCalibratedAutomaticGating() {
+    void exactPinnedRuntimeIsCompatible() {
         PushSemanticOllamaCapabilityProbe probe =
                 new PushSemanticOllamaCapabilityProbe(
                         ignored -> Mono.just(exactFacts())
                 );
 
-        var decision = probe.probe(CalibrationStatus.CALIBRATED)
-                .block();
+        var decision = probe.probe().block();
 
         assertThat(decision).isNotNull();
         assertThat(decision.compatible()).isTrue();
-        assertThat(decision.calibrationStatus())
-                .isEqualTo(CalibrationStatus.CALIBRATED);
-        assertThat(decision.gatingMode())
-                .isEqualTo(GatingMode.AUTOMATIC_GATE_ELIGIBLE);
         assertThat(decision.mismatches()).isEmpty();
         assertThat(decision.runtimeFingerprint())
                 .matches("[0-9a-f]{64}");
     }
 
     @Test
-    void anyRuntimeMismatchForcesUncalibratedAdvisoryOnly() {
+    void anyRuntimeMismatchIsReportedAsIncompatible() {
         RuntimeFacts mismatch = new RuntimeFacts(
                 "0.18.3",
                 "gpt-oss:20b",
@@ -55,15 +46,10 @@ class PushSemanticOllamaCapabilityProbeTest {
                         ignored -> Mono.just(mismatch)
                 );
 
-        var decision = probe.probe(CalibrationStatus.CALIBRATED)
-                .block();
+        var decision = probe.probe().block();
 
         assertThat(decision).isNotNull();
         assertThat(decision.compatible()).isFalse();
-        assertThat(decision.calibrationStatus())
-                .isEqualTo(CalibrationStatus.UNCALIBRATED);
-        assertThat(decision.gatingMode())
-                .isEqualTo(GatingMode.ADVISORY_ONLY);
         assertThat(decision.mismatches()).containsExactly(
                 ProbeMismatch.RUNTIME_VERSION_MISMATCH,
                 ProbeMismatch.CAPABILITY_SET_MISMATCH
@@ -79,15 +65,10 @@ class PushSemanticOllamaCapabilityProbeTest {
                         ))
                 );
 
-        var decision = probe.probe(CalibrationStatus.CALIBRATED)
-                .block();
+        var decision = probe.probe().block();
 
         assertThat(decision).isNotNull();
         assertThat(decision.compatible()).isFalse();
-        assertThat(decision.calibrationStatus())
-                .isEqualTo(CalibrationStatus.UNCALIBRATED);
-        assertThat(decision.gatingMode())
-                .isEqualTo(GatingMode.ADVISORY_ONLY);
         assertThat(decision.mismatches())
                 .containsExactly(ProbeMismatch.PROBE_UNAVAILABLE);
         assertThat(decision.toString())

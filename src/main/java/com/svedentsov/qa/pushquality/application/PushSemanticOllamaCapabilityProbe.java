@@ -2,10 +2,6 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application
         .PushSemanticRuntimeCapabilityPort.RuntimeFacts;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .CalibrationStatus;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .GatingMode;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -55,26 +51,13 @@ public final class PushSemanticOllamaCapabilityProbe {
         );
     }
 
-    public Mono<CapabilityDecision> probe(
-            CalibrationStatus currentCalibrationStatus
-    ) {
-        CalibrationStatus requested = Objects.requireNonNull(
-                currentCalibrationStatus,
-                "currentCalibrationStatus"
-        );
+    public Mono<CapabilityDecision> probe() {
         return capabilityPort.inspect(MODEL_NAME)
-                .map(facts -> assess(facts, requested))
+                .map(this::assess)
                 .onErrorReturn(unavailable(ProbeMismatch.PROBE_UNAVAILABLE));
     }
 
-    public Mono<CapabilityDecision> probe() {
-        return probe(CalibrationStatus.UNCALIBRATED);
-    }
-
-    CapabilityDecision assess(
-            RuntimeFacts facts,
-            CalibrationStatus currentCalibrationStatus
-    ) {
+    CapabilityDecision assess(RuntimeFacts facts) {
         Objects.requireNonNull(facts, "facts");
         LinkedHashSet<ProbeMismatch> mismatches =
                 new LinkedHashSet<>();
@@ -123,26 +106,13 @@ public final class PushSemanticOllamaCapabilityProbe {
             return new CapabilityDecision(
                     PROFILE_VERSION,
                     false,
-                    CalibrationStatus.UNCALIBRATED,
-                    GatingMode.ADVISORY_ONLY,
                     List.copyOf(mismatches),
                     fingerprint
             );
         }
-        CalibrationStatus effective =
-                currentCalibrationStatus
-                        == CalibrationStatus.NOT_APPLICABLE
-                        ? CalibrationStatus.UNCALIBRATED
-                        : currentCalibrationStatus;
-        GatingMode gatingMode =
-                effective == CalibrationStatus.CALIBRATED
-                        ? GatingMode.AUTOMATIC_GATE_ELIGIBLE
-                        : GatingMode.ADVISORY_ONLY;
         return new CapabilityDecision(
                 PROFILE_VERSION,
                 true,
-                effective,
-                gatingMode,
                 List.of(),
                 fingerprint
         );
@@ -154,8 +124,6 @@ public final class PushSemanticOllamaCapabilityProbe {
         return new CapabilityDecision(
                 PROFILE_VERSION,
                 false,
-                CalibrationStatus.UNCALIBRATED,
-                GatingMode.ADVISORY_ONLY,
                 List.of(mismatch),
                 null
         );
@@ -207,8 +175,6 @@ public final class PushSemanticOllamaCapabilityProbe {
     public record CapabilityDecision(
             String profileVersion,
             boolean compatible,
-            CalibrationStatus calibrationStatus,
-            GatingMode gatingMode,
             List<ProbeMismatch> mismatches,
             String runtimeFingerprint
     ) {
@@ -218,28 +184,12 @@ public final class PushSemanticOllamaCapabilityProbe {
                     profileVersion,
                     "profileVersion"
             );
-            calibrationStatus = Objects.requireNonNull(
-                    calibrationStatus,
-                    "calibrationStatus"
-            );
-            gatingMode = Objects.requireNonNull(
-                    gatingMode,
-                    "gatingMode"
-            );
             mismatches = List.copyOf(
                     Objects.requireNonNull(mismatches, "mismatches")
             );
             if (compatible && !mismatches.isEmpty()) {
                 throw new IllegalArgumentException(
                         "compatible runtime cannot contain mismatches"
-                );
-            }
-            if (!compatible
-                    && (calibrationStatus
-                    != CalibrationStatus.UNCALIBRATED
-                    || gatingMode != GatingMode.ADVISORY_ONLY)) {
-                throw new IllegalArgumentException(
-                        "incompatible runtime must fail closed"
                 );
             }
         }
@@ -250,10 +200,6 @@ public final class PushSemanticOllamaCapabilityProbe {
                     + profileVersion
                     + ", compatible="
                     + compatible
-                    + ", calibrationStatus="
-                    + calibrationStatus
-                    + ", gatingMode="
-                    + gatingMode
                     + ", mismatches="
                     + mismatches
                     + ", runtimeFingerprint="

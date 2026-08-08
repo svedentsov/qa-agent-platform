@@ -12,7 +12,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import com.svedentsov.qa.shared.llm.LlmProvider;
 import com.svedentsov.qa.shared.llm.LlmRequestOptions;
-import com.svedentsov.qa.shared.llm.OllamaRuntimeOptions;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -25,8 +24,6 @@ import java.util.UUID;
  */
 @Component
 public final class PushSemanticProviderRequestFactory {
-
-    private static final String PINNED_MODEL = "gpt-oss:20b";
 
     private final PushSemanticPromptEnvelopeFactory prompts;
     private final PushSemanticLlmRequestSecurityGuard security;
@@ -57,26 +54,25 @@ public final class PushSemanticProviderRequestFactory {
                 profileInstruction
         );
         SemanticTaskType taskType = taskInput.taskType();
-        OllamaRuntimeOptions.ReasoningLevel reasoning =
-                OllamaRuntimeOptions.ReasoningLevel.LOW;
+        var modelConfiguration = profileInstruction == null
+                ? null
+                : profileInstruction.modelConfiguration();
         LlmRequestOptions proposed = new LlmRequestOptions(
                 LlmProvider.OLLAMA,
-                PINNED_MODEL,
+                PushSemanticTaskRuntimePolicy.PINNED_MODEL,
                 true,
                 false,
-                outputTokens(taskType),
-                prompt.taskContract()
-                        .outputSchema()
-                        .responseFormat(),
+                PushSemanticTaskRuntimePolicy.outputTokens(
+                        taskType, modelConfiguration
+                ),
+                prompt.responseFormat(),
                 List.of(),
                 null,
                 List.of(),
                 null,
                 false,
-                OllamaRuntimeOptions.deterministic(
-                        8192,
-                        424242,
-                        reasoning
+                PushSemanticTaskRuntimePolicy.runtimeOptions(
+                        taskType, modelConfiguration
                 )
         );
         return security.validate(prompt, proposed);
@@ -92,15 +88,6 @@ public final class PushSemanticProviderRequestFactory {
                 taskType,
                 profileInstruction
         );
-    }
-
-    private static int outputTokens(SemanticTaskType taskType) {
-        return switch (taskType) {
-            case CLAIM_EXTRACT -> 768;
-            case LANGUAGE_RELATION_EVALUATE -> 2_048;
-            case TONE_SAFETY_CLASSIFY, FINDING_VERIFY -> 1_024;
-            case REMEDIATION_PLAN -> 512;
-        };
     }
 
 }

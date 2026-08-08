@@ -457,7 +457,7 @@ public final class PushSemanticProviderResponseGuard {
             return securedRequestDigest;
         }
 
-        String structuredOutput() {
+        public String structuredOutput() {
             return structuredOutput;
         }
 

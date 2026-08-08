@@ -7,20 +7,33 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
 import com.svedentsov.qa.shared.llm.LocalModelManifestReader;
 import com.svedentsov.qa.shared.llm.LocalModelManifestReader.ModelManifest;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 import reactor.test.StepVerifier;
 
+import java.time.Duration;
 import java.util.List;
 
 import static com.svedentsov.qa.pushquality.domain
         .PushSemanticDuplicateContracts.ANALYSIS_VERSION;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class OllamaPushSemanticEmbeddingRuntimeVerifierTest {
 
     private static final String EMBEDDING_DIGEST = "c".repeat(64);
+
+    @Test
+    void productionConstructorIsExplicitlyInjectable() throws Exception {
+        var constructor = OllamaPushSemanticEmbeddingRuntimeVerifier.class
+                .getDeclaredConstructor(
+                        LocalModelManifestReader.class,
+                        PushSemanticClusteringProperties.class
+                );
+
+        assertThat(constructor.isAnnotationPresent(Autowired.class)).isTrue();
+    }
 
     @Test
     void acceptsOnlyTheActualPinnedLocalManifest() {
@@ -37,11 +50,9 @@ class OllamaPushSemanticEmbeddingRuntimeVerifierTest {
                         properties
                 );
 
-        StepVerifier.create(
-                        verifier.verify(profile(EMBEDDING_DIGEST))
-                                .subscribeOn(Schedulers.parallel())
-                )
-                .verifyComplete();
+        StepVerifier.create(verifier.verify(profile(EMBEDDING_DIGEST)))
+                .expectComplete()
+                .verify(Duration.ofSeconds(1));
     }
 
     @Test
@@ -63,7 +74,7 @@ class OllamaPushSemanticEmbeddingRuntimeVerifierTest {
                         error instanceof IllegalStateException
                                 && "SEMANTIC_EMBEDDING_RUNTIME_MISMATCH"
                                 .equals(error.getMessage()))
-                .verify();
+                .verify(Duration.ofSeconds(1));
     }
 
     @Test
@@ -87,7 +98,28 @@ class OllamaPushSemanticEmbeddingRuntimeVerifierTest {
                                 .equals(error.getMessage())
                                 && error.getCause()
                                 instanceof IllegalStateException)
-                .verify();
+                .verify(Duration.ofSeconds(1));
+    }
+
+    @Test
+    void boundsAProbeThatNeverProducesAManifest() {
+        LocalModelManifestReader manifests = mock(
+                LocalModelManifestReader.class
+        );
+        when(manifests.readLocalModels()).thenReturn(Mono.never());
+        OllamaPushSemanticEmbeddingRuntimeVerifier verifier =
+                new OllamaPushSemanticEmbeddingRuntimeVerifier(
+                        manifests,
+                        properties(),
+                        Duration.ofMillis(25)
+                );
+
+        StepVerifier.create(verifier.verify(profile(EMBEDDING_DIGEST)))
+                .expectErrorMatches(error ->
+                        error instanceof IllegalStateException
+                                && "SEMANTIC_EMBEDDING_RUNTIME_UNAVAILABLE"
+                                .equals(error.getMessage()))
+                .verify(Duration.ofSeconds(1));
     }
 
     private static ModelManifest model(String name, String digest) {
@@ -118,7 +150,6 @@ class OllamaPushSemanticEmbeddingRuntimeVerifierTest {
                 ),
                 digest,
                 "push-title-body-nfc-l2-v1",
-                "e".repeat(64),
                 1_024,
                 64,
                 2_048

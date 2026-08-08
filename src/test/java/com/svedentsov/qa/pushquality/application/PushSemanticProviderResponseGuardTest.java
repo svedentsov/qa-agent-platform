@@ -7,6 +7,10 @@ import com.svedentsov.qa.agent.QaAgent;
 import com.svedentsov.qa.pushquality.application
         .PushSemanticLlmRequestSecurityGuard.SecuredRequest;
 import com.svedentsov.qa.pushquality.application
+        .PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
+import com.svedentsov.qa.pushquality.application
+        .PushSemanticPromptEnvelopeFactory.PromptEnvelope;
+import com.svedentsov.qa.pushquality.application
         .PushSemanticProviderResponseGuard.GuardedStructuredOutput;
 import com.svedentsov.qa.pushquality.application
         .PushSemanticProviderResponseGuard.ProviderResponseRejectedException;
@@ -15,16 +19,25 @@ import com.svedentsov.qa.pushquality.application
 import com.svedentsov.qa.pushquality.application
         .PushSemanticProviderResponseGuard.ResponseViolation;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ClaimExtractOutput;
+        .ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvidenceSpan;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .SemanticContentField;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ContentTaskInput;
+        .ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import com.svedentsov.qa.shared.llm.LlmProvider;
 import com.svedentsov.qa.shared.llm.LlmRequestOptions;
-import com.svedentsov.qa.shared.llm.OllamaRuntimeOptions;
 import org.junit.jupiter.api.Test;
 import org.springframework.stereotype.Component;
 
@@ -43,14 +56,23 @@ class PushSemanticProviderResponseGuardTest {
             "20000000-0000-0000-0000-000000000001"
     );
     private static final String CONTENT_HASH = "d".repeat(64);
+    private static final String STORED_PROMPT =
+            "Check only the configured title length condition.";
+    private static final EvaluatorRuleGroup EVALUATOR_GROUP =
+            EvaluatorRuleGroup.valueOf("CONTENT_SHAPE");
     private static final String VALID_OUTPUT = """
             {
-              "schemaVersion": "claim-extract-v1",
+              "schemaVersion": "configurable-evaluator-v1",
+              "evaluatorGroup": "CONTENT_SHAPE",
+              "evaluatorVersion": "evaluator-version-7",
               "results": [{
                 "itemRef": "item-1",
                 "contentHash": "%s",
-                "status": "NO_FINDINGS",
-                "claimCandidates": [],
+                "ruleCode": "QUALITY_TITLE_LENGTH",
+                "outcome": "COMPLIANT",
+                "reasonCode": "RULE_COMPLIANT",
+                "evidence": null,
+                "rationaleCode": null,
                 "abstainReason": null
               }]
             }
@@ -82,7 +104,11 @@ class PushSemanticProviderResponseGuardTest {
                 );
 
         assertThat(output.taskType())
-                .isEqualTo(SemanticTaskType.CLAIM_EXTRACT);
+                .isEqualTo(
+                        SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+                );
+        assertThat(request.promptEnvelope().systemMessage())
+                .isEqualTo(STORED_PROMPT);
         assertThat(output.securedRequestDigest())
                 .isEqualTo(request.securedRequestDigest());
         assertThat(output.structuredOutput()).isEqualTo(VALID_OUTPUT);
@@ -446,7 +472,7 @@ class PushSemanticProviderResponseGuardTest {
     }
 
     @Test
-    void publicDecoderPathRequiresUnforgeableGuardedCapability() {
+    void publicDecoderPathKeepsCapabilityUnforgeableAndExposesGuardedOutput() {
         PushSemanticTaskOutputDecoder decoder =
                 new PushSemanticTaskOutputDecoder(taskContracts);
         GuardedStructuredOutput guarded =
@@ -460,7 +486,7 @@ class PushSemanticProviderResponseGuardTest {
                 );
 
         assertThat(decoder.decodeGuarded(guarded))
-                .isInstanceOf(ClaimExtractOutput.class);
+                .isInstanceOf(ConfigurableEvaluatorOutput.class);
         assertThat(PushSemanticTaskOutputDecoder.class
                 .getDeclaredMethods())
                 .filteredOn(method ->
@@ -483,7 +509,7 @@ class PushSemanticProviderResponseGuardTest {
                         method.getName().equals("structuredOutput"))
                 .allSatisfy(method -> assertThat(
                         Modifier.isPublic(method.getModifiers())
-                ).isFalse());
+                ).isTrue());
     }
 
     @Test
@@ -496,40 +522,72 @@ class PushSemanticProviderResponseGuardTest {
     }
 
     private SecuredRequest securedRequest() {
-        ContentTaskInput input = new ContentTaskInput(
-                SemanticTaskType.CLAIM_EXTRACT,
-                List.of(new SemanticContentItem(
-                        "item-1",
-                        CONTENT_HASH,
-                        "ru-RU",
-                        "promo",
-                        "android-v1",
-                        "Заголовок",
-                        "Описание",
-                        List.of()
-                ))
+        SemanticContentItem content = new SemanticContentItem(
+                "item-1",
+                CONTENT_HASH,
+                "ru-RU",
+                "promo",
+                "android-v1",
+                "Короткий заголовок",
+                "Описание",
+                List.of()
+        );
+        ConfigurableEvaluatorTaskInput input =
+                new ConfigurableEvaluatorTaskInput(
+                        EVALUATOR_GROUP,
+                        "evaluator-version-7",
+                        List.of(new ConfigurableEvaluatorItem(
+                                content.itemRef(),
+                                content.contentHash(),
+                                EvaluatorRuleCode.of(
+                                        "QUALITY_TITLE_LENGTH",
+                                        EVALUATOR_GROUP
+                                ),
+                                content,
+                                List.of(new EvidenceSpan(
+                                        SemanticContentField.TITLE,
+                                        0,
+                                        8,
+                                        "Короткий"
+                                ))
+                        )),
+                        "b".repeat(64)
+                );
+        ProfileTaskInstruction instruction =
+                new ProfileTaskInstruction(
+                        SemanticTaskType
+                                .CONFIGURABLE_EVALUATOR_EXECUTE,
+                        "evaluator-version:30000000-0000-4000-8000-000000000007:7",
+                        STORED_PROMPT,
+                        null,
+                        PushSemanticPromptEnvelopeFactory.rawSha256(
+                                STORED_PROMPT
+                        )
+                );
+        PromptEnvelope envelope = promptEnvelopes.create(
+                ATTEMPT_REF,
+                input,
+                instruction
         );
         return requestGuard.validate(
-                promptEnvelopes.create(ATTEMPT_REF, input),
+                envelope,
                 new LlmRequestOptions(
                         LlmProvider.OLLAMA,
-                        "gpt-oss:20b",
+                        PushSemanticTaskRuntimePolicy.PINNED_MODEL,
                         true,
                         false,
-                        768,
-                        taskContracts.require(
-                                SemanticTaskType.CLAIM_EXTRACT
-                        ).outputSchema().responseFormat(),
+                        instruction.modelConfiguration()
+                                .maxOutputTokens(),
+                        envelope.responseFormat(),
                         List.of(),
                         null,
                         List.of(),
                         null,
                         false,
-                        OllamaRuntimeOptions.deterministic(
-                                8192,
-                                424242,
-                                OllamaRuntimeOptions
-                                        .ReasoningLevel.LOW
+                        PushSemanticTaskRuntimePolicy.runtimeOptions(
+                                SemanticTaskType
+                                        .CONFIGURABLE_EVALUATOR_EXECUTE,
+                                instruction.modelConfiguration()
                         )
                 )
         );

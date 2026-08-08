@@ -4,6 +4,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts
         .RuntimeProfile;
 import com.svedentsov.qa.shared.llm.LocalModelManifestReader;
 import com.svedentsov.qa.shared.llm.LocalModelManifestReader.ModelManifest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -20,22 +21,41 @@ public final class OllamaPushSemanticEmbeddingRuntimeVerifier {
 
     private final LocalModelManifestReader manifests;
     private final PushSemanticClusteringProperties properties;
+    private final Duration probeTimeout;
 
+    @Autowired
     public OllamaPushSemanticEmbeddingRuntimeVerifier(
             LocalModelManifestReader manifests,
             PushSemanticClusteringProperties properties
+    ) {
+        this(manifests, properties, PROBE_TIMEOUT);
+    }
+
+    OllamaPushSemanticEmbeddingRuntimeVerifier(
+            LocalModelManifestReader manifests,
+            PushSemanticClusteringProperties properties,
+            Duration probeTimeout
     ) {
         this.manifests = Objects.requireNonNull(manifests, "manifests");
         this.properties = Objects.requireNonNull(
                 properties,
                 "properties"
         );
+        this.probeTimeout = Objects.requireNonNull(
+                probeTimeout,
+                "probeTimeout"
+        );
+        if (probeTimeout.isZero() || probeTimeout.isNegative()) {
+            throw new IllegalArgumentException(
+                    "probeTimeout must be positive"
+            );
+        }
     }
 
     public Mono<Void> verify(RuntimeProfile profile) {
         Objects.requireNonNull(profile, "profile");
-        return manifests.readLocalModels()
-                .timeout(PROBE_TIMEOUT)
+        return Mono.defer(manifests::readLocalModels)
+                .timeout(probeTimeout)
                 .onErrorMap(unavailable -> new IllegalStateException(
                         "SEMANTIC_EMBEDDING_RUNTIME_UNAVAILABLE",
                         unavailable

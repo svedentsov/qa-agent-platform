@@ -35,7 +35,7 @@ public final class PostgresSemanticBudgetLedgerAdapter
         );
         return database.sql("""
                         SELECT *
-                          FROM reserve_push_semantic_budget_attempt(
+                          FROM reserve_push_semantic_budget_attempt_schema_aware(
                               :projectId,
                               :runId,
                               :rowEvaluationId,
@@ -121,6 +121,10 @@ public final class PostgresSemanticBudgetLedgerAdapter
                         SELECT scope.budget_started_at,
                                COUNT(reservation.attempt_id)::INTEGER
                                    AS run_reserved_calls,
+                               COUNT(reservation.attempt_id) FILTER (
+                                   WHERE reservation.semantic_task_type =
+                                       'CONFIGURABLE_EVALUATOR_EXECUTE'
+                               )::INTEGER AS run_configurable_evaluator_calls,
                                COALESCE(SUM(
                                    reservation.reserved_tokens
                                ), 0)::BIGINT AS run_reserved_tokens,
@@ -156,6 +160,12 @@ public final class PostgresSemanticBudgetLedgerAdapter
                                      AND reservation.semantic_task_type =
                                        'REMEDIATION_PLAN'
                                )::INTEGER AS row_remediation_calls,
+                               COUNT(reservation.attempt_id) FILTER (
+                                   WHERE reservation.row_evaluation_id =
+                                       :rowEvaluationId
+                                     AND reservation.semantic_task_type =
+                                       'CONFIGURABLE_EVALUATOR_EXECUTE'
+                               )::INTEGER AS row_configurable_evaluator_calls,
                                COALESCE(SUM(
                                    reservation.actual_input_tokens
                                ) FILTER (
@@ -218,6 +228,7 @@ public final class PostgresSemanticBudgetLedgerAdapter
                         OffsetDateTime.class
                 )),
                 required(row, "run_reserved_calls", Integer.class),
+                required(row, "run_configurable_evaluator_calls", Integer.class),
                 required(row, "run_reserved_tokens", Long.class),
                 required(row, "run_actual_input_tokens", Long.class),
                 required(row, "run_actual_output_tokens", Long.class),
@@ -226,6 +237,11 @@ public final class PostgresSemanticBudgetLedgerAdapter
                 required(row, "row_reserved_tokens", Long.class),
                 required(row, "row_verifier_calls", Integer.class),
                 required(row, "row_remediation_calls", Integer.class),
+                required(
+                        row,
+                        "row_configurable_evaluator_calls",
+                        Integer.class
+                ),
                 required(row, "row_actual_input_tokens", Long.class),
                 required(row, "row_actual_output_tokens", Long.class),
                 required(row, "row_telemetry_attempts", Integer.class)
