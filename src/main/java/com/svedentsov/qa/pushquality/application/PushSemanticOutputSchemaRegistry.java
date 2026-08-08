@@ -13,8 +13,17 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Language
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.RationaleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneCategory;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRationaleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorReasonCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.VerificationDecision;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.VerificationReason;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import com.svedentsov.qa.shared.llm.JsonSchemaResponseFormat;
 import org.springframework.stereotype.Component;
@@ -29,12 +38,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 @Component
 public final class PushSemanticOutputSchemaRegistry {
 
+    public static final String CONFIGURABLE_EVALUATOR_SCOPED_SCHEMA_VERSION =
+            "push-configurable-evaluator-scoped-provider-schema-v1";
+
     private static final String JSON_SCHEMA_DIALECT =
             "https://json-schema.org/draft/2020-12/schema";
+    private static final String PROVIDER_TUPLE_SCHEMA_DIALECT =
+            "http://json-schema.org/draft-07/schema#";
     private static final String REFERENCE_PATTERN =
             "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$";
 
@@ -74,6 +89,12 @@ public final class PushSemanticOutputSchemaRegistry {
                 )
         ));
         register(values, definition(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                "configurable-evaluator-v1",
+                "push_configurable_evaluator_v1",
+                configurableEvaluatorOutput()
+        ));
+        register(values, definition(
                 SemanticTaskType.FINDING_VERIFY,
                 "finding-verify-v1",
                 "push_finding_verify_v1",
@@ -108,6 +129,64 @@ public final class PushSemanticOutputSchemaRegistry {
         return Arrays.stream(SemanticTaskType.values())
                 .map(this::require)
                 .toList();
+    }
+
+    /**
+     * Returns the exact provider schema for one server-authored input.
+     * Legacy tasks retain their byte-identical static schema. A configurable
+     * evaluator narrows the otherwise very large cross-family union to the
+     * selected family, enabled rule, and exact result count.
+     */
+    public ScopedOutputSchema responseSchema(SemanticTaskInput input) {
+        SemanticTaskInput required = Objects.requireNonNull(input, "input");
+        OutputSchemaDefinition definition = require(required.taskType());
+        if (!(required instanceof ConfigurableEvaluatorTaskInput evaluator)) {
+            return new ScopedOutputSchema(
+                    definition.responseFormat(),
+                    definition.schemaDigest()
+            );
+        }
+        Map<String, Object> scoped = new LinkedHashMap<>(
+                configurableEvaluatorOutput(evaluator)
+        );
+        // Ollama's constrained-decoding grammar currently accepts the
+        // Draft 7 tuple form but rejects the equivalent 2020-12
+        // prefixItems form before generation. Keep the public catalog on
+        // 2020-12 and scope only the exact provider request to Draft 7.
+        scoped.put("$schema", PROVIDER_TUPLE_SCHEMA_DIALECT);
+        Map<String, Object> immutable = deepImmutableMap(scoped);
+        String name = "push_configurable_evaluator_"
+                + evaluator.evaluatorGroup().name().toLowerCase(
+                        java.util.Locale.ROOT
+                )
+                + "_v1";
+        return new ScopedOutputSchema(
+                new JsonSchemaResponseFormat(name, immutable, true),
+                digest(immutable)
+        );
+    }
+
+    public record ScopedOutputSchema(
+            JsonSchemaResponseFormat responseFormat,
+            String schemaDigest
+    ) {
+
+        public ScopedOutputSchema {
+            JsonSchemaResponseFormat required = Objects.requireNonNull(
+                    responseFormat,
+                    "responseFormat"
+            );
+            if (!required.strict() || !required.isUsable()) {
+                throw new IllegalArgumentException(
+                        "Scoped semantic response schema must be strict"
+                );
+            }
+            if (!digest(required.schema()).equals(schemaDigest)) {
+                throw new IllegalArgumentException(
+                        "Scoped semantic response schema digest mismatch"
+                );
+            }
+        }
     }
 
     public record OutputSchemaDefinition(
@@ -328,6 +407,241 @@ public final class PushSemanticOutputSchemaRegistry {
                         array(candidate, 0, 0),
                         enumStrings(AbstainReason.values())
                 )
+        );
+    }
+
+    private static Map<String, Object> configurableEvaluatorOutput() {
+        Map<String, Object> result = new LinkedHashMap<>(object(
+                Map.of(
+                        "schemaVersion", constant("configurable-evaluator-v1"),
+                        "evaluatorGroup", machineCode(80),
+                        "evaluatorVersion", reference(),
+                        "results", array(
+                                configurableEvaluatorResult(),
+                                1,
+                                8
+                        )
+                ),
+                "schemaVersion",
+                "evaluatorGroup",
+                "evaluatorVersion",
+                "results"
+        ));
+        result.put("$schema", JSON_SCHEMA_DIALECT);
+        return result;
+    }
+
+    private static Map<String, Object> configurableEvaluatorResult() {
+        Map<String, Object> itemRef = reference();
+        Map<String, Object> contentHash = sha256();
+        Map<String, Object> ruleCode = machineCode(120);
+        return variants(
+                configurableEvaluatorResultVariant(
+                        itemRef, contentHash, ruleCode,
+                        EvaluatorOutcome.COMPLIANT,
+                        constant(EvaluatorReasonCode.RULE_COMPLIANT.name()),
+                        constant(null), constant(null), constant(null)
+                ),
+                configurableEvaluatorResultVariant(
+                        itemRef, contentHash, ruleCode,
+                        EvaluatorOutcome.MINOR_DEVIATION,
+                        constant(EvaluatorReasonCode
+                                .MINOR_DEVIATION_OBSERVED.name()),
+                        evidence(),
+                        enumStrings(EvaluatorRationaleCode.values()),
+                        constant(null)
+                ),
+                configurableEvaluatorResultVariant(
+                        itemRef, contentHash, ruleCode,
+                        EvaluatorOutcome.MAJOR_DEVIATION,
+                        constant(EvaluatorReasonCode
+                                .MAJOR_DEVIATION_OBSERVED.name()),
+                        evidence(),
+                        enumStrings(EvaluatorRationaleCode.values()),
+                        constant(null)
+                ),
+                configurableEvaluatorResultVariant(
+                        itemRef, contentHash, ruleCode,
+                        EvaluatorOutcome.VIOLATION,
+                        constant(EvaluatorReasonCode
+                                .RULE_VIOLATION_OBSERVED.name()),
+                        evidence(),
+                        enumStrings(EvaluatorRationaleCode.values()),
+                        constant(null)
+                ),
+                configurableEvaluatorResultVariant(
+                        itemRef, contentHash, ruleCode,
+                        EvaluatorOutcome.REVIEW,
+                        constant(EvaluatorReasonCode
+                                .MANUAL_REVIEW_REQUIRED.name()),
+                        constant(null), constant(null), constant(null)
+                ),
+                configurableEvaluatorResultVariant(
+                        itemRef, contentHash, ruleCode,
+                        EvaluatorOutcome.ABSTAIN,
+                        constant(null), constant(null), constant(null),
+                        enumStrings(AbstainReason.values())
+                )
+        );
+    }
+
+    private static Map<String, Object> configurableEvaluatorOutput(
+            ConfigurableEvaluatorTaskInput input
+    ) {
+        return object(
+                Map.of(
+                        "schemaVersion", constant("configurable-evaluator-v1"),
+                        "evaluatorGroup", constant(input.evaluatorGroup().name()),
+                        "evaluatorVersion", constant(input.evaluatorVersion()),
+                        "results", tupleArray(input.items().stream()
+                                .map(item -> scopedConfigurableEvaluatorResult(
+                                        item,
+                                        input.runtimeConfiguration()
+                                ))
+                                .toList())
+                ),
+                "schemaVersion",
+                "evaluatorGroup",
+                "evaluatorVersion",
+                "results"
+        );
+    }
+
+    /**
+     * Provider-only scoped shape for one exact rule item.
+     *
+     * <p>The immutable public contract above keeps the complete cross-field
+     * variants. Repeating up to 96 exact evidence objects inside MINOR,
+     * MAJOR, and VIOLATION makes a five-item Ollama grammar much larger than
+     * the actual task prompt. The runtime validator already requires an
+     * emitted span to equal one current item's evidence window and enforces
+     * every outcome/reason/evidence combination. The constrained decoder only
+     * needs the exact identifiers, bounded enums, and bounded evidence shape
+     * here. This keeps the grammar strict without copying the untrusted data
+     * index into the response contract.</p>
+     */
+    private static Map<String, Object> scopedConfigurableEvaluatorResult(
+            ConfigurableEvaluatorItem item,
+            com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+                    .RuntimeConfiguration configuration
+    ) {
+        Map<String, Object> itemRef = constant(item.itemRef());
+        Map<String, Object> contentHash = constant(item.contentHash());
+        Map<String, Object> ruleCode = constant(item.ruleCode().name());
+        Set<String> allowed = configuration.output().allowedOutcomes();
+        List<Map<String, Object>> variants = new ArrayList<>();
+        if (allowed.contains(EvaluatorOutcome.COMPLIANT.name())) {
+            variants.add(configurableEvaluatorResultVariant(
+                        itemRef, contentHash, ruleCode,
+                        EvaluatorOutcome.COMPLIANT,
+                        constant(EvaluatorReasonCode.RULE_COMPLIANT.name()),
+                        constant(null), constant(null), constant(null)
+                ));
+        }
+        if (allowed.contains(EvaluatorOutcome.MINOR_DEVIATION.name())) {
+            addNegativeEvaluatorVariants(
+                    variants, itemRef, contentHash, ruleCode,
+                    EvaluatorOutcome.MINOR_DEVIATION,
+                    EvaluatorReasonCode.MINOR_DEVIATION_OBSERVED,
+                    configuration.output().evidenceRequired()
+            );
+        }
+        if (allowed.contains(EvaluatorOutcome.MAJOR_DEVIATION.name())) {
+            addNegativeEvaluatorVariants(
+                    variants, itemRef, contentHash, ruleCode,
+                    EvaluatorOutcome.MAJOR_DEVIATION,
+                    EvaluatorReasonCode.MAJOR_DEVIATION_OBSERVED,
+                    configuration.output().evidenceRequired()
+            );
+        }
+        if (allowed.contains(EvaluatorOutcome.VIOLATION.name())) {
+            addNegativeEvaluatorVariants(
+                    variants, itemRef, contentHash, ruleCode,
+                    EvaluatorOutcome.VIOLATION,
+                    EvaluatorReasonCode.RULE_VIOLATION_OBSERVED,
+                    configuration.output().evidenceRequired()
+            );
+        }
+        if (allowed.contains(EvaluatorOutcome.REVIEW.name())) {
+            variants.add(configurableEvaluatorResultVariant(
+                        itemRef, contentHash, ruleCode,
+                        EvaluatorOutcome.REVIEW,
+                        constant(EvaluatorReasonCode
+                                .MANUAL_REVIEW_REQUIRED.name()),
+                        constant(null), constant(null), constant(null)
+                ));
+        }
+        if (allowed.contains(EvaluatorOutcome.ABSTAIN.name())) {
+            variants.add(configurableEvaluatorResultVariant(
+                        itemRef, contentHash, ruleCode,
+                        EvaluatorOutcome.ABSTAIN,
+                        constant(null), constant(null), constant(null),
+                        enumStrings(AbstainReason.values())
+                ));
+        }
+        return variants.isEmpty()
+                ? throwNoEvaluatorOutcomes()
+                : variants(variants.toArray(Map[]::new));
+    }
+
+    private static void addNegativeEvaluatorVariants(
+            List<Map<String, Object>> target,
+            Map<String, Object> itemRef,
+            Map<String, Object> contentHash,
+            Map<String, Object> ruleCode,
+            EvaluatorOutcome outcome,
+            EvaluatorReasonCode reason,
+            boolean evidenceRequired
+    ) {
+        target.add(configurableEvaluatorResultVariant(
+                itemRef, contentHash, ruleCode, outcome,
+                constant(reason.name()), evidence(),
+                enumStrings(EvaluatorRationaleCode.values()), constant(null)
+        ));
+        if (!evidenceRequired) {
+            target.add(configurableEvaluatorResultVariant(
+                    itemRef, contentHash, ruleCode, outcome,
+                    constant(reason.name()), constant(null),
+                    constant(null), constant(null)
+            ));
+        }
+    }
+
+    private static Map<String, Object> throwNoEvaluatorOutcomes() {
+        throw new IllegalArgumentException(
+                "Configurable evaluator outcomes are required"
+        );
+    }
+
+    private static Map<String, Object> configurableEvaluatorResultVariant(
+            Map<String, Object> itemRef,
+            Map<String, Object> contentHash,
+            Map<String, Object> ruleCode,
+            EvaluatorOutcome outcome,
+            Map<String, Object> reasonCode,
+            Map<String, Object> evidenceSchema,
+            Map<String, Object> rationaleCode,
+            Map<String, Object> abstainReason
+    ) {
+        return object(
+                Map.of(
+                        "itemRef", itemRef,
+                        "contentHash", contentHash,
+                        "ruleCode", ruleCode,
+                        "outcome", constant(outcome.name()),
+                        "reasonCode", reasonCode,
+                        "evidence", evidenceSchema,
+                        "rationaleCode", rationaleCode,
+                        "abstainReason", abstainReason
+                ),
+                "itemRef",
+                "contentHash",
+                "ruleCode",
+                "outcome",
+                "reasonCode",
+                "evidence",
+                "rationaleCode",
+                "abstainReason"
         );
     }
 
@@ -593,6 +907,21 @@ public final class PushSemanticOutputSchemaRegistry {
         );
     }
 
+    private static Map<String, Object> tupleArray(
+            List<Map<String, Object>> items
+    ) {
+        if (items.isEmpty()) {
+            throw new IllegalArgumentException("tuple items are required");
+        }
+        return Map.of(
+                "type", "array",
+                "items", List.copyOf(items),
+                "additionalItems", false,
+                "minItems", items.size(),
+                "maxItems", items.size()
+        );
+    }
+
     private static Map<String, Object> reference() {
         return Map.of(
                 "type", "string",
@@ -625,6 +954,15 @@ public final class PushSemanticOutputSchemaRegistry {
         return Map.of(
                 "type", "string",
                 "minLength", minimum,
+                "maxLength", maximum
+        );
+    }
+
+    private static Map<String, Object> machineCode(int maximum) {
+        return Map.of(
+                "type", "string",
+                "pattern", "^[A-Z][A-Z0-9_]{1," + (maximum - 1) + "}$",
+                "minLength", 2,
                 "maxLength", maximum
         );
     }

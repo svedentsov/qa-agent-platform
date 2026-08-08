@@ -1,0 +1,37 @@
+package com.svedentsov.qa.pushquality.application;
+
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
+        .SemanticTaskType;
+import com.svedentsov.qa.shared.llm.OllamaRuntimeOptions;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class PushSemanticTaskRuntimePolicyTest {
+
+    @Test
+    void givesToneOfVoiceEnoughBudgetWithoutChangingLanguageRuntime() {
+        assertThat(PushSemanticTaskRuntimePolicy.outputTokens(
+                SemanticTaskType.LANGUAGE_RELATION_EVALUATE
+        )).isEqualTo(2_048);
+        assertThat(PushSemanticTaskRuntimePolicy.contextTokens(
+                SemanticTaskType.LANGUAGE_RELATION_EVALUATE
+        )).isEqualTo(8_192);
+        assertThat(PushSemanticTaskRuntimePolicy.outputTokens(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        )).isEqualTo(6_144);
+        assertThat(PushSemanticTaskRuntimePolicy.contextTokens(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        )).isEqualTo(24_576);
+        assertThat(PushSemanticTaskRuntimePolicy.runtimeOptions(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        ).reasoningLevel()).isEqualTo(
+                OllamaRuntimeOptions.ReasoningLevel.MEDIUM
+        );
+        assertThat(PushSemanticTaskRuntimePolicy.runtimeOptions(
+                SemanticTaskType.LANGUAGE_RELATION_EVALUATE
+        ).reasoningLevel()).isEqualTo(
+                OllamaRuntimeOptions.ReasoningLevel.LOW
+        );
+    }
+}

@@ -204,6 +204,30 @@ public final class PushSemanticTaskOutputDecoder {
                     .equals(message)) {
                 return DecodeViolation.TONE_CANDIDATE_BOUNDS_REJECTED;
             }
+            if (containsContractMessage(
+                    message,
+                    "Evaluator outcome payload is inconsistent"
+            )) {
+                return DecodeViolation
+                        .EVALUATOR_OUTCOME_PAYLOAD_REJECTED;
+            }
+            if (containsContractMessage(
+                    message,
+                    "Configurable evaluator result is outside the declared rule family"
+            )) {
+                return DecodeViolation
+                        .EVALUATOR_FAMILY_CONTRACT_REJECTED;
+            }
+            if (containsContractMessage(
+                    message,
+                    "evaluatorVersion must be a bounded version"
+            ) || containsContractMessage(
+                    message,
+                    "semantic output schema version does not match task contract"
+            )) {
+                return DecodeViolation
+                        .EVALUATOR_VERSION_CONTRACT_REJECTED;
+            }
             if ("semantic results exceeds its bounded contract"
                     .equals(message)) {
                 return DecodeViolation.RESULT_BOUNDS_REJECTED;
@@ -226,12 +250,24 @@ public final class PushSemanticTaskOutputDecoder {
                 return DecodeViolation.RESULT_STATE_CONTRACT_REJECTED;
             }
             if ("semantic evidence offsets are invalid".equals(message)
-                    || "excerpt is required".equals(message)) {
+                    || "excerpt is required".equals(message)
+                    || containsContractMessage(
+                            message,
+                            "unknown semantic content field"
+                    )) {
                 return DecodeViolation.EVIDENCE_CONTRACT_REJECTED;
             }
             current = current.getCause();
         }
         return DecodeViolation.DTO_CONTRACT_REJECTED;
+    }
+
+    private static boolean containsContractMessage(
+            String wrapperMessage,
+            String contractMessage
+    ) {
+        return wrapperMessage != null
+                && wrapperMessage.contains(contractMessage);
     }
 
     public enum DecodeViolation {
@@ -252,6 +288,9 @@ public final class PushSemanticTaskOutputDecoder {
         TONE_RATIONALE_REJECTED,
         TONE_DUPLICATE_CATEGORY_REJECTED,
         TONE_CANDIDATE_BOUNDS_REJECTED,
+        EVALUATOR_OUTCOME_PAYLOAD_REJECTED,
+        EVALUATOR_FAMILY_CONTRACT_REJECTED,
+        EVALUATOR_VERSION_CONTRACT_REJECTED,
         LANGUAGE_ORDINAL_REJECTED,
         LANGUAGE_ZERO_SIGNAL_REJECTED,
         LANGUAGE_TAXONOMY_REJECTED,

@@ -299,7 +299,7 @@ class PushSemanticTaskOutputDecoderTest {
                 "gpt-oss:20b",
                 true,
                 false,
-                outputTokens(taskType),
+                PushSemanticTaskRuntimePolicy.outputTokens(taskType, null),
                 taskContracts.require(taskType)
                     .outputSchema()
                     .responseFormat(),
@@ -308,11 +308,7 @@ class PushSemanticTaskOutputDecoderTest {
                 List.of(),
                 null,
                 false,
-                OllamaRuntimeOptions.deterministic(
-                    8192,
-                    424242,
-                    OllamaRuntimeOptions.ReasoningLevel.LOW
-                )
+                PushSemanticTaskRuntimePolicy.runtimeOptions(taskType, null)
             )
         );
     }
@@ -332,15 +328,6 @@ class PushSemanticTaskOutputDecoderTest {
         } catch (Exception exception) {
             throw new IllegalStateException(exception);
         }
-    }
-
-    private int outputTokens(SemanticTaskType taskType) {
-        return switch (taskType) {
-            case CLAIM_EXTRACT -> 768;
-            case LANGUAGE_RELATION_EVALUATE -> 2_048;
-            case TONE_SAFETY_CLASSIFY, FINDING_VERIFY -> 1_024;
-            case REMEDIATION_PLAN -> 512;
-        };
     }
 
     private ObjectNode claimTree() throws Exception {

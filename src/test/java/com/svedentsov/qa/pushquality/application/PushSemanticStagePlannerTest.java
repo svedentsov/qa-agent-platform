@@ -1,59 +1,22 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess
-        .EvaluationSubjectType;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess
-        .ExpectedReference;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchService
-        .CreateSemanticBatchCommand;
-import com.svedentsov.qa.pushquality.application.PushSemanticPlanningBudget
-        .BudgetRejection;
-import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner
-        .PlanningContext;
-import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner
-        .PlanningRejection;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ClaimCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ClaimType;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .EvidenceSpan;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .LanguageDimension;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .LanguageDimensionSignal;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .LanguageRuleCode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RationaleCode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .SemanticContentField;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ClaimVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ContentTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .FindingVerifyTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .LanguageVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .RemediationTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticContentItem;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ValidatedFindingInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .VerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.EvaluationSubjectType;
+import com.svedentsov.qa.pushquality.application.PushSemanticPlanningBudget.BudgetRejection;
+import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner.PlanningContext;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvidenceSpan;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.junit.jupiter.api.Test;
-import reactor.core.publisher.Mono;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.EnumMap;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -61,570 +24,307 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class PushSemanticStagePlannerTest {
 
-    private static final Instant NOW =
-            Instant.parse("2026-07-29T00:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-08-09T00:00:00Z");
     private static final UUID PROJECT_ID = UUID.fromString(
-            "10000000-0000-0000-0000-000000000001"
+            "10000000-0000-4000-8000-000000000001"
     );
     private static final UUID RUN_ID = UUID.fromString(
-            "20000000-0000-0000-0000-000000000001"
+            "20000000-0000-4000-8000-000000000001"
     );
-    private final PushSemanticTaskContractRegistry taskContracts =
+    private static final EvaluatorRuleGroup FAMILY =
+            EvaluatorRuleGroup.valueOf("CONTENT_SHAPE");
+    private final PushSemanticTaskContractRegistry contracts =
             new PushSemanticTaskContractRegistry(
                     new PushSemanticRubricRegistry(),
                     new PushSemanticOutputSchemaRegistry()
             );
-    private final PushSemanticBatchService batchService =
-            mock(PushSemanticBatchService.class);
+    private final PushSemanticPromptEnvelopeFactory prompts =
+            new PushSemanticPromptEnvelopeFactory(contracts);
     private final PushSemanticStagePlanner planner =
             new PushSemanticStagePlanner(
-                    batchService,
-                    new PushSemanticPromptEnvelopeFactory(taskContracts),
-                    taskContracts
+                    mock(PushSemanticBatchService.class),
+                    prompts,
+                    contracts
             );
 
     @Test
-    void plansInitialStagesInStrictOrderWithBoundedMicroBatches() {
-        List<SemanticContentItem> items = new ArrayList<>();
-        for (int index = 0; index < 9; index++) {
-            items.add(item(index + 1, "Короткий текст"));
-        }
+    void plansEveryConfiguredEvaluatorAsItsOwnOrderedRequest() {
+        SemanticContentItem content = content();
+        ConfigurableEvaluatorTaskInput title = evaluator(
+                content,
+                "QUALITY_TITLE_LENGTH",
+                "evaluator-version-7",
+                "1".repeat(64)
+        );
+        ConfigurableEvaluatorTaskInput description = evaluator(
+                content,
+                "QUALITY_DESCRIPTION_LENGTH",
+                "evaluator-version-11",
+                "2".repeat(64)
+        );
 
-        var plan = planner.planInitialStages(
-                context(),
-                items,
+        var plan = planner.planConfigurableEvaluatorStages(
+                context(List.of("QUALITY_TITLE_LENGTH", "QUALITY_DESCRIPTION_LENGTH")),
+                content,
+                List.of(description, title),
                 PushSemanticPlanningBudget.startAt(NOW),
                 NOW
         );
 
         assertThat(plan.unprocessed()).isEmpty();
-        assertThat(plan.calls()).isNotEmpty();
-        assertThat(plan.calls())
-                .extracting(call -> call.taskType())
-                .isSortedAccordingTo((left, right) ->
-                        Integer.compare(
-                                initialOrder(left),
-                                initialOrder(right)
-                        )
-                );
-        assertThat(plan.calls()).allSatisfy(call -> {
-            assertThat(call.batchCommand().taskInput())
-                    .isInstanceOf(ContentTaskInput.class);
-            ContentTaskInput input =
-                    (ContentTaskInput) call.batchCommand().taskInput();
-            assertThat(input.items()).hasSizeBetween(
-                    1,
-                    PushSemanticStagePlanner.MAX_CONTENT_ITEMS_PER_CALL
-            );
-            assertThat(
-                    call.estimatedInputTokens()
-                            + call.maxOutputTokens()
-            ).isLessThanOrEqualTo(
-                    PushSemanticStagePlanner.MODEL_CONTEXT_TOKENS
-            );
-        });
-        assertThat(plan.budgetSnapshot().runCalls())
-                .isEqualTo(plan.calls().size());
-        assertThat(plan.toString()).doesNotContain(
-                "Короткий текст",
-                hash(1)
-        );
-    }
-
-    @Test
-    void splitsLargeContentAndMarksAnOversizedSingleItemExplicitly() {
-        String medium = "я".repeat(1_200);
-        String oversized = "я".repeat(12_000);
-
-        var split = planner.planInitialStages(
-                context(),
-                List.of(
-                        item(1, medium),
-                        item(2, medium),
-                        item(3, medium),
-                        item(4, medium)
-                ),
-                PushSemanticPlanningBudget.startAt(NOW),
-                NOW
-        );
-        var rejected = planner.planInitialStages(
-                context(),
-                List.of(item(5, oversized)),
-                PushSemanticPlanningBudget.startAt(NOW),
-                NOW
-        );
-
-        assertThat(split.calls()).allSatisfy(call ->
-                assertThat(
-                        call.estimatedInputTokens()
-                                + call.maxOutputTokens()
-                ).isLessThanOrEqualTo(
-                        PushSemanticStagePlanner.MODEL_CONTEXT_TOKENS
-                )
-        );
-        assertThat(split.calls().size()).isGreaterThanOrEqualTo(3);
-        assertThat(rejected.calls()).isEmpty();
-        assertThat(rejected.unprocessed()).hasSize(3)
-                .allSatisfy(item -> {
-                    assertThat(item.itemRef()).isEqualTo("item-5");
-                    assertThat(item.reason()).isEqualTo(
-                            PlanningRejection.CONTEXT_LIMIT_EXCEEDED
-                    );
-                });
-    }
-
-    @Test
-    void boundsSourceCandidatesAndVerifierCallsWithoutSilentDrop() {
-        SemanticContentItem item = item(1, "20% скидка");
-        List<VerificationCandidate> candidates = new ArrayList<>();
-        for (int index = 1; index <= 5; index++) {
-            candidates.add(claimCandidate(item, index));
-        }
-        candidates.add(languageCandidate(
-                item,
-                6,
-                LanguageDimension.CLARITY,
-                LanguageRuleCode.UNCLEAR_MESSAGE,
-                RationaleCode.LOCAL_LANGUAGE_DEFECT
-        ));
-        candidates.add(languageCandidate(
-                item,
-                7,
-                LanguageDimension.LANGUAGE_NATURALNESS,
-                LanguageRuleCode.UNNATURAL_LANGUAGE,
-                RationaleCode.LOCAL_LANGUAGE_DEFECT
-        ));
-        candidates.add(languageCandidate(
-                item,
-                8,
-                LanguageDimension.AMBIGUITY,
-                LanguageRuleCode.AMBIGUOUS_MESSAGE,
-                RationaleCode.AMBIGUOUS_MEANING
-        ));
-        candidates.add(languageCandidate(
-                item,
-                9,
-                LanguageDimension.TITLE_BODY_CONSISTENCY,
-                LanguageRuleCode.TITLE_BODY_CONTRADICTION,
-                RationaleCode.TITLE_BODY_RELATION
-        ));
-        candidates.add(claimCandidate(item, 10));
-
-        var plan = planner.planVerificationStages(
-                context(),
-                item,
-                candidates,
-                PushSemanticPlanningBudget.startAt(NOW),
-                NOW
-        );
-
-        assertThat(plan.calls()).hasSize(8)
+        assertThat(plan.calls()).hasSize(2)
                 .allSatisfy(call -> {
                     assertThat(call.taskType()).isEqualTo(
-                            SemanticTaskType.FINDING_VERIFY
+                            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
                     );
-                    assertThat(call.batchCommand().taskInput())
-                            .isInstanceOf(FindingVerifyTaskInput.class);
+                    assertThat(call.dependency()).isEqualTo(
+                            PushSemanticStagePlanner.StageDependency
+                                    .CONFIGURABLE_EVALUATOR_CHECK
+                    );
+                    ConfigurableEvaluatorTaskInput input =
+                            (ConfigurableEvaluatorTaskInput)
+                                    call.batchCommand().taskInput();
+                    assertThat(input.items()).hasSize(1);
+                    assertThat(call.batchCommand().versions())
+                            .isEqualTo(versions());
                 });
-        assertThat(plan.unprocessed())
-                .extracting(value -> value.reason())
-                .containsExactlyInAnyOrder(
-                        PlanningRejection
-                                .SOURCE_CANDIDATE_LIMIT_EXCEEDED,
-                        PlanningRejection.VERIFIER_LIMIT_EXCEEDED
+        assertThat(plan.calls()).extracting(call ->
+                        ((ConfigurableEvaluatorTaskInput)
+                                call.batchCommand().taskInput())
+                                .items().getFirst().ruleCode().name())
+                .containsExactly(
+                        "QUALITY_DESCRIPTION_LENGTH",
+                        "QUALITY_TITLE_LENGTH"
                 );
+        assertThat(plan.calls()).extracting(call ->
+                        ((ConfigurableEvaluatorTaskInput)
+                                call.batchCommand().taskInput())
+                                .evaluatorVersion())
+                .containsExactly("evaluator-version-11", "evaluator-version-7");
+        assertThat(plan.budgetSnapshot().configurableEvaluatorCalls())
+                .isEqualTo(2);
     }
 
     @Test
-    void enforcesExactRowRunAndWallTimeBudgetsAtomically() {
-        PushSemanticPlanningBudget rowBudget =
+    void reservesTheFullPromptLimitWithoutEmbeddingOrInventingAPrompt() {
+        ConfigurableEvaluatorTaskInput input = evaluator(
+                content(),
+                "QUALITY_TITLE_LENGTH",
+                "evaluator-version-7",
+                "1".repeat(64)
+        );
+
+        var projection = prompts.planningProjection(input);
+        var estimate = planner.tokenEstimate(
+                context(List.of("QUALITY_TITLE_LENGTH")),
+                input
+        );
+
+        assertThat(projection.userMessage())
+                .contains(
+                        "QUALITY_TITLE_LENGTH",
+                        "evaluator-version-7",
+                        "Short title"
+                )
+                .doesNotContain("systemMessage", "rawPrompt", "hidden prompt");
+        assertThat(projection.toString())
+                .contains("untrustedData=[REDACTED]")
+                .doesNotContain("Short title");
+        assertThat(estimate.systemTokens()).isZero();
+        assertThat(estimate.profilePromptTokens()).isEqualTo(
+                PushSemanticStagePlanner
+                        .CONFIGURABLE_EVALUATOR_PROMPT_TOKEN_RESERVE
+        );
+        assertThat(estimate.inputTokens()).isEqualTo(
+                estimate.chatTemplateTokens()
+                        + estimate.userTokens()
+                        + estimate.responseSchemaTokens()
+                        + estimate.profilePromptTokens()
+        );
+        assertThat(estimate.totalTokens()).isLessThanOrEqualTo(
+                PushSemanticStagePlanner.CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS
+        );
+        assertThatThrownBy(() -> prompts.create(
+                UUID.fromString("30000000-0000-4000-8000-000000000001"),
+                input
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Configurable evaluator requires an exact stored prompt");
+    }
+
+    @Test
+    void rejectsSeveralEvaluatorRulesInsideOneModelRequest() {
+        SemanticContentItem content = content();
+        ConfigurableEvaluatorTaskInput grouped =
+                new ConfigurableEvaluatorTaskInput(
+                        FAMILY,
+                        "evaluator-set-version",
+                        List.of(
+                                evaluatorItem(
+                                        content,
+                                        "row-title",
+                                        "QUALITY_TITLE_LENGTH"
+                                ),
+                                evaluatorItem(
+                                        content,
+                                        "row-description",
+                                        "QUALITY_DESCRIPTION_LENGTH"
+                                )
+                        )
+                );
+
+        assertThatThrownBy(() -> planner.planConfigurableEvaluatorStages(
+                context(List.of("QUALITY_TITLE_LENGTH", "QUALITY_DESCRIPTION_LENGTH")),
+                content,
+                List.of(grouped),
+                PushSemanticPlanningBudget.startAt(NOW),
+                NOW
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("One evaluator call must contain exactly one rule");
+    }
+
+    @Test
+    void enforcesConfigurableCallAndWallTimeBudgetsAtomically() {
+        PushSemanticPlanningBudget budget =
                 PushSemanticPlanningBudget.startAt(NOW);
         for (int index = 0;
-             index < PushSemanticPlanningBudget.MAX_VERIFIER_CALLS_PER_ROW;
+             index < PushSemanticPlanningBudget
+                     .MAX_CONFIGURABLE_EVALUATOR_CALLS_PER_ROW;
              index++) {
-            assertThat(rowBudget.tryReserve(
-                    SemanticTaskType.FINDING_VERIFY,
+            assertThat(budget.tryReserve(
+                    SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
                     Set.of("row-1"),
                     1,
                     1,
                     NOW
             ).accepted()).isTrue();
         }
-        assertThat(rowBudget.tryReserve(
-                SemanticTaskType.FINDING_VERIFY,
+        assertThat(budget.tryReserve(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
                 Set.of("row-1"),
                 1,
                 1,
                 NOW
         ).rejection()).isEqualTo(
-                BudgetRejection.VERIFIER_CALL_BUDGET_EXHAUSTED
+                BudgetRejection.CONFIGURABLE_EVALUATOR_CALL_BUDGET_EXHAUSTED
+        );
+        assertThat(budget.snapshot().configurableEvaluatorCalls()).isEqualTo(
+                PushSemanticPlanningBudget
+                        .MAX_CONFIGURABLE_EVALUATOR_CALLS_PER_ROW
         );
 
-        PushSemanticPlanningBudget runBudget =
-                PushSemanticPlanningBudget.startAt(NOW);
-        for (int index = 0;
-             index < PushSemanticPlanningBudget.MAX_CALLS_PER_RUN;
-             index++) {
-            assertThat(runBudget.tryReserve(
-                    SemanticTaskType.CLAIM_EXTRACT,
-                    Set.of("row-" + index),
-                    1,
-                    1,
-                    NOW
-            ).accepted()).isTrue();
-        }
-        assertThat(runBudget.tryReserve(
-                SemanticTaskType.CLAIM_EXTRACT,
-                Set.of("overflow"),
+        assertThat(PushSemanticPlanningBudget.startAt(NOW).tryReserve(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                Set.of("row-1"),
                 1,
                 1,
-                NOW
-        ).rejection()).isEqualTo(
-                BudgetRejection.RUN_CALL_BUDGET_EXHAUSTED
-        );
-        assertThat(PushSemanticPlanningBudget.startAt(NOW)
-                .tryReserve(
-                        SemanticTaskType.CLAIM_EXTRACT,
-                        Set.of("row"),
-                        1,
-                        1,
-                        NOW.plusSeconds(7_201)
-                ).rejection()).isEqualTo(
-                        BudgetRejection.WALL_TIME_EXHAUSTED
-                );
+                NOW.plus(PushSemanticPlanningBudget.MAX_WALL_TIME)
+                        .plus(1, ChronoUnit.MILLIS)
+        ).rejection()).isEqualTo(BudgetRejection.WALL_TIME_EXHAUSTED);
     }
 
-    @Test
-    void queueUsesConcurrencyOneAndHighLowWatermarkHysteresis() {
-        var plan = planner.planInitialStages(
-                context(),
-                List.of(item(1, "text")),
-                PushSemanticPlanningBudget.startAt(NOW),
-                NOW
-        );
-        var call = plan.calls().getFirst();
-        List<PushSemanticStagePlanner.PlannedCall> requested =
-                java.util.Collections.nCopies(1_001, call);
-        PushSemanticExecutionQueue queue =
-                new PushSemanticExecutionQueue();
-
-        var admission = queue.submit(requested);
-
-        assertThat(admission.acceptedCalls()).isEqualTo(1_000);
-        assertThat(admission.deferredCalls()).hasSize(1);
-        assertThat(admission.snapshot().admissionPaused()).isTrue();
-        for (int index = 0; index < 500; index++) {
-            var active = queue.startNext().orElseThrow();
-            assertThat(queue.startNext()).isEmpty();
-            queue.complete(active.plannedCallId());
-        }
-        assertThat(queue.snapshot().pendingCalls()).isEqualTo(500);
-        assertThat(queue.snapshot().activeCalls()).isZero();
-        assertThat(queue.snapshot().admissionPaused()).isFalse();
-        assertThat(queue.submit(admission.deferredCalls())
-                .acceptedCalls()).isOne();
-        assertThatThrownBy(() -> queue.complete(UUID.randomUUID()))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void materializesBatchesSequentiallyWithoutCallingTheAgent() {
-        List<SemanticTaskType> observed = new ArrayList<>();
-        when(batchService.createBatch(any()))
-                .thenAnswer(invocation -> {
-                    CreateSemanticBatchCommand command =
-                            invocation.getArgument(0);
-                    observed.add(command.taskInput().taskType());
-                    return Mono.just(access(command, observed.size()));
-                });
-        var plan = planner.planInitialStages(
-                context(),
-                List.of(item(1, "text")),
-                PushSemanticPlanningBudget.startAt(NOW),
-                NOW
-        );
-
-        var materialized = planner.materialize(plan).block();
-
-        assertThat(materialized).isNotNull();
-        assertThat(materialized.batches())
-                .hasSameSizeAs(plan.calls());
-        assertThat(observed).containsExactlyElementsOf(
-                plan.calls().stream()
-                        .map(call -> call.taskType())
-                        .toList()
-        );
-    }
-
-    @Test
-    void preservesManagedProfilePromptBindingsDuringPlanning() {
-        List<PushSemanticBatchVersions> observed = new ArrayList<>();
-        when(batchService.createBatch(any()))
-                .thenAnswer(invocation -> {
-                    CreateSemanticBatchCommand command =
-                            invocation.getArgument(0);
-                    observed.add(command.versions());
-                    return Mono.just(access(
-                            command,
-                            observed.size()
-                    ));
-                });
-
-        var plan = planner.planInitialStages(
-                managedContext(),
-                List.of(item(1, "text")),
-                PushSemanticPlanningBudget.startAt(NOW),
-                NOW
-        );
-        var materialized = planner.materialize(plan).block();
-
-        assertThat(materialized).isNotNull();
-        assertThat(observed).hasSize(3).allSatisfy(versions -> {
-            assertThat(versions.evaluationProfileVersion())
-                    .isEqualTo("profile:" + PROJECT_ID + ":v2");
-            assertThat(versions.promptVersion())
-                    .startsWith("profile-version:");
-            assertThat(versions.promptDigest()).isEqualTo("4".repeat(64));
-        });
-    }
-
-    @Test
-    void rejectsManagedProfileWithAnUnboundPromptVersion() {
-        PlanningContext valid = managedContext();
-        EnumMap<SemanticTaskType, PushSemanticBatchVersions> versions =
-                new EnumMap<>(valid.taskVersions());
-        PushSemanticBatchVersions source = versions.get(
-                SemanticTaskType.CLAIM_EXTRACT
-        );
-        versions.put(
-                SemanticTaskType.CLAIM_EXTRACT,
-                new PushSemanticBatchVersions(
-                        source.evaluationProfileVersion(),
-                        "claim-extract-prompt-v17",
-                        source.promptDigest(),
-                        source.rubricVersion(),
-                        source.rubricDigest(),
-                        source.outputSchemaVersion(),
-                        source.outputSchemaDigest(),
-                        source.modelCapabilityProfileVersion(),
-                        source.modelFingerprint(),
-                        source.calibrationProfileVersion(),
-                        source.recommendationPolicyVersion(),
-                        source.sanitizerVersion(),
-                        source.referenceSnapshotVersion()
-                )
-        );
-        PlanningContext invalid = new PlanningContext(
-                valid.projectId(),
-                valid.runId(),
-                valid.evaluationSubjectType(),
-                valid.evaluationSubjectId(),
-                valid.configFingerprint(),
-                Map.copyOf(versions),
-                valid.retentionDeadline()
-        );
-
-        assertThatThrownBy(() -> planner.planInitialStages(
-                invalid,
-                List.of(item(1, "text")),
-                PushSemanticPlanningBudget.startAt(NOW),
-                NOW
-        )).isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("semantic planner versions are not canonical");
-    }
-
-    private PlanningContext context() {
-        EnumMap<SemanticTaskType, PushSemanticBatchVersions> versions =
-                new EnumMap<>(SemanticTaskType.class);
-        for (SemanticTaskType taskType : SemanticTaskType.values()) {
-            var contract = taskContracts.require(taskType);
-            versions.put(taskType, new PushSemanticBatchVersions(
-                    "push-content-v1",
-                    contract.rubric().promptVersion(),
-                    "1".repeat(64),
-                    contract.rubric().rubricVersion(),
-                    contract.rubric().rubricDigest(),
-                    contract.outputSchema().outputContractVersion(),
-                    contract.outputSchema().schemaDigest(),
-                    "gpt-oss-20b-local-v1",
-                    "2".repeat(64),
-                    "gpt-oss-20b-ru-v1",
-                    "push-remediation-v1",
-                    PushSemanticBatchSanitizer.VERSION,
-                    "content-only-v1"
-            ));
-        }
+    private PlanningContext context(List<String> evaluatorCodes) {
+        List<EvaluatorBinding> bindings = evaluatorCodes.stream()
+                .map(this::binding)
+                .toList();
         return new PlanningContext(
                 PROJECT_ID,
                 RUN_ID,
                 EvaluationSubjectType.BATCH_RUN,
                 RUN_ID,
-                "3".repeat(64),
-                Map.copyOf(versions),
-                NOW.plusSeconds(3_600)
+                "c".repeat(64),
+                Map.of(
+                        SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                        versions()
+                ),
+                NOW.plus(1, ChronoUnit.DAYS),
+                PushEvaluatorExecutionPlan.compileBindings(bindings)
         );
     }
 
-    private PlanningContext managedContext() {
-        EnumMap<SemanticTaskType, PushSemanticBatchVersions> versions =
-                new EnumMap<>(SemanticTaskType.class);
-        for (SemanticTaskType taskType : SemanticTaskType.values()) {
-            var contract = taskContracts.require(taskType);
-            versions.put(taskType, new PushSemanticBatchVersions(
-                    "profile:" + PROJECT_ID + ":v2",
-                    "profile-version:" + RUN_ID + ":3",
-                    "4".repeat(64),
-                    contract.rubric().rubricVersion(),
-                    contract.rubric().rubricDigest(),
-                    contract.outputSchema().outputContractVersion(),
-                    contract.outputSchema().schemaDigest(),
-                    "gpt-oss-20b-local-v1",
-                    "2".repeat(64),
-                    "profile-v2-123456789abc",
-                    "push-remediation-v1",
-                    PushSemanticBatchSanitizer.VERSION,
-                    "content-only-v1"
-            ));
-        }
-        return new PlanningContext(
-                PROJECT_ID,
-                RUN_ID,
-                EvaluationSubjectType.BATCH_RUN,
-                RUN_ID,
-                "3".repeat(64),
-                Map.copyOf(versions),
-                NOW.plusSeconds(3_600)
+    private EvaluatorBinding binding(String evaluatorCode) {
+        return new EvaluatorBinding(
+                evaluatorCode,
+                FAMILY.name(),
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                UUID.nameUUIDFromBytes(evaluatorCode.getBytes(
+                        java.nio.charset.StandardCharsets.UTF_8
+                )),
+                1,
+                "d".repeat(64),
+                "prompt-v1",
+                "e".repeat(64),
+                RuntimeConfiguration.DEFAULT_LLM
         );
     }
 
-    private static SemanticContentItem item(
-            int index,
-            String description
+    private PushSemanticBatchVersions versions() {
+        var contract = contracts.require(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        );
+        return new PushSemanticBatchVersions(
+                "profile:40000000-0000-4000-8000-000000000001:v1",
+                "evaluator-set:" + "f".repeat(64),
+                "e".repeat(64),
+                contract.rubric().rubricVersion(),
+                contract.rubric().rubricDigest(),
+                contract.outputSchema().outputContractVersion(),
+                contract.outputSchema().schemaDigest(),
+                "gpt-oss-20b-local-v1",
+                "9".repeat(64),
+                "recommendation-policy-v1",
+                PushSemanticBatchSanitizer.VERSION,
+                "project-references-v1"
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput evaluator(
+            SemanticContentItem content,
+            String evaluatorCode,
+            String evaluatorVersion,
+            String promptDigest
     ) {
+        return new ConfigurableEvaluatorTaskInput(
+                FAMILY,
+                evaluatorVersion,
+                List.of(evaluatorItem(content, content.itemRef(), evaluatorCode)),
+                promptDigest,
+                RuntimeConfiguration.DEFAULT_LLM
+        );
+    }
+
+    private static ConfigurableEvaluatorItem evaluatorItem(
+            SemanticContentItem content,
+            String itemRef,
+            String evaluatorCode
+    ) {
+        return new ConfigurableEvaluatorItem(
+                itemRef,
+                content.contentHash(),
+                EvaluatorRuleCode.of(evaluatorCode, FAMILY),
+                content,
+                List.of(new EvidenceSpan(
+                        SemanticContentField.TITLE,
+                        0,
+                        5,
+                        "Short"
+                ))
+        );
+    }
+
+    private static SemanticContentItem content() {
         return new SemanticContentItem(
-                "item-" + index,
-                hash(index),
+                "row-1",
+                "a".repeat(64),
                 "ru-RU",
-                "promo",
-                "android-v1",
-                "20% скидка",
-                description,
-                List.of("HAS_DISCOUNT_CLAIM")
-        );
-    }
-
-    private static VerificationCandidate claimCandidate(
-            SemanticContentItem item,
-            int index
-    ) {
-        return new ClaimVerificationCandidate(
-                candidateRef(index),
-                item.itemRef(),
-                item.contentHash(),
-                new ClaimCandidate(
-                        ClaimType.DISCOUNT,
-                        evidence(),
-                        "20%",
-                        RationaleCode.EXPLICIT_LITERAL
-                )
-        );
-    }
-
-    private static VerificationCandidate languageCandidate(
-            SemanticContentItem item,
-            int index,
-            LanguageDimension dimension,
-            LanguageRuleCode ruleCode,
-            RationaleCode rationaleCode
-    ) {
-        return new LanguageVerificationCandidate(
-                candidateRef(index),
-                item.itemRef(),
-                item.contentHash(),
-                new LanguageDimensionSignal(
-                        dimension,
-                        1,
-                        ruleCode,
-                        evidence(),
-                        rationaleCode
-                )
-        );
-    }
-
-    private static EvidenceSpan evidence() {
-        return new EvidenceSpan(
-                SemanticContentField.TITLE,
-                0,
-                3,
-                "20%"
-        );
-    }
-
-    private static String candidateRef(int index) {
-        return "candidate-%02d".formatted(index);
-    }
-
-    private static String hash(int index) {
-        return "%064x".formatted(index);
-    }
-
-    private static int initialOrder(SemanticTaskType taskType) {
-        return switch (taskType) {
-            case CLAIM_EXTRACT -> 0;
-            case LANGUAGE_RELATION_EVALUATE -> 1;
-            case TONE_SAFETY_CLASSIFY -> 2;
-            case FINDING_VERIFY -> 3;
-            case REMEDIATION_PLAN -> 4;
-        };
-    }
-
-    private static PushSemanticBatchAccess access(
-            CreateSemanticBatchCommand command,
-            int sequence
-    ) {
-        SemanticTaskInput input = command.taskInput();
-        List<ExpectedReference> references = switch (input) {
-            case ContentTaskInput content -> content.items().stream()
-                    .map(item -> new ExpectedReference(
-                            item.itemRef(),
-                            item.contentHash(),
-                            null
-                    ))
-                    .toList();
-            case FindingVerifyTaskInput verification -> List.of(
-                    new ExpectedReference(
-                            verification.item().itemRef(),
-                            verification.item().contentHash(),
-                            verification.candidate().candidateRef()
-                    )
-            );
-            case RemediationTaskInput remediation -> List.of(
-                    new ExpectedReference(
-                            remediation.item().itemRef(),
-                            remediation.item().contentHash(),
-                            remediation.validatedFinding().candidateRef()
-                    )
-            );
-        };
-        return new PushSemanticBatchAccess(
-                command.projectId(),
-                command.runId(),
-                command.evaluationSubjectType(),
-                command.evaluationSubjectId(),
-                new UUID(10L, sequence),
-                new UUID(20L, sequence),
-                input.taskType(),
-                command.configFingerprint(),
-                PushSemanticTaskInputFingerprint.digest(input),
-                command.versions(),
-                command.retentionDeadline(),
-                references
+                "PROMO",
+                "platform-v1",
+                "Short title",
+                "Description",
+                List.of()
         );
     }
 }

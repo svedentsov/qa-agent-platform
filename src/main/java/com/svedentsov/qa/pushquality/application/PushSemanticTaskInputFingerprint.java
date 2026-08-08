@@ -21,6 +21,10 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ToneVerificationCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ValidatedFindingInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .VerificationCandidate;
@@ -35,7 +39,7 @@ import java.util.Objects;
 public final class PushSemanticTaskInputFingerprint {
 
     public static final String VERSION =
-            "push-semantic-task-input-fingerprint-v1";
+            "push-semantic-task-input-fingerprint-v3";
 
     private PushSemanticTaskInputFingerprint() {
     }
@@ -56,6 +60,8 @@ public final class PushSemanticTaskInputFingerprint {
                             .map(PushSemanticTaskInputFingerprint::item)
                             .toList()
             );
+            case ConfigurableEvaluatorTaskInput evaluator ->
+                    configurableEvaluatorTaskData(evaluator);
             case FindingVerifyTaskInput verification -> Map.of(
                     "candidate",
                     candidate(verification.candidate()),
@@ -69,6 +75,51 @@ public final class PushSemanticTaskInputFingerprint {
                     finding(remediation.validatedFinding())
             );
         };
+    }
+
+    private static Map<String, Object> configurableEvaluatorTaskData(
+            ConfigurableEvaluatorTaskInput evaluator
+    ) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("evaluatorVersion", evaluator.evaluatorVersion());
+        value.put(
+                "items",
+                evaluator.items().stream()
+                        .map(PushSemanticTaskInputFingerprint
+                                ::configurableEvaluatorItem)
+                        .toList()
+        );
+        value.put("evaluatorGroup", evaluator.evaluatorGroup().name());
+        if (evaluator.promptSelectionDigest() != null) {
+            value.put(
+                    "promptSelectionDigest",
+                    evaluator.promptSelectionDigest()
+            );
+        }
+        return Map.copyOf(value);
+    }
+
+    private static Map<String, Object> configurableEvaluatorItem(
+            ConfigurableEvaluatorItem ruleItem
+    ) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("content", item(ruleItem.content()));
+        value.put("contentHash", ruleItem.contentHash());
+        value.put(
+                "evidenceWindows",
+                ruleItem.evidenceWindows().stream()
+                        .map(PushSemanticTaskInputFingerprint::evidence)
+                        .toList()
+        );
+        value.put(
+                "referenceMaterials",
+                ruleItem.referenceMaterials().stream()
+                        .map(PushEvaluatorPromptInputProjection::reference)
+                        .toList()
+        );
+        value.put("itemRef", ruleItem.itemRef());
+        value.put("ruleCode", ruleItem.ruleCode().name());
+        return value;
     }
 
     private static Map<String, Object> item(SemanticContentItem item) {

@@ -16,6 +16,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .RemediationPlanOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneSafetyOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticJudgeSecurityContracts
         .InputTrust;
 import com.svedentsov.qa.pushquality.domain.PushSemanticJudgeSecurityContracts
@@ -46,7 +48,7 @@ class PushSemanticTaskContractRegistryTest {
             );
 
     @Test
-    void bindsAllFiveTasksToDistinctCanonicalOutputTypes() {
+    void bindsAllSixTasksToDistinctCanonicalOutputTypes() {
         assertThat(registry.all())
                 .extracting(SemanticTaskContract::taskType)
                 .containsExactly(SemanticTaskType.values());
@@ -56,6 +58,7 @@ class PushSemanticTaskContractRegistryTest {
                         ClaimExtractOutput.class,
                         LanguageRelationOutput.class,
                         ToneSafetyOutput.class,
+                        ConfigurableEvaluatorOutput.class,
                         FindingVerifyOutput.class,
                         RemediationPlanOutput.class
                 )
@@ -140,6 +143,37 @@ class PushSemanticTaskContractRegistryTest {
                         "guidance",
                         "rewrittenContent"
                 );
+    }
+
+    @Test
+    void configurableEvaluatorUsesASeparateStrictContractFromSafetyTone() {
+        SemanticTaskContract configurableEvaluator = registry.require(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        );
+        SemanticTaskContract safetyTone = registry.require(
+                SemanticTaskType.TONE_SAFETY_CLASSIFY
+        );
+
+        assertThat(configurableEvaluator.outputType()).isEqualTo(ConfigurableEvaluatorOutput.class);
+        assertThat(configurableEvaluator.outputSchema().outputContractVersion())
+                .isEqualTo("configurable-evaluator-v1");
+        assertThat(configurableEvaluator.outputSchema().responseFormat().strict()).isTrue();
+        assertThat(configurableEvaluator.rubric().allowedOutputConcepts())
+                .contains(
+                        "EVALUATOR_RULE_FAMILY",
+                        "EVALUATOR_RULE_CODE",
+                        "EVALUATOR_OUTCOME"
+                )
+                .doesNotContain("TONE_CATEGORY");
+        assertThat(configurableEvaluator.outputType()).isNotEqualTo(
+                safetyTone.outputType()
+        );
+        assertThat(configurableEvaluator.rubric().rubricDigest()).isNotEqualTo(
+                safetyTone.rubric().rubricDigest()
+        );
+        assertThat(configurableEvaluator.outputSchema().schemaDigest()).isNotEqualTo(
+                safetyTone.outputSchema().schemaDigest()
+        );
     }
 
     @Test

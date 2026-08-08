@@ -30,11 +30,14 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ToneVerificationCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ValidatedFindingInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .VerificationCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationProfileSchemaCatalog;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -60,10 +63,16 @@ import java.util.UUID;
 @Component
 public final class PushSemanticStagePlanner {
 
-    public static final String VERSION = "stage-planner-v9";
-    public static final int MODEL_CONTEXT_TOKENS = 8192;
+    public static final String VERSION = "stage-planner-v11";
+    public static final int MODEL_CONTEXT_TOKENS =
+            PushSemanticTaskRuntimePolicy.DEFAULT_CONTEXT_TOKENS;
+    public static final int CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS =
+            PushSemanticTaskRuntimePolicy.CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS;
     public static final int MAX_CONTENT_ITEMS_PER_CALL = 1;
     private static final int CHAT_TEMPLATE_TOKEN_RESERVE = 256;
+    static final int CONFIGURABLE_EVALUATOR_PROMPT_TOKEN_RESERVE =
+            com.svedentsov.qa.pushquality.domain
+                    .PushProfilePromptContracts.PROMPT_TOKEN_BUDGET + 32;
     private static final String MODEL_PROFILE =
             "gpt-oss-20b-local-v1";
     private static final Encoding MODEL_ENCODING = Encodings
@@ -72,12 +81,6 @@ public final class PushSemanticStagePlanner {
             .orElseThrow(() -> new IllegalStateException(
                     "o200k_base encoding is unavailable"
             ));
-    private static final List<SemanticTaskType> INITIAL_ORDER = List.of(
-            SemanticTaskType.CLAIM_EXTRACT,
-            SemanticTaskType.LANGUAGE_RELATION_EVALUATE,
-            SemanticTaskType.TONE_SAFETY_CLASSIFY
-    );
-
     private final PushSemanticBatchService batchService;
     private final PushSemanticPromptEnvelopeFactory promptEnvelopes;
     private final PushSemanticTaskContractRegistry taskContracts;
@@ -107,6 +110,28 @@ public final class PushSemanticStagePlanner {
             PushSemanticPlanningBudget budget,
             Instant now
     ) {
+        PlanningContext required = Objects.requireNonNull(context, "context");
+        return planInitialStages(
+                required,
+                items,
+                required.evaluatorPlan(),
+                budget,
+                now
+        );
+    }
+
+    /**
+     * Plans only the ANALYZE portion of an immutable evaluator execution plan.
+     * VERIFY and REMEDIATE remain dependency-scoped later stages and use the
+     * same plan digest in the caller's profile binding.
+     */
+    public StagePlan planInitialStages(
+            PlanningContext context,
+            List<SemanticContentItem> items,
+            PushEvaluatorExecutionPlan evaluatorPlan,
+            PushSemanticPlanningBudget budget,
+            Instant now
+    ) {
         PlanningAccumulator accumulator = accumulator(
                 context,
                 budget,
@@ -114,7 +139,9 @@ public final class PushSemanticStagePlanner {
         );
         List<SemanticContentItem> canonicalItems =
                 canonicalItems(items);
-        for (SemanticTaskType taskType : INITIAL_ORDER) {
+        for (SemanticTaskType taskType : analysisTasks(
+                Objects.requireNonNull(evaluatorPlan, "evaluatorPlan")
+        )) {
             List<List<SemanticContentItem>> batches =
                     splitContentToFit(
                             context,
@@ -205,6 +232,62 @@ public final class PushSemanticStagePlanner {
         return accumulator.finish();
     }
 
+    /**
+     * Plans stored configurable evaluators independently from the initial
+     * task order. One call contains exactly one evaluator, even when several
+     * selected evaluators share a metadata family. Every call is bound to one
+     * immutable evaluator version and one immutable content revision.
+     */
+    public StagePlan planConfigurableEvaluatorStages(
+            PlanningContext context,
+            SemanticContentItem item,
+            List<ConfigurableEvaluatorTaskInput> familyInputs,
+            PushSemanticPlanningBudget budget,
+            Instant now
+    ) {
+        PlanningAccumulator accumulator = accumulator(
+                context,
+                budget,
+                now
+        );
+        if (!com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
+                .PROFILE_SCHEMA_VERSION.equals(
+                 context.profileSchemaVersion()
+         )) {
+             throw new IllegalArgumentException(
+                    "Configurable evaluator planning requires the current "
+                            + "profile schema"
+            );
+        }
+        SemanticContentItem requiredItem = Objects.requireNonNull(
+                item,
+                "item"
+        );
+        List<ConfigurableEvaluatorTaskInput> canonical =
+                canonicalEvaluatorInputs(
+                        requiredItem,
+                        familyInputs
+                );
+        int admitted = Math.min(
+                canonical.size(),
+                PushSemanticPlanningBudget
+                        .MAX_CONFIGURABLE_EVALUATOR_CALLS_PER_ROW
+        );
+        for (int index = 0; index < admitted; index++) {
+            accumulator.add(
+                    canonical.get(index),
+                    StageDependency.CONFIGURABLE_EVALUATOR_CHECK
+            );
+        }
+        for (int index = admitted; index < canonical.size(); index++) {
+            accumulator.reject(
+                    canonical.get(index),
+                    PlanningRejection.CONFIGURABLE_EVALUATOR_LIMIT_EXCEEDED
+            );
+        }
+        return accumulator.finish();
+    }
+
     public Mono<MaterializedStagePlan> materialize(StagePlan plan) {
         StagePlan required = Objects.requireNonNull(plan, "plan");
         return Flux.fromIterable(required.calls())
@@ -216,6 +299,18 @@ public final class PushSemanticStagePlanner {
                         required,
                         accesses
                 ));
+    }
+
+    private static List<SemanticTaskType> analysisTasks(
+            PushEvaluatorExecutionPlan evaluatorPlan
+    ) {
+        return evaluatorPlan.taskTypes().stream()
+                .filter(taskType -> taskType
+                        != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE)
+                .filter(taskType -> taskType != SemanticTaskType.FINDING_VERIFY)
+                .filter(taskType -> taskType
+                        != SemanticTaskType.REMEDIATION_PLAN)
+                .toList();
     }
 
     private PlanningAccumulator accumulator(
@@ -309,7 +404,7 @@ public final class PushSemanticStagePlanner {
         try {
             return inputTokens(context, input)
                     + outputTokens(input.taskType())
-                    <= MODEL_CONTEXT_TOKENS;
+                    <= contextTokens(input.taskType());
         } catch (IllegalArgumentException exception) {
             return false;
         }
@@ -319,26 +414,100 @@ public final class PushSemanticStagePlanner {
             PlanningContext context,
             SemanticTaskInput input
     ) {
-        UUID attemptRef = plannedCallId(context, input);
-        var envelope = promptEnvelopes.create(attemptRef, input);
-        SemanticTaskContract contract = taskContracts.require(
-                input.taskType()
-        );
+        return tokenEstimate(context, input).inputTokens();
+    }
+
+    TokenEstimate tokenEstimate(
+            PlanningContext context,
+            SemanticTaskInput input
+    ) {
+        String systemMessage;
+        String userMessage;
+        String responseSchema;
+        if (input.taskType()
+                == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE) {
+            var projection = promptEnvelopes.planningProjection(input);
+            systemMessage = "";
+            userMessage = projection.userMessage();
+            responseSchema = projection.responseSchema()
+                    .responseFormat().schema().toString();
+        } else {
+            UUID attemptRef = plannedCallId(context, input);
+            var envelope = promptEnvelopes.create(attemptRef, input);
+            systemMessage = envelope.systemMessage();
+            userMessage = envelope.userMessage();
+            responseSchema = envelope.responseFormat().schema().toString();
+        }
         /*
          * gpt-oss uses the o200k tokenizer family. The fixed reserve accounts
          * for Ollama's chat/reasoning template and message framing, which are
          * outside the task envelope. Actual provider usage replaces estimates
          * in E2-20.
          */
-        long tokens = CHAT_TEMPLATE_TOKEN_RESERVE;
-        tokens += MODEL_ENCODING.countTokens(envelope.systemMessage());
-        tokens += MODEL_ENCODING.countTokens(envelope.userMessage());
-        tokens += MODEL_ENCODING.countTokens(
-                contract.outputSchema().schema().toString()
+        int systemTokens = MODEL_ENCODING.countTokens(
+                systemMessage
         );
-        return tokens > Integer.MAX_VALUE
+        int userTokens = MODEL_ENCODING.countTokens(
+                userMessage
+        );
+        int responseSchemaTokens = MODEL_ENCODING.countTokens(
+                responseSchema
+        );
+        int profilePromptTokens = input.taskType()
+                == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+                ? CONFIGURABLE_EVALUATOR_PROMPT_TOKEN_RESERVE
+                : 0;
+        long tokens = (long) CHAT_TEMPLATE_TOKEN_RESERVE
+                + systemTokens
+                + userTokens
+                + responseSchemaTokens
+                + profilePromptTokens;
+        int inputTokens = tokens > Integer.MAX_VALUE
                 ? Integer.MAX_VALUE
                 : Math.max(1, (int) tokens);
+        return new TokenEstimate(
+                CHAT_TEMPLATE_TOKEN_RESERVE,
+                systemTokens,
+                userTokens,
+                responseSchemaTokens,
+                profilePromptTokens,
+                inputTokens,
+                outputTokens(input.taskType())
+        );
+    }
+
+    record TokenEstimate(
+            int chatTemplateTokens,
+            int systemTokens,
+            int userTokens,
+            int responseSchemaTokens,
+            int profilePromptTokens,
+            int inputTokens,
+            int outputTokens
+    ) {
+
+        TokenEstimate {
+            if (chatTemplateTokens < 0
+                    || systemTokens < 0
+                    || userTokens < 0
+                    || responseSchemaTokens < 0
+                    || profilePromptTokens < 0
+                    || inputTokens < 1
+                    || outputTokens < 1
+                    || inputTokens != chatTemplateTokens
+                    + systemTokens
+                    + userTokens
+                    + responseSchemaTokens
+                    + profilePromptTokens) {
+                throw new IllegalArgumentException(
+                        "semantic token estimate is inconsistent"
+                );
+            }
+        }
+
+        int totalTokens() {
+            return Math.addExact(inputTokens, outputTokens);
+        }
     }
 
     private UUID plannedCallId(
@@ -357,7 +526,7 @@ public final class PushSemanticStagePlanner {
     }
 
     private void validateVersions(PlanningContext context) {
-        for (SemanticTaskType taskType : SemanticTaskType.values()) {
+        for (SemanticTaskType taskType : context.taskVersions().keySet()) {
             PushSemanticBatchVersions versions =
                     context.versionsFor(taskType);
             SemanticTaskContract contract = taskContracts.require(
@@ -407,7 +576,12 @@ public final class PushSemanticStagePlanner {
                 "profile-version:[0-9a-f]{8}-[0-9a-f]{4}-"
                         + "[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:"
                         + "[1-9][0-9]{0,9}"
-        );
+        ) || binding.matches(
+                "evaluator-version:[0-9a-f]{8}-[0-9a-f]{4}-"
+                        + "[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:"
+                        + "[1-9][0-9]{0,9}"
+        ) || contract.taskType() == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+                && binding.matches("evaluator-set:[0-9a-f]{64}");
     }
 
     private static boolean managedProfileBinding(String value) {
@@ -525,6 +699,55 @@ public final class PushSemanticStagePlanner {
         return result;
     }
 
+    private static List<ConfigurableEvaluatorTaskInput>
+    canonicalEvaluatorInputs(
+            SemanticContentItem item,
+            List<ConfigurableEvaluatorTaskInput> evaluatorInputs
+    ) {
+        List<ConfigurableEvaluatorTaskInput> source = List.copyOf(
+                Objects.requireNonNull(evaluatorInputs, "evaluatorInputs")
+        );
+        Set<String> rules = new HashSet<>();
+        List<ConfigurableEvaluatorTaskInput> result = new ArrayList<>();
+        for (ConfigurableEvaluatorTaskInput input : source.stream()
+                .sorted(Comparator
+                        .comparing((ConfigurableEvaluatorTaskInput value) ->
+                                value.evaluatorGroup().name())
+                        .thenComparing(value -> value.items().getFirst()
+                                .ruleCode().name()))
+                .toList()) {
+            Objects.requireNonNull(input, "evaluatorInput");
+            if (input.items().size() != 1) {
+                throw new IllegalArgumentException(
+                        "One evaluator call must contain exactly one rule"
+                );
+            }
+            var sortedItems = input.items().stream()
+                    .sorted(Comparator.comparing(value ->
+                            value.ruleCode().name()))
+                    .toList();
+            for (var ruleItem : sortedItems) {
+                if (!ruleItem.content().equals(item)
+                        || !ruleItem.contentHash().equals(
+                        item.contentHash()
+                )
+                        || !rules.add(ruleItem.ruleCode().name())) {
+                    throw new IllegalArgumentException(
+                            "Evaluator rules must bind one content revision"
+                    );
+                }
+            }
+            result.add(new ConfigurableEvaluatorTaskInput(
+                    input.evaluatorGroup(),
+                    input.evaluatorVersion(),
+                    sortedItems,
+                    input.promptSelectionDigest(),
+                    input.runtimeConfiguration()
+            ));
+        }
+        return List.copyOf(result);
+    }
+
     private static CandidateFamily family(
             VerificationCandidate candidate
     ) {
@@ -539,12 +762,11 @@ public final class PushSemanticStagePlanner {
     }
 
     private static int outputTokens(SemanticTaskType taskType) {
-        return switch (taskType) {
-            case CLAIM_EXTRACT -> 768;
-            case LANGUAGE_RELATION_EVALUATE -> 2_048;
-            case TONE_SAFETY_CLASSIFY, FINDING_VERIFY -> 1_024;
-            case REMEDIATION_PLAN -> 512;
-        };
+        return PushSemanticTaskRuntimePolicy.outputTokens(taskType);
+    }
+
+    private static int contextTokens(SemanticTaskType taskType) {
+        return PushSemanticTaskRuntimePolicy.contextTokens(taskType);
     }
 
     private static Set<String> itemRefs(SemanticTaskInput input) {
@@ -554,6 +776,12 @@ public final class PushSemanticStagePlanner {
                     .collect(java.util.stream.Collectors.toCollection(
                             LinkedHashSet::new
                     ));
+            case ConfigurableEvaluatorTaskInput evaluator ->
+                    evaluator.items().stream()
+                            .map(item -> item.content().itemRef())
+                            .collect(java.util.stream.Collectors.toCollection(
+                                    LinkedHashSet::new
+                            ));
             case FindingVerifyTaskInput verification ->
                     Set.of(verification.item().itemRef());
             case RemediationTaskInput remediation ->
@@ -561,9 +789,23 @@ public final class PushSemanticStagePlanner {
         };
     }
 
+    private static Set<String> unprocessedItemRefs(
+            SemanticTaskInput input
+    ) {
+        if (input instanceof ConfigurableEvaluatorTaskInput evaluator) {
+            return evaluator.items().stream()
+                    .map(item -> item.itemRef())
+                    .collect(java.util.stream.Collectors.toCollection(
+                            LinkedHashSet::new
+                    ));
+        }
+        return itemRefs(input);
+    }
+
     private static String candidateRef(SemanticTaskInput input) {
         return switch (input) {
             case ContentTaskInput ignored -> null;
+            case ConfigurableEvaluatorTaskInput ignored -> null;
             case FindingVerifyTaskInput verification ->
                     verification.candidate().candidateRef();
             case RemediationTaskInput remediation ->
@@ -597,7 +839,7 @@ public final class PushSemanticStagePlanner {
             int estimatedInputTokens = inputTokens(context, input);
             int outputTokens = outputTokens(input.taskType());
             if (estimatedInputTokens + outputTokens
-                    > MODEL_CONTEXT_TOKENS) {
+                    > contextTokens(input.taskType())) {
                 reject(
                         input,
                         PlanningRejection.CONTEXT_LIMIT_EXCEEDED
@@ -605,6 +847,7 @@ public final class PushSemanticStagePlanner {
                 return;
             }
             ReservationDecision reservation = budget.tryReserve(
+                    context.profileSchemaVersion(),
                     input.taskType(),
                     itemRefs(input),
                     estimatedInputTokens,
@@ -642,7 +885,7 @@ public final class PushSemanticStagePlanner {
                 SemanticTaskInput input,
                 PlanningRejection rejection
         ) {
-            for (String itemRef : itemRefs(input)) {
+            for (String itemRef : unprocessedItemRefs(input)) {
                 unprocessed.add(new UnprocessedItem(
                         itemRef,
                         candidateRef(input),
@@ -669,7 +912,8 @@ public final class PushSemanticStagePlanner {
             UUID evaluationSubjectId,
             String configFingerprint,
             Map<SemanticTaskType, PushSemanticBatchVersions> taskVersions,
-            Instant retentionDeadline
+            Instant retentionDeadline,
+            PushEvaluatorExecutionPlan evaluatorPlan
     ) {
 
         public PlanningContext {
@@ -702,11 +946,18 @@ public final class PushSemanticStagePlanner {
                     taskVersions,
                     "taskVersions"
             ));
-            if (copy.size() != SemanticTaskType.values().length
+            evaluatorPlan = Objects.requireNonNull(
+                    evaluatorPlan,
+                    "evaluatorPlan"
+            );
+            boolean exactFrozenPlan = copy.keySet().equals(
+                    Set.copyOf(evaluatorPlan.taskTypes())
+            );
+            if (!exactFrozenPlan
                     || copy.values().stream()
                     .anyMatch(Objects::isNull)) {
                 throw new IllegalArgumentException(
-                        "task versions must cover every semantic task"
+                        "task versions must cover the exact evaluator plan"
                 );
             }
             taskVersions = Map.copyOf(copy);
@@ -727,6 +978,10 @@ public final class PushSemanticStagePlanner {
                 );
             }
             return versions;
+        }
+
+        private String profileSchemaVersion() {
+            return PushEvaluationProfileSchemaCatalog.CURRENT;
         }
 
         private CreateSemanticBatchCommand batchCommand(
@@ -887,6 +1142,7 @@ public final class PushSemanticStagePlanner {
 
     public enum StageDependency {
         INITIAL_CONTENT,
+        CONFIGURABLE_EVALUATOR_CHECK,
         FRESH_CANDIDATE_VERIFICATION,
         ACCEPTED_FINDING_REMEDIATION
     }
@@ -896,13 +1152,16 @@ public final class PushSemanticStagePlanner {
         SOURCE_CANDIDATE_LIMIT_EXCEEDED,
         VERIFIER_LIMIT_EXCEEDED,
         REMEDIATION_LIMIT_EXCEEDED,
+        CONFIGURABLE_EVALUATOR_LIMIT_EXCEEDED,
         WALL_TIME_EXHAUSTED,
         RUN_CALL_BUDGET_EXHAUSTED,
         RUN_TOKEN_BUDGET_EXHAUSTED,
         ROW_CALL_BUDGET_EXHAUSTED,
         ROW_TOKEN_BUDGET_EXHAUSTED,
         VERIFIER_CALL_BUDGET_EXHAUSTED,
-        REMEDIATION_CALL_BUDGET_EXHAUSTED;
+        REMEDIATION_CALL_BUDGET_EXHAUSTED,
+        CONFIGURABLE_EVALUATOR_TASK_NOT_ADMITTED,
+        CONFIGURABLE_EVALUATOR_CALL_BUDGET_EXHAUSTED;
 
         private static PlanningRejection fromBudget(
                 BudgetRejection rejection
