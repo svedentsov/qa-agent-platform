@@ -38,10 +38,47 @@
   width: 100%;
   min-height: 100%;
   margin: 0;
-  padding: var(--density-gap) 8px;
+  padding: 8px 24px;
   display: grid;
   align-content: start;
-  gap: var(--density-gap);
+  gap: 8px;
+}
+
+.sectionAnchor {
+  scroll-margin-top: 64px;
+}
+
+.sectionStack {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.sectionStack > .panel {
+  border-bottom: 1px solid hsl(var(--border-subtle));
+}
+
+.backLink {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.backLink:hover {
+  background: hsl(var(--accent));
 }
 
 .loading {
@@ -146,6 +183,25 @@
   font-size: 12px;
 }
 
+.linkedSignalBlock {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
+  background: var(--colorNeutralBackground3);
+  display: grid;
+  gap: 4px;
+}
+
+.linkedSignalBlock span {
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+}
+
+.linkedSignalBlock code {
+  overflow-wrap: anywhere;
+}
+
 .profileEvaluationFormula {
   display: flex;
   align-items: baseline;
@@ -223,15 +279,47 @@
   font-weight: 650;
 }
 
+.evaluatorRuleLink {
+  appearance: none;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--colorBrandForeground1);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.evaluatorRuleLink:hover {
+  color: var(--colorBrandForeground2Hover);
+}
+
+.evaluatorRuleLink:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
 .panel {
   min-width: 0;
-  padding: 16px 0;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 8px;
+}
+
+.body > .panel {
+  border-bottom: 1px solid hsl(var(--border-subtle));
 }
 
 .panel > * {

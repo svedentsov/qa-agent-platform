@@ -30,6 +30,17 @@ const extractMinTrackWidth = (width: string): number => {
   return 120;
 };
 
+export const STRETCHED_TABLE_COLUMN_THRESHOLD = 5;
+
+const isStructuralColumn = (key: string): boolean => (
+  key === 'checkbox' || key === 'actions'
+);
+
+const stretchTrackWidth = (width: string): string => {
+  if (/\bfr\s*\)?\s*$/i.test(width)) return width;
+  return `minmax(${extractMinTrackWidth(width)}px, 1fr)`;
+};
+
 const PIXELS_PER_WHEEL_LINE = 16;
 
 const normalizeVerticalWheelDelta = (
@@ -107,6 +118,7 @@ export const DataTable = <T,>({
   renderColumnSettings,
   columnSettings,
   pagination,
+  paginationClassName,
   isLoading = false,
   emptyMessage = 'Данные не найдены',
   className = '',
@@ -120,9 +132,12 @@ export const DataTable = <T,>({
   const pageSizeOptions = pagination === false
     ? TABLE_PAGE_SIZE_OPTIONS
     : pagination?.pageSizeOptions ?? TABLE_PAGE_SIZE_OPTIONS;
-  const initialPageSize = pagination === false
+  const requestedInitialPageSize = pagination === false
     ? DEFAULT_TABLE_PAGE_SIZE
     : pagination?.initialPageSize ?? DEFAULT_TABLE_PAGE_SIZE;
+  const initialPageSize = requestedInitialPageSize === 'all'
+    ? Number.MAX_SAFE_INTEGER
+    : requestedInitialPageSize;
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
 
@@ -419,7 +434,17 @@ export const DataTable = <T,>({
     const visibleColumns = safeColumns
       .filter(col => col.visible)
       .sort((a, b) => a.order - b.order);
-    return visibleColumns.map(col => col.width).join(' ');
+    const contentColumnCount = visibleColumns.filter(
+      col => !isStructuralColumn(col.key),
+    ).length;
+    const stretchToTableWidth = contentColumnCount > 0
+      && contentColumnCount <= STRETCHED_TABLE_COLUMN_THRESHOLD;
+
+    return visibleColumns.map(col => (
+      stretchToTableWidth && !isStructuralColumn(col.key)
+        ? stretchTrackWidth(col.width)
+        : col.width
+    )).join(' ');
   }, [columns]);
 
   const minTableWidth = useMemo(() => {
@@ -666,6 +691,7 @@ export const DataTable = <T,>({
 
       {paginationEnabled && (
         <TablePagination
+          className={paginationClassName}
           currentPage={safeCurrentPage}
           totalPages={totalPages}
           pageSize={pageSize}

@@ -44,9 +44,12 @@ export const AgentRuntimeTrajectoriesPage = lazyNamedPage(() => import('../featu
 export const AgentPostRunReviewsPage = lazyNamedPage(() => import('../features/ai-agent-testing/AgentPostRunReviewsPage'), 'AgentPostRunReviewsPage');
 export const PushQualityPage = lazyNamedPage(() => import('../features/push-quality/PushQualityPage'), 'PushQualityPage');
 export const PushProfileBuilderPage = lazyNamedPage(() => import('../features/push-quality/PushProfileBuilderPage'), 'PushProfileBuilderPage');
+export const PushEvaluatorLibraryPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorLibraryPage'), 'PushEvaluatorLibraryPage');
+export const PushEvaluatorDetailPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorDetailPage'), 'PushEvaluatorDetailPage');
 export const PushQualityRowPage = lazyNamedPage(() => import('../features/push-quality/PushQualityRowPage'), 'PushQualityRowPage');
 export const PushOperationalDashboardPage = lazyNamedPage(() => import('../features/push-quality/PushOperationalDashboardPage'), 'PushOperationalDashboardPage');
 export const PushReferenceSnapshotsPage = lazyNamedPage(() => import('../features/push-quality/PushReferenceSnapshotsPage'), 'PushReferenceSnapshotsPage');
+export const PushDictionariesPage = lazyNamedPage(() => import('../features/push-quality/PushDictionariesPage'), 'PushDictionariesPage');
 export const PushPersonalizationLabPage = lazyNamedPage(() => import('../features/push-quality/PushPersonalizationLabPage'), 'PushPersonalizationLabPage');
 
 export const ScenarioBuilderPage = lazyNamedPage(() => import('../features/agentops/scenario-builder'), 'ScenarioBuilderPage');
@@ -74,6 +77,7 @@ export const IssuesPage = lazyNamedPage(() => import('../features/issues/pages/I
 export const IssueDetailPage = lazyNamedPage(() => import('../features/issues/pages/IssueDetailPage'), 'IssueDetailPage');
 export const SchedulePage = lazyNamedPage(() => import('../features/schedule/pages/SchedulePage'), 'SchedulePage');
 export const AuditPage = lazyNamedPage(() => import('../features/audit'), 'AuditPage');
+export const ProjectsPage = lazyNamedPage(() => import('../features/projects/ProjectsPage'), 'ProjectsPage');
 export const ObservabilityCostPerformancePage = lazyNamedPage(() => import('../features/agentops/observability/pages/ObservabilityCostPerformancePage'), 'ObservabilityCostPerformancePage');
 export const AbExperimentsPage = lazyNamedPage(() => import('../features/agentops/ab-experiments/pages/AbExperimentsPage'), 'AbExperimentsPage');
 

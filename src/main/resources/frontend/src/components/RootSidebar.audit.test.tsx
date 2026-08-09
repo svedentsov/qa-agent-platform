@@ -20,7 +20,7 @@ describe('Audit navigation guard', () => {
   afterEach(cleanup);
   afterAll(() => { globalThis.ResizeObserver = originalResizeObserver; });
 
-  it('показывает Аудит в конце основного меню для ADMIN без ожидания server capability', () => {
+  it('показывает Аудит для ADMIN без ожидания server capability', () => {
     useUserStore.setState({
       user: { id: 'admin', name: 'Admin', email: 'admin@example.test', initials: 'AD', roles: ['ADMIN'], permissions: [] },
       status: 'authenticated', authIssue: null, isAuthenticated: true,
@@ -29,10 +29,11 @@ describe('Audit navigation guard', () => {
     const navigation = within(screen.getByRole('navigation'));
     const auditButton = navigation.getByRole('button', { name: 'Аудит' });
     const promptsButton = navigation.getByRole('button', { name: 'Промпты' });
+    const projectsButton = navigation.getByRole('button', { name: 'Проекты' });
 
     expect(auditButton).toBeTruthy();
     expect(promptsButton.compareDocumentPosition(auditButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(auditButton.closest('li')?.nextElementSibling).toBeNull();
+    expect(auditButton.compareDocumentPosition(projectsButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('показывает управление пользователями и ролями внизу меню только с административными правами', () => {

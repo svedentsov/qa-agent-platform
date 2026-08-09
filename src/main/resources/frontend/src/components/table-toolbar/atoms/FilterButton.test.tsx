@@ -29,4 +29,19 @@ describe('FilterButton', () => {
         expect(onClearFilters).toHaveBeenCalledTimes(1);
         expect(onClick).not.toHaveBeenCalled();
     });
+
+    it('can align a wide dropdown from the left edge of the button', () => {
+        render(
+            <FilterButton
+                tooltip="Фильтры"
+                dropdownAlign="left"
+                dropdown={<div>Расширенные фильтры</div>}
+            />
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Фильтры' }));
+
+        const dropdown = screen.getByText('Расширенные фильтры').parentElement;
+        expect(dropdown?.className).toContain('dropdownWrapperLeft');
+    });
 });

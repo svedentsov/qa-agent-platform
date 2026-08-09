@@ -22,7 +22,9 @@ import React, {
 import {
   DataTableToolbar,
   FilterButton,
-  FilterDropdown,
+  FilterControlsPanel,
+  FilterField,
+  FilterSelect,
   SearchInput,
   TableToolbarButton,
 } from '../../components/table-toolbar';
@@ -68,10 +70,10 @@ import {
 } from './pushQualityQueryKeys';
 import styles from './PushQualityPage.module.css';
 
-const DEFAULT_PAGE_SIZE = PUSH_QUALITY_PAGE_LIMITS.history.uiDefault;
 const MAX_PAGE_SIZE = PUSH_QUALITY_PAGE_LIMITS.history.max;
+const DEFAULT_PAGE_SIZE = PUSH_QUALITY_PAGE_LIMITS.history.uiDefault;
 const PAGE_SIZE_OPTIONS = [...PUSH_QUALITY_PAGE_LIMITS.history.options];
-const HISTORY_TABLE_ID = 'push-quality-history-v4';
+const HISTORY_TABLE_ID = 'push-quality-history';
 const SOURCE_FILE_TYPE = 'CSV';
 const RESCORE_ELIGIBLE_STATUSES = new Set([
   'FAILED',
@@ -143,7 +145,7 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
   {
     key: 'sourceSha256',
     label: 'Файл',
-    width: '128px',
+    width: 'minmax(280px, 1.8fr)',
     sortable: true,
     visible: true,
     order: 0,
@@ -219,7 +221,7 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
   {
     key: 'totalRows',
     label: 'Строки',
-    width: '88px',
+    width: '64px',
     sortable: true,
     visible: true,
     order: 8,
@@ -228,7 +230,7 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
   {
     key: 'totalTokens',
     label: 'Токены',
-    width: '96px',
+    width: '72px',
     sortable: true,
     visible: true,
     order: 9,
@@ -284,7 +286,7 @@ const verdictLabel = (verdict: string | null): string => ({
 }[verdict ?? ''] ?? (verdict ?? 'Ещё нет итога'));
 
 const historyTitle = (item: PushEvaluationHistoryItem): string => (
-  `${item.sourceSha256.slice(0, 12)}…`
+  item.sourceFilename?.trim() || `${item.sourceSha256.slice(0, 12)}…`
 );
 
 const shortRunId = (runId: string): string => (
@@ -307,6 +309,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [verdictFilter, setVerdictFilter] = useState<string | null>(null);
   const [downloadRunId, setDownloadRunId] = useState<string | null>(null);
@@ -369,6 +372,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
         statusLabel(item.status),
         verdictLabel(item.verdict),
         pushMachineValueLabel(item.runType),
+        item.sourceFilename ?? '',
       ].some((value) => value.toLocaleLowerCase('ru-RU').includes(query));
     });
   }, [history?.items, searchQuery, statusFilter, verdictFilter]);
@@ -399,7 +403,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
             render: (item: PushEvaluationHistoryItem) => (
               <span
                 className={styles.historyCellText}
-                title={`SHA-256: ${item.sourceSha256}`}
+                title={item.sourceFilename?.trim() || `SHA-256: ${item.sourceSha256}`}
               >
                 {historyTitle(item)}
               </span>
@@ -746,7 +750,9 @@ export const PushEvaluationHistory: React.FC<Props> = ({
     if (rescoreRunId || deleteRunId || !canRescore(item)) return;
     const confirmed = await confirmAction({
       title: 'Повторить весь аудит?',
-      message: 'Будет создан новый запуск аудита. Исходный запуск и его результаты останутся без изменений.',
+      message: 'Будет создан новый запуск аудита со снимком конфигурации исходного запуска. '
+        + 'Исходный запуск и его результаты останутся без изменений. Чтобы применить текущий '
+        + 'конфигурируемый план, загрузите CSV как новый аудит.',
       confirmLabel: 'Повторить аудит',
       tone: 'warning',
     });
@@ -847,6 +853,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
 
       <DataTableToolbar
         visible
+        className={styles.historyToolbar}
         left={(
           <>
             <SearchInput
@@ -862,54 +869,15 @@ export const PushEvaluationHistory: React.FC<Props> = ({
               tooltip={activeFilters > 0
                 ? `Фильтры текущей страницы: ${activeFilters}`
                 : 'Фильтры текущей страницы'}
-              active={activeFilters > 0}
+              active={showFilters || activeFilters > 0}
               count={activeFilters}
+              aria-expanded={showFilters}
               onClearFilters={() => {
                 setPage(0);
                 setStatusFilter(null);
                 setVerdictFilter(null);
               }}
-              dropdown={(
-                <FilterDropdown
-                  configs={[
-                    {
-                      key: 'status',
-                      label: 'Статус',
-                      options: [
-                        { value: 'UPLOADED', label: 'Ожидает запуска' },
-                        { value: 'COMPLETED', label: 'Завершено' },
-                        { value: 'PARTIAL', label: 'Частично' },
-                        { value: 'FAILED', label: 'Ошибка' },
-                        { value: 'CANCELLED', label: 'Отменено' },
-                      ],
-                    },
-                    {
-                      key: 'verdict',
-                      label: 'Итог',
-                      options: [
-                        { value: 'PASS', label: 'Можно отправлять' },
-                        { value: 'REVIEW', label: 'Нужна проверка' },
-                        { value: 'WARN', label: 'Есть замечания' },
-                        { value: 'BLOCK', label: 'Заблокировано' },
-                      ],
-                    },
-                  ]}
-                  values={{
-                    status: statusFilter,
-                    verdict: verdictFilter,
-                  }}
-                  onChange={(key, value) => {
-                    setPage(0);
-                    if (key === 'status') setStatusFilter(value);
-                    if (key === 'verdict') setVerdictFilter(value);
-                  }}
-                  onClear={() => {
-                    setPage(0);
-                    setStatusFilter(null);
-                    setVerdictFilter(null);
-                  }}
-                />
-              )}
+              onClick={() => setShowFilters(previous => !previous)}
             />
           </>
         )}
@@ -953,6 +921,48 @@ export const PushEvaluationHistory: React.FC<Props> = ({
         )}
       />
 
+      {showFilters && (
+        <FilterControlsPanel
+          role="region"
+          aria-label="Фильтры истории аудитов"
+        >
+          <FilterField label="Статус">
+            <FilterSelect
+              aria-label="Статус аудита"
+              value={statusFilter ?? ''}
+              onChange={(event) => {
+                setPage(0);
+                setStatusFilter(event.target.value || null);
+              }}
+            >
+              <option value="">Все статусы</option>
+              <option value="UPLOADED">Ожидает запуска</option>
+              <option value="COMPLETED">Завершено</option>
+              <option value="PARTIAL">Частично</option>
+              <option value="FAILED">Ошибка</option>
+              <option value="CANCELLED">Отменено</option>
+            </FilterSelect>
+          </FilterField>
+
+          <FilterField label="Итог">
+            <FilterSelect
+              aria-label="Итог аудита"
+              value={verdictFilter ?? ''}
+              onChange={(event) => {
+                setPage(0);
+                setVerdictFilter(event.target.value || null);
+              }}
+            >
+              <option value="">Все итоги</option>
+              <option value="PASS">Можно отправлять</option>
+              <option value="REVIEW">Нужна проверка</option>
+              <option value="WARN">Есть замечания</option>
+              <option value="BLOCK">Заблокировано</option>
+            </FilterSelect>
+          </FilterField>
+        </FilterControlsPanel>
+      )}
+
       {!projectId && (
         <div className={styles.historyEmpty} data-history-state>
           <History20Regular />
@@ -962,6 +972,25 @@ export const PushEvaluationHistory: React.FC<Props> = ({
       {projectId && historyQuery.isLoading && (
         <div className={styles.historyEmpty} data-history-state>
           <Spinner label="Загружаем историю проверок…" />
+        </div>
+      )}
+      {history?.degradedSources && history.degradedSources.length > 0 && (
+        <div className={styles.historyMessage} aria-live="polite">
+          <MessageBar intent="warning">
+            <MessageBarBody>
+              История загружена не полностью: записи аудитов нового формата
+              временно недоступны.
+              {' '}
+              <Button
+                appearance="transparent"
+                size="small"
+                disabled={historyQuery.isFetching}
+                onClick={() => void historyQuery.refetch()}
+              >
+                Повторить загрузку
+              </Button>
+            </MessageBarBody>
+          </MessageBar>
         </div>
       )}
       {historyQuery.isError && (

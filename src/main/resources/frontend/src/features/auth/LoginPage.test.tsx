@@ -39,7 +39,7 @@ describe('LoginPage', () => {
     expect(password.getAttribute('enterkeyhint')).toBe('go');
     const submit = screen.getByRole('button', { name: 'Войти' }) as HTMLButtonElement;
     expect(submit.getAttribute('data-button-height')).toBe('auto');
-    expect(submit.disabled).toBe(true);
+    expect(submit.disabled).toBe(false);
   });
 
   it('renders a quiet single-screen product shell without the legacy marketing story', () => {
@@ -89,31 +89,31 @@ describe('LoginPage', () => {
     expect(container.querySelectorAll('header button')).toHaveLength(0);
   });
 
-  it('enables submission only when both fields contain meaningful values', async () => {
+  it('keeps submission available when either credential field is empty', async () => {
     const user = userEvent.setup();
     renderPage();
     const username = screen.getByLabelText('Логин');
     const password = screen.getByLabelText('Пароль');
     const submit = screen.getByRole('button', { name: 'Войти' }) as HTMLButtonElement;
 
-    expect(submit.disabled).toBe(true);
+    expect(submit.disabled).toBe(false);
     await user.type(username, 'demo-operator');
-    expect(submit.disabled).toBe(true);
+    expect(submit.disabled).toBe(false);
     await user.type(password, 'secret');
     expect(submit.disabled).toBe(false);
     await user.clear(username);
     await user.type(username, '   ');
-    expect(submit.disabled).toBe(true);
+    expect(submit.disabled).toBe(false);
     await user.clear(username);
     await user.type(username, 'demo-operator');
     await user.clear(password);
     await user.type(password, '   ');
-    expect(submit.disabled).toBe(true);
+    expect(submit.disabled).toBe(false);
   });
 
-  it('reports required fields and links errors with aria-describedby for defensive submissions', () => {
-    const { container } = renderPage();
-    fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+  it('reports required fields after clicking the enabled submit button', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
 
     expect(screen.getByText('Введите логин.')).toBeTruthy();
     expect(screen.getByText('Введите пароль.')).toBeTruthy();

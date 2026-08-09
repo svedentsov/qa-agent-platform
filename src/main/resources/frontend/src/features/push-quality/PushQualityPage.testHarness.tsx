@@ -67,6 +67,7 @@ vi.mock('./api', () => ({
     return `/api/v1/push-evaluations/${runId}/export/summary?${query}`;
   },
   getPushDashboard: vi.fn(),
+  getPushEvaluationDraftPreview: vi.fn(),
   getPushEvaluationRows: vi.fn(),
   getPushScoreExplanation: vi.fn(),
   getPushSemanticExchange: vi.fn(),
@@ -366,8 +367,6 @@ const sourceRowDetail: PushRowDetail = {
     rubricVersion: null,
     modelCapabilityProfileVersion: null,
     modelFingerprint: null,
-    calibrationProfileVersion: null,
-    calibrationStatus: null,
     recommendationPolicyVersion: null,
     sourceSha256: 'a'.repeat(64),
     configFingerprint: 'b'.repeat(64),
@@ -380,6 +379,7 @@ const sourceRowDetail: PushRowDetail = {
 const historyItem: PushEvaluationHistoryItem = {
   runId: '20000000-0000-0000-0000-000000000099',
   sourceSha256: 'f'.repeat(64),
+  sourceFilename: 'push-quality-3fc25d05-26ab-441e-becb-5269cec696da-annotated.csv',
   sourceState: 'AVAILABLE',
   status: 'COMPLETED',
   progress: 1,
@@ -446,7 +446,6 @@ const openRunTab = async (
     | 'Настройка'
     | 'Расчёт оценки'
     | 'Строки файла'
-    | 'Замечания'
     | 'Сравнение',
 ) => {
   fireEvent.click(await screen.findByRole('tab', { name }));
@@ -465,9 +464,6 @@ beforeEach(() => {
   window.sessionStorage.clear();
   confirmActionMock.mockReset();
   localStorage.removeItem('table-settings-push-quality-history');
-  localStorage.removeItem('table-settings-push-quality-history-v2');
-  localStorage.removeItem('table-settings-push-quality-history-v3');
-  localStorage.removeItem('table-settings-push-quality-history-v4');
   localStorage.removeItem('table-settings-push-quality-source-rows');
   localStorage.removeItem('table-settings-push-quality-source-rows-v2');
   window.history.replaceState({}, '', '/ai-agent-testing/push-quality');
@@ -536,7 +532,7 @@ beforeEach(() => {
     version: 1,
     defaultProfile: true,
     aiMode: 'ADVISORY',
-    calibrationState: 'NEEDS_CHECK',
+    apiVersion: 'v1',
   }]);
   vi.mocked(pushApi.uploadPushEvaluationCsv).mockResolvedValue(draft);
   vi.mocked(pushApi.downloadPushSourceCsv).mockResolvedValue({
@@ -578,6 +574,9 @@ beforeEach(() => {
     statusUrl: draft.statusUrl,
   });
   vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(started);
+  vi.mocked(pushApi.getPushEvaluationDraftPreview).mockResolvedValue(
+    draft.preflight,
+  );
   vi.mocked(pushApi.getPushRowDetail).mockResolvedValue(sourceRowDetail);
   vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue({
     runId: draft.runId,

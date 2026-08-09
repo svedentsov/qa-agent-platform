@@ -17,6 +17,18 @@ describe('русские подписи Push Quality', () => {
       .toBe('Извлечение утверждений');
     expect(pushMachineValueLabel('CHART'))
       .toBe('Диаграмма с таблицей');
+    expect(pushMachineValueLabel('CONFIGURABLE_EVALUATOR_EXECUTE'))
+      .toBe('Настраиваемая проверка');
+    expect(pushMachineValueLabel('CUSTOM_EVALUATOR_FAMILY'))
+      .toBe('Неизвестное значение (CUSTOM_EVALUATOR_FAMILY)');
+    expect(pushMachineValueLabel('NOT_ELIGIBLE'))
+      .toBe('Не участвует в расчёте');
+    expect(pushMachineValueLabel('UTF16_CODE_UNIT'))
+      .toBe('позиции UTF-16');
+    expect(pushMachineValueLabel('VERIFIED'))
+      .toBe('Подтверждено проверкой');
+    expect(pushMachineValueLabel('NORMALIZED_ACCEPTED_TYPED_RESULT'))
+      .toBe('Проверенный структурированный результат');
     expect(pushReasonLabel('NO_COMPLETED_SAMPLES'))
       .toBe('Нет завершённых наблюдений для расчёта');
     expect(pushReasonLabel('HISTORICAL_PROMPT_VERSION_UNAVAILABLE'))

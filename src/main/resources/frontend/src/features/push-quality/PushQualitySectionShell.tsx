@@ -10,7 +10,6 @@ import {
   SidebarLayoutShell,
   SidebarToggleButton,
 } from '../../components/containers';
-import { Heading } from '../../components/elements';
 import {
   NavigationList,
   type NavigationListEntry,
@@ -28,7 +27,9 @@ import styles from './PushQualitySectionShell.module.css';
 export type PushQualitySection =
   | 'audits'
   | 'profiles'
+  | 'evaluators'
   | 'references'
+  | 'dictionaries'
   | 'personalization'
   | 'operations';
 
@@ -51,6 +52,8 @@ export interface PushQualitySectionShellProps {
   };
   children: ReactNode;
   contentClassName?: string;
+  breadcrumbFileName?: string | null;
+  breadcrumbFileHref?: string | null;
 }
 
 const SECTION_OPTIONS: Array<{
@@ -59,15 +62,19 @@ const SECTION_OPTIONS: Array<{
 }> = [
   { id: 'audits', label: 'Аудиты' },
   { id: 'profiles', label: 'Профили проверки' },
+  { id: 'evaluators', label: 'Проверки' },
   { id: 'references', label: 'Источники истины' },
+  { id: 'dictionaries', label: 'Справочники' },
   { id: 'personalization', label: 'Персонализация' },
-  { id: 'operations', label: 'Операционные метрики' },
+  { id: 'operations', label: 'Метрики' },
 ];
 
 const SECTION_ROUTES: Record<PushQualitySection, string> = {
   audits: '/ai-agent-testing/push-quality',
   profiles: '/ai-agent-testing/push-quality/profiles',
+  evaluators: '/ai-agent-testing/push-quality/evaluators',
   references: '/ai-agent-testing/push-quality/references',
+  dictionaries: '/ai-agent-testing/push-quality/dictionaries',
   personalization: '/ai-agent-testing/push-quality/personalization',
   operations: '/ai-agent-testing/push-quality/operations',
 };
@@ -97,6 +104,8 @@ export const PushQualitySectionShell = ({
   contextNavigation,
   children,
   contentClassName = '',
+  breadcrumbFileName,
+  breadcrumbFileHref,
 }: PushQualitySectionShellProps) => {
   const { navigate, pathname } = useRouter();
   const [projectSearch, setProjectSearch] = useState('');
@@ -209,17 +218,50 @@ export const PushQualitySectionShell = ({
           className={styles.sectionToggleGroup}
         />
       </nav>
-      {navigationActions && (
+      {(navigationActions || actions) && (
         <div className={styles.sectionNavigationActions}>
           {navigationActions}
+          {actions}
         </div>
       )}
     </div>
   );
 
+  const titleText = typeof title === 'string' ? title : null;
+  const pushAuditHref = sectionHref('audits', projectId);
+  const currentHref = `${window.location.pathname}${window.location.search}`;
+  const auditOverviewTitle = activeSection === 'audits'
+    && titleText === 'Аудит push-контента';
+  const breadcrumbTitle = titleText ? (
+    <nav className={styles.breadcrumbs} aria-label="Хлебные крошки">
+      <ol>
+        <li>
+          {!breadcrumbFileName && auditOverviewTitle ? (
+            <h1><button type="button" aria-current="page" onClick={() => navigate(currentHref)}>Аудит push-контента</button></h1>
+          ) : (
+            <button type="button" onClick={() => navigate(pushAuditHref)}>Аудит push-контента</button>
+          )}
+        </li>
+        {breadcrumbFileName && (
+          <li>
+            {auditOverviewTitle ? (
+              <h1><button type="button" aria-current="page" onClick={() => navigate(currentHref)}>{breadcrumbFileName}</button></h1>
+            ) : (
+              <button type="button" onClick={() => navigate(breadcrumbFileHref ?? pushAuditHref)}>{breadcrumbFileName}</button>
+            )}
+          </li>
+        )}
+        {!auditOverviewTitle && (
+          <li><h1><button type="button" aria-current="page" onClick={() => navigate(currentHref)}>{titleText}</button></h1></li>
+        )}
+      </ol>
+    </nav>
+  ) : title;
+
   return (
     <SidebarLayoutShell
       data-push-quality-section-shell="true"
+      data-push-quality-content-gutter="24px"
       className={styles.shell}
       workspaceClassName={styles.workspace}
       contentClassName={contentClasses}
@@ -228,13 +270,8 @@ export const PushQualitySectionShell = ({
         <SectionHeader
           isPageHeader
           className={styles.header}
-          icon={(
-            <SidebarToggleButton sidebarLabel="список проектов" />
-          )}
-          title={typeof title === 'string'
-            ? <Heading level={1} size="small">{title}</Heading>
-            : title}
-          actions={actions}
+          icon={<SidebarToggleButton sidebarLabel="список проектов" />}
+          title={breadcrumbTitle}
         />
       )}
       sidebar={sidebar}

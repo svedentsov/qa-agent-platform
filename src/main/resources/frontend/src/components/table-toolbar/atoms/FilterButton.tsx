@@ -14,6 +14,8 @@ export interface FilterButtonProps extends React.ButtonHTMLAttributes<HTMLButton
     onClearFilters?: (event: React.MouseEvent<HTMLButtonElement>) => void;
     /** Dropdown контент */
     dropdown?: React.ReactNode;
+    /** Выравнивание выпадающей панели относительно кнопки */
+    dropdownAlign?: 'left' | 'right';
     /** Callback при открытии/закрытии */
     onOpenChange?: (open: boolean) => void;
 }
@@ -37,6 +39,7 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
     count,
     onClearFilters,
     dropdown,
+    dropdownAlign = 'right',
     onOpenChange,
     onClick,
     className = '',
@@ -111,7 +114,9 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
                 </button>
             )}
             {isOpen && dropdown && (
-                <div className={styles.dropdownWrapper}>
+                <div className={`${styles.dropdownWrapper} ${
+                    dropdownAlign === 'left' ? styles.dropdownWrapperLeft : ''
+                }`}>
                     {dropdown}
                 </div>
             )}

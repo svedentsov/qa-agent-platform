@@ -170,8 +170,7 @@ export const LoginPage = () => {
   };
 
   const bootstrapBusy = status === 'unknown' || (status === 'loading' && !isSubmitting);
-  const credentialsMissing = !username.trim() || !password.trim();
-  const submitDisabled = credentialsMissing || bootstrapBusy || isSubmitting || retryAfter > 0 || !isOnline;
+  const submitDisabled = bootstrapBusy || isSubmitting || retryAfter > 0 || !isOnline;
   const statusMessage = !isOnline
     ? copy.statuses.browserOffline
     : authIssue === 'offline'

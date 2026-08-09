@@ -33,6 +33,131 @@ import {
 const pushApi = getPushApi();
 
 describe('PushQualityPage results and exports', () => {
+  it('shows the exact configurable evaluator plan frozen with the run', async () => {
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue({
+      ...completed,
+      evaluatorPlan: {
+        profileId: '20000000-0000-0000-0000-000000000001',
+        profileFamilyId: '10000000-0000-0000-0000-000000000001',
+        profileVersion: 1,
+        publicationVersion: 'push-evaluator-profile-v1-publication-v1',
+        executionPlanDigest: 'b'.repeat(64),
+        bindings: [{
+          evaluatorCode: 'TOV_TITLE_LENGTH',
+          evaluatorVersionId: '30000000-0000-0000-0000-000000000001',
+          evaluatorVersion: 1,
+          familyCode: 'TONE_OF_VOICE',
+          taskType: 'CONFIGURABLE_EVALUATOR_EXECUTE',
+        }],
+      },
+    });
+
+    renderPage(completed.runId);
+
+    const plan = await screen.findByRole('region', {
+      name: 'Зафиксированный конфигурируемый план проверки',
+    });
+    expect(within(plan).getByRole('heading', {
+      name: 'Конфигурируемый план',
+    })).toBeTruthy();
+    expect(within(plan).getByTitle('b'.repeat(64))).toBeTruthy();
+    expect(within(plan).getByRole('button', {
+      name: 'TOV_TITLE_LENGTH · v1',
+    })).toBeTruthy();
+  });
+
+  it('renders key metrics with the shared table presentation', async () => {
+    vi.mocked(pushApi.getPushEvaluationStatus)
+      .mockResolvedValue(completed);
+    const dashboard = await vi.mocked(pushApi.getPushDashboard)(
+      completed.runId,
+      {},
+    );
+    vi.mocked(pushApi.getPushDashboard).mockResolvedValue({
+      ...dashboard,
+      runId: completed.runId,
+      registeredMetricCount: 1,
+      metrics: [{
+        ...dashboard.metrics[0],
+        metricKey: 'batch_quality_score',
+        valueType: 'SCALAR',
+        grain: 'RUN',
+        unit: 'SCORE',
+        status: 'AVAILABLE',
+        evaluatedPopulation: 1,
+        value: 90.5757,
+      }],
+    });
+
+    renderPage(completed.runId, 1_000 * 60 * 5, true);
+
+    const table = await screen.findByRole('table', {
+      name: 'Ключевые показатели аудита push-контента',
+    });
+    expect(within(table).getByRole('columnheader', {
+      name: 'Показатель',
+    })).toBeTruthy();
+    expect(within(table).getByRole('columnheader', {
+      name: 'Статус',
+    })).toBeTruthy();
+    expect(within(table).getByRole('columnheader', {
+      name: 'Значение',
+    })).toBeTruthy();
+    expect(within(table).getByRole('columnheader', {
+      name: 'Оценено / допустимо / всего',
+    })).toBeTruthy();
+    expect(within(table).getByRole('row', {
+      name: /Итоговая оценка качества Доступно 90,58 1\/1\/1/,
+    })).toBeTruthy();
+  });
+
+  it('renders every distribution metric as one compact table row', async () => {
+    vi.mocked(pushApi.getPushEvaluationStatus)
+      .mockResolvedValue(completed);
+    const dashboard = await vi.mocked(pushApi.getPushDashboard)(
+      completed.runId,
+      {},
+    );
+    vi.mocked(pushApi.getPushDashboard).mockResolvedValue({
+      ...dashboard,
+      runId: completed.runId,
+      registeredMetricCount: 1,
+      metrics: [{
+        ...dashboard.metrics[0],
+        metricKey: 'row_verdict_distribution',
+        valueType: 'CATEGORY_SERIES',
+        grain: 'RUN',
+        unit: 'COUNT',
+        status: 'AVAILABLE',
+        totalPopulation: 2,
+        eligiblePopulation: 2,
+        evaluatedPopulation: 2,
+        buckets: [{
+          key: 'REVIEW',
+          count: 1,
+          rate: 0.5,
+        }, {
+          key: 'READY',
+          count: 1,
+          rate: 0.5,
+        }],
+      }],
+    });
+
+    renderPage(completed.runId, 1_000 * 60 * 5, true);
+
+    const table = await screen.findByRole('table', {
+      name: 'Распределения и состав показателей аудита',
+    });
+    expect(within(table).getAllByRole('row')).toHaveLength(2);
+    expect(within(table).getByRole('button', {
+      name: 'Показать строки: REVIEW',
+    })).toBeTruthy();
+    expect(within(table).getByRole('button', {
+      name: 'Показать строки: READY',
+    })).toBeTruthy();
+  });
+
   it('drills down from a chart with the anchored snapshot', async () => {
     vi.mocked(pushApi.getPushEvaluationStatus)
       .mockResolvedValue(completed);
@@ -88,8 +213,8 @@ describe('PushQualityPage results and exports', () => {
 
     renderPage(completed.runId, 1_000 * 60 * 5, true);
 
-    expect(await screen.findByRole('heading', {
-      name: 'Распределение вердиктов',
+    expect(await screen.findByRole('table', {
+      name: 'Распределения и состав показателей аудита',
     })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', {
       name: 'Обновить снимок',
@@ -97,8 +222,10 @@ describe('PushQualityPage results and exports', () => {
     await waitFor(() => expect(
       pushApi.getPushDashboard,
     ).toHaveBeenCalledTimes(2));
-    fireEvent.click(screen.getByText('Табличное представление'));
-    fireEvent.click(screen.getByRole('cell', { name: 'REVIEW' }));
+    expect(screen.queryByText('Табличное представление')).toBeNull();
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Показать строки: REVIEW',
+    }));
 
     await waitFor(() => expect(
       pushApi.getPushDashboard,
@@ -113,17 +240,19 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       { effectiveVerdict: 'REVIEW' },
       0,
-      50,
+      200,
       'filtered-token',
       false,
     ));
     expect(vi.mocked(pushApi.getPushEvaluationRows).mock.calls.filter(
       ([, filters]) => filters.effectiveVerdict === 'REVIEW',
     )).toHaveLength(1);
-    expect(new URLSearchParams(window.location.search).get('view'))
-      .toBe('findings');
+    expect(window.location.hash).toBe('#push-quality-section-sourceRows');
     expect(new URLSearchParams(window.location.search).get('effectiveVerdict'))
       .toBe('REVIEW');
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Фильтры строк: 1',
+    }));
     fireEvent.click(screen.getByRole('button', { name: 'Сбросить' }));
     await waitFor(() => expect(
       pushApi.getPushDashboard,
@@ -134,55 +263,27 @@ describe('PushQualityPage results and exports', () => {
     ));
     await waitFor(() => expect(document.activeElement).toBe(
       screen.getByRole('heading', {
-        name: 'Замечания по строкам',
+        name: 'Строки файла и статусы обработки',
       }),
     ));
   });
 
-  it('derives a filter-bound snapshot before a quick CSV export', async () => {
+  it('does not render duplicate findings controls', async () => {
     vi.mocked(pushApi.getPushEvaluationStatus)
       .mockResolvedValue(completed);
-    const dashboard = await vi.mocked(pushApi.getPushDashboard)(
-      completed.runId,
-      {},
-    );
-    vi.mocked(pushApi.getPushDashboard).mockClear();
-    vi.mocked(pushApi.getPushDashboard).mockImplementation(
-      async (_runId, filters) => ({
-        ...dashboard,
-        snapshotToken: filters.effectiveVerdict === 'BLOCK'
-          ? 'blocked-export-token'
-          : 'opaque-token',
-      }),
-    );
-    vi.mocked(pushApi.downloadPushAnnotatedExport).mockImplementation(
-      () => new Promise<never>(() => undefined),
-    );
 
     renderPage(completed.runId);
-    await openRunTab('Замечания');
+    await openRunTab('Строки файла');
 
     expect(await screen.findByRole('heading', {
-      name: 'Замечания по строкам',
+      name: 'Строки файла и статусы обработки',
     })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', {
+    expect(screen.queryByRole('heading', {
+      name: 'Замечания по строкам',
+    })).toBeNull();
+    expect(screen.queryByRole('button', {
       name: 'Только заблокированные',
-    }));
-
-    await waitFor(() => expect(
-      pushApi.getPushDashboard,
-    ).toHaveBeenLastCalledWith(
-      completed.runId,
-      { effectiveVerdict: 'BLOCK' },
-      'opaque-token',
-    ));
-    await waitFor(() => expect(
-      pushApi.downloadPushAnnotatedExport,
-    ).toHaveBeenCalledWith(
-      completed.runId,
-      { effectiveVerdict: 'BLOCK' },
-      'blocked-export-token',
-    ));
+    })).toBeNull();
   });
 
   it('loads paginated findings and applies server-side filters', async () => {
@@ -191,7 +292,7 @@ describe('PushQualityPage results and exports', () => {
     vi.mocked(pushApi.getPushEvaluationRows).mockResolvedValue({
       runId: draft.runId,
       page: 0,
-      size: 50,
+      size: 200,
       totalItems: 1,
       totalPages: 1,
       runDecisionVersion: 3,
@@ -265,6 +366,28 @@ describe('PushQualityPage results and exports', () => {
     expect(screen.getByRole('cell', { name: 'Требуется' })).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: 'Детали' })).toBeNull();
     expect(screen.getByText(/Доступна новая версия результата/)).toBeTruthy();
+    const findingsSearch = screen.getByRole('searchbox', {
+      name: 'Поиск по замечаниям на текущей странице',
+    });
+    expect(findingsSearch).toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Настройка колонок: 7 из 14',
+    })).toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Обновить замечания',
+    })).toBeTruthy();
+
+    fireEvent.change(findingsSearch, {
+      target: { value: 'несуществующее замечание' },
+    });
+    expect(screen.queryByText('#7')).toBeNull();
+    expect(screen.getByText(
+      'На текущей странице замечания не найдены',
+    )).toBeTruthy();
+    fireEvent.change(findingsSearch, { target: { value: '' } });
+    expect(screen.getByText('#7')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Фильтры строк' }));
 
     fireEvent.change(screen.getByLabelText('Итоговый вердикт'), {
       target: { value: 'BLOCK' },
@@ -279,7 +402,7 @@ describe('PushQualityPage results and exports', () => {
       draft.runId,
       { effectiveVerdict: 'BLOCK' },
       0,
-      50,
+      200,
       'opaque-token',
       false,
     ));
@@ -290,6 +413,9 @@ describe('PushQualityPage results and exports', () => {
       { effectiveVerdict: 'BLOCK' },
       'opaque-token',
     ));
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'Фильтры строк: 1',
+    }));
     fireEvent.change(screen.getByLabelText('Точный дубликат'), {
       target: { value: 'true' },
     });
@@ -339,7 +465,7 @@ describe('PushQualityPage results and exports', () => {
         provider: 'FCM',
       },
       0,
-      50,
+      200,
       'opaque-token',
       false,
     ));
@@ -382,7 +508,7 @@ describe('PushQualityPage results and exports', () => {
     expect(screen.getByText('12')).toBeTruthy();
   });
 
-  it('opens a run by deep link and provides contextual AgentOps navigation', async () => {
+  it('opens a run by deep link without unrelated navigation-row actions', async () => {
     vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(completed);
 
     renderPage(completed.runId);
@@ -392,23 +518,21 @@ describe('PushQualityPage results and exports', () => {
     })).toBeTruthy();
     expect(pushApi.getPushEvaluationStatus)
       .toHaveBeenCalledWith(completed.runId);
-    expect(screen.getByRole('link', {
+    expect(screen.queryByRole('link', {
       name: 'Открыть карточку показателей в AgentOps',
-    }).getAttribute('href')).toBe(
-      `/agentops/metrics-hub?source=push-quality&projectId=${project.id}`
-        + `&pushRunId=${completed.runId}`,
-    );
+    })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Новый файл' })).toBeNull();
   });
 
-  it('revalidates a cached findings page for snapshot freshness', async () => {
+  it('revalidates a cached source rows page for snapshot freshness', async () => {
     window.history.replaceState({}, '', '/');
     vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(completed);
     vi.mocked(pushApi.getPushEvaluationRows).mockImplementation(
       async (_runId, _filters, page) => ({
         runId: completed.runId,
         page,
-        size: 50,
-        totalItems: 30,
+        size: 200,
+        totalItems: 250,
         totalPages: 2,
         runDecisionVersion: 3,
         reviewCutoff: '2026-07-28T00:05:00Z',
@@ -422,35 +546,38 @@ describe('PushQualityPage results and exports', () => {
     );
 
     renderPage(completed.runId, 1_000 * 60 * 5);
-    await openRunTab('Замечания');
+    await openRunTab('Строки файла');
 
-    const next = await screen.findByRole('button', {
+    const next = (await screen.findAllByRole('button', {
       name: 'Перейти на следующую страницу',
-    });
+    })).find((button) => !(button as HTMLButtonElement).disabled);
+    expect(next).toBeTruthy();
     await waitFor(() => expect(
       pushApi.getPushEvaluationRows,
     ).toHaveBeenLastCalledWith(
       completed.runId,
       {},
       0,
-      50,
+      200,
       'opaque-token',
       false,
     ));
-    fireEvent.click(next);
+    fireEvent.click(next!);
     await waitFor(() => expect(
       pushApi.getPushEvaluationRows,
     ).toHaveBeenLastCalledWith(
       completed.runId,
       {},
       1,
-      50,
+      200,
       'opaque-token',
       false,
     ));
-    fireEvent.click(screen.getByRole('button', {
+    const previous = screen.getAllByRole('button', {
       name: 'Перейти на предыдущую страницу',
-    }));
+    }).find((button) => !(button as HTMLButtonElement).disabled);
+    expect(previous).toBeTruthy();
+    fireEvent.click(previous!);
     await waitFor(() => expect(
       pushApi.getPushEvaluationRows,
     ).toHaveBeenCalledTimes(3));
@@ -458,7 +585,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      50,
+      200,
       'opaque-token',
       false,
     );
@@ -503,14 +630,14 @@ describe('PushQualityPage results and exports', () => {
       false,
       client,
     );
-    await openRunTab('Замечания');
+    await openRunTab('Строки файла');
     await waitFor(() => expect(
       pushApi.getPushEvaluationRows,
     ).toHaveBeenCalledWith(
       completed.runId,
       {},
       0,
-      50,
+      200,
       staleDashboard.snapshotToken,
       false,
     ));
@@ -523,7 +650,7 @@ describe('PushQualityPage results and exports', () => {
       false,
       client,
     );
-    await openRunTab('Замечания');
+    await openRunTab('Строки файла');
     await waitFor(() => expect(
       pushApi.getPushDashboard,
     ).toHaveBeenCalledTimes(2));
@@ -536,7 +663,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      50,
+      200,
       'fresh-after-edit-token',
       false,
     ));
@@ -544,7 +671,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      50,
+      200,
       staleDashboard.snapshotToken,
       false,
     );

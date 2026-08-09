@@ -323,6 +323,13 @@
   background-color: hsl(var(--accent) / 0.5);
 }
 
+.tableRow > [role="cell"]:focus-visible {
+  z-index: 1;
+  border-radius: 2px;
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: -2px;
+}
+
 .tableRow.selected > div {
   background-color: hsl(var(--primary) / 0.08);
 }

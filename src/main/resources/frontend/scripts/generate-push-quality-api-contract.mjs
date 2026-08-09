@@ -11,7 +11,7 @@ const TYPESCRIPT_PATH = new URL(
 const CHECK_ONLY = process.argv.includes('--check');
 
 const API_PREFIX = '/api/v1';
-const CONTRACT_VERSION = '1.10.0';
+const CONTRACT_VERSION = '1.11.0';
 const RUN_STATUSES = [
   'UPLOADED',
   'VALIDATING',
@@ -134,19 +134,6 @@ const requiredIfMatchHeader = headerParameter(
   'If-Match',
   true,
   'Strong profile draft revision precondition.',
-);
-const semanticTaskTypeParameter = {
-  name: 'taskType',
-  in: 'path',
-  required: true,
-  description: 'Exact semantic task whose raw prompt is edited.',
-  schema: ref('PushSemanticTaskType'),
-};
-const semanticTaskTypeQueryParameter = queryParameter(
-  'taskType',
-  ref('PushSemanticTaskType'),
-  true,
-  'Exact semantic task whose durable checks are listed.',
 );
 const profileVersionParameter = {
   name: 'version',
@@ -317,137 +304,6 @@ const operations = [
     response: ref('PushProfileDraft'),
   },
   {
-    operationId: 'getPushEvaluationProfileDraftPrompt',
-    method: 'get',
-    path: '/projects/{projectId}/push-evaluation-profile-drafts/{draftId}'
-      + '/semantic-tasks/{taskType}/prompt',
-    tag: 'Push Quality Profile Builder',
-    parameters: [
-      pathParameter('projectId', 'Authorized project identifier.'),
-      pathParameter('draftId', 'Profile draft identifier.'),
-      semanticTaskTypeParameter,
-    ],
-    response: ref('PushProfilePromptDraft'),
-  },
-  {
-    operationId: 'updatePushEvaluationProfileDraftPrompt',
-    method: 'put',
-    path: '/projects/{projectId}/push-evaluation-profile-drafts/{draftId}'
-      + '/semantic-tasks/{taskType}/prompt',
-    tag: 'Push Quality Profile Builder',
-    parameters: [
-      pathParameter('projectId', 'Authorized project identifier.'),
-      pathParameter('draftId', 'Profile draft identifier.'),
-      semanticTaskTypeParameter,
-      requiredIfMatchHeader,
-    ],
-    requestBody: {
-      required: true,
-      content: {
-        'application/json': { schema: ref('UpdatePushProfilePromptRequest') },
-      },
-    },
-    response: ref('PushProfilePromptDraft'),
-  },
-  {
-    operationId: 'startPushProfileDevelopmentCheck',
-    method: 'post',
-    path: '/projects/{projectId}/push-evaluation-profile-drafts/{draftId}'
-      + '/development-checks',
-    tag: 'Push Quality Profile Builder',
-    parameters: [
-      pathParameter('projectId', 'Authorized project identifier.'),
-      pathParameter('draftId', 'Profile draft identifier.'),
-      idempotencyHeader,
-    ],
-    requestBody: {
-      required: true,
-      content: {
-        'application/json': { schema: ref('StartPushProfileCheckRequest') },
-      },
-    },
-    status: '202',
-    response: ref('PushProfileCalibrationJob'),
-  },
-  {
-    operationId: 'getPushProfileSyntheticPreviewCatalog',
-    method: 'get',
-    path: '/projects/{projectId}/push-evaluation-profile-drafts/{draftId}'
-      + '/preview-examples',
-    tag: 'Push Quality Profile Builder',
-    parameters: [
-      pathParameter('projectId', 'Authorized project identifier.'),
-      pathParameter('draftId', 'Profile draft identifier.'),
-    ],
-    response: ref('PushProfileSyntheticPreviewCatalog'),
-  },
-  {
-    operationId: 'previewPushEvaluationProfileDraft',
-    method: 'post',
-    path: '/projects/{projectId}/push-evaluation-profile-drafts/{draftId}'
-      + '/preview',
-    tag: 'Push Quality Profile Builder',
-    parameters: [
-      pathParameter('projectId', 'Authorized project identifier.'),
-      pathParameter('draftId', 'Profile draft identifier.'),
-      requiredIfMatchHeader,
-      requiredIdempotencyHeader,
-    ],
-    requestBody: {
-      required: true,
-      content: {
-        'application/json': { schema: ref('PushProfilePreviewRequest') },
-      },
-    },
-    response: ref('PushProfilePreview'),
-  },
-  {
-    operationId: 'startPushProfileCalibration',
-    method: 'post',
-    path: '/projects/{projectId}/push-evaluation-profile-drafts/{draftId}'
-      + '/calibrations',
-    tag: 'Push Quality Profile Builder',
-    parameters: [
-      pathParameter('projectId', 'Authorized project identifier.'),
-      pathParameter('draftId', 'Profile draft identifier.'),
-      idempotencyHeader,
-    ],
-    requestBody: {
-      required: true,
-      content: {
-        'application/json': { schema: ref('StartPushProfileCheckRequest') },
-      },
-    },
-    status: '202',
-    response: ref('PushProfileCalibrationJob'),
-  },
-  {
-    operationId: 'listPushProfileCalibrationJobs',
-    method: 'get',
-    path: '/projects/{projectId}/push-evaluation-profile-drafts/{draftId}'
-      + '/calibrations',
-    tag: 'Push Quality Profile Builder',
-    parameters: [
-      pathParameter('projectId', 'Authorized project identifier.'),
-      pathParameter('draftId', 'Profile draft identifier.'),
-      semanticTaskTypeQueryParameter,
-    ],
-    response: arrayOf(ref('PushProfileCalibrationJob')),
-  },
-  {
-    operationId: 'getPushProfileCalibrationJob',
-    method: 'get',
-    path: '/projects/{projectId}/push-evaluation-profile-drafts/{draftId}'
-      + '/calibrations/{calibrationRunId}',
-    tag: 'Push Quality Profile Builder',
-    parameters: [
-      pathParameter('projectId', 'Authorized project identifier.'),
-      pathParameter('draftId', 'Profile draft identifier.'),
-      pathParameter('calibrationRunId', 'Calibration job identifier.'),
-    ],
-    response: ref('PushProfileCalibrationJob'),
-  },
-  {
     operationId: 'listPushEvaluationProfileVersions',
     method: 'get',
     path: '/projects/{projectId}/push-evaluation-profile-families/{familyId}'
@@ -546,6 +402,14 @@ const operations = [
     tag: 'Push Quality Runs',
     parameters: [pathParameter('runId', 'Evaluation run identifier.')],
     response: ref('PushEvaluationResponse'),
+  },
+  {
+    operationId: 'getPushEvaluationDraftPreview',
+    method: 'get',
+    path: '/push-evaluations/{runId}/preview',
+    tag: 'Push Quality Runs',
+    parameters: [pathParameter('runId', 'Evaluation run identifier.')],
+    response: ref('PushEvaluationDraftPreview'),
   },
   {
     operationId: 'downloadPushEvaluationSource',
@@ -856,13 +720,10 @@ const schemas = {
       version: integer(),
       defaultProfile: boolean(),
       aiMode: enumString(['LEGACY', 'ADVISORY', 'DECISION']),
-      calibrationState: enumString([
-        'LEGACY', 'NEEDS_CHECK', 'CALIBRATED_AT_PUBLICATION',
-      ]),
     },
     [
       'id', 'profileFamilyId', 'name', 'version', 'defaultProfile',
-      'aiMode', 'calibrationState',
+      'aiMode',
     ],
   ),
   PushProfilePresetCode: enumString([
@@ -887,15 +748,6 @@ const schemas = {
   PushProfilePromptSource: enumString(['BUILT_IN', 'DRAFT_VERSION']),
   PushProfilePromptQualityState: enumString([
     'NEEDS_CHECK', 'DEVELOPMENT_PASSED', 'CALIBRATED',
-  ]),
-  PushProfileCalibrationCheckKind: enumString([
-    'DEVELOPMENT', 'ACCEPTANCE',
-  ]),
-  PushProfileCalibrationJobStatus: enumString([
-    'QUEUED', 'RUNNING', 'PASSED', 'FAILED',
-  ]),
-  PushProfileCalibrationExposureState: enumString([
-    'NOT_APPLICABLE', 'RESERVED', 'EXPOSED',
   ]),
   PushProfileAvailabilityStatus: enumString(['PUBLISHED', 'RETIRED']),
   PushProfileScope: object({
@@ -986,14 +838,13 @@ const schemas = {
     draftId: nullable(uuid()),
     draftRevision: nullable(long()),
     defaultProfile: boolean(),
-    calibrationLabel: string(),
     updatedAt: instant(),
     updatedBy: string(),
     auditCount: long(),
   }, [
     'familyId', 'name', 'description', 'status', 'publishedVersion',
     'publishedProfileId', 'draftId', 'draftRevision', 'defaultProfile',
-    'calibrationLabel', 'updatedAt', 'updatedBy', 'auditCount',
+    'updatedAt', 'updatedBy', 'auditCount',
   ]),
   PushProfileCatalogOption: object({
     code: string(),
@@ -1082,213 +933,6 @@ const schemas = {
     'outputSchemaVersion', 'outputSchemaDigest', 'modelBindingVersion',
     'allowedVariables', 'maximumCharacters', 'tokenBudget', 'immutableRules',
   ]),
-  PushProfilePromptBaseline: object({
-    publishedProfileId: nullable(uuid()),
-    source: ref('PushProfilePromptSource'),
-    promptVersionId: nullable(uuid()),
-    promptVersion: nullable(integer({ minimum: 1 })),
-    builtInVersion: nullable(string()),
-    promptText: string(),
-    promptDigest: string(),
-  }, [
-    'publishedProfileId', 'source', 'promptVersionId', 'promptVersion',
-    'builtInVersion', 'promptText', 'promptDigest',
-  ]),
-  PushProfilePromptDraft: object({
-    draftId: uuid(),
-    profileFamilyId: uuid(),
-    taskType: ref('PushSemanticTaskType'),
-    draftRevision: long({ minimum: 1 }),
-    promptVersionId: nullable(uuid()),
-    promptVersion: nullable(integer({ minimum: 1 })),
-    basePromptVersionId: nullable(uuid()),
-    source: ref('PushProfilePromptSource'),
-    promptText: string(),
-    promptDigest: string(),
-    qualityState: ref('PushProfilePromptQualityState'),
-    lintIssues: arrayOf(ref('PushProfilePromptLintIssue')),
-    protection: ref('PushProfilePromptProtection'),
-    baseline: ref('PushProfilePromptBaseline'),
-    compiledPrompt: string(),
-    updatedBy: string(),
-    updatedAt: instant(),
-  }, [
-    'draftId', 'profileFamilyId', 'taskType', 'draftRevision',
-    'promptVersionId', 'promptVersion', 'basePromptVersionId', 'source',
-    'promptText', 'promptDigest', 'qualityState', 'lintIssues', 'protection',
-    'baseline', 'compiledPrompt', 'updatedBy', 'updatedAt',
-  ]),
-  UpdatePushProfilePromptRequest: object({
-    promptText: string(),
-  }, ['promptText']),
-  StartPushProfileCheckRequest: object({
-    taskType: ref('PushSemanticTaskType'),
-  }, ['taskType']),
-  PushProfileCalibrationPromptBinding: object({
-    taskType: ref('PushSemanticTaskType'),
-    source: ref('PushProfilePromptSource'),
-    promptVersionId: nullable(uuid()),
-    promptVersion: nullable(integer({ minimum: 1 })),
-    builtInVersion: nullable(string()),
-    promptDigest: string(),
-    protection: ref('PushProfilePromptProtection'),
-  }, [
-    'taskType', 'source', 'promptVersionId', 'promptVersion',
-    'builtInVersion', 'promptDigest', 'protection',
-  ]),
-  PushProfileCalibrationDiagnostic: object({
-    code: string(),
-    count: integer({ minimum: 1 }),
-  }, ['code', 'count']),
-  PushProfileCalibrationAggregate: object({
-    evaluatedObservations: integer({ minimum: 1 }),
-    oracleMismatchCount: integer({ minimum: 0 }),
-    firstAttemptSchemaSuccess: number({ minimum: 0, maximum: 1 }),
-    timeoutRate: number({ minimum: 0, maximum: 1 }),
-    runtimeUnavailableRate: number({ minimum: 0, maximum: 1 }),
-    weightedKappa: nullable(number({ minimum: 0, maximum: 1 })),
-    calibratedReliability: nullable(number({ minimum: 0, maximum: 1 })),
-    inputTokens: long({ minimum: 0 }),
-    outputTokens: long({ minimum: 0 }),
-    p95LatencyMillis: long({ minimum: 0 }),
-    reportDigest: nullable(string()),
-    diagnostics: arrayOf(ref('PushProfileCalibrationDiagnostic')),
-  }, [
-    'evaluatedObservations', 'oracleMismatchCount',
-    'firstAttemptSchemaSuccess', 'timeoutRate', 'runtimeUnavailableRate',
-    'weightedKappa', 'calibratedReliability', 'inputTokens', 'outputTokens',
-    'p95LatencyMillis', 'reportDigest', 'diagnostics',
-  ]),
-  PushProfileCalibrationJob: object({
-    contractVersion: string(),
-    id: uuid(),
-    projectId: uuid(),
-    draftId: uuid(),
-    draftRevision: long({ minimum: 1 }),
-    profileFamilyId: uuid(),
-    kind: ref('PushProfileCalibrationCheckKind'),
-    status: ref('PushProfileCalibrationJobStatus'),
-    prompt: ref('PushProfileCalibrationPromptBinding'),
-    modelRuntimeFingerprint: string(),
-    taskFingerprint: string(),
-    calibrationFingerprint: string(),
-    corpusVersion: string(),
-    corpusManifestDigest: string(),
-    oracleVersion: string(),
-    locale: string(),
-    exposureState: ref('PushProfileCalibrationExposureState'),
-    completed: integer({ minimum: 0 }),
-    total: integer({ minimum: 1 }),
-    aggregate: nullable(ref('PushProfileCalibrationAggregate')),
-    failureCode: nullable(string()),
-    requestedBy: string(),
-    requestedAt: instant(),
-    startedAt: nullable(instant()),
-    completedAt: nullable(instant()),
-    reportExpiresAt: nullable(instant()),
-  }, [
-    'contractVersion', 'id', 'projectId', 'draftId', 'draftRevision',
-    'profileFamilyId', 'kind', 'status', 'prompt',
-    'modelRuntimeFingerprint', 'taskFingerprint', 'calibrationFingerprint',
-    'corpusVersion', 'corpusManifestDigest', 'oracleVersion', 'locale',
-    'exposureState', 'completed', 'total', 'aggregate', 'failureCode',
-    'requestedBy', 'requestedAt', 'startedAt', 'completedAt',
-    'reportExpiresAt',
-  ]),
-  PushProfilePreviewMode: enumString(['SYNTHETIC', 'PRIVATE']),
-  PushProfilePreviewSeverity: enumString([
-    'INFO', 'WARNING', 'IMPORTANT',
-  ]),
-  PushProfilePreviewDifferenceDirection: enumString([
-    'MORE_ATTENTION', 'LESS_ATTENTION', 'NO_CHANGE',
-  ]),
-  PushProfilePreviewRequest: object({
-    mode: ref('PushProfilePreviewMode'),
-    syntheticExampleId: nullable(string()),
-    title: nullable(string()),
-    description: nullable(string()),
-  }, ['mode']),
-  PushProfilePreviewSource: object({
-    title: string(),
-    description: string(),
-  }, ['title', 'description']),
-  PushProfilePreviewExpectedFinding: object({
-    code: string(),
-    label: string(),
-  }, ['code', 'label']),
-  PushProfileSyntheticExample: object({
-    id: string(),
-    name: string(),
-    source: ref('PushProfilePreviewSource'),
-    expectedFindings: arrayOf(ref('PushProfilePreviewExpectedFinding')),
-  }, ['id', 'name', 'source', 'expectedFindings']),
-  PushProfileSyntheticPreviewCatalog: object({
-    contractVersion: string(),
-    catalogVersion: string(),
-    draftId: uuid(),
-    draftRevision: long({ minimum: 1 }),
-    examples: arrayOf(ref('PushProfileSyntheticExample')),
-    disclaimer: string(),
-  }, [
-    'contractVersion', 'catalogVersion', 'draftId', 'draftRevision',
-    'examples', 'disclaimer',
-  ]),
-  PushProfilePreviewFinding: object({
-    code: string(),
-    label: string(),
-    severity: ref('PushProfilePreviewSeverity'),
-    explanation: string(),
-    settingPath: string(),
-    settingLabel: string(),
-  }, [
-    'code', 'label', 'severity', 'explanation', 'settingPath',
-    'settingLabel',
-  ]),
-  PushProfilePreviewSettingEffect: object({
-    settingPath: string(),
-    label: string(),
-    explanation: string(),
-  }, ['settingPath', 'label', 'explanation']),
-  PushProfilePreviewDifference: object({
-    direction: ref('PushProfilePreviewDifferenceDirection'),
-    scoreDelta: integer({ minimum: -100, maximum: 100 }),
-    findingCountDelta: integer({ minimum: -100, maximum: 100 }),
-    summary: string(),
-  }, ['direction', 'scoreDelta', 'findingCountDelta', 'summary']),
-  PushProfilePrivateInputLifecycle: object({
-    encrypted: boolean(),
-    expiresAt: instant(),
-    deletedAt: instant(),
-  }, ['encrypted', 'expiresAt', 'deletedAt']),
-  PushProfilePreview: object({
-    contractVersion: string(),
-    id: uuid(),
-    mode: ref('PushProfilePreviewMode'),
-    catalogVersion: string(),
-    syntheticExampleId: nullable(string()),
-    draftId: uuid(),
-    draftRevision: long({ minimum: 1 }),
-    source: nullable(ref('PushProfilePreviewSource')),
-    expectedFindings: arrayOf(ref('PushProfilePreviewExpectedFinding')),
-    score: integer({ minimum: 0, maximum: 100 }),
-    needsAttention: boolean(),
-    resultLabel: string(),
-    findings: arrayOf(ref('PushProfilePreviewFinding')),
-    settingEffects: arrayOf(ref('PushProfilePreviewSettingEffect')),
-    differenceFromBase: ref('PushProfilePreviewDifference'),
-    analysisCoverage: string(),
-    aiPromptExecution: boolean(),
-    privateInput: nullable(ref('PushProfilePrivateInputLifecycle')),
-    disclaimer: string(),
-    evaluatedAt: instant(),
-  }, [
-    'contractVersion', 'id', 'mode', 'catalogVersion',
-    'syntheticExampleId', 'draftId', 'draftRevision', 'source',
-    'expectedFindings', 'score', 'needsAttention', 'resultLabel',
-    'findings', 'settingEffects', 'differenceFromBase',
-    'analysisCoverage', 'aiPromptExecution', 'privateInput', 'disclaimer',
-    'evaluatedAt',
-  ]),
   PushProfilePromptSnapshot: object({
     checkType: ref('PushProfileCheckType'),
     source: ref('PushProfilePromptSource'),
@@ -1346,6 +990,7 @@ const schemas = {
   PushEvaluationHistoryItem: object({
     runId: uuid(),
     sourceSha256: string(),
+    sourceFilename: nullable(string()),
     sourceState: string(),
     status: ref('PushRunStatus'),
     progress: number(),
@@ -1442,6 +1087,28 @@ const schemas = {
     title: string(),
     description: string(),
   }, ['userId', 'title', 'description']),
+  PushPreflightError: object({
+    code: string(),
+    field: nullable(string()),
+    message: string(),
+  }, ['code', 'field', 'message']),
+  PushEvaluationDraftPreview: object({
+    status: string(),
+    encoding: string(),
+    delimiter: string(),
+    headers: arrayOf(string()),
+    totalRows: integer(),
+    previewRowLimit: integer(),
+    previewRows: arrayOf({
+      type: 'object',
+      additionalProperties: string(),
+    }),
+    proposedColumnMapping: nullable(ref('PushColumnMapping')),
+    errors: arrayOf(ref('PushPreflightError')),
+  }, [
+    'status', 'encoding', 'delimiter', 'headers', 'totalRows',
+    'previewRowLimit', 'previewRows', 'proposedColumnMapping', 'errors',
+  ]),
   StartPushEvaluationRequest: object({
     columnMapping: ref('PushColumnMapping'),
     evaluationProfileId: uuid(),
@@ -1455,21 +1122,44 @@ const schemas = {
     'columnMapping', 'evaluationProfileId', 'campaignType', 'locale',
     'platform', 'providerProfileId',
   ]),
+  PushEvaluatorPlanBinding: object({
+    evaluatorCode: string(),
+    evaluatorVersionId: uuid(),
+    evaluatorVersion: integer({ minimum: 1 }),
+    familyCode: string(),
+    taskType: string(),
+  }, [
+    'evaluatorCode', 'evaluatorVersionId', 'evaluatorVersion',
+    'familyCode', 'taskType',
+  ]),
+  PushEvaluatorPlanLineage: object({
+    profileId: uuid(),
+    profileFamilyId: uuid(),
+    profileVersion: integer({ minimum: 1 }),
+    publicationVersion: string(),
+    executionPlanDigest: string({ pattern: '^[0-9a-f]{64}$' }),
+    bindings: arrayOf(ref('PushEvaluatorPlanBinding')),
+  }, [
+    'profileId', 'profileFamilyId', 'profileVersion',
+    'publicationVersion', 'executionPlanDigest', 'bindings',
+  ]),
   PushEvaluationResponse: object({
     runId: uuid(),
     projectId: uuid(),
     status: ref('PushRunStatus'),
     evaluationStarted: boolean(),
     sourceSha256: string(),
+    sourceFilename: nullable(string()),
     sourceState: string(),
     progress: number(),
     totalRows: integer(),
     processedRows: integer(),
+    evaluatorPlan: nullable(ref('PushEvaluatorPlanLineage')),
     etag: string(),
     statusUrl: string(),
   }, [
     'runId', 'projectId', 'status', 'evaluationStarted', 'sourceSha256',
-    'sourceState', 'progress', 'totalRows', 'processedRows', 'etag',
+    'sourceState', 'progress', 'totalRows', 'processedRows', 'evaluatorPlan', 'etag',
     'statusUrl',
   ], { additionalProperties: true }),
   PushRunCommandResponse: object({
@@ -2035,8 +1725,8 @@ const verifyOrWrite = async (path, expected, label) => {
 
 const openApi = buildOpenApi();
 const operationIds = operations.map(operation => operation.operationId);
-if (operations.length !== 49 || new Set(operationIds).size !== operations.length) {
-  throw new Error('Push Quality contract must contain exactly 49 unique operations');
+if (operations.length !== 42 || new Set(operationIds).size !== operations.length) {
+  throw new Error('Push Quality contract must contain exactly 42 unique operations');
 }
 const openApiText = `${JSON.stringify(openApi, null, 2)}\n`;
 const typescriptText = generateTypeScript(openApi);

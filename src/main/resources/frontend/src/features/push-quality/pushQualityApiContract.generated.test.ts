@@ -13,18 +13,27 @@ import {
 
 describe('generated Push Quality API contract', () => {
   it('publishes every split-controller operation and canonical limits', () => {
-    expect(PUSH_QUALITY_API_VERSION).toBe('1.10.0');
-    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(49);
+    expect(PUSH_QUALITY_API_VERSION).toBe('1.11.0');
+    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(42);
     expect(new Set(Object.values(PUSH_QUALITY_OPERATIONS)
-      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(49);
+      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(42);
     expect(PUSH_QUALITY_OPERATIONS.getPushScoreExplanation)
       .toMatchObject({ method: 'GET' });
     expect(PUSH_QUALITY_OPERATIONS.getPushSemanticExchange)
       .toMatchObject({ method: 'GET' });
-    expect(PUSH_QUALITY_OPERATIONS.updatePushEvaluationProfileDraftPrompt)
-      .toMatchObject({ method: 'PUT' });
-    expect(PUSH_QUALITY_OPERATIONS.startPushProfileDevelopmentCheck)
-      .toMatchObject({ method: 'POST' });
+    expect(PUSH_QUALITY_OPERATIONS.getPushEvaluationDraftPreview)
+      .toMatchObject({
+        method: 'GET',
+        path: '/api/v1/push-evaluations/{runId}/preview',
+      });
+    expect(PUSH_QUALITY_OPERATIONS)
+      .not.toHaveProperty('updatePushEvaluationProfileDraftPrompt');
+    expect(PUSH_QUALITY_OPERATIONS)
+      .not.toHaveProperty('startPushProfileDevelopmentCheck');
+    expect(PUSH_QUALITY_OPERATIONS)
+      .not.toHaveProperty('previewPushEvaluationProfileDraft');
+    expect(PUSH_QUALITY_OPERATIONS)
+      .not.toHaveProperty('startPushProfileCalibration');
     expect(PUSH_QUALITY_PAGE_LIMITS).toEqual({
       history: {
         serverDefault: 20,

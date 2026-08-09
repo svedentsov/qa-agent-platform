@@ -11,7 +11,8 @@ export interface SortState {
 }
 
 export interface DataTablePaginationOptions {
-  initialPageSize?: number;
+  /** Use `all` when the table must start with every loaded row visible. */
+  initialPageSize?: number | 'all';
   pageSizeOptions?: number[];
 }
 
@@ -38,6 +39,7 @@ export interface TableCheckboxProps {
   checked?: boolean;
   indeterminate?: boolean;
   disabled?: boolean;
+  ariaLabel?: string;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onClick?: (e: React.MouseEvent<HTMLInputElement>) => void;
   className?: string;
@@ -184,6 +186,8 @@ export interface DataTableProps<T = unknown> {
    * already owns server-side or externally controlled pagination.
    */
   pagination?: false | DataTablePaginationOptions;
+  /** Additional class for the shared pagination control rendered below the table. */
+  paginationClassName?: string;
   isLoading?: boolean;
   emptyMessage?: string;
   className?: string;

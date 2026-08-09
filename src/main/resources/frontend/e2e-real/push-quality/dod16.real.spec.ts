@@ -18,6 +18,20 @@ type RunStatus = {
   verdict: string | null;
   failureCode: string | null;
   partialFailure: boolean;
+  evaluatorPlan: {
+    profileId: string;
+    profileFamilyId: string;
+    profileVersion: number;
+    publicationVersion: string;
+    executionPlanDigest: string;
+    bindings: Array<{
+      evaluatorCode: string;
+      evaluatorVersionId: string;
+      evaluatorVersion: number;
+      familyCode: string;
+      taskType: string;
+    }>;
+  } | null;
 };
 
 type AggregateRate = {
@@ -47,8 +61,6 @@ type ScorecardResponse = {
     rubricVersion: string | null;
     modelCapabilityProfileVersion: string | null;
     modelFingerprint: string | null;
-    calibrationProfileVersion: string | null;
-    calibrationStatus: string;
     recommendationPolicyVersion: string;
     sourceSha256: string;
     configFingerprint: string;
@@ -93,12 +105,15 @@ const runtimeManifestPath = resolve(
 );
 const runtimeManifest = enabled
   ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
+      schemaVersion: string;
       projects: Array<{ id: string; name: string; owner: string }>;
       evaluationProfiles: Array<{
         id: string;
+        profileFamilyId: string;
         projectId: string;
         name: string;
         version: number;
+        evaluatorCodes: string[];
       }>;
     }
   : null;
@@ -106,8 +121,7 @@ const projectId = runtimeManifest?.projects.find(
   project => project.name === 'PCQG E2E Project A',
 )?.id ?? '';
 const evaluationProfile = runtimeManifest?.evaluationProfiles.find(
-  profile => profile.projectId === projectId
-    && profile.name === 'PCQG E2E Content-only v1',
+  profile => profile.projectId === projectId,
 ) ?? null;
 const expectedSourceSha256 =
   '7a764dd5d7a6531b6de152b6b4c6b1122dd20b582109308f5b46ba5a253dc9e5';
@@ -130,8 +144,10 @@ test('DOD16 exposes the exact Push Quality scorecard, lineage and alert in Agent
   baseURL,
 }, testInfo) => {
   expect(baseURL).toBe(expectedBaseUrl);
+  expect(runtimeManifest?.schemaVersion).toBe('push-quality-e2e-runtime-v2');
   expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
   expect(evaluationProfile).not.toBeNull();
+  expect(evaluationProfile?.evaluatorCodes).toHaveLength(1);
   const password = readFileSync(passwordPath, 'utf8').trim();
   expect(password.length).toBeGreaterThanOrEqual(40);
 
@@ -269,6 +285,16 @@ test('DOD16 exposes the exact Push Quality scorecard, lineage and alert in Agent
       verdict: 'BLOCK',
       partialFailure: false,
     });
+    expect(completed.evaluatorPlan).toMatchObject({
+      profileId: evaluationProfile!.id,
+      profileFamilyId: evaluationProfile!.profileFamilyId,
+      profileVersion: evaluationProfile!.version,
+    });
+    expect(completed.evaluatorPlan?.bindings).toHaveLength(1);
+    expect(completed.evaluatorPlan?.bindings[0]).toMatchObject({
+      evaluatorCode: evaluationProfile!.evaluatorCodes[0],
+      taskType: 'CONFIGURABLE_EVALUATOR_EXECUTE',
+    });
     await expect(page.getByRole('group').filter({
       hasText: 'Аудит завершён. Итоговый вердикт: Заблокировано.',
     }).first()).toBeVisible();
@@ -359,9 +385,8 @@ test('DOD16 exposes the exact Push Quality scorecard, lineage and alert in Agent
         }),
       ]));
     expect(loadedScorecard.lineage).toMatchObject({
-      profileVersion: evaluationProfile!.version,
+      profileVersion: completed.evaluatorPlan!.profileVersion,
       ruleVersion: 'push-deterministic-rules-v1',
-      calibrationStatus: 'UNCALIBRATED',
       recommendationPolicyVersion: 'push-remediation-v1',
       sourceSha256: expectedSourceSha256,
       decisionVersion: 1,
@@ -372,8 +397,6 @@ test('DOD16 exposes the exact Push Quality scorecard, lineage and alert in Agent
       .toBeTruthy();
     expect(loadedScorecard.lineage.modelFingerprint)
       .toMatch(/^[0-9a-f]{64}$/);
-    expect(loadedScorecard.lineage.calibrationProfileVersion)
-      .toBeTruthy();
     expect(loadedScorecard.lineage.configFingerprint)
       .toMatch(/^[0-9a-f]{64}$/);
     expect(loadedScorecard.hardGateResults).toEqual([
@@ -417,8 +440,19 @@ test('DOD16 exposes the exact Push Quality scorecard, lineage and alert in Agent
     await expect(lineageSection).toContainText(
       'push-deterministic-rules-v1',
     );
-    await expect(lineageSection).toContainText('gpt-oss-20b-local-v1');
-    await expect(lineageSection).toContainText('gpt-oss-20b-ru-v16');
+    await expect(lineageSection).toContainText(
+      loadedScorecard.lineage.modelCapabilityProfileVersion!,
+    );
+    if (loadedScorecard.lineage.promptVersion) {
+      await expect(lineageSection).toContainText(
+        loadedScorecard.lineage.promptVersion,
+      );
+    }
+    if (loadedScorecard.lineage.rubricVersion) {
+      await expect(lineageSection).toContainText(
+        loadedScorecard.lineage.rubricVersion,
+      );
+    }
     await expect(lineageSection).toContainText(expectedSourceSha256);
     await expect(lineageSection).toContainText(uploaded.runId);
 

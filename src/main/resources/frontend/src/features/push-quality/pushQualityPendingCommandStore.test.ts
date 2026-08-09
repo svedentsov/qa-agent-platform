@@ -87,7 +87,7 @@ describe('pending push row command storage', () => {
       new RegExp(`^${PUSH_QUALITY_PENDING_COMMAND_PREFIX}`),
     ));
     expect(first.idempotencyKey).toMatch(
-      /^push-op-v3:row-create:g1:[0-9a-f-]{36}$/,
+      /^push-op-v1:row-create:g1:[0-9a-f-]{36}$/,
     );
   });
 

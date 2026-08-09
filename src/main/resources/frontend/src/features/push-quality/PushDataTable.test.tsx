@@ -5,7 +5,7 @@ import {
   render,
   screen,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ColumnDef } from '../../components/table';
 import {
   PUSH_DATA_TABLE_CONFIGURABLE_COLUMN_THRESHOLD,
@@ -72,6 +72,86 @@ describe('PushDataTable presentation policy', () => {
     expect(screen.queryByRole('button', { name: /Колонки:/ })).toBeNull();
   });
 
+  it('shows every loaded row by default', async () => {
+    const compactColumns = columns(4);
+    const rows = Array.from({ length: 75 }, (_, index) => ({
+      id: `row-${index + 1}`,
+      values: [`Row ${index + 1}`, '', '', ''],
+    }));
+
+    render(
+      <PushDataTable
+        tableId="push-all-rows-default-test"
+        ariaLabel="All rows table"
+        data={rows}
+        defaultColumns={compactColumns}
+        getItemId={item => item.id}
+      />,
+    );
+
+    expect(await screen.findByText('Row 75')).toBeTruthy();
+    expect(screen.getAllByRole('row')).toHaveLength(76);
+    expect(screen.getByRole('button', {
+      name: /75.*75/,
+    })).toBeTruthy();
+  });
+
+  it('honors an explicitly configured initial page size', async () => {
+    const compactColumns = columns(4);
+    const rows = Array.from({ length: 25 }, (_, index) => ({
+      id: `paged-row-${index + 1}`,
+      values: [`Paged row ${index + 1}`, '', '', ''],
+    }));
+
+    render(
+      <PushDataTable
+        tableId="push-explicit-page-size-test"
+        ariaLabel="Paged table"
+        data={rows}
+        defaultColumns={compactColumns}
+        getItemId={item => item.id}
+        pagination={{ initialPageSize: 10, pageSizeOptions: [10, 25] }}
+      />,
+    );
+
+    expect(await screen.findByText('Paged row 10')).toBeTruthy();
+    expect(screen.queryByText('Paged row 11')).toBeNull();
+    expect(screen.getAllByRole('row')).toHaveLength(11);
+  });
+
+  it('opens an interactive row with Enter or Space', async () => {
+    const compactColumns = columns(4);
+    const onRowClick = vi.fn();
+    const item = row(compactColumns.length);
+    render(
+      <PushDataTable
+        tableId="push-keyboard-row-test"
+        ariaLabel="Таблица с клавиатурной строкой"
+        data={[item]}
+        defaultColumns={compactColumns}
+        getItemId={entry => entry.id}
+        pagination={false}
+        onRowClick={onRowClick}
+      />,
+    );
+
+    const interactiveRow = document.querySelector(
+      '[data-table-row="true"][data-row-id="row-1"]',
+    ) as HTMLElement;
+    const interactiveCell = interactiveRow.querySelector(
+      '[role="cell"][tabindex="0"]',
+    ) as HTMLElement;
+    expect(interactiveRow.getAttribute('tabindex')).toBeNull();
+    expect(interactiveCell.tabIndex).toBe(0);
+
+    interactiveCell.focus();
+    fireEvent.keyDown(interactiveCell, { key: 'Enter' });
+    fireEvent.keyDown(interactiveCell, { key: ' ' });
+
+    expect(onRowClick).toHaveBeenNthCalledWith(1, item);
+    expect(onRowClick).toHaveBeenNthCalledWith(2, item);
+  });
+
   it('keeps column settings for tables at the large-table threshold', async () => {
     const largeColumns = columns(
       PUSH_DATA_TABLE_CONFIGURABLE_COLUMN_THRESHOLD,
@@ -93,6 +173,39 @@ describe('PushDataTable presentation policy', () => {
     expect(screen.queryByRole('columnheader', { name: 'Колонка 10' })).toBeNull();
     const table = screen.getByRole('table', { name: 'Крупная таблица' });
     expect(table.parentElement?.classList.contains('data-table-frame')).toBe(true);
+  });
+
+  it('places shared controls and column settings in one external toolbar', async () => {
+    const largeColumns = columns(
+      PUSH_DATA_TABLE_CONFIGURABLE_COLUMN_THRESHOLD,
+    );
+    render(
+      <PushDataTable
+        tableId="push-external-toolbar-test"
+        ariaLabel="Таблица с общей панелью"
+        data={[row(largeColumns.length)]}
+        defaultColumns={largeColumns}
+        getItemId={item => item.id}
+        pagination={false}
+        toolbar={{
+          left: <input aria-label="Поиск в таблице" />,
+          right: <button type="button">Обновить таблицу</button>,
+        }}
+      />,
+    );
+
+    expect(await screen.findByRole('textbox', {
+      name: 'Поиск в таблице',
+    })).toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Настройка колонок: 9 из 10',
+    })).toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Обновить таблицу',
+    })).toBeTruthy();
+    expect(screen.queryByRole('button', {
+      name: 'Колонки: отображается 9 из 10',
+    })).toBeNull();
   });
 
   it('routes vertical wheel navigation to the surrounding page', async () => {

@@ -51,7 +51,7 @@ describe('Push operation journal', () => {
     expect(replay.idempotencyKey).toBe(first.idempotencyKey);
     expect(next.generation).toBe(2);
     expect(next.idempotencyKey).toBe(
-      `push-op-v3:run-retry:g2:${secondUuid}`,
+      `push-op-v1:run-retry:g2:${secondUuid}`,
     );
   });
 

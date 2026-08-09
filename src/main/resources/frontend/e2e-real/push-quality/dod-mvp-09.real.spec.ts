@@ -20,6 +20,20 @@ type RunStatus = {
   verdict: string | null;
   failureCode: string | null;
   partialFailure: boolean;
+  evaluatorPlan: {
+    profileId: string;
+    profileFamilyId: string;
+    profileVersion: number;
+    publicationVersion: string;
+    executionPlanDigest: string;
+    bindings: Array<{
+      evaluatorCode: string;
+      evaluatorVersionId: string;
+      evaluatorVersion: number;
+      familyCode: string;
+      taskType: string;
+    }>;
+  } | null;
 };
 
 type RowDetail = {
@@ -40,7 +54,6 @@ type RowDetail = {
     profileVersion: string | null;
     modelCapabilityProfileVersion: string | null;
     modelFingerprint: string | null;
-    calibrationProfileVersion: string | null;
     recommendationPolicyVersion: string | null;
   };
   revisionHistory: Array<{
@@ -132,6 +145,7 @@ const runtimeManifestPath = resolve(
 );
 const runtimeManifest = enabled
   ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
+      schemaVersion: string;
       projects: Array<{ id: string; name: string; owner: string }>;
     }
   : null;
@@ -168,6 +182,9 @@ test(
   async ({ page, baseURL }, testInfo) => {
     test.setTimeout(10 * 60_000);
     expect(baseURL).toBe(expectedBaseUrl);
+    expect(runtimeManifest?.schemaVersion).toBe(
+      'push-quality-e2e-runtime-v2',
+    );
     expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
     expect(fixtureContract).toMatchObject({
       sha256: expectedSourceSha256,
@@ -294,6 +311,13 @@ test(
         partialFailure: false,
         sourceSha256: expectedSourceSha256,
       });
+      expect(completed.evaluatorPlan).not.toBeNull();
+      expect(completed.evaluatorPlan?.profileVersion)
+        .toBeGreaterThan(0);
+      expect(completed.evaluatorPlan?.bindings).toHaveLength(1);
+      expect(completed.evaluatorPlan?.bindings[0].taskType)
+        .toBe('CONFIGURABLE_EVALUATOR_EXECUTE');
+      const evaluationProfileVersion = completed.evaluatorPlan!.profileVersion;
 
       await expect(page.getByRole('heading', {
         name: 'Качество push-контента',
@@ -478,7 +502,7 @@ test(
       expect(selected?.content_revision_id).toMatch(/^[0-9a-f-]{36}$/i);
       expect(correctedRows.filter(row => row.row_evaluation_id))
         .toHaveLength(1);
-      expectVersionLineage(selected);
+      expectVersionLineage(selected, evaluationProfileVersion);
       expectFormulaEscaping(correctedRows);
 
       await page.getByRole('link', { name: 'К аудиту' }).click();
@@ -510,7 +534,9 @@ test(
         description: 'Скидка 70% действует только сегодня',
       });
       expectFormulaEscaping(annotatedRows);
-      for (const row of annotatedRows) expectVersionLineage(row);
+      for (const row of annotatedRows) {
+        expectVersionLineage(row, evaluationProfileVersion);
+      }
 
       const blocked = await captureExport(
         page,
@@ -568,7 +594,7 @@ test(
           runId: uploaded.runId,
           projectId,
           sourceSha256: expectedSourceSha256,
-          evaluationProfileVersion: 2,
+          evaluationProfileVersion,
           selectedRowCount: 6,
         },
         rowCount: 6,
@@ -580,8 +606,8 @@ test(
           && /^[0-9a-f]{64}$/i.test(row.modelFingerprint),
       )).toBe(true);
       expect(structuredJson.rows.every(
-        row => typeof row.calibrationProfileVersion === 'string'
-          && row.calibrationProfileVersion.length > 0,
+        row => Array.isArray(row.evaluatorResults)
+          && row.evaluatorResults.length === 1,
       )).toBe(true);
 
       const summary = await captureExport(
@@ -758,12 +784,13 @@ function expectFormulaEscaping(rows: Array<Record<string, string>>): void {
 
 function expectVersionLineage(
   row: Record<string, string> | undefined,
+  evaluationProfileVersion: number,
 ): void {
   expect(row).toBeDefined();
-  expect(row?.evaluation_profile_version).toBe('2');
+  expect(row?.evaluation_profile_version)
+    .toBe(String(evaluationProfileVersion));
   expect(row?.model_capability_profile_version).toMatch(/\S/);
   expect(row?.model_fingerprint).toMatch(/^[0-9a-f]{64}$/i);
-  expect(row?.calibration_profile_version).toMatch(/\S/);
   expect(row?.recommendation_policy_version).toMatch(/\S/);
 }
 

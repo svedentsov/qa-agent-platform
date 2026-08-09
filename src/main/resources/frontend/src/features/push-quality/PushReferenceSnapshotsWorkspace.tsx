@@ -285,7 +285,7 @@ export const PushReferenceSnapshotsWorkspace: React.FC = () => {
   return (
     <PushQualitySectionShell
       activeSection="references"
-      title="Источники истины для качества push-сообщений"
+      title="Источники истины"
       projectId={projectId}
       onProjectChange={changeProject}
     >

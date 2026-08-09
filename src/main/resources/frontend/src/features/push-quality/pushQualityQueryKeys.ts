@@ -1,5 +1,9 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { PushRowFilters } from './types';
+import type {
+  PushEvaluatorExecutionFilters,
+  PushEvaluatorFilters,
+} from './pushEvaluatorApi';
 
 /**
  * Push Quality resource identities are intentionally centralized. Factories
@@ -17,8 +21,65 @@ export const pushQualityKeys = {
   referenceSnapshot: (projectId: string, snapshotId: string) => (
     ['push-quality-reference-snapshot', projectId, snapshotId] as const
   ),
+  evaluatorCatalog: (
+    projectId: string,
+    filters: PushEvaluatorFilters,
+  ) => ['push-evaluator-catalog', projectId, filters] as const,
+  evaluatorDetail: (
+    projectId: string,
+    evaluatorCode: string,
+    policyVersion = 'current',
+  ) => (
+    [
+      'push-evaluator-detail',
+      projectId,
+      evaluatorCode,
+      policyVersion,
+    ] as const
+  ),
+  evaluatorUsage: (projectId: string, evaluatorCode: string) => (
+    ['push-evaluator-usage', projectId, evaluatorCode] as const
+  ),
+  evaluatorDefinition: (projectId: string, evaluatorCode: string) => (
+    ['push-evaluator-definition', projectId, evaluatorCode] as const
+  ),
+  evaluatorCapabilities: (projectId: string) => (
+    ['push-evaluator-capabilities', projectId] as const
+  ),
+  evaluatorPromptVersions: (projectId: string, evaluatorCode: string) => (
+    ['push-evaluator-prompt-versions', projectId, evaluatorCode] as const
+  ),
+  evaluatorPromptVersion: (
+    projectId: string,
+    evaluatorCode: string,
+    versionId: string,
+  ) => (
+    [
+      'push-evaluator-prompt-version',
+      projectId,
+      evaluatorCode,
+      versionId,
+    ] as const
+  ),
+  evaluatorExecutions: (
+    projectId: string,
+    evaluatorCode: string,
+    filters: PushEvaluatorExecutionFilters,
+  ) => (
+    ['push-evaluator-executions', projectId, evaluatorCode, filters] as const
+  ),
+  evaluatorExecution: (
+    projectId: string,
+    evaluatorCode: string,
+    runId: string,
+  ) => (
+    ['push-evaluator-execution', projectId, evaluatorCode, runId] as const
+  ),
   run: (runId: string | undefined) => (
     ['push-quality-run', runId] as const
+  ),
+  draftPreview: (runId: string | undefined) => (
+    ['push-quality-draft-preview', runId] as const
   ),
   scoreExplanation: (runId: string) => (
     ['push-quality-score-explanation', runId] as const
@@ -43,7 +104,15 @@ export const pushQualityKeys = {
     metricKey: string,
     from: string,
     to: string,
-  ) => ['push-quality-trends', projectId, metricKey, from, to] as const,
+    runId?: string,
+  ) => [
+    'push-quality-trends',
+    projectId,
+    metricKey,
+    from,
+    to,
+    runId ?? 'unversioned',
+  ] as const,
   operationalDashboardRoot: (projectId: string) => (
     ['push-quality-operational-dashboard', projectId] as const
   ),
@@ -162,6 +231,11 @@ export const pushQualityKeys = {
 /** Explicitly overrides the application-wide cross-key previous-data policy. */
 export const pushIdentityQuery = {
   placeholderData: undefined,
+  // Push audit screens must remain usable with the last successfully loaded
+  // project-scoped snapshot when the backend becomes temporarily unavailable.
+  // Query keys still isolate projects and resources, so no cross-key data is
+  // shown while the in-memory cache survives navigation for the app session.
+  gcTime: Infinity,
 } as const;
 
 export type PushQualityMutationEvent =

@@ -22,6 +22,13 @@ interface AppDetailsDrawerProps {
   modalType?: 'modal' | 'non-modal' | 'alert';
   closeLabel?: string;
   ariaLabel?: string;
+  headerActions?: ReactNode;
+  headerClassName?: string;
+  footerClassName?: string;
+  expanded?: boolean;
+  variant?: 'default' | 'peek';
+  restoreFocusTarget?: () => HTMLElement | null;
+  suppressRestoreFocusRingOnEscape?: boolean;
 }
 
 export const AppDetailsDrawer = ({
@@ -35,10 +42,21 @@ export const AppDetailsDrawer = ({
   modalType = 'modal',
   closeLabel = 'Закрыть панель',
   ariaLabel,
+  headerActions,
+  headerClassName,
+  footerClassName,
+  expanded = false,
+  variant = 'default',
+  restoreFocusTarget,
+  suppressRestoreFocusRingOnEscape = false,
 }: AppDetailsDrawerProps) => {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const restoreFocusTargetRef = useRef(restoreFocusTarget);
   const wasOpenRef = useRef(false);
+  const closedByEscapeRef = useRef(false);
+
+  restoreFocusTargetRef.current = restoreFocusTarget;
 
   if (open && !wasOpenRef.current) {
     const activeElement = document.activeElement instanceof HTMLElement
@@ -55,18 +73,30 @@ export const AppDetailsDrawer = ({
     const timer = window.setTimeout(() => closeButtonRef.current?.focus(), 0);
     return () => {
       window.clearTimeout(timer);
-      const focusTarget = previouslyFocusedRef.current;
+      const focusTarget = restoreFocusTargetRef.current?.()
+        ?? previouslyFocusedRef.current;
       previouslyFocusedRef.current = null;
       window.setTimeout(() => {
-        if (focusTarget?.isConnected) focusTarget.focus({ preventScroll: true });
+        if (!focusTarget?.isConnected) return;
+        if (closedByEscapeRef.current && suppressRestoreFocusRingOnEscape) {
+          focusTarget.dataset.suppressRestoredFocusRing = 'true';
+          focusTarget.addEventListener('blur', () => {
+            delete focusTarget.dataset.suppressRestoredFocusRing;
+          }, { once: true });
+        }
+        closedByEscapeRef.current = false;
+        focusTarget.focus({ preventScroll: true });
       }, 0);
     };
-  }, [open]);
+  }, [open, suppressRestoreFocusRingOnEscape]);
 
   useEffect(() => {
     if (!open || modalType !== 'non-modal') return undefined;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) onOpenChange(false);
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        closedByEscapeRef.current = true;
+        onOpenChange(false);
+      }
     };
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
@@ -74,23 +104,31 @@ export const AppDetailsDrawer = ({
 
   const content = (
     <>
-      <DrawerHeader>
+      <DrawerHeader className={headerClassName}>
         <DrawerHeaderTitle
           action={(
-            <Button
-              ref={closeButtonRef}
-              appearance="subtle"
-              icon={<Dismiss24Regular />}
-              aria-label={closeLabel}
-              onClick={() => onOpenChange(false)}
-            />
+            <div className={styles.drawerHeaderActions}>
+              {headerActions}
+              <Button
+                ref={closeButtonRef}
+                appearance="subtle"
+                icon={<Dismiss24Regular />}
+                aria-label={closeLabel}
+                title={closeLabel}
+                onClick={() => onOpenChange(false)}
+              />
+            </div>
           )}
         >
           {title}
         </DrawerHeaderTitle>
       </DrawerHeader>
       <DrawerBody className={styles.drawerBody}>{children}</DrawerBody>
-      {actions && <DrawerFooter className={styles.drawerActions}>{actions}</DrawerFooter>}
+      {actions && (
+        <DrawerFooter className={[styles.drawerActions, footerClassName].filter(Boolean).join(' ')}>
+          {actions}
+        </DrawerFooter>
+      )}
     </>
   );
 
@@ -103,7 +141,11 @@ export const AppDetailsDrawer = ({
         size={size}
         role="dialog"
         aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}
-        className={styles.nonModalDrawer}
+        className={[
+          styles.nonModalDrawer,
+          variant === 'peek' ? styles.peekDrawer : '',
+          variant === 'peek' && expanded ? styles.peekDrawerExpanded : '',
+        ].filter(Boolean).join(' ')}
       >
         {content}
       </InlineDrawer>

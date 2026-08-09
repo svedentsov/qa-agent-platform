@@ -58,7 +58,11 @@ import {
     PipelinesPage,
     ProfileComparisonPage,
     PromptsPage,
+    ProjectsPage,
     PushProfileBuilderPage,
+    PushEvaluatorDetailPage,
+    PushEvaluatorLibraryPage,
+    PushDictionariesPage,
     PushOperationalDashboardPage,
     PushPersonalizationLabPage,
     PushQualityPage,
@@ -136,12 +140,15 @@ type AppRoute = {
 
 const routes: AppRoute[] = [
     { path: '/audit', PageComponent: AuditPage },
+    { path: '/projects', PageComponent: ProjectsPage },
     { path: '/schedule', PageComponent: SchedulePage },
     { path: '/ai-agent-testing', PageComponent: AIAgentTestingPage },
     { path: '/ai-agent-testing/push-quality/profiles', PageComponent: PushProfileBuilderPage },
+    { path: '/ai-agent-testing/push-quality/evaluators', PageComponent: PushEvaluatorLibraryPage },
     { path: '/ai-agent-testing/push-quality/operations', PageComponent: PushOperationalDashboardPage },
     { path: '/ai-agent-testing/push-quality/personalization', PageComponent: PushPersonalizationLabPage },
     { path: '/ai-agent-testing/push-quality/references', PageComponent: PushReferenceSnapshotsPage },
+    { path: '/ai-agent-testing/push-quality/dictionaries', PageComponent: PushDictionariesPage },
     { path: '/ai-agent-testing/push-quality', PageComponent: PushQualityPage },
     { path: '/agents/builder', PageComponent: AgentBuilderPage },
     { path: '/agents', PageComponent: AgentsPage },
@@ -340,6 +347,17 @@ const PageRouter = () => {
         );
     }
 
+    const pushEvaluatorDetailMatch = pathname.match(
+        /^\/ai-agent-testing\/push-quality\/evaluators\/([^/]+)$/,
+    );
+    if (pushEvaluatorDetailMatch) {
+        return (
+            <PushEvaluatorDetailPage
+                evaluatorCode={decodeURIComponent(pushEvaluatorDetailMatch[1])}
+            />
+        );
+    }
+
     if (pathname.startsWith('/chat') || pathname === '/') {
         return <ChatPage />;
     }
@@ -353,7 +371,7 @@ const PageRouter = () => {
     }
 
     const pushRunMatch = pathname.match(
-        /^\/ai-agent-testing\/push-quality\/(?!(?:operations|personalization|profiles|references)$)([^/]+)$/,
+        /^\/ai-agent-testing\/push-quality\/(?!(?:dictionaries|evaluators|operations|personalization|profiles|references)$)([^/]+)$/,
     );
     if (pushRunMatch) {
         return (

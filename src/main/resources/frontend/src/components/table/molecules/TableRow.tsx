@@ -181,6 +181,15 @@ export const TableRow = <T,>({
     onSelect?.(e);
   }, [onSelect]);
 
+  const handleRowKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!onRowClick) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('button, a, input, textarea, select, [role="button"]')) return;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onRowClick(item);
+  }, [item, onRowClick]);
+
   return (
     <ContextMenu items={contextMenuItems}>
       <div
@@ -190,6 +199,7 @@ export const TableRow = <T,>({
         role="row"
         className={`${styles.tableRow} ${isSelected ? styles.selected : ''} ${isDetailing ? styles.detailing : ''} ${isProcessing ? styles.processing : ''}`}
         onAuxClick={handleAuxClick}
+        onKeyDown={handleRowKeyDown}
       >
         {visibleColumns.map(col => {
           if (col.key === 'checkbox') {
@@ -203,6 +213,7 @@ export const TableRow = <T,>({
                 {onSelect && (
                   <TableCheckbox
                     checked={isSelected}
+                    ariaLabel={`Выбрать строку ${getItemId(item)}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelect(e);
@@ -242,6 +253,7 @@ export const TableRow = <T,>({
               data-row-id={getItemId(item)}
               className={`${styles.cell} ${hasCheckboxColumn && col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.align === 'right' ? styles.cellRight : col.align === 'center' ? styles.cellCenter : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
               role="cell"
+              tabIndex={onRowClick && col.key === firstDataColumnKey ? 0 : undefined}
               onClick={handleRowClick}
               onMouseDown={handleMouseDown}
               onMouseEnter={handleMouseEnter}

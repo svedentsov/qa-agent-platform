@@ -110,3 +110,8 @@
     right: 0;
     z-index: 50;
 }
+
+.dropdownWrapperLeft {
+    right: auto;
+    left: 0;
+}

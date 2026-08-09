@@ -10,6 +10,7 @@ import {
   createPushRowEvaluation,
   deletePushEvaluation,
   downloadPushAnnotatedExport,
+  downloadPushDocumentExport,
   downloadPushExport,
   downloadPushSourceCsv,
   getPushAnnotatedExportUrl,
@@ -20,29 +21,22 @@ import {
   getPushHumanSummaryUrl,
   getPushMetricTrends,
   getPushProfileBuilderCatalog,
-  getPushProfileCalibrationJob,
   getPushProfileDraft,
-  getPushProfileDraftPrompt,
-  getPushProfileSyntheticPreviewCatalog,
   getPushRowDetail,
+  getPushScoreExplanation,
   getPushStructuredExportUrl,
   getTokenCosts,
   listPushProfileFamilies,
   listPushProfileVersions,
-  listPushProfileCalibrationJobs,
   listPushEvaluationHistory,
   makeDefaultPushProfileVersion,
   publishPushProfileDraft,
-  previewPushProfileDraft,
   rescorePushEvaluation,
   retirePushProfileVersion,
   reviewPushRow,
   retryPushEvaluation,
   retryPushRowEvaluation,
-  startPushProfileCalibration,
-  startPushProfileDevelopmentCheck,
   updatePushProfileDraft,
-  updatePushProfileDraftPrompt,
   validatePushProfileDraft,
 } from './api';
 import type {
@@ -71,7 +65,7 @@ describe('push quality command API', () => {
     vi.mocked(api.post).mockResolvedValue({ data: response });
 
     await expect(cancelPushEvaluation(response.runId))
-      .resolves.toBe(response);
+      .resolves.toEqual({ ...response, apiVersion: 'v1' });
     expect(api.post).toHaveBeenCalledWith(
       '/push-evaluations/run%2Fwith%20spaces/cancel',
     );
@@ -112,7 +106,7 @@ describe('push quality command API', () => {
     vi.mocked(api.post).mockResolvedValue({ data: response });
 
     await expect(rescorePushEvaluation('parent/run', 'rescore-key-1'))
-      .resolves.toBe(response);
+      .resolves.toEqual({ ...response, apiVersion: 'v1' });
     expect(api.post).toHaveBeenCalledWith(
       '/push-evaluations/parent%2Frun/rescore',
       undefined,
@@ -150,12 +144,61 @@ describe('push quality command API', () => {
       items: [],
     };
     vi.mocked(api.get).mockResolvedValue({ data: response });
-
     await expect(listPushEvaluationHistory('project/1', 2, 20))
-      .resolves.toBe(response);
+      .resolves.toEqual(response);
     expect(api.get).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluations?page=2&size=20',
+      '/projects/project%2F1/push-evaluations?page=0&size=60',
     );
+  });
+
+  it('paginates canonical v1 history without gaps or duplicates', async () => {
+    const item = (runId: string, createdAt: string) => ({
+      runId,
+      sourceSha256: 'a'.repeat(64),
+      sourceState: 'AVAILABLE',
+      status: 'COMPLETED',
+      progress: 1,
+      totalRows: 1,
+      processedRows: 1,
+      inputTokens: 0,
+      outputTokens: 0,
+      durationMillis: 1,
+      totalScore: 80,
+      verdict: 'PASS',
+      runType: 'INITIAL',
+      createdAt,
+      startedAt: createdAt,
+      updatedAt: createdAt,
+      completedAt: createdAt,
+      statusUrl: `/status/${runId}`,
+    });
+    const v1Items = [
+      item('v1-new', '2026-08-04T10:00:00Z'),
+      item('v1-old', '2026-08-04T08:00:00Z'),
+    ];
+    vi.mocked(api.get).mockImplementation(async endpoint => {
+      const query = new URL(endpoint, 'http://local').searchParams;
+      return { data: {
+        projectId: 'project-1',
+        page: Number(query.get('page')),
+        size: Number(query.get('size')),
+        totalItems: v1Items.length,
+        totalPages: 1,
+        items: v1Items,
+      } };
+    });
+    const pages = await Promise.all([0, 1, 2].map(page =>
+      listPushEvaluationHistory('project-1', page, 2)));
+
+    expect(pages.map(page => page.items.map(entry => entry.runId)))
+      .toEqual([
+        ['v1-new', 'v1-old'],
+        [],
+        [],
+      ]);
+    expect(pages.every(page => page.totalItems === 2)).toBe(true);
+    expect(new Set(pages.flatMap(page =>
+      page.items.map(entry => entry.runId))).size).toBe(2);
   });
 
   it('loads the shared token cost configuration for token tooltips', async () => {
@@ -344,156 +387,6 @@ describe('push quality command API', () => {
     );
   });
 
-  it('loads and updates one raw prompt through its separate typed endpoint', async () => {
-    const prompt = {
-      draftId: 'draft/1',
-      taskType: 'CLAIM_EXTRACT',
-      draftRevision: 5,
-      promptText: 'Проверь {{title}}.',
-    } as never;
-    vi.mocked(api.get).mockResolvedValue({ data: prompt });
-    vi.mocked(api.put).mockResolvedValue({ data: prompt });
-
-    await expect(getPushProfileDraftPrompt(
-      'project/1',
-      'draft/1',
-      'CLAIM_EXTRACT',
-    )).resolves.toEqual({
-      prompt,
-      etag: '"push-profile-draft-5"',
-    });
-    expect(api.get).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1'
-        + '/semantic-tasks/CLAIM_EXTRACT/prompt',
-    );
-
-    await expect(updatePushProfileDraftPrompt(
-      'project/1',
-      'draft/1',
-      'CLAIM_EXTRACT',
-      '"push-profile-draft-4"',
-      'Проверь {{title}}.',
-    )).resolves.toEqual({
-      prompt,
-      etag: '"push-profile-draft-5"',
-    });
-    expect(api.put).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1'
-        + '/semantic-tasks/CLAIM_EXTRACT/prompt',
-      { promptText: 'Проверь {{title}}.' },
-      { headers: { 'If-Match': '"push-profile-draft-4"' } },
-    );
-  });
-
-  it('starts and reloads durable prompt checks through typed endpoints', async () => {
-    const job = {
-      id: 'calibration/1',
-      taskType: 'CLAIM_EXTRACT',
-      status: 'QUEUED',
-      completed: 0,
-      total: 20,
-    } as never;
-    vi.mocked(api.post).mockResolvedValue({ data: job });
-    vi.mocked(api.get).mockResolvedValue({ data: [job] });
-
-    await expect(startPushProfileDevelopmentCheck(
-      'project/1',
-      'draft/1',
-      'CLAIM_EXTRACT',
-      'development-key-1',
-    )).resolves.toBe(job);
-    expect(api.post).toHaveBeenLastCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1'
-        + '/development-checks',
-      { taskType: 'CLAIM_EXTRACT' },
-      { headers: { 'Idempotency-Key': 'development-key-1' } },
-    );
-
-    await expect(startPushProfileCalibration(
-      'project/1',
-      'draft/1',
-      'CLAIM_EXTRACT',
-      'acceptance-key-1',
-    )).resolves.toBe(job);
-    expect(api.post).toHaveBeenLastCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1'
-        + '/calibrations',
-      { taskType: 'CLAIM_EXTRACT' },
-      { headers: { 'Idempotency-Key': 'acceptance-key-1' } },
-    );
-
-    await expect(listPushProfileCalibrationJobs(
-      'project/1',
-      'draft/1',
-      'CLAIM_EXTRACT',
-    )).resolves.toEqual([job]);
-    expect(api.get).toHaveBeenLastCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1'
-        + '/calibrations',
-      { params: { taskType: 'CLAIM_EXTRACT' } },
-    );
-
-    vi.mocked(api.get).mockResolvedValue({ data: job });
-    await expect(getPushProfileCalibrationJob(
-      'project/1',
-      'draft/1',
-      'calibration/1',
-    )).resolves.toBe(job);
-    expect(api.get).toHaveBeenLastCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1'
-        + '/calibrations/calibration%2F1',
-    );
-  });
-
-  it('loads synthetic examples and submits a private preview with fences', async () => {
-    const catalog = {
-      catalogVersion: 'push-profile-preview-catalog-v1',
-      examples: [],
-    } as never;
-    const preview = {
-      id: 'preview/1',
-      mode: 'PRIVATE',
-      score: 72,
-    } as never;
-    vi.mocked(api.get).mockResolvedValue({ data: catalog });
-    vi.mocked(api.post).mockResolvedValue({ data: preview });
-
-    await expect(getPushProfileSyntheticPreviewCatalog(
-      'project/1',
-      'draft/1',
-    )).resolves.toBe(catalog);
-    expect(api.get).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1'
-        + '/preview-examples',
-    );
-
-    await expect(previewPushProfileDraft(
-      'project/1',
-      'draft/1',
-      '"push-profile-draft-5"',
-      'preview-key-1',
-      {
-        mode: 'PRIVATE',
-        title: 'Заголовок',
-        description: 'Описание',
-      },
-    )).resolves.toBe(preview);
-    expect(api.post).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1/preview',
-      {
-        mode: 'PRIVATE',
-        title: 'Заголовок',
-        description: 'Описание',
-      },
-      {
-        headers: {
-          'If-Match': '"push-profile-draft-5"',
-          'Idempotency-Key': 'preview-key-1',
-        },
-      },
-    );
-  });
-
   it('uses immutable profile lifecycle endpoints with concurrency and idempotency', async () => {
     const version = {
       profileFamilyId: 'family/1',
@@ -601,6 +494,7 @@ describe('push quality command API', () => {
       .resolves.toEqual({
         ...response,
         etag: '"push-row-7"',
+        apiVersion: 'v1',
       });
     expect(api.get).toHaveBeenCalledWith(
       '/push-evaluations/run%2F1/rows/row%201'
@@ -617,7 +511,10 @@ describe('push quality command API', () => {
     vi.mocked(api.get).mockResolvedValue({ data: response });
 
     await expect(getPushRowDetail('run-1', 'row-1'))
-      .resolves.toEqual(response);
+      .resolves.toEqual({
+        ...response,
+        apiVersion: 'v1',
+      });
   });
 
   it('creates an immutable row evaluation with concurrency headers', async () => {
@@ -955,6 +852,82 @@ describe('push quality command API', () => {
           'X-Export-Token': 'download-token',
         },
       },
+    );
+  });
+
+  it('reads a historical score deep link through canonical v1', async () => {
+    const score = {
+      contractVersion: 'push-score-explanation-v1',
+      runId: 'v1-score-run',
+      totalScore: 61.5,
+    };
+    vi.mocked(api.get).mockResolvedValue({ data: score });
+
+    await expect(getPushScoreExplanation('v1-score-run'))
+      .resolves.toEqual(score);
+    expect(api.get).toHaveBeenCalledWith(
+      '/push-evaluations/v1-score-run/score-explanation',
+    );
+  });
+
+  it('reads a corrected export status and download through canonical v1', async () => {
+    const status = { exportId: 'export-3', status: 'COMPLETED' };
+    vi.mocked(api.get).mockResolvedValue({ data: status });
+    const fetchMock = vi.fn().mockResolvedValue(new Response('a,b\n3,4', {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv',
+          'Content-Disposition': 'attachment; filename="corrected-v1.csv"',
+        },
+      }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getPushExportStatus('v1-export-run', 'export-3'))
+      .resolves.toEqual(status);
+    await expect(downloadPushExport(
+      'v1-export-run',
+      'export-3',
+      'private-token',
+    )).resolves.toEqual(expect.objectContaining({
+      filename: 'corrected-v1.csv',
+    }));
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      '/api/v1/push-evaluations/v1-export-run/exports/export-3/download',
+    ]);
+  });
+
+  it('does not retry a document export through a retired transport route', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('summary', {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/plain',
+          'Content-Disposition': 'attachment; filename="summary.txt"',
+        },
+      }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(downloadPushDocumentExport(
+      '/api/v1/push-evaluations/v1-document-run/export/summary?severity=HIGH',
+      'snapshot-token',
+      'text/plain',
+    )).resolves.toEqual(expect.objectContaining({ filename: 'summary.txt' }));
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      '/api/v1/push-evaluations/v1-document-run/export/summary?severity=HIGH',
+    ]);
+  });
+
+  it('routes an unknown historical comparison to canonical v1', async () => {
+    const comparison = { populationCompatibilityStatus: 'COMPATIBLE' };
+    vi.mocked(api.get).mockResolvedValue({ data: comparison });
+
+    await expect(comparePushEvaluationRuns(
+      'project-3',
+      'baseline-3',
+      'candidate-3',
+    )).resolves.toEqual(comparison);
+    expect(api.get).toHaveBeenCalledWith(
+      '/projects/project-3/push-evaluations/compare?'
+        + 'baselineRunId=baseline-3&candidateRunId=candidate-3',
     );
   });
 });

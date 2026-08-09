@@ -1,5 +1,4 @@
 import {
-  Button,
   MessageBar,
   MessageBarBody,
   Spinner,
@@ -9,8 +8,14 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import React, { useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ApiError } from '../../api';
+import { Button } from '../../components/elements';
 import type { ColumnDef } from '../../components/table';
 import {
   AppDetailsDrawer,
@@ -30,17 +35,17 @@ import {
   reviewPushRow,
 } from './api';
 import { PushDataTable } from './PushDataTable';
-import { PushDevicePreview } from './PushDevicePreview';
 import type { PushSemanticExchange } from './pushQualityApiContract.generated';
+import type {
+  PushSemanticExchangeV1,
+} from './pushQualityAuditApiContract.generated';
 import { savePushDownload } from './pushQualityDownloads';
 import {
   formatPushDateTime,
-  formatPushReliability,
 } from './pushQualityFormatting';
 import type {
   PushAllowedAction,
   PushFindingDetail,
-  PushProfileEvaluationResult,
   PushReviewAction,
   PushRowDetail,
   PushRowEvaluationRequest,
@@ -79,6 +84,42 @@ type Props = {
   rowEvaluationId?: string;
 };
 
+const ROW_DETAIL_SECTIONS = [
+  {
+    id: 'overview',
+    label: 'Решение',
+    panelId: 'push-quality-row-section-overview',
+  },
+  {
+    id: 'checks',
+    label: 'Результаты проверок',
+    panelId: 'push-quality-row-section-checks',
+  },
+  {
+    id: 'review',
+    label: 'Действия и замечания',
+    panelId: 'push-quality-row-section-review',
+  },
+  {
+    id: 'exchanges',
+    label: 'Промпты и ответы',
+    panelId: 'llm-exchanges',
+  },
+  {
+    id: 'versions',
+    label: 'Версии',
+    panelId: 'push-quality-row-section-versions',
+  },
+] as const;
+
+type RowDetailSection = (typeof ROW_DETAIL_SECTIONS)[number]['id'];
+
+const rowDetailSectionFromHash = (hash: string): RowDetailSection => {
+  const panelId = decodeURIComponent(hash.replace(/^#/, ''));
+  return ROW_DETAIL_SECTIONS.find((section) => section.panelId === panelId)?.id
+    ?? 'overview';
+};
+
 const jsonText = (value: unknown): string => {
   try {
     return JSON.stringify(value ?? {}, null, 2);
@@ -108,60 +149,6 @@ const traceStateText = (state: string): string => ({
   UNAVAILABLE: 'Недоступно',
 }[state] ?? pushMachineValueLabel(state));
 
-const PROFILE_EVALUATION_LABELS: Record<string, {
-  title: string;
-  description: string;
-}> = {
-  claims: {
-    title: 'Факты и обещания',
-    description: 'Неподтверждённые утверждения и обещания',
-  },
-  language: {
-    title: 'Ясность и язык',
-    description: 'Понятность, естественность и связь заголовка с текстом',
-  },
-  tone: {
-    title: 'Давление и срочность',
-    description: 'Манипуляции, искусственная срочность и навязчивость',
-  },
-  verification: {
-    title: 'Подтверждение замечаний',
-    description: 'Насколько полно перепроверены найденные проблемы',
-  },
-  remediation: {
-    title: 'Рекомендации',
-    description: 'Наличие безопасного и применимого способа исправления',
-  },
-};
-
-const PROFILE_EVALUATION_EXPLANATIONS: Record<string, string> = {
-  NO_VERIFIED_DEFECTS: 'Подтверждённых проблем не найдено.',
-  VERIFIED_DEFECTS_REDUCED_SCORE:
-    'Подтверждённые проблемы снизили оценку этой проверки.',
-  MODEL_ABSTAINED:
-    'Модель не смогла дать надёжный результат; проверка не включена в итог.',
-  PROMPT_BINDING_MISMATCH:
-    'Использованный промпт не совпал с профилем; результат исключён.',
-  NO_CANDIDATES_TO_VERIFY:
-    'Проблем для дополнительного подтверждения не найдено.',
-  ALL_CANDIDATES_VERIFIED: 'Все найденные проблемы были перепроверены.',
-  VERIFIER_ABSTAINED_FOR_SOME_CANDIDATES:
-    'По части найденных проблем модель не дала надёжного ответа.',
-  NO_ACCEPTED_FINDINGS_TO_REMEDIATE:
-    'Подтверждённых проблем, для которых нужен совет, нет.',
-  SAFE_REMEDIATION_AVAILABLE:
-    'Для подтверждённых проблем подготовлены безопасные рекомендации.',
-};
-
-const PROFILE_EVALUATION_FORMULAS: Record<string, string> = {
-  VERIFIED_FINDING_PENALTY_V1:
-    '100 минус штрафы за подтверждённые проблемы',
-  VERIFIER_TERMINAL_COVERAGE_V1:
-    'Доля проблем, по которым удалось завершить перепроверку',
-  SAFE_REMEDIATION_COVERAGE_V1:
-    'Доля проблем с безопасной и применимой рекомендацией',
-};
-
 const metricNumber = (value: unknown): number | null => (
   typeof value === 'number' && Number.isFinite(value) ? value : null
 );
@@ -176,52 +163,66 @@ const metricRecord = (value: unknown): Record<string, unknown> | null => (
     : null
 );
 
-const profileEvaluationResults = (
+type PushEvaluatorResult = {
+  evaluatorCode: string;
+  evaluatorVersionId: string;
+  evaluatorVersion: number;
+  definitionDigest: string;
+  familyCode: string;
+  taskType: string;
+  status: 'COMPLETED' | 'ABSTAINED' | 'SKIPPED' | 'UNAVAILABLE' | 'FAILED';
+  applicable: boolean;
+  resultSchemaVersion: 'push-evaluator-result-envelope-v1';
+  outcomeCode: string | null;
+  safeSummaryCode: string;
+  score: number | null;
+  scoreContribution: number | null;
+  penaltyContribution: number | null;
+  decisionAuthority: string;
+};
+
+const evaluatorResultEnvelopes = (
   displayMetrics: Record<string, unknown>,
-): PushProfileEvaluationResult[] => {
-  const raw = displayMetrics.profileEvaluations;
+): PushEvaluatorResult[] => {
+  const raw = displayMetrics.evaluatorResults;
   if (!Array.isArray(raw)) return [];
-  return raw.flatMap((value): PushProfileEvaluationResult[] => {
+  return raw.flatMap((value): PushEvaluatorResult[] => {
     const item = metricRecord(value);
     if (!item) return [];
-    const code = metricText(item.code);
+    const evaluatorCode = metricText(item.evaluatorCode);
+    const evaluatorVersionId = metricText(item.evaluatorVersionId);
+    const evaluatorVersion = metricNumber(item.evaluatorVersion);
+    const definitionDigest = metricText(item.definitionDigest);
+    const familyCode = metricText(item.familyCode);
     const taskType = metricText(item.taskType);
     const status = metricText(item.status);
-    const configuredWeight = metricNumber(item.configuredWeightPercent);
-    const effectiveWeight = metricNumber(item.effectiveWeightPercent);
-    const formulaCode = metricText(item.formulaCode);
-    const explanationCode = metricText(item.explanationCode);
-    const expectedPromptVersion = metricText(item.expectedPromptVersion);
-    const expectedPromptDigest = metricText(item.expectedPromptDigest);
-    const bindingStatus = metricText(item.promptBindingStatus);
-    if (!code || !taskType || !status
-      || configuredWeight == null
-      || !formulaCode || !explanationCode
-      || !expectedPromptVersion || !expectedPromptDigest
-      || !bindingStatus) return [];
-    if (!['CALCULATED', 'NOT_APPLICABLE', 'UNAVAILABLE'].includes(status)
-      || !['MATCH', 'MISMATCH', 'NOT_CALLED'].includes(bindingStatus)) {
-      return [];
-    }
-    if (status === 'CALCULATED' && effectiveWeight == null) return [];
+    const resultSchemaVersion = metricText(item.resultSchemaVersion);
+    const safeSummaryCode = metricText(item.safeSummaryCode);
+    const decisionAuthority = metricText(item.decisionAuthority);
+    if (!evaluatorCode || !evaluatorVersionId || evaluatorVersion == null
+      || !Number.isInteger(evaluatorVersion) || evaluatorVersion < 1
+      || !definitionDigest || !familyCode || !taskType || !status
+      || resultSchemaVersion !== 'push-evaluator-result-envelope-v1'
+      || !safeSummaryCode || !decisionAuthority
+      || typeof item.applicable !== 'boolean') return [];
+    if (!['COMPLETED', 'ABSTAINED', 'SKIPPED', 'UNAVAILABLE', 'FAILED']
+      .includes(status)) return [];
     return [{
-      code,
+      evaluatorCode,
+      evaluatorVersionId,
+      evaluatorVersion,
+      definitionDigest,
+      familyCode,
       taskType,
-      status: status as PushProfileEvaluationResult['status'],
+      status: status as PushEvaluatorResult['status'],
+      applicable: item.applicable,
+      resultSchemaVersion,
+      outcomeCode: metricText(item.outcomeCode),
+      safeSummaryCode,
       score: metricNumber(item.score),
-      configuredWeightPercent: configuredWeight,
-      effectiveWeightPercent: effectiveWeight,
-      contribution: metricNumber(item.contribution),
-      acceptedFindingCount: metricNumber(item.acceptedFindingCount) ?? 0,
-      candidateCount: metricNumber(item.candidateCount) ?? 0,
-      formulaCode,
-      explanationCode,
-      expectedPromptVersion,
-      expectedPromptDigest,
-      actualPromptVersion: metricText(item.actualPromptVersion),
-      actualPromptDigest: metricText(item.actualPromptDigest),
-      promptBindingStatus:
-        bindingStatus as PushProfileEvaluationResult['promptBindingStatus'],
+      scoreContribution: metricNumber(item.scoreContribution),
+      penaltyContribution: metricNumber(item.penaltyContribution),
+      decisionAuthority,
     }];
   });
 };
@@ -230,177 +231,143 @@ const profileNumberText = (value: number | null): string => value == null
   ? 'Не участвует'
   : value.toLocaleString('ru-RU', { maximumFractionDigits: 3 });
 
-const ProfileEvaluationBreakdown: React.FC<{
+const EVALUATOR_RESULT_STATUS_LABELS: Record<PushEvaluatorResult['status'], string> = {
+  COMPLETED: 'Рассчитано',
+  ABSTAINED: 'Модель воздержалась',
+  SKIPPED: 'Неприменимо',
+  UNAVAILABLE: 'Нет результата',
+  FAILED: 'Ошибка выполнения',
+};
+
+const EvaluatorResultBreakdown: React.FC<{
   detail: PushRowDetail;
-}> = ({ detail }) => {
-  const results = profileEvaluationResults(detail.displayMetrics);
-  const scoreDefinition = metricText(
-    detail.displayMetrics.scoreDefinitionVersion,
-  );
-  if (results.length === 0 && scoreDefinition !== 'push-profile-soft-score-v1') {
-    return null;
-  }
+  onOpenEvaluator: (evaluatorCode: string) => void;
+}> = ({ detail, onOpenEvaluator }) => {
+  const results = evaluatorResultEnvelopes(detail.displayMetrics);
+  if (results.length === 0) return null;
   return (
     <section
       className={styles.panel}
-      aria-labelledby="profile-evaluation-breakdown-title"
-      data-profile-evaluation-breakdown
+      aria-labelledby="evaluator-result-breakdown-title"
+      data-evaluator-result-breakdown
     >
       <div className={styles.panelHeading}>
         <div>
-          <span>Оценки выбранного профиля</span>
-          <h2 id="profile-evaluation-breakdown-title">
-            Как посчитана оценка строки
+          <span>Конфигурируемые проверки</span>
+          <h2 id="evaluator-result-breakdown-title">
+            Результаты закреплённого набора evaluators
           </h2>
         </div>
-        <strong>{profileNumberText(detail.qualityScore)} из 100</strong>
+        <strong>{results.length}</strong>
       </div>
       <MessageBar intent="info">
         <MessageBarBody>
-          Каждая проверка получает свою оценку и вес. Если проверка здесь
-          неприменима или модель не дала надёжный ответ, она не подменяется
-          числом 100: её вес распределяется между рассчитанными проверками.
+          Показаны только evaluator-версии из неизменяемого снимка запуска.
+          Отсутствующий runtime не заменяется legacy-проверкой.
         </MessageBarBody>
       </MessageBar>
-      {results.length === 0 ? (
-        <MessageBar intent="warning">
-          <MessageBarBody>
-            Этот запуск не сохранил детализацию пяти профильных проверок.
-            Повторите аудит актуальной версией, чтобы увидеть расчёт.
-          </MessageBarBody>
-        </MessageBar>
-      ) : (
-        <div className={styles.profileEvaluationGrid}>
-          {results.map((result) => {
-            const label = PROFILE_EVALUATION_LABELS[result.code] ?? {
-              title: result.code,
-              description: pushMachineValueLabel(result.taskType),
-            };
-            const calculated = result.status === 'CALCULATED';
-            return (
-              <article
-                key={result.code}
-                className={styles.profileEvaluationCard}
-                data-profile-evaluation={result.code}
-                data-evaluation-status={result.status}
+      <PushDataTable<PushEvaluatorResult>
+        ariaLabel="Результаты конфигурируемых проверок"
+        tableId="push-quality-evaluator-results"
+        configurable
+        compact={false}
+        data={results}
+        getItemId={(result) => result.evaluatorCode}
+        defaultColumns={[
+          {
+            key: 'evaluator', label: 'Проверка', width: 'minmax(230px, 1.4fr)',
+            sortable: false, visible: true, order: 0,
+            render: (result) => <div
+              data-evaluator-result={result.evaluatorCode}
+              data-evaluator-result-status={result.status}
+              data-evaluator-version={result.evaluatorVersion}
+            >
+              <button
+                type="button"
+                className={styles.evaluatorRuleLink}
+                aria-label={`Открыть определение ${result.evaluatorCode}`}
+                onClick={() => onOpenEvaluator(result.evaluatorCode)}
               >
-                <header>
-                  <div>
-                    <span>{label.description}</span>
-                    <h3>{label.title}</h3>
-                  </div>
-                  <strong>
-                    {result.status === 'CALCULATED'
-                      ? 'Рассчитано'
-                      : result.status === 'NOT_APPLICABLE'
-                        ? 'Не применимо'
-                        : 'Нет результата'}
-                  </strong>
-                </header>
-                <div className={styles.profileEvaluationFormula}>
-                  <strong>{profileNumberText(result.score)}</strong>
-                  {calculated && (
-                    <>
-                      <span>
-                        × {profileNumberText(result.effectiveWeightPercent)}%
-                      </span>
-                      <span>=</span>
-                      <strong>
-                        {profileNumberText(result.contribution)} балла
-                      </strong>
-                    </>
-                  )}
-                </div>
-                <p>
-                  {PROFILE_EVALUATION_EXPLANATIONS[result.explanationCode]
-                    ?? pushReasonLabel(result.explanationCode)}
-                </p>
-                <dl className={styles.profileEvaluationFacts}>
-                  <div>
-                    <dt>Вес в профиле</dt>
-                    <dd>{profileNumberText(
-                      result.configuredWeightPercent,
-                    )}%</dd>
-                  </div>
-                  <div>
-                    <dt>Фактический вес</dt>
-                    <dd>{profileNumberText(result.effectiveWeightPercent)}%</dd>
-                  </div>
-                  <div>
-                    <dt>Проверено проблем</dt>
-                    <dd>
-                      {result.acceptedFindingCount.toLocaleString('ru-RU')}
-                      {' из '}
-                      {result.candidateCount.toLocaleString('ru-RU')}
-                    </dd>
-                  </div>
-                </dl>
-                <small className={styles.profileFormulaDescription}>
-                  {PROFILE_EVALUATION_FORMULAS[result.formulaCode]
-                    ?? result.formulaCode}
-                </small>
-                <details className={styles.profilePromptBinding}>
-                  <summary>Какой промпт использован</summary>
-                  <dl>
-                    <div>
-                      <dt>Ожидался из профиля</dt>
-                      <dd><code>{result.expectedPromptVersion}</code></dd>
-                    </div>
-                    <div>
-                      <dt>Фактически использован</dt>
-                      <dd>
-                        {result.actualPromptVersion
-                          ? <code>{result.actualPromptVersion}</code>
-                          : 'Вызова не было'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Сверка</dt>
-                      <dd data-prompt-binding={result.promptBindingStatus}>
-                        {result.promptBindingStatus === 'MATCH'
-                          ? 'Совпадает с профилем'
-                          : result.promptBindingStatus === 'MISMATCH'
-                            ? 'Не совпадает — результат исключён'
-                            : 'Вызова не было'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Отпечаток в профиле</dt>
-                      <dd title={result.expectedPromptDigest}>
-                        <code>{shortFingerprint(
-                          result.expectedPromptDigest,
-                        )}</code>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Отпечаток вызова</dt>
-                      <dd title={result.actualPromptDigest ?? undefined}>
-                        <code>{shortFingerprint(result.actualPromptDigest)}</code>
-                      </dd>
-                    </div>
-                  </dl>
-                  <a href="#llm-exchanges">
-                    Открыть полный отправленный запрос и ответ ниже
-                  </a>
-                </details>
-              </article>
-            );
-          })}
-        </div>
-      )}
+                {result.evaluatorCode}
+              </button>
+            </div>,
+          },
+          {
+            key: 'family', label: 'Семейство / версия', width: '180px',
+            sortable: false, visible: true, order: 1,
+            render: (result) => `${result.familyCode} · v${result.evaluatorVersion}`,
+          },
+          {
+            key: 'status', label: 'Статус', width: '150px',
+            sortable: false, visible: true, order: 2,
+            render: (result) => EVALUATOR_RESULT_STATUS_LABELS[result.status],
+          },
+          {
+            key: 'score', label: 'Оценка', width: '100px', align: 'right',
+            sortable: false, visible: true, order: 3,
+            render: (result) => profileNumberText(result.score),
+          },
+          {
+            key: 'contribution', label: 'Вклад / штраф', width: '140px', align: 'right',
+            sortable: false, visible: true, order: 4,
+            render: (result) => `${profileNumberText(result.scoreContribution)} / ${profileNumberText(result.penaltyContribution)}`,
+          },
+          {
+            key: 'details', label: 'Линия аудита', width: 'minmax(280px, 1.8fr)',
+            sortable: false, visible: true, order: 5,
+            render: (result) => <details>
+              <summary>{pushReasonLabel(result.safeSummaryCode)}</summary>
+              <dl>
+                <div><dt>Тип проверки</dt><dd>{pushMachineValueLabel(result.taskType)}</dd></div>
+                <div><dt>Результат</dt><dd>{result.outcomeCode ? pushMachineValueLabel(result.outcomeCode) : 'Нет ответа'}</dd></div>
+                <div><dt>Допуск к оценке</dt><dd>{result.applicable ? 'Да' : 'Нет'}</dd></div>
+                <div><dt>Полномочие</dt><dd><code>{result.decisionAuthority}</code></dd></div>
+                <div><dt>Версия definition</dt><dd><code>{shortFingerprint(result.definitionDigest)}</code></dd></div>
+                <div><dt>Идентификатор версии</dt><dd><code>{result.evaluatorVersionId}</code></dd></div>
+              </dl>
+            </details>,
+          },
+        ]}
+      />
     </section>
   );
 };
 
+const semanticStageName = (stage: PushSemanticStageDetail): string => (
+  stage.evaluatorCode ?? pushMachineValueLabel(stage.taskType)
+);
+
+const semanticStageVersion = (stage: PushSemanticStageDetail): string | null => (
+  typeof stage.evaluatorVersion === 'number'
+    ? `v${stage.evaluatorVersion}`
+    : null
+);
+
+const semanticStagePromptVersion = (
+  stage: PushSemanticStageDetail,
+): string => stage.evaluatorPromptVersion ?? stage.promptVersion;
+
+const semanticStageLabel = (stage: PushSemanticStageDetail): string => [
+  semanticStageName(stage),
+  semanticStageVersion(stage),
+].filter(Boolean).join(' · ');
+
 const SEMANTIC_STAGE_COLUMNS: ColumnDef<PushSemanticStageDetail>[] = [
   {
-    key: 'taskType',
-    label: 'Задача',
+    key: 'evaluatorCode',
+    label: 'Проверка / задача',
     width: 'minmax(220px, 1.1fr)',
     sortable: true,
     visible: true,
     order: 0,
-    render: stage => pushMachineValueLabel(stage.taskType),
+    render: stage => stage.evaluatorCode ? (
+      <span>
+        <code>{stage.evaluatorCode}</code>
+        {semanticStageVersion(stage)
+          ? ` · ${semanticStageVersion(stage)}`
+          : ''}
+      </span>
+    ) : pushMachineValueLabel(stage.taskType),
   },
   {
     key: 'attemptNumber',
@@ -459,10 +426,13 @@ const SEMANTIC_STAGE_COLUMNS: ColumnDef<PushSemanticStageDetail>[] = [
   {
     key: 'promptVersion',
     label: 'Версия промпта',
-    width: '160px',
+    width: 'minmax(220px, 1.25fr)',
     sortable: true,
     visible: true,
     order: 6,
+    render: stage => (
+      <code>{semanticStagePromptVersion(stage)}</code>
+    ),
   },
   {
     key: 'rubricVersion',
@@ -479,14 +449,6 @@ const SEMANTIC_STAGE_COLUMNS: ColumnDef<PushSemanticStageDetail>[] = [
     sortable: true,
     visible: false,
     order: 8,
-  },
-  {
-    key: 'calibrationProfileVersion',
-    label: 'Профиль калибровки',
-    width: '190px',
-    sortable: true,
-    visible: false,
-    order: 9,
   },
   {
     key: 'inputTokens',
@@ -714,7 +676,6 @@ const FindingCard: React.FC<{
           <span>
             {pushMachineValueLabel(finding.source)}
             {' · '}{pushMachineValueLabel(finding.verificationStatus)}
-            {' · '}{pushMachineValueLabel(finding.calibrationStatus)}
           </span>
         </div>
         <span data-resolution={finding.resolution}>
@@ -774,13 +735,16 @@ const FindingCard: React.FC<{
 };
 
 const SemanticExchangeContent: React.FC<{
-  exchange: PushSemanticExchange;
-}> = ({ exchange }) => (
+  exchange: PushSemanticExchange | PushSemanticExchangeV1;
+  stage: PushSemanticStageDetail | null;
+}> = ({ exchange, stage }) => (
   <section className={styles.traceViewer} aria-live="polite">
     <div className={styles.traceHeading}>
       <div>
         <span>
-          {pushMachineValueLabel(exchange.taskType)} · попытка №{
+          {stage
+            ? semanticStageLabel(stage)
+            : pushMachineValueLabel(exchange.taskType)} · попытка №{
             exchange.attemptNumber
           }
         </span>
@@ -948,9 +912,15 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
     retry: false,
     ...pushIdentityQuery,
   });
+  const selectedStage = detail.semanticStages.find(
+    stage => stage.stageAttemptId === selectedAttemptId,
+  ) ?? null;
 
   return (
-  <article className={styles.panel} id="llm-exchanges">
+  <article
+    className={`${styles.panel} ${styles.sectionAnchor}`}
+    id="llm-exchanges"
+  >
     <div className={styles.panelHeading}>
       <div>
         <span>LLM-проверки этой строки</span>
@@ -983,17 +953,6 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
         </dd>
       </div>
       <div>
-        <dt>Калибровка</dt>
-        <dd>
-          {detail.lineage.calibrationStatus
-            ? pushMachineValueLabel(detail.lineage.calibrationStatus)
-            : 'Статус калибровки недоступен'}
-          {' · '}
-          {detail.lineage.calibrationProfileVersion
-            ?? 'профиль не указан'}
-        </dd>
-      </div>
-      <div>
         <dt>Политика кеша / результат</dt>
         <dd>
           {pushMachineValueLabel(detail.semanticCachePolicy)}
@@ -1001,35 +960,6 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
         </dd>
       </div>
     </dl>
-
-    <div className={styles.provenanceBlock}>
-      <h3>Проверка и откалиброванная надёжность</h3>
-      {detail.findings.length === 0 ? (
-        <p className={styles.empty}>
-          Число недоступно: замечания для этой версии отсутствуют.
-        </p>
-      ) : (
-        <ul className={styles.provenanceList}>
-          {detail.findings.map((finding) => (
-            <li key={finding.id}>
-              <div>
-                <strong>{finding.ruleCode}</strong>
-                <span>
-                  Проверка: {
-                    pushMachineValueLabel(finding.verificationStatus)
-                  }
-                  {' · калибровка: '}
-                  {pushMachineValueLabel(finding.calibrationStatus)}
-                </span>
-              </div>
-              <strong>
-                {formatPushReliability(finding.calibratedReliability)}
-              </strong>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
 
     <div className={styles.provenanceBlock}>
       <h3>
@@ -1065,16 +995,16 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
                   : 'secondary'}
                 aria-pressed={selectedAttemptId === stage.stageAttemptId}
                 aria-label={`Показать промпт и ответ: ${
-                  pushMachineValueLabel(stage.taskType)
+                  semanticStageLabel(stage)
                 } · попытка №${stage.attemptNumber} · версия промпта ${
-                  stage.promptVersion ?? 'не зафиксирована'
+                  semanticStagePromptVersion(stage)
                 }`}
                 onClick={() => setSelectedAttemptId(stage.stageAttemptId)}
               >
                 <span className={styles.traceAttemptButtonContent}>
-                  <span>{pushMachineValueLabel(stage.taskType)} · №{stage.attemptNumber}</span>
+                  <span>{semanticStageLabel(stage)} · №{stage.attemptNumber}</span>
                   <small>
-                    Промпт: {stage.promptVersion ?? 'версия не зафиксирована'}
+                    Промпт: {semanticStagePromptVersion(stage)}
                   </small>
                 </span>
               </Button>
@@ -1100,7 +1030,10 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
         </MessageBar>
       )}
       {exchangeQuery.data && (
-        <SemanticExchangeContent exchange={exchangeQuery.data} />
+        <SemanticExchangeContent
+          exchange={exchangeQuery.data}
+          stage={selectedStage}
+        />
       )}
     </div>
   </article>
@@ -1214,23 +1147,6 @@ const ImprovementPlanSection: React.FC<{ detail: PushRowDetail }> = ({
                     </dd>
                   </div>
                   <div>
-                    <dt>Историческая точность</dt>
-                    <dd>
-                      {pushMachineValueLabel(finding.calibrationStatus)}
-                      {' · '}
-                      {finding.calibratedReliability == null
-                        ? 'число недоступно'
-                        : `нижняя граница ${
-                          formatPushReliability(
-                            finding.calibratedReliability,
-                          )
-                        }`}
-                      {' · '}
-                      {finding.calibrationProfileVersion
-                        ?? 'профиль не указан'}
-                    </dd>
-                  </div>
-                  <div>
                     <dt>Версия определения</dt>
                     <dd>
                       {remediation.definitionVersion ?? 'Нет данных'}
@@ -1281,6 +1197,9 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
   const [createdExport, setCreatedExport] = useState<Awaited<
     ReturnType<typeof createCorrectedPushExport>
   > | null>(null);
+  const [selectedSection, setSelectedSection] = useState<RowDetailSection>(
+    () => rowDetailSectionFromHash(window.location.hash),
+  );
   const pendingRecoveryScope = useRef<string | null>(null);
   const queryKey = pushQualityKeys.row(runId, rowId, rowEvaluationId);
   const detailQuery = useQuery({
@@ -1345,6 +1264,10 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
     retry: false,
     ...pushIdentityQuery,
   });
+  const evaluatorProjectIdRef = useRef('');
+  if (runStatusQuery.data?.projectId) {
+    evaluatorProjectIdRef.current = runStatusQuery.data.projectId;
+  }
   const selectedRevision = detail?.revisionHistory.find(
     (revision) => revision.rowEvaluationId === detail.rowEvaluationId,
   );
@@ -1725,6 +1648,43 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
     ? action(detail, 'RETRY_TECHNICAL_FAILURE')
     : undefined;
 
+  const selectRowDetailSection = useCallback((sectionId: string) => {
+    const section = ROW_DETAIL_SECTIONS.find((item) => item.id === sectionId);
+    if (!section) return;
+    setSelectedSection(section.id);
+    navigate(
+      `${window.location.pathname}${window.location.search}#${section.panelId}`,
+    );
+    window.requestAnimationFrame(() => {
+      document.getElementById(section.panelId)?.scrollIntoView?.({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
+  }, [navigate]);
+
+  useEffect(() => {
+    const syncSectionFromHash = () => {
+      const nextSection = rowDetailSectionFromHash(window.location.hash);
+      setSelectedSection(nextSection);
+      if (!window.location.hash) return;
+      const panelId = ROW_DETAIL_SECTIONS.find(
+        (section) => section.id === nextSection,
+      )?.panelId;
+      window.requestAnimationFrame(() => {
+        if (panelId) {
+          document.getElementById(panelId)?.scrollIntoView?.({
+            behavior: 'smooth',
+            block: 'start',
+          });
+        }
+      });
+    };
+    syncSectionFromHash();
+    window.addEventListener('hashchange', syncSectionFromHash);
+    return () => window.removeEventListener('hashchange', syncSectionFromHash);
+  }, [detail?.rowEvaluationId]);
+
   return (
     <PushQualitySectionShell
       activeSection="audits"
@@ -1732,6 +1692,13 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
         ? `Строка #${detail.rowNumber} · ${detail.maskedUserId}`
         : 'Оценка push-сообщения'}
       projectId={runStatusQuery.data?.projectId ?? ''}
+      breadcrumbFileName={
+        runStatusQuery.data?.sourceFilename
+        ?? (runStatusQuery.data?.sourceSha256
+          ? `CSV · ${runStatusQuery.data.sourceSha256.slice(0, 12)}`
+          : null)
+      }
+      breadcrumbFileHref={`/ai-agent-testing/push-quality/${encodeURIComponent(runId)}?view=overview`}
       onProjectChange={(nextProjectId) => navigate(
         `/ai-agent-testing/push-quality${
           nextProjectId
@@ -1740,20 +1707,25 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
         }`,
       )}
       actions={(
-        <Button
-          as="a"
-          href={`/ai-agent-testing/push-quality/${encodeURIComponent(runId)}?${
+        <a
+          className={styles.backLink}
+          href={`/ai-agent-testing/push-quality/${encodeURIComponent(runId)}${
             runStatusQuery.data?.projectId
-              ? `projectId=${encodeURIComponent(
+              ? `?projectId=${encodeURIComponent(
                 runStatusQuery.data.projectId,
-              )}&`
+              )}`
               : ''
-          }view=score`}
-          appearance="secondary"
+          }#push-quality-section-score`}
         >
           К общей оценке
-        </Button>
+        </a>
       )}
+      contextNavigation={{
+        ariaLabel: 'Разделы строки аудита',
+        selectedValue: selectedSection,
+        items: [...ROW_DETAIL_SECTIONS],
+        onSelect: selectRowDetailSection,
+      }}
     >
       <div className={styles.page} data-push-quality-row-page>
       <div
@@ -1801,7 +1773,8 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
             )}
 
             <section
-              className={styles.decisionGrid}
+              className={`${styles.decisionGrid} ${styles.sectionAnchor}`}
+              id="push-quality-row-section-overview"
               aria-label="Решение по этой строке"
             >
               <article>
@@ -1840,7 +1813,22 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
               </article>
             </section>
 
-            <ProfileEvaluationBreakdown detail={detail} />
+            <section
+              className={`${styles.sectionStack} ${styles.sectionAnchor}`}
+              id="push-quality-row-section-checks"
+              aria-label="Результаты проверок"
+            >
+              <EvaluatorResultBreakdown
+                detail={detail}
+                onOpenEvaluator={(evaluatorCode) => navigate(
+                  '/ai-agent-testing/push-quality/evaluators?'
+                    + new URLSearchParams({
+                      projectId: evaluatorProjectIdRef.current,
+                      peek: evaluatorCode,
+                    }).toString(),
+                )}
+              />
+            </section>
 
             {detail.content && detail.sourceState !== 'EXPIRED' && (
               <section className={styles.panel}>
@@ -1856,17 +1844,14 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
                 <p className={styles.messageBody}>
                   {detail.content.description}
                 </p>
-                <PushDevicePreview
-                  title={detail.content.title}
-                  description={detail.content.description}
-                  initialPlatform={detail.platform === 'IOS'
-                    ? 'IOS'
-                    : 'ANDROID'}
-                />
               </section>
             )}
 
-            <section className={styles.panel} aria-labelledby="row-actions-title">
+            <section
+              className={`${styles.panel} ${styles.sectionAnchor}`}
+              id="push-quality-row-section-review"
+              aria-labelledby="row-actions-title"
+            >
               <div className={styles.panelHeading}>
                 <div>
                   <span>Действия, разрешённые сервером</span>
@@ -2324,7 +2309,10 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
               </div>
             </section>
 
-            <section className={styles.panel}>
+            <section
+              className={`${styles.panel} ${styles.sectionAnchor}`}
+              id="push-quality-row-section-versions"
+            >
               <div className={styles.panelHeading}>
                 <div>
                   <span>Неизменяемая история</span>

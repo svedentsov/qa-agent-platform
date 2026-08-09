@@ -155,14 +155,11 @@ describe('PushSourceRowsTable request budget', () => {
     })).toBeTruthy();
 
     const pageSizeButton = await screen.findByRole('button', {
-      name: 'Изменить количество отображаемых строк: 0-50 из 200 строк показано',
+      name: 'Изменить количество отображаемых строк: 0-200 из 200 строк показано',
     });
-    vi.mocked(pushApi.getPushEvaluationRows).mockClear();
     fireEvent.click(pageSizeButton);
-    fireEvent.click(screen.getByRole('menuitem', { name: '200 строк' }));
-
-    await waitFor(() => expect(pushApi.getPushEvaluationRows)
-      .toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('menuitem', { name: 'Все строки' })).toBeTruthy();
+    expect(pushApi.getPushEvaluationRows).toHaveBeenCalledTimes(1);
     expect(pushApi.getPushEvaluationRows).toHaveBeenCalledWith(
       RUN_A,
       {},
@@ -173,6 +170,65 @@ describe('PushSourceRowsTable request budget', () => {
     );
     expect(await screen.findByText('#200')).toBeTruthy();
     expect(pushApi.getPushRowDetail).not.toHaveBeenCalled();
+  });
+
+  it('uses the shared table search and sends selected filters to the rows API', async () => {
+    vi.mocked(pushApi.getPushEvaluationRows).mockImplementation(
+      async (runId) => page(runId, 2, 2),
+    );
+    const client = queryClient();
+    render(table(client, RUN_A, false));
+
+    expect(await screen.findByText('#1')).toBeTruthy();
+    expect(screen.getByText('#2')).toBeTruthy();
+
+    fireEvent.change(screen.getByRole('searchbox', {
+      name: 'Поиск по строкам на текущей странице',
+    }), { target: { value: 'Description 2' } });
+
+    expect(screen.queryByText('#1')).toBeNull();
+    expect(screen.getByText('#2')).toBeTruthy();
+
+    vi.mocked(pushApi.getPushEvaluationRows).mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Фильтры строк' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Нужна проверка' }));
+
+    await waitFor(() => expect(pushApi.getPushEvaluationRows)
+      .toHaveBeenCalledTimes(1));
+    expect(pushApi.getPushEvaluationRows).toHaveBeenCalledWith(
+      RUN_A,
+      { effectiveVerdict: 'REVIEW' },
+      0,
+      200,
+      `snapshot-${RUN_A}`,
+      false,
+    );
+  });
+
+  it('shows icons on every action button above the source rows table', async () => {
+    vi.mocked(pushApi.getPushEvaluationRows).mockImplementation(
+      async (runId, _filters, _page, size) => page(runId, size, 1),
+    );
+    const client = queryClient();
+    render(table(client, RUN_A, false));
+
+    expect(await screen.findByText('#1')).toBeTruthy();
+
+    const actionNames = [
+      'Скачать CSV строк файла',
+      'Скачать JSON оценки',
+      'Скачать план исправлений',
+      'Скачать текстовый отчёт',
+    ];
+    actionNames.forEach((name) => {
+      expect(screen.getByRole('button', { name }).querySelector('svg'))
+        .toBeTruthy();
+    });
+
+    const columnSettings = await screen.findByRole('button', {
+      name: /Настройка колонок:/,
+    });
+    expect(columnSettings.querySelector('svg')).toBeTruthy();
   });
 
   it('owns one visibility-aware poll and drops old scope and terminal timers', async () => {
@@ -218,7 +274,7 @@ describe('PushSourceRowsTable request budget', () => {
       RUN_B,
       {},
       0,
-      50,
+      200,
       undefined,
       true,
     );
@@ -241,7 +297,7 @@ describe('PushSourceRowsTable request budget', () => {
       RUN_B,
       {},
       0,
-      50,
+      200,
       `snapshot-${RUN_B}`,
       false,
     );

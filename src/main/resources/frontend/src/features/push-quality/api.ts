@@ -4,6 +4,32 @@ import {
   pushQualityOperationEndpoint,
   pushQualityOperationPath,
 } from './pushQualityApiContract.generated';
+import {
+  cancelPushEvaluationV1,
+  comparePushEvaluationRunsV1,
+  createCorrectedPushExportV1,
+  createCorrectedPushRunV1,
+  createPushRowEvaluationV1,
+  deletePushEvaluationV1,
+  getPushEvaluationDraftPreviewV1,
+  getPushEvaluationRowsV1,
+  getPushEvaluationStatusV1,
+  getPushDashboardV1,
+  getPushExportStatusV1,
+  getPushMetricTrendsV1,
+  getPushRowDetailV1,
+  getPushScoreExplanationV1,
+  getPushSemanticExchangeV1,
+  rescorePushEvaluationV1,
+  retryPushEvaluationV1,
+  retryPushRowEvaluationV1,
+  reviewPushRowV1,
+  startPushEvaluationV1,
+} from './pushQualityAuditApi';
+import type {
+  PushScoreExplanationV1,
+  PushSemanticExchangeV1,
+} from './pushQualityAuditApiContract.generated';
 import type {
   PushCompareResponse,
   PushCorrectedExportCreated,
@@ -13,6 +39,7 @@ import type {
   PushEvaluationHistoryResponse,
   PushEvaluationResponse,
   PushEvaluationRowsResponse,
+  PushPreflight,
   PushExportDownload,
   PushExportStatus,
   PushOperationalDashboardResponse,
@@ -51,21 +78,19 @@ import type {
 } from './types';
 import type {
   PushProfileBuilderCatalog,
-  PushProfileCalibrationJob,
   PushProfileDraft as PushProfileDraftResource,
   PushProfileFamilySummary,
   PushProfileForm,
-  PushProfilePromptDraft,
-  PushProfilePreview,
-  PushProfilePreviewRequest,
   PushProfilePresetCode,
-  PushProfileSyntheticPreviewCatalog,
   PushProfileVersion,
   PushProfileVersionDetail,
   PushScoreExplanation,
   PushSemanticExchange,
-  PushSemanticTaskType,
 } from './pushQualityApiContract.generated';
+export type PushAuditProfileOption = PushEvaluationProfile & {
+  apiVersion: 'v1';
+};
+
 const errorMessage = async (response: Response): Promise<string> => {
   const body = await response.text();
   if (!body) return `HTTP ${response.status}`;
@@ -100,14 +125,11 @@ export const listPushEvaluationProjects = async (): Promise<PushProjectOption[]>
 
 export const listPushEvaluationProfiles = async (
   projectId: string,
-): Promise<PushEvaluationProfile[]> => {
+): Promise<PushAuditProfileOption[]> => {
   const response = await api.get<PushEvaluationProfile[]>(
-    pushQualityOperationEndpoint(
-      'listPushEvaluationProfiles',
-      { projectId },
-    ),
+    pushQualityOperationEndpoint('listPushEvaluationProfiles', { projectId }),
   );
-  return response.data;
+  return response.data.map(profile => ({ ...profile, apiVersion: 'v1' }));
 };
 
 export type PushProfileDraftEnvelope = {
@@ -238,156 +260,6 @@ export const validatePushProfileDraft = async (
     },
   );
   return profileDraftEnvelope(response.data);
-};
-
-export type PushProfilePromptEnvelope = {
-  prompt: PushProfilePromptDraft;
-  etag: string;
-};
-
-const profilePromptEnvelope = (
-  prompt: PushProfilePromptDraft,
-): PushProfilePromptEnvelope => ({
-  prompt,
-  etag: `"push-profile-draft-${prompt.draftRevision}"`,
-});
-
-export const getPushProfileDraftPrompt = async (
-  projectId: string,
-  draftId: string,
-  taskType: PushSemanticTaskType,
-): Promise<PushProfilePromptEnvelope> => {
-  const response = await api.get<PushProfilePromptDraft>(
-    pushQualityOperationEndpoint(
-      'getPushEvaluationProfileDraftPrompt',
-      { projectId, draftId, taskType },
-    ),
-  );
-  return profilePromptEnvelope(response.data);
-};
-
-export const updatePushProfileDraftPrompt = async (
-  projectId: string,
-  draftId: string,
-  taskType: PushSemanticTaskType,
-  etag: string,
-  promptText: string,
-): Promise<PushProfilePromptEnvelope> => {
-  const response = await api.put<PushProfilePromptDraft>(
-    pushQualityOperationEndpoint(
-      'updatePushEvaluationProfileDraftPrompt',
-      { projectId, draftId, taskType },
-    ),
-    { promptText },
-    { headers: { 'If-Match': etag } },
-  );
-  return profilePromptEnvelope(response.data);
-};
-
-export const getPushProfileSyntheticPreviewCatalog = async (
-  projectId: string,
-  draftId: string,
-): Promise<PushProfileSyntheticPreviewCatalog> => {
-  const response = await api.get<PushProfileSyntheticPreviewCatalog>(
-    pushQualityOperationEndpoint(
-      'getPushProfileSyntheticPreviewCatalog',
-      { projectId, draftId },
-    ),
-  );
-  return response.data;
-};
-
-export const previewPushProfileDraft = async (
-  projectId: string,
-  draftId: string,
-  etag: string,
-  idempotencyKey: string,
-  request: PushProfilePreviewRequest,
-): Promise<PushProfilePreview> => {
-  const response = await api.post<PushProfilePreview>(
-    pushQualityOperationEndpoint(
-      'previewPushEvaluationProfileDraft',
-      { projectId, draftId },
-    ),
-    request,
-    {
-      headers: {
-        'If-Match': etag,
-        'Idempotency-Key': idempotencyKey,
-      },
-    },
-  );
-  return response.data;
-};
-
-const startPushProfileCheck = async (
-  operation: 'startPushProfileDevelopmentCheck' | 'startPushProfileCalibration',
-  projectId: string,
-  draftId: string,
-  taskType: PushSemanticTaskType,
-  idempotencyKey: string,
-): Promise<PushProfileCalibrationJob> => {
-  const response = await api.post<PushProfileCalibrationJob>(
-    pushQualityOperationEndpoint(operation, { projectId, draftId }),
-    { taskType },
-    { headers: { 'Idempotency-Key': idempotencyKey } },
-  );
-  return response.data;
-};
-
-export const startPushProfileDevelopmentCheck = async (
-  projectId: string,
-  draftId: string,
-  taskType: PushSemanticTaskType,
-  idempotencyKey: string,
-): Promise<PushProfileCalibrationJob> => startPushProfileCheck(
-  'startPushProfileDevelopmentCheck',
-  projectId,
-  draftId,
-  taskType,
-  idempotencyKey,
-);
-
-export const startPushProfileCalibration = async (
-  projectId: string,
-  draftId: string,
-  taskType: PushSemanticTaskType,
-  idempotencyKey: string,
-): Promise<PushProfileCalibrationJob> => startPushProfileCheck(
-  'startPushProfileCalibration',
-  projectId,
-  draftId,
-  taskType,
-  idempotencyKey,
-);
-
-export const listPushProfileCalibrationJobs = async (
-  projectId: string,
-  draftId: string,
-  taskType: PushSemanticTaskType,
-): Promise<PushProfileCalibrationJob[]> => {
-  const response = await api.get<PushProfileCalibrationJob[]>(
-    pushQualityOperationEndpoint(
-      'listPushProfileCalibrationJobs',
-      { projectId, draftId },
-    ),
-    { params: { taskType } },
-  );
-  return response.data;
-};
-
-export const getPushProfileCalibrationJob = async (
-  projectId: string,
-  draftId: string,
-  calibrationRunId: string,
-): Promise<PushProfileCalibrationJob> => {
-  const response = await api.get<PushProfileCalibrationJob>(
-    pushQualityOperationEndpoint(
-      'getPushProfileCalibrationJob',
-      { projectId, draftId, calibrationRunId },
-    ),
-  );
-  return response.data;
 };
 
 export const listPushProfileVersions = async (
@@ -727,22 +599,102 @@ export const getPushBanditReadiness = async (
   return response.data;
 };
 
+class PushEvaluationHistorySchemaError extends Error {
+  constructor() {
+    super('Push evaluation history response does not match its schema');
+    this.name = 'PushEvaluationHistorySchemaError';
+  }
+}
+
+const validatedPushEvaluationHistory = (
+  value: unknown,
+): PushEvaluationHistoryResponse => {
+  if (typeof value !== 'object' || value === null) {
+    throw new PushEvaluationHistorySchemaError();
+  }
+  const candidate = value as Record<string, unknown>;
+  const validInteger = (field: string, minimum: number): boolean =>
+    Number.isInteger(candidate[field])
+    && Number(candidate[field]) >= minimum;
+  if (
+    typeof candidate.projectId !== 'string'
+    || !validInteger('page', 0)
+    || !validInteger('size', 1)
+    || !validInteger('totalItems', 0)
+    || !validInteger('totalPages', 0)
+    || !Array.isArray(candidate.items)
+    || candidate.items.some(item => (
+      typeof item !== 'object'
+      || item === null
+      || typeof (item as Record<string, unknown>).runId !== 'string'
+      || typeof (item as Record<string, unknown>).createdAt !== 'string'
+    ))
+  ) {
+    throw new PushEvaluationHistorySchemaError();
+  }
+  return value as PushEvaluationHistoryResponse;
+};
+
 export const listPushEvaluationHistory = async (
   projectId: string,
   page: number = 0,
   size: number = PUSH_QUALITY_PAGE_LIMITS.history.serverDefault,
 ): Promise<PushEvaluationHistoryResponse> => {
-  const query = new URLSearchParams({
-    page: String(page),
-    size: String(size),
+  const targetCount = (page + 1) * size;
+  const collect = async (
+    loader: (
+      sourcePage: number,
+      sourceSize: number,
+    ) => Promise<PushEvaluationHistoryResponse>,
+  ): Promise<{
+    items: PushEvaluationHistoryResponse['items'];
+    totalItems: number;
+    first: PushEvaluationHistoryResponse;
+  }> => {
+    const chunkSize = Math.min(
+      PUSH_QUALITY_PAGE_LIMITS.history.max,
+      Math.max(size, targetCount),
+    );
+    const items: PushEvaluationHistoryResponse['items'] = [];
+    let sourcePage = 0;
+    let first: PushEvaluationHistoryResponse | null = null;
+    let totalItems = 0;
+    do {
+      const response = validatedPushEvaluationHistory(
+        await loader(sourcePage, chunkSize),
+      );
+      first ??= response;
+      totalItems = response.totalItems;
+      items.push(...response.items);
+      sourcePage += 1;
+      if (response.items.length === 0) break;
+    } while (items.length < Math.min(totalItems, targetCount));
+    return { items, totalItems, first: first! };
+  };
+  const v1 = await collect(async (sourcePage, sourceSize) => {
+    const query = new URLSearchParams({
+      page: String(sourcePage),
+      size: String(sourceSize),
+    });
+    const response = await api.get<PushEvaluationHistoryResponse>(
+      `${pushQualityOperationEndpoint(
+        'listPushEvaluationHistory',
+        { projectId },
+      )}?${query}`,
+    );
+    return response.data;
   });
-  const response = await api.get<PushEvaluationHistoryResponse>(
-    `${pushQualityOperationEndpoint(
-      'listPushEvaluationHistory',
-      { projectId },
-    )}?${query}`,
-  );
-  return response.data;
+  const items = v1.items
+    .map(item => ({ ...item, apiVersion: 'v1' as const }))
+    .slice(page * size, targetCount);
+  return {
+    projectId,
+    page,
+    size,
+    totalItems: v1.totalItems,
+    totalPages: Math.ceil(v1.totalItems / size),
+    items,
+  };
 };
 
 export type PushSourceCsvDownload = {
@@ -755,11 +707,7 @@ export const downloadPushSourceCsv = async (
 ): Promise<PushSourceCsvDownload> => {
   const response = await fetch(
     pushQualityOperationPath('downloadPushEvaluationSource', { runId }),
-    {
-      headers: {
-        Accept: 'text/csv',
-      },
-    },
+    { headers: { Accept: 'text/csv' } },
   );
   if (!response.ok) throw new Error(await errorMessage(response));
   return {
@@ -786,7 +734,8 @@ export const uploadPushEvaluationCsv = async (
     },
   );
   if (!response.ok) throw new Error(await errorMessage(response));
-  return response.json() as Promise<PushEvaluationResponse>;
+  const body = await response.json() as PushEvaluationResponse;
+  return { ...body, apiVersion: 'v1' };
 };
 
 export const startPushEvaluation = async (
@@ -794,38 +743,29 @@ export const startPushEvaluation = async (
   request: StartPushEvaluationRequest,
   idempotencyKey: string,
 ): Promise<PushEvaluationResponse> => {
-  const response = await api.post<PushEvaluationResponse>(
-    pushQualityOperationEndpoint(
-      'startPushEvaluation',
-      { runId: draft.runId },
-    ),
+  return startPushEvaluationV1(
+    { ...draft, apiVersion: 'v1' },
     request,
-    {
-      headers: {
-        'If-Match': draft.etag,
-        'Idempotency-Key': idempotencyKey,
-      },
-    },
+    idempotencyKey,
   );
-  return response.data;
 };
 
 export const getPushEvaluationStatus = async (
   runId: string,
 ): Promise<PushEvaluationResponse> => {
-  const response = await api.get<PushEvaluationResponse>(
-    pushQualityOperationEndpoint('getPushEvaluation', { runId }),
-  );
-  return response.data;
+  return getPushEvaluationStatusV1(runId);
+};
+
+export const getPushEvaluationDraftPreview = async (
+  runId: string,
+): Promise<PushPreflight> => {
+  return getPushEvaluationDraftPreviewV1(runId);
 };
 
 export const getPushScoreExplanation = async (
   runId: string,
-): Promise<PushScoreExplanation> => {
-  const response = await api.get<PushScoreExplanation>(
-    pushQualityOperationEndpoint('getPushScoreExplanation', { runId }),
-  );
-  return response.data;
+): Promise<PushScoreExplanation | PushScoreExplanationV1> => {
+  return getPushScoreExplanationV1(runId);
 };
 
 export const getPushEvaluationRows = async (
@@ -836,25 +776,9 @@ export const getPushEvaluationRows = async (
   snapshotToken?: string,
   live = false,
 ): Promise<PushEvaluationRowsResponse> => {
-  const query = new URLSearchParams({
-    page: String(page),
-    size: String(size),
-  });
-  if (live) query.set('live', 'true');
-  Object.entries(filters).forEach(([name, value]) => {
-    if (value?.trim()) query.set(name, value.trim());
-  });
-  const path = `${pushQualityOperationEndpoint(
-    'listPushEvaluationRows',
-    { runId },
-  )}?${query}`;
-  const response = snapshotToken
-    ? await api.get<PushEvaluationRowsResponse>(
-      path,
-      { headers: { 'X-Push-Snapshot-Token': snapshotToken } },
-    )
-    : await api.get<PushEvaluationRowsResponse>(path);
-  return response.data;
+  return getPushEvaluationRowsV1(
+    runId, filters, page, size, snapshotToken, live,
+  );
 };
 
 export const getPushAnnotatedExportUrl = (
@@ -919,15 +843,7 @@ export const getPushDashboard = async (
   Object.entries(filters).forEach(([name, value]) => {
     if (value?.trim()) query.set(name, value.trim());
   });
-  const suffix = query.size > 0 ? `?${query}` : '';
-  const url =
-    `/push-evaluations/${encodeURIComponent(runId)}/dashboard${suffix}`;
-  const response = snapshotAnchorToken
-    ? await api.get<PushDashboardResponse>(url, {
-        headers: { 'X-Push-Snapshot-Token': snapshotAnchorToken },
-      })
-    : await api.get<PushDashboardResponse>(url);
-  return response.data;
+  return getPushDashboardV1(runId, query, snapshotAnchorToken);
 };
 
 export const getPushMetricTrends = async (
@@ -935,17 +851,15 @@ export const getPushMetricTrends = async (
   metricKey: string,
   from: string,
   to: string,
+  runId?: string,
 ): Promise<PushTrendResponse> => {
   const query = new URLSearchParams({
     metricKey,
     from,
     to,
   });
-  const response = await api.get<PushTrendResponse>(
-    `/projects/${encodeURIComponent(projectId)}`
-      + `/push-evaluations/trends?${query}`,
-  );
-  return response.data;
+  void runId;
+  return getPushMetricTrendsV1(projectId, query);
 };
 
 export const getPushOperationalDashboard = async (
@@ -971,12 +885,13 @@ export const downloadPushAnnotatedExport = async (
   filters: PushRowFilters,
   snapshotToken: string,
 ): Promise<PushAnnotatedExportDownload> => {
-  const response = await fetch(getPushAnnotatedExportUrl(runId, filters), {
+  const options = {
     headers: {
       Accept: 'text/csv',
       'X-Push-Snapshot-Token': snapshotToken,
     },
-  });
+  };
+  const response = await fetch(getPushAnnotatedExportUrl(runId, filters), options);
   if (!response.ok) throw new Error(await errorMessage(response));
   return {
     blob: await response.blob(),
@@ -992,12 +907,13 @@ export const downloadPushDocumentExport = async (
   snapshotToken: string,
   accept: 'application/json' | 'text/plain',
 ): Promise<PushAnnotatedExportDownload> => {
-  const response = await fetch(url, {
+  const options = {
     headers: {
       Accept: accept,
       'X-Push-Snapshot-Token': snapshotToken,
     },
-  });
+  };
+  const response = await fetch(url, options);
   if (!response.ok) throw new Error(await errorMessage(response));
   return {
     blob: await response.blob(),
@@ -1013,15 +929,9 @@ export const comparePushEvaluationRuns = async (
   baselineRunId: string,
   candidateRunId: string,
 ): Promise<PushCompareResponse> => {
-  const query = new URLSearchParams({
-    baselineRunId,
-    candidateRunId,
-  });
-  const response = await api.get<PushCompareResponse>(
-    `/projects/${encodeURIComponent(projectId)}`
-      + `/push-evaluations/compare?${query}`,
+  return comparePushEvaluationRunsV1(
+    projectId, baselineRunId, candidateRunId,
   );
-  return response.data;
 };
 
 export const getPushRowDetail = async (
@@ -1029,17 +939,7 @@ export const getPushRowDetail = async (
   rowId: string,
   rowEvaluationId?: string,
 ): Promise<PushRowDetail> => {
-  const base = `/push-evaluations/${encodeURIComponent(runId)}`
-    + `/rows/${encodeURIComponent(rowId)}`;
-  const path = rowEvaluationId
-    ? `${base}/evaluations/${encodeURIComponent(rowEvaluationId)}`
-    : base;
-  const response = await api.get<PushRowDetail & { etag?: string }>(path);
-  const body = response.data;
-  return {
-    ...body,
-    etag: body.etag ?? `"push-row-${body.rowVersion}"`,
-  };
+  return getPushRowDetailV1(runId, rowId, rowEvaluationId);
 };
 
 export const getPushSemanticExchange = async (
@@ -1047,14 +947,10 @@ export const getPushSemanticExchange = async (
   rowId: string,
   rowEvaluationId: string,
   stageAttemptId: string,
-): Promise<PushSemanticExchange> => {
-  const response = await api.get<PushSemanticExchange>(
-    pushQualityOperationEndpoint(
-      'getPushSemanticExchange',
-      { runId, rowId, rowEvaluationId, stageAttemptId },
-    ),
+): Promise<PushSemanticExchange | PushSemanticExchangeV1> => {
+  return getPushSemanticExchangeV1(
+    runId, rowId, rowEvaluationId, stageAttemptId,
   );
-  return response.data;
 };
 
 export const createPushRowEvaluation = async (
@@ -1062,32 +958,14 @@ export const createPushRowEvaluation = async (
   request: PushRowEvaluationRequest,
   idempotencyKey: string,
 ): Promise<PushRowEvaluationCreated> => {
-  const response = await api.post<PushRowEvaluationCreated>(
-    `/push-evaluations/${encodeURIComponent(detail.runId)}`
-      + `/rows/${encodeURIComponent(detail.rowId)}/evaluations`,
-    request,
-    {
-      headers: {
-        'If-Match': detail.etag,
-        'Idempotency-Key': idempotencyKey,
-      },
-    },
-  );
-  return response.data;
+  return createPushRowEvaluationV1(detail, request, idempotencyKey);
 };
 
 export const retryPushRowEvaluation = async (
   detail: PushRowDetail,
   idempotencyKey: string,
 ): Promise<PushRowEvaluationCreated> => {
-  const response = await api.post<PushRowEvaluationCreated>(
-    `/push-evaluations/${encodeURIComponent(detail.runId)}`
-      + `/rows/${encodeURIComponent(detail.rowId)}`
-      + `/evaluations/${encodeURIComponent(detail.rowEvaluationId)}/retry`,
-    undefined,
-    { headers: { 'Idempotency-Key': idempotencyKey } },
-  );
-  return response.data;
+  return retryPushRowEvaluationV1(detail, idempotencyKey);
 };
 
 export const createCorrectedPushRun = async (
@@ -1096,21 +974,9 @@ export const createCorrectedPushRun = async (
   reason: string,
   idempotencyKey: string,
 ): Promise<PushCorrectedRunCreated> => {
-  const response = await api.post<PushCorrectedRunCreated>(
-    `/push-evaluations/${encodeURIComponent(detail.runId)}`
-      + `/rows/${encodeURIComponent(detail.rowId)}/corrected-runs`,
-    {
-      rowEvaluationId: detail.rowEvaluationId,
-      reason,
-    },
-    {
-      headers: {
-        'If-Match': `"${parentDecisionVersion}"`,
-        'Idempotency-Key': idempotencyKey,
-      },
-    },
+  return createCorrectedPushRunV1(
+    detail, parentDecisionVersion, reason, idempotencyKey,
   );
-  return response.data;
 };
 
 export const reviewPushRow = async (
@@ -1119,52 +985,21 @@ export const reviewPushRow = async (
   reason: string,
   findingId: string | null,
 ): Promise<PushReviewResult> => {
-  const response = await api.post<PushReviewResult>(
-    `/push-evaluations/${encodeURIComponent(detail.runId)}`
-      + `/rows/${encodeURIComponent(detail.rowId)}`
-      + `/evaluations/${encodeURIComponent(detail.rowEvaluationId)}/review`,
-    {
-      action,
-      findingId,
-      reason,
-      manualDraftHash: null,
-    },
-    {
-      headers: {
-        'If-Match': `"push-review-${detail.reviewVersion}"`,
-      },
-    },
-  );
-  return response.data;
+  return reviewPushRowV1(detail, action, reason, findingId);
 };
 
 export const createCorrectedPushExport = async (
   detail: PushRowDetail,
   idempotencyKey: string,
 ): Promise<PushCorrectedExportCreated> => {
-  const response = await api.post<PushCorrectedExportCreated>(
-    `/push-evaluations/${encodeURIComponent(detail.runId)}/exports`,
-    {
-      format: 'CORRECTED_CSV',
-      selections: [{
-        rowId: detail.rowId,
-        rowEvaluationId: detail.rowEvaluationId,
-      }],
-    },
-    { headers: { 'Idempotency-Key': idempotencyKey } },
-  );
-  return response.data;
+  return createCorrectedPushExportV1(detail, idempotencyKey);
 };
 
 export const getPushExportStatus = async (
   runId: string,
   exportId: string,
 ): Promise<PushExportStatus> => {
-  const response = await api.get<PushExportStatus>(
-    `/push-evaluations/${encodeURIComponent(runId)}`
-      + `/exports/${encodeURIComponent(exportId)}`,
-  );
-  return response.data;
+  return getPushExportStatusV1(runId, exportId);
 };
 
 const responseFilename = (
@@ -1206,40 +1041,25 @@ export const downloadPushExport = async (
 export const cancelPushEvaluation = async (
   runId: string,
 ): Promise<PushEvaluationResponse> => {
-  const response = await api.post<PushEvaluationResponse>(
-    `/push-evaluations/${encodeURIComponent(runId)}/cancel`,
-  );
-  return response.data;
+  return cancelPushEvaluationV1(runId);
 };
 
 export const deletePushEvaluation = async (
   runId: string,
 ): Promise<void> => {
-  await api.delete(
-    `/push-evaluations/${encodeURIComponent(runId)}`,
-  );
+  return deletePushEvaluationV1(runId);
 };
 
 export const retryPushEvaluation = async (
   runId: string,
   idempotencyKey: string,
 ): Promise<PushRunCommandResponse> => {
-  const response = await api.post<PushRunCommandResponse>(
-    `/push-evaluations/${encodeURIComponent(runId)}/retry`,
-    undefined,
-    { headers: { 'Idempotency-Key': idempotencyKey } },
-  );
-  return response.data;
+  return retryPushEvaluationV1(runId, idempotencyKey);
 };
 
 export const rescorePushEvaluation = async (
   runId: string,
   idempotencyKey: string,
 ): Promise<PushEvaluationResponse> => {
-  const response = await api.post<PushEvaluationResponse>(
-    `/push-evaluations/${encodeURIComponent(runId)}/rescore`,
-    undefined,
-    { headers: { 'Idempotency-Key': idempotencyKey } },
-  );
-  return response.data;
+  return rescorePushEvaluationV1(runId, idempotencyKey);
 };

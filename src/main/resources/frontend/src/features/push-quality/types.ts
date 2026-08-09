@@ -51,13 +51,33 @@ export type PushStateTransition = {
   occurredAt: string;
 };
 
+/** Safe exact evaluator identities frozen with a run, without prompts or payloads. */
+export type PushEvaluatorPlanBinding = {
+  evaluatorCode: string;
+  evaluatorVersionId: string;
+  evaluatorVersion: number;
+  familyCode: string;
+  taskType: string;
+};
+
+export type PushEvaluatorPlanLineage = {
+  profileId: string;
+  profileFamilyId: string;
+  profileVersion: number;
+  publicationVersion: string;
+  executionPlanDigest: string;
+  bindings: PushEvaluatorPlanBinding[];
+};
+
 export type PushEvaluationResponse = {
+  apiVersion?: 'v1';
   runId: string;
   projectId: string;
   status: PushRunStatus;
   evaluationStarted: boolean;
   startedAt: string | null;
   sourceSha256: string;
+  sourceFilename?: string | null;
   sourceState: string;
   retentionDeadline: string;
   preflight: PushPreflight;
@@ -78,6 +98,7 @@ export type PushEvaluationResponse = {
   rootRunId: string | null;
   failureCode: string | null;
   job: PushJobDiagnostic | null;
+  evaluatorPlan?: PushEvaluatorPlanLineage | null;
   timeline: PushStateTransition[];
   createdAt: string;
   uploadedAt: string;
@@ -92,10 +113,26 @@ export type PushEvaluationResponse = {
   rescoreUrl: string;
 };
 
-export type PushEvaluationHistoryItem = ContractPushEvaluationHistoryItem;
+export type PushEvaluationHistoryItem = ContractPushEvaluationHistoryItem & {
+  apiVersion?: 'v1';
+};
+
+export type PushEvaluationHistoryDegradedSource = {
+  apiVersion: 'v1';
+  reasonCode:
+    | 'AUTHENTICATION_REQUIRED'
+    | 'ACCESS_DENIED'
+    | 'SERVICE_UNAVAILABLE'
+    | 'NETWORK_ERROR'
+    | 'INVALID_RESPONSE_SCHEMA'
+    | 'UPSTREAM_ERROR';
+  retryable: boolean;
+};
 
 export type PushEvaluationHistoryResponse =
-  ContractPushEvaluationHistoryResponse;
+  ContractPushEvaluationHistoryResponse & {
+    degradedSources?: PushEvaluationHistoryDegradedSource[];
+  };
 
 export type PushRunCommandResponse = {
   runId: string;
@@ -333,9 +370,6 @@ export type PushFindingDetail = {
   details: unknown;
   rationaleCode: string | null;
   verificationStatus: string;
-  calibrationStatus: string;
-  calibratedReliability: number | null;
-  calibrationProfileVersion: string | null;
   resolution: string;
   remediation: PushRemediationDetail;
 };
@@ -343,13 +377,18 @@ export type PushFindingDetail = {
 export type PushSemanticStageDetail = {
   stageAttemptId: string;
   taskType: string;
+  /** Safe server-side execution identity; never derived from an LLM payload. */
+  itemRef: string | null;
+  evaluatorCode: string | null;
+  evaluatorVersionId: string | null;
+  evaluatorVersion: number | null;
+  evaluatorPromptVersion: string | null;
   attemptNumber: number;
   status: string;
   modelFingerprint: string;
   promptVersion: string;
   rubricVersion: string;
   outputSchemaVersion: string;
-  calibrationProfileVersion: string;
   semanticExecutionId: string;
   failureReasonCode: string | null;
   inputTokens: number;
@@ -357,25 +396,6 @@ export type PushSemanticStageDetail = {
   latencyMillis: number;
   startedAt: string;
   completedAt: string | null;
-};
-
-export type PushProfileEvaluationResult = {
-  code: string;
-  taskType: string;
-  status: 'CALCULATED' | 'NOT_APPLICABLE' | 'UNAVAILABLE';
-  score: number | null;
-  configuredWeightPercent: number;
-  effectiveWeightPercent: number | null;
-  contribution: number | null;
-  acceptedFindingCount: number;
-  candidateCount: number;
-  formulaCode: string;
-  explanationCode: string;
-  expectedPromptVersion: string;
-  expectedPromptDigest: string;
-  actualPromptVersion: string | null;
-  actualPromptDigest: string | null;
-  promptBindingStatus: 'MATCH' | 'MISMATCH' | 'NOT_CALLED';
 };
 
 export type PushImprovementPlan = {
@@ -405,6 +425,7 @@ export type PushRevisionSummary = {
 };
 
 export type PushRowDetail = {
+  apiVersion?: 'v1';
   runId: string;
   rowId: string;
   rowEvaluationId: string;
@@ -460,8 +481,6 @@ export type PushRowDetail = {
     rubricVersion: string | null;
     modelCapabilityProfileVersion: string | null;
     modelFingerprint: string | null;
-    calibrationProfileVersion: string | null;
-    calibrationStatus: string | null;
     recommendationPolicyVersion: string | null;
     sourceSha256: string | null;
     configFingerprint: string | null;
@@ -520,16 +539,13 @@ export type PushExportDownload = {
 };
 
 export type PushEvaluationProfile = {
+  apiVersion?: 'v1';
   id: string;
   profileFamilyId: string;
   name: string;
   version: number;
   defaultProfile: boolean;
   aiMode: 'LEGACY' | 'ADVISORY' | 'DECISION';
-  calibrationState:
-    | 'LEGACY'
-    | 'NEEDS_CHECK'
-    | 'CALIBRATED_AT_PUBLICATION';
 };
 
 export type PushReferenceSnapshotSummary = {

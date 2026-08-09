@@ -39,6 +39,7 @@ export const TableHeader = <T,>({
                 <TableCheckbox
                   checked={isAllSelected}
                   indeterminate={isIndeterminate}
+                  ariaLabel={isAllSelected ? 'Снять выбор со всех строк' : 'Выбрать все строки'}
                   onChange={onSelectAll}
                 />
               )}

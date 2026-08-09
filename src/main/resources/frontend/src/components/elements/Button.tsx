@@ -4,10 +4,13 @@ import styles from './Button.module.css';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'destructive' | 'success' | 'ghost' | 'outline' | 'link' | 'black';
 export type ButtonSize = 'small' | 'medium' | 'large';
+export type ButtonAppearance = 'primary' | 'secondary' | 'subtle' | 'transparent';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   /** Вариант кнопки */
   variant?: ButtonVariant;
+  /** Совместимый алиас для постепенного перехода со старых кнопок на общий компонент. */
+  appearance?: ButtonAppearance;
   /** Размер кнопки */
   size?: ButtonSize;
   /** Состояние загрузки */
@@ -15,7 +18,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   /** Иконка */
   icon?: React.ReactNode;
   /** Позиция иконки */
-  iconPosition?: 'left' | 'right';
+  iconPosition?: 'left' | 'right' | 'before' | 'after';
   /** Полная ширина */
   fullWidth?: boolean;
   /** Только иконка */
@@ -33,7 +36,8 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
  */
 export const Button: React.FC<ButtonProps> = ({
   children,
-  variant = 'secondary',
+  variant,
+  appearance,
   size = 'medium',
   loading = false,
   icon,
@@ -44,6 +48,15 @@ export const Button: React.FC<ButtonProps> = ({
   className = '',
   ...props
 }) => {
+  const resolvedVariant: ButtonVariant = variant ?? ({
+    primary: 'primary',
+    secondary: 'secondary',
+    subtle: 'ghost',
+    transparent: 'ghost',
+  } satisfies Record<ButtonAppearance, ButtonVariant>)[appearance ?? 'secondary'];
+  const resolvedIconPosition = iconPosition === 'after' || iconPosition === 'right'
+    ? 'right'
+    : 'left';
   // Карта вариантов к классам
   const variantClass: Record<ButtonVariant, string> = {
     primary: styles.buttonPrimary,
@@ -70,7 +83,7 @@ export const Button: React.FC<ButtonProps> = ({
   // Формируем имя класса
   const classNames = [
     styles.button,
-    variantClass[variant],
+    variantClass[resolvedVariant],
     sizeClass[size],
     iconOnly && styles.buttonIcon,
     fullWidth && styles.buttonFullWidth,
@@ -89,10 +102,10 @@ export const Button: React.FC<ButtonProps> = ({
         <Loader2 className={styles.spinner} size={iconSize} />
       ) : (
         <>
-          {icon && iconPosition === 'left' && !iconOnly && icon}
+          {icon && resolvedIconPosition === 'left' && !iconOnly && icon}
           {icon && iconOnly && icon}
           {!iconOnly && children}
-          {!loading && icon && iconPosition === 'right' && !iconOnly && icon}
+          {!loading && icon && resolvedIconPosition === 'right' && !iconOnly && icon}
         </>
       )}
     </button>

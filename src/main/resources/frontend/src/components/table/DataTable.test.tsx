@@ -66,6 +66,101 @@ describe('DataTable shared controls', () => {
     expect(screen.getByText('Строка 51')).toBeTruthy();
   });
 
+  it('stretches a small set of fixed-width columns across the table', () => {
+    const sparseColumns: ColumnDef<Row>[] = [
+      { ...columns[0], width: '180px' },
+      {
+        key: 'id',
+        label: 'ID',
+        width: '120px',
+        sortable: false,
+        visible: true,
+        order: 1,
+        render: row => row.id,
+      },
+    ];
+
+    render(
+      <DataTable
+        ariaLabel="Sparse table"
+        data={[{ id: '1', name: 'Row 1' }]}
+        columns={sparseColumns}
+        getItemId={row => row.id}
+        pagination={false}
+      />,
+    );
+
+    expect(getComputedStyle(screen.getAllByRole('row')[0]).gridTemplateColumns)
+      .toBe('minmax(180px, 1fr) minmax(120px, 1fr)');
+  });
+
+  it('keeps structural and wide-table tracks fixed', () => {
+    const wideColumns: ColumnDef<Row>[] = [
+      {
+        key: 'checkbox', label: '', width: '32px', sortable: false,
+        visible: true, order: 0,
+      },
+      ...Array.from({ length: 6 }, (_, index): ColumnDef<Row> => ({
+        key: `value-${index}`,
+        label: `Value ${index}`,
+        width: '120px',
+        sortable: false,
+        visible: true,
+        order: index + 1,
+        render: row => row.name,
+      })),
+    ];
+
+    render(
+      <DataTable
+        ariaLabel="Wide table"
+        data={[{ id: '1', name: 'Row 1' }]}
+        columns={wideColumns}
+        getItemId={row => row.id}
+        pagination={false}
+      />,
+    );
+
+    expect(getComputedStyle(screen.getAllByRole('row')[0]).gridTemplateColumns)
+      .toBe('32px 120px 120px 120px 120px 120px 120px');
+  });
+
+  it('routes a vertical wheel gesture from the table to its scroll host', () => {
+    const { container } = render(
+      <div data-testid="scroll-host" style={{ overflowY: 'auto' }}>
+        <DataTable
+          ariaLabel="Scrollable table"
+          data={[{ id: '1', name: 'Row 1' }]}
+          columns={columns}
+          getItemId={row => row.id}
+          pagination={false}
+          routeVerticalWheelToAncestor
+        />
+      </div>,
+    );
+    const host = screen.getByTestId('scroll-host');
+    Object.defineProperty(host, 'clientHeight', {
+      configurable: true,
+      value: 300,
+    });
+    Object.defineProperty(host, 'scrollHeight', {
+      configurable: true,
+      value: 1200,
+    });
+    Object.defineProperty(host, 'scrollTop', {
+      configurable: true,
+      value: 0,
+      writable: true,
+    });
+
+    fireEvent.wheel(screen.getByRole('table', { name: 'Scrollable table' }), {
+      deltaY: 120,
+    });
+
+    expect(host.scrollTop).toBe(120);
+    expect(container).toBeTruthy();
+  });
+
   it('renders column settings above the table as a text-only control', () => {
     render(
       <DataTable

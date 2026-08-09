@@ -18,6 +18,7 @@ interface AppDialogProps {
   actions?: ReactNode;
   width?: number | string;
   modalType?: 'modal' | 'non-modal' | 'alert';
+  ariaLabel?: string;
 }
 
 export const AppDialog = ({
@@ -28,6 +29,7 @@ export const AppDialog = ({
   actions,
   width = 640,
   modalType = 'modal',
+  ariaLabel,
 }: AppDialogProps) => {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
@@ -79,6 +81,7 @@ export const AppDialog = ({
     >
       <DialogSurface
         ref={surfaceRef}
+        aria-label={ariaLabel}
         className={cspClassName(dialogStyle, styles.dialogSurface)}
       >
         <DialogBody>

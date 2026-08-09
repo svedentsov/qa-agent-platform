@@ -10,7 +10,7 @@ const UUID_PATTERN =
 const SHA_256_PATTERN = /^[0-9a-f]{64}$/;
 const LEGACY_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
 const VERSIONED_KEY_PATTERN = new RegExp(
-  '^push-op-v3:([a-z][a-z0-9-]{1,39}):g([1-9][0-9]{0,8}):'
+  '^push-op-v1:([a-z][a-z0-9-]{1,39}):g([1-9][0-9]{0,8}):'
   + '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-'
   + '[0-9a-f]{4}-[0-9a-f]{12})$',
 );
@@ -198,7 +198,7 @@ const validStored = (
     return false;
   }
   if (value.generation === 0) {
-    return !value.idempotencyKey.startsWith('push-op-v3:');
+    return !value.idempotencyKey.startsWith('push-op-v1:');
   }
   const versionedKey = value.idempotencyKey.match(VERSIONED_KEY_PATTERN);
   return versionedKey !== null
@@ -282,7 +282,7 @@ export const preparePushOperation = (
     requestFingerprint,
     lifecycleToken,
     generation,
-    idempotencyKey: `push-op-v3:${input.kind}:g${generation}:${uuid}`,
+    idempotencyKey: `push-op-v1:${input.kind}:g${generation}:${uuid}`,
     createdAt,
     occurredAt,
     state: 'PENDING',
@@ -297,7 +297,7 @@ export const adoptLegacyPushOperation = (
   const existing = readPushOperation(input.kind, scope, currentTime);
   if (existing) return existing;
   if (!LEGACY_KEY_PATTERN.test(input.idempotencyKey)
-    || input.idempotencyKey.startsWith('push-op-v3:')
+    || input.idempotencyKey.startsWith('push-op-v1:')
     || !validInstant(input.createdAt, currentTime)
     || (input.occurredAt != null
       && !validInstant(input.occurredAt, currentTime))) {

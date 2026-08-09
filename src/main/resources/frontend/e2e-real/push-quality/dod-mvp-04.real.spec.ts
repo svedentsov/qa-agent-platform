@@ -255,9 +255,8 @@ test('DOD-MVP-04 detects privacy findings without leaking raw values', async ({
     const criticalEvidence = await recipientFinding.locator('pre').textContent();
     expectNoSensitiveSentinel(criticalEvidence ?? '');
     await expect(page.getByRole('heading', { name: '[REDACTED]', exact: true })).toBeVisible();
-    await expect(page.getByLabel('Предпросмотр на устройстве')
-      .getByText('[REDACTED]', { exact: true }))
-      .toBeVisible();
+    await expect(page.getByLabel('Предпросмотр на устройстве'))
+      .toHaveCount(0);
 
     await page.getByRole('link', { name: 'К аудиту' }).click();
     await expect(findingsTable).toBeVisible({ timeout: 60_000 });

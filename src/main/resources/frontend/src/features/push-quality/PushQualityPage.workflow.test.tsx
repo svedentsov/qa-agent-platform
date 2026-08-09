@@ -2,8 +2,8 @@ import {
   act,
   fireEvent,
   screen,
-  waitFor,
   within,
+  waitFor,
 } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type {
@@ -40,6 +40,8 @@ describe('PushQualityPage workflow lifecycle', () => {
     expect(screen.getByRole('button', {
       name: 'Загрузить файлы',
     })).toBeTruthy();
+    expect(screen.queryByText('Необязательные колонки Tone of Voice (v3)'))
+      .toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('list', { name: 'Этапы аудита' })).toBeNull();
 
@@ -74,7 +76,10 @@ describe('PushQualityPage workflow lifecycle', () => {
       expect(pushApi.startPushEvaluation).toHaveBeenCalledTimes(1);
     });
     expect(pushApi.startPushEvaluation).toHaveBeenCalledWith(
-      draft,
+      expect.objectContaining({
+        ...draft,
+        apiVersion: 'v1',
+      }),
       expect.objectContaining({
         columnMapping: draft.preflight.proposedColumnMapping,
         evaluationProfileId:
@@ -88,6 +93,122 @@ describe('PushQualityPage workflow lifecycle', () => {
     expect(await screen.findByRole('heading', {
       name: 'Проверяем структуру и данные',
     })).toBeTruthy();
+  });
+
+  it('preselects the default profile even when it is not first in the catalog', async () => {
+    const firstProfile = {
+      id: '30000000-0000-0000-0000-000000000010',
+      profileFamilyId: '30000000-0000-0000-0000-000000000011',
+      name: 'First non-default profile',
+      version: 1,
+      defaultProfile: false,
+      aiMode: 'ADVISORY' as const,
+      apiVersion: 'v1' as const,
+    };
+    const defaultProfile = {
+      ...firstProfile,
+      id: '30000000-0000-0000-0000-000000000020',
+      profileFamilyId: '30000000-0000-0000-0000-000000000021',
+      name: 'Default Tone of Voice profile',
+      version: 2,
+      defaultProfile: true,
+      apiVersion: 'v1' as const,
+    };
+    vi.mocked(pushApi.listPushEvaluationProfiles)
+      .mockResolvedValue([firstProfile, defaultProfile]);
+    const view = renderPage();
+    await waitForUploadReady();
+    await waitFor(() => expect(pushApi.listPushEvaluationProfiles)
+      .toHaveBeenCalledWith(project.id));
+    const input = view.container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    const file = new File(
+      ['user_id,title,description\nu-1,Title,Body'],
+      'default-profile.csv',
+      { type: 'text/csv' },
+    );
+
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => expect(pushApi.uploadPushEvaluationCsv)
+      .toHaveBeenCalledWith(project.id, file));
+    expect(await screen.findByRole('option', {
+      name: 'Default Tone of Voice profile · v2 · По умолчанию',
+      selected: true,
+    })).toBeTruthy();
+  });
+
+  it('uploads every selected profile through the canonical V1 transport', async () => {
+    const v1Profile = {
+      id: '30000000-0000-0000-0000-000000000001',
+      profileFamilyId: '30000000-0000-0000-0000-000000000011',
+      name: 'Legacy profile',
+      version: 1,
+      defaultProfile: true,
+      aiMode: 'ADVISORY' as const,
+      apiVersion: 'v1' as const,
+    };
+    const v3Profile = {
+      ...v1Profile,
+      id: '30000000-0000-0000-0000-000000000003',
+      name: 'Tone of Voice profile',
+      version: 3,
+      defaultProfile: false,
+      apiVersion: 'v1' as const,
+    };
+    vi.mocked(pushApi.listPushEvaluationProfiles)
+      .mockResolvedValue([v1Profile, v3Profile]);
+    const view = renderPage();
+    await waitForUploadReady();
+    await waitFor(() => expect(pushApi.listPushEvaluationProfiles)
+      .toHaveBeenCalledWith(project.id));
+    await act(async () => {
+      await vi.mocked(pushApi.listPushEvaluationProfiles).mock.results[0].value;
+    });
+    const file = new File(
+      ['user_id,title,description\nu-1,Title,Body'],
+      'transport.csv',
+      { type: 'text/csv' },
+    );
+    const input = view.container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect(pushApi.uploadPushEvaluationCsv)
+      .toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await vi.mocked(pushApi.uploadPushEvaluationCsv).mock.results[0].value;
+    });
+    const v3ProfileOption = await screen.findByRole('option', {
+      name: /Tone of Voice profile/,
+    });
+    fireEvent.change(v3ProfileOption.parentElement!, {
+      target: { value: v3Profile.id },
+    });
+
+    await waitFor(() => expect(pushApi.uploadPushEvaluationCsv)
+      .toHaveBeenCalledTimes(2));
+    expect(vi.mocked(pushApi.uploadPushEvaluationCsv).mock.calls).toEqual([
+      [project.id, file],
+      [project.id, file],
+    ]);
+    const startButton = await screen.findByRole('button', {
+      name: 'Запустить аудит',
+    });
+    await waitFor(() => expect(
+      (startButton as HTMLButtonElement).disabled,
+    ).toBe(false));
+    fireEvent.click(startButton);
+
+    await waitFor(() => expect(pushApi.startPushEvaluation)
+      .toHaveBeenCalledTimes(1));
+    expect(pushApi.startPushEvaluation).toHaveBeenCalledWith(
+      expect.objectContaining({ apiVersion: 'v1' }),
+      expect.objectContaining({ evaluationProfileId: v3Profile.id }),
+      expect.any(String),
+    );
   });
 
   it('ignores a late upload response after the project changes', async () => {
@@ -173,7 +294,10 @@ describe('PushQualityPage workflow lifecycle', () => {
       expect(pushApi.startPushEvaluation).toHaveBeenCalledTimes(1);
     });
     expect(pushApi.startPushEvaluation).toHaveBeenCalledWith(
-      mappingRequiredDraft,
+      expect.objectContaining({
+        ...mappingRequiredDraft,
+        apiVersion: 'v1',
+      }),
       expect.objectContaining({
         columnMapping: {
           userId: 'recipient',
@@ -258,7 +382,7 @@ describe('PushQualityPage workflow lifecycle', () => {
       pushApi.retryPushEvaluation,
     ).toHaveBeenCalledWith(draft.runId, expect.any(String)));
     expect(vi.mocked(pushApi.retryPushEvaluation).mock.calls[0][1]).toMatch(
-      /^push-op-v3:run-retry:g1:[0-9a-f-]{36}$/,
+      /^push-op-v1:run-retry:g1:[0-9a-f-]{36}$/,
     );
   });
 
@@ -310,7 +434,7 @@ describe('PushQualityPage workflow lifecycle', () => {
       pushApi.retryPushEvaluation,
     ).mock.calls[1][1];
     expect(firstKey).toMatch(
-      /^push-op-v3:run-retry:g1:[0-9a-f-]{36}$/,
+      /^push-op-v1:run-retry:g1:[0-9a-f-]{36}$/,
     );
     expect(replayedKey).toBe(firstKey);
     await waitFor(() => expect(view.queryClient.getQueryData(
@@ -328,7 +452,7 @@ describe('PushQualityPage workflow lifecycle', () => {
       pushApi.retryPushEvaluation,
     ).mock.calls[2][1];
     expect(advancedKey).toMatch(
-      /^push-op-v3:run-retry:g2:[0-9a-f-]{36}$/,
+      /^push-op-v1:run-retry:g2:[0-9a-f-]{36}$/,
     );
     expect(advancedKey).not.toBe(firstKey);
   });
@@ -360,6 +484,49 @@ describe('PushQualityPage workflow lifecycle', () => {
       name: 'Прогресс аудита',
     }).getAttribute('aria-valuenow'))).toBeCloseTo(0.32768);
     expect(screen.queryByText('Шаг 3')).toBeNull();
+  });
+
+  it('renders a completed audit as a compact status summary', async () => {
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(completed);
+
+    renderPage(completed.runId);
+
+    const heading = await screen.findByRole('heading', {
+      name: 'Аудит завершён',
+    });
+    const statusCard = heading.closest('section');
+    expect(statusCard?.getAttribute('data-status')).toBe('COMPLETED');
+    expect(within(statusCard!).getByText('Требует проверки')).toBeTruthy();
+    expect(within(statusCard!).getByText('Запуск')).toBeTruthy();
+    expect(within(statusCard!).getByRole('progressbar', {
+      name: 'Прогресс аудита',
+    })).toBeTruthy();
+    expect(within(statusCard!).queryByText(/Итоговый вердикт:/)).toBeNull();
+  });
+
+  it('keeps the audit context in a dedicated summary rail', async () => {
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(completed);
+
+    const { container } = renderPage(completed.runId);
+
+    const rail = await screen.findByRole('complementary', {
+      name: 'CSV · aaaaaaaaaaaa',
+    });
+    expect(container.querySelector(
+      '[data-run-summary="true"]',
+    )).toBeTruthy();
+    expect(within(rail).getByText('72')).toBeTruthy();
+    expect(within(rail).getByText('из 100')).toBeTruthy();
+    expect(within(rail).getByText('Требует проверки')).toBeTruthy();
+    expect(within(rail).getByText('Проверено строк')).toBeTruthy();
+    expect(within(rail).getByText('Версия решения')).toBeTruthy();
+    expect(within(rail).getAllByRole('separator')).toHaveLength(3);
+    expect(within(rail).queryByRole('button', {
+      name: 'Открыть строки файла',
+    })).toBeNull();
+    expect(within(rail).queryByRole('button', {
+      name: 'Открыть расчёт оценки',
+    })).toBeNull();
   });
 
   it('uses the reset checkpoint instead of a previous live-stage snapshot', async () => {
@@ -420,27 +587,24 @@ describe('PushQualityPage workflow lifecycle', () => {
     vi.mocked(pushApi.getPushEvaluationStatus)
       .mockResolvedValue(retryable);
     renderPage(retryable.runId);
-    await openRunTab('Замечания');
+    await openRunTab('Строки файла');
 
     expect(await screen.findByRole('heading', {
-      name: 'Замечания по строкам',
+      name: 'Строки файла и статусы обработки',
     })).toBeTruthy();
-    expect(screen.getByText(
-      /Результаты обновляются во время обработки/,
-    )).toBeTruthy();
+    expect(screen.queryByRole('heading', {
+      name: 'Замечания по строкам',
+    })).toBeNull();
     await waitFor(() => expect(
       pushApi.getPushEvaluationRows,
     ).toHaveBeenCalledWith(
       retryable.runId,
       {},
       0,
-        50,
+        200,
         undefined,
         true,
       ));
-    expect(screen.getByRole('link', {
-      name: 'Скачать текущую выборку',
-    }).getAttribute('aria-disabled')).toBe('true');
   });
 
   it('requires confirmation and preserves the cancelled run diagnostics', async () => {
@@ -489,6 +653,8 @@ describe('PushQualityPage workflow lifecycle', () => {
     const rescoreButton = await screen.findByRole('button', {
       name: 'Повторить весь аудит',
     });
+    expect(rescoreButton.closest('[data-push-quality-navigation-row="true"]'))
+      .toBeTruthy();
     fireEvent.click(rescoreButton);
 
     expect(confirmActionMock).toHaveBeenCalledWith(expect.objectContaining({

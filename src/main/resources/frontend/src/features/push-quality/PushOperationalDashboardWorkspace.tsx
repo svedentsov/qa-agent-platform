@@ -468,7 +468,7 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
   return (
     <PushQualitySectionShell
       activeSection="operations"
-      title="Операционные метрики качества push-сообщений"
+      title="Метрики"
       projectId={projectId}
       onProjectChange={changeProject}
       actions={projectId ? (

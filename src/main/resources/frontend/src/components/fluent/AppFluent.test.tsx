@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FluentProvider, webLightTheme } from '@fluentui/react-components';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { AppDataGrid } from './AppDataGrid';
 import { AppDetailsDrawer } from './AppDetailsDrawer';
@@ -150,5 +150,40 @@ describe('Fluent application adapters', () => {
     await user.click(drawerTrigger);
     await user.click(screen.getByRole('button', { name: 'Закрыть панель' }));
     await waitFor(() => expect(document.activeElement).toBe(drawerTrigger));
+  });
+
+  it('can restore drawer focus to an updated contextual target', async () => {
+    const user = userEvent.setup();
+    const Harness = () => {
+      const [open, setOpen] = useState(false);
+      const [target, setTarget] = useState<'first' | 'second'>('first');
+      const firstRef = useRef<HTMLButtonElement>(null);
+      const secondRef = useRef<HTMLButtonElement>(null);
+      return (
+        <div className="fluent-migration-scope">
+          <button ref={firstRef} type="button" onClick={() => setOpen(true)}>Первая проверка</button>
+          <button ref={secondRef} type="button">Вторая проверка</button>
+          <AppDetailsDrawer
+            open={open}
+            onOpenChange={setOpen}
+            title="Детали проверки"
+            restoreFocusTarget={() => (
+              target === 'second' ? secondRef.current : firstRef.current
+            )}
+          >
+            <button type="button" onClick={() => setTarget('second')}>Следующая проверка</button>
+          </AppDetailsDrawer>
+        </div>
+      );
+    };
+
+    renderFluent(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Первая проверка' }));
+    await user.click(screen.getByRole('button', { name: 'Следующая проверка' }));
+    await user.click(screen.getByRole('button', { name: 'Закрыть панель' }));
+
+    await waitFor(() => expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Вторая проверка' }),
+    ));
   });
 });

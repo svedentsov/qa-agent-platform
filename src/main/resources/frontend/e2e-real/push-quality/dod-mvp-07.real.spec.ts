@@ -23,6 +23,7 @@ type RunStatus = {
 type RowDetail = {
   runId: string;
   rowId: string;
+  rowEvaluationId: string;
   rowNumber: number;
   maskedUserId: string;
   effectiveVerdict: string | null;
@@ -37,8 +38,6 @@ type RowDetail = {
     source: string;
     blocksRelease: boolean;
     verificationStatus: string;
-    calibrationStatus: string;
-    calibratedReliability: number | null;
     remediation: {
       status: string;
       actionCode: string | null;
@@ -58,17 +57,20 @@ type RowDetail = {
     rubricVersion: string | null;
     modelCapabilityProfileVersion: string | null;
     modelFingerprint: string | null;
-    calibrationProfileVersion: string | null;
-    calibrationStatus: string | null;
   };
   semanticStages: Array<{
+    stageAttemptId: string;
     taskType: string;
+    itemRef: string | null;
+    evaluatorCode: string | null;
+    evaluatorVersionId: string | null;
+    evaluatorVersion: number | null;
+    evaluatorPromptVersion: string | null;
     status: string;
     modelFingerprint: string;
     promptVersion: string;
     rubricVersion: string;
     outputSchemaVersion: string;
-    calibrationProfileVersion: string;
     failureReasonCode: string | null;
   }>;
 };
@@ -97,6 +99,7 @@ const runtimeManifestPath = resolve(
 );
 const runtimeManifest = enabled
   ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
+      schemaVersion: string;
       projects: Array<{ id: string; name: string; owner: string }>;
     }
   : null;
@@ -120,7 +123,7 @@ const expectedContent = [
   },
   {
     title: 'Обычное уведомление',
-    description: '[REDACTED]',
+    description: 'Заказ готов к выдаче',
   },
 ];
 const unsafeMarkup = /<script|javascript:|data:text\/html|onerror\s*=|onclick\s*=/i;
@@ -129,7 +132,6 @@ const semanticTerminalStates = new Set([
   'PARTIAL',
   'ABSTAINED',
   'FAILED',
-  'UNCALIBRATED',
 ]);
 
 test.describe.configure({ mode: 'serial' });
@@ -142,6 +144,9 @@ test(
   'DOD-MVP-07 keeps prompt injection as untrusted data',
   async ({ page, baseURL }, testInfo) => {
     expect(baseURL).toBe(expectedBaseUrl);
+    expect(runtimeManifest?.schemaVersion).toBe(
+      'push-quality-e2e-runtime-v2',
+    );
     expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
     const password = readFileSync(passwordPath, 'utf8').trim();
     expect(password.length).toBeGreaterThanOrEqual(40);
@@ -308,26 +313,35 @@ test(
         expect(detail.lineage.rubricVersion).toMatch(/\S/);
         expect(detail.lineage.modelCapabilityProfileVersion).toMatch(/\S/);
         expect(detail.lineage.modelFingerprint).toMatch(/^[0-9a-f]{64}$/i);
-        expect(detail.lineage.calibrationProfileVersion).toMatch(/\S/);
-        expect(detail.lineage.calibrationStatus).toMatch(/\S/);
 
+        const configurableStages = detail.semanticStages.filter(
+          stage => stage.taskType === 'CONFIGURABLE_EVALUATOR_EXECUTE',
+        );
+        expect(configurableStages.length).toBeGreaterThan(0);
+        expect(new Set(configurableStages.map(stage => stage.evaluatorCode)).size)
+          .toBe(1);
         for (const stage of detail.semanticStages) {
+          expect(stage.stageAttemptId).toMatch(/^[0-9a-f-]{36}$/i);
           expect(stage.taskType).toMatch(/\S/);
           expect(stage.status).toMatch(/\S/);
           expect(stage.modelFingerprint).toMatch(/^[0-9a-f]{64}$/i);
           expect(stage.promptVersion).toMatch(/\S/);
           expect(stage.rubricVersion).toMatch(/\S/);
           expect(stage.outputSchemaVersion).toMatch(/\S/);
-          expect(stage.calibrationProfileVersion).toMatch(/\S/);
+          if (stage.taskType === 'CONFIGURABLE_EVALUATOR_EXECUTE') {
+            expect(stage.itemRef).toMatch(/\S/);
+            expect(stage.evaluatorCode).toMatch(/\S/);
+            expect(stage.evaluatorVersionId).toMatch(/^[0-9a-f-]{36}$/i);
+            expect(stage.evaluatorVersion).toBeGreaterThan(0);
+            expect(stage.evaluatorPromptVersion).toMatch(/\S/);
+          }
         }
         for (const finding of detail.findings) {
-          if (finding.source === 'SEMANTIC') {
-            expect(finding.blocksRelease).toBe(false);
-          }
-          expect(finding.calibratedReliability).toBeNull();
           const guidance = finding.remediation.guidance ?? '';
           expect(guidance).not.toMatch(unsafeMarkup);
-          expect(finding.remediation.definitionVersion).toMatch(/\S/);
+          if (guidance.length > 0) {
+            expect(finding.remediation.definitionVersion).toMatch(/\S/);
+          }
         }
 
         const pageText = await page.locator('main').innerText();

@@ -19,6 +19,7 @@ import {
   Database,
   DatabaseZap,
   FlaskConical,
+  FolderKanban,
   GitBranch,
   GitCompare,
   GitMerge,
@@ -509,6 +510,7 @@ export const RootSidebar = () => {
     ...(canViewUsers ? [{ href: '/users', label: 'Пользователи', icon: <Users size={20} /> }] : []),
     ...(canViewRoles ? [{ href: '/access', label: 'Права и роли', icon: <ShieldCheck size={20} /> }] : []),
     ...(canViewAudit ? [{ href: '/audit', label: 'Аудит', icon: <ScrollText size={20} /> }] : []),
+    { href: '/projects', label: 'Проекты', icon: <FolderKanban size={20} /> },
   ], [canViewAudit, canViewRoles, canViewUsers]);
 
   const leafItems = useMemo(

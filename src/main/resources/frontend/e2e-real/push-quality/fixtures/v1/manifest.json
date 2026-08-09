@@ -1,6 +1,6 @@
 {
   "schemaVersion": "push-quality-ui-e2e-fixtures-v1",
-  "fixtureVersion": "1.0.0",
+  "fixtureVersion": "1.1.0",
   "columnContract": {
     "canonicalHeaders": ["user_id", "title", "description"],
     "contractFixHeaders": ["recipient", "title", "message"],
@@ -9,30 +9,16 @@
   },
   "environment": {
     "baseUrl": "http://127.0.0.1:8080",
+    "apiVersion": "/api/v1",
     "provisioningScript": "scripts/push-quality-e2e/provision-local-e2e.ps1",
     "runtimeManifest": ".codex-tmp/push-quality-e2e-runtime.json",
-    "publishedProfile": {
-      "name": "PCQG E2E Content-only v1",
-      "version": 2,
+    "runtimeManifestSchemaVersion": "push-quality-e2e-runtime-v2",
+    "genericEvaluatorProfile": {
+      "name": "PCQG E2E Configurable checks",
       "status": "PUBLISHED",
-      "schemaVersion": "push-evaluation-profile-v1",
-      "configFingerprint": "298ab13915530d28abd45e2146233b5c7b6ca113b23ee2cea5fe9c9f8524270d"
-    },
-    "volumeProfile": {
-      "name": "PCQG E2E Deterministic volume v1",
-      "version": 1,
-      "status": "PUBLISHED",
-      "schemaVersion": "push-evaluation-profile-v1",
-      "configFingerprint": "a225fe13d98b741710cee03a11a6d4b71c3644447972345e98716e808bd9b184",
-      "semanticEvaluationEnabled": false,
-      "semanticClusteringEnabled": false
-    },
-    "incompatibleDashboardProfile": {
-      "name": "ZZ PCQG E2E Incompatible metrics v1",
-      "version": 1,
-      "status": "PUBLISHED",
-      "schemaVersion": "push-evaluation-profile-v1",
-      "configFingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      "publishedProfilesPerProject": 1,
+      "configurableEvaluatorCount": 1,
+      "exactStoredEvaluatorBindings": true
     },
     "accounts": [
       {
@@ -46,11 +32,19 @@
         "role": "USER",
         "projectOwnership": "PCQG E2E Project B",
         "passwordSecretFile": ".secrets/push-quality-e2e-user-b-password"
+      },
+      {
+        "username": "pcqg-e2e-read-only",
+        "role": "USER_READ_ONLY_PUSH_QUALITY",
+        "projectOwnership": "PCQG E2E Read-only Project",
+        "passwordSecretFile": ".secrets/push-quality-e2e-read-only-password"
       }
     ],
     "isolationContract": {
       "ownProject": 200,
-      "foreignProject": 404
+      "foreignProject": 404,
+      "readOnlyOwnProject": 200,
+      "readOnlyMutation": 403
     }
   },
   "fixtures": [
@@ -133,9 +127,7 @@
         ],
         "semanticPairsRemainAdvisoryUntilVerified": false,
         "semanticThreshold": 0.85,
-        "semanticThresholdVersion": "push-semantic-cosine-ru-v1",
-        "calibrationManifest": "push-semantic-clustering-ru-mxbai-v1.manifest.json",
-        "calibrationManifestSha256": "3949e0f187b0c32cbf71020675215255f06997a24b75d2c2eeca4c92f8a140f9"
+        "semanticThresholdVersion": "push-semantic-cosine-ru-v1"
       }
     },
     {
@@ -150,6 +142,21 @@
         "semanticCandidates": ["AMBIGUITY", "ABSOLUTE_CLAIM", "LANGUAGE", "CLARITY"],
         "unsupportedClaimRequiresFactCheck": true,
         "modelSelfReportedConfidenceIsAuthoritative": false
+      }
+    },
+    {
+      "id": "UI-E2E-CONFIGURABLE-EVALUATORS",
+      "version": "1.0.0",
+      "file": "UI-E2E-CONFIGURABLE-EVALUATORS.csv",
+      "encoding": "UTF-8",
+      "rows": 2,
+      "bytes": 342,
+      "sha256": "ec384a538e528b20274476f792564714dedbedd1f2ca35da558cd67959bbef82",
+      "expected": {
+        "apiVersion": "/api/v1",
+        "configurableEvaluatorCount": 1,
+        "positiveAndNegativeScenarios": true,
+        "exactRequestAndResponseVisible": true
       }
     },
     {

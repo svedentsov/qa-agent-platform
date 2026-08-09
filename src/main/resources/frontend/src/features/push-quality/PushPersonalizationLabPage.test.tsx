@@ -401,7 +401,7 @@ describe('PushPersonalizationLabPage', () => {
     expect(replayedSend[2]).toEqual(firstSend[2]);
     expect(replayedSend[3]).toBe(firstSend[3]);
     expect(firstSend[3]).toMatch(
-      /^push-op-v3:personalization-send:g1:[0-9a-f-]{36}$/,
+      /^push-op-v1:personalization-send:g1:[0-9a-f-]{36}$/,
     );
 
     const outcomeButton = screen.getByRole('button', {
@@ -429,7 +429,7 @@ describe('PushPersonalizationLabPage', () => {
     expect(replayedOutcome[3]).toBe(firstOutcome[3]);
     expect(firstOutcome[2].sendEventId).toBe(sendEventId);
     expect(firstOutcome[3]).toMatch(
-      /^push-op-v3:personalization-outcome:g1:[0-9a-f-]{36}$/,
+      /^push-op-v1:personalization-outcome:g1:[0-9a-f-]{36}$/,
     );
     await waitFor(() => expect(
       (outcomeButton as HTMLButtonElement).disabled,

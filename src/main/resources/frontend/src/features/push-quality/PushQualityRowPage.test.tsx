@@ -67,13 +67,17 @@ const detail: PushRowDetail = {
   semanticStages: [{
     stageAttemptId: '52000000-0000-0000-0000-000000000001',
     taskType: 'CLAIM_EXTRACT',
+    itemRef: null,
+    evaluatorCode: null,
+    evaluatorVersionId: null,
+    evaluatorVersion: null,
+    evaluatorPromptVersion: null,
     attemptNumber: 1,
     status: 'ABSTAINED',
     modelFingerprint: 'd'.repeat(64),
     promptVersion: 'prompt-v1',
     rubricVersion: 'rubric-v1',
     outputSchemaVersion: 'claim-extract-v1',
-    calibrationProfileVersion: 'calibration-v1',
     semanticExecutionId: '51000000-0000-0000-0000-000000000001',
     failureReasonCode: 'INSUFFICIENT_CONTEXT',
     inputTokens: 42,
@@ -91,24 +95,6 @@ const detail: PushRowDetail = {
     titleGraphemes: 19,
     descriptionUtf8Bytes: 55,
     scoreDefinitionVersion: 'push-profile-soft-score-v1',
-    profileEvaluations: [{
-      code: 'claims',
-      taskType: 'CLAIM_EXTRACT',
-      status: 'CALCULATED',
-      score: 80,
-      configuredWeightPercent: 40,
-      effectiveWeightPercent: 40,
-      contribution: 32,
-      acceptedFindingCount: 1,
-      candidateCount: 1,
-      formulaCode: 'VERIFIED_FINDING_PENALTY_V1',
-      explanationCode: 'VERIFIED_DEFECTS_REDUCED_SCORE',
-      expectedPromptVersion: 'profile-version:prompt-id:3',
-      expectedPromptDigest: 'e'.repeat(64),
-      actualPromptVersion: 'profile-version:prompt-id:3',
-      actualPromptDigest: 'e'.repeat(64),
-      promptBindingStatus: 'MATCH',
-    }],
   },
   dimensions: {
     clarity: { value: 80, status: 'AVAILABLE' },
@@ -127,9 +113,6 @@ const detail: PushRowDetail = {
     details: { types: ['NATIONAL_ID'] },
     rationaleCode: 'CONFIRMED_PERSONAL_IDENTIFIER',
     verificationStatus: 'DETERMINISTIC',
-    calibrationStatus: 'NOT_APPLICABLE',
-    calibratedReliability: null,
-    calibrationProfileVersion: null,
     resolution: 'OPEN',
     remediation: {
       status: 'AVAILABLE',
@@ -170,8 +153,6 @@ const detail: PushRowDetail = {
     rubricVersion: 'rubric-v1',
     modelCapabilityProfileVersion: 'model-cap-v1',
     modelFingerprint: 'model-fingerprint-1',
-    calibrationProfileVersion: 'calibration-v1',
-    calibrationStatus: 'CALIBRATED',
     recommendationPolicyVersion: 'recommendation-v1',
     sourceSha256: 'b'.repeat(64),
     configFingerprint: 'c'.repeat(64),
@@ -400,6 +381,49 @@ afterEach(() => {
 });
 
 describe('PushQualityRowPage', () => {
+  it('shows current page sections in the navigation row', async () => {
+    const { container } = renderPage();
+
+    const navigation = await screen.findByRole('tablist', {
+      name: 'Разделы строки аудита',
+    });
+    expect(navigation).toBeTruthy();
+    expect(within(navigation).getByRole('tab', { name: 'Решение' })
+      .getAttribute('aria-selected')).toBe('true');
+    expect(within(navigation).getByRole('tab', {
+      name: 'Результаты проверок',
+    })).toBeTruthy();
+    expect(within(navigation).getByRole('tab', {
+      name: 'Действия и замечания',
+    })).toBeTruthy();
+    expect(within(navigation).getByRole('tab', {
+      name: 'Промпты и ответы',
+    })).toBeTruthy();
+    expect(within(navigation).getByRole('tab', { name: 'Версии' })).toBeTruthy();
+
+    expect(container.querySelector('#push-quality-row-section-overview'))
+      .toBeTruthy();
+    expect(container.querySelector('#push-quality-row-section-checks'))
+      .toBeTruthy();
+    expect(container.querySelector('#push-quality-row-section-review'))
+      .toBeTruthy();
+    expect(container.querySelector('#llm-exchanges')).toBeTruthy();
+    expect(container.querySelector('#push-quality-row-section-versions'))
+      .toBeTruthy();
+
+    navigateMock.mockClear();
+    fireEvent.click(within(navigation).getByRole('tab', {
+      name: 'Промпты и ответы',
+    }));
+
+    expect(navigateMock).toHaveBeenCalledWith(expect.stringMatching(
+      /#llm-exchanges$/,
+    ));
+    expect(within(navigation).getByRole('tab', {
+      name: 'Промпты и ответы',
+    }).getAttribute('aria-selected')).toBe('true');
+  });
+
   it('shows a detail error and stops polling after the request fails', async () => {
     vi.mocked(pushApi.getPushRowDetail).mockRejectedValue(
       new Error('ROW_DETAIL_UNAVAILABLE'),
@@ -416,7 +440,7 @@ describe('PushQualityRowPage', () => {
     expect(pushApi.getPushRowDetail).toHaveBeenCalledTimes(1);
   });
 
-  it('renders immutable detail, preview and backend review restrictions', async () => {
+  it('renders immutable detail without a device preview and keeps backend review restrictions', async () => {
     renderPage();
 
     expect(await screen.findByRole('heading', {
@@ -429,35 +453,16 @@ describe('PushQualityRowPage', () => {
       'Блокировка — высокая оценка качества не отменяет блокирующее правило.',
     ))
       .toBeTruthy();
-    expect(screen.getByRole('region', {
+    expect(screen.queryByRole('region', {
       name: 'Предпросмотр на устройстве',
     }))
-      .toBeTruthy();
+      .toBeNull();
     expect(screen.getByRole('heading', { name: 'Как улучшить' }))
       .toBeTruthy();
     expect(screen.getByRole('heading', {
       name: 'Какие промпты и ответы использовались',
     }))
       .toBeTruthy();
-    expect(screen.getByRole('heading', {
-      name: 'Как посчитана оценка строки',
-    })).toBeTruthy();
-    const profileCheck = document.querySelector(
-      '[data-profile-evaluation="claims"]',
-    );
-    expect(profileCheck).toBeTruthy();
-    expect(within(profileCheck as HTMLElement).getByText(
-      'Факты и обещания',
-    )).toBeTruthy();
-    expect(within(profileCheck as HTMLElement).getByText(
-      '32 балла',
-    )).toBeTruthy();
-    fireEvent.click(within(profileCheck as HTMLElement).getByText(
-      'Какой промпт использован',
-    ));
-    expect(within(profileCheck as HTMLElement).getByText(
-      'Совпадает с профилем',
-    )).toBeTruthy();
     expect(screen.getByText(
       'Недостаточно контекста для надёжной оценки',
     )).toBeTruthy();
@@ -470,7 +475,7 @@ describe('PushQualityRowPage', () => {
       .getAttribute('href')).toBe(
       `/ai-agent-testing/push-quality/${detail.runId}?projectId=${
         projectId
-      }&view=score`,
+      }#push-quality-section-score`,
     );
     expect(screen.getAllByText('REMOVE_OR_MASK_PII').length)
       .toBeGreaterThan(0);
@@ -507,6 +512,59 @@ describe('PushQualityRowPage', () => {
       detail.rowEvaluationId,
       detail.semanticStages[0].stageAttemptId,
     );
+  });
+
+  it('labels configurable LLM calls with exact evaluator identity', async () => {
+    const aggregatePromptVersion = `evaluator-set:${'f'.repeat(64)}`;
+    const titleVersionId = '8637d5fa-6bcd-4be5-9084-1295c515ff84';
+    const friendlyVersionId = '95cbd208-b7f1-453d-b454-c61e8becfbdc';
+    const baseStage = detail.semanticStages[0];
+    vi.mocked(pushApi.getPushRowDetail).mockResolvedValue({
+      ...detail,
+      semanticStages: [{
+        ...baseStage,
+        stageAttemptId: '52000000-0000-0000-0000-000000000010',
+        taskType: 'CONFIGURABLE_EVALUATOR_EXECUTE',
+        itemRef: 'evaluator:aaaaaaaaaaaaaaaa:tov_title_length',
+        evaluatorCode: 'TOV_TITLE_LENGTH',
+        evaluatorVersionId: titleVersionId,
+        evaluatorVersion: 2,
+        evaluatorPromptVersion: `evaluator-version:${titleVersionId}:2`,
+        promptVersion: aggregatePromptVersion,
+        status: 'COMPLETED',
+        failureReasonCode: null,
+      }, {
+        ...baseStage,
+        stageAttemptId: '52000000-0000-0000-0000-000000000011',
+        semanticExecutionId: '51000000-0000-0000-0000-000000000011',
+        taskType: 'CONFIGURABLE_EVALUATOR_EXECUTE',
+        itemRef: 'evaluator:aaaaaaaaaaaaaaaa:tov_friendly_tone',
+        evaluatorCode: 'TOV_FRIENDLY_TONE',
+        evaluatorVersionId: friendlyVersionId,
+        evaluatorVersion: 1,
+        evaluatorPromptVersion: `evaluator-version:${friendlyVersionId}:1`,
+        promptVersion: aggregatePromptVersion,
+        status: 'COMPLETED',
+        failureReasonCode: null,
+      }],
+    });
+
+    renderPage();
+
+    await screen.findByRole('button', {
+      name: `Показать промпт и ответ: TOV_TITLE_LENGTH · v2 · попытка №1 · версия промпта evaluator-version:${titleVersionId}:2`,
+    });
+    expect(screen.getByRole('button', {
+      name: `Показать промпт и ответ: TOV_FRIENDLY_TONE · v1 · попытка №1 · версия промпта evaluator-version:${friendlyVersionId}:1`,
+    })).toBeTruthy();
+    expect(screen.queryByRole('button', {
+      name: /Настраиваемая проверка.*попытка/,
+    })).toBeNull();
+    expect(screen.getAllByText('TOV_TITLE_LENGTH').length)
+      .toBeGreaterThan(0);
+    expect(screen.getAllByText('TOV_FRIENDLY_TONE').length)
+      .toBeGreaterThan(0);
+    expect(screen.queryByText(aggregatePromptVersion)).toBeNull();
   });
 
   it('submits finding review with a mandatory reason and refreshes detail', async () => {
@@ -641,7 +699,7 @@ describe('PushQualityRowPage', () => {
         pushApi.createCorrectedPushExport,
       ).mock.calls[1][1];
       expect(firstKey).toMatch(
-        /^push-op-v3:corrected-export:g1:[0-9a-f-]{36}$/,
+        /^push-op-v1:corrected-export:g1:[0-9a-f-]{36}$/,
       );
       expect(replayedKey).toBe(firstKey);
       await waitFor(() => expect(readPushOperation(
@@ -657,7 +715,7 @@ describe('PushQualityRowPage', () => {
         pushApi.createCorrectedPushExport,
       ).mock.calls[2][1];
       expect(nextKey).toMatch(
-        /^push-op-v3:corrected-export:g2:[0-9a-f-]{36}$/,
+        /^push-op-v1:corrected-export:g2:[0-9a-f-]{36}$/,
       );
       expect(nextKey).not.toBe(firstKey);
     },
@@ -869,6 +927,56 @@ describe('PushQualityRowPage', () => {
 
     const calls = vi.mocked(pushApi.retryPushRowEvaluation).mock.calls;
     expect(calls[0][1]).toBe(calls[1][1]);
+  });
+
+  it('renders evaluator results without showing the legacy profile table', async () => {
+    const evaluatorMetrics = structuredClone(detail.displayMetrics);
+    evaluatorMetrics.evaluatorResults = [{
+      evaluatorCode: 'TOV_TITLE_LENGTH',
+      evaluatorVersionId: '80000000-0000-0000-0000-000000000001',
+      evaluatorVersion: 1,
+      definitionDigest: 'c'.repeat(64),
+      familyCode: 'TONE_OF_VOICE',
+      taskType: 'CONFIGURABLE_EVALUATOR_EXECUTE',
+      status: 'COMPLETED',
+      applicable: true,
+      resultSchemaVersion: 'push-evaluator-result-envelope-v1',
+      safeSummaryCode: 'TOV_CALCULATED',
+      score: 100,
+      scoreContribution: 12.5,
+      penaltyContribution: 0,
+      decisionAuthority: 'DECISION_ELIGIBLE',
+    }];
+    vi.mocked(pushApi.getPushRowDetail).mockResolvedValue({
+      ...detail,
+      displayMetrics: evaluatorMetrics,
+    });
+    renderPage();
+
+    expect(await screen.findByRole('heading', {
+      name: 'Результаты закреплённого набора evaluators',
+    })).toBeTruthy();
+    expect(document.querySelector(
+      '[data-profile-evaluation-breakdown]',
+    )).toBeNull();
+    const evaluator = document.querySelector(
+      '[data-evaluator-result="TOV_TITLE_LENGTH"]',
+    );
+    expect(evaluator).toBeTruthy();
+    expect(within(evaluator as HTMLElement).getByText(
+      'TOV_TITLE_LENGTH',
+    )).toBeTruthy();
+    expect(screen.getByText(
+      'TONE_OF_VOICE · v1',
+    )).toBeTruthy();
+    fireEvent.click(within(evaluator as HTMLElement).getByRole('button', {
+      name: 'Открыть определение TOV_TITLE_LENGTH',
+    }));
+    expect(navigateMock).toHaveBeenCalledWith(
+      '/ai-agent-testing/push-quality/evaluators?'
+        + `projectId=${projectId}`
+        + '&peek=TOV_TITLE_LENGTH',
+    );
   });
 
   it.each([

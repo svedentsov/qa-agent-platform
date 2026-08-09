@@ -1,13 +1,14 @@
 import {
   Button,
+  Divider,
   MessageBar,
   MessageBarBody,
   ProgressBar,
   Spinner,
+  Text,
 } from '@fluentui/react-components';
 import {
   ArrowClockwise20Regular,
-  ArrowUpload20Regular,
   CheckmarkCircle20Regular,
   Play20Regular,
 } from '@fluentui/react-icons';
@@ -16,6 +17,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { Upload } from 'lucide-react';
 import React, {
   useCallback,
   useEffect,
@@ -24,11 +26,17 @@ import React, {
   useState,
 } from 'react';
 import { confirmAction } from '@/components/confirmation/confirmAction';
+import {
+  AppStatusBadge,
+  type AppStatusTone,
+} from '../../components/fluent';
+import { Button as ThemeButton } from '../../components/elements';
 import type { ColumnDef } from '../../components/table';
 import { useRouter } from '../../hooks/useRouter';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import {
   cancelPushEvaluation,
+  getPushEvaluationDraftPreview,
   getPushEvaluationStatus,
   listPushEvaluationProjects,
   listPushEvaluationProfiles,
@@ -44,8 +52,6 @@ import type {
   PushEvaluationResponse,
   StartPushEvaluationRequest,
 } from './types';
-import { PushDevicePreview } from './PushDevicePreview';
-import { PushFindingsTable } from './PushFindingsTable';
 import { PushEvaluationHistory } from './PushEvaluationHistory';
 import { PushMetricDashboard } from './PushMetricDashboard';
 import { PushScoreExplanation } from './PushScoreExplanation';
@@ -161,27 +167,217 @@ type SelectedRunTab =
   | 'overview'
   | 'score'
   | 'sourceRows'
-  | 'findings'
   | 'comparison';
 
 const SELECTED_RUN_TABS: readonly SelectedRunTab[] = [
   'overview',
   'sourceRows',
-  'findings',
   'score',
   'comparison',
 ];
 
-const selectedRunTabFromView = (view: string): SelectedRunTab => (
-  SELECTED_RUN_TABS.includes(view as SelectedRunTab)
-    ? view as SelectedRunTab
-    : 'overview'
+const runSectionId = (tab: SelectedRunTab): string => (
+  `push-quality-section-${tab}`
 );
+
+const selectedRunTabFromLocation = (search: string): SelectedRunTab => {
+  const hashTab = decodeURIComponent(window.location.hash.replace(/^#/, ''))
+    .replace(/^push-quality-section-/, '');
+  if (SELECTED_RUN_TABS.includes(hashTab as SelectedRunTab)) {
+    return hashTab as SelectedRunTab;
+  }
+  const view = new URLSearchParams(search).get('view') ?? '';
+  return SELECTED_RUN_TABS.includes(view as SelectedRunTab)
+    ? view as SelectedRunTab
+    : 'overview';
+};
 
 type UploadRequest = {
   file: File;
   projectId: string;
   sequence: number;
+  apiVersion: 'v1';
+};
+
+type PushRunSummaryRailProps = {
+  run: PushEvaluationResponse;
+  progress: VisibleRunProgress;
+  onNavigate: (href: string) => void;
+};
+
+const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
+  run,
+  progress,
+  onNavigate,
+}) => {
+  const score = run.totalScore == null
+    ? 'Нет данных'
+    : run.totalScore.toLocaleString('ru-RU', {
+      maximumFractionDigits: 1,
+    });
+  const verdict = run.verdict
+    ? pushMachineValueLabel(run.verdict)
+    : 'Решение ещё не принято';
+  const filename = run.sourceFilename
+    ?? `CSV · ${run.sourceSha256.slice(0, 12)}`;
+  const statusTone: AppStatusTone = run.status === 'COMPLETED'
+    ? 'success'
+    : run.status === 'FAILED' || run.status === 'CANCELLED'
+      ? 'danger'
+      : 'informative';
+  const verdictTone: AppStatusTone = run.verdict === 'READY' || run.verdict === 'PASS'
+    ? 'success'
+    : run.verdict === 'REVIEW'
+      ? 'warning'
+      : run.verdict === 'BLOCK' || run.verdict === 'FAIL'
+        ? 'danger'
+        : 'neutral';
+  const evaluatorPlan = run.evaluatorPlan ?? null;
+  const profileHref = evaluatorPlan
+    ? `/ai-agent-testing/push-quality/profiles/${evaluatorPlan.profileFamilyId}`
+      + `/versions/${evaluatorPlan.profileVersion}?projectId=${encodeURIComponent(run.projectId)}`
+    : null;
+  const evaluatorHref = (evaluatorCode: string) => (
+    '/ai-agent-testing/push-quality/evaluators?'
+      + `projectId=${encodeURIComponent(run.projectId)}`
+      + `&peek=${encodeURIComponent(evaluatorCode)}`
+  );
+
+  return (
+    <aside
+      className={styles.runSummaryRail}
+      aria-labelledby="push-run-summary-title"
+    >
+      <div className={styles.runSummaryIdentity}>
+        <Text size={200} weight="semibold">Текущий файл</Text>
+        <Text as="h2" id="push-run-summary-title" title={filename} size={400} weight="semibold">
+          {filename}
+        </Text>
+        <AppStatusBadge tone={statusTone}>
+          {humanStatus(run.status)}
+        </AppStatusBadge>
+      </div>
+
+      <Divider />
+      <section
+        className={styles.runSummaryScore}
+        aria-label="Итог аудита"
+      >
+        <Text size={200} weight="semibold">Итоговая оценка</Text>
+        <div>
+          <strong>{score}</strong>
+          {run.totalScore != null && <small>из 100</small>}
+        </div>
+        <AppStatusBadge tone={verdictTone}>
+          {verdict}
+        </AppStatusBadge>
+      </section>
+
+      <Divider />
+      {evaluatorPlan && (
+        <>
+          <section
+            className={styles.runSummarySection}
+            aria-label="Зафиксированный конфигурируемый план проверки"
+          >
+            <Text as="h3" weight="semibold">Конфигурируемый план</Text>
+            <Text size={200}>
+              В запуске закреплена схема публикации {evaluatorPlan.publicationVersion};
+              текущая библиотека или профиль не могут изменить этот снимок.
+            </Text>
+            <dl className={styles.runSummaryMetadata}>
+              <div>
+                <dt>Профиль</dt>
+                <dd>
+                  <Button
+                    appearance="subtle"
+                    size="small"
+                    onClick={() => profileHref && onNavigate(profileHref)}
+                  >
+                    Версия {evaluatorPlan.profileVersion}
+                  </Button>
+                </dd>
+              </div>
+              <div>
+                <dt>План</dt>
+                <dd>
+                  <code title={evaluatorPlan.executionPlanDigest}>
+                    {evaluatorPlan.executionPlanDigest.slice(0, 12)}…
+                  </code>
+                </dd>
+              </div>
+              <div>
+                <dt>Проверок</dt>
+                <dd>{evaluatorPlan.bindings.length}</dd>
+              </div>
+            </dl>
+            <ul className={styles.runEvaluatorPlanBindings}>
+              {evaluatorPlan.bindings.map((binding) => (
+                <li key={binding.evaluatorVersionId}>
+                  <Button
+                    appearance="subtle"
+                    size="small"
+                    onClick={() => onNavigate(evaluatorHref(binding.evaluatorCode))}
+                    title={`${binding.familyCode} · ${binding.taskType}`}
+                  >
+                    {binding.evaluatorCode} · v{binding.evaluatorVersion}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <Divider />
+        </>
+      )}
+      <section className={styles.runSummarySection}>
+        <Text as="h3" weight="semibold">Сводка</Text>
+        <dl className={styles.runSummaryFacts}>
+          <div>
+            <dt>Проверено строк</dt>
+            <dd>{progress.processedRows.toLocaleString('ru-RU')}</dd>
+          </div>
+          <div>
+            <dt>Всего строк</dt>
+            <dd>{run.totalRows.toLocaleString('ru-RU')}</dd>
+          </div>
+          <div>
+            <dt>Ошибок этапов</dt>
+            <dd>{run.partialFailureCount.toLocaleString('ru-RU')}</dd>
+          </div>
+          <div>
+            <dt>Версия решения</dt>
+            <dd>{run.decisionVersion}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <Divider />
+      <section className={styles.runSummarySection}>
+        <Text as="h3" weight="semibold">Информация о запуске</Text>
+        <dl className={styles.runSummaryMetadata}>
+          <div>
+            <dt>Запущен</dt>
+            <dd>{formatPushDateTime(run.startedAt)}</dd>
+          </div>
+          <div>
+            <dt>Завершён</dt>
+            <dd>{formatPushDateTime(run.completedAt)}</dd>
+          </div>
+          <div>
+            <dt>Источник</dt>
+            <dd>{pushMachineValueLabel(run.sourceState)}</dd>
+          </div>
+          <div>
+            <dt>Запуск</dt>
+            <dd>
+              <code title={run.runId}>{run.runId.slice(0, 8)}…</code>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+    </aside>
+  );
 };
 
 export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
@@ -196,9 +392,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     [search],
   );
   const requestedRunTab = useMemo(
-    () => selectedRunTabFromView(
-      new URLSearchParams(search).get('view') ?? '',
-    ),
+    () => selectedRunTabFromLocation(search),
     [search],
   );
   const [projectId, setProjectId] = useState(
@@ -228,6 +422,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
   const fileInput = useRef<HTMLInputElement>(null);
   const setupHeading = useRef<HTMLHeadingElement>(null);
   const previousInitialRunId = useRef(initialRunId);
+  const hydratedDraftRunId = useRef<string | null>(null);
   const returningToRoot = !initialRunId
     && Boolean(previousInitialRunId.current);
   const draft = returningToRoot
@@ -239,6 +434,9 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
   useEffect(() => {
     const previousRunId = previousInitialRunId.current;
     previousInitialRunId.current = initialRunId;
+    if (previousRunId !== initialRunId) {
+      hydratedDraftRunId.current = null;
+    }
     if (!initialRunId && previousRunId) {
       setDraft(null);
     } else if (initialRunId) {
@@ -287,6 +485,20 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     ? statusQuery.data
     : null;
   const run = queriedRun ?? draft;
+  const shouldLoadDraftPreview = Boolean(
+    initialRunId
+    && run?.runId === initialRunId
+    && run.status === 'UPLOADED'
+    && !run.evaluationStarted
+    && run.sourceState === 'AVAILABLE',
+  );
+  const draftPreviewQuery = useQuery({
+    queryKey: pushQualityKeys.draftPreview(activeRunId),
+    queryFn: () => getPushEvaluationDraftPreview(activeRunId!),
+    enabled: shouldLoadDraftPreview,
+    staleTime: Infinity,
+    ...pushIdentityQuery,
+  });
   const retryOperation = useIdempotentOperation('run-retry', [
     run?.projectId ?? projectId,
     run?.runId ?? activeRunId ?? '00000000-0000-0000-0000-000000000000',
@@ -302,7 +514,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     }> = [{
       id: 'overview',
       label: run?.evaluationStarted ? 'Итоги' : 'Настройка',
-      panelId: 'push-quality-run-panel',
+      panelId: runSectionId('overview'),
     }];
     if (
       run?.status === 'COMPLETED'
@@ -315,12 +527,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
       items.push({
         id: 'sourceRows',
         label: 'Строки файла',
-        panelId: 'push-quality-run-panel',
-      });
-      items.push({
-        id: 'findings',
-        label: 'Замечания',
-        panelId: 'push-quality-run-panel',
+        panelId: runSectionId('sourceRows'),
       });
     }
     if (run?.status === 'COMPLETED') {
@@ -328,13 +535,13 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
         items.push({
           id: 'score',
           label: 'Расчёт оценки',
-          panelId: 'push-quality-run-panel',
+          panelId: runSectionId('score'),
         });
       }
       items.push({
         id: 'comparison',
         label: 'Сравнение',
-        panelId: 'push-quality-run-panel',
+        panelId: runSectionId('comparison'),
       });
     }
     return items;
@@ -349,6 +556,10 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     (profile) => profile.id === profileId,
   ) ?? null;
   const referenceSnapshots = referenceSnapshotsQuery.data ?? [];
+  const showRunSummaryRail = Boolean(
+    initialRunId
+    && run?.evaluationStarted,
+  );
 
   useEffect(() => {
     if (initialRunId && requestedRunTab !== 'overview' && !run) return;
@@ -364,12 +575,36 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
   ]);
 
   useEffect(() => {
+    if (!initialRunId) return undefined;
+    const syncHashNavigation = () => {
+      const nextTab = selectedRunTabFromLocation(window.location.search);
+      setSelectedRunTab(nextTab);
+      window.requestAnimationFrame(() => {
+        document.getElementById(runSectionId(nextTab))?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      });
+    };
+    window.addEventListener('hashchange', syncHashNavigation);
+    return () => window.removeEventListener('hashchange', syncHashNavigation);
+  }, [initialRunId]);
+
+  useEffect(() => {
     const loaded = statusQuery.data;
     if (!loaded || loaded.runId !== activeRunId) return;
     setDraft(loaded);
     if (loaded.projectId !== projectId) {
       setProjectId(loaded.projectId);
       setStoredProjectId(loaded.projectId);
+    } else if (
+      !loaded.evaluationStarted
+      && hydratedDraftRunId.current !== loaded.runId
+    ) {
+      setMapping(
+        loaded.preflight.proposedColumnMapping ?? emptyMapping,
+      );
+      hydratedDraftRunId.current = loaded.runId;
     }
   }, [
     activeRunId,
@@ -408,6 +643,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
       setFile(null);
       setDraft(null);
       setMapping(emptyMapping);
+      hydratedDraftRunId.current = null;
     }
     if (next !== storedProjectId) setStoredProjectId(next);
   }, [
@@ -419,10 +655,12 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
   ]);
 
   useEffect(() => {
-    if (!profileId && profiles.length) setProfileId(profiles[0].id);
-    if (profileId && profiles.length
-      && !profiles.some((profile) => profile.id === profileId)) {
-      setProfileId(profiles[0].id);
+    const fallbackProfile = profiles.find((profile) => profile.defaultProfile)
+      ?? profiles[0];
+    if (!fallbackProfile) return;
+    if (!profileId) setProfileId(fallbackProfile.id);
+    if (profileId && !profiles.some((profile) => profile.id === profileId)) {
+      setProfileId(fallbackProfile.id);
     }
   }, [profileId, profiles]);
 
@@ -437,7 +675,10 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
 
   const uploadMutation = useMutation({
     mutationFn: (request: UploadRequest) => (
-      uploadPushEvaluationCsv(request.projectId, request.file)
+      uploadPushEvaluationCsv(
+        request.projectId,
+        request.file,
+      )
     ),
     onSuccess: (response, request) => {
       void invalidatePushQualityMutation(queryClient, {
@@ -450,7 +691,10 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
       ) {
         return;
       }
-      setDraft(response);
+      setDraft({
+        ...response,
+        apiVersion: 'v1',
+      });
       setMapping(response.preflight.proposedColumnMapping ?? emptyMapping);
       idempotencyKey.current = createIdempotencyKey();
     },
@@ -458,7 +702,10 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
 
   const startMutation = useMutation({
     mutationFn: () => startPushEvaluation(
-      draft!,
+      {
+        ...draft!,
+        apiVersion: 'v1',
+      },
       {
         columnMapping: mapping,
         evaluationProfileId: profileId,
@@ -541,14 +788,28 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     }))
   ), [headers]);
   const previewTableRows = useMemo<PreviewTableRow[]>(() => (
-    (draft?.preflight.previewRows ?? []).map((row, index) => ({
+    (
+      draft?.status === 'UPLOADED'
+      && !draft.evaluationStarted
+      && draft.sourceState === 'AVAILABLE'
+        ? (
+          draft.preflight.previewRows.length > 0
+            ? draft.preflight.previewRows
+            : draftPreviewQuery.data?.previewRows ?? []
+        )
+        : []
+    ).map((row, index) => ({
       ...row,
       __rowId: `${draft?.runId ?? 'preview'}-${index}`,
     }))
-  ), [draft?.preflight.previewRows, draft?.runId]);
-  const previewRow = draft?.preflight.previewRows[0];
-  const previewTitle = previewRow?.[mapping.title] ?? '';
-  const previewDescription = previewRow?.[mapping.description] ?? '';
+  ), [
+    draft?.evaluationStarted,
+    draft?.preflight.previewRows,
+    draft?.runId,
+    draft?.sourceState,
+    draft?.status,
+    draftPreviewQuery.data?.previewRows,
+  ]);
   const mappingComplete = useMemo(() => {
     const values = Object.values(mapping);
     return values.every(Boolean)
@@ -596,6 +857,27 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
         file: next,
         projectId,
         sequence,
+        apiVersion: 'v1',
+      });
+    }
+  };
+
+  const changeProfile = (nextProfileId: string) => {
+    const nextProfile = profiles.find(
+      profile => profile.id === nextProfileId,
+    );
+    setProfileId(nextProfileId);
+    if (
+      file
+      && projectId
+      && nextProfile
+    ) {
+      const sequence = chooseFile(file);
+      uploadMutation.mutate({
+        file,
+        projectId,
+        sequence,
+        apiVersion: 'v1',
       });
     }
   };
@@ -624,27 +906,67 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     setSelectedRunTab(nextTab);
     if (!initialRunId) return;
 
-    // Another control (for example a dashboard drilldown) may have updated
-    // the query string in the same event before opening this tab. Read the
-    // browser URL so that the tab update does not discard those filters.
     const parameters = new URLSearchParams(window.location.search);
-    parameters.set('view', nextTab);
-    navigate(`/ai-agent-testing/push-quality/${
-      encodeURIComponent(initialRunId)
-    }?${parameters.toString()}`);
+    parameters.delete('view');
+    const query = parameters.toString();
+    navigate(`/ai-agent-testing/push-quality/${encodeURIComponent(
+      initialRunId,
+    )}${query ? `?${query}` : ''}#${runSectionId(nextTab)}`);
+    window.requestAnimationFrame(() => {
+      document.getElementById(runSectionId(nextTab))?.scrollIntoView?.({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
   }, [initialRunId, navigate]);
+
+  useEffect(() => {
+    if (!initialRunId || !run?.runId || !window.location.hash) return;
+    const target = document.getElementById(runSectionId(requestedRunTab));
+    if (!target) return;
+    const frame = window.requestAnimationFrame(() => {
+      target.scrollIntoView?.({ block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [initialRunId, requestedRunTab, run?.runId]);
 
   const agentOpsUrl = run?.evaluationStarted
     ? `/agentops/metrics-hub?source=push-quality&projectId=${
       encodeURIComponent(run.projectId)
     }&pushRunId=${encodeURIComponent(run.runId)}`
     : null;
+  const rescoreAvailable = Boolean(
+    initialRunId && run?.allowedActions.includes('RESCORE'),
+  );
+  const startFullAuditAgain = async () => {
+    if (!run || !rescoreAvailable) return;
+    if (await confirmAction({
+      title: 'Повторить весь аудит?',
+      message: 'Будет создан новый неизменяемый запуск для повторной проверки всего CSV '
+        + 'со снимком конфигурации исходного аудита. Исходный запуск и его диагностика '
+        + 'не изменятся. Чтобы применить текущий конфигурируемый план, загрузите CSV как новый аудит.',
+      confirmLabel: 'Повторить аудит',
+      tone: 'warning',
+    })) {
+      rescoreMutation.mutate({
+        runId: run.runId,
+        idempotencyKey: rescoreIdempotencyKey.current,
+      });
+    }
+  };
 
   return (
     <PushQualitySectionShell
       activeSection="audits"
       title="Аудит push-контента"
       projectId={projectId}
+      breadcrumbFileName={
+        run?.sourceFilename
+        ?? file?.name
+        ?? (run?.sourceSha256
+          ? `CSV · ${run.sourceSha256.slice(0, 12)}`
+          : null)
+      }
       onProjectChange={(nextProjectId) => {
         changeProject(nextProjectId);
         navigate(`/ai-agent-testing/push-quality${
@@ -653,7 +975,21 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
             : ''
           }`);
       }}
-      navigationActions={!run && !initialRunId ? (
+      navigationActions={rescoreAvailable ? (
+        <Button
+          appearance="primary"
+          aria-label="Повторить весь аудит"
+          icon={rescoreMutation.isPending
+            ? <Spinner size="tiny" />
+            : <ArrowClockwise20Regular />}
+          disabled={rescoreMutation.isPending
+            || retryMutation.isPending
+            || cancelMutation.isPending}
+          onClick={() => { void startFullAuditAgain(); }}
+        >
+          Повторить аудит
+        </Button>
+      ) : !run && !initialRunId ? (
         <div
           className={styles.uploadAction}
           aria-labelledby="upload-title"
@@ -677,15 +1013,13 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
               event.target.files?.[0] ?? null,
             )}
           />
-          <Button
-            appearance="primary"
-            icon={uploadMutation.isPending
-              ? <Spinner size="tiny" />
-              : <ArrowUpload20Regular />}
+          <ThemeButton
+            variant="primary"
+            icon={<Upload size={16} />}
+            loading={uploadMutation.isPending}
             disabled={
               !projectId
               || projectsQuery.isLoading
-              || uploadMutation.isPending
             }
             title={!projectId
               ? 'Выберите проект в списке слева'
@@ -698,7 +1032,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
             }}
           >
             Загрузить файлы
-          </Button>
+          </ThemeButton>
           <span
             className={styles.visuallyHidden}
             role="status"
@@ -718,11 +1052,28 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
           selectRunTab(id as SelectedRunTab);
         },
       } : undefined}
-      actions={(
+      actions={initialRunId && run && !run.evaluationStarted ? (
+        <Button
+          appearance="primary"
+          icon={startMutation.isPending
+            ? <Spinner size="tiny" />
+            : <Play20Regular />}
+          disabled={!canStart}
+          onClick={() => startMutation.mutate()}
+        >
+          Запустить аудит
+        </Button>
+      ) : !initialRunId ? (
         <div className={styles.inlineActions}>
           {agentOpsUrl && (
-            <Button as="a" appearance="secondary" href={agentOpsUrl}>
-              Открыть карточку показателей в AgentOps
+            <Button
+              as="a"
+              appearance="secondary"
+              href={agentOpsUrl}
+              aria-label="Открыть карточку показателей в AgentOps"
+              title="Открыть карточку показателей в AgentOps"
+            >
+              AgentOps
             </Button>
           )}
           {run && (
@@ -735,15 +1086,12 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
             </Button>
           )}
         </div>
-      )}
+      ) : undefined}
     >
       <div
         className={styles.page}
         data-push-quality-page
         data-history-view={!run && !initialRunId ? 'true' : undefined}
-        data-source-rows-view={initialRunId && selectedRunTab === 'sourceRows'
-          ? 'true'
-          : undefined}
       >
         <div className={styles.content}>
         <div
@@ -751,28 +1099,24 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
           className={styles.body}
           data-run-detail={initialRunId ? 'true' : undefined}
           data-run-tab={initialRunId ? selectedRunTab : undefined}
+          data-run-summary={showRunSummaryRail ? 'true' : undefined}
           data-history-view={!run && !initialRunId ? 'true' : undefined}
-          data-source-rows-view={initialRunId && selectedRunTab === 'sourceRows'
-            ? 'true'
-            : undefined}
-          role={initialRunId ? 'tabpanel' : 'region'}
+          role="region"
           aria-label={initialRunId
-            ? undefined
+            ? 'Единый отчёт по выбранному файлу'
             : 'Рабочая область аудита push-контента'}
-          aria-labelledby={initialRunId
-            ? `push-quality-context-tab-${selectedRunTab}`
-            : undefined}
         >
-          {initialRunId
-            && selectedRunTab === 'overview'
-            && statusQuery.isLoading && (
-            <section className={styles.card} aria-live="polite">
+          <div className={styles.runReportContent}>
+          {initialRunId && statusQuery.isLoading && (
+            <section
+              id={runSectionId('overview')}
+              className={styles.card}
+              aria-live="polite"
+            >
               <Spinner label="Загружаем запуск проверки…" />
             </section>
           )}
-          {initialRunId
-            && selectedRunTab === 'overview'
-            && statusQuery.isError && (
+          {initialRunId && statusQuery.isError && (
             <MessageBar intent="error">
               <MessageBarBody>
                 Не удалось открыть запуск проверки:{' '}
@@ -827,10 +1171,9 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
               onOpenScore={(runId) => {
                 const parameters = new URLSearchParams();
                 if (projectId) parameters.set('projectId', projectId);
-                parameters.set('view', 'score');
                 navigate(`/ai-agent-testing/push-quality/${
                   encodeURIComponent(runId)
-                }?${parameters.toString()}`);
+                }?${parameters.toString()}#${runSectionId('score')}`);
               }}
             />
           )}
@@ -839,7 +1182,10 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
             && !draft.evaluationStarted
             && (!initialRunId || selectedRunTab === 'overview') && (
             <>
-              <MessageBar intent="info">
+              <MessageBar
+                id={initialRunId ? runSectionId('overview') : undefined}
+                intent="info"
+              >
                 <MessageBarBody>
                   <strong>Файл загружен — оценка ещё не запущена.</strong>
                   {' '}Проверьте предварительные результаты и нажмите
@@ -896,7 +1242,11 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                   defaultColumns={previewColumns}
                   getItemId={row => row.__rowId}
                   pagination={false}
-                  emptyMessage="В файле нет строк для предпросмотра"
+                  emptyMessage={draftPreviewQuery.isFetching
+                    ? 'Восстанавливаем предпросмотр файла…'
+                    : draftPreviewQuery.isError
+                      ? 'Не удалось восстановить предпросмотр файла'
+                      : 'В файле нет строк для предпросмотра'}
                 />
               </section>
 
@@ -941,7 +1291,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                     <span>Профиль оценки</span>
                     <select
                       value={profileId}
-                      onChange={(event) => setProfileId(event.target.value)}
+                      onChange={(event) => changeProfile(event.target.value)}
                       disabled={profilesQuery.isLoading}
                     >
                       <option value="">
@@ -959,9 +1309,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                     {selectedProfile && (
                       <span className={styles.fieldHint}>
                         {selectedProfile.aiMode === 'DECISION'
-                          && selectedProfile.calibrationState
-                            === 'CALIBRATED_AT_PUBLICATION'
-                          ? 'AI-проверки этой версии могут влиять на итог; при запуске сервер ещё раз проверит точную калибровку.'
+                          ? 'AI-проверки этой версии могут влиять на итог.'
                           : selectedProfile.aiMode === 'LEGACY'
                             ? 'Системный неизменяемый профиль предыдущей версии.'
                             : 'AI-проверки используются как подсказки и не могут самостоятельно ужесточить итог.'}
@@ -1052,14 +1400,6 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                   </label>
                 </div>
 
-                {(previewTitle || previewDescription) && (
-                  <PushDevicePreview
-                    title={previewTitle}
-                    description={previewDescription}
-                    initialPlatform={platform}
-                  />
-                )}
-
                 {profilesQuery.isSuccess && profiles.length === 0 && (
                   <MessageBar intent="warning">
                     <MessageBarBody>
@@ -1087,7 +1427,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                   </MessageBar>
                 )}
 
-                <div className={styles.startBar}>
+                {!initialRunId && <div className={styles.startBar}>
                   <div>
                     <strong>Готовы начать?</strong>
                     <span>
@@ -1105,32 +1445,60 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                   >
                     Запустить аудит
                   </Button>
-                </div>
+                </div>}
               </section>
             </>
           )}
 
-          {run?.evaluationStarted
-            && (!initialRunId || selectedRunTab === 'overview') && (
-            <section className={styles.card} aria-live="polite">
-              <div className={styles.sectionHeading}>
-                <div>
-                  <h2>{humanStatus(run.status)}</h2>
-                  <p>Идентификатор запуска: <code>{run.runId}</code></p>
+          {run?.evaluationStarted && (
+            <section
+              id={initialRunId ? runSectionId('overview') : undefined}
+              className={`${styles.card} ${styles.runStatusCard}`}
+              data-status={run.status}
+              aria-live="polite"
+            >
+              <div className={styles.runStatusHeader}>
+                <div className={styles.runStatusIdentity}>
+                  <span
+                    className={styles.runStatusIcon}
+                    aria-hidden="true"
+                  >
+                    {run.status === 'COMPLETED'
+                      ? <CheckmarkCircle20Regular />
+                      : <span />}
+                  </span>
+                  <div>
+                    <div className={styles.runStatusTitleRow}>
+                      <h2>{humanStatus(run.status)}</h2>
+                      {run.status === 'COMPLETED' && (
+                        <span
+                          className={styles.runStatusVerdict}
+                          data-verdict={run.verdict}
+                        >
+                          {pushMachineValueLabel(run.verdict)}
+                        </span>
+                      )}
+                    </div>
+                    <p>
+                      <span>Запуск</span>
+                      <code title={run.runId}>{run.runId}</code>
+                    </p>
+                  </div>
                 </div>
                 {statusQuery.isFetching && <Spinner size="small" />}
               </div>
-              <ProgressBar
-                aria-label="Прогресс аудита"
-                value={Math.max(0, Math.min(1, visibleProgress.progress))}
-              />
               <div className={styles.progressMeta}>
-                <span>{Math.round(visibleProgress.progress * 100)}%</span>
+                <strong>{Math.round(visibleProgress.progress * 100)}%</strong>
+                <ProgressBar
+                  aria-label="Прогресс аудита"
+                  value={Math.max(0, Math.min(1, visibleProgress.progress))}
+                />
                 <span>
                   {visibleProgress.processedRows.toLocaleString('ru-RU')} из{' '}
                   {run.totalRows.toLocaleString('ru-RU')} строк
                 </span>
               </div>
+              <div className={styles.runStatusDetails}>
               {run.parentRunId && (
                 <details className={styles.runTechnical}>
                   <summary>Связи повторного запуска</summary>
@@ -1206,39 +1574,8 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                 </details>
               )}
               {(run.allowedActions.includes('CANCEL')
-                || run.allowedActions.includes('RETRY')
-                || run.allowedActions.includes('RESCORE')) && (
+                || run.allowedActions.includes('RETRY')) && (
                 <div className={styles.runActions}>
-                  {run.allowedActions.includes('RESCORE') && (
-                    <Button
-                      appearance="primary"
-                      icon={rescoreMutation.isPending
-                        ? <Spinner size="tiny" />
-                        : <ArrowClockwise20Regular />}
-                      disabled={rescoreMutation.isPending
-                        || retryMutation.isPending
-                        || cancelMutation.isPending}
-                      onClick={async () => {
-                        if (await confirmAction({
-                          title: 'Повторить весь аудит?',
-                          message: 'Будет создан новый неизменяемый запуск '
-                            + 'для повторной проверки всего CSV. Исходный '
-                            + 'запуск '
-                            + 'и его диагностика не изменятся.',
-                          confirmLabel: 'Повторить аудит',
-                          tone: 'warning',
-                        })) {
-                          rescoreMutation.mutate({
-                            runId: run.runId,
-                            idempotencyKey:
-                              rescoreIdempotencyKey.current,
-                          });
-                        }
-                      }}
-                    >
-                      Повторить весь аудит
-                    </Button>
-                  )}
                   {run.allowedActions.includes('RETRY') && (
                     <Button
                       appearance="secondary"
@@ -1324,32 +1661,30 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                   </div>
                 </details>
               )}
-              {run.status === 'COMPLETED' && (
-                <MessageBar intent="success">
-                  <MessageBarBody>
-                    Аудит завершён. Итоговый вердикт:{' '}
-                    {pushMachineValueLabel(run.verdict)}.
-                  </MessageBarBody>
-                </MessageBar>
-              )}
+              </div>
             </section>
           )}
           {run?.evaluationStarted
             && !TERMINAL_STATUSES.has(run.status)
             && visibleProgress.processedRows > 0
-            && initialRunId
-            && selectedRunTab === 'sourceRows' && (
-              <PushSourceRowsTable
-                runId={run.runId}
-                live
-                sourceState={run.sourceState}
-              />
+            && initialRunId && (
+              <section
+                id={runSectionId('sourceRows')}
+                className={styles.runReportSection}
+                aria-label="Строки файла"
+              >
+                <PushSourceRowsTable
+                  runId={run.runId}
+                  live
+                  sourceState={run.sourceState}
+                />
+              </section>
           )}
           {run?.evaluationStarted
             && !TERMINAL_STATUSES.has(run.status)
             && visibleProgress.processedRows > 0
-            && (!initialRunId || selectedRunTab === 'findings') && (
-              <PushFindingsTable
+            && !initialRunId && (
+              <PushSourceRowsTable
                 runId={run.runId}
                 live
                 sourceState={run.sourceState}
@@ -1369,34 +1704,48 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
             </>
           )}
           {run?.status === 'COMPLETED'
-            && initialRunId
-            && selectedRunTab !== 'comparison'
-            && selectedRunTab !== 'score' && (
+            && initialRunId && (
               <PushMetricDashboard
                 projectId={projectId}
                 runId={run.runId}
                 sourceState={run.sourceState}
-                view={selectedRunTab === 'overview'
-                  ? 'metrics'
-                  : selectedRunTab}
-                onOpenFindings={() => selectRunTab('findings')}
+                view="unified"
+                onOpenFindings={() => selectRunTab('sourceRows')}
+                sourceRowsSectionId={runSectionId('sourceRows')}
               />
           )}
           {run?.status === 'COMPLETED'
             && initialRunId
-            && selectedRunTab === 'score' && (
-              <PushScoreExplanation
-                runId={run.runId}
-                sourceState={run.sourceState}
-              />
+            && run.totalScore != null && (
+              <section
+                id={runSectionId('score')}
+                className={styles.runReportSection}
+                aria-label="Расчёт оценки"
+              >
+                <PushScoreExplanation
+                  runId={run.runId}
+                />
+              </section>
           )}
-          {run?.status === 'COMPLETED'
-            && initialRunId
-            && selectedRunTab === 'comparison' && (
+          {run?.status === 'COMPLETED' && initialRunId && (
+            <section
+              id={runSectionId('comparison')}
+              className={styles.runReportSection}
+              aria-label="Сравнение"
+            >
               <PushRunComparison
                 projectId={projectId}
                 candidateRunId={run.runId}
               />
+            </section>
+          )}
+          </div>
+          {showRunSummaryRail && run && (
+            <PushRunSummaryRail
+              run={run}
+              progress={visibleProgress}
+              onNavigate={navigate}
+            />
           )}
         </div>
       </div>

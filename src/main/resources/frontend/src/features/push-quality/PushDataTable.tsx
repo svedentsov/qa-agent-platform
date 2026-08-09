@@ -4,9 +4,21 @@ import {
   type ColumnDef,
   DataTable,
   type DataTableProps,
+  TableColumnSettings,
   useTableSettings,
 } from '../../components/table';
+import {
+  DataTableToolbar,
+  TableToolbarButton,
+} from '../../components/table-toolbar';
 import styles from './PushQualityPage.module.css';
+
+type PushDataTableToolbar = {
+  className?: string;
+  left?: React.ReactNode;
+  right?: React.ReactNode;
+  below?: React.ReactNode;
+};
 
 type Props<T> = Omit<DataTableProps<T>, 'ariaLabel' | 'columns'> & {
   ariaLabel: string;
@@ -14,6 +26,7 @@ type Props<T> = Omit<DataTableProps<T>, 'ariaLabel' | 'columns'> & {
   tableId: string;
   configurable?: boolean;
   framed?: boolean;
+  toolbar?: PushDataTableToolbar;
 };
 
 export const PUSH_DATA_TABLE_CONFIGURABLE_COLUMN_THRESHOLD = 10;
@@ -27,8 +40,10 @@ export const PushDataTable = <T,>({
     >= PUSH_DATA_TABLE_CONFIGURABLE_COLUMN_THRESHOLD,
   framed = true,
   onRowClick,
+  pagination,
   routeVerticalWheelToAncestor = true,
   tableId,
+  toolbar,
   ...dataTableProps
 }: Props<T>) => {
   const {
@@ -44,28 +59,77 @@ export const PushDataTable = <T,>({
       : defaultColumns,
     [columns, configurable, defaultColumns],
   );
+  const configurableColumns = useMemo(
+    () => columns.filter(column => (
+      column.key !== 'checkbox' && column.key !== 'actions'
+    )),
+    [columns],
+  );
+  const visibleColumnsCount = useMemo(
+    () => configurableColumns.filter(column => column.visible).length,
+    [configurableColumns],
+  );
 
   if (!isLoaded) {
     return <Spinner size="small" label="Загрузка таблицы" />;
   }
 
   return (
-    <DataTable<T>
-      {...dataTableProps}
-      ariaLabel={ariaLabel}
-      className={`${framed ? 'data-table-frame' : ''} ${styles.pushDataTable} ${
-        onRowClick ? styles.pushDataTableInteractive : ''
-      } ${className}`}
-      compact={compact}
-      columns={displayedColumns}
-      onRowClick={onRowClick}
-      routeVerticalWheelToAncestor={routeVerticalWheelToAncestor}
-      columnSettings={configurable ? {
-        allColumns: columns,
-        onToggleVisibility: toggleColumnVisibility,
-        onMoveColumn: moveColumn,
-        onReset: resetSettings,
-      } : undefined}
-    />
+    <>
+      {toolbar && (
+        <DataTableToolbar
+          visible
+          className={toolbar.className}
+          marginBottom={0}
+          left={toolbar.left}
+          right={(
+            <>
+              {toolbar.right}
+              {configurable && (
+                <TableColumnSettings
+                  columns={columns}
+                  onToggleVisibility={toggleColumnVisibility}
+                  onMoveColumn={moveColumn}
+                  onReset={resetSettings}
+                  trigger={(
+                    <TableToolbarButton
+                      type="button"
+                      iconOnly={false}
+                      tooltip="Настройка колонок"
+                      aria-label={`Настройка колонок: ${
+                        visibleColumnsCount
+                      } из ${configurableColumns.length}`}
+                    >
+                      Колонки {visibleColumnsCount}/{configurableColumns.length}
+                    </TableToolbarButton>
+                  )}
+                />
+              )}
+            </>
+          )}
+        />
+      )}
+      {toolbar?.below}
+      <DataTable<T>
+        {...dataTableProps}
+        ariaLabel={ariaLabel}
+        className={`${framed ? 'data-table-frame' : ''} ${
+          styles.pushDataTable
+        } ${onRowClick ? styles.pushDataTableInteractive : ''} ${className}`}
+        compact={compact}
+        columns={displayedColumns}
+        onRowClick={onRowClick}
+        pagination={pagination === false
+          ? false
+          : { initialPageSize: 'all', ...pagination }}
+        routeVerticalWheelToAncestor={routeVerticalWheelToAncestor}
+        columnSettings={!toolbar && configurable ? {
+          allColumns: columns,
+          onToggleVisibility: toggleColumnVisibility,
+          onMoveColumn: moveColumn,
+          onReset: resetSettings,
+        } : undefined}
+      />
+    </>
   );
 };

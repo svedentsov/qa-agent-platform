@@ -1,10 +1,12 @@
 import {
-  Button,
   MessageBar,
   MessageBarBody,
   Spinner,
 } from '@fluentui/react-components';
-import { Open20Regular } from '@fluentui/react-icons';
+import {
+  ArrowClockwise20Regular,
+  Open20Regular,
+} from '@fluentui/react-icons';
 import { useQuery } from '@tanstack/react-query';
 import React, {
   useCallback,
@@ -18,8 +20,9 @@ import {
   TablePagination,
 } from '../../components/table';
 import {
-  FilterInput,
-  FilterSelect,
+  FilterButton,
+  SearchInput,
+  TableToolbarButton,
 } from '../../components/table-toolbar';
 import { useRouter } from '../../hooks/useRouter';
 import {
@@ -33,6 +36,7 @@ import {
   getPushStructuredExportUrl,
 } from './api';
 import { PushDataTable } from './PushDataTable';
+import { PushFindingsFilters } from './PushFindingsFilters';
 import { savePushDownload } from './pushQualityDownloads';
 import type {
   PushDashboardResponse,
@@ -47,8 +51,8 @@ import {
 import { pushIdentityQuery, pushQualityKeys } from './pushQualityQueryKeys';
 import styles from './PushQualityPage.module.css';
 
-const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
+const DEFAULT_PAGE_SIZE = MAX_PAGE_SIZE;
 const PAGE_SIZE_OPTIONS = [DEFAULT_PAGE_SIZE, 100, MAX_PAGE_SIZE];
 const EMPTY_FILTERS: PushRowFilters = {};
 
@@ -87,6 +91,7 @@ export const PushFindingsTable: React.FC<Props> = ({
     useState<PushRowFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [searchQuery, setSearchQuery] = useState('');
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const filters = controlledFilters ?? localFilters;
@@ -284,6 +289,7 @@ export const PushFindingsTable: React.FC<Props> = ({
     // freshness, which can change after a review while the anchored row data
     // itself remains stable.
     staleTime: 0,
+    placeholderData: previousData => previousData,
     queryFn: () => getPushEvaluationRows(
       runId,
       filters,
@@ -297,6 +303,26 @@ export const PushFindingsTable: React.FC<Props> = ({
   });
   const rows = rowsQuery.data;
   const filterActive = Object.values(filters).some(Boolean);
+  const activeFilterCount = Object.values(filters).filter(Boolean).length;
+  const filteredRows = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLocaleLowerCase('ru-RU');
+    if (!rows || !normalizedQuery) return rows?.items ?? [];
+
+    return rows.items.filter((row) => [
+      `#${row.rowNumber}`,
+      displayValue(row.systemVerdict),
+      displayValue(row.effectiveVerdict),
+      row.qualityScore?.toLocaleString('ru-RU') ?? '',
+      displayValue(row.maxSeverity),
+      pushMachineValueLabel(row.semanticState),
+      row.clusterId ?? '',
+      pushMachineValueLabel(row.reviewState),
+      pushMachineValueLabel(row.latestRevisionStatus ?? 'UNKNOWN'),
+      row.latestRevisionNumber == null ? '' : `№ ${row.latestRevisionNumber}`,
+    ].some((value) => (
+      value.toLocaleLowerCase('ru-RU').includes(normalizedQuery)
+    )));
+  }, [rows, searchQuery]);
   const csvExportDisabled = live || sourceState === 'EXPIRED';
   const summaryExportDisabled = live;
 
@@ -406,265 +432,6 @@ export const PushFindingsTable: React.FC<Props> = ({
           </MessageBarBody>
         </MessageBar>
       )}
-
-      <form
-        className={styles.findingsFilters}
-        hidden={live}
-        onSubmit={(event) => {
-          event.preventDefault();
-          applyFilters();
-        }}
-      >
-        <label>
-          <span>Системный вердикт</span>
-          <FilterSelect
-            aria-label="Системный вердикт"
-            value={draftFilters.systemVerdict ?? ''}
-            onChange={(event) => updateFilter(
-              'systemVerdict',
-              event.target.value,
-            )}
-          >
-            <option value="">Все</option>
-            <option value="PASS">Пройдено</option>
-            <option value="WARN">Предупреждение</option>
-            <option value="REVIEW">Требует проверки</option>
-            <option value="BLOCK">Заблокировано</option>
-          </FilterSelect>
-        </label>
-        <label>
-          <span>Итоговый вердикт</span>
-          <FilterSelect
-            aria-label="Итоговый вердикт"
-            value={draftFilters.effectiveVerdict ?? ''}
-            onChange={(event) => updateFilter(
-              'effectiveVerdict',
-              event.target.value,
-            )}
-          >
-            <option value="">Все</option>
-            <option value="PASS">Пройдено</option>
-            <option value="WARN">Предупреждение</option>
-            <option value="REVIEW">Требует проверки</option>
-            <option value="BLOCK">Заблокировано</option>
-          </FilterSelect>
-        </label>
-        <label>
-          <span>Критичность</span>
-          <FilterSelect
-            aria-label="Критичность"
-            value={draftFilters.severity ?? ''}
-            onChange={(event) => updateFilter(
-              'severity',
-              event.target.value,
-            )}
-          >
-            <option value="">Все</option>
-            <option value="CRITICAL">Критическая</option>
-            <option value="HIGH">Высокая</option>
-            <option value="MEDIUM">Средняя</option>
-            <option value="LOW">Низкая</option>
-            <option value="INFO">Информационная</option>
-          </FilterSelect>
-        </label>
-        <label>
-          <span>Код правила</span>
-          <FilterInput
-            aria-label="Код правила"
-            type="text"
-            inputMode="text"
-            placeholder="Например, REQUIRES_FACT_CHECK"
-            value={draftFilters.ruleCode ?? ''}
-            onChange={(event) => updateFilter(
-              'ruleCode',
-              event.target.value,
-            )}
-          />
-        </label>
-        <label>
-          <span>Тип утверждения</span>
-          <FilterInput
-            aria-label="Тип утверждения"
-            type="text"
-            inputMode="text"
-            placeholder="Например, DISCOUNT"
-            value={draftFilters.claimType ?? ''}
-            onChange={(event) => updateFilter(
-              'claimType',
-              event.target.value,
-            )}
-          />
-        </label>
-        <label>
-          <span>Язык</span>
-          <FilterInput
-            aria-label="Язык"
-            type="text"
-            inputMode="text"
-            placeholder="Код BCP 47, например ru"
-            value={draftFilters.language ?? ''}
-            onChange={(event) => updateFilter(
-              'language',
-              event.target.value,
-            )}
-          />
-        </label>
-        <label>
-          <span>Состояние проверки</span>
-          <FilterSelect
-            aria-label="Состояние проверки"
-            value={draftFilters.reviewState ?? ''}
-            onChange={(event) => updateFilter(
-              'reviewState',
-              event.target.value,
-            )}
-          >
-            <option value="">Все</option>
-            <option value="PENDING">Ожидает проверки</option>
-            <option value="UNREVIEWED">Не проверено</option>
-            <option value="APPROVED">Подтверждено</option>
-            <option value="REJECTED">Отклонено</option>
-            <option value="OVERRIDDEN">Переопределено</option>
-          </FilterSelect>
-        </label>
-        <label>
-          <span>Строка-выброс</span>
-          <FilterSelect
-            aria-label="Строка-выброс"
-            value={draftFilters.outlier ?? ''}
-            onChange={(event) => updateFilter(
-              'outlier',
-              event.target.value,
-            )}
-          >
-            <option value="">Все</option>
-            <option value="true">Только выбросы</option>
-            <option value="false">Без выбросов</option>
-          </FilterSelect>
-        </label>
-        <label>
-          <span>Точный дубликат</span>
-          <FilterSelect
-            aria-label="Точный дубликат"
-            value={draftFilters.duplicate ?? ''}
-            onChange={(event) => updateFilter(
-              'duplicate',
-              event.target.value,
-            )}
-          >
-            <option value="">Все</option>
-            <option value="true">Только точные дубликаты</option>
-            <option value="false">Без точных дубликатов</option>
-          </FilterSelect>
-        </label>
-        <label>
-          <span>Состояние семантической оценки</span>
-          <FilterSelect
-            aria-label="Состояние семантической оценки"
-            value={draftFilters.semanticState ?? ''}
-            onChange={(event) => updateFilter(
-              'semanticState',
-              event.target.value,
-            )}
-          >
-            <option value="">Все</option>
-            <option value="NOT_REQUESTED">Не запрошено</option>
-            <option value="QUEUED">В очереди</option>
-            <option value="RUNNING">Выполняется</option>
-            <option value="COMPLETED">Завершено</option>
-            <option value="PARTIAL">Частично</option>
-            <option value="ABSTAINED">Модель воздержалась</option>
-            <option value="FAILED">Ошибка</option>
-            <option value="UNCALIBRATED">Не откалибровано</option>
-          </FilterSelect>
-        </label>
-        <label>
-          <span>Идентификатор кластера</span>
-          <FilterInput
-            aria-label="Идентификатор кластера"
-            type="text"
-            inputMode="text"
-            placeholder="UUID семантического кластера"
-            value={draftFilters.clusterId ?? ''}
-            onChange={(event) => updateFilter(
-              'clusterId',
-              event.target.value,
-            )}
-          />
-        </label>
-        <label>
-          <span>Оценка от</span>
-          <FilterInput
-            aria-label="Оценка от"
-            type="number"
-            min="0"
-            max="100"
-            step="0.1"
-            value={draftFilters.minimumScore ?? ''}
-            onChange={(event) => updateFilter(
-              'minimumScore',
-              event.target.value,
-            )}
-          />
-        </label>
-        <label>
-          <span>Оценка до</span>
-          <FilterInput
-            aria-label="Оценка до"
-            type="number"
-            min="0"
-            max="100"
-            step="0.1"
-            value={draftFilters.maximumScore ?? ''}
-            onChange={(event) => updateFilter(
-              'maximumScore',
-              event.target.value,
-            )}
-          />
-        </label>
-        <label>
-          <span>Платформа</span>
-          <FilterInput
-            aria-label="Платформа"
-            type="text"
-            inputMode="text"
-            placeholder="Например, ANDROID"
-            value={draftFilters.platform ?? ''}
-            onChange={(event) => updateFilter(
-              'platform',
-              event.target.value,
-            )}
-          />
-        </label>
-        <label>
-          <span>Провайдер</span>
-          <FilterInput
-            aria-label="Провайдер"
-            type="text"
-            inputMode="text"
-            placeholder="Например, FCM"
-            value={draftFilters.provider ?? ''}
-            onChange={(event) => updateFilter(
-              'provider',
-              event.target.value,
-            )}
-          />
-        </label>
-        <div className={styles.filterActions}>
-          <Button appearance="primary" type="submit">
-            Применить фильтры
-          </Button>
-          <Button
-            appearance="subtle"
-            type="button"
-            disabled={!filterActive
-              && !Object.values(draftFilters).some(Boolean)}
-            onClick={resetFilters}
-          >
-            Сбросить
-          </Button>
-        </div>
-      </form>
 
       <div className={styles.exportActions} aria-label="Экспорт результатов">
         <div>
@@ -832,14 +599,6 @@ export const PushFindingsTable: React.FC<Props> = ({
 
       {rows && (
         <>
-          <div className={styles.findingsSummary} aria-live="polite">
-            <span>
-              Найдено: {rows.totalItems.toLocaleString('ru-RU')}
-            </span>
-            {rows.runDecisionVersion != null && (
-              <span>Версия решения: {rows.runDecisionVersion}</span>
-            )}
-          </div>
           {rows.isCurrent === false && (
             <MessageBar intent="warning" data-push-stale-snapshot-banner>
               <MessageBarBody>
@@ -854,14 +613,73 @@ export const PushFindingsTable: React.FC<Props> = ({
             framed
             tableId="push-quality-findings-v2"
             ariaLabel="Результаты проверки push-сообщений"
-            data={rows.items}
+            data={filteredRows}
             defaultColumns={columns}
             getItemId={row => row.rowId}
             onRowClick={openRow}
             onAuxClick={openRowInNewTab}
             getAdditionalContextMenuItems={getRowActionItems}
             pagination={false}
-            emptyMessage="По выбранным фильтрам строк нет"
+            emptyMessage={searchQuery.trim()
+              ? 'На текущей странице замечания не найдены'
+              : 'По выбранным фильтрам строк нет'}
+            toolbar={{
+              className: styles.findingsToolbar,
+              left: (
+                <>
+                  <SearchInput
+                    aria-label="Поиск по замечаниям на текущей странице"
+                    placeholder="Поиск на текущей странице..."
+                    value={searchQuery}
+                    onChange={(event) => {
+                      setPage(0);
+                      setSearchQuery(event.target.value);
+                    }}
+                  />
+                  <FilterButton
+                    tooltip={live
+                      ? 'Фильтры доступны после завершения обработки'
+                      : activeFilterCount > 0
+                        ? `Фильтры строк: ${activeFilterCount}`
+                        : 'Фильтры строк'}
+                    active={activeFilterCount > 0}
+                    count={activeFilterCount}
+                    disabled={live}
+                    dropdownAlign="left"
+                    onClearFilters={resetFilters}
+                    dropdown={live ? undefined : (
+                      <div className={styles.findingsFilterPopover}>
+                        <div className={styles.findingsFilterPopoverHeader}>
+                          <strong>Фильтры строк</strong>
+                          <span>
+                            Настройки применяются к серверной выборке и экспорту.
+                          </span>
+                        </div>
+                        <PushFindingsFilters
+                          draftFilters={draftFilters}
+                          filterActive={filterActive}
+                          onApply={applyFilters}
+                          onReset={resetFilters}
+                          onUpdate={updateFilter}
+                        />
+                      </div>
+                    )}
+                  />
+                </>
+              ),
+              right: (
+                <TableToolbarButton
+                  type="button"
+                  icon={rowsQuery.isFetching
+                    ? <Spinner size="tiny" />
+                    : <ArrowClockwise20Regular />}
+                  tooltip="Обновить"
+                  aria-label="Обновить замечания"
+                  disabled={rowsQuery.isFetching}
+                  onClick={() => rowsQuery.refetch()}
+                />
+              ),
+            }}
           />
 
           <TablePagination

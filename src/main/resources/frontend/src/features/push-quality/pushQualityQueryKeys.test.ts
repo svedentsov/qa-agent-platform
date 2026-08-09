@@ -30,7 +30,10 @@ describe('pushQualityQueryKeys', () => {
       rowId,
       'revision-2',
     ]);
-    expect(pushIdentityQuery).toEqual({ placeholderData: undefined });
+    expect(pushIdentityQuery).toEqual({
+      placeholderData: undefined,
+      gcTime: Infinity,
+    });
   });
 
   it('invalidates every stale namespace after a row review', () => {

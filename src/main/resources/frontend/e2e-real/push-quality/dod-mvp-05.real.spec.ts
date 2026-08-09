@@ -51,6 +51,7 @@ const runtimeManifestPath = resolve(
 );
 const runtimeManifest = enabled
   ? JSON.parse(readFileSync(runtimeManifestPath, 'utf8')) as {
+      schemaVersion: string;
       projects: Array<{ id: string; name: string; owner: string }>;
     }
   : null;
@@ -66,11 +67,12 @@ test.skip(
   'Set PUSH_QUALITY_E2E_ENABLED=true after provisioning the 8080 contour.',
 );
 
-test('DOD-MVP-05 exposes calibrated exact and semantic clusters', async ({
+test('DOD-MVP-05 exposes exact and semantic duplicate clusters', async ({
   page,
   baseURL,
 }, testInfo) => {
   expect(baseURL).toBe(expectedBaseUrl);
+  expect(runtimeManifest?.schemaVersion).toBe('push-quality-e2e-runtime-v2');
   expect(projectId).toMatch(/^[0-9a-f-]{36}$/i);
   const password = readFileSync(passwordPath, 'utf8').trim();
   expect(password.length).toBeGreaterThanOrEqual(40);
@@ -336,9 +338,6 @@ async function attachEvidence(
       semanticClusterSizes,
       semanticThreshold: 0.85,
       semanticThresholdVersion: 'push-semantic-cosine-ru-v1',
-      calibrationManifestSha256:
-        '3949e0f187b0c32cbf71020675215255'
-        + 'f06997a24b75d2c2eeca4c92f8a140f9',
       diagnostics,
     }, null, 2)),
   });

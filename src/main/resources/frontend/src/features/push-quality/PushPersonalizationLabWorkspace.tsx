@@ -250,7 +250,7 @@ export const PushPersonalizationLabWorkspace: React.FC = () => {
   return (
     <PushQualitySectionShell
       activeSection="personalization"
-      title="Персонализация push и онлайн-оценка"
+      title="Персонализация"
       projectId={projectId}
       onProjectChange={switchProject}
     >

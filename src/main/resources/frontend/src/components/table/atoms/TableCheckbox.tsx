@@ -6,6 +6,7 @@ export const TableCheckbox: React.FC<TableCheckboxProps> = ({
   checked = false,
   indeterminate = false,
   disabled = false,
+  ariaLabel,
   onChange,
   onClick,
   className = '',
@@ -21,6 +22,7 @@ export const TableCheckbox: React.FC<TableCheckboxProps> = ({
     <input
       ref={checkboxRef}
       type="checkbox"
+      aria-label={ariaLabel}
       className={`${styles.checkbox} ${className}`}
       checked={checked}
       disabled={disabled}
