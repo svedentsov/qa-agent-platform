@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "QA Agent Platform Push Content Offline Quality Gate API",
-    "version": "1.10.0",
+    "version": "1.11.0",
     "description": "Versioned Run, Row, Export, Metrics and Profile Builder HTTP contract.",
     "x-push-quality-contract-version": 1
   },
@@ -877,687 +877,6 @@
         }
       }
     },
-    "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/semantic-tasks/{taskType}/prompt": {
-      "get": {
-        "operationId": "getPushEvaluationProfileDraftPrompt",
-        "tags": [
-          "Push Quality Profile Builder"
-        ],
-        "summary": "getPushEvaluationProfileDraftPrompt",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "description": "Authorized project identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "draftId",
-            "in": "path",
-            "required": true,
-            "description": "Profile draft identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "taskType",
-            "in": "path",
-            "required": true,
-            "description": "Exact semantic task whose raw prompt is edited.",
-            "schema": {
-              "$ref": "#/components/schemas/PushSemanticTaskType"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushProfilePromptDraft"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      },
-      "put": {
-        "operationId": "updatePushEvaluationProfileDraftPrompt",
-        "tags": [
-          "Push Quality Profile Builder"
-        ],
-        "summary": "updatePushEvaluationProfileDraftPrompt",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "description": "Authorized project identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "draftId",
-            "in": "path",
-            "required": true,
-            "description": "Profile draft identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "taskType",
-            "in": "path",
-            "required": true,
-            "description": "Exact semantic task whose raw prompt is edited.",
-            "schema": {
-              "$ref": "#/components/schemas/PushSemanticTaskType"
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "description": "Strong profile draft revision precondition.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePushProfilePromptRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushProfilePromptDraft"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/development-checks": {
-      "post": {
-        "operationId": "startPushProfileDevelopmentCheck",
-        "tags": [
-          "Push Quality Profile Builder"
-        ],
-        "summary": "startPushProfileDevelopmentCheck",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "description": "Authorized project identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "draftId",
-            "in": "path",
-            "required": true,
-            "description": "Profile draft identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "description": "Stable key for replaying one logical command.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StartPushProfileCheckRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushProfileCalibrationJob"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/preview-examples": {
-      "get": {
-        "operationId": "getPushProfileSyntheticPreviewCatalog",
-        "tags": [
-          "Push Quality Profile Builder"
-        ],
-        "summary": "getPushProfileSyntheticPreviewCatalog",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "description": "Authorized project identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "draftId",
-            "in": "path",
-            "required": true,
-            "description": "Profile draft identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushProfileSyntheticPreviewCatalog"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/preview": {
-      "post": {
-        "operationId": "previewPushEvaluationProfileDraft",
-        "tags": [
-          "Push Quality Profile Builder"
-        ],
-        "summary": "previewPushEvaluationProfileDraft",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "description": "Authorized project identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "draftId",
-            "in": "path",
-            "required": true,
-            "description": "Profile draft identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "description": "Strong profile draft revision precondition.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "description": "Stable key required for replaying one profile-builder command.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PushProfilePreviewRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushProfilePreview"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/calibrations": {
-      "post": {
-        "operationId": "startPushProfileCalibration",
-        "tags": [
-          "Push Quality Profile Builder"
-        ],
-        "summary": "startPushProfileCalibration",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "description": "Authorized project identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "draftId",
-            "in": "path",
-            "required": true,
-            "description": "Profile draft identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "description": "Stable key for replaying one logical command.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StartPushProfileCheckRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushProfileCalibrationJob"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      },
-      "get": {
-        "operationId": "listPushProfileCalibrationJobs",
-        "tags": [
-          "Push Quality Profile Builder"
-        ],
-        "summary": "listPushProfileCalibrationJobs",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "description": "Authorized project identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "draftId",
-            "in": "path",
-            "required": true,
-            "description": "Profile draft identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "taskType",
-            "in": "query",
-            "required": true,
-            "description": "Exact semantic task whose durable checks are listed.",
-            "schema": {
-              "$ref": "#/components/schemas/PushSemanticTaskType"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PushProfileCalibrationJob"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
-    "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/calibrations/{calibrationRunId}": {
-      "get": {
-        "operationId": "getPushProfileCalibrationJob",
-        "tags": [
-          "Push Quality Profile Builder"
-        ],
-        "summary": "getPushProfileCalibrationJob",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "description": "Authorized project identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "draftId",
-            "in": "path",
-            "required": true,
-            "description": "Profile draft identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "calibrationRunId",
-            "in": "path",
-            "required": true,
-            "description": "Calibration job identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushProfileCalibrationJob"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
     "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions": {
       "get": {
         "operationId": "listPushEvaluationProfileVersions",
@@ -2183,6 +1502,66 @@
         "responses": {
           "204": {
             "description": "Command completed without a response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluations/{runId}/preview": {
+      "get": {
+        "operationId": "getPushEvaluationDraftPreview",
+        "tags": [
+          "Push Quality Runs"
+        ],
+        "summary": "getPushEvaluationDraftPreview",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "Evaluation run identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluationDraftPreview"
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/PushQualityError"
@@ -4700,14 +4079,6 @@
               "ADVISORY",
               "DECISION"
             ]
-          },
-          "calibrationState": {
-            "type": "string",
-            "enum": [
-              "LEGACY",
-              "NEEDS_CHECK",
-              "CALIBRATED_AT_PUBLICATION"
-            ]
           }
         },
         "required": [
@@ -4716,8 +4087,7 @@
           "name",
           "version",
           "defaultProfile",
-          "aiMode",
-          "calibrationState"
+          "aiMode"
         ],
         "additionalProperties": false
       },
@@ -4818,30 +4188,6 @@
           "NEEDS_CHECK",
           "DEVELOPMENT_PASSED",
           "CALIBRATED"
-        ]
-      },
-      "PushProfileCalibrationCheckKind": {
-        "type": "string",
-        "enum": [
-          "DEVELOPMENT",
-          "ACCEPTANCE"
-        ]
-      },
-      "PushProfileCalibrationJobStatus": {
-        "type": "string",
-        "enum": [
-          "QUEUED",
-          "RUNNING",
-          "PASSED",
-          "FAILED"
-        ]
-      },
-      "PushProfileCalibrationExposureState": {
-        "type": "string",
-        "enum": [
-          "NOT_APPLICABLE",
-          "RESERVED",
-          "EXPOSED"
         ]
       },
       "PushProfileAvailabilityStatus": {
@@ -5202,9 +4548,6 @@
           "defaultProfile": {
             "type": "boolean"
           },
-          "calibrationLabel": {
-            "type": "string"
-          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -5227,7 +4570,6 @@
           "draftId",
           "draftRevision",
           "defaultProfile",
-          "calibrationLabel",
           "updatedAt",
           "updatedBy",
           "auditCount"
@@ -5585,799 +4927,6 @@
         ],
         "additionalProperties": false
       },
-      "PushProfilePromptBaseline": {
-        "type": "object",
-        "properties": {
-          "publishedProfileId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "source": {
-            "$ref": "#/components/schemas/PushProfilePromptSource"
-          },
-          "promptVersionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "promptVersion": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "nullable": true
-          },
-          "builtInVersion": {
-            "type": "string",
-            "nullable": true
-          },
-          "promptText": {
-            "type": "string"
-          },
-          "promptDigest": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "publishedProfileId",
-          "source",
-          "promptVersionId",
-          "promptVersion",
-          "builtInVersion",
-          "promptText",
-          "promptDigest"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfilePromptDraft": {
-        "type": "object",
-        "properties": {
-          "draftId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "profileFamilyId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "taskType": {
-            "$ref": "#/components/schemas/PushSemanticTaskType"
-          },
-          "draftRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1
-          },
-          "promptVersionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "promptVersion": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "nullable": true
-          },
-          "basePromptVersionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "source": {
-            "$ref": "#/components/schemas/PushProfilePromptSource"
-          },
-          "promptText": {
-            "type": "string"
-          },
-          "promptDigest": {
-            "type": "string"
-          },
-          "qualityState": {
-            "$ref": "#/components/schemas/PushProfilePromptQualityState"
-          },
-          "lintIssues": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfilePromptLintIssue"
-            }
-          },
-          "protection": {
-            "$ref": "#/components/schemas/PushProfilePromptProtection"
-          },
-          "baseline": {
-            "$ref": "#/components/schemas/PushProfilePromptBaseline"
-          },
-          "compiledPrompt": {
-            "type": "string"
-          },
-          "updatedBy": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "draftId",
-          "profileFamilyId",
-          "taskType",
-          "draftRevision",
-          "promptVersionId",
-          "promptVersion",
-          "basePromptVersionId",
-          "source",
-          "promptText",
-          "promptDigest",
-          "qualityState",
-          "lintIssues",
-          "protection",
-          "baseline",
-          "compiledPrompt",
-          "updatedBy",
-          "updatedAt"
-        ],
-        "additionalProperties": false
-      },
-      "UpdatePushProfilePromptRequest": {
-        "type": "object",
-        "properties": {
-          "promptText": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "promptText"
-        ],
-        "additionalProperties": false
-      },
-      "StartPushProfileCheckRequest": {
-        "type": "object",
-        "properties": {
-          "taskType": {
-            "$ref": "#/components/schemas/PushSemanticTaskType"
-          }
-        },
-        "required": [
-          "taskType"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileCalibrationPromptBinding": {
-        "type": "object",
-        "properties": {
-          "taskType": {
-            "$ref": "#/components/schemas/PushSemanticTaskType"
-          },
-          "source": {
-            "$ref": "#/components/schemas/PushProfilePromptSource"
-          },
-          "promptVersionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "promptVersion": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "nullable": true
-          },
-          "builtInVersion": {
-            "type": "string",
-            "nullable": true
-          },
-          "promptDigest": {
-            "type": "string"
-          },
-          "protection": {
-            "$ref": "#/components/schemas/PushProfilePromptProtection"
-          }
-        },
-        "required": [
-          "taskType",
-          "source",
-          "promptVersionId",
-          "promptVersion",
-          "builtInVersion",
-          "promptDigest",
-          "protection"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileCalibrationDiagnostic": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "count": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1
-          }
-        },
-        "required": [
-          "code",
-          "count"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileCalibrationAggregate": {
-        "type": "object",
-        "properties": {
-          "evaluatedObservations": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1
-          },
-          "oracleMismatchCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "firstAttemptSchemaSuccess": {
-            "type": "number",
-            "format": "double",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "timeoutRate": {
-            "type": "number",
-            "format": "double",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "runtimeUnavailableRate": {
-            "type": "number",
-            "format": "double",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "weightedKappa": {
-            "type": "number",
-            "format": "double",
-            "minimum": 0,
-            "maximum": 1,
-            "nullable": true
-          },
-          "calibratedReliability": {
-            "type": "number",
-            "format": "double",
-            "minimum": 0,
-            "maximum": 1,
-            "nullable": true
-          },
-          "inputTokens": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
-          "outputTokens": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
-          "p95LatencyMillis": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
-          "reportDigest": {
-            "type": "string",
-            "nullable": true
-          },
-          "diagnostics": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileCalibrationDiagnostic"
-            }
-          }
-        },
-        "required": [
-          "evaluatedObservations",
-          "oracleMismatchCount",
-          "firstAttemptSchemaSuccess",
-          "timeoutRate",
-          "runtimeUnavailableRate",
-          "weightedKappa",
-          "calibratedReliability",
-          "inputTokens",
-          "outputTokens",
-          "p95LatencyMillis",
-          "reportDigest",
-          "diagnostics"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileCalibrationJob": {
-        "type": "object",
-        "properties": {
-          "contractVersion": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "draftId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "draftRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1
-          },
-          "profileFamilyId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/PushProfileCalibrationCheckKind"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PushProfileCalibrationJobStatus"
-          },
-          "prompt": {
-            "$ref": "#/components/schemas/PushProfileCalibrationPromptBinding"
-          },
-          "modelRuntimeFingerprint": {
-            "type": "string"
-          },
-          "taskFingerprint": {
-            "type": "string"
-          },
-          "calibrationFingerprint": {
-            "type": "string"
-          },
-          "corpusVersion": {
-            "type": "string"
-          },
-          "corpusManifestDigest": {
-            "type": "string"
-          },
-          "oracleVersion": {
-            "type": "string"
-          },
-          "locale": {
-            "type": "string"
-          },
-          "exposureState": {
-            "$ref": "#/components/schemas/PushProfileCalibrationExposureState"
-          },
-          "completed": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "total": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1
-          },
-          "aggregate": {
-            "$ref": "#/components/schemas/PushProfileCalibrationAggregate",
-            "nullable": true
-          },
-          "failureCode": {
-            "type": "string",
-            "nullable": true
-          },
-          "requestedBy": {
-            "type": "string"
-          },
-          "requestedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "startedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "completedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "reportExpiresAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          }
-        },
-        "required": [
-          "contractVersion",
-          "id",
-          "projectId",
-          "draftId",
-          "draftRevision",
-          "profileFamilyId",
-          "kind",
-          "status",
-          "prompt",
-          "modelRuntimeFingerprint",
-          "taskFingerprint",
-          "calibrationFingerprint",
-          "corpusVersion",
-          "corpusManifestDigest",
-          "oracleVersion",
-          "locale",
-          "exposureState",
-          "completed",
-          "total",
-          "aggregate",
-          "failureCode",
-          "requestedBy",
-          "requestedAt",
-          "startedAt",
-          "completedAt",
-          "reportExpiresAt"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfilePreviewMode": {
-        "type": "string",
-        "enum": [
-          "SYNTHETIC",
-          "PRIVATE"
-        ]
-      },
-      "PushProfilePreviewSeverity": {
-        "type": "string",
-        "enum": [
-          "INFO",
-          "WARNING",
-          "IMPORTANT"
-        ]
-      },
-      "PushProfilePreviewDifferenceDirection": {
-        "type": "string",
-        "enum": [
-          "MORE_ATTENTION",
-          "LESS_ATTENTION",
-          "NO_CHANGE"
-        ]
-      },
-      "PushProfilePreviewRequest": {
-        "type": "object",
-        "properties": {
-          "mode": {
-            "$ref": "#/components/schemas/PushProfilePreviewMode"
-          },
-          "syntheticExampleId": {
-            "type": "string",
-            "nullable": true
-          },
-          "title": {
-            "type": "string",
-            "nullable": true
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "mode"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfilePreviewSource": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "description"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfilePreviewExpectedFinding": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "label"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileSyntheticExample": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "source": {
-            "$ref": "#/components/schemas/PushProfilePreviewSource"
-          },
-          "expectedFindings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfilePreviewExpectedFinding"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "source",
-          "expectedFindings"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileSyntheticPreviewCatalog": {
-        "type": "object",
-        "properties": {
-          "contractVersion": {
-            "type": "string"
-          },
-          "catalogVersion": {
-            "type": "string"
-          },
-          "draftId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "draftRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1
-          },
-          "examples": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileSyntheticExample"
-            }
-          },
-          "disclaimer": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "contractVersion",
-          "catalogVersion",
-          "draftId",
-          "draftRevision",
-          "examples",
-          "disclaimer"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfilePreviewFinding": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "severity": {
-            "$ref": "#/components/schemas/PushProfilePreviewSeverity"
-          },
-          "explanation": {
-            "type": "string"
-          },
-          "settingPath": {
-            "type": "string"
-          },
-          "settingLabel": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "label",
-          "severity",
-          "explanation",
-          "settingPath",
-          "settingLabel"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfilePreviewSettingEffect": {
-        "type": "object",
-        "properties": {
-          "settingPath": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "explanation": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "settingPath",
-          "label",
-          "explanation"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfilePreviewDifference": {
-        "type": "object",
-        "properties": {
-          "direction": {
-            "$ref": "#/components/schemas/PushProfilePreviewDifferenceDirection"
-          },
-          "scoreDelta": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": -100,
-            "maximum": 100
-          },
-          "findingCountDelta": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": -100,
-            "maximum": 100
-          },
-          "summary": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "direction",
-          "scoreDelta",
-          "findingCountDelta",
-          "summary"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfilePrivateInputLifecycle": {
-        "type": "object",
-        "properties": {
-          "encrypted": {
-            "type": "boolean"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "deletedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "encrypted",
-          "expiresAt",
-          "deletedAt"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfilePreview": {
-        "type": "object",
-        "properties": {
-          "contractVersion": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "mode": {
-            "$ref": "#/components/schemas/PushProfilePreviewMode"
-          },
-          "catalogVersion": {
-            "type": "string"
-          },
-          "syntheticExampleId": {
-            "type": "string",
-            "nullable": true
-          },
-          "draftId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "draftRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1
-          },
-          "source": {
-            "$ref": "#/components/schemas/PushProfilePreviewSource",
-            "nullable": true
-          },
-          "expectedFindings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfilePreviewExpectedFinding"
-            }
-          },
-          "score": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "needsAttention": {
-            "type": "boolean"
-          },
-          "resultLabel": {
-            "type": "string"
-          },
-          "findings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfilePreviewFinding"
-            }
-          },
-          "settingEffects": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfilePreviewSettingEffect"
-            }
-          },
-          "differenceFromBase": {
-            "$ref": "#/components/schemas/PushProfilePreviewDifference"
-          },
-          "analysisCoverage": {
-            "type": "string"
-          },
-          "aiPromptExecution": {
-            "type": "boolean"
-          },
-          "privateInput": {
-            "$ref": "#/components/schemas/PushProfilePrivateInputLifecycle",
-            "nullable": true
-          },
-          "disclaimer": {
-            "type": "string"
-          },
-          "evaluatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "contractVersion",
-          "id",
-          "mode",
-          "catalogVersion",
-          "syntheticExampleId",
-          "draftId",
-          "draftRevision",
-          "source",
-          "expectedFindings",
-          "score",
-          "needsAttention",
-          "resultLabel",
-          "findings",
-          "settingEffects",
-          "differenceFromBase",
-          "analysisCoverage",
-          "aiPromptExecution",
-          "privateInput",
-          "disclaimer",
-          "evaluatedAt"
-        ],
-        "additionalProperties": false
-      },
       "PushProfilePromptSnapshot": {
         "type": "object",
         "properties": {
@@ -6582,6 +5131,10 @@
           },
           "sourceSha256": {
             "type": "string"
+          },
+          "sourceFilename": {
+            "type": "string",
+            "nullable": true
           },
           "sourceState": {
             "type": "string"
@@ -6965,6 +5518,86 @@
         ],
         "additionalProperties": false
       },
+      "PushPreflightError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "field",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluationDraftPreview": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "encoding": {
+            "type": "string"
+          },
+          "delimiter": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalRows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previewRowLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previewRows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "proposedColumnMapping": {
+            "$ref": "#/components/schemas/PushColumnMapping",
+            "nullable": true
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushPreflightError"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "encoding",
+          "delimiter",
+          "headers",
+          "totalRows",
+          "previewRowLimit",
+          "previewRows",
+          "proposedColumnMapping",
+          "errors"
+        ],
+        "additionalProperties": false
+      },
       "StartPushEvaluationRequest": {
         "type": "object",
         "properties": {
@@ -7008,6 +5641,79 @@
         ],
         "additionalProperties": false
       },
+      "PushEvaluatorPlanBinding": {
+        "type": "object",
+        "properties": {
+          "evaluatorCode": {
+            "type": "string"
+          },
+          "evaluatorVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "evaluatorVersion": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "familyCode": {
+            "type": "string"
+          },
+          "taskType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evaluatorCode",
+          "evaluatorVersionId",
+          "evaluatorVersion",
+          "familyCode",
+          "taskType"
+        ],
+        "additionalProperties": false
+      },
+      "PushEvaluatorPlanLineage": {
+        "type": "object",
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profileFamilyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profileVersion": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "publicationVersion": {
+            "type": "string"
+          },
+          "executionPlanDigest": {
+            "type": "string",
+            "format": {
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorPlanBinding"
+            }
+          }
+        },
+        "required": [
+          "profileId",
+          "profileFamilyId",
+          "profileVersion",
+          "publicationVersion",
+          "executionPlanDigest",
+          "bindings"
+        ],
+        "additionalProperties": false
+      },
       "PushEvaluationResponse": {
         "type": "object",
         "properties": {
@@ -7028,6 +5734,10 @@
           "sourceSha256": {
             "type": "string"
           },
+          "sourceFilename": {
+            "type": "string",
+            "nullable": true
+          },
           "sourceState": {
             "type": "string"
           },
@@ -7042,6 +5752,10 @@
           "processedRows": {
             "type": "integer",
             "format": "int32"
+          },
+          "evaluatorPlan": {
+            "$ref": "#/components/schemas/PushEvaluatorPlanLineage",
+            "nullable": true
           },
           "etag": {
             "type": "string"
@@ -7060,6 +5774,7 @@
           "progress",
           "totalRows",
           "processedRows",
+          "evaluatorPlan",
           "etag",
           "statusUrl"
         ],

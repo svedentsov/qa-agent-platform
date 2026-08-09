@@ -183,7 +183,7 @@ class PushRowEvaluationServiceTest {
                         RUN_ID,
                         ROW_ID,
                         "\"push-row-4\"",
-                        "push-op-v3:row-create:g3:"
+                        "push-op-v1:row-create:g3:"
                                 + "71000000-0000-0000-0000-000000000013",
                         sameRequest()
                 ))
@@ -214,7 +214,7 @@ class PushRowEvaluationServiceTest {
                         RUN_ID,
                         ROW_ID,
                         "\"push-row-4\"",
-                        "push-op-v3:row-create:g3:"
+                        "push-op-v1:row-create:g3:"
                                 + "71000000-0000-0000-0000-000000000013",
                         sameRequest()
                 ))
@@ -256,7 +256,7 @@ class PushRowEvaluationServiceTest {
                         RUN_ID,
                         ROW_ID,
                         "\"push-row-4\"",
-                        "push-op-v3:row-create:g3:"
+                        "push-op-v1:row-create:g3:"
                                 + "71000000-0000-0000-0000-000000000013",
                         sameRequest()
                 ))
@@ -285,7 +285,7 @@ class PushRowEvaluationServiceTest {
                         RUN_ID,
                         ROW_ID,
                         EVALUATION_ID,
-                        "push-op-v3:row-retry:g6:"
+                        "push-op-v1:row-retry:g6:"
                                 + "71000000-0000-0000-0000-000000000016"
                 ))
                 .expectNextCount(1)
@@ -310,7 +310,6 @@ class PushRowEvaluationServiceTest {
                 "push-semantic-rubrics-v1",
                 "gpt-oss-20b-local-v1",
                 "e".repeat(64),
-                "gpt-oss-20b-ru-v1",
                 "push-remediation-v1"
         );
     }

@@ -14,8 +14,11 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.nio.ByteBuffer;
@@ -73,7 +76,18 @@ public final class PushSemanticEvaluationFingerprintFactory {
     public static final String VERSION =
             "push-semantic-production-fingerprint-manifest-v1";
     private static final String TAXONOMY_VERSION =
-            PushRowSemanticRuntimeService.CALIBRATION_TAXONOMY_VERSION;
+            "push-semantic-output-taxonomy-v1";
+    private final PushSemanticTaskContractRegistry taskContracts;
+
+    @Autowired
+    public PushSemanticEvaluationFingerprintFactory(
+            PushSemanticTaskContractRegistry taskContracts
+    ) {
+        this.taskContracts = Objects.requireNonNull(
+                taskContracts,
+                "taskContracts"
+        );
+    }
 
     public FullEvaluationFingerprint create(
             PushSemanticBatchAccess access,
@@ -136,7 +150,11 @@ public final class PushSemanticEvaluationFingerprintFactory {
         put(values, FingerprintComponent.OUTPUT_SCHEMA_VERSION,
                 versions.outputSchemaVersion());
         put(values, FingerprintComponent.OUTPUT_SCHEMA_DIGEST,
-                versions.outputSchemaDigest());
+                requiredInput.taskType()
+                        == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+                        ? taskContracts.responseSchema(requiredInput)
+                        .schemaDigest()
+                        : versions.outputSchemaDigest());
         put(values, FingerprintComponent.TAXONOMY_VERSION,
                 TAXONOMY_VERSION);
         put(values, FingerprintComponent.TAXONOMY_DIGEST,
@@ -180,16 +198,21 @@ public final class PushSemanticEvaluationFingerprintFactory {
         put(values, FingerprintComponent.TOP_K, "0");
         put(values, FingerprintComponent.MIN_P, "0");
         put(values, FingerprintComponent.REPEAT_PENALTY, "1");
-        put(values, FingerprintComponent.CONTEXT_WINDOW, "8192");
+        put(values, FingerprintComponent.CONTEXT_WINDOW,
+                Integer.toString(PushSemanticTaskRuntimePolicy
+                        .contextTokens(requiredInput.taskType())));
         put(values, FingerprintComponent.MAX_OUTPUT_TOKENS,
-                Integer.toString(outputTokens(requiredInput.taskType())));
+                Integer.toString(PushSemanticTaskRuntimePolicy
+                        .outputTokens(requiredInput.taskType())));
         put(values, FingerprintComponent.REASONING_EFFORT,
                 requiredInput.taskType() == SemanticTaskType.FINDING_VERIFY
                         ? "MEDIUM"
                         : "LOW");
         put(values, FingerprintComponent.TOOLS_ENABLED, "false");
         put(values, FingerprintComponent.STREAM_ENABLED, "false");
-        put(values, FingerprintComponent.TIMEOUT_MILLIS, "90000");
+        put(values, FingerprintComponent.TIMEOUT_MILLIS,
+                Integer.toString(PushSemanticTaskRuntimePolicy
+                        .PROVIDER_TIMEOUT_MILLIS));
         put(values, FingerprintComponent.MAX_ITEMS_PER_CALL,
                 Integer.toString(maxItems(requiredInput.taskType())));
         put(values, FingerprintComponent.MAX_CANDIDATES_PER_ITEM,
@@ -251,10 +274,6 @@ public final class PushSemanticEvaluationFingerprintFactory {
                 "push-semantic-no-fallback-v1");
         put(values, FingerprintComponent.FAIL_CLOSED_POLICY_VERSION,
                 REVIEW_ROUTING_POLICY_VERSION);
-        put(values, FingerprintComponent.CALIBRATION_PROFILE_VERSION,
-                versions.calibrationProfileVersion());
-        put(values, FingerprintComponent.CALIBRATION_THRESHOLD_VERSION,
-                PushSemanticCalibrationHarness.THRESHOLD_VERSION);
         put(values, FingerprintComponent.REMEDIATION_POLICY_VERSION,
                 versions.recommendationPolicyVersion());
         put(values, FingerprintComponent.REMEDIATION_TEMPLATE_VERSION,
@@ -281,6 +300,20 @@ public final class PushSemanticEvaluationFingerprintFactory {
                     );
                 }
                 yield value.items().getFirst();
+            }
+            case ConfigurableEvaluatorTaskInput value -> {
+                SemanticContentItem first = value.items()
+                        .getFirst()
+                        .content();
+                if (value.items().stream().anyMatch(ruleItem ->
+                        !ruleItem.content().equals(first)
+                                || !ruleItem.contentHash().equals(
+                                first.contentHash()))) {
+                    throw new IllegalArgumentException(
+                            "row cache requires one immutable content item"
+                    );
+                }
+                yield first;
             }
             case FindingVerifyTaskInput value -> value.item();
             case RemediationTaskInput value -> value.item();
@@ -315,7 +348,8 @@ public final class PushSemanticEvaluationFingerprintFactory {
         return switch (taskType) {
             case CLAIM_EXTRACT,
                  LANGUAGE_RELATION_EVALUATE,
-                 TONE_SAFETY_CLASSIFY -> 8;
+                 TONE_SAFETY_CLASSIFY,
+                 CONFIGURABLE_EVALUATOR_EXECUTE -> 8;
             case FINDING_VERIFY, REMEDIATION_PLAN -> 1;
         };
     }
@@ -324,16 +358,8 @@ public final class PushSemanticEvaluationFingerprintFactory {
         return switch (taskType) {
             case CLAIM_EXTRACT, LANGUAGE_RELATION_EVALUATE -> 5;
             case TONE_SAFETY_CLASSIFY -> 3;
+            case CONFIGURABLE_EVALUATOR_EXECUTE -> 1;
             case FINDING_VERIFY, REMEDIATION_PLAN -> 1;
-        };
-    }
-
-    private static int outputTokens(SemanticTaskType taskType) {
-        return switch (taskType) {
-            case CLAIM_EXTRACT -> 768;
-            case LANGUAGE_RELATION_EVALUATE -> 2_048;
-            case TONE_SAFETY_CLASSIFY, FINDING_VERIFY -> 1_024;
-            case REMEDIATION_PLAN -> 512;
         };
     }
 

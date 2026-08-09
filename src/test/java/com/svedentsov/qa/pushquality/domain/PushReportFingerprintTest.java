@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType.CORRECTED_CSV;
+import static com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType.STRUCTURED_JSON;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PushReportFingerprintTest {
@@ -143,8 +144,8 @@ class PushReportFingerprintTest {
                 .matches("[0-9a-f]{64}")
                 .isEqualTo(reversed)
                 .isEqualTo(
-                        "914e97bc27fb14fbadced4b6eb37aa00"
-                                + "cd2e7ccd9da443364f444f5aa2f56be1"
+                        "8280ae067550097e32b8e0f41f2590bc"
+                                + "b4d112449241e4d64aa97e19d8d06141"
                 );
     }
 
@@ -234,6 +235,95 @@ class PushReportFingerprintTest {
         ));
     }
 
+    @Test
+    void evaluatorResultsParticipateOnlyWhenPresent() {
+        ExportRow baseline = exportRow(
+                FIRST_ROW_ID,
+                FIRST_INITIAL_EVALUATION_ID,
+                1,
+                "a".repeat(64),
+                "WARN",
+                new BigDecimal("74.500")
+        );
+        ExportRow withEvaluatorResults = withEvaluatorResults(
+                baseline,
+                "[{\"evaluatorCode\":\"CONTENT_CLARITY\","
+                        + "\"status\":\"COMPLETED\",\"score\":88.889}]"
+        );
+        String selection = PushReportFingerprint.selectionFingerprint(
+                PROJECT_ID,
+                RUN_ID,
+                List.of()
+        );
+
+        String baselineFingerprint = PushReportFingerprint.reportFingerprint(
+                STRUCTURED_JSON,
+                context(1, 1),
+                List.of(baseline),
+                List.of(),
+                selection
+        );
+        String evaluatorResultsFingerprint =
+                PushReportFingerprint.reportFingerprint(
+                        STRUCTURED_JSON,
+                        context(1, 1),
+                        List.of(withEvaluatorResults),
+                        List.of(),
+                        selection
+                );
+
+        assertThat(evaluatorResultsFingerprint)
+                .isNotEqualTo(baselineFingerprint);
+    }
+
+    @Test
+    void correctedStructuredFingerprintCoversSafeEvaluatorProjection() {
+        ExportRow source = exportRow(
+                FIRST_ROW_ID,
+                FIRST_INITIAL_EVALUATION_ID,
+                1,
+                "a".repeat(64),
+                "WARN",
+                new BigDecimal("74.500")
+        );
+        ExportRow firstResult = withEvaluatorResults(
+                source,
+                "[{\"evaluatorCode\":\"CONTENT_CLARITY\","
+                        + "\"status\":\"COMPLETED\",\"score\":88.889}]"
+        );
+        ExportRow changedResult = withEvaluatorResults(
+                source,
+                "[{\"evaluatorCode\":\"CONTENT_CLARITY\","
+                        + "\"status\":\"COMPLETED\",\"score\":77.778}]"
+        );
+        CorrectedSelection corrected = correctedSelection(
+                FIRST_ROW_ID,
+                FIRST_CORRECTED_EVALUATION_ID,
+                1,
+                "c".repeat(64),
+                "PASS",
+                new BigDecimal("88.0")
+        );
+        String selection = selectionFingerprint(List.of(corrected));
+
+        String firstFingerprint = PushReportFingerprint.reportFingerprint(
+                STRUCTURED_JSON,
+                context(1, 1),
+                List.of(firstResult),
+                List.of(corrected),
+                selection
+        );
+        String changedFingerprint = PushReportFingerprint.reportFingerprint(
+                STRUCTURED_JSON,
+                context(1, 1),
+                List.of(changedResult),
+                List.of(corrected),
+                selection
+        );
+
+        assertThat(changedFingerprint).isNotEqualTo(firstFingerprint);
+    }
+
     private static ExportRunContext context(
             long decisionVersion,
             int totalRows
@@ -285,8 +375,39 @@ class PushReportFingerprintTest {
                 "rules-v1",
                 "capability-v1",
                 "2".repeat(64),
-                "calibration-v1",
                 "recommendations-v1"
+        );
+    }
+
+    private static ExportRow withEvaluatorResults(
+            ExportRow source,
+            String evaluatorResults
+    ) {
+        return new ExportRow(
+                source.rowId(),
+                source.originRowId(),
+                source.rowEvaluationId(),
+                source.rowNumber(),
+                source.userIdHmac(),
+                source.contentHash(),
+                source.systemVerdict(),
+                source.effectiveVerdict(),
+                source.qualityScore(),
+                source.maximumSeverity(),
+                source.issueCodes(),
+                source.evidenceJson(),
+                source.recommendationCodes(),
+                source.recommendationSummary(),
+                source.remediationsJson(),
+                source.claimTypes(),
+                source.clusterId(),
+                source.requiresHumanReview(),
+                source.profileVersion(),
+                source.ruleVersion(),
+                source.modelCapabilityProfileVersion(),
+                source.modelFingerprint(),
+                source.recommendationPolicyVersion(),
+                evaluatorResults
         );
     }
 
@@ -319,7 +440,6 @@ class PushReportFingerprintTest {
                 "rules-v2",
                 "capability-v2",
                 "3".repeat(64),
-                "calibration-v2",
                 "recommendations-v2"
         );
     }

@@ -151,11 +151,8 @@ public final class PushEvaluationWorker {
             scheduler = PushEvaluationWorkerSchedulingConfiguration
                     .SCHEDULER_BEAN_NAME
     )
-    void schedulePoll() {
-        poll().subscribe(
-                ignored -> { },
-                ignored -> { }
-        );
+    Mono<Void> schedulePoll() {
+        return poll();
     }
 
     Mono<Void> poll() {

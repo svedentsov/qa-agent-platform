@@ -54,9 +54,17 @@ public final class PushSemanticCandidateExtractor {
                 "initial"
         );
         List<VerificationCandidate> candidates = new ArrayList<>();
-        extractClaims(requiredItem, requiredInitial, candidates);
-        extractLanguage(requiredItem, requiredInitial, candidates);
-        extractTone(requiredItem, requiredInitial, candidates);
+        if (requiredInitial.contains(SemanticTaskType.CLAIM_EXTRACT)) {
+            extractClaims(requiredItem, requiredInitial, candidates);
+        }
+        if (requiredInitial.contains(
+                SemanticTaskType.LANGUAGE_RELATION_EVALUATE
+        )) {
+            extractLanguage(requiredItem, requiredInitial, candidates);
+        }
+        if (requiredInitial.contains(SemanticTaskType.TONE_SAFETY_CLASSIFY)) {
+            extractTone(requiredItem, requiredInitial, candidates);
+        }
         if (candidates.size() > MAX_CANDIDATES) {
             throw rejected();
         }

@@ -24,6 +24,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ColumnMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileRuntimeSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
+        .PublishedProfile;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
         .BatchSemanticContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
@@ -62,6 +64,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -199,8 +202,6 @@ class PushRowEvaluationProcessorTest {
                                 .REGISTRY_VERSION,
                         PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                         null,
-                        PushRowSemanticRuntimeService
-                                .CALIBRATION_PROFILE_VERSION,
                         PushRowSemanticRuntimeService.RUNTIME_UNAVAILABLE
                 )));
         var processor = new PushRowEvaluationProcessor(
@@ -236,22 +237,7 @@ class PushRowEvaluationProcessorTest {
     }
 
     private static EvaluationContext context() {
-        ProfileRuntimeSnapshot profileRuntime = new ProfileRuntimeSnapshot(
-                "push-profile-run-lineage-v1",
-                UUID.fromString(
-                        "73000000-0000-0000-0000-000000000008"
-                ),
-                UUID.fromString(
-                        "73000000-0000-0000-0000-000000000009"
-                ),
-                1,
-                "push-evaluation-profile-v1",
-                CONFIG_FINGERPRINT,
-                "LEGACY",
-                "LEGACY",
-                List.of(),
-                NOW.minusSeconds(60)
-        );
+        ProfileRuntimeSnapshot profileRuntime = profileRuntime();
         SemanticVersionSnapshot semanticVersions =
                 new SemanticVersionSnapshot(
                         PushRowSemanticRuntimeService
@@ -261,8 +247,6 @@ class PushRowEvaluationProcessorTest {
                                 .REGISTRY_VERSION,
                         PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                         "c".repeat(64),
-                        PushRowSemanticRuntimeService
-                                .CALIBRATION_PROFILE_VERSION,
                         "push-remediation-v1"
                 );
         return new EvaluationContext(
@@ -293,6 +277,77 @@ class PushRowEvaluationProcessorTest {
                         semanticVersions,
                         profileRuntime
                 )
+        );
+    }
+
+    private static ProfileRuntimeSnapshot profileRuntime() {
+        UUID profileId = UUID.fromString(
+                "73000000-0000-0000-0000-000000000008"
+        );
+        UUID familyId = UUID.fromString(
+                "73000000-0000-0000-0000-000000000009"
+        );
+        PublishedProfile profile = new PublishedProfile(
+                profileId,
+                PROJECT_ID,
+                familyId,
+                1,
+                "PUBLISHED",
+                com.svedentsov.qa.pushquality.domain
+                        .PushEvaluationProfileSchemaCatalog.CURRENT,
+                CONFIG_FINGERPRINT,
+                "ADVISORY",
+                true,
+                null
+        );
+        var bindings = List.of(new com.svedentsov.qa.pushquality.domain
+                .PushEvaluatorProfileContracts.EvaluatorBinding(
+                "TOV_TITLE_LENGTH",
+                "TONE_OF_VOICE",
+                com.svedentsov.qa.pushquality.domain
+                        .PushSemanticRubricContracts.SemanticTaskType
+                        .CONFIGURABLE_EVALUATOR_EXECUTE,
+                UUID.fromString(
+                        "73000000-0000-0000-0000-000000000011"
+                ),
+                1,
+                "d".repeat(64),
+                Map.of(),
+                "prompt-v1",
+                "e".repeat(64)
+        ));
+        var runtimeConfiguration = com.svedentsov.qa.pushquality.domain
+                .PushEvaluatorProfileContracts.RuntimeConfiguration
+                .from(profile)
+                .withEvaluatorPromptLineage(
+                        com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorProfileContracts
+                                .EvaluatorPromptLineage.materialized(
+                                        bindings,
+                                        "f".repeat(64)
+                                )
+                );
+        var publication = new PushEvaluatorProfilePublicationCompiler()
+                .compileBindings(
+                        PROJECT_ID,
+                        profileId,
+                        1,
+                        bindings,
+                        runtimeConfiguration,
+                        NOW.minusSeconds(60)
+                );
+        return new ProfileRuntimeSnapshot(
+                "push-profile-run-lineage-v1",
+                profileId,
+                familyId,
+                1,
+                profile.profileSchemaVersion(),
+                CONFIG_FINGERPRINT,
+                "ADVISORY",
+                "ADVISORY",
+                NOW.minusSeconds(60),
+                null,
+                publication
         );
     }
 
@@ -331,8 +386,6 @@ class PushRowEvaluationProcessorTest {
                         .PushSemanticRubricContracts.REGISTRY_VERSION,
                 PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                 "c".repeat(64),
-                PushRowSemanticRuntimeService
-                        .CALIBRATION_PROFILE_VERSION,
                 "push-remediation-v1",
                 UUID.randomUUID(),
                 "PROMO",

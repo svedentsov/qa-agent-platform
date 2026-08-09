@@ -24,6 +24,7 @@ import com.svedentsov.qa.web.infrastructure.config.FileManagerProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -68,6 +69,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         WorkflowAclProperties.class})
 public class Application {
     public static void main(String[] args) {
-        SpringApplication.run(Application.class, args);
+        ConfigurableApplicationContext context = SpringApplication.run(Application.class, args);
+        if (context.getEnvironment().getProperty("app.security.iam.recovery.enabled", Boolean.class, false)) {
+            System.exit(SpringApplication.exit(context));
+        }
     }
 }

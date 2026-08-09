@@ -28,6 +28,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .VerificationCandidate;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
         .CacheStatus;
@@ -36,6 +38,8 @@ import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -62,16 +66,14 @@ import java.util.UUID;
 @Component
 public final class PushRowSemanticInitialEvaluationService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(
+            PushRowSemanticInitialEvaluationService.class
+    );
     private static final String HASH_PATTERN = "[0-9a-f]{64}";
     private static final String MACHINE_CODE_PATTERN =
             "[A-Z][A-Z0-9_]{0,79}";
     private static final String INVOCATION_FAILED =
             "SEMANTIC_INITIAL_INVOCATION_FAILED";
-    private static final List<SemanticTaskType> INITIAL_ORDER = List.of(
-            SemanticTaskType.CLAIM_EXTRACT,
-            SemanticTaskType.LANGUAGE_RELATION_EVALUATE,
-            SemanticTaskType.TONE_SAFETY_CLASSIFY
-    );
     private final PushSemanticInitialStageOrchestrator initialStages;
     private final PushSemanticVerificationStageOrchestrator
             verificationStages;
@@ -471,7 +473,8 @@ public final class PushRowSemanticInitialEvaluationService {
                 command.evaluationSubjectId(),
                 command.configFingerprint(),
                 command.taskVersions(),
-                command.retentionDeadline()
+                command.retentionDeadline(),
+                command.executionPlan()
         );
     }
 
@@ -479,20 +482,20 @@ public final class PushRowSemanticInitialEvaluationService {
             EvaluationCommand command,
             StagePlan plan
     ) {
+        List<SemanticTaskType> expected = expectedInitialTasks(command, plan);
         if (plan == null
                 || !plan.unprocessed().isEmpty()
-                || plan.calls().size() != INITIAL_ORDER.size()) {
+                || plan.calls().size() != expected.size()) {
             return false;
         }
-        for (int index = 0; index < INITIAL_ORDER.size(); index++) {
+        for (int index = 0; index < expected.size(); index++) {
             PlannedCall call = plan.calls().get(index);
-            if (call.taskType() != INITIAL_ORDER.get(index)
-                    || call.dependency()
-                    != StageDependency.INITIAL_CONTENT
-                    || !(call.batchCommand().taskInput()
-                    instanceof ContentTaskInput input)
-                    || input.items().size() != 1
-                    || !sameItem(command.item(), input.items().get(0))
+            if (call.taskType() != expected.get(index)
+                    || !validInitialDependency(call)
+                    || !validInitialInput(
+                    command.item(),
+                    call.batchCommand().taskInput()
+            )
                     || call.batchCommand().evaluationSubjectType()
                     != command.evaluationSubjectType()
                     || !command.projectId().equals(
@@ -518,6 +521,56 @@ public final class PushRowSemanticInitialEvaluationService {
         return true;
     }
 
+    private static List<SemanticTaskType> expectedInitialTasks(
+            EvaluationCommand command,
+            StagePlan plan
+    ) {
+        boolean configurableEvaluatorLane = plan != null
+                && !plan.calls().isEmpty()
+                && plan.calls().stream().allMatch(call ->
+                call.taskType() == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        );
+        if (configurableEvaluatorLane) {
+            return command.executionPlan().taskTypes();
+        }
+        return command.executionPlan().taskTypes().stream()
+                .filter(taskType -> taskType
+                        != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE)
+                .filter(taskType -> taskType != SemanticTaskType.FINDING_VERIFY)
+                .filter(taskType -> taskType
+                        != SemanticTaskType.REMEDIATION_PLAN)
+                .toList();
+    }
+
+    private static boolean validInitialDependency(PlannedCall call) {
+        return switch (call.batchCommand().taskInput()) {
+            case ContentTaskInput ignored -> call.dependency()
+                    == StageDependency.INITIAL_CONTENT;
+            case ConfigurableEvaluatorTaskInput ignored -> call.dependency()
+                    == StageDependency.CONFIGURABLE_EVALUATOR_CHECK;
+            case FindingVerifyTaskInput ignored -> false;
+            case RemediationTaskInput ignored -> false;
+        };
+    }
+
+    static boolean validInitialInput(
+            SemanticContentItem item,
+            SemanticTaskInput input
+    ) {
+        return switch (input) {
+            case ContentTaskInput content -> content.items().size() == 1
+                    && sameItem(item, content.items().getFirst());
+            case ConfigurableEvaluatorTaskInput evaluator ->
+                    !evaluator.items().isEmpty()
+                            && evaluator.items().stream().allMatch(ruleItem ->
+                            ruleItem.contentHash().equals(item.contentHash())
+                                    && sameItem(item, ruleItem.content())
+                    );
+            case FindingVerifyTaskInput ignored -> false;
+            case RemediationTaskInput ignored -> false;
+        };
+    }
+
     static boolean validMaterialization(
             EvaluationCommand command,
             MaterializedStagePlan materialized
@@ -528,10 +581,12 @@ public final class PushRowSemanticInitialEvaluationService {
                 materialized.stagePlan()
         )
                 || materialized.batches().size()
-                != INITIAL_ORDER.size()) {
+                != materialized.stagePlan().calls().size()) {
             return false;
         }
-        for (int index = 0; index < INITIAL_ORDER.size(); index++) {
+        for (int index = 0;
+             index < materialized.stagePlan().calls().size();
+             index++) {
             if (!validAccess(
                     command,
                     materialized.stagePlan().calls().get(index),
@@ -683,39 +738,80 @@ public final class PushRowSemanticInitialEvaluationService {
             PlannedCall call,
             PushSemanticBatchAccess access
     ) {
-        if (access == null || !validBatchCommand(command, call)) {
+        if (access == null) {
+            LOGGER.warn("Semantic batch access rejected: ACCESS_MISSING");
+            return false;
+        }
+        if (!validBatchCommand(command, call)) {
+            LOGGER.warn(
+                    "Semantic batch access rejected: BATCH_COMMAND_MISMATCH"
+            );
             return false;
         }
         SemanticTaskInput input = call.batchCommand().taskInput();
         List<ExpectedReference> references = expectedReferences(input);
-        return access.projectId().equals(command.projectId())
-                && access.runId().equals(command.runId())
-                && access.evaluationSubjectType()
-                == command.evaluationSubjectType()
-                && access.evaluationSubjectId().equals(
-                command.evaluationSubjectId()
-        )
-                && access.taskType() == call.taskType()
-                && access.configFingerprint().equals(
-                command.configFingerprint()
-        )
-                && access.taskInputFingerprint().equals(
-                PushSemanticTaskInputFingerprint.digest(
-                        call.batchCommand().taskInput()
-                )
-        )
-                && access.versions().equals(
-                call.batchCommand().versions()
-        )
-                && access.retentionDeadline().equals(
-                command.retentionDeadline()
-        )
-                && access.expectedReferences().equals(references)
-                && references.stream().allMatch(reference ->
-                reference.itemRef().equals(command.item().itemRef())
-                        && reference.contentHash().equals(
-                        command.item().contentHash()
-                ));
+        String mismatch = accessMismatch(command, call, access, input,
+                references);
+        if (mismatch != null) {
+            LOGGER.warn(
+                    "Semantic batch access rejected: {} for task {}",
+                    mismatch,
+                    call.taskType()
+            );
+            return false;
+        }
+        return true;
+    }
+
+    private static String accessMismatch(
+            EvaluationCommand command,
+            PlannedCall call,
+            PushSemanticBatchAccess access,
+            SemanticTaskInput input,
+            List<ExpectedReference> references
+    ) {
+        if (!access.projectId().equals(command.projectId())) {
+            return "PROJECT_MISMATCH";
+        }
+        if (!access.runId().equals(command.runId())) {
+            return "RUN_MISMATCH";
+        }
+        if (access.evaluationSubjectType()
+                != command.evaluationSubjectType()) {
+            return "SUBJECT_TYPE_MISMATCH";
+        }
+        if (!access.evaluationSubjectId().equals(
+                command.evaluationSubjectId())) {
+            return "SUBJECT_MISMATCH";
+        }
+        if (access.taskType() != call.taskType()) {
+            return "TASK_MISMATCH";
+        }
+        if (!access.configFingerprint().equals(
+                command.configFingerprint())) {
+            return "CONFIG_MISMATCH";
+        }
+        if (!access.taskInputFingerprint().equals(
+                PushSemanticTaskInputFingerprint.digest(input))) {
+            return "INPUT_MISMATCH";
+        }
+        if (!access.versions().equals(call.batchCommand().versions())) {
+            return "VERSIONS_MISMATCH";
+        }
+        if (!access.retentionDeadline().equals(
+                command.retentionDeadline().truncatedTo(
+                        java.time.temporal.ChronoUnit.MICROS))) {
+            return "RETENTION_MISMATCH";
+        }
+        if (!access.expectedReferences().equals(references)) {
+            return "REFERENCES_MISMATCH";
+        }
+        if (!PushSemanticTaskInputBindingPolicy.matches(
+                input,
+                command.item())) {
+            return "ITEM_BINDING_MISMATCH";
+        }
+        return null;
     }
 
     private static List<ExpectedReference> expectedReferences(
@@ -729,6 +825,14 @@ public final class PushRowSemanticInitialEvaluationService {
                             null
                     ))
                     .toList();
+            case ConfigurableEvaluatorTaskInput evaluator ->
+                    evaluator.items().stream()
+                            .map(item -> new ExpectedReference(
+                                    item.itemRef(),
+                                    item.contentHash(),
+                                    null
+                            ))
+                            .toList();
             case FindingVerifyTaskInput verification ->
                     List.of(new ExpectedReference(
                             verification.item().itemRef(),
@@ -747,6 +851,7 @@ public final class PushRowSemanticInitialEvaluationService {
     static String candidateRef(SemanticTaskInput input) {
         return switch (input) {
             case ContentTaskInput ignored -> null;
+            case ConfigurableEvaluatorTaskInput ignored -> null;
             case FindingVerifyTaskInput verification ->
                     verification.candidate().candidateRef();
             case RemediationTaskInput remediation ->
@@ -820,8 +925,9 @@ public final class PushRowSemanticInitialEvaluationService {
             Instant retentionDeadline,
             SemanticCachePolicy semanticCachePolicy,
             EvaluationSubjectType evaluationSubjectType,
-            UUID evaluationSubjectId
-    ) {
+            UUID evaluationSubjectId,
+            PushEvaluatorExecutionPlan evaluatorPlan
+    ) implements PushSemanticEvaluationCommand {
 
         public EvaluationCommand {
             Objects.requireNonNull(projectId, "projectId");
@@ -844,11 +950,18 @@ public final class PushRowSemanticInitialEvaluationService {
                     taskVersions,
                     "taskVersions"
             ));
-            if (copy.size() != SemanticTaskType.values().length
+            evaluatorPlan = Objects.requireNonNull(
+                    evaluatorPlan,
+                    "evaluatorPlan"
+            );
+            boolean exactFrozenPlan = copy.keySet().equals(
+                    Set.copyOf(evaluatorPlan.taskTypes())
+            );
+            if (!exactFrozenPlan
                     || copy.values().stream()
                     .anyMatch(Objects::isNull)) {
                 throw new IllegalArgumentException(
-                        "task versions must cover every semantic task"
+                        "task versions must cover the exact evaluator plan"
                 );
             }
             taskVersions = Map.copyOf(copy);
@@ -870,57 +983,9 @@ public final class PushRowSemanticInitialEvaluationService {
             );
         }
 
-        public EvaluationCommand(
-                UUID projectId,
-                UUID runId,
-                UUID rowEvaluationId,
-                UUID approvalId,
-                String configFingerprint,
-                SemanticContentItem item,
-                Map<SemanticTaskType, PushSemanticBatchVersions>
-                        taskVersions,
-                Instant retentionDeadline,
-                SemanticCachePolicy semanticCachePolicy
-        ) {
-            this(
-                    projectId,
-                    runId,
-                    rowEvaluationId,
-                    approvalId,
-                    configFingerprint,
-                    item,
-                    taskVersions,
-                    retentionDeadline,
-                    semanticCachePolicy,
-                    EvaluationSubjectType.ROW_REVISION,
-                    rowEvaluationId
-            );
-        }
-
-        public EvaluationCommand(
-                UUID projectId,
-                UUID runId,
-                UUID rowEvaluationId,
-                UUID approvalId,
-                String configFingerprint,
-                SemanticContentItem item,
-                Map<SemanticTaskType, PushSemanticBatchVersions>
-                        taskVersions,
-                Instant retentionDeadline
-        ) {
-            this(
-                    projectId,
-                    runId,
-                    rowEvaluationId,
-                    approvalId,
-                    configFingerprint,
-                    item,
-                    taskVersions,
-                    retentionDeadline,
-                    SemanticCachePolicy.ALLOW_REUSE,
-                    EvaluationSubjectType.ROW_REVISION,
-                    rowEvaluationId
-            );
+        /** Exact immutable evaluator plan for this request. */
+        public PushEvaluatorExecutionPlan executionPlan() {
+            return evaluatorPlan;
         }
 
         @Override
@@ -1409,6 +1474,35 @@ public final class PushRowSemanticInitialEvaluationService {
                     retryable,
                     0,
                     0
+            );
+        }
+
+        static StageReceipt from(PushSemanticStageReceipt receipt) {
+            Objects.requireNonNull(receipt, "receipt");
+            return new StageReceipt(
+                    receipt.semanticExecutionId(),
+                    receipt.semanticBatchId(),
+                    receipt.taskType(),
+                    receipt.access(),
+                    receipt.status() == PushSemanticStageReceipt.Status.STORED
+                            ? StageStatus.STORED
+                            : StageStatus.FAILED,
+                    receipt.stageResultId(),
+                    receipt.outputFingerprint(),
+                    receipt.securedRequestDigest(),
+                    receipt.sourceSecuredRequestDigest(),
+                    receipt.providerOutputDigest(),
+                    receipt.resultCount(),
+                    receipt.replay(),
+                    receipt.providerReasoningDiscarded(),
+                    receipt.inputTokens(),
+                    receipt.outputTokens(),
+                    receipt.cacheStatus(),
+                    receipt.evaluationFingerprint(),
+                    receipt.cacheSourceExecutionId(),
+                    receipt.cacheSourceStageAttemptId(),
+                    receipt.failureCode(),
+                    receipt.retryable()
             );
         }
 

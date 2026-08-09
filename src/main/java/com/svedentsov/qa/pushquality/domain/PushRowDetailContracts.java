@@ -127,8 +127,6 @@ public final class PushRowDetailContracts {
             String rubricVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
-            String calibrationStatus,
             String recommendationPolicyVersion,
             String sourceSha256,
             String configFingerprint,
@@ -202,13 +200,17 @@ public final class PushRowDetailContracts {
     public record SemanticStageDetail(
             UUID stageAttemptId,
             String taskType,
+            String itemRef,
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            Integer evaluatorVersion,
+            String evaluatorPromptVersion,
             int attemptNumber,
             String status,
             String modelFingerprint,
             String promptVersion,
             String rubricVersion,
             String outputSchemaVersion,
-            String calibrationProfileVersion,
             UUID semanticExecutionId,
             String failureReasonCode,
             int inputTokens,
@@ -221,6 +223,32 @@ public final class PushRowDetailContracts {
         public SemanticStageDetail {
             Objects.requireNonNull(stageAttemptId, "stageAttemptId");
             taskType = bounded(taskType, "taskType", 40);
+            itemRef = nullableBounded(itemRef, "itemRef", 160);
+            evaluatorCode = nullableBounded(
+                    evaluatorCode,
+                    "evaluatorCode",
+                    120
+            );
+            evaluatorPromptVersion = nullableBounded(
+                    evaluatorPromptVersion,
+                    "evaluatorPromptVersion",
+                    160
+            );
+            boolean evaluatorMetadataPresent = evaluatorCode != null
+                    || evaluatorVersionId != null
+                    || evaluatorVersion != null
+                    || evaluatorPromptVersion != null;
+            if (evaluatorMetadataPresent
+                    && (!"CONFIGURABLE_EVALUATOR_EXECUTE".equals(taskType)
+                    || evaluatorCode == null
+                    || evaluatorVersionId == null
+                    || evaluatorVersion == null
+                    || evaluatorVersion < 1
+                    || evaluatorPromptVersion == null)) {
+                throw new IllegalArgumentException(
+                        "semantic evaluator metadata is inconsistent"
+                );
+            }
             if (attemptNumber < 1) {
                 throw new IllegalArgumentException(
                         "semantic stage attemptNumber must be positive"
@@ -228,17 +256,12 @@ public final class PushRowDetailContracts {
             }
             status = bounded(status, "status", 32);
             requireHash(modelFingerprint, "modelFingerprint");
-            promptVersion = bounded(promptVersion, "promptVersion", 80);
-            rubricVersion = bounded(rubricVersion, "rubricVersion", 80);
+            promptVersion = bounded(promptVersion, "promptVersion", 160);
+            rubricVersion = bounded(rubricVersion, "rubricVersion", 160);
             outputSchemaVersion = bounded(
                     outputSchemaVersion,
                     "outputSchemaVersion",
-                    80
-            );
-            calibrationProfileVersion = bounded(
-                    calibrationProfileVersion,
-                    "calibrationProfileVersion",
-                    80
+                    160
             );
             Objects.requireNonNull(
                     semanticExecutionId,
@@ -273,9 +296,6 @@ public final class PushRowDetailContracts {
             JsonNode details,
             String rationaleCode,
             String verificationStatus,
-            String calibrationStatus,
-            BigDecimal calibratedReliability,
-            String calibrationProfileVersion,
             FindingResolution resolution,
             RemediationDetail remediation
     ) {
@@ -296,11 +316,6 @@ public final class PushRowDetailContracts {
                     verificationStatus,
                     "verificationStatus",
                     32
-            );
-            calibrationStatus = bounded(
-                    calibrationStatus,
-                    "calibrationStatus",
-                    24
             );
             resolution = Objects.requireNonNull(resolution, "resolution");
             remediation = Objects.requireNonNull(remediation, "remediation");
@@ -451,8 +466,6 @@ public final class PushRowDetailContracts {
             String rubricVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
-            String calibrationStatus,
             String recommendationPolicyVersion,
             String sourceSha256,
             String configFingerprint,

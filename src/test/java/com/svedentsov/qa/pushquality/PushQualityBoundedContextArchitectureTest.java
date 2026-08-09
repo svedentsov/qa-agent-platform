@@ -221,25 +221,16 @@ class PushQualityBoundedContextArchitectureTest {
     }
 
     @Test
-    void semanticWorkflowHasTypedStageAndAttemptOwners() {
+    void semanticWorkflowUsesExactSelectionAndSequentialExecution() {
         Path application = ROOT.resolve("application");
-        String compatibility = read(application.resolve(
-                "PushRowSemanticInitialEvaluationService.java"
-        ));
-        String runtimeCompatibility = read(application.resolve(
-                "PushRowSemanticRuntimeService.java"
-        ));
         String workflow = read(application.resolve(
                 "PushRowSemanticWorkflowFacade.java"
         ));
-        String initial = read(application.resolve(
-                "PushSemanticInitialStageOrchestrator.java"
+        String selector = read(application.resolve(
+                "PushConfigurableEvaluatorSelector.java"
         ));
-        String verification = read(application.resolve(
-                "PushSemanticVerificationStageOrchestrator.java"
-        ));
-        String remediation = read(application.resolve(
-                "PushSemanticRemediationStageOrchestrator.java"
+        String execution = read(application.resolve(
+                "PushConfigurableEvaluatorExecutionService.java"
         ));
         String attempts = read(application.resolve(
                 "PushSemanticStageAttemptExecutor.java"
@@ -248,40 +239,29 @@ class PushQualityBoundedContextArchitectureTest {
                 "PushSemanticStageReceiptMapper.java"
         ));
 
-        assertThat(compatibility.lines().count()).isLessThanOrEqualTo(1_500);
-        assertThat(compatibility)
-                .contains("PushSemanticInitialStageOrchestrator")
-                .contains("PushSemanticVerificationStageOrchestrator")
-                .contains("PushSemanticRemediationStageOrchestrator")
-                .doesNotContain("private final PushSemanticStagePlanner")
-                .doesNotContain("private final PushSemanticAgentInvoker")
-                .doesNotContain("queueAndStart(")
-                .doesNotContain("invoker.invoke(");
-        assertThat(runtimeCompatibility.lines().count())
-                .isLessThanOrEqualTo(200);
-        assertThat(runtimeCompatibility)
-                .contains("private final PushRowSemanticWorkflowFacade")
-                .doesNotContain("validateInitial(")
-                .doesNotContain("validateVerification(")
-                .doesNotContain("validateRemediation(");
         assertThat(workflow)
-                .contains("validateInitial(")
-                .contains("validateVerification(")
-                .contains("validateRemediation(")
-                .contains("persistence.persist(")
-                .contains("cacheCompletion(");
-        assertThat(initial)
-                .contains("planner.planInitialStages(")
-                .doesNotContain("planVerificationStages(")
-                .doesNotContain("planRemediationStages(");
-        assertThat(verification)
-                .contains("planner.planVerificationStages(")
-                .doesNotContain("planInitialStages(")
-                .doesNotContain("planRemediationStages(");
-        assertThat(remediation)
-                .contains("planner.planRemediationStages(")
-                .doesNotContain("planInitialStages(")
-                .doesNotContain("planVerificationStages(");
+                .contains("private final PushConfigurableEvaluatorSelector")
+                .contains(
+                        "private final PushConfigurableEvaluatorExecutionService"
+                )
+                .contains("evaluatorSelector.select(")
+                .contains("evaluatorExecution.evaluate(")
+                .doesNotContain("PushSemanticInitialStageOrchestrator")
+                .doesNotContain("PushSemanticVerificationStageOrchestrator")
+                .doesNotContain("PushSemanticRemediationStageOrchestrator");
+        assertThat(selector)
+                .contains("exactPublication.bindings().stream()")
+                .contains("binding.executionConfiguration().mechanism()")
+                .contains("selectedEvaluators.forEach(selected ->")
+                .contains("List.of(item(")
+                .contains(
+                        "One evaluator call must contain exactly one check"
+                );
+        assertThat(execution)
+                .contains("planner.planConfigurableEvaluatorStages(")
+                .contains("Flux.range(0,")
+                .contains(".concatMap(index -> attempts.execute(")
+                .doesNotContain(".flatMap(index -> attempts.execute(");
         assertThat(attempts)
                 .contains("runtime.queueAndStart(")
                 .contains("runtime.completeSuccess(")
@@ -308,142 +288,6 @@ class PushQualityBoundedContextArchitectureTest {
         assertThat(decoder)
                 .contains("Result adapt(AgentResult result)")
                 .contains("result.details()");
-    }
-
-    @Test
-    void calibrationPipelineHasDedicatedOwnersAndFrozenInputs() {
-        Path application = ROOT.resolve("application");
-        String harness = read(application.resolve(
-                "PushSemanticCalibrationHarness.java"
-        ));
-        String runner = read(application.resolve(
-                "PushSemanticProviderCalibrationRunner.java"
-        ));
-        String evaluator = read(application.resolve(
-                "PushSemanticCalibrationTaskEvaluator.java"
-        ));
-        String accumulator = read(application.resolve(
-                "PushSemanticCalibrationMetricsAccumulator.java"
-        ));
-        String provider = read(application.resolve(
-                "PushSemanticCalibrationProviderExecutor.java"
-        ));
-        String scheduler = read(application.resolve(
-                "PushSemanticCalibrationScheduler.java"
-        ));
-        String observationEvaluator = read(application.resolve(
-                "PushSemanticCalibrationObservationEvaluator.java"
-        ));
-        String workPlanner = read(application.resolve(
-                "PushSemanticCalibrationWorkPlanner.java"
-        ));
-        String publisher = read(application.resolve(
-                "PushSemanticCalibrationReportPublisher.java"
-        ));
-
-        assertThat(harness.lines().count()).isLessThanOrEqualTo(650);
-        assertThat(harness)
-                .contains("PushSemanticCalibrationTaskEvaluator")
-                .contains("PushSemanticCalibrationReportPublisher")
-                .doesNotContain("class MetricAccumulator")
-                .doesNotContain("thresholdFailures(")
-                .doesNotContain("provider.execute(");
-        assertThat(runner.lines().count()).isLessThanOrEqualTo(600);
-        assertThat(runner)
-                .contains("private final PushSemanticCalibrationScheduler")
-                .doesNotContain("Flux.fromIterable(")
-                .doesNotContain("provider.execute(")
-                .doesNotContain("inspectPinnedOllama(");
-        assertThat(evaluator)
-                .contains("diagnoseOracleMismatch(")
-                .contains("expectedSemanticCode(")
-                .doesNotContain("CalibrationReport");
-        assertThat(evaluator.lines().count()).isLessThanOrEqualTo(500);
-        assertThat(accumulator)
-                .contains("class MetricAccumulator")
-                .contains("acceptStability(")
-                .contains("weightedKappa(")
-                .doesNotContain("provider.execute(");
-        assertThat(accumulator.lines().count()).isLessThanOrEqualTo(600);
-        assertThat(provider)
-                .contains("provider.execute(request)")
-                .contains("responseGuard.inspectPinnedOllama")
-                .contains("decoder.decodeGuarded")
-                .contains("outputValidator.validate")
-                .contains("groundingValidator.validate")
-                .doesNotContain("harness.evaluate(");
-        assertThat(provider.lines().count()).isLessThanOrEqualTo(650);
-        assertThat(scheduler)
-                .contains("Flux.fromIterable(units)")
-                .contains("workPlanner.workUnits(")
-                .contains("observations.project(")
-                .contains("attempts.executeAttempt(")
-                .doesNotContain("provider.execute(")
-                .doesNotContain("thresholdFailures(")
-                .doesNotContain("switch (output)");
-        assertThat(scheduler.lines().count()).isLessThanOrEqualTo(500);
-        assertThat(observationEvaluator)
-                .contains("switch (output)")
-                .contains("failed(")
-                .contains("baseObservation(")
-                .doesNotContain("provider.execute(")
-                .doesNotContain("Flux.fromIterable(");
-        assertThat(observationEvaluator.lines().count())
-                .isLessThanOrEqualTo(500);
-        assertThat(workPlanner)
-                .contains("workUnits(")
-                .contains("verificationInput(")
-                .contains("remediationInput(")
-                .doesNotContain("provider.execute(")
-                .doesNotContain("CalibrationReport");
-        assertThat(workPlanner.lines().count()).isLessThanOrEqualTo(400);
-        assertThat(publisher)
-                .contains("validateCoverage(")
-                .contains("denominatorFailures(")
-                .contains("thresholdFailures(")
-                .contains("reportDigest(")
-                .doesNotContain("provider.execute(");
-        assertThat(publisher.lines().count()).isLessThanOrEqualTo(550);
-
-        Path calibration = Path.of(
-                "src/main/resources/pushquality/calibration"
-        );
-        assertThat(canonicalTextSha256(calibration.resolve(
-                "push-semantic-clustering-ru-mxbai-v1.manifest.json"
-        ))).isEqualTo(
-                "3949e0f187b0c32cbf71020675215255"
-                        + "f06997a24b75d2c2eeca4c92f8a140f9"
-        );
-        assertThat(canonicalTextSha256(calibration.resolve(
-                "push-semantic-ru-oracle-corpus-v1.manifest.json"
-        ))).isEqualTo(
-                "210dc8d63119a58cc6bb026952420736e"
-                        + "da0f33eb98eefe93387e9a3c51f8fc7"
-        );
-        assertThat(canonicalTextSha256(calibration.resolve(
-                "push-semantic-ru-oracle-corpus-v2.manifest.json"
-        ))).isEqualTo(
-                "7871e2ba5d2f6654f39412c4dc24dd90"
-                        + "02237730c08de031b7227cb1235ad9a1"
-        );
-        assertThat(canonicalTextSha256(calibration.resolve(
-                "push-semantic-ru-oracle-corpus-v3.manifest.json"
-        ))).isEqualTo(
-                "0f8e6d267556ee13c2d9d9a5e60a958"
-                        + "f1f98a88b20997e4ebb7603f2b6cfadcc"
-        );
-        assertThat(canonicalTextSha256(calibration.resolve(
-                "push-semantic-ru-oracle-corpus-v4.manifest.json"
-        ))).isEqualTo(
-                "cb6f98397e254890bba63e83bc72322f"
-                        + "3a7f6f8d6e60c983b0887e8e341c9749"
-        );
-        assertThat(canonicalTextSha256(calibration.resolve(
-                "push-semantic-ru-oracle-corpus-v5.manifest.json"
-        ))).isEqualTo(
-                "d90bb04e51cbc893ddf9696b280d98ab"
-                        + "8ea84028810223d782b38b31dfa0d070"
-        );
     }
 
     @Test

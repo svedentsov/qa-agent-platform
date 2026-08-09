@@ -109,8 +109,8 @@ class PushSemanticBatchServiceTest {
     }
 
     @Test
-    void createsBatchForAnImmutableManagedProfilePromptBinding() {
-        PushSemanticBatchVersions managed = new PushSemanticBatchVersions(
+    void createsBatchForAnImmutableStoredProfilePromptBinding() {
+        PushSemanticBatchVersions storedProfile = new PushSemanticBatchVersions(
                 "profile:" + PROJECT_ID + ":v2",
                 "profile-version:" + RUN_ID + ":3",
                 "1".repeat(64),
@@ -120,7 +120,6 @@ class PushSemanticBatchServiceTest {
                 "3".repeat(64),
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
-                "profile-v2-656f67fdb85d",
                 "push-remediation-v1",
                 PushSemanticBatchSanitizer.VERSION,
                 "content-only-v1"
@@ -136,14 +135,14 @@ class PushSemanticBatchServiceTest {
                                 List.of(item())
                         ),
                         "b".repeat(64),
-                        managed,
+                        storedProfile,
                         NOW.plusSeconds(3_600)
                 );
 
         PushSemanticBatchAccess access = service.createBatch(command).block();
 
         assertThat(access).isNotNull();
-        assertThat(access.versions()).isEqualTo(managed);
+        assertThat(access.versions()).isEqualTo(storedProfile);
         assertThat(store.artifacts).hasSize(1);
     }
 
@@ -310,7 +309,6 @@ class PushSemanticBatchServiceTest {
                 "3".repeat(64),
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
-                "gpt-oss-20b-ru-v1",
                 "push-remediation-v1",
                 sanitizer,
                 "content-only-v1"

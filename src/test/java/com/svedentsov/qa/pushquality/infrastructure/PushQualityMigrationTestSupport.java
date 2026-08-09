@@ -37,6 +37,64 @@ public final class PushQualityMigrationTestSupport {
 
     public static void createChatSourceBindingBaseline(Statement statement)
             throws SQLException {
+        // V466 modular tests represent an already-running application schema.
+        // Recreate non-Push prerequisites that were introduced before that
+        // baseline and are referenced by later published Push migrations.
+        statement.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto");
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS agentops_scorecards (
+                    id UUID PRIMARY KEY,
+                    project_id UUID NOT NULL,
+                    run_id UUID
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS agent_alerts (
+                    id UUID PRIMARY KEY,
+                    scorecard_id UUID,
+                    project_id UUID NOT NULL
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS iam_permissions (
+                    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                    code VARCHAR(100) NOT NULL UNIQUE,
+                    category VARCHAR(80) NOT NULL,
+                    name VARCHAR(180) NOT NULL,
+                    description VARCHAR(1000) NOT NULL,
+                    risk_level VARCHAR(20) NOT NULL,
+                    audience VARCHAR(20) NOT NULL,
+                    grant_policy VARCHAR(24) NOT NULL,
+                    direct_grant_allowed BOOLEAN NOT NULL DEFAULT FALSE,
+                    display_order INTEGER NOT NULL DEFAULT 0,
+                    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                )
+                """);
+        statement.execute("""
+                CREATE TABLE IF NOT EXISTS iam_permission_dependencies (
+                    permission_id UUID NOT NULL
+                        REFERENCES iam_permissions(id) ON DELETE RESTRICT,
+                    required_permission_id UUID NOT NULL
+                        REFERENCES iam_permissions(id) ON DELETE RESTRICT,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    PRIMARY KEY (permission_id, required_permission_id)
+                )
+                """);
+        statement.execute("""
+                INSERT INTO iam_permissions (
+                    id, code, category, name, description, risk_level,
+                    audience, grant_policy, direct_grant_allowed,
+                    display_order, enabled
+                ) VALUES (
+                    '10000000-0000-0000-0000-000000000001',
+                    'PLATFORM_USE', 'PLATFORM', 'Platform use',
+                    'Baseline permission required by post-V466 Push grants.',
+                    'LOW', 'HUMAN', 'BASELINE', FALSE, 1, TRUE
+                )
+                ON CONFLICT (code) DO NOTHING
+                """);
         statement.execute("""
                 CREATE TABLE chat_sessions (
                     session_id UUID PRIMARY KEY

@@ -15,7 +15,9 @@ import java.util.regex.Pattern;
 public final class PushPiiCandidateRule implements PushDeterministicRule {
 
     public static final String CODE = "PII_CANDIDATE";
-    public static final String VERSION = "pii-candidate-rule-v1";
+    public static final String VERSION = "pii-candidate-rule-v2";
+    private static final String REFERENCE_TOKEN =
+            "[\\p{L}\\p{N}][\\p{L}\\p{N}-]{3,31}";
     private static final List<CandidatePattern> PATTERNS = List.of(
             new CandidatePattern(
                     "PHONE_LOCAL",
@@ -26,7 +28,13 @@ public final class PushPiiCandidateRule implements PushDeterministicRule {
                     Pattern.compile(
                             "(?iu)(?<![\\p{L}\\p{N}_])"
                                     + "(?:заказ|сч[её]т|карта|order|account)"
-                                    + "\\s*(?:№|#|no\\.?|:)?\\s*[A-ZА-Я0-9-]{4,32}"
+                                    + "\\s*(?:"
+                                    + "(?:№|#|:|no\\.?(?![\\p{L}\\p{N}_]))\\s*"
+                                    + REFERENCE_TOKEN
+                                    + "|(?=[\\p{L}-]*\\p{N})"
+                                    + REFERENCE_TOKEN
+                                    + ")"
+                                    + "(?![\\p{L}\\p{N}_-])"
                     )
             ),
             new CandidatePattern(

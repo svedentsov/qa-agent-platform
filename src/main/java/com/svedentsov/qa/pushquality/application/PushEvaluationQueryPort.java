@@ -23,5 +23,14 @@ public interface PushEvaluationQueryPort {
             int size
     );
 
+    default Mono<RunHistoryPage> findHistory(
+            UUID projectId,
+            int page,
+            int size,
+            String auditApiVersion
+    ) {
+        return findHistory(projectId, page, size);
+    }
+
     Mono<RowsPage> findRows(UUID projectId, UUID runId, int page, int size);
 }

@@ -122,8 +122,6 @@ public class PostgresPushRowDetailRepository
                    evaluation.rubric_version,
                    evaluation.model_capability_profile_version,
                    evaluation.model_fingerprint,
-                   evaluation.calibration_profile_version,
-                   evaluation.calibration_status,
                    evaluation.recommendation_policy_version,
                    evaluation.improvement_plan_json,
                    evaluation.semantic_cache_policy,
@@ -192,9 +190,6 @@ public class PostgresPushRowDetailRepository
                    finding.evidence,
                    finding.details_json,
                    finding.verification_status,
-                   finding.calibration_status,
-                   finding.calibrated_reliability,
-                   finding.calibration_profile_version,
                    finding.remediation_status,
                    finding.remediation_reason_code,
                    finding.remediation_action_code,
@@ -271,13 +266,14 @@ public class PostgresPushRowDetailRepository
     private static final String SEMANTIC_STAGES_SQL = """
             SELECT attempt.id AS stage_attempt_id,
                    attempt.semantic_task_type,
+                   batch.expected_references_json,
+                   source_run.input_snapshot_json,
                    attempt.attempt_number,
                    attempt.status,
                    attempt.model_fingerprint,
                    attempt.prompt_version,
                    attempt.rubric_version,
                    attempt.output_schema_version,
-                   attempt.calibration_profile_version,
                    attempt.semantic_execution_id,
                    attempt.failure_reason_code,
                    attempt.input_tokens,
@@ -288,6 +284,13 @@ public class PostgresPushRowDetailRepository
               FROM push_semantic_stage_attempts attempt
               JOIN push_row_evaluations evaluation
                 ON evaluation.id = attempt.row_evaluation_id
+              JOIN push_semantic_batches batch
+                ON batch.id = attempt.semantic_batch_id
+               AND batch.project_id = evaluation.project_id
+               AND batch.run_id = evaluation.source_run_id
+              JOIN push_quality_product_runs_v1 source_run
+                ON source_run.id = evaluation.source_run_id
+               AND source_run.project_id = evaluation.project_id
              WHERE evaluation.project_id = :projectId
                AND evaluation.id = :rowEvaluationId
              ORDER BY attempt.semantic_task_type,
@@ -785,29 +788,132 @@ public class PostgresPushRowDetailRepository
         return database.sql(SEMANTIC_STAGES_SQL)
                 .bind("projectId", projectId)
                 .bind("rowEvaluationId", rowEvaluationId)
-                .map((row, metadata) -> new SemanticStageDetail(
-                        row.get("stage_attempt_id", UUID.class),
-                        row.get("semantic_task_type", String.class),
-                        requiredInt(row, "attempt_number"),
-                        row.get("status", String.class),
-                        row.get("model_fingerprint", String.class),
-                        row.get("prompt_version", String.class),
-                        row.get("rubric_version", String.class),
-                        row.get("output_schema_version", String.class),
-                        row.get(
-                                "calibration_profile_version",
-                                String.class
-                        ),
-                        row.get("semantic_execution_id", UUID.class),
-                        row.get("failure_reason_code", String.class),
-                        requiredInt(row, "input_tokens"),
-                        requiredInt(row, "output_tokens"),
-                        requiredLong(row, "latency_millis"),
-                        requiredInstant(row, "started_at"),
-                        nullableInstant(row.get("completed_at"))
-                ))
+                .map((row, ignored) -> {
+                    String taskType = row.get(
+                            "semantic_task_type",
+                            String.class
+                    );
+                    StageEvaluatorMetadata evaluator =
+                            stageEvaluatorMetadata(
+                                    taskType,
+                                    jsonNode(row.get(
+                                            "expected_references_json"
+                                    )),
+                                    jsonNode(row.get(
+                                            "input_snapshot_json"
+                                    ))
+                            );
+                    return new SemanticStageDetail(
+                            row.get("stage_attempt_id", UUID.class),
+                            taskType,
+                            evaluator.itemRef(),
+                            evaluator.evaluatorCode(),
+                            evaluator.evaluatorVersionId(),
+                            evaluator.evaluatorVersion(),
+                            evaluator.evaluatorPromptVersion(),
+                            requiredInt(row, "attempt_number"),
+                            row.get("status", String.class),
+                            row.get("model_fingerprint", String.class),
+                            row.get("prompt_version", String.class),
+                            row.get("rubric_version", String.class),
+                            row.get("output_schema_version", String.class),
+                            row.get("semantic_execution_id", UUID.class),
+                            row.get("failure_reason_code", String.class),
+                            requiredInt(row, "input_tokens"),
+                            requiredInt(row, "output_tokens"),
+                            requiredLong(row, "latency_millis"),
+                            requiredInstant(row, "started_at"),
+                            nullableInstant(row.get("completed_at"))
+                    );
+                })
                 .all()
                 .collectList();
+    }
+
+    /**
+     * Resolves safe evaluator identity from immutable execution metadata.
+     * Prompt or response payloads are deliberately not consulted.
+     */
+    static StageEvaluatorMetadata stageEvaluatorMetadata(
+            String taskType,
+            JsonNode expectedReferences,
+            JsonNode inputSnapshot
+    ) {
+        if (!"CONFIGURABLE_EVALUATOR_EXECUTE".equals(taskType)
+                || expectedReferences == null
+                || !expectedReferences.isArray()
+                || expectedReferences.size() != 1) {
+            return StageEvaluatorMetadata.EMPTY;
+        }
+        JsonNode reference = expectedReferences.get(0);
+        String itemRef = text(reference, "itemRef", null);
+        String contentHash = text(reference, "contentHash", null);
+        if (itemRef == null || contentHash == null
+                || !contentHash.matches("[0-9a-f]{64}")) {
+            return StageEvaluatorMetadata.EMPTY;
+        }
+        JsonNode bindings = inputSnapshot == null
+                ? null
+                : inputSnapshot.at(
+                        "/profileRuntime/evaluatorPublication/bindings"
+                );
+        if (bindings == null || !bindings.isArray()) {
+            return StageEvaluatorMetadata.itemOnly(itemRef);
+        }
+        StageEvaluatorMetadata matched = null;
+        for (JsonNode binding : bindings) {
+            String evaluatorCode = text(
+                    binding,
+                    "evaluatorCode",
+                    null
+            );
+            if (evaluatorCode == null
+                    || !"CONFIGURABLE_EVALUATOR_EXECUTE".equals(text(
+                    binding,
+                    "taskType",
+                    null
+            ))) {
+                continue;
+            }
+            String canonicalItemRef = "evaluator:"
+                    + contentHash.substring(0, 16)
+                    + ":"
+                    + evaluatorCode.toLowerCase(Locale.ROOT);
+            if (!canonicalItemRef.equals(itemRef)) {
+                continue;
+            }
+            String versionId = text(
+                    binding,
+                    "evaluatorVersionId",
+                    null
+            );
+            Integer version = integer(binding, "evaluatorVersion");
+            String promptVersion = text(
+                    binding,
+                    "promptVersion",
+                    null
+            );
+            try {
+                StageEvaluatorMetadata candidate =
+                        new StageEvaluatorMetadata(
+                                itemRef,
+                                evaluatorCode,
+                                UUID.fromString(versionId),
+                                version,
+                                promptVersion
+                        );
+                if (version == null || version < 1
+                        || promptVersion == null || matched != null) {
+                    return StageEvaluatorMetadata.itemOnly(itemRef);
+                }
+                matched = candidate;
+            } catch (RuntimeException ignored) {
+                return StageEvaluatorMetadata.itemOnly(itemRef);
+            }
+        }
+        return matched == null
+                ? StageEvaluatorMetadata.itemOnly(itemRef)
+                : matched;
     }
 
     private Core mapCore(Row row) {
@@ -899,8 +1005,6 @@ public class PostgresPushRowDetailRepository
                         String.class
                 ),
                 row.get("model_fingerprint", String.class),
-                row.get("calibration_profile_version", String.class),
-                row.get("calibration_status", String.class),
                 row.get("recommendation_policy_version", String.class),
                 row.get("source_sha256", String.class),
                 row.get("config_fingerprint", String.class),
@@ -928,9 +1032,6 @@ public class PostgresPushRowDetailRepository
                 jsonNode(row.get("details_json")),
                 "RULE_" + row.get("rule_code", String.class),
                 row.get("verification_status", String.class),
-                row.get("calibration_status", String.class),
-                decimal(row.get("calibrated_reliability")),
-                row.get("calibration_profile_version", String.class),
                 resolution,
                 new RemediationDetail(
                         row.get("remediation_status", String.class),
@@ -1263,8 +1364,6 @@ public class PostgresPushRowDetailRepository
             String rubricVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
-            String calibrationStatus,
             String recommendationPolicyVersion,
             String sourceSha256,
             String configFingerprint,
@@ -1319,8 +1418,6 @@ public class PostgresPushRowDetailRepository
                     rubricVersion,
                     modelCapabilityProfileVersion,
                     modelFingerprint,
-                    calibrationProfileVersion,
-                    calibrationStatus,
                     recommendationPolicyVersion,
                     sourceSha256,
                     configFingerprint,
@@ -1332,6 +1429,27 @@ public class PostgresPushRowDetailRepository
     }
 
     private record ArtifactCoordinate(UUID runId, UUID artifactId) {
+    }
+
+    record StageEvaluatorMetadata(
+            String itemRef,
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            Integer evaluatorVersion,
+            String evaluatorPromptVersion
+    ) {
+        private static final StageEvaluatorMetadata EMPTY =
+                new StageEvaluatorMetadata(null, null, null, null, null);
+
+        private static StageEvaluatorMetadata itemOnly(String itemRef) {
+            return new StageEvaluatorMetadata(
+                    itemRef,
+                    null,
+                    null,
+                    null,
+                    null
+            );
+        }
     }
 
     private record ReviewLocked(

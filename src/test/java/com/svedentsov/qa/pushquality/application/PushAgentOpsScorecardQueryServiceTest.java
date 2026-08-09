@@ -147,8 +147,6 @@ class PushAgentOpsScorecardQueryServiceTest {
                         "gpt-oss-20b-local-v1",
                         "2531630ead84edeec59c117a8e9eb32a347dcc14873aef0f"
                                 + "bdd8a15325e3ba1d",
-                        "gpt-oss-20b-ru-v15",
-                        "UNCALIBRATED",
                         "push-remediation-v1",
                         "7a764dd5d7a6531b6de152b6b4c6b1122dd20b582109308"
                                 + "f5b46ba5a253dc9e5",

@@ -21,6 +21,12 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneSafetyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorOutcome;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .VerificationDecision;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .VerificationReason;
@@ -34,6 +40,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
@@ -95,10 +103,58 @@ public final class PushSemanticConservativeAbstentionProjector {
         return switch (requiredInput) {
             case ContentTaskInput content ->
                     projectContent(content, requiredOutput);
+            case ConfigurableEvaluatorTaskInput evaluator ->
+                    projectEvaluator(evaluator, requiredOutput);
             case FindingVerifyTaskInput verification ->
                     projectVerification(verification, requiredOutput);
             case RemediationTaskInput ignored -> requiredOutput;
         };
+    }
+
+    private PushSemanticTaskOutput projectEvaluator(
+            ConfigurableEvaluatorTaskInput input,
+            PushSemanticTaskOutput output
+    ) {
+        if (!(output instanceof ConfigurableEvaluatorOutput evaluator)) {
+            return output;
+        }
+        Map<String, AbstainReason> routes = new HashMap<>();
+        input.items().forEach(item -> {
+            AbstainReason reason = route(item.content());
+            if (reason != null) {
+                routes.put(item.itemRef(), reason);
+            }
+        });
+        if (routes.isEmpty()) {
+            return output;
+        }
+        return new ConfigurableEvaluatorOutput(
+                evaluator.schemaVersion(),
+                evaluator.evaluatorGroup(),
+                evaluator.evaluatorVersion(),
+                evaluator.results().stream()
+                        .map(result -> projectEvaluator(result, routes))
+                        .toList()
+        );
+    }
+
+    private static ConfigurableEvaluatorResult projectEvaluator(
+            ConfigurableEvaluatorResult result,
+            Map<String, AbstainReason> routes
+    ) {
+        AbstainReason reason = routes.get(result.itemRef());
+        return reason == null
+                ? result
+                : new ConfigurableEvaluatorResult(
+                        result.itemRef(),
+                        result.contentHash(),
+                        result.ruleCode(),
+                        EvaluatorOutcome.ABSTAIN,
+                        null,
+                        null,
+                        null,
+                        reason
+                );
     }
 
     AbstainReason route(SemanticContentItem item) {

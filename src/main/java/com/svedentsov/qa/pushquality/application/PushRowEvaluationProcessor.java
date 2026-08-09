@@ -424,8 +424,6 @@ public final class PushRowEvaluationProcessor {
                 PushSemanticRubricContracts.REGISTRY_VERSION,
                 PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                 null,
-                PushRowSemanticRuntimeService
-                        .CALIBRATION_PROFILE_VERSION,
                 PushRowSemanticRuntimeService.RUNTIME_UNAVAILABLE,
                 cachePolicy == SemanticCachePolicy.BYPASS
                         ? CacheStatus.BYPASSED

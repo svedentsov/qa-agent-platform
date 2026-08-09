@@ -16,6 +16,7 @@ import com.svedentsov.qa.iam.security.IamUserPrincipal;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.orchestration.retirement.LegacyHttpTrafficObservationFilter;
 import com.svedentsov.qa.orchestration.security.OrchestrationAuthorizationWebFilter;
+import com.svedentsov.qa.pushquality.api.PushAuditApiVersionWebFilter;
 import com.svedentsov.qa.shared.exception.GlobalExceptionHandler;
 import com.svedentsov.qa.shared.security.CsrfTokenCookieWebFilter;
 import com.svedentsov.qa.shared.security.RequestIdentityWebFilter;
@@ -81,6 +82,7 @@ import static org.mockito.Mockito.when;
                 classes = {
                         LegacyHttpTrafficObservationFilter.class,
                         OrchestrationAuthorizationWebFilter.class,
+                        PushAuditApiVersionWebFilter.class,
                         GlobalExceptionHandler.class,
                         RateLimitFilter.class,
                         WebConfig.class

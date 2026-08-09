@@ -16,10 +16,28 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .RationaleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorOutcome;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRationaleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorReasonCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorResult;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.junit.jupiter.api.Test;
@@ -31,6 +49,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PushSemanticEvidenceCanonicalizerTest {
 
     private static final String HASH = "a".repeat(64);
+    private static final EvaluatorRuleGroup STYLE_GROUP =
+            EvaluatorRuleGroup.valueOf("STYLE");
+    private static final EvaluatorRuleGroup INDEPENDENCE_GROUP =
+            EvaluatorRuleGroup.valueOf("INDEPENDENCE");
+    private static final EvaluatorRuleCode SIMPLE_LANGUAGE_RULE =
+            EvaluatorRuleCode.of("TOV_SIMPLE_LANGUAGE", STYLE_GROUP);
+    private static final EvaluatorRuleCode PART_INDEPENDENCE_RULE =
+            EvaluatorRuleCode.of(
+                    "TOV_PART_INDEPENDENCE",
+                    INDEPENDENCE_GROUP
+            );
 
     private final PushSemanticEvidenceCanonicalizer canonicalizer =
             new PushSemanticEvidenceCanonicalizer();
@@ -112,6 +141,174 @@ class PushSemanticEvidenceCanonicalizerTest {
         assertThat(missingResult.results().getFirst()
                 .claimCandidates().getFirst().evidence())
                 .isSameAs(absent);
+    }
+
+    @Test
+    void restoresToneOfVoiceExcerptFromExactServerWindowCoordinates() {
+        SemanticContentItem content = item(
+                "content-1",
+                "Заказ готов",
+                "Заберите его в ближайшем магазине"
+        );
+        EvidenceSpan serverWindow = new EvidenceSpan(
+                SemanticContentField.TITLE,
+                0,
+                11,
+                "Заказ готов"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "tov-item-1",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(serverWindow)
+        );
+        EvidenceSpan providerEvidence = new EvidenceSpan(
+                SemanticContentField.TITLE,
+                0,
+                11,
+                "Заказ готов\nЗаберите его в ближайшем магазине"
+        );
+        ConfigurableEvaluatorOutput output = new ConfigurableEvaluatorOutput(
+                "configurable-evaluator-v1",
+                STYLE_GROUP,
+                "tov-policy-ru-RU-rollout-v1",
+                List.of(new ConfigurableEvaluatorResult(
+                        item.itemRef(),
+                        HASH,
+                        item.ruleCode(),
+                        EvaluatorOutcome.VIOLATION,
+                        EvaluatorReasonCode.RULE_VIOLATION_OBSERVED,
+                        providerEvidence,
+                        EvaluatorRationaleCode.DIRECT_RULE_EVIDENCE,
+                        null
+                ))
+        );
+
+        ConfigurableEvaluatorOutput canonical = (ConfigurableEvaluatorOutput)
+                canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "tov-policy-ru-RU-rollout-v1",
+                                List.of(item)
+                        ),
+                        output
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .isEqualTo(serverWindow);
+    }
+
+    @Test
+    void doesNotChangeToneOfVoiceEvidenceWithUnknownCoordinates() {
+        SemanticContentItem content = item(
+                "content-1",
+                "Заказ готов",
+                "Заберите его в ближайшем магазине"
+        );
+        EvidenceSpan serverWindow = new EvidenceSpan(
+                SemanticContentField.TITLE,
+                0,
+                11,
+                "Заказ готов"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "tov-item-1",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(serverWindow)
+        );
+        EvidenceSpan providerEvidence = new EvidenceSpan(
+                SemanticContentField.TITLE,
+                1,
+                11,
+                "Неизвестный фрагмент"
+        );
+        ConfigurableEvaluatorOutput output = new ConfigurableEvaluatorOutput(
+                "configurable-evaluator-v1",
+                STYLE_GROUP,
+                "tov-policy-ru-RU-rollout-v1",
+                List.of(new ConfigurableEvaluatorResult(
+                        item.itemRef(),
+                        HASH,
+                        item.ruleCode(),
+                        EvaluatorOutcome.VIOLATION,
+                        EvaluatorReasonCode.RULE_VIOLATION_OBSERVED,
+                        providerEvidence,
+                        EvaluatorRationaleCode.DIRECT_RULE_EVIDENCE,
+                        null
+                ))
+        );
+
+        ConfigurableEvaluatorOutput canonical = (ConfigurableEvaluatorOutput)
+                canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "tov-policy-ru-RU-rollout-v1",
+                                List.of(item)
+                        ),
+                        output
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .isSameAs(providerEvidence);
+    }
+
+    @Test
+    void restoresToneOfVoiceCoordinatesFromExactServerWindowText() {
+        SemanticContentItem content = item(
+                "content-1",
+                "Сверхдлинный заголовок для пуша",
+                "Описание"
+        );
+        EvidenceSpan serverWindow = new EvidenceSpan(
+                SemanticContentField.TITLE,
+                0,
+                31,
+                "Сверхдлинный заголовок для пуша"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "tov-item-1",
+                HASH,
+                PART_INDEPENDENCE_RULE,
+                content,
+                List.of(serverWindow)
+        );
+        EvidenceSpan providerEvidence = new EvidenceSpan(
+                SemanticContentField.TITLE,
+                0,
+                30,
+                "Сверхдлинный заголовок для пуша"
+        );
+        ConfigurableEvaluatorOutput output = new ConfigurableEvaluatorOutput(
+                "configurable-evaluator-v1",
+                INDEPENDENCE_GROUP,
+                "tov-policy-ru-RU-rollout-v1",
+                List.of(new ConfigurableEvaluatorResult(
+                        item.itemRef(),
+                        HASH,
+                        item.ruleCode(),
+                        EvaluatorOutcome.VIOLATION,
+                        EvaluatorReasonCode.RULE_VIOLATION_OBSERVED,
+                        providerEvidence,
+                        EvaluatorRationaleCode.DIRECT_RULE_EVIDENCE,
+                        null
+                ))
+        );
+
+        ConfigurableEvaluatorOutput canonical = (ConfigurableEvaluatorOutput)
+                canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                INDEPENDENCE_GROUP,
+                                "tov-policy-ru-RU-rollout-v1",
+                                List.of(item)
+                        ),
+                        output
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .isEqualTo(serverWindow);
     }
 
     private ClaimExtractOutput canonicalize(

@@ -9,8 +9,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .VerificationReason;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Objects;
 
 /**
@@ -22,13 +20,6 @@ public final class PushSemanticDecisionContracts {
             "push-semantic-review-routing-v1";
 
     private PushSemanticDecisionContracts() {
-    }
-
-    public enum CalibrationStatus {
-        NOT_APPLICABLE,
-        UNCALIBRATED,
-        CALIBRATED,
-        DEGRADED
     }
 
     public enum VerificationStatus {
@@ -55,53 +46,7 @@ public final class PushSemanticDecisionContracts {
 
     public enum ManualReviewReason {
         TASK_ABSTAINED,
-        VERIFIER_ABSTAINED,
-        UNCALIBRATED_PROFILE,
-        DEGRADED_PROFILE
-    }
-
-    /**
-     * Historical backend calibration metadata, never a per-item probability.
-     */
-    public record CalibrationMetadata(
-            CalibrationStatus calibrationStatus,
-            BigDecimal calibratedReliability,
-            String calibrationProfileVersion
-    ) {
-
-        public CalibrationMetadata {
-            calibrationStatus = Objects.requireNonNull(
-                    calibrationStatus,
-                    "calibrationStatus"
-            );
-            if (calibrationStatus == CalibrationStatus.NOT_APPLICABLE) {
-                if (calibratedReliability != null
-                        || calibrationProfileVersion != null) {
-                    throw new IllegalArgumentException(
-                            "non-model scope cannot carry calibration data"
-                    );
-                }
-            } else {
-                calibrationProfileVersion = version(
-                        calibrationProfileVersion
-                );
-            }
-            if (calibrationStatus == CalibrationStatus.CALIBRATED) {
-                calibratedReliability = reliability(
-                        calibratedReliability,
-                        true
-                );
-            } else if (calibrationStatus == CalibrationStatus.DEGRADED) {
-                calibratedReliability = reliability(
-                        calibratedReliability,
-                        false
-                );
-            } else if (calibratedReliability != null) {
-                throw new IllegalArgumentException(
-                        "uncalibrated scope cannot expose reliability"
-                );
-            }
-        }
+        VERIFIER_ABSTAINED
     }
 
     /**
@@ -169,41 +114,4 @@ public final class PushSemanticDecisionContracts {
         }
     }
 
-    private static BigDecimal reliability(
-            BigDecimal value,
-            boolean required
-    ) {
-        if (value == null) {
-            if (required) {
-                throw new IllegalArgumentException(
-                        "calibrated profile requires historical reliability"
-                );
-            }
-            return null;
-        }
-        if (value.compareTo(BigDecimal.ZERO) < 0
-                || value.compareTo(BigDecimal.ONE) > 0) {
-            throw new IllegalArgumentException(
-                    "calibrated reliability must be between zero and one"
-            );
-        }
-        try {
-            return value.setScale(6, RoundingMode.UNNECESSARY);
-        } catch (ArithmeticException excessivePrecision) {
-            throw new IllegalArgumentException(
-                    "calibrated reliability exceeds storage precision",
-                    excessivePrecision
-            );
-        }
-    }
-
-    private static String version(String value) {
-        if (value == null
-                || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}")) {
-            throw new IllegalArgumentException(
-                    "calibration profile version is required and bounded"
-            );
-        }
-        return value;
-    }
 }

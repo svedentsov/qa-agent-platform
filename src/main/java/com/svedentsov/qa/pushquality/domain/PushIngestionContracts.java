@@ -39,7 +39,8 @@ public final class PushIngestionContracts {
             int profileVersion,
             String configFingerprint,
             Instant startedAt,
-            SelectedCorrection selectedCorrection
+            SelectedCorrection selectedCorrection,
+            String profileSchemaVersion
     ) {
 
         public IngestionContext {
@@ -61,12 +62,47 @@ public final class PushIngestionContracts {
                 throw new IllegalArgumentException("invalid config fingerprint");
             }
             Objects.requireNonNull(startedAt, "startedAt");
+            profileSchemaVersion = profileSchemaVersion == null
+                    ? PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
+                    : profileSchemaVersion.trim();
+            PushEvaluationProfileSchemaCatalog.require(profileSchemaVersion);
             if ((runType == RunType.ROW_CORRECTION)
                     != (selectedCorrection != null)) {
                 throw new IllegalArgumentException(
                         "corrected run ingestion requires one selected correction"
                 );
             }
+        }
+
+        public IngestionContext(
+                UUID runId,
+                UUID projectId,
+                UUID rootRunId,
+                RunType runType,
+                String ownerId,
+                String sourceArtifactUri,
+                ColumnMapping columnMapping,
+                int expectedRows,
+                int profileVersion,
+                String configFingerprint,
+                Instant startedAt,
+                SelectedCorrection selectedCorrection
+        ) {
+            this(
+                    runId,
+                    projectId,
+                    rootRunId,
+                    runType,
+                    ownerId,
+                    sourceArtifactUri,
+                    columnMapping,
+                    expectedRows,
+                    profileVersion,
+                    configFingerprint,
+                    startedAt,
+                    selectedCorrection,
+                    PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
+            );
         }
 
         public IngestionContext(
@@ -94,7 +130,8 @@ public final class PushIngestionContracts {
                     profileVersion,
                     configFingerprint,
                     startedAt,
-                    null
+                    null,
+                    PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
             );
         }
 
@@ -121,7 +158,8 @@ public final class PushIngestionContracts {
                     profileVersion,
                     configFingerprint,
                     startedAt,
-                    null
+                    null,
+                    PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
             );
         }
     }

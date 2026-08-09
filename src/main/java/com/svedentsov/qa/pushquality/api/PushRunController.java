@@ -7,9 +7,12 @@ import com.svedentsov.qa.pushquality.api.PushEvaluationApi
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi
         .EvaluationProjectOptionResponse;
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi.EvaluationResponse;
+import com.svedentsov.qa.pushquality.api.PushEvaluationApi.PreflightResponse;
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi.RunCommandResponse;
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi
         .StartEvaluationRequest;
+import com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService;
 import com.svedentsov.qa.pushquality.application
         .PushEvaluationApplicationService;
 import com.svedentsov.qa.pushquality.application
@@ -48,6 +51,8 @@ import static com.svedentsov.qa.pushquality.api.PushEvaluationHttpSupport
         .attachment;
 import static com.svedentsov.qa.pushquality.api.PushEvaluationHttpSupport
         .csvMediaType;
+import static com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService.ApiVersion.V1;
 
 /** Run lifecycle, project/profile discovery and source-file HTTP resources. */
 @RestController
@@ -57,13 +62,16 @@ public final class PushRunController {
 
     private final PushEvaluationApplicationService service;
     private final PushEvaluationLifecycleService lifecycle;
+    private final PushAuditTransportVersionService versions;
 
     public PushRunController(
             PushEvaluationApplicationService service,
-            PushEvaluationLifecycleService lifecycle
+            PushEvaluationLifecycleService lifecycle,
+            PushAuditTransportVersionService versions
     ) {
         this.service = Objects.requireNonNull(service, "service");
         this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
+        this.versions = Objects.requireNonNull(versions, "versions");
     }
 
     @Operation(operationId = "listPushQualityProjects")
@@ -142,7 +150,7 @@ public final class PushRunController {
     public Flux<EvaluationProfileOptionResponse> profiles(
             @PathVariable UUID projectId
     ) {
-        return service.listPublishedProfiles(projectId)
+        return service.listConfigurableProfiles(projectId)
                 .map(EvaluationProfileOptionResponse::from);
     }
 
@@ -166,12 +174,13 @@ public final class PushRunController {
             String idempotencyKey,
             @Valid @RequestBody StartEvaluationRequest request
     ) {
-        return service.start(
+        return versions.requireRun(runId, V1)
+                .then(Mono.defer(() -> service.startWithConfigurableProfile(
                         runId,
                         ifMatch,
                         idempotencyKey,
                         request.toDomain()
-                )
+                )))
                 .flatMap(run -> lifecycle.status(run.id()))
                 .map(status -> {
                     EvaluationResponse response =
@@ -191,7 +200,8 @@ public final class PushRunController {
     public Mono<ResponseEntity<EvaluationResponse>> status(
             @PathVariable UUID runId
     ) {
-        return lifecycle.status(runId)
+        return versions.requireRun(runId, V1)
+                .then(lifecycle.status(runId))
                 .map(status -> {
                     EvaluationResponse response =
                             EvaluationResponse.from(status);
@@ -199,6 +209,21 @@ public final class PushRunController {
                             .eTag(response.etag())
                             .body(response);
                 });
+    }
+
+    @Operation(operationId = "getPushEvaluationDraftPreview")
+    @GetMapping(
+            value = "/push-evaluations/{runId}/preview",
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<PreflightResponse>> draftPreview(
+            @PathVariable UUID runId
+    ) {
+        return versions.requireRun(runId, V1)
+                .then(service.loadDraftPreview(runId))
+                .map(preflight -> ResponseEntity.ok()
+                        .cacheControl(CacheControl.noStore())
+                        .body(PreflightResponse.from(preflight)));
     }
 
     @Operation(operationId = "downloadPushEvaluationSource")
@@ -209,10 +234,11 @@ public final class PushRunController {
     public Mono<ResponseEntity<Flux<DataBuffer>>> downloadSource(
             @PathVariable UUID runId
     ) {
-        return service.downloadSource(
+        return versions.requireRun(runId, V1)
+                .then(service.downloadSource(
                         runId,
                         DefaultDataBufferFactory.sharedInstance
-                )
+                ))
                 .map(download -> ResponseEntity.ok()
                         .contentType(csvMediaType())
                         .cacheControl(CacheControl.noStore())
@@ -231,7 +257,8 @@ public final class PushRunController {
     public Mono<ResponseEntity<EvaluationResponse>> cancel(
             @PathVariable UUID runId
     ) {
-        return lifecycle.cancel(runId)
+        return versions.requireRun(runId, V1)
+                .then(lifecycle.cancel(runId))
                 .map(status -> {
                     EvaluationResponse response =
                             EvaluationResponse.from(status);
@@ -244,7 +271,8 @@ public final class PushRunController {
     @Operation(operationId = "deletePushEvaluation")
     @DeleteMapping("/push-evaluations/{runId}")
     public Mono<ResponseEntity<Void>> delete(@PathVariable UUID runId) {
-        return lifecycle.delete(runId)
+        return versions.requireRun(runId, V1)
+                .then(lifecycle.delete(runId))
                 .thenReturn(ResponseEntity.noContent().build());
     }
 
@@ -261,7 +289,8 @@ public final class PushRunController {
             )
             String idempotencyKey
     ) {
-        return service.rescore(runId, idempotencyKey)
+        return versions.requireRun(runId, V1)
+                .then(service.rescore(runId, idempotencyKey))
                 .flatMap(rescored -> lifecycle.status(rescored.id()))
                 .map(status -> {
                     EvaluationResponse response =
@@ -286,7 +315,8 @@ public final class PushRunController {
             )
             String idempotencyKey
     ) {
-        return lifecycle.retry(runId, idempotencyKey)
+        return versions.requireRun(runId, V1)
+                .then(lifecycle.retry(runId, idempotencyKey))
                 .map(result -> ResponseEntity.status(HttpStatus.ACCEPTED)
                         .location(URI.create(
                                 "/api/v1/push-evaluations/"

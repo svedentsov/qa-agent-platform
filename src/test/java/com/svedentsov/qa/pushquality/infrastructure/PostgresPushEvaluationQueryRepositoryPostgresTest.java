@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Tag("push-quality-postgres")
 class PostgresPushEvaluationQueryRepositoryPostgresTest {
@@ -125,6 +126,14 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
         assertThat(status.timeline())
                 .extracting(value -> value.sequenceNumber())
                 .containsExactly(1L, 2L);
+        assertThat(status.evaluatorPlan()).isNotNull();
+        assertThat(status.evaluatorPlan().executionPlanDigest())
+                .isEqualTo("b".repeat(64));
+        assertThat(status.evaluatorPlan().publicationVersion())
+                .isEqualTo("push-evaluator-profile-v1-publication-v1");
+        assertThat(status.evaluatorPlan().bindings())
+                .extracting(value -> value.evaluatorCode())
+                .containsExactly("TOV_TITLE_LENGTH");
 
         assertThat(repository.findStatus(OTHER_PROJECT_ID, RUN_ID).blockOptional())
                 .isEmpty();
@@ -216,6 +225,8 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                 .findFirst()
                 .orElseThrow();
 
+        assertThat(evaluated.sourceFilename())
+                .isEqualTo("push-quality-annotated.csv");
         assertThat(evaluated.inputTokens()).isEqualTo(1200);
         assertThat(evaluated.outputTokens()).isEqualTo(642);
         assertThat(evaluated.totalTokens()).isEqualTo(1842);
@@ -224,11 +235,35 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
         assertThat(withoutSemanticCalls.durationMillis()).isBetween(999L, 1_001L);
     }
 
+    @Test
+    void historyAcceptsOnlyCanonicalV1BeforeCountAndPagination() {
+        RunHistoryPage v1 = repository.findHistory(
+                PROJECT_ID,
+                0,
+                20,
+                "V1"
+        ).block();
+
+        assertThat(v1).isNotNull();
+        assertThat(v1.totalItems()).isEqualTo(2);
+        assertThat(v1.items()).extracting(RunHistoryItem::runId)
+                .containsExactlyInAnyOrder(RUN_ID, EXPIRED_RUN_ID);
+        assertThatThrownBy(() -> repository.findHistory(
+                PROJECT_ID,
+                0,
+                20,
+                "V3"
+        ).block())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Push audit API version must be V1");
+    }
+
     private static void createMinimalReadSchema(Statement statement) throws SQLException {
         statement.execute("""
                 CREATE TABLE push_evaluation_runs (
                     id UUID PRIMARY KEY,
                     project_id UUID NOT NULL,
+                    audit_api_version VARCHAR(2) NOT NULL DEFAULT 'V1',
                     source_artifact_uri TEXT DEFAULT 'encrypted://source',
                     source_sha256 VARCHAR(64),
                     source_state VARCHAR(24) NOT NULL,
@@ -238,6 +273,7 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                     metadata_expires_at TIMESTAMPTZ,
                     retention_policy_version VARCHAR(80),
                     preflight_summary_json JSONB NOT NULL,
+                    input_snapshot_json JSONB,
                     status VARCHAR(24) NOT NULL,
                     progress NUMERIC(7,6) NOT NULL,
                     total_rows INTEGER NOT NULL,
@@ -293,6 +329,11 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                   FROM push_evaluation_runs run
                  CROSS JOIN db_time
                  WHERE run.deleted_at IS NULL
+                """);
+        statement.execute("""
+                CREATE VIEW push_quality_product_runs_v1_api AS
+                SELECT product.*
+                  FROM push_quality_product_runs_v1 product
                 """);
         statement.execute("""
                 CREATE TABLE push_evaluation_jobs (
@@ -364,16 +405,19 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
     private static void seedReadModel(Statement statement) throws SQLException {
         statement.executeUpdate("""
                 INSERT INTO push_evaluation_runs (
-                    id, project_id, source_sha256, source_state, retention_deadline,
+                    id, project_id, audit_api_version,
+                    source_sha256, source_state, retention_deadline,
                     preflight_summary_json, status, progress, total_rows,
                     processed_rows, partial_failure_count, total_score, verdict,
                     decision_version, run_type, version, created_at, uploaded_at,
-                    started_at, updated_at, completed_at, failure_code
+                    started_at, updated_at, completed_at, failure_code,
+                    input_snapshot_json
                 ) VALUES (
-                    '%s', '%s', repeat('a', 64), 'AVAILABLE',
+                    '%s', '%s', 'V1', repeat('a', 64), 'AVAILABLE',
                     '2026-08-04T08:00:00Z',
                     $json${
                       "status":"READY",
+                      "sourceFilename":"push-quality-annotated.csv",
                       "encoding":"UTF-8",
                       "delimiter":",",
                       "headers":["user_id","title","description"],
@@ -395,12 +439,30 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                     0, 'INITIAL', 1,
                     '2026-07-28T08:00:00Z', '2026-07-28T08:00:00Z',
                     '2026-07-28T08:01:00Z', '2026-07-28T08:02:00Z',
-                    NULL, NULL
+                    NULL, NULL,
+                    $json${
+                      "profileRuntime":{
+                        "profileFamilyId":"10000000-0000-0000-0000-000000000001",
+                        "evaluatorPublication":{
+                          "profileId":"20000000-0000-0000-0000-000000000001",
+                          "profileVersion":1,
+                          "publicationVersion":"push-evaluator-profile-v1-publication-v1",
+                          "executionPlanDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                          "bindings":[{
+                            "evaluatorCode":"TOV_TITLE_LENGTH",
+                            "evaluatorVersionId":"30000000-0000-0000-0000-000000000001",
+                            "evaluatorVersion":1,
+                            "familyCode":"TONE_OF_VOICE",
+                            "taskType":"CONFIGURABLE_EVALUATOR_EXECUTE"
+                          }]
+                        }
+                      }
+                    }$json$::jsonb
                 )
                 """.formatted(RUN_ID, PROJECT_ID));
         statement.executeUpdate("""
                 INSERT INTO push_evaluation_runs (
-                    id, project_id, source_sha256, source_state,
+                    id, project_id, audit_api_version, source_sha256, source_state,
                     retention_deadline, draft_expires_at, source_expires_at,
                     metadata_expires_at, retention_policy_version,
                     preflight_summary_json, status, progress, total_rows,
@@ -409,7 +471,7 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                     started_at, updated_at, completed_at, failure_code
                 )
                 SELECT
-                    '%s', project_id, source_sha256, 'AVAILABLE',
+                    '%s', project_id, 'V1', source_sha256, 'AVAILABLE',
                     '2099-01-01T00:00:00Z', NULL,
                     clock_timestamp() - interval '1 second',
                     clock_timestamp() + interval '365 days',

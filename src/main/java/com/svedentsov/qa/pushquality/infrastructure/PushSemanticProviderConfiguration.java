@@ -1,16 +1,24 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
+import com.svedentsov.qa.pushquality.application
+        .PushSemanticTaskRuntimePolicy;
+import io.netty.channel.ChannelOption;
+import io.netty.handler.timeout.ReadTimeoutHandler;
+import io.netty.handler.timeout.WriteTimeoutHandler;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.codec.ClientCodecConfigurer;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.netty.http.client.HttpClient;
 
 import java.net.URI;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Isolated WebClient and hard limits for the private semantic provider path.
@@ -25,7 +33,8 @@ public class PushSemanticProviderConfiguration {
     @Bean
     PushSemanticProviderSettings pushSemanticProviderSettings(
             @Value("${app.pushquality.semantic-provider.response-timeout:"
-                    + "PT5M}") Duration responseTimeout,
+                    + PushSemanticTaskRuntimePolicy.PROVIDER_TIMEOUT_ISO
+                    + "}") Duration responseTimeout,
             @Value("${app.pushquality.semantic-provider.max-response-bytes:"
                     + "262144}") int maxResponseBytes
     ) {
@@ -43,7 +52,21 @@ public class PushSemanticProviderConfiguration {
             PushSemanticProviderSettings settings
     ) {
         URI endpoint = trustedEndpoint(baseUrl);
+        HttpClient httpClient = HttpClient.create()
+                .followRedirect(false)
+                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 10_000)
+                .responseTimeout(settings.responseTimeout())
+                .doOnConnected(connection -> connection
+                        .addHandlerLast(new ReadTimeoutHandler(
+                                settings.responseTimeout().toMillis(),
+                                TimeUnit.MILLISECONDS
+                        ))
+                        .addHandlerLast(new WriteTimeoutHandler(
+                                settings.responseTimeout().toMillis(),
+                                TimeUnit.MILLISECONDS
+                        )));
         return builder.clone()
+                .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .baseUrl(endpoint.toString())
                 .codecs(configurer -> configureCodecs(
                         configurer,

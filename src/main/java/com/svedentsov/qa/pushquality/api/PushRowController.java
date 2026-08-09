@@ -11,6 +11,8 @@ import com.svedentsov.qa.pushquality.api.PushEvaluationApi
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi.RowReviewRequest;
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi.RowsResponse;
 import com.svedentsov.qa.pushquality.application.PushCorrectedRunService;
+import com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluationLifecycleService;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPageLimits;
 import com.svedentsov.qa.pushquality.application.PushMetricQueryService;
@@ -37,7 +39,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 import java.net.URI;
@@ -45,12 +46,16 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+import static com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService.ApiVersion.V1;
+
 /** Row list, immutable evaluation revisions, review and correction resources. */
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "Push Quality Rows")
 public final class PushRowController {
 
+    private final PushAuditTransportVersionService versions;
     private final PushEvaluationLifecycleService lifecycle;
     private final PushMetricQueryService metricQueries;
     private final PushEvaluationFilterParser filterParser;
@@ -60,6 +65,7 @@ public final class PushRowController {
     private final PushCorrectedRunService correctedRuns;
 
     public PushRowController(
+            PushAuditTransportVersionService versions,
             PushEvaluationLifecycleService lifecycle,
             PushMetricQueryService metricQueries,
             PushEvaluationFilterParser filterParser,
@@ -68,6 +74,7 @@ public final class PushRowController {
             PushRowEvaluationService rowEvaluations,
             PushCorrectedRunService correctedRuns
     ) {
+        this.versions = Objects.requireNonNull(versions, "versions");
         this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
         this.metricQueries = Objects.requireNonNull(metricQueries, "metricQueries");
         this.filterParser = Objects.requireNonNull(filterParser, "filterParser");
@@ -106,12 +113,13 @@ public final class PushRowController {
             String snapshotToken,
             @RequestParam MultiValueMap<String, String> parameters
     ) {
-        if (live) {
-            return lifecycle.rows(runId, page, size)
-                    .flatMap(rows -> rowSummaries.load(rows, null))
-                    .map(RowsResponse::from);
-        }
-        return metricQueries.rows(
+        return versions.requireRun(runId, V1).then(Mono.defer(() -> {
+            if (live) {
+                return lifecycle.rows(runId, page, size)
+                        .flatMap(rows -> rowSummaries.load(rows, null))
+                        .map(RowsResponse::from);
+            }
+            return metricQueries.rows(
                         runId,
                         snapshotToken,
                         filterParser.parse(
@@ -124,6 +132,7 @@ public final class PushRowController {
                 .flatMap(snapshot -> rowSummaries
                         .load(snapshot.rows(), snapshot.dataWatermark())
                         .map(summaries -> RowsResponse.from(snapshot, summaries)));
+        }));
     }
 
     @Operation(operationId = "getPushRowDetail")
@@ -135,7 +144,8 @@ public final class PushRowController {
             @PathVariable UUID runId,
             @PathVariable UUID rowId
     ) {
-        return rowDetails.latest(runId, rowId)
+        return versions.requireRun(runId, V1)
+                .then(rowDetails.latest(runId, rowId))
                 .map(detail -> ResponseEntity.ok()
                         .eTag(detail.etag())
                         .cacheControl(CacheControl.noStore())
@@ -153,7 +163,8 @@ public final class PushRowController {
             @PathVariable UUID rowId,
             @PathVariable UUID rowEvaluationId
     ) {
-        return rowDetails.revision(runId, rowId, rowEvaluationId)
+        return versions.requireRun(runId, V1)
+                .then(rowDetails.revision(runId, rowId, rowEvaluationId))
                 .map(detail -> ResponseEntity.ok()
                         .eTag(detail.etag())
                         .cacheControl(CacheControl.noStore())
@@ -182,13 +193,14 @@ public final class PushRowController {
             String idempotencyKey,
             @Valid @RequestBody CorrectedRunRequest request
     ) {
-        return correctedRuns.create(
+        return versions.requireRun(runId, V1)
+                .then(correctedRuns.create(
                         runId,
                         rowId,
                         ifMatch,
                         idempotencyKey,
                         request.toDomain()
-                )
+                ))
                 .map(created -> {
                     CorrectedRunResponse response =
                             CorrectedRunResponse.from(created);
@@ -221,13 +233,14 @@ public final class PushRowController {
             String idempotencyKey,
             @Valid @RequestBody RowEvaluationRequest request
     ) {
-        return rowEvaluations.create(
+        return versions.requireRun(runId, V1)
+                .then(rowEvaluations.create(
                         runId,
                         rowId,
                         ifMatch,
                         idempotencyKey,
                         request.toDomain()
-                )
+                ))
                 .map(resource -> {
                     RowEvaluationResponse response =
                             RowEvaluationResponse.from(resource);
@@ -255,12 +268,13 @@ public final class PushRowController {
             )
             String idempotencyKey
     ) {
-        return rowEvaluations.retry(
+        return versions.requireRun(runId, V1)
+                .then(rowEvaluations.retry(
                         runId,
                         rowId,
                         rowEvaluationId,
                         idempotencyKey
-                )
+                ))
                 .map(resource -> {
                     RowEvaluationResponse response =
                             RowEvaluationResponse.from(resource);
@@ -290,58 +304,21 @@ public final class PushRowController {
             String ifMatch,
             @Valid @RequestBody RowReviewRequest request
     ) {
-        return rowDetails.review(
+        return versions.requireRun(runId, V1)
+                .then(Mono.defer(() -> rowDetails.review(
                         runId,
                         rowId,
                         rowEvaluationId,
-                        reviewVersion(ifMatch),
+                        PushReviewVersionParser.parse(ifMatch),
                         request.reviewAction(),
                         request.findingId(),
                         request.reason(),
                         request.manualDraftHash()
-                )
+                )))
                 .map(result -> ResponseEntity.ok()
                         .eTag(result.etag())
                         .cacheControl(CacheControl.noStore())
                         .body(result));
     }
 
-    private static long reviewVersion(String ifMatch) {
-        if (ifMatch == null || ifMatch.isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.PRECONDITION_REQUIRED,
-                    "If-Match review version is required"
-            );
-        }
-        String normalized = ifMatch.trim();
-        if (normalized.startsWith("W/")) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Weak review ETag is not supported"
-            );
-        }
-        if (normalized.length() >= 2
-                && normalized.startsWith("\"")
-                && normalized.endsWith("\"")) {
-            normalized = normalized.substring(
-                    1,
-                    normalized.length() - 1
-            );
-        }
-        if (normalized.startsWith("push-review-")) {
-            normalized = normalized.substring("push-review-".length());
-        }
-        try {
-            long version = Long.parseLong(normalized);
-            if (version < 0) {
-                throw new NumberFormatException("negative");
-            }
-            return version;
-        } catch (NumberFormatException error) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "If-Match review version is invalid"
-            );
-        }
-    }
 }

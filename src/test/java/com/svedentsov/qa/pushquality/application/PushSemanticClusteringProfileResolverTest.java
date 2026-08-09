@@ -23,7 +23,6 @@ class PushSemanticClusteringProfileResolverTest {
     private static final String CONFIG_FINGERPRINT = "c".repeat(64);
     private static final String INPUT_FINGERPRINT = "f".repeat(64);
     private static final String EMBEDDING_DIGEST = "d".repeat(64);
-    private static final String CALIBRATION_DIGEST = "e".repeat(64);
 
     private final PushSemanticClusteringProfileResolver resolver =
             new PushSemanticClusteringProfileResolver();
@@ -60,8 +59,6 @@ class PushSemanticClusteringProfileResolverTest {
                 .isEqualTo(EMBEDDING_DIGEST);
         assertThat(profile.normalizationVersion())
                 .isEqualTo("l2-normalization-v1");
-        assertThat(profile.calibrationManifestDigest())
-                .isEqualTo(CALIBRATION_DIGEST);
         assertThat(profile.dimensions()).isEqualTo(1_024);
         assertThat(profile.embeddingBatchSize()).isEqualTo(64);
         assertThat(profile.candidatePageSize()).isEqualTo(2_048);
@@ -80,7 +77,7 @@ class PushSemanticClusteringProfileResolverTest {
                 );
 
         ObjectNode invalidDigest = validProfile()
-                .put("calibrationManifestDigest", "not-a-digest");
+                .put("embeddingModelDigest", "not-a-digest");
 
         assertThatThrownBy(() -> resolve(invalidDigest))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -168,10 +165,6 @@ class PushSemanticClusteringProfileResolverTest {
                 .put(
                         "normalizationVersion",
                         "l2-normalization-v1"
-                )
-                .put(
-                        "calibrationManifestDigest",
-                        CALIBRATION_DIGEST
                 )
                 .put("dimensions", 1_024)
                 .put("embeddingBatchSize", 64)

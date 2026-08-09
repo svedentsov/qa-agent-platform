@@ -91,7 +91,6 @@ class PushSemanticClusteringServiceTest {
     private static final String CONFIG = "a".repeat(64);
     private static final String INPUT = "b".repeat(64);
     private static final String MODEL = "c".repeat(64);
-    private static final String CALIBRATION = "d".repeat(64);
     private static final String USER = "e".repeat(64);
 
     private final PushArtifactStorePort artifacts =
@@ -753,7 +752,6 @@ class PushSemanticClusteringServiceTest {
                 .put("maxCandidatesPerContent", 32)
                 .put("embeddingModelDigest", MODEL)
                 .put("normalizationVersion", "l2-normalization-v1")
-                .put("calibrationManifestDigest", CALIBRATION)
                 .put("dimensions", 1_024)
                 .put("embeddingBatchSize", embeddingBatchSize)
                 .put("candidatePageSize", 2_048);

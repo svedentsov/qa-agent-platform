@@ -1,10 +1,12 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.application.PushProfileLifecycleService;
-import com.svedentsov.qa.pushquality.domain.PushProfileLifecycleContracts
-        .ProfileVersionDetailView;
-import com.svedentsov.qa.pushquality.domain.PushProfileLifecycleContracts
-        .ProfileVersionView;
+import com.svedentsov.qa.pushquality.application.PushProfilePublicationLifecycleService;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
+        .ProfileFamilySummary;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
+        .ProfileVersionDetail;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
+        .ProfileVersion;
 import com.svedentsov.qa.pushquality.domain.StrictJsonInput;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,44 +27,67 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.application.PushProfilePageWindow
+        .FAMILY_DEFAULT_LIMIT;
+import static com.svedentsov.qa.pushquality.application.PushProfilePageWindow
         .VERSION_DEFAULT_LIMIT;
 
-/** Immutable publication lifecycle exposed to the visual profile builder. */
+/** Configurable profile publication, history and activation API. */
 @RestController
 @RequestMapping("/api/v1/projects/{projectId}")
-@Tag(name = "Push Quality Profile Lifecycle")
+@Tag(name = "Push Quality Profile Builder")
 public final class PushProfileLifecycleController {
 
-    private final PushProfileLifecycleService service;
+    private final PushProfilePublicationLifecycleService service;
 
-    public PushProfileLifecycleController(PushProfileLifecycleService service) {
-        this.service = service;
+    public PushProfileLifecycleController(
+            PushProfilePublicationLifecycleService service
+    ) {
+        this.service = Objects.requireNonNull(service, "service");
     }
 
-    @Operation(operationId = "listPushEvaluationProfileVersions")
+    @Operation(operationId = "listPushProfileV1Families")
+    @GetMapping(
+            value = "/push-evaluation-profile-families",
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Flux<ProfileFamilySummary> families(
+            @PathVariable UUID projectId,
+            @RequestParam(defaultValue = FAMILY_DEFAULT_LIMIT) int limit,
+            @RequestParam(defaultValue = "0") int offset
+    ) {
+        return service.families(projectId, limit, offset);
+    }
+
+    @Operation(operationId = "listPushProfileV1Versions")
     @GetMapping(
             value = "/push-evaluation-profile-families/{familyId}/versions",
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Flux<ProfileVersionView> versions(
+    public Flux<ProfileVersion> versions(
             @PathVariable UUID projectId,
             @PathVariable UUID familyId,
             @RequestParam(defaultValue = VERSION_DEFAULT_LIMIT) int limit,
             @RequestParam(defaultValue = "0") int offset
     ) {
-        return service.versions(projectId, familyId, limit, offset);
+        return service.versions(
+                projectId,
+                familyId,
+                limit,
+                offset
+        );
     }
 
-    @Operation(operationId = "getPushEvaluationProfileVersion")
+    @Operation(operationId = "getPushProfileV1Version")
     @GetMapping(
             value = "/push-evaluation-profile-families/{familyId}"
                     + "/versions/{version}",
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Mono<ResponseEntity<ProfileVersionDetailView>> version(
+    public Mono<ResponseEntity<ProfileVersionDetail>> version(
             @PathVariable UUID projectId,
             @PathVariable UUID familyId,
             @PathVariable int version
@@ -73,12 +98,12 @@ public final class PushProfileLifecycleController {
                         .body(detail));
     }
 
-    @Operation(operationId = "publishPushEvaluationProfileDraft")
+    @Operation(operationId = "publishPushProfileV1Draft")
     @PostMapping(
             value = "/push-evaluation-profile-drafts/{draftId}/publish",
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Mono<ResponseEntity<ProfileVersionView>> publish(
+    public Mono<ResponseEntity<ProfileVersion>> publish(
             @PathVariable UUID projectId,
             @PathVariable UUID draftId,
             @RequestHeader(
@@ -96,18 +121,16 @@ public final class PushProfileLifecycleController {
                         ifMatch,
                         idempotencyKey
                 )
-                .map(version -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(version));
+                .map(PushProfileLifecycleController::noStore);
     }
 
-    @Operation(operationId = "makeDefaultPushEvaluationProfileVersion")
+    @Operation(operationId = "makeDefaultPushProfileV1Version")
     @PostMapping(
             value = "/push-evaluation-profile-families/{familyId}"
                     + "/versions/{version}/make-default",
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Mono<ResponseEntity<ProfileVersionView>> makeDefault(
+    public Mono<ResponseEntity<ProfileVersion>> makeDefault(
             @PathVariable UUID projectId,
             @PathVariable UUID familyId,
             @PathVariable int version,
@@ -122,19 +145,17 @@ public final class PushProfileLifecycleController {
                         version,
                         idempotencyKey
                 )
-                .map(result -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(result));
+                .map(PushProfileLifecycleController::noStore);
     }
 
-    @Operation(operationId = "retirePushEvaluationProfileVersion")
+    @Operation(operationId = "retirePushProfileV1Version")
     @PostMapping(
             value = "/push-evaluation-profile-families/{familyId}"
                     + "/versions/{version}/retire",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public Mono<ResponseEntity<ProfileVersionView>> retire(
+    public Mono<ResponseEntity<ProfileVersion>> retire(
             @PathVariable UUID projectId,
             @PathVariable UUID familyId,
             @PathVariable int version,
@@ -151,9 +172,15 @@ public final class PushProfileLifecycleController {
                         request.reasonCode(),
                         idempotencyKey
                 )
-                .map(result -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(result));
+                .map(PushProfileLifecycleController::noStore);
+    }
+
+    private static ResponseEntity<ProfileVersion> noStore(
+            ProfileVersion version
+    ) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(version);
     }
 
     public record RetireProfileRequest(

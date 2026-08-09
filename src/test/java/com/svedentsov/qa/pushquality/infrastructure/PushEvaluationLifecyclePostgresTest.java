@@ -117,6 +117,8 @@ class PushEvaluationLifecyclePostgresTest {
     private static PushQualityAuditPort audit;
     private static PushQualityAuditReceiptBoundary auditReceipts;
     private static ConnectionFactory connectionFactory;
+    private static com.svedentsov.qa.pushquality.domain
+            .PushEvaluatorProfileContracts.Publication defaultPublication;
 
     @BeforeAll
     static void prepareDatabase() throws SQLException {
@@ -153,11 +155,11 @@ class PushEvaluationLifecyclePostgresTest {
                     INSERT INTO push_evaluation_profiles (
                         id, project_id, name, version, status, profile_schema_version,
                         platform_profile, brand_policy, rules_json, thresholds_json,
-                        model_capability_profile, calibration_policy, config_fingerprint,
+                        model_capability_profile, config_fingerprint,
                         created_by
                     ) VALUES (
                         '%s', '%s', 'default', 1, 'PUBLISHED', 'push-evaluation-profile-v1',
-                        '{}', '{}', '{}', '{}', '{}', '{}', repeat('a', 64), 'owner-1'
+                        '{}', '{}', '{}', '{}', '{}', repeat('a', 64), 'owner-1'
                     )
                     """.formatted(PROFILE_ID, PROJECT_ID));
             statement.executeUpdate("""
@@ -191,6 +193,14 @@ class PushEvaluationLifecyclePostgresTest {
                         + "@" + postgres.getHost() + ":" + postgres.getMappedPort(5432)
                         + "/" + postgres.getDatabaseName()
         );
+        defaultPublication = evaluatorPublication(
+                defaultV1SourceProfile(),
+                Instant.now()
+        );
+        new PostgresPushEvaluatorProfilePublicationRepository(
+                DatabaseClient.create(connectionFactory),
+                new ObjectMapper().findAndRegisterModules()
+        ).append(defaultPublication, "owner-1").block();
         audit = mock(PushQualityAuditPort.class);
         when(audit.uploadCompleted(any())).thenReturn(reactor.core.publisher.Mono.empty());
         when(audit.preflightCompleted(any())).thenReturn(reactor.core.publisher.Mono.empty());
@@ -250,9 +260,8 @@ class PushEvaluationLifecyclePostgresTest {
                             .isEqualTo(PROFILE_FAMILY_ID);
                     assertThat(profile.name()).isEqualTo("default");
                     assertThat(profile.version()).isOne();
-                    assertThat(profile.aiMode()).isEqualTo("LEGACY");
-                    assertThat(profile.calibrationState())
-                            .isEqualTo("LEGACY");
+                    assertThat(profile.defaultProfile()).isFalse();
+                    assertThat(profile.aiMode()).isEqualTo("ADVISORY");
                 })
                 .verifyComplete();
     }
@@ -262,7 +271,8 @@ class PushEvaluationLifecyclePostgresTest {
             throws SQLException {
         UUID runId = UUID.randomUUID();
         Instant uploadedAt = databaseClock().minusSeconds(60);
-        Run draft = draft(runId, uploadedAt);
+        Run draft = draft(runId, uploadedAt)
+                .withSourceFilename("pushes.csv");
         SimpleMeterRegistry meters = new SimpleMeterRegistry();
         PushMetricCardinalityGuard guard =
                 new PushMetricCardinalityGuard();
@@ -287,6 +297,7 @@ class PushEvaluationLifecyclePostgresTest {
         ).block();
         assertThat(inserted).isNotNull();
         assertThat(inserted.status()).isEqualTo(RunStatus.UPLOADED);
+        assertThat(inserted.sourceFilename()).isEqualTo("pushes.csv");
         assertThat(inserted.startedAt()).isNull();
         assertThat(count("push_evaluation_jobs", runId)).isZero();
         assertThat(count("push_evaluation_state_events", runId)).isEqualTo(1);
@@ -298,6 +309,7 @@ class PushEvaluationLifecyclePostgresTest {
 
         assertThat(started).isNotNull();
         assertThat(started.status()).isEqualTo(RunStatus.VALIDATING);
+        assertThat(started.sourceFilename()).isEqualTo("pushes.csv");
         assertThat(started.startedAt())
                 .isAfterOrEqualTo(beforeStart)
                 .isBeforeOrEqualTo(afterStart);
@@ -311,7 +323,6 @@ class PushEvaluationLifecyclePostgresTest {
                   FROM push_evaluation_runs
                  WHERE id = '%s'
                 """.formatted(runId))).isEqualTo("push-input-snapshot-v1");
-
         clearInvocations(audit);
         Run replay = instrumentedRepository.start(command).block();
         assertThat(replay).isNotNull();
@@ -339,6 +350,82 @@ class PushEvaluationLifecyclePostgresTest {
                             .isEqualTo(409);
                 })
                 .verify();
+    }
+
+    @Test
+    void standaloneV1StartUsesTheExactEvaluatorPublication()
+            throws SQLException {
+        UUID runId = UUID.randomUUID();
+        UUID profileId = UUID.randomUUID();
+        UUID familyId = UUID.randomUUID();
+        Instant uploadedAt = databaseClock().minusSeconds(60);
+        seedProfileWithoutPublishedBinding(profileId);
+        var sourceProfile = standaloneV1SourceProfile(profileId, familyId);
+        var binding = new com.svedentsov.qa.pushquality.domain
+                .PushEvaluatorProfileContracts.EvaluatorBinding(
+                "TOV_FRIENDLY_TONE",
+                "TONE_OF_VOICE",
+                com.svedentsov.qa.pushquality.domain
+                        .PushSemanticRubricContracts.SemanticTaskType
+                        .CONFIGURABLE_EVALUATOR_EXECUTE,
+                UUID.fromString(
+                        "50000000-0000-0000-0000-000000000004"
+                ),
+                1,
+                "a".repeat(64),
+                Map.of(),
+                "evaluator-version:50000000-0000-0000-0000-000000000004:1",
+                "b".repeat(64),
+                com.svedentsov.qa.pushquality.domain
+                        .PushEvaluatorPromptContracts.RuntimeConfiguration
+                        .DEFAULT_LLM
+        );
+        var bindings = List.of(binding);
+        var publication = new com.svedentsov.qa.pushquality.application
+                .PushEvaluatorProfilePublicationCompiler().compileBindings(
+                PROJECT_ID,
+                profileId,
+                1,
+                bindings,
+                com.svedentsov.qa.pushquality.domain
+                        .PushEvaluatorProfileContracts.RuntimeConfiguration
+                        .from(sourceProfile)
+                        .withEvaluatorPromptLineage(
+                                com.svedentsov.qa.pushquality.domain
+                                        .PushEvaluatorProfileContracts
+                                        .EvaluatorPromptLineage.materialized(
+                                                bindings,
+                                                "c".repeat(64)
+                                        )
+                        ),
+                uploadedAt.plusSeconds(10)
+        );
+        new PostgresPushEvaluatorProfilePublicationRepository(
+                DatabaseClient.create(connectionFactory),
+                new ObjectMapper().findAndRegisterModules()
+        ).append(publication, "owner-1").block();
+        // The run is authorized by the immutable evaluator publication
+        // captured in the command; no mutable/latest evaluator lookup occurs.
+        repository.insertDraft(draft(runId, uploadedAt), 48L).block();
+
+        Run started = repository.start(standaloneV1StartCommit(
+                runId,
+                profileId,
+                familyId,
+                uploadedAt.plusSeconds(30),
+                publication,
+                sourceProfile
+        )).block();
+
+        assertThat(started).isNotNull();
+        assertThat(started.status()).isEqualTo(RunStatus.VALIDATING);
+        assertThat(count("push_evaluation_jobs", runId)).isEqualTo(1);
+        var ingestion = ingestionRepository.loadContext(PROJECT_ID, runId)
+                .block();
+        assertThat(ingestion).isNotNull();
+        assertThat(ingestion.profileSchemaVersion()).isEqualTo(
+                "push-evaluation-profile-v1"
+        );
     }
 
     @Test
@@ -1713,7 +1800,7 @@ class PushEvaluationLifecyclePostgresTest {
                     revision_number, trigger, status,
                     contributes_to_batch_verdict, system_verdict,
                     quality_score, semantic_state, profile_version,
-                    rule_version, calibration_status,
+                    rule_version,
                     recommendation_policy_version, improvement_plan_json,
                     semantic_cache_policy, cache_status, attempt_count,
                     version, idempotency_key_hash, created_by,
@@ -1723,7 +1810,7 @@ class PushEvaluationLifecyclePostgresTest {
                         '%s', '%s', '%s', '%s', '%s', '%s', '%s',
                         1, 'BATCH_INITIAL', 'COMPLETED', true, 'PASS',
                         90, 'NOT_REQUESTED', 1, 'push-rules-v1',
-                        'NOT_APPLICABLE', 'push-remediation-v1',
+                        'push-remediation-v1',
                         jsonb_build_object(
                             'status', 'NOT_APPLICABLE',
                             'reasonCode', 'NO_ACTION_REQUIRED',
@@ -1739,7 +1826,7 @@ class PushEvaluationLifecyclePostgresTest {
                         '%s', '%s', '%s', '%s', '%s', '%s', '%s',
                         1, 'BATCH_INITIAL', 'COMPLETED', true, 'PASS',
                         90, 'NOT_REQUESTED', 1, 'push-rules-v1',
-                        'NOT_APPLICABLE', 'push-remediation-v1',
+                        'push-remediation-v1',
                         jsonb_build_object(
                             'status', 'NOT_APPLICABLE',
                             'reasonCode', 'NO_ACTION_REQUIRED',
@@ -2326,6 +2413,32 @@ class PushEvaluationLifecyclePostgresTest {
         }
     }
 
+    private static final class PostInsertFailureArtifactBatch
+            implements IngestionArtifactBatch {
+
+        @Override
+        public Mono<Void> promote() {
+            return Mono.empty();
+        }
+
+        @Override
+        public Mono<Void> deletePublished(List<UUID> rowIds) {
+            return Mono.error(new IllegalStateException(
+                    "forced post-insert failure"
+            ));
+        }
+
+        @Override
+        public Mono<Void> rollback(boolean advancingCheckpoint) {
+            return Mono.empty();
+        }
+
+        @Override
+        public Mono<Void> discardStaging() {
+            return Mono.empty();
+        }
+    }
+
     private static StartCommit startCommit(
             UUID runId,
             Instant startedAt,
@@ -2351,6 +2464,14 @@ class PushEvaluationLifecyclePostgresTest {
             String idempotencyCharacter,
             UUID profileId
     ) {
+        Map<String, Object> input = new java.util.LinkedHashMap<>();
+        input.put("schemaVersion", "push-input-snapshot-v1");
+        input.put("campaignType", "PROMO");
+        input.put("locale", "ru-RU");
+        input.put("platform", "ANDROID");
+        if (PROFILE_ID.equals(profileId)) {
+            input.put("profileRuntime", defaultProfileRuntime(startedAt));
+        }
         return new StartCommit(
                 runId,
                 PROJECT_ID,
@@ -2363,12 +2484,7 @@ class PushEvaluationLifecyclePostgresTest {
                         "title", "title",
                         "description", "description"
                 ),
-                Map.of(
-                        "schemaVersion", "push-input-snapshot-v1",
-                        "campaignType", "PROMO",
-                        "locale", "ru-RU",
-                        "platform", "ANDROID"
-                ),
+                Map.copyOf(input),
                 inputHashCharacter.repeat(64),
                 configHashCharacter.repeat(64),
                 UUID.randomUUID(),
@@ -2381,6 +2497,37 @@ class PushEvaluationLifecyclePostgresTest {
             UUID profileId,
             UUID familyId,
             int version
+    ) throws SQLException {
+        seedPublishedProfile(
+                profileId,
+                familyId,
+                version,
+                "push-evaluation-profile-v1"
+        );
+    }
+
+    private static void seedProfileWithoutPublishedBinding(
+            UUID profileId
+    ) throws SQLException {
+        execute("""
+                INSERT INTO push_evaluation_profiles (
+                    id, project_id, name, version, status,
+                    profile_schema_version, platform_profile, brand_policy,
+                    rules_json, thresholds_json, model_capability_profile,
+                    config_fingerprint, created_by
+                ) VALUES (
+                    '%s', '%s', 'v1-fk-%s', 1, 'PUBLISHED',
+                    'push-evaluation-profile-v1', '{}', '{}', '{}', '{}',
+                    '{}', repeat('d', 64), 'owner-1'
+                )
+                """.formatted(profileId, PROJECT_ID, profileId));
+    }
+
+    private static void seedPublishedProfile(
+            UUID profileId,
+            UUID familyId,
+            int version,
+            String profileSchemaVersion
     ) throws SQLException {
         execute("""
                 INSERT INTO push_evaluation_profile_families (
@@ -2395,11 +2542,11 @@ class PushEvaluationLifecyclePostgresTest {
                     id, project_id, name, version, status,
                     profile_schema_version, platform_profile, brand_policy,
                     rules_json, thresholds_json, model_capability_profile,
-                    calibration_policy, config_fingerprint, created_by
+                    config_fingerprint, created_by
                 ) VALUES (
                     '%s', '%s', 'profile-%s', %d, 'PUBLISHED',
-                    'push-evaluation-profile-v1', '{}', '{}', '{}', '{}',
-                    '{}', '{}', repeat('d', 64), 'owner-1'
+                    '%s', '{}', '{}', '{}', '{}',
+                    '{}', repeat('d', 64), 'owner-1'
                 );
                 INSERT INTO push_evaluation_profile_version_bindings (
                     profile_id, project_id, profile_family_id,
@@ -2407,7 +2554,7 @@ class PushEvaluationLifecyclePostgresTest {
                     published_at
                 ) VALUES (
                     '%s', '%s', '%s', 'PUBLISHED',
-                    'push-evaluation-profile-v1', clock_timestamp()
+                    '%s', clock_timestamp()
                 )
                 """.formatted(
                 familyId,
@@ -2417,10 +2564,179 @@ class PushEvaluationLifecyclePostgresTest {
                 PROJECT_ID,
                 profileId,
                 version,
+                profileSchemaVersion,
                 profileId,
                 PROJECT_ID,
-                familyId
+                familyId,
+                profileSchemaVersion
         ));
+    }
+
+    private static StartCommit standaloneV1StartCommit(
+            UUID runId,
+            UUID profileId,
+            UUID familyId,
+            Instant startedAt,
+            com.svedentsov.qa.pushquality.domain
+                    .PushEvaluatorProfileContracts.Publication publication,
+            com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
+                    .PublishedProfile sourceProfile
+    ) {
+        var runtime = new com.svedentsov.qa.pushquality.domain
+                .PushEvaluationContracts.ProfileRuntimeSnapshot(
+                "push-profile-run-lineage-v1",
+                profileId,
+                familyId,
+                1,
+                sourceProfile.profileSchemaVersion(),
+                sourceProfile.configFingerprint(),
+                sourceProfile.requestedAiMode(),
+                "ADVISORY",
+                startedAt,
+                sourceProfile.scorePolicy(),
+                publication
+        );
+        Map<String, Object> input = new java.util.LinkedHashMap<>();
+        input.put("schemaVersion", "push-input-snapshot-v1");
+        input.put("campaignType", "PROMO");
+        input.put("locale", "ru-RU");
+        input.put("platform", "ANDROID");
+        input.put("profileRuntime", runtime);
+        return new StartCommit(
+                runId,
+                PROJECT_ID,
+                "owner-1",
+                0,
+                profileId,
+                1,
+                Map.of(
+                        "userId", "user_id",
+                        "title", "title",
+                        "description", "description"
+                ),
+                Map.copyOf(input),
+                "c".repeat(64),
+                "d".repeat(64),
+                UUID.randomUUID(),
+                runId.toString().replace("-", "").repeat(2),
+                startedAt
+        );
+    }
+
+    private static com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
+            .PublishedProfile standaloneV1SourceProfile(
+            UUID profileId,
+            UUID familyId
+    ) {
+        return standaloneV1SourceProfile(
+                profileId,
+                familyId,
+                "push-evaluation-profile-v1"
+        );
+    }
+
+    private static com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
+            .PublishedProfile defaultV1SourceProfile() {
+        return new com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
+                .PublishedProfile(
+                PROFILE_ID,
+                PROJECT_ID,
+                PROFILE_FAMILY_ID,
+                1,
+                "PUBLISHED",
+                "push-evaluation-profile-v1",
+                "a".repeat(64),
+                "ADVISORY",
+                true,
+                null
+        );
+    }
+
+    private static com.svedentsov.qa.pushquality.domain
+            .PushEvaluatorProfileContracts.Publication evaluatorPublication(
+            com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
+                    .PublishedProfile sourceProfile,
+            Instant publishedAt
+    ) {
+        var bindings = List.of(new com.svedentsov.qa.pushquality.domain
+                .PushEvaluatorProfileContracts.EvaluatorBinding(
+                "TOV_FRIENDLY_TONE",
+                "TONE_OF_VOICE",
+                com.svedentsov.qa.pushquality.domain
+                        .PushSemanticRubricContracts.SemanticTaskType
+                        .CONFIGURABLE_EVALUATOR_EXECUTE,
+                UUID.fromString(
+                        "50000000-0000-0000-0000-000000000004"
+                ),
+                1,
+                "a".repeat(64),
+                Map.of(),
+                "evaluator-version:50000000-0000-0000-0000-000000000004:1",
+                "b".repeat(64),
+                com.svedentsov.qa.pushquality.domain
+                        .PushEvaluatorPromptContracts.RuntimeConfiguration
+                        .DEFAULT_LLM
+        ));
+        var runtime = com.svedentsov.qa.pushquality.domain
+                .PushEvaluatorProfileContracts.RuntimeConfiguration
+                .from(sourceProfile)
+                .withEvaluatorPromptLineage(
+                        com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorProfileContracts
+                                .EvaluatorPromptLineage.materialized(
+                                        bindings,
+                                        "c".repeat(64)
+                                )
+                );
+        return new com.svedentsov.qa.pushquality.application
+                .PushEvaluatorProfilePublicationCompiler().compileBindings(
+                PROJECT_ID,
+                sourceProfile.id(),
+                sourceProfile.version(),
+                bindings,
+                runtime,
+                publishedAt
+        );
+    }
+
+    private static com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
+            .ProfileRuntimeSnapshot defaultProfileRuntime(Instant capturedAt) {
+        var sourceProfile = defaultV1SourceProfile();
+        return new com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
+                .ProfileRuntimeSnapshot(
+                "push-profile-run-lineage-v1",
+                PROFILE_ID,
+                PROFILE_FAMILY_ID,
+                1,
+                sourceProfile.profileSchemaVersion(),
+                sourceProfile.configFingerprint(),
+                sourceProfile.requestedAiMode(),
+                "ADVISORY",
+                capturedAt,
+                sourceProfile.scorePolicy(),
+                defaultPublication
+        );
+    }
+
+    private static com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
+            .PublishedProfile standaloneV1SourceProfile(
+            UUID profileId,
+            UUID familyId,
+            String profileSchemaVersion
+    ) {
+        return new com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
+                .PublishedProfile(
+                profileId,
+                PROJECT_ID,
+                familyId,
+                1,
+                "PUBLISHED",
+                profileSchemaVersion,
+                "d".repeat(64),
+                "ADVISORY",
+                true,
+                null
+        );
     }
 
     private static StartCommit startCommitWithRunScopedIdempotency(
@@ -2441,7 +2757,10 @@ class PushEvaluationLifecyclePostgresTest {
                         "title", "title",
                         "description", "description"
                 ),
-                Map.of("schemaVersion", "push-input-snapshot-v1"),
+                Map.of(
+                        "schemaVersion", "push-input-snapshot-v1",
+                        "profileRuntime", defaultProfileRuntime(startedAt)
+                ),
                 inputHashCharacter.repeat(64),
                 configHashCharacter.repeat(64),
                 UUID.randomUUID(),

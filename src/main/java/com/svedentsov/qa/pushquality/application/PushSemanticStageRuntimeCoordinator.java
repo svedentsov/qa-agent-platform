@@ -185,6 +185,10 @@ public final class PushSemanticStageRuntimeCoordinator {
                     BudgetType.VERIFIER_CALLS;
             case REMEDIATION_CALL_BUDGET_EXHAUSTED ->
                     BudgetType.REMEDIATION_CALLS;
+            case CONFIGURABLE_EVALUATOR_CALL_BUDGET_EXHAUSTED ->
+                    BudgetType.CONFIGURABLE_EVALUATOR_CALLS;
+            case CONFIGURABLE_EVALUATOR_TASK_NOT_ADMITTED ->
+                    BudgetType.CONFIGURABLE_EVALUATOR_ADMISSION;
         };
         metrics.recordSemanticBudgetExhaustion(type);
     }

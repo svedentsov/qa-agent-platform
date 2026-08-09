@@ -32,6 +32,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .RemediationPlanOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneSafetyOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
@@ -40,6 +42,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .RemediationTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -383,6 +387,14 @@ public final class PushSemanticBatchService {
                             null
                     ))
                     .toList();
+            case ConfigurableEvaluatorTaskInput evaluator ->
+                    evaluator.items().stream()
+                            .map(item -> new ExpectedReference(
+                                    item.itemRef(),
+                                    item.contentHash(),
+                                    null
+                            ))
+                            .toList();
             case FindingVerifyTaskInput verification -> List.of(
                     new ExpectedReference(
                             verification.item().itemRef(),
@@ -445,6 +457,18 @@ public final class PushSemanticBatchService {
                     .collect(java.util.stream.Collectors.toCollection(
                             LinkedHashSet::new
                     ));
+            case ConfigurableEvaluatorOutput evaluator ->
+                    evaluator.results().stream()
+                            .map(result -> new ExpectedReference(
+                                    result.itemRef(),
+                                    result.contentHash(),
+                                    null
+                            ))
+                            .collect(
+                                    java.util.stream.Collectors.toCollection(
+                                            LinkedHashSet::new
+                                    )
+                            );
             case FindingVerifyOutput verification -> Set.of(
                     new ExpectedReference(
                             access.expectedReferences().getFirst().itemRef(),
@@ -484,6 +508,8 @@ public final class PushSemanticBatchService {
             case ClaimExtractOutput claim -> claim.results().size();
             case LanguageRelationOutput language -> language.results().size();
             case ToneSafetyOutput tone -> tone.results().size();
+            case ConfigurableEvaluatorOutput evaluator ->
+                    evaluator.results().size();
             case FindingVerifyOutput ignored -> 1;
             case RemediationPlanOutput remediation ->
                     remediation.results().size();

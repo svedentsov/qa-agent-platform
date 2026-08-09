@@ -54,12 +54,11 @@ class PushQualityVerificationTopologyTest {
                 ARCHITECTURE_TAG,
                 "architecture"
         );
-        assertTaggedExactly(
+        assertOptionalTagMatchesConvention(
                 sources,
                 source -> source.path().getFileName().toString()
                         .endsWith("LiveTest.java"),
-                LIVE_TAG,
-                "opt-in live"
+                LIVE_TAG
         );
 
         List<Source> soakSuites = tagged(sources, SOAK_TAG);
@@ -106,6 +105,27 @@ class PushQualityVerificationTopologyTest {
                 .filter(Source::isTest)
                 .filter(source -> source.text().contains(tag))
                 .toList();
+    }
+
+    private static void assertOptionalTagMatchesConvention(
+            List<Source> sources,
+            Predicate<Source> convention,
+            String tag
+    ) {
+        List<Path> conventional = sources.stream()
+                .filter(Source::isTest)
+                .filter(convention)
+                .map(Source::path)
+                .sorted()
+                .toList();
+        List<Path> tagged = tagged(sources, tag).stream()
+                .map(Source::path)
+                .sorted()
+                .toList();
+
+        assertThat(tagged)
+                .as("optional live tag must select every and only conventional suite")
+                .containsExactlyElementsOf(conventional);
     }
 
     private static List<Source> sources() throws IOException {

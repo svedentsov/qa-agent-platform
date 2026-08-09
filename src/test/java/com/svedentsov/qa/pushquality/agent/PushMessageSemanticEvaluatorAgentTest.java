@@ -153,6 +153,7 @@ class PushMessageSemanticEvaluatorAgentTest {
                 "CLAIM_EXTRACT",
                 "LANGUAGE_RELATION_EVALUATE",
                 "TONE_SAFETY_CLASSIFY",
+                "CONFIGURABLE_EVALUATOR_EXECUTE",
                 "FINDING_VERIFY",
                 "REMEDIATION_PLAN"
         );

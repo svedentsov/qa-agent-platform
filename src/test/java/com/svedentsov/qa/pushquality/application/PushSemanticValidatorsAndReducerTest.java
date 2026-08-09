@@ -39,6 +39,20 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .SemanticContentField;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorOutcome;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRationaleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorReasonCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .VerificationDecision;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .VerificationReason;
@@ -52,6 +66,10 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.junit.jupiter.api.Test;
@@ -73,6 +91,12 @@ class PushSemanticValidatorsAndReducerTest {
             UUID.fromString("20000000-0000-0000-0000-000000000002");
     private static final Instant DEADLINE =
             Instant.parse("2027-01-01T00:00:00Z");
+    private static final EvaluatorRuleGroup STYLE_GUIDE =
+            EvaluatorRuleGroup.valueOf("STYLE_GUIDE");
+    private static final EvaluatorRuleCode SIMPLE_LANGUAGE =
+            EvaluatorRuleCode.of("CHECK_SIMPLE_LANGUAGE", STYLE_GUIDE);
+    private static final EvaluatorRuleCode CONCISE_STYLE =
+            EvaluatorRuleCode.of("CHECK_CONCISE_STYLE", STYLE_GUIDE);
 
     private final PushSemanticTaskContractRegistry contracts =
             new PushSemanticTaskContractRegistry(
@@ -105,6 +129,112 @@ class PushSemanticValidatorsAndReducerTest {
                 missing
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("exact task/reference");
+    }
+
+    @Test
+    void configurableEvaluatorRequiresExactCoverageAndAllowlistedEvidence() {
+        SemanticContentItem content = item(
+                "row-1",
+                hash(21),
+                "Complex title"
+        );
+        EvidenceSpan allowed = new EvidenceSpan(
+                SemanticContentField.TITLE,
+                0,
+                7,
+                "Complex"
+        );
+        ConfigurableEvaluatorTaskInput input = new ConfigurableEvaluatorTaskInput(
+                STYLE_GUIDE,
+                "style-guide-v1",
+                List.of(
+                        new ConfigurableEvaluatorItem(
+                                "tov-rule-simple",
+                                content.contentHash(),
+                                SIMPLE_LANGUAGE,
+                                content,
+                                List.of(allowed)
+                        ),
+                        new ConfigurableEvaluatorItem(
+                                "tov-rule-concise",
+                                content.contentHash(),
+                                CONCISE_STYLE,
+                                content,
+                                List.of(allowed)
+                        )
+                )
+        );
+        ConfigurableEvaluatorResult violation = new ConfigurableEvaluatorResult(
+                "tov-rule-simple",
+                content.contentHash(),
+                SIMPLE_LANGUAGE,
+                EvaluatorOutcome.VIOLATION,
+                EvaluatorReasonCode.RULE_VIOLATION_OBSERVED,
+                allowed,
+                EvaluatorRationaleCode.DIRECT_RULE_EVIDENCE,
+                null
+        );
+        ConfigurableEvaluatorResult compliant = new ConfigurableEvaluatorResult(
+                "tov-rule-concise",
+                content.contentHash(),
+                CONCISE_STYLE,
+                EvaluatorOutcome.COMPLIANT,
+                EvaluatorReasonCode.RULE_COMPLIANT,
+                null,
+                null,
+                null
+        );
+        ConfigurableEvaluatorOutput valid = new ConfigurableEvaluatorOutput(
+                "configurable-evaluator-v1",
+                STYLE_GUIDE,
+                "style-guide-v1",
+                List.of(violation, compliant)
+        );
+
+        assertThat(evidenceValidator.validate(outputValidator.validate(
+                access(input, 21),
+                input,
+                valid
+        ))).isNotNull();
+
+        ConfigurableEvaluatorOutput missing = new ConfigurableEvaluatorOutput(
+                "configurable-evaluator-v1",
+                STYLE_GUIDE,
+                "style-guide-v1",
+                List.of(violation)
+        );
+        assertThatThrownBy(() -> outputValidator.validate(
+                access(input, 22),
+                input,
+                missing
+        )).isInstanceOf(IllegalArgumentException.class);
+
+        EvidenceSpan groundedButNotAllowlisted = new EvidenceSpan(
+                SemanticContentField.TITLE,
+                8,
+                13,
+                "title"
+        );
+        ConfigurableEvaluatorOutput wrongEvidence = new ConfigurableEvaluatorOutput(
+                "configurable-evaluator-v1",
+                STYLE_GUIDE,
+                "style-guide-v1",
+                List.of(new ConfigurableEvaluatorResult(
+                        violation.itemRef(),
+                        violation.contentHash(),
+                        violation.ruleCode(),
+                        violation.outcome(),
+                        violation.reasonCode(),
+                        groundedButNotAllowlisted,
+                        violation.rationaleCode(),
+                        violation.abstainReason()
+                ), compliant)
+        );
+        assertThatThrownBy(() -> outputValidator.validate(
+                access(input, 23),
+                input,
+                wrongEvidence
+        )).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -683,7 +813,6 @@ class PushSemanticValidatorsAndReducerTest {
                         contract.outputSchema().schemaDigest(),
                         "gpt-oss-20b-local-v1",
                         "2".repeat(64),
-                        "gpt-oss-20b-ru-v1",
                         "push-remediation-v1",
                         PushSemanticBatchSanitizer.VERSION,
                         "content-only-v1"
@@ -715,6 +844,14 @@ class PushSemanticValidatorsAndReducerTest {
                             null
                     ))
                     .toList();
+            case ConfigurableEvaluatorTaskInput toneOfVoice ->
+                    toneOfVoice.items().stream()
+                            .map(item -> new ExpectedReference(
+                                    item.itemRef(),
+                                    item.contentHash(),
+                                    null
+                            ))
+                            .toList();
             case FindingVerifyTaskInput verification -> List.of(
                     new ExpectedReference(
                             verification.item().itemRef(),

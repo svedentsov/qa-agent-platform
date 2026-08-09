@@ -125,6 +125,27 @@ class PushSemanticCandidateExtractorTest {
                 .allMatch(reference -> reference.matches("[0-9a-f]{64}"));
     }
 
+    @Test
+    void acceptsAnExactPartialV4AnalyzerStageSet() {
+        ValidatedInitialStages initial = new ValidatedInitialStages(
+                List.of(grounded(claimOutput())),
+                List.of(SemanticTaskType.CLAIM_EXTRACT)
+        );
+
+        var candidates = new PushSemanticCandidateExtractor().extract(
+                ITEM,
+                initial
+        );
+
+        assertThat(initial.contains(SemanticTaskType.CLAIM_EXTRACT)).isTrue();
+        assertThat(initial.contains(
+                SemanticTaskType.LANGUAGE_RELATION_EVALUATE
+        )).isFalse();
+        assertThat(candidates).singleElement().isInstanceOf(
+                ClaimVerificationCandidate.class
+        );
+    }
+
     private GroundedInitialStage grounded(
             PushSemanticTaskOutput output
     ) {
@@ -195,7 +216,6 @@ class PushSemanticCandidateExtractorTest {
                 "3".repeat(64),
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
-                "gpt-oss-20b-ru-v1",
                 "push-remediation-v1",
                 PushSemanticBatchSanitizer.VERSION,
                 "content-only-v1"

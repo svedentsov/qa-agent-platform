@@ -25,4 +25,5 @@ public interface PushCsvParserPort {
             Publisher<DataBuffer> input,
             ColumnMapping mapping
     );
+
 }

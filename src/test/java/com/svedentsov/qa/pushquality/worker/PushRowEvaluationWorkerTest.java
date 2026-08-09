@@ -223,7 +223,6 @@ class PushRowEvaluationWorkerTest {
                 "push-semantic-rubrics-v1",
                 "gpt-oss-20b-local-v1",
                 "d".repeat(64),
-                "gpt-oss-20b-ru-v1",
                 "push-remediation-v1",
                 UUID.randomUUID(),
                 "PROMO",

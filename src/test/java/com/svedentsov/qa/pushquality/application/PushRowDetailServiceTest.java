@@ -1,5 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
@@ -79,7 +80,8 @@ class PushRowDetailServiceTest {
     private static final Instant NOW =
             Instant.parse("2026-07-28T11:30:00Z");
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .findAndRegisterModules();
     private PushProjectScopeAuthorizer authorizer;
     private PushRunRepositoryPort runs;
     private PushRowDetailPort details;
@@ -144,10 +146,16 @@ class PushRowDetailServiceTest {
                 )
                 .containsEntry("recipientGroupFingerprint", null)
                 .containsEntry("exactContentGroupFingerprint", null);
+        assertThat(objectMapper.valueToTree(detail.displayMetrics())
+                .path("toneOfVoiceReduction")
+                .path("ruleBreakdown").get(0)
+                .path("evidence").path("excerpt").asText())
+                .isEqualTo("user-123");
+        assertThat(objectMapper.valueToTree(detail.displayMetrics()).at(
+                "/customEvaluatorDiagnostics/modelResponse"
+        ).asText()).isEqualTo("private model response");
         assertThat(detail.lineage().initialRowEvaluationId())
                 .isEqualTo(EVALUATION_ID);
-        assertThat(detail.lineage().calibrationStatus())
-                .isEqualTo("NOT_APPLICABLE");
         assertThat(detail.corpus().duplicateType()).isEqualTo("SEMANTIC");
         assertThat(detail.corpus().clusterId())
                 .isEqualTo(CLUSTER_ID.toString());
@@ -219,7 +227,7 @@ class PushRowDetailServiceTest {
     }
 
     @Test
-    void sensitiveEvidenceMasksOnlyAffectedContentField() {
+    void sensitiveEvidenceDoesNotHideAuthorizedProductContent() {
         FindingDetail finding = sensitiveFinding();
         when(details.find(
                 PROJECT_ID,
@@ -244,10 +252,26 @@ class PushRowDetailServiceTest {
 
         assertThat(detail).isNotNull();
         assertThat(detail.contentVisibility())
-                .isEqualTo(DetailContentVisibility.MASKED);
-        assertThat(detail.content().title()).isEqualTo("[REDACTED]");
+                .isEqualTo(DetailContentVisibility.FULL);
+        assertThat(detail.content().title()).isEqualTo("user-123");
         assertThat(detail.content().description())
                 .isEqualTo("Безопасное описание");
+        var visibleEvidence = objectMapper.valueToTree(
+                detail.displayMetrics()
+        ).path("toneOfVoiceReduction")
+                .path("ruleBreakdown").get(0)
+                .path("evidence");
+        assertThat(visibleEvidence.has("excerpt")).isTrue();
+        assertThat(visibleEvidence.path("excerptRedacted").asBoolean())
+                .isFalse();
+        JsonNode maskedResponseBody = objectMapper.valueToTree(detail);
+        assertThat(maskedResponseBody.toString())
+                .contains("user-123")
+                .doesNotContain(snapshot(List.of(finding)).userIdHmac());
+        assertThat(maskedResponseBody.at(
+                "/displayMetrics/toneOfVoiceReduction/"
+                        + "ruleBreakdown/0/evidence/excerptRedacted"
+        ).asBoolean()).isFalse();
         assertThat(detail.findings().getFirst().remediation().status())
                 .isEqualTo("AVAILABLE");
         assertThat(detail.findings().getFirst().remediation().guidance())
@@ -359,6 +383,44 @@ class PushRowDetailServiceTest {
 
         assertThat(detail).isNotNull();
         assertThat(detail.content()).isNull();
+        var expiredEvidence = objectMapper.valueToTree(
+                detail.displayMetrics()
+        ).path("toneOfVoiceReduction")
+                .path("ruleBreakdown").get(0)
+                .path("evidence");
+        assertThat(expiredEvidence.has("excerpt")).isFalse();
+        assertThat(expiredEvidence.path("excerptRedacted").asBoolean())
+                .isTrue();
+        JsonNode genericDiagnostics = objectMapper.valueToTree(
+                detail.displayMetrics()
+        ).path("customEvaluatorDiagnostics");
+        assertThat(genericDiagnostics.path("evaluatorCode").asText())
+                .isEqualTo("CUSTOM_CLARITY");
+        assertThat(genericDiagnostics.path("score").asInt()).isEqualTo(73);
+        assertThat(genericDiagnostics.path("applicable").asBoolean()).isTrue();
+        assertThat(genericDiagnostics.has("modelResponse")).isFalse();
+        assertThat(genericDiagnostics.path(
+                "modelResponseRedacted"
+        ).asBoolean()).isTrue();
+        assertThat(genericDiagnostics.at(
+                "/evidence/excerptRedacted"
+        ).asBoolean()).isTrue();
+        assertThat(genericDiagnostics.at(
+                "/evidence/literalRedacted"
+        ).asBoolean()).isTrue();
+        assertThat(detail.findings().getFirst().evidence().get(0)
+                .has("excerpt")).isFalse();
+        assertThat(detail.findings().getFirst().evidence().get(0)
+                .path("excerptRedacted").asBoolean()).isTrue();
+        assertThat(detail.findings().getFirst().details()
+                .has("modelReasoning")).isFalse();
+        JsonNode expiredResponseBody = objectMapper.valueToTree(detail);
+        assertThat(expiredResponseBody.toString())
+                .doesNotContain("user-123");
+        assertThat(expiredResponseBody.at(
+                "/displayMetrics/toneOfVoiceReduction/"
+                        + "ruleBreakdown/0/evidence/excerptRedacted"
+        ).asBoolean()).isTrue();
         assertThat(detail.findings().getFirst().remediation().status())
                 .isEqualTo("NOT_AVAILABLE");
         assertThat(detail.findings().getFirst().remediation().reasonCode())
@@ -560,6 +622,27 @@ class PushRowDetailServiceTest {
         display.put("semanticNearDuplicate", true);
         display.putNull("recipientGroupFingerprint");
         display.putNull("exactContentGroupFingerprint");
+        var toneOfVoice = display.putObject("toneOfVoiceReduction");
+        var toneRule = toneOfVoice.putArray("ruleBreakdown").addObject();
+        var toneEvidence = toneRule.putObject("evidence");
+        toneEvidence.put("field", "TITLE");
+        toneEvidence.put("offsetUnit", "UTF16_CODE_UNIT");
+        toneEvidence.put("startInclusive", 0);
+        toneEvidence.put("endExclusive", 8);
+        toneEvidence.put("excerpt", "user-123");
+        var genericDiagnostics = display.putObject(
+                "customEvaluatorDiagnostics"
+        );
+        genericDiagnostics.put("evaluatorCode", "CUSTOM_CLARITY");
+        genericDiagnostics.put("score", 73);
+        genericDiagnostics.put("applicable", true);
+        genericDiagnostics.put("modelResponse", "private model response");
+        var genericEvidence = genericDiagnostics.putObject("evidence");
+        genericEvidence.put("field", "TITLE");
+        genericEvidence.put("startInclusive", 0);
+        genericEvidence.put("endExclusive", 8);
+        genericEvidence.put("excerpt", "user-123");
+        genericEvidence.put("literal", "private source literal");
         var improvement = storedImprovement != null
                 ? storedImprovement.deepCopy()
                 : findings.isEmpty()
@@ -674,13 +757,17 @@ class PushRowDetailServiceTest {
                                 "65000000-0000-0000-0000-000000000005"
                         ),
                         "TONE_SAFETY_CLASSIFY",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
                         1,
                         "COMPLETED",
                         "f".repeat(64),
                         "prompt-v1",
                         "rubric-v1",
                         "tone-safety-v1",
-                        "calibration-v1",
                         UUID.fromString(
                                 "66000000-0000-0000-0000-000000000006"
                         ),
@@ -702,8 +789,6 @@ class PushRowDetailServiceTest {
                 null,
                 null,
                 null,
-                null,
-                "NOT_APPLICABLE",
                 "push-remediation-v1",
                 "d".repeat(64),
                 "e".repeat(64),
@@ -727,15 +812,17 @@ class PushRowDetailServiceTest {
                         0,
                         "endCodePoint",
                         8,
+                        "excerpt",
+                        "user-123",
                         "excerptHash",
                         "f".repeat(64)
                 ))),
-                objectMapper.createObjectNode(),
+                objectMapper.createObjectNode().put(
+                        "modelReasoning",
+                        "private model reasoning"
+                ),
                 "RULE_RECIPIENT_ID_EXPOSED",
                 "NOT_REQUIRED",
-                "NOT_APPLICABLE",
-                null,
-                null,
                 FindingResolution.OPEN,
                 new RemediationDetail(
                         "AVAILABLE",

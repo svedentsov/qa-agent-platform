@@ -54,15 +54,12 @@ public final class PushRowSemanticVersionPinProvider {
                 PushSemanticRubricContracts.REGISTRY_VERSION,
                 capabilityProfileVersion,
                 modelFingerprint,
-                PushRowSemanticRuntimeService
-                        .CALIBRATION_PROFILE_VERSION,
                 REMEDIATION_VERSION
         );
     }
 
     private static SemanticVersionSnapshot unavailable() {
         return new SemanticVersionSnapshot(
-                null,
                 null,
                 null,
                 null,

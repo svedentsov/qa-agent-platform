@@ -14,21 +14,10 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PublishedPro
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileScorePolicy;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .PublishedPromptLineage;
+        .ProfileRuntimeSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .EvaluationProfileOption;
-import com.svedentsov.qa.pushquality.domain.PushProfileCalibrationContracts
-        .PromptBinding;
-import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts
-        .CheckType;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptProtection;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptQualityState;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptSource;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
@@ -52,8 +41,9 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -118,7 +108,33 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
 
     @Override
     public Mono<Run> insertDraft(Run draft, long sourceBytes) {
+        return insertDraft(draft, sourceBytes, "V1");
+    }
+
+    @Override
+    public Mono<Run> insertDraft(
+            Run draft,
+            long sourceBytes,
+            String auditApiVersion
+    ) {
+        if (!"V1".equals(auditApiVersion)) {
+            return Mono.error(new IllegalArgumentException(
+                    "Push audit API version must be V1"
+            ));
+        }
         String preflightJson = json(draft.preflight().withoutPreview());
+        if (draft.sourceFilename() != null && !draft.sourceFilename().isBlank()) {
+            try {
+                var node = objectMapper.readTree(preflightJson);
+                ((com.fasterxml.jackson.databind.node.ObjectNode) node).put(
+                        "sourceFilename", draft.sourceFilename());
+                preflightJson = objectMapper.writeValueAsString(node);
+            } catch (Exception exception) {
+                return Mono.error(new IllegalStateException(
+                        "Could not persist Push Quality source filename", exception));
+            }
+        }
+        final String persistedPreflightJson = preflightJson;
         Mono<Run> work = databaseNow().flatMap(uploadedAt ->
                 databaseClient.sql("""
                                 INSERT INTO push_evaluation_runs (
@@ -128,14 +144,15 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                                     metadata_expires_at, retention_deadline, preflight_status,
                                     preflight_summary_json, status, progress, total_rows, processed_rows,
                                     decision_version, created_at, uploaded_at, updated_at,
-                                    run_type, version
+                                    run_type, version, audit_api_version
                                 ) VALUES (
                                     :id, :projectId, :ownerId, :sourceArtifactUri, :sourceSha256,
                                     'AVAILABLE', 'push-retention-v1',
                                     :retentionDeadline, NULL, NULL,
                                     :retentionDeadline, :preflightStatus,
                                     CAST(:preflightJson AS jsonb), 'UPLOADED', 0, :totalRows, 0,
-                                    0, :uploadedAt, :uploadedAt, :uploadedAt, 'INITIAL', 0
+                                    0, :uploadedAt, :uploadedAt, :uploadedAt,
+                                    'INITIAL', 0, :auditApiVersion
                                 )
                                 """)
                         .bind("id", draft.id())
@@ -147,9 +164,10 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                                 uploadedAt.plus(ABANDONED_DRAFT_TTL)
                         ))
                         .bind("preflightStatus", draft.preflight().status().name())
-                        .bind("preflightJson", preflightJson)
+                        .bind("preflightJson", persistedPreflightJson)
                         .bind("totalRows", draft.totalRows())
                         .bind("uploadedAt", offset(uploadedAt))
+                        .bind("auditApiVersion", auditApiVersion)
                         .fetch()
                         .rowsUpdated()
                         .flatMap(updated -> updated == 1
@@ -206,6 +224,29 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
     }
 
     @Override
+    public Mono<String> findAuditApiVersion(
+            UUID projectId,
+            UUID runId
+    ) {
+        if (projectId == null || runId == null) {
+            return Mono.empty();
+        }
+        return databaseClient.sql("""
+                        SELECT audit_api_version
+                          FROM push_evaluation_runs
+                         WHERE project_id = :projectId
+                           AND id = :runId
+                        """)
+                .bind("projectId", projectId)
+                .bind("runId", runId)
+                .map((row, metadata) -> row.get(
+                        "audit_api_version",
+                        String.class
+                ))
+                .one();
+    }
+
+    @Override
     public Mono<SourceAccess> findSourceAccess(UUID runId) {
         if (runId == null) {
             return Mono.empty();
@@ -240,7 +281,7 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                                profile.thresholds_json,
                                COALESCE(
                                    profile.thresholds_json ->> 'aiMode',
-                                   'LEGACY'
+                                   'ADVISORY'
                                ) AS requested_ai_mode,
                                EXISTS (
                                    SELECT 1
@@ -260,34 +301,32 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                         """)
                 .bind("profileId", profileId)
                 .bind("projectId", projectId)
-                .map((row, metadata) -> new PublishedProfileHeader(
-                        row.get("id", UUID.class),
-                        row.get("project_id", UUID.class),
-                        row.get("profile_family_id", UUID.class),
-                        row.get("version", Integer.class),
-                        row.get("status", String.class),
-                        row.get("profile_schema_version", String.class),
-                        row.get("config_fingerprint", String.class),
-                        row.get("requested_ai_mode", String.class),
-                        Boolean.TRUE.equals(row.get(
-                                "is_default",
-                                Boolean.class
-                        )),
-                        scorePolicy(
-                                row.get("thresholds_json"),
-                                row.get(
-                                        "profile_schema_version",
-                                        String.class
-                                )
-                        )
-                ))
+                .map((row, metadata) -> {
+                    String schema = row.get(
+                            "profile_schema_version",
+                            String.class
+                    );
+                    ProfileScorePolicy score = scorePolicy(
+                            row.get("thresholds_json"), schema
+                    );
+                    return new PublishedProfileHeader(
+                            row.get("id", UUID.class),
+                            row.get("project_id", UUID.class),
+                            row.get("profile_family_id", UUID.class),
+                            row.get("version", Integer.class),
+                            row.get("status", String.class),
+                            schema,
+                            row.get("config_fingerprint", String.class),
+                            row.get("requested_ai_mode", String.class),
+                            Boolean.TRUE.equals(row.get(
+                                    "is_default",
+                                    Boolean.class
+                            )),
+                            score
+                    );
+                })
                 .one()
-                .flatMap(header -> publishedPromptLineage(
-                                projectId,
-                                profileId
-                        )
-                        .collectList()
-                        .map(header::profile));
+                .map(PublishedProfileHeader::profile);
     }
 
     @Override
@@ -305,31 +344,14 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                                ) AS is_default,
                                COALESCE(
                                    profile.thresholds_json ->> 'aiMode',
-                                   'LEGACY'
-                               ) AS requested_ai_mode,
-                               CASE
-                                   WHEN binding.profile_schema_version
-                                        <> 'push-evaluation-profile-v2'
-                                       THEN 'LEGACY'
-                                   WHEN count(tasks.task_type) = 5
-                                    AND bool_and(
-                                        tasks.quality_state_at_publication
-                                            = 'CALIBRATED'
-                                    )
-                                       THEN 'CALIBRATED_AT_PUBLICATION'
-                                   ELSE 'NEEDS_CHECK'
-                               END AS calibration_state
+                                   'ADVISORY'
+                               ) AS requested_ai_mode
                           FROM push_evaluation_profiles profile
                           JOIN push_evaluation_profile_version_bindings binding
                             ON binding.profile_id = profile.id
                            AND binding.project_id = profile.project_id
-                          LEFT JOIN push_evaluation_profile_version_task_bindings tasks
-                            ON tasks.project_id = profile.project_id
-                           AND tasks.profile_id = profile.id
                          WHERE profile.project_id = :projectId
                            AND binding.availability_status = 'PUBLISHED'
-                         GROUP BY profile.id, binding.profile_family_id,
-                                  binding.profile_schema_version
                          ORDER BY is_default DESC,
                                   lower(profile.name),
                                   profile.version DESC,
@@ -345,62 +367,7 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                                 "is_default",
                                 Boolean.class
                         )),
-                        row.get("requested_ai_mode", String.class),
-                        row.get("calibration_state", String.class)
-                ))
-                .all();
-    }
-
-    private Flux<PublishedPromptLineage> publishedPromptLineage(
-            UUID projectId,
-            UUID profileId
-    ) {
-        return databaseClient.sql("""
-                        SELECT task_type, source_type,
-                               task_profile_version_id,
-                               prompt_version_number,
-                               built_in_prompt_version, prompt_digest,
-                               protection_json,
-                               quality_state_at_publication
-                          FROM push_evaluation_profile_version_task_bindings
-                         WHERE project_id = :projectId
-                           AND profile_id = :profileId
-                         ORDER BY task_type
-                        """)
-                .bind("projectId", projectId)
-                .bind("profileId", profileId)
-                .map((row, metadata) -> new PublishedPromptLineage(
-                        new PromptBinding(
-                                SemanticTaskType.valueOf(row.get(
-                                        "task_type",
-                                        String.class
-                                )),
-                                PromptSource.valueOf(row.get(
-                                        "source_type",
-                                        String.class
-                                )),
-                                row.get(
-                                        "task_profile_version_id",
-                                        UUID.class
-                                ),
-                                row.get(
-                                        "prompt_version_number",
-                                        Integer.class
-                                ),
-                                row.get(
-                                        "built_in_prompt_version",
-                                        String.class
-                                ),
-                                row.get("prompt_digest", String.class),
-                                readJson(
-                                        row.get("protection_json"),
-                                        PromptProtection.class
-                                )
-                        ),
-                        PromptQualityState.valueOf(row.get(
-                                "quality_state_at_publication",
-                                String.class
-                        ))
+                        row.get("requested_ai_mode", String.class)
                 ))
                 .all();
     }
@@ -457,8 +424,9 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                             current.preflight(),
                             committedMapping
                     );
-                    return lockPublishedProfileForStart(commit)
-                            .then(insertApproval(commit, admissionTime))
+                    return lockStartProfileAuthority(commit)
+                            .flatMap(profileAuthority ->
+                            insertApproval(commit, admissionTime)
                             .then(updateStarted(
                                     commit,
                                     resolvedPreflight,
@@ -490,7 +458,7 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                                     )
                             ))
                             .then(findById(commit.runId()))
-                            .doOnNext(ignored -> transitioned.set(true));
+                            .doOnNext(ignored -> transitioned.set(true)));
                 }));
             return transactions.transactional(work)
                     .doOnSuccess(run -> {
@@ -1010,12 +978,88 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
 
     /**
      * Fences retirement against the exact profile version selected by the
-     * caller. The shared row lock is held by the surrounding start
-     * transaction until the immutable run snapshot and job are committed.
+     * caller. A standalone evaluator publication is append-only at the database
+     * boundary, so its exact immutable identity is sufficient; unlike the
+     * mutable legacy profile, it must not require UPDATE privilege merely to
+     * take a row lock during a read-only start fence.
      */
-    private Mono<Void> lockPublishedProfileForStart(StartCommit commit) {
+    private Mono<StartProfileAuthority> lockStartProfileAuthority(
+            StartCommit commit
+    ) {
+        return standaloneEvaluatorPublication(commit)
+                .map(publication -> lockStandaloneEvaluatorPublicationForStart(
+                        commit,
+                        publication
+                ))
+                .orElseGet(() -> lockLegacyProfileForStart(commit));
+    }
+
+    /**
+     * A standalone evaluator start is fenced by the immutable evaluator publication,
+     * not a V1-V3 profile row.  The application assembles this typed snapshot
+     * server-side before the transactional start; its plan digest is checked
+     * again against the append-only evaluator row to prevent a compatibility
+     * fallback. No `FOR SHARE` lock is taken: PostgreSQL requires UPDATE
+     * privilege for row locks, while the runtime role intentionally has only
+     * SELECT/INSERT on this immutable authority table.
+     */
+    private Mono<StartProfileAuthority> lockStandaloneEvaluatorPublicationForStart(
+            StartCommit commit,
+            com.svedentsov.qa.pushquality.domain
+                    .PushEvaluatorProfileContracts.Publication publication
+    ) {
+        if (!commit.projectId().equals(publication.projectId())
+                || !commit.profileId().equals(publication.profileId())
+                || commit.profileVersion() != publication.profileVersion()
+                || !publication.hasStandaloneRuntimeConfiguration()) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "EVALUATION_PROFILE_NOT_PUBLISHED"
+            ));
+        }
         return databaseClient.sql("""
-                        SELECT binding.profile_id
+                        SELECT publication.id
+                          FROM push_evaluator_profile_publications publication
+                         WHERE publication.project_id = :projectId
+                           AND publication.profile_id = :profileId
+                           AND publication.profile_version = :profileVersion
+                           AND publication.execution_plan_digest = :planDigest
+                           AND NULLIF(
+                               publication.runtime_configuration_json,
+                               'null'::jsonb
+                           ) IS NOT NULL
+                        """)
+                .bind("projectId", commit.projectId())
+                .bind("profileId", commit.profileId())
+                .bind("profileVersion", commit.profileVersion())
+                .bind("planDigest", publication.executionPlanDigest())
+                .map((row, metadata) -> new StartProfileAuthority())
+                .one()
+                .switchIfEmpty(Mono.error(new ResponseStatusException(
+                        HttpStatus.UNPROCESSABLE_ENTITY,
+                        "EVALUATION_PROFILE_NOT_PUBLISHED"
+                )));
+    }
+
+    private static Optional<com.svedentsov.qa.pushquality.domain
+            .PushEvaluatorProfileContracts.Publication> standaloneEvaluatorPublication(
+            StartCommit commit
+    ) {
+        Object rawRuntime = commit.inputSnapshot().get("profileRuntime");
+        if (!(rawRuntime instanceof ProfileRuntimeSnapshot runtime)) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(runtime.evaluatorPublication())
+                .filter(com.svedentsov.qa.pushquality.domain
+                        .PushEvaluatorProfileContracts.Publication
+                        ::hasStandaloneRuntimeConfiguration);
+    }
+
+    private Mono<StartProfileAuthority> lockLegacyProfileForStart(
+            StartCommit commit
+    ) {
+        return databaseClient.sql("""
+                        SELECT binding.profile_schema_version
                           FROM push_evaluation_profile_version_bindings binding
                           JOIN push_evaluation_profiles profile
                             ON profile.id = binding.profile_id
@@ -1029,13 +1073,12 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                 .bind("projectId", commit.projectId())
                 .bind("profileId", commit.profileId())
                 .bind("profileVersion", commit.profileVersion())
-                .map((row, metadata) -> row.get("profile_id", UUID.class))
+                .map((row, metadata) -> new StartProfileAuthority())
                 .one()
                 .switchIfEmpty(Mono.error(new ResponseStatusException(
                         HttpStatus.UNPROCESSABLE_ENTITY,
                         "EVALUATION_PROFILE_NOT_PUBLISHED"
-                )))
-                .then();
+                )));
     }
 
     private Mono<Instant> databaseNow() {
@@ -1053,7 +1096,16 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                         UPDATE push_evaluation_runs
                            SET column_mapping_json = CAST(:mapping AS jsonb),
                                preflight_status = 'READY',
-                               preflight_summary_json = CAST(:preflightSummary AS jsonb),
+                               preflight_summary_json =
+                                   CAST(:preflightSummary AS jsonb)
+                                   || CASE
+                                          WHEN preflight_summary_json ? 'sourceFilename'
+                                          THEN jsonb_build_object(
+                                              'sourceFilename',
+                                              preflight_summary_json -> 'sourceFilename'
+                                          )
+                                          ELSE '{}'::jsonb
+                                      END,
                                input_snapshot_json = CAST(:inputSnapshot AS jsonb),
                                profile_id = :profileId,
                                profile_version = :profileVersion,
@@ -1261,13 +1313,26 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                 RunType.valueOf(row.get("run_type", String.class)),
                 number(row.get("version")).longValue(),
                 row.get("config_fingerprint", String.class),
-                row.get("idempotency_key_hash", String.class)
-        );
+                row.get("idempotency_key_hash", String.class),
+                null
+        ).withSourceFilename(sourceFilename(row.get("preflight_summary_json")));
+    }
+
+    private String sourceFilename(Object rawJson) {
+        try {
+            return objectMapper.readTree(jsonString(rawJson)).path("sourceFilename").asText(null);
+        } catch (Exception exception) {
+            return null;
+        }
     }
 
     private Preflight preflight(Object rawJson) {
         try {
-            return objectMapper.readValue(jsonString(rawJson), Preflight.class);
+            var node = objectMapper.readTree(jsonString(rawJson));
+            if (node instanceof com.fasterxml.jackson.databind.node.ObjectNode object) {
+                object.remove("sourceFilename");
+            }
+            return objectMapper.treeToValue(node, Preflight.class);
         } catch (Exception exception) {
             throw new IllegalStateException("Stored Push Quality preflight is invalid", exception);
         }
@@ -1296,26 +1361,28 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
             Object value,
             String profileSchemaVersion
     ) {
-        if (!"push-evaluation-profile-v2".equals(profileSchemaVersion)) {
+        if (!PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION.equals(
+                profileSchemaVersion
+        )) {
             return null;
         }
         try {
             JsonNode thresholds = objectMapper.readTree(jsonString(value));
             JsonNode storedWeights = thresholds.path("weights");
-            EnumMap<SemanticTaskType, Integer> weights =
-                    new EnumMap<>(SemanticTaskType.class);
-            for (CheckType check : CheckType.values()) {
-                JsonNode weight = storedWeights.path(check.name());
-                if (!weight.isIntegralNumber()) {
-                    throw new IllegalStateException(
-                            "Stored Push profile score weight is missing"
-                    );
-                }
-                weights.put(
-                        SemanticTaskType.valueOf(check.taskType()),
-                        weight.intValue()
+            if (!storedWeights.isObject()) {
+                throw new IllegalStateException(
+                        "Stored Push profile evaluator weights are missing"
                 );
             }
+            Map<String, Integer> weights = new LinkedHashMap<>();
+            storedWeights.fields().forEachRemaining(entry -> {
+                if (!entry.getValue().isIntegralNumber()) {
+                    throw new IllegalStateException(
+                            "Stored Push profile evaluator weight is invalid"
+                    );
+                }
+                weights.put(entry.getKey(), entry.getValue().intValue());
+            });
             return new ProfileScorePolicy(
                     weights,
                     thresholds.path("rowThreshold").intValue(),
@@ -1382,6 +1449,9 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
     ) {
     }
 
+    private record StartProfileAuthority() {
+    }
+
     private record PublishedProfileHeader(
             UUID id,
             UUID projectId,
@@ -1395,9 +1465,7 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
             ProfileScorePolicy scorePolicy
     ) {
 
-        private PublishedProfile profile(
-                List<PublishedPromptLineage> prompts
-        ) {
+        private PublishedProfile profile() {
             return new PublishedProfile(
                     id,
                     projectId,
@@ -1408,7 +1476,6 @@ public class PostgresPushEvaluationRunRepository implements PushRunRepositoryPor
                     configFingerprint,
                     requestedAiMode,
                     defaultProfile,
-                    prompts,
                     scorePolicy
             );
         }

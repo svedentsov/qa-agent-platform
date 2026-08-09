@@ -264,13 +264,14 @@ class PushRowEvaluationRepositoryContractTest {
                         "command.semanticVersions().promptVersion()",
                         "command.semanticVersions().rubricVersion()",
                         ".modelCapabilityProfileVersion()",
-                        "command.semanticVersions().modelFingerprint()",
-                        ".calibrationProfileVersion()"
+                        "command.semanticVersions().modelFingerprint()"
                 )
                 .doesNotContain(
                         "parent.promptVersion()",
                         "parent.rubricVersion()",
-                        "parent.modelFingerprint()"
+                        "parent.modelFingerprint()",
+                        "calibration_profile_version",
+                        ".calibrationProfileVersion()"
                 );
         assertThat(completion)
                 .contains("semantic_state = :semanticState")
@@ -375,10 +376,10 @@ class PushRowEvaluationRepositoryContractTest {
                         "evaluation.rubric_version",
                         ".model_capability_profile_version",
                         "evaluation.model_fingerprint",
-                        "evaluation.calibration_profile_version",
                         "content.retention_deadline",
                         "run.input_snapshot_json"
-                );
+                )
+                .doesNotContain("evaluation.calibration_profile_version");
         assertThat(claimedJob)
                 .contains(
                         "work.approvalId()",
@@ -386,9 +387,9 @@ class PushRowEvaluationRepositoryContractTest {
                         "work.rubricVersion()",
                         "work.modelCapabilityProfileVersion()",
                         "work.modelFingerprint()",
-                        "work.calibrationProfileVersion()",
                         "work.retentionDeadline()"
-                );
+                )
+                .doesNotContain("work.calibrationProfileVersion()");
     }
 
     @Test

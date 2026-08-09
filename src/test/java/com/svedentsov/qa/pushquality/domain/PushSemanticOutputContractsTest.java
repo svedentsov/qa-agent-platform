@@ -16,6 +16,13 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Language
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.LanguageRelationOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.RemediationSelection;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRationaleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorReasonCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorResult;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.VerificationDecision;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.VerificationReason;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
@@ -274,5 +281,241 @@ class PushSemanticOutputContractsTest {
         assertThat(output.results()).containsExactly(result);
         assertThat(LanguageRelationOutput.class)
                 .isNotEqualTo(ClaimExtractOutput.class);
+    }
+
+    @Test
+    void configurableEvaluatorUsesAnOpenFamilyScopedContract() throws Exception {
+        ConfigurableEvaluatorOutput output = mapper.readValue(("""
+                {
+                  "schemaVersion": "configurable-evaluator-v1",
+                  "evaluatorGroup": "STYLE",
+                  "evaluatorVersion": "style-check-v1",
+                  "results": [{
+                    "itemRef": "item-1",
+                    "contentHash": "%s",
+                    "ruleCode": "CHECK_SIMPLE_LANGUAGE",
+                    "outcome": "VIOLATION",
+                    "reasonCode": "RULE_VIOLATION_OBSERVED",
+                    "evidence": {
+                      "field": "description",
+                      "startCodePoint": 0,
+                      "endCodePoint": 8,
+                      "excerpt": "Сложный "
+                    },
+                    "rationaleCode": "DIRECT_RULE_EVIDENCE",
+                    "abstainReason": null
+                  }]
+                }
+                """).formatted(CONTENT_HASH), ConfigurableEvaluatorOutput.class);
+
+        assertThat(output.taskType())
+                .isEqualTo(SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE);
+        assertThat(output.evaluatorGroup()).isEqualTo(
+                EvaluatorRuleGroup.valueOf("STYLE")
+        );
+        assertThat(output.results().getFirst().evidence().excerpt())
+                .isEqualTo("Сложный ");
+        assertThat(ConfigurableEvaluatorOutput.class).isNotEqualTo(
+                PushSemanticOutputContracts.ToneSafetyOutput.class
+        );
+        assertThat(EvaluatorOutcome.values())
+                .extracting(Enum::name)
+                .doesNotContain("NOT_APPLICABLE");
+    }
+
+    @Test
+    void acceptsEvaluatorAndGroupCodesThatAreNotCompiledIntoJava()
+            throws Exception {
+        ConfigurableEvaluatorOutput output = mapper.readValue(("""
+                {
+                  "schemaVersion": "configurable-evaluator-v1",
+                  "evaluatorGroup": "CUSTOM_FACTS",
+                  "evaluatorVersion": "custom-facts-v1",
+                  "results": [{
+                    "itemRef": "item-1",
+                    "contentHash": "%s",
+                    "ruleCode": "CHECK_FACTS",
+                    "outcome": "COMPLIANT",
+                    "reasonCode": "RULE_COMPLIANT",
+                    "evidence": null,
+                    "rationaleCode": null,
+                    "abstainReason": null
+                  }]
+                }
+                """).formatted(CONTENT_HASH), ConfigurableEvaluatorOutput.class);
+
+        assertThat(output.evaluatorGroup().name()).isEqualTo("CUSTOM_FACTS");
+        assertThat(output.results().getFirst().ruleCode().name())
+                .isEqualTo("CHECK_FACTS");
+        assertThat(mapper.writeValueAsString(output))
+                .contains("\"evaluatorGroup\":\"CUSTOM_FACTS\"")
+                .contains("\"ruleCode\":\"CHECK_FACTS\"");
+    }
+
+    @Test
+    void evaluatorEvidenceExistsOnlyForNegativeOutcomes() {
+        EvidenceSpan evidence = new EvidenceSpan(
+                SemanticContentField.TITLE,
+                0,
+                4,
+                "тест"
+        );
+        assertThatThrownBy(() -> result(
+                EvaluatorOutcome.COMPLIANT,
+                EvaluatorReasonCode.RULE_COMPLIANT,
+                evidence,
+                EvaluatorRationaleCode.DIRECT_RULE_EVIDENCE,
+                null
+        )).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> result(
+                EvaluatorOutcome.VIOLATION,
+                EvaluatorReasonCode.RULE_VIOLATION_OBSERVED,
+                null,
+                EvaluatorRationaleCode.DIRECT_RULE_EVIDENCE,
+                null
+        )).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> result(
+                EvaluatorOutcome.ABSTAIN,
+                null,
+                evidence,
+                null,
+                PushSemanticOutputContracts.AbstainReason.AMBIGUOUS_INPUT
+        )).isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(result(
+                EvaluatorOutcome.MINOR_DEVIATION,
+                EvaluatorReasonCode.MINOR_DEVIATION_OBSERVED,
+                evidence,
+                EvaluatorRationaleCode.DIRECT_RULE_EVIDENCE,
+                null
+        ).evidence()).isEqualTo(evidence);
+        assertThat(result(
+                EvaluatorOutcome.REVIEW,
+                EvaluatorReasonCode.MANUAL_REVIEW_REQUIRED,
+                null,
+                null,
+                null
+        ).evidence()).isNull();
+        assertThat(result(
+                EvaluatorOutcome.ABSTAIN,
+                null,
+                null,
+                null,
+                PushSemanticOutputContracts.AbstainReason.AMBIGUOUS_INPUT
+        ).abstainReason()).isEqualTo(
+                PushSemanticOutputContracts.AbstainReason.AMBIGUOUS_INPUT
+        );
+    }
+
+    @Test
+    void configurableEvaluatorEnforcesFamilyAndEightItemBounds() {
+        ConfigurableEvaluatorResult style = result(
+                EvaluatorOutcome.COMPLIANT,
+                EvaluatorReasonCode.RULE_COMPLIANT,
+                null,
+                null,
+                null
+        );
+        assertThatThrownBy(() -> new ConfigurableEvaluatorOutput(
+                "configurable-evaluator-v1",
+                EvaluatorRuleGroup.valueOf("PROMO"),
+                "promo-check-v1",
+                List.of(style)
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("rule family");
+
+        List<ConfigurableEvaluatorResult> nine = java.util.stream.IntStream
+                .range(0, 9)
+                .mapToObj(index -> new ConfigurableEvaluatorResult(
+                        "item-" + index,
+                        "%064x".formatted(index + 1),
+                        code("CHECK_SIMPLE_LANGUAGE", "STYLE"),
+                        EvaluatorOutcome.COMPLIANT,
+                        EvaluatorReasonCode.RULE_COMPLIANT,
+                        null,
+                        null,
+                        null
+                ))
+                .toList();
+        assertThatThrownBy(() -> new ConfigurableEvaluatorOutput(
+                "configurable-evaluator-v1",
+                EvaluatorRuleGroup.valueOf("STYLE"),
+                "style-check-v1",
+                nine
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("bounded");
+    }
+
+    @Test
+    void configurableEvaluatorAllowsSharedHashButRejectsDuplicateItemRef() {
+        ConfigurableEvaluatorResult simpleLanguage = result(
+                EvaluatorOutcome.COMPLIANT,
+                EvaluatorReasonCode.RULE_COMPLIANT,
+                null,
+                null,
+                null
+        );
+        ConfigurableEvaluatorResult conciseStyle = new ConfigurableEvaluatorResult(
+                "item-2",
+                CONTENT_HASH,
+                code("CHECK_CONCISE_STYLE", "STYLE"),
+                EvaluatorOutcome.COMPLIANT,
+                EvaluatorReasonCode.RULE_COMPLIANT,
+                null,
+                null,
+                null
+        );
+
+        ConfigurableEvaluatorOutput output = new ConfigurableEvaluatorOutput(
+                "configurable-evaluator-v1",
+                EvaluatorRuleGroup.valueOf("STYLE"),
+                "style-check-v1",
+                List.of(simpleLanguage, conciseStyle)
+        );
+        assertThat(output.results()).hasSize(2);
+
+        ConfigurableEvaluatorResult duplicateItemRef = new ConfigurableEvaluatorResult(
+                simpleLanguage.itemRef(),
+                CONTENT_HASH,
+                code("CHECK_CONCISE_STYLE", "STYLE"),
+                EvaluatorOutcome.COMPLIANT,
+                EvaluatorReasonCode.RULE_COMPLIANT,
+                null,
+                null,
+                null
+        );
+        assertThatThrownBy(() -> new ConfigurableEvaluatorOutput(
+                "configurable-evaluator-v1",
+                EvaluatorRuleGroup.valueOf("STYLE"),
+                "style-check-v1",
+                List.of(simpleLanguage, duplicateItemRef)
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("references must be unique");
+    }
+
+    private static ConfigurableEvaluatorResult result(
+            EvaluatorOutcome outcome,
+            EvaluatorReasonCode reason,
+            EvidenceSpan evidence,
+            EvaluatorRationaleCode rationale,
+            PushSemanticOutputContracts.AbstainReason abstainReason
+    ) {
+        return new ConfigurableEvaluatorResult(
+                "item-1",
+                CONTENT_HASH,
+                code("CHECK_SIMPLE_LANGUAGE", "STYLE"),
+                outcome,
+                reason,
+                evidence,
+                rationale,
+                abstainReason
+        );
+    }
+
+    private static EvaluatorRuleCode code(String code, String family) {
+        return EvaluatorRuleCode.of(
+                code,
+                EvaluatorRuleGroup.valueOf(family)
+        );
     }
 }

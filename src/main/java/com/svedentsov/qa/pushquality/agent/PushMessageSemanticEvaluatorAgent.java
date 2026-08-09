@@ -28,6 +28,7 @@ import com.svedentsov.qa.pushquality.agent
 import com.svedentsov.qa.pushquality.application
         .PushSemanticLlmRequestSecurityGuard.SecuredRequest;
 import com.svedentsov.qa.pushquality.application.PushSemanticOutputValidator;
+import com.svedentsov.qa.pushquality.application.PushSemanticLlmExchangePort;
 import com.svedentsov.qa.pushquality.application.PushSemanticProviderPort;
 import com.svedentsov.qa.pushquality.application
         .PushSemanticProviderPort.ProviderCallException;
@@ -60,12 +61,15 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -109,6 +113,10 @@ import java.util.UUID;
         contractId = PushMessageSemanticEvaluatorAgent.INPUT_CONTRACT_ID
 )
 public class PushMessageSemanticEvaluatorAgent implements QaAgent {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(
+            PushMessageSemanticEvaluatorAgent.class
+    );
 
     public static final String AGENT_NAME =
             "push-message-semantic-evaluator";
@@ -171,6 +179,7 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
     private final PushSemanticEvaluationFingerprintFactory fingerprints;
     private final SemanticBudgetLedgerPort budgets;
     private final PushProfileRunPromptMaterialResolver profilePrompts;
+    private final PushSemanticLlmExchangePort llmExchanges;
 
     /**
      * Supports schema/registry and explicit fail-closed unit construction.
@@ -189,7 +198,9 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                 null,
                 null,
                 null,
-                null
+                null,
+                null,
+                PushSemanticLlmExchangePort.noOp()
         );
     }
 
@@ -207,7 +218,8 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
             PushSemanticCacheService semanticCache,
             PushSemanticEvaluationFingerprintFactory fingerprints,
             SemanticBudgetLedgerPort budgets,
-            PushProfileRunPromptMaterialResolver profilePrompts
+            PushProfileRunPromptMaterialResolver profilePrompts,
+            PushSemanticLlmExchangePort llmExchanges
     ) {
         this.batches = batches;
         this.approvals = approvals;
@@ -222,6 +234,10 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         this.fingerprints = fingerprints;
         this.budgets = budgets;
         this.profilePrompts = profilePrompts;
+        this.llmExchanges = Objects.requireNonNull(
+                llmExchanges,
+                "llmExchanges"
+        );
     }
 
     public PushMessageSemanticEvaluatorAgent(
@@ -251,7 +267,41 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                 semanticCache,
                 fingerprints,
                 budgets,
-                null
+                null,
+                PushSemanticLlmExchangePort.noOp()
+        );
+    }
+
+    public PushMessageSemanticEvaluatorAgent(
+            PushSemanticBatchService batches,
+            PushSemanticExecutionApprovalGuard approvals,
+            PushSemanticBatchReadPort batchReader,
+            PushSemanticProviderRequestFactory requests,
+            PushSemanticProviderPort provider,
+            PushSemanticProviderResponseGuard responses,
+            PushSemanticTaskOutputDecoder decoder,
+            PushSemanticOutputValidator outputValidator,
+            PushSemanticStageResultPort stageResults,
+            PushSemanticCacheService semanticCache,
+            PushSemanticEvaluationFingerprintFactory fingerprints,
+            SemanticBudgetLedgerPort budgets,
+            PushProfileRunPromptMaterialResolver profilePrompts
+    ) {
+        this(
+                batches,
+                approvals,
+                batchReader,
+                requests,
+                provider,
+                responses,
+                decoder,
+                outputValidator,
+                stageResults,
+                semanticCache,
+                fingerprints,
+                budgets,
+                profilePrompts,
+                PushSemanticLlmExchangePort.noOp()
         );
     }
 
@@ -364,7 +414,8 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                                 authority.batchAccess()
                         )
                         .flatMap(batch -> profileInstruction(
-                                        authority.batchAccess()
+                                        authority.batchAccess(),
+                                        batch
                                 )
                                 .flatMap(instruction -> executeApproved(
                                         authority,
@@ -378,7 +429,14 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                                                 null
                                         )))))
                 .map(PushMessageSemanticEvaluatorAgent::success)
-                .onErrorResume(error -> Mono.just(failure(error)));
+                .onErrorResume(error -> {
+                    LOGGER.warn(
+                            "Push semantic evaluation failed for task {}",
+                            reference.taskType(),
+                            error
+                    );
+                    return Mono.just(failure(error));
+                });
     }
 
     private Mono<ExecutionCompletion> executeApproved(
@@ -421,11 +479,18 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
             );
         }
         return provider.execute(securedRequest)
-                .flatMap(raw -> captureUsageAndDecode(
+                .flatMap(raw -> captureUsageAndInspect(
                         stageAttemptId,
                         securedRequest,
                         raw
                 ))
+                .flatMap(inspected -> recordLlmExchange(
+                                authority,
+                                securedRequest,
+                                inspected.guarded().structuredOutput(),
+                                null,
+                                profileInstruction
+                        ).then(Mono.fromCallable(() -> decode(inspected))))
                 .map(decoded -> validateAndPrepare(
                         authority,
                         stageAttemptId,
@@ -439,14 +504,51 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                         authority,
                         securedRequest,
                         prepared
-                ));
+                ))
+                .onErrorResume(error -> recordLlmExchange(
+                                authority,
+                                securedRequest,
+                                null,
+                                "SEMANTIC_LLM_RESPONSE_UNAVAILABLE",
+                                profileInstruction
+                        )
+                        .onErrorResume(ignored -> Mono.empty())
+                        .then(Mono.error(error)));
+    }
+
+    private Mono<Void> recordLlmExchange(
+            ExecutionAuthority authority,
+            SecuredRequest request,
+            String responseText,
+            String unavailableReason,
+            PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction
+                    profileInstruction
+    ) {
+        PushSemanticBatchAccess access = authority.batchAccess();
+        return llmExchanges.record(new PushSemanticLlmExchangePort.Exchange(
+                authority.semanticExecutionId(),
+                access.projectId(),
+                access.runId(),
+                access.semanticBatchId(),
+                access.taskType().name(),
+                request.requestOptions().modelName(),
+                profileInstruction == null
+                        ? access.versions().promptVersion()
+                        : profileInstruction.versionBinding(),
+                PushSemanticLlmExchangePort.visibleRequest(request),
+                responseText,
+                unavailableReason
+        ));
     }
 
     private Mono<PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction>
-    profileInstruction(PushSemanticBatchAccess access) {
+    profileInstruction(
+            PushSemanticBatchAccess access,
+            PrivateSemanticBatch batch
+    ) {
         return profilePrompts == null
                 ? Mono.empty()
-                : profilePrompts.resolve(access);
+                : profilePrompts.resolve(access, batch);
     }
 
     private Mono<ExecutionCompletion> materializeCached(
@@ -507,7 +609,7 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         );
     }
 
-    private Mono<DecodedProviderOutput> captureUsageAndDecode(
+    private Mono<InspectedProviderOutput> captureUsageAndInspect(
             UUID stageAttemptId,
             SecuredRequest request,
             String rawProviderEnvelope
@@ -527,14 +629,14 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                                 usage
                         ))
                 : Mono.empty();
-        return persistence.then(Mono.fromCallable(() -> inspectAndDecode(
+        return persistence.then(Mono.fromCallable(() -> inspect(
                 request,
                 rawProviderEnvelope,
                 usage
         )));
     }
 
-    private DecodedProviderOutput inspectAndDecode(
+    private InspectedProviderOutput inspect(
             SecuredRequest request,
             String rawProviderEnvelope,
             ProviderUsageTelemetry usage
@@ -548,14 +650,23 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         } catch (RuntimeException exception) {
             throw new SemanticOutputRejectedException(exception, usage);
         }
+        return new InspectedProviderOutput(guarded, usage);
+    }
+
+    private DecodedProviderOutput decode(InspectedProviderOutput inspected) {
         try {
-            PushSemanticTaskOutput output =
-                    decoder.decodeGuarded(guarded);
-            return new DecodedProviderOutput(guarded, output, usage);
+            PushSemanticTaskOutput output = decoder.decodeGuarded(
+                    inspected.guarded()
+            );
+            return new DecodedProviderOutput(
+                    inspected.guarded(),
+                    output,
+                    inspected.usage()
+            );
         } catch (RuntimeException exception) {
             throw new SemanticOutputRejectedException(
                     exception,
-                    usage
+                    inspected.usage()
             );
         }
     }
@@ -896,6 +1007,12 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
     ) {
     }
 
+    private record InspectedProviderOutput(
+            GuardedStructuredOutput guarded,
+            ProviderUsageTelemetry usage
+    ) {
+    }
+
     private record PreparedStageResult(
             ValidatedSemanticStageResultWrite write,
             CacheStatus cacheStatus,
@@ -980,7 +1097,7 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                 RuntimeException cause,
                 ProviderUsageTelemetry usage
         ) {
-            super("semantic provider output rejected");
+            super("semantic provider output rejected", cause);
             this.failureCode = outputRejectionCode(cause);
             ProviderUsageTelemetry required = java.util.Objects
                     .requireNonNull(usage, "usage");
@@ -1112,6 +1229,7 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                                 .LANGUAGE_RELATION_EVALUATE
                                 .name(),
                         SemanticTaskType.TONE_SAFETY_CLASSIFY.name(),
+                        SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE.name(),
                         SemanticTaskType.FINDING_VERIFY.name(),
                         SemanticTaskType.REMEDIATION_PLAN.name()
                 )

@@ -1,6 +1,8 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.svedentsov.qa.pushquality.application.PushEvaluationQueryPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPageLimits;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
@@ -21,6 +23,10 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.Semanti
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StateTransition;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StatusProjection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
+        .EvaluatorPlanBinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
+        .EvaluatorPlanLineage;
 import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.Row;
 import org.springframework.r2dbc.core.DatabaseClient;
@@ -30,6 +36,7 @@ import reactor.core.publisher.Mono;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,6 +48,7 @@ public class PostgresPushEvaluationQueryRepository
             SELECT r.id AS run_id,
                    r.project_id,
                    r.source_sha256,
+                   r.preflight_summary_json ->> 'sourceFilename' AS source_filename,
                    r.effective_source_state AS source_state,
                    CASE
                        WHEN r.started_at IS NULL
@@ -70,6 +78,8 @@ public class PostgresPushEvaluationQueryRepository
                    r.updated_at AS run_updated_at,
                    r.completed_at,
                    r.failure_code AS run_failure_code,
+                   r.input_snapshot_json -> 'profileRuntime'
+                       AS profile_runtime_json,
                    j.status AS job_status,
                    j.checkpoint_row_number,
                    j.attempt_count AS job_attempt_count,
@@ -200,12 +210,18 @@ public class PostgresPushEvaluationQueryRepository
     private static final String HISTORY_SQL = """
             WITH history_count AS (
                 SELECT count(*) AS total_items
-                  FROM push_quality_product_runs_v1
-                 WHERE project_id = :projectId
+                  FROM push_quality_product_runs_v1_api r
+                 WHERE r.project_id = :projectId
+                   AND (
+                       :apiVersion IS NULL
+                       OR r.audit_api_version = :apiVersion
+                   )
             ),
             history_page AS (
                 SELECT r.id AS run_id,
                        r.source_sha256,
+                       r.preflight_summary_json ->> 'sourceFilename'
+                           AS source_filename,
                        r.effective_source_state AS source_state,
                        r.status,
                        r.progress,
@@ -242,8 +258,8 @@ public class PostgresPushEvaluationQueryRepository
                        r.started_at,
                        r.updated_at,
                        r.completed_at
-                  FROM push_quality_product_runs_v1 r
-                  LEFT JOIN LATERAL (
+                   FROM push_quality_product_runs_v1_api r
+                   LEFT JOIN LATERAL (
                       SELECT COALESCE(sum(attempt.input_tokens), 0)::bigint
                                  AS input_tokens,
                              COALESCE(sum(attempt.output_tokens), 0)::bigint
@@ -254,7 +270,11 @@ public class PostgresPushEvaluationQueryRepository
                        WHERE evaluation.project_id = r.project_id
                          AND evaluation.source_run_id = r.id
                   ) token_usage ON TRUE
-                 WHERE r.project_id = :projectId
+                  WHERE r.project_id = :projectId
+                    AND (
+                        :apiVersion IS NULL
+                        OR r.audit_api_version = :apiVersion
+                    )
                  ORDER BY r.created_at DESC, r.id DESC
                  LIMIT :limit
                  OFFSET :offset
@@ -263,6 +283,7 @@ public class PostgresPushEvaluationQueryRepository
                    history_count.total_items,
                    history_page.run_id,
                    history_page.source_sha256,
+                   history_page.source_filename,
                    history_page.source_state,
                    history_page.status,
                    history_page.progress,
@@ -317,15 +338,34 @@ public class PostgresPushEvaluationQueryRepository
             int page,
             int size
     ) {
+        return findHistory(projectId, page, size, null);
+    }
+
+    @Override
+    public Mono<RunHistoryPage> findHistory(
+            UUID projectId,
+            int page,
+            int size,
+            String auditApiVersion
+    ) {
         validateHistoryPage(page, size);
         if (projectId == null) {
             return Mono.empty();
         }
+        if (auditApiVersion != null && !"V1".equals(auditApiVersion)) {
+            return Mono.error(new IllegalArgumentException(
+                    "Push audit API version must be V1"
+            ));
+        }
         long offset = Math.multiplyExact((long) page, size);
-        return database.sql(HISTORY_SQL)
+        DatabaseClient.GenericExecuteSpec query = database.sql(HISTORY_SQL)
                 .bind("projectId", projectId)
                 .bind("offset", offset)
-                .bind("limit", size)
+                .bind("limit", size);
+        query = auditApiVersion == null
+                ? query.bindNull("apiVersion", String.class)
+                : query.bind("apiVersion", auditApiVersion);
+        return query
                 .map((row, metadata) -> mapHistoryRow(row))
                 .all()
                 .collectList()
@@ -385,6 +425,7 @@ public class PostgresPushEvaluationQueryRepository
                 row.get("run_id", UUID.class),
                 row.get("project_id", UUID.class),
                 row.get("source_sha256", String.class),
+                row.get("source_filename", String.class),
                 requiredEnum(row, "source_state", SourceState.class),
                 nullableInstant(row.get("retention_deadline")),
                 preflight(row.get("preflight_summary_json")).withoutPreview(),
@@ -406,6 +447,7 @@ public class PostgresPushEvaluationQueryRepository
                 requiredInstant(row, "run_updated_at"),
                 nullableInstant(row.get("completed_at")),
                 row.get("run_failure_code", String.class),
+                row.get("profile_runtime_json"),
                 job,
                 transition,
                 requiredInstant(row, "database_observed_at")
@@ -428,6 +470,7 @@ public class PostgresPushEvaluationQueryRepository
                 first.runId(),
                 first.projectId(),
                 first.sourceSha256(),
+                first.sourceFilename(),
                 first.sourceState(),
                 first.retentionDeadline(),
                 first.preflight(),
@@ -451,7 +494,8 @@ public class PostgresPushEvaluationQueryRepository
                 first.failureCode(),
                 first.job(),
                 timeline,
-                first.observedAt()
+                first.observedAt(),
+                evaluatorPlan(first.profileRuntimeJson())
         );
     }
 
@@ -497,6 +541,7 @@ public class PostgresPushEvaluationQueryRepository
                 : new RunHistoryItem(
                         runId,
                         row.get("source_sha256", String.class),
+                        row.get("source_filename", String.class),
                         requiredEnum(row, "source_state", SourceState.class),
                         requiredEnum(row, "status", RunStatus.class),
                         requiredNumber(row, "progress").doubleValue(),
@@ -570,13 +615,98 @@ public class PostgresPushEvaluationQueryRepository
     private Preflight preflight(Object raw) {
         try {
             String value = raw instanceof Json json ? json.asString() : String.valueOf(raw);
-            return objectMapper.readValue(value, Preflight.class);
+            JsonNode stored = objectMapper.readTree(value);
+            if (stored instanceof ObjectNode objectNode) {
+                objectNode.remove("sourceFilename");
+            }
+            return objectMapper.treeToValue(stored, Preflight.class);
         } catch (Exception exception) {
             throw new IllegalStateException(
                     "Stored Push Quality preflight is invalid",
                     exception
             );
         }
+    }
+
+    /**
+     * Projects only safe, immutable evaluator identifiers from the run's
+     * already-frozen profile runtime. A missing publication is normal for a
+     * legacy historical run and must not be reconstructed from current data.
+     */
+    private EvaluatorPlanLineage evaluatorPlan(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        try {
+            String value = raw instanceof Json json
+                    ? json.asString()
+                    : String.valueOf(raw);
+            JsonNode runtime = objectMapper.readTree(value);
+            JsonNode publication = runtime.path("evaluatorPublication");
+            if (!publication.isObject()) {
+                return null;
+            }
+            List<EvaluatorPlanBinding> bindings = new ArrayList<>();
+            for (JsonNode binding : publication.path("bindings")) {
+                bindings.add(new EvaluatorPlanBinding(
+                        requiredText(binding, "evaluatorCode"),
+                        requiredUuid(binding, "evaluatorVersionId"),
+                        requiredInt(binding, "evaluatorVersion"),
+                        requiredText(binding, "familyCode"),
+                        requiredText(binding, "taskType")
+                ));
+            }
+            return new EvaluatorPlanLineage(
+                    requiredUuid(publication, "profileId"),
+                    requiredUuid(runtime, "profileFamilyId"),
+                    requiredLong(publication, "profileVersion"),
+                    requiredText(publication, "publicationVersion"),
+                    requiredText(publication, "executionPlanDigest"),
+                    bindings
+            );
+        } catch (Exception exception) {
+            throw new IllegalStateException(
+                    "Stored evaluator evaluator run lineage is invalid",
+                    exception
+            );
+        }
+    }
+
+    private static UUID requiredUuid(
+            JsonNode node,
+            String field
+    ) {
+        return UUID.fromString(requiredText(node, field));
+    }
+
+    private static String requiredText(JsonNode node, String field) {
+        String value = node.path(field).asText(null);
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(
+                    "evaluator evaluator lineage field is missing: " + field
+            );
+        }
+        return value;
+    }
+
+    private static int requiredInt(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        if (!value.canConvertToInt()) {
+            throw new IllegalArgumentException(
+                    "evaluator evaluator lineage integer is missing: " + field
+            );
+        }
+        return value.intValue();
+    }
+
+    private static long requiredLong(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        if (!value.canConvertToLong()) {
+            throw new IllegalArgumentException(
+                    "evaluator evaluator lineage long is missing: " + field
+            );
+        }
+        return value.longValue();
     }
 
     private static void validatePage(int page, int size) {
@@ -699,6 +829,7 @@ public class PostgresPushEvaluationQueryRepository
             UUID runId,
             UUID projectId,
             String sourceSha256,
+            String sourceFilename,
             SourceState sourceState,
             Instant retentionDeadline,
             Preflight preflight,
@@ -720,6 +851,7 @@ public class PostgresPushEvaluationQueryRepository
             Instant updatedAt,
             Instant completedAt,
             String failureCode,
+            Object profileRuntimeJson,
             JobDiagnostic job,
             StateTransition transition,
             Instant observedAt

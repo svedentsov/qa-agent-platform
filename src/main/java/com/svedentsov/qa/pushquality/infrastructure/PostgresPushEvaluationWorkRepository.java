@@ -394,9 +394,14 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                                             null,
                                             transitionedAt
                                     )
-                                    : Mono.error(new IllegalStateException(
-                                            "Push Quality terminal failure update was fenced"
-                                    )))
+                                            : Mono.error(new IllegalStateException(
+                                                    "Push Quality terminal failure update was fenced"
+                                            )))
+                            .then(failActiveRowEvaluations(
+                                    job,
+                                    code,
+                                    transitionedAt
+                            ))
                             .then(database.sql("""
                                             UPDATE push_evaluation_jobs
                                                SET status = 'FAILED',
@@ -426,6 +431,44 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                                             "Push Quality terminal job update was fenced"
                                     ))));
         return transactions.transactional(work);
+    }
+
+    private Mono<Void> failActiveRowEvaluations(
+            ClaimedJob job,
+            String failureCode,
+            Instant transitionedAt
+    ) {
+        return database.sql("""
+                        UPDATE push_row_evaluations
+                           SET status = 'FAILED',
+                               semantic_state = CASE
+                                   WHEN semantic_state IN ('QUEUED', 'RUNNING')
+                                       THEN 'FAILED'
+                                   ELSE semantic_state
+                               END,
+                               failure_code = COALESCE(
+                                   failure_code,
+                                   :failureCode
+                               ),
+                               completed_at = COALESCE(
+                                   completed_at,
+                                   :transitionedAt
+                               ),
+                               version = version + 1
+                         WHERE project_id = :projectId
+                           AND source_run_id = :runId
+                           AND status IN (
+                               'QUEUED', 'VALIDATING',
+                               'EVALUATING', 'AGGREGATING'
+                           )
+                        """)
+                .bind("failureCode", failureCode)
+                .bind("transitionedAt", timestamp(transitionedAt))
+                .bind("projectId", job.projectId())
+                .bind("runId", job.runId())
+                .fetch()
+                .rowsUpdated()
+                .then();
     }
 
     private Mono<Instant> databaseNow() {

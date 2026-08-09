@@ -1,0 +1,184 @@
+{
+  "schemaVersion": "pcqg-configurable-evaluator-inventory-v1",
+  "openApiPath": "src/main/resources/openapi/push-evaluator-profile-v1.json",
+  "generatedClientPath": "src/main/resources/frontend/src/features/push-quality/pushEvaluatorProfileV1ApiContract.generated.ts",
+  "components": [
+    {
+      "id": "open-evaluator-identifiers",
+      "layer": "DOMAIN",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/domain/PushSemanticOutputContracts.java",
+      "requiredSymbols": [
+        "public static final class EvaluatorRuleGroup",
+        "Data value rather than an enum",
+        "public static final class EvaluatorRuleCode"
+      ]
+    },
+    {
+      "id": "immutable-evaluator-profile",
+      "layer": "DOMAIN",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/domain/PushEvaluatorProfileContracts.java",
+      "requiredSymbols": [
+        "UUID evaluatorVersionId",
+        "PushEvaluatorPromptContracts.RuntimeConfiguration",
+        "executionConfiguration",
+        "List<EvaluatorBinding> bindings"
+      ]
+    },
+    {
+      "id": "versioned-evaluator-prompt",
+      "layer": "DOMAIN",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/domain/PushEvaluatorPromptContracts.java",
+      "requiredSymbols": [
+        "public enum ExecutionMechanism",
+        "public record RuntimeConfiguration(",
+        "public record EvaluatorPromptVersionView("
+      ]
+    },
+    {
+      "id": "exact-publication-compiler",
+      "layer": "APPLICATION",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/application/PushEvaluatorProfilePublicationCompiler.java",
+      "requiredSymbols": [
+        "compileBindings(",
+        ".compileBindings(bindings)",
+        "plan.digest()"
+      ]
+    },
+    {
+      "id": "immutable-runtime-selection",
+      "layer": "APPLICATION",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/application/PushEvaluatorProfileRuntimeSelector.java",
+      "requiredSymbols": [
+        "publications.findById(",
+        "event.publicationId()",
+        "hasStandaloneRuntimeConfiguration()"
+      ]
+    },
+    {
+      "id": "one-call-per-binding-selector",
+      "layer": "APPLICATION",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/application/PushConfigurableEvaluatorSelector.java",
+      "requiredSymbols": [
+        "binding.evaluatorVersionId()",
+        "calls.add(new ConfigurableEvaluatorTaskInput(",
+        "One evaluator call must contain exactly one check"
+      ]
+    },
+    {
+      "id": "sequential-shared-executor",
+      "layer": "APPLICATION",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/application/PushConfigurableEvaluatorExecutionService.java",
+      "requiredSymbols": [
+        "Flux.range(0, materialized.stagePlan().calls().size())",
+        ".concatMap(index -> attempts.execute(",
+        "Configurable evaluator execution failed"
+      ]
+    },
+    {
+      "id": "canonical-stage-planner",
+      "layer": "APPLICATION",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/application/PushSemanticStagePlanner.java",
+      "requiredSymbols": [
+        "planConfigurableEvaluatorStages(",
+        "canonicalEvaluatorInputs(",
+        "StageDependency.CONFIGURABLE_EVALUATOR_CHECK"
+      ]
+    },
+    {
+      "id": "canonical-v1-publication-api",
+      "layer": "API",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/api/PushEvaluatorProfileV1PublicationController.java",
+      "requiredSymbols": [
+        "@RequestMapping(\"/api/v1/projects/{projectId}\")",
+        "evaluator-publication",
+        "evaluator-default"
+      ]
+    },
+    {
+      "id": "immutable-publication-storage",
+      "layer": "INFRASTRUCTURE",
+      "path": "src/main/java/com/svedentsov/qa/pushquality/infrastructure/PostgresPushEvaluatorProfilePublicationRepository.java",
+      "requiredSymbols": [
+        "class PostgresPushEvaluatorProfilePublicationRepository",
+        "public Mono<StoredPublication> findById(",
+        "push_evaluator_profile_publications"
+      ]
+    },
+    {
+      "id": "exact-profile-openapi",
+      "layer": "CONTRACT",
+      "path": "src/main/resources/openapi/push-evaluator-profile-v1.json",
+      "requiredSymbols": [
+        "PushEvaluatorProfileV1RequestedBinding",
+        "Exact immutable evaluator version selected by the profile.",
+        "PushEvaluatorProfileV1EvaluatorBinding"
+      ]
+    },
+    {
+      "id": "metadata-profile-editor",
+      "layer": "FRONTEND",
+      "path": "src/main/resources/frontend/src/features/push-quality/PushProfileWorkspace.tsx",
+      "requiredSymbols": [
+        "listPushEvaluators(projectId",
+        "form.evaluatorBindings.map(binding =>",
+        "evaluator.versionRef.evaluatorVersionId"
+      ]
+    },
+    {
+      "id": "metadata-evaluator-library",
+      "layer": "FRONTEND",
+      "path": "src/main/resources/frontend/src/features/push-quality/PushEvaluatorLibraryWorkspace.tsx",
+      "requiredSymbols": [
+        "catalog.data?.items",
+        "catalog.data?.facets.families",
+        "catalog.data?.facets.mechanisms"
+      ]
+    },
+    {
+      "id": "generated-exact-profile-client",
+      "layer": "FRONTEND",
+      "path": "src/main/resources/frontend/src/features/push-quality/pushEvaluatorProfileV1ApiContract.generated.ts",
+      "requiredSymbols": [
+        "evaluatorCode: string;",
+        "evaluatorVersionId: string;",
+        "bindings: Array<PushEvaluatorProfileV1EvaluatorBinding>;"
+      ]
+    }
+  ],
+  "guardedRuntimePaths": [
+    "src/main/java/com/svedentsov/qa/pushquality/application/PushEvaluatorProfilePublicationCompiler.java",
+    "src/main/java/com/svedentsov/qa/pushquality/application/PushEvaluatorProfileRuntimeSelector.java",
+    "src/main/java/com/svedentsov/qa/pushquality/application/PushConfigurableEvaluatorSelector.java",
+    "src/main/java/com/svedentsov/qa/pushquality/application/PushConfigurableEvaluatorExecutionService.java",
+    "src/main/java/com/svedentsov/qa/pushquality/application/PushSemanticStagePlanner.java",
+    "src/main/java/com/svedentsov/qa/pushquality/api/PushEvaluatorProfileV1PublicationController.java"
+  ],
+  "guardedFrontendPaths": [
+    "src/main/resources/frontend/src/features/push-quality/PushProfileWorkspace.tsx",
+    "src/main/resources/frontend/src/features/push-quality/PushEvaluatorLibraryWorkspace.tsx",
+    "src/main/resources/frontend/src/features/push-quality/pushEvaluatorProfileV1ApiContract.generated.ts",
+    "src/main/resources/openapi/push-evaluator-profile-v1.json"
+  ],
+  "forbiddenPatterns": [
+    {
+      "id": "family-specific-runtime-branch",
+      "regex": "(?i)(?:if|else\\s+if|switch|case)[^\\r\\n]{0,160}(?:TOV_[A-Z0-9_]*|TONE_OF_VOICE|ToneOfVoice)"
+    },
+    {
+      "id": "family-specific-string-dispatch",
+      "regex": "(?i)(?:TOV_[A-Z0-9_]*|TONE_OF_VOICE|ToneOfVoice)[^\\r\\n]{0,160}(?:equals|startsWith|endsWith|contains)"
+    },
+    {
+      "id": "retired-internal-api-version",
+      "regex": "\\b(?:V3|V4)\\b|/api/v[34]"
+    },
+    {
+      "id": "retired-fixed-five-contract",
+      "regex": "PushProfileCheckType|PushProfileSemanticTaskType|V1_V2_FIXED_FIVE|V3_CATALOG_DRIVEN"
+    },
+    {
+      "id": "fixed-five-cardinality",
+      "regex": "(?i)(?:bindings|calls|evaluators|checks|tasks)\\s*\\.\\s*size\\(\\)\\s*(?:==|!=|<=|>=|<|>)\\s*5"
+    }
+  ]
+}

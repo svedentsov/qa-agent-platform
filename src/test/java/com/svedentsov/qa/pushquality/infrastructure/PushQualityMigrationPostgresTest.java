@@ -54,6 +54,12 @@ class PushQualityMigrationPostgresTest {
             "60000000-0000-0000-0000-000000000001";
     private static final String LEGACY_ROW_EVALUATION_ID =
             "70000000-0000-0000-0000-000000000001";
+    private static final String RETAINED_EVALUATOR_CODE =
+            "TOV_MIGRATION_RETAINED";
+    private static final String RETAINED_PROMPT_VERSION_ID =
+            "80000000-0000-0000-0000-000000000001";
+    private static final String RETAINED_PROMPT_ARTIFACT_ID =
+            "80000000-0000-0000-0000-000000000002";
     private static final AtomicInteger ROW_NUMBER = new AtomicInteger(1_000);
 
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
@@ -184,6 +190,19 @@ class PushQualityMigrationPostgresTest {
             ));
         }
 
+        Flyway throughV578 = Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .baselineVersion("466")
+                .target("578")
+                .load();
+        PushQualityMigrationTestSupport.migrateAllPending(throughV578);
+
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            insertRetainedEvaluatorAndPrompt(statement);
+        }
+
         Flyway flyway = Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
@@ -199,11 +218,11 @@ class PushQualityMigrationPostgresTest {
                     INSERT INTO push_evaluation_profiles (
                         id, project_id, name, version, status, profile_schema_version,
                         platform_profile, brand_policy, rules_json, thresholds_json,
-                        model_capability_profile, calibration_policy, config_fingerprint,
+                        model_capability_profile, config_fingerprint,
                         created_by
                     ) VALUES (
                         '%s', '%s', 'default', 1, 'PUBLISHED', 'push-evaluation-profile-v1',
-                        '{}', '{}', '{}', '{}', '{}', '{}', repeat('a', 64), 'migration-test'
+                        '{}', '{}', '{}', '{}', '{}', repeat('a', 64), 'migration-test'
                     )
                     """.formatted(PROFILE_ID, PROJECT_ID));
             statement.executeUpdate("""
@@ -254,6 +273,45 @@ class PushQualityMigrationPostgresTest {
     }
 
     @Test
+    void headAllowsShippedPackagedEvaluatorsToRemainDraft() throws SQLException {
+        try (Connection connection = postgres.createConnection("")) {
+            connection.setAutoCommit(false);
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        INSERT INTO push_evaluator_definitions (
+                            project_id, evaluator_code, family_code,
+                            ownership_kind, lifecycle_state, restore_state,
+                            label, description, definition_revision,
+                            ever_bound, ever_executed,
+                            created_by, created_at, updated_by, updated_at,
+                            archived_by, archived_at, archive_reason
+                        ) VALUES (
+                            '%s', 'PACKAGED_DRAFT_MIGRATION_PROBE', 'FORMAT',
+                            'PACKAGED', 'DRAFT', NULL,
+                            'Packaged draft probe',
+                            'Verifies clean-rollout seed lifecycle compatibility.',
+                            1, FALSE, FALSE,
+                            'migration-test', now(), 'migration-test', now(),
+                            NULL, NULL, NULL
+                        )
+                        """.formatted(PROJECT_ID));
+
+                assertThat(scalar(statement, """
+                        SELECT count(*)
+                          FROM push_evaluator_definitions
+                         WHERE project_id = '%s'
+                           AND evaluator_code =
+                               'PACKAGED_DRAFT_MIGRATION_PROBE'
+                           AND ownership_kind = 'PACKAGED'
+                           AND lifecycle_state = 'DRAFT'
+                        """.formatted(PROJECT_ID))).isEqualTo(1);
+            } finally {
+                connection.rollback();
+            }
+        }
+    }
+
+    @Test
     void operationLedgerContractIsQueryableVersionedAndRuntimeReadable() throws SQLException {
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
@@ -274,7 +332,7 @@ class PushQualityMigrationPostgresTest {
                     )
                     """.formatted(
                     PROJECT_ID,
-                    LEGACY_READY_RUN_ID,
+                    RUN_ID,
                     versionedKeyHash,
                     versionedRequestFingerprint
             ));
@@ -292,7 +350,7 @@ class PushQualityMigrationPostgresTest {
                     )
                     """.formatted(
                     PROJECT_ID,
-                    LEGACY_READY_RUN_ID,
+                    RUN_ID,
                     legacyKeyHash
             ));
             assertThat(scalar(statement, """
@@ -345,7 +403,7 @@ class PushQualityMigrationPostgresTest {
                       FROM push_quality_operation_ledger_v1
                      WHERE idempotency_key_hash = '%s'
                     """.formatted(versionedKeyHash))).isEqualTo(
-                    "RUN_CANCEL:RUN:" + LEGACY_READY_RUN_ID + ":7:"
+                    "RUN_CANCEL:RUN:" + RUN_ID + ":7:"
                             + versionedKeyHash + ":"
                             + versionedRequestFingerprint
             );
@@ -375,27 +433,17 @@ class PushQualityMigrationPostgresTest {
     }
 
     @Test
-    void migrationMapsLegacyPreflightAndRegistersClosedAuditBoundary() throws SQLException {
+    void cutoverRemovesLegacyRunsAndRegistersClosedAuditBoundary() throws SQLException {
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
-            assertThat(text(statement, """
-                    SELECT preflight_status
+            assertThat(scalar(statement, """
+                    SELECT count(*)
                       FROM push_evaluation_runs
-                     WHERE id = '%s'
-                    """.formatted(LEGACY_READY_RUN_ID))).isEqualTo("READY");
-            assertThat(text(statement, """
-                    SELECT preflight_status
-                      FROM push_evaluation_runs
-                     WHERE id = '%s'
-                    """.formatted(LEGACY_MAPPING_RUN_ID))).isEqualTo("NEEDS_MAPPING");
-
-            assertThatThrownBy(() -> statement.executeUpdate("""
-                    UPDATE push_evaluation_runs
-                       SET preflight_status = 'PASSED'
-                     WHERE id = '%s'
-                    """.formatted(LEGACY_READY_RUN_ID)))
-                    .isInstanceOf(SQLException.class)
-                    .hasMessageContaining("chk_push_evaluation_runs_preflight");
+                     WHERE id IN ('%s', '%s')
+                    """.formatted(
+                    LEGACY_READY_RUN_ID,
+                    LEGACY_MAPPING_RUN_ID
+            ))).isZero();
 
             assertThat(scalar(statement, """
                     SELECT count(*)
@@ -535,7 +583,7 @@ class PushQualityMigrationPostgresTest {
                         'stale-worker', gen_random_uuid(), now() + interval '1 minute',
                         now(), now(), now()
                     )
-                    """.formatted(LEGACY_READY_RUN_ID, PROJECT_ID)))
+                    """.formatted(RUN_ID, PROJECT_ID)))
                     .isInstanceOf(SQLException.class)
                     .hasMessageContaining("chk_push_evaluation_jobs_lease");
 
@@ -549,13 +597,13 @@ class PushQualityMigrationPostgresTest {
                         repeat('f', 64), 'retention-worker', 'DRAFT_EXPIRED',
                         'UPLOADED', 'CANCELLED', now()
                     )
-                    """.formatted(PROJECT_ID, LEGACY_READY_RUN_ID));
+                    """.formatted(PROJECT_ID, RUN_ID));
 
             assertThatThrownBy(() -> statement.executeUpdate("""
                     UPDATE push_evaluation_run_commands
                        SET reason_code = 'CHANGED'
                      WHERE run_id = '%s'
-                    """.formatted(LEGACY_READY_RUN_ID)))
+                    """.formatted(RUN_ID)))
                     .isInstanceOf(SQLException.class)
                     .hasMessageContaining("append-only");
 
@@ -571,7 +619,7 @@ class PushQualityMigrationPostgresTest {
     }
 
     @Test
-    void retentionMigrationBackfillsDraftDeadlineAndEnforcesWorkCoordinates()
+    void cutoverRemovesLegacyRetentionStateAndEnforcesWorkCoordinates()
             throws SQLException {
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
@@ -579,13 +627,11 @@ class PushQualityMigrationPostgresTest {
                     SELECT count(*)
                       FROM push_evaluation_runs
                      WHERE id IN ('%s', '%s')
-                       AND retention_policy_version = 'push-retention-v1'
-                       AND draft_expires_at = uploaded_at + interval '24 hours'
-                       AND retention_deadline = draft_expires_at
-                       AND source_expires_at IS NULL
-                       AND metadata_expires_at IS NULL
                     """.formatted(LEGACY_READY_RUN_ID, LEGACY_MAPPING_RUN_ID)))
-                    .isEqualTo(2L);
+                    .isZero();
+            assertThat(scalar(statement, """
+                    SELECT count(*) FROM push_retention_work
+                    """)).isZero();
 
             assertThat(scalar(statement, """
                     SELECT count(*)
@@ -618,37 +664,31 @@ class PushQualityMigrationPostgresTest {
                         gen_random_uuid(), '%s', NULL,
                         'PENDING', 'DISCOVERED'
                     )
-                    """.formatted(PROJECT_ID, LEGACY_READY_RUN_ID)))
+                    """.formatted(PROJECT_ID, RUN_ID)))
                     .isInstanceOf(SQLException.class)
                     .hasMessageContaining("chk_push_retention_work_coordinates");
 
-            assertThatThrownBy(() -> statement.executeUpdate("""
-                    UPDATE push_evaluation_runs
-                       SET draft_expires_at = uploaded_at - interval '1 second'
-                     WHERE id = '%s'
-                    """.formatted(LEGACY_MAPPING_RUN_ID)))
-                    .isInstanceOf(SQLException.class)
-                    .hasMessageContaining("chk_push_evaluation_runs_retention_deadlines");
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM information_schema.table_constraints
+                     WHERE table_schema = 'public'
+                       AND table_name = 'push_evaluation_runs'
+                       AND constraint_name =
+                           'chk_push_evaluation_runs_retention_deadlines'
+                    """)).isOne();
         }
     }
 
     @Test
-    void individualRevisionMigrationBackfillsLegacyDisplayFactsAndFingerprint()
+    void cutoverRemovesLegacyIndividualRevisionFacts()
             throws SQLException {
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
-            assertThat(text(statement, """
-                    SELECT request_fingerprint || ':' || command_reason || ':'
-                           || requires_human_review || ':'
-                           || (display_metrics_json ->> 'titleGraphemes')
+            assertThat(scalar(statement, """
+                    SELECT count(*)
                       FROM push_row_evaluations
                      WHERE id = '%s'
-                    """.formatted(LEGACY_ROW_EVALUATION_ID)))
-                    .isEqualTo(
-                            "3".repeat(64)
-                                    + ":SYSTEM_BATCH_EVALUATION"
-                                    + ":true:11"
-                    );
+                    """.formatted(LEGACY_ROW_EVALUATION_ID))).isZero();
         }
     }
 
@@ -904,85 +944,57 @@ class PushQualityMigrationPostgresTest {
     }
 
     @Test
-    void calibrationRegistryIsExactImmutableAndExpiresAfterNinetyDays()
+    void finalCutoverRemovesCalibrationAndRetainsEvaluatorPromptAuthority()
             throws SQLException {
         try (Connection connection = postgres.createConnection("");
              Statement statement = connection.createStatement()) {
-            statement.executeUpdate("""
-                    INSERT INTO push_semantic_calibration_reports (
-                        report_digest, harness_version,
-                        threshold_version, corpus_manifest_digest,
-                        profile_version, model_fingerprint, locale,
-                        semantic_task_type, rubric_version,
-                        taxonomy_version, repeat_count, evaluated_at,
-                        expires_at, status, gating_mode,
-                        calibrated_reliability, report_json
-                    ) VALUES (
-                        repeat('c', 64), 'harness-v1',
-                        'threshold-v1', repeat('d', 64),
-                        'profile-v1', repeat('e', 64), 'ru-RU',
-                        'CLAIM_EXTRACT', 'claim-rubric-v1',
-                        'taxonomy-v1', 3,
-                        TIMESTAMPTZ '2026-07-01T00:00:00Z',
-                        TIMESTAMPTZ '2026-09-29T00:00:00Z',
-                        'CALIBRATED', 'AUTOMATIC_GATE_ELIGIBLE',
-                        0.990000, '{"status":"CALIBRATED"}'
-                    )
-                    """);
-
-            assertThat(text(statement, """
-                    SELECT status || ':' || repeat_count || ':'
-                           || calibrated_reliability
-                      FROM push_semantic_calibration_reports
-                     WHERE report_digest = repeat('c', 64)
-                    """)).isEqualTo("CALIBRATED:3:0.990000");
-
-            assertThatThrownBy(() -> statement.executeUpdate("""
-                    UPDATE push_semantic_calibration_reports
-                       SET status = 'DEGRADED'
-                     WHERE report_digest = repeat('c', 64)
-                    """))
-                    .isInstanceOf(SQLException.class)
-                    .hasMessageContaining("append-only");
-
-            assertThatThrownBy(() -> statement.executeUpdate("""
-                    INSERT INTO push_semantic_calibration_reports (
-                        report_digest, harness_version,
-                        threshold_version, corpus_manifest_digest,
-                        profile_version, model_fingerprint, locale,
-                        semantic_task_type, rubric_version,
-                        taxonomy_version, repeat_count, evaluated_at,
-                        expires_at, status, gating_mode,
-                        calibrated_reliability, report_json
-                    ) VALUES (
-                        repeat('f', 64), 'harness-v1',
-                        'threshold-v1', repeat('d', 64),
-                        'profile-v1', repeat('e', 64), 'ru-RU',
-                        'FINDING_VERIFY', 'verify-rubric-v1',
-                        'taxonomy-v1', 3, now(), now() + interval '89 days',
-                        'UNCALIBRATED', 'ADVISORY_ONLY', NULL, '{}'
-                    )
-                    """))
-                    .isInstanceOf(SQLException.class);
-
             assertThat(scalar(statement, """
                     SELECT count(*)
-                      FROM information_schema.role_table_grants
+                      FROM information_schema.tables
                      WHERE table_schema = 'public'
-                       AND table_name =
-                           'push_semantic_calibration_reports'
-                       AND grantee = 'qa_runtime'
-                       AND privilege_type IN ('SELECT', 'INSERT')
-                    """)).isEqualTo(2L);
-            assertThat(scalar(statement, """
-                    SELECT count(*)
-                      FROM information_schema.role_table_grants
-                     WHERE table_schema = 'public'
-                       AND table_name =
-                           'push_semantic_calibration_reports'
-                       AND grantee = 'qa_runtime'
-                       AND privilege_type IN ('UPDATE', 'DELETE')
+                       AND table_name LIKE 'push\\_%' ESCAPE '\\'
+                       AND lower(table_name) LIKE '%calibrat%'
                     """)).isZero();
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM information_schema.columns
+                     WHERE table_schema = 'public'
+                       AND table_name LIKE 'push\\_%' ESCAPE '\\'
+                       AND lower(column_name) LIKE '%calibrat%'
+                    """)).isZero();
+            assertThat(text(statement, """
+                    SELECT lifecycle_state || ':' || family_code
+                      FROM push_evaluator_definitions
+                     WHERE project_id = '%s'
+                       AND evaluator_code = '%s'
+                    """.formatted(
+                    PROJECT_ID,
+                    RETAINED_EVALUATOR_CODE
+            ))).isEqualTo("ACTIVE:TONE_OF_VOICE");
+            assertThat(text(statement, """
+                    SELECT version_number || ':' || quality_state || ':'
+                           || (runtime_configuration_json ->> 'mechanism')
+                      FROM push_evaluator_prompt_versions
+                     WHERE id = '%s'
+                       AND project_id = '%s'
+                       AND evaluator_code = '%s'
+                    """.formatted(
+                    RETAINED_PROMPT_VERSION_ID,
+                    PROJECT_ID,
+                    RETAINED_EVALUATOR_CODE
+            ))).isEqualTo("2:DEVELOPMENT_PASSED:LLM");
+            assertThat(text(statement, """
+                    SELECT current_version_id || ':' || production_version_id
+                      FROM push_evaluator_prompt_definitions
+                     WHERE project_id = '%s'
+                       AND evaluator_code = '%s'
+                    """.formatted(
+                    PROJECT_ID,
+                    RETAINED_EVALUATOR_CODE
+            ))).isEqualTo(
+                    RETAINED_PROMPT_VERSION_ID + ":"
+                            + RETAINED_PROMPT_VERSION_ID
+            );
         }
     }
 
@@ -1114,6 +1126,112 @@ class PushQualityMigrationPostgresTest {
         );
     }
 
+    private static void insertRetainedEvaluatorAndPrompt(
+            Statement statement
+    ) throws SQLException {
+        statement.executeUpdate("""
+                INSERT INTO push_evaluator_definitions (
+                    project_id, evaluator_code, implementation_key,
+                    ownership_kind, lifecycle_state, label, description,
+                    family_code, created_by, created_at, updated_by, updated_at
+                ) VALUES (
+                    '%s', '%s', '%s',
+                    'PACKAGED', 'ACTIVE', 'Migration retained evaluator',
+                    'Must survive the V579 operational cutover',
+                    'TONE_OF_VOICE', 'migration-test', now(),
+                    'migration-test', now()
+                )
+                """.formatted(
+                PROJECT_ID,
+                RETAINED_EVALUATOR_CODE,
+                RETAINED_EVALUATOR_CODE
+        ));
+        statement.executeUpdate("""
+                INSERT INTO push_evaluator_prompt_definitions (
+                    project_id, evaluator_code, family_code, task_type,
+                    definition_revision, current_version_id,
+                    production_version_id, created_by, created_at,
+                    updated_by, updated_at
+                ) VALUES (
+                    '%s', '%s', 'TONE_OF_VOICE',
+                    'CONFIGURABLE_EVALUATOR_EXECUTE', 1, NULL, NULL,
+                    'migration-test', now(), 'migration-test', now()
+                )
+                """.formatted(PROJECT_ID, RETAINED_EVALUATOR_CODE));
+        statement.executeUpdate("""
+                INSERT INTO push_evaluator_prompt_artifacts (
+                    id, project_id, evaluator_code, lifecycle_state,
+                    artifact_locator, plaintext_sha256, plaintext_bytes,
+                    key_version, aad_version, envelope_version,
+                    reservation_token, reserved_at, published_at
+                ) VALUES (
+                    '%s', '%s', '%s', 'PUBLISHED',
+                    'pushquality://migration/retained-prompt', repeat('a', 64),
+                    64, 1, 'push-evaluator-prompt-aad-v1', 1,
+                    gen_random_uuid(), now(), now()
+                )
+                """.formatted(
+                RETAINED_PROMPT_ARTIFACT_ID,
+                PROJECT_ID,
+                RETAINED_EVALUATOR_CODE
+        ));
+        statement.executeUpdate("""
+                INSERT INTO push_evaluator_prompt_versions (
+                    id, project_id, evaluator_code, version_number,
+                    base_version_id, prompt_artifact_id, prompt_digest,
+                    safety_envelope_version, rubric_version, rubric_digest,
+                    output_schema_version, output_schema_digest,
+                    model_binding_mode, model_ref, model_binding_version,
+                    quality_state, protection_json, lint_issues_json,
+                    model_configuration_json, runtime_configuration_json,
+                    idempotency_key_hash, request_fingerprint,
+                    created_by, created_at
+                ) VALUES (
+                    '%s', '%s', '%s', 2,
+                    gen_random_uuid(), '%s', repeat('a', 64),
+                    'safety-envelope-v1', 'rubric-v1', repeat('b', 64),
+                    'configurable-evaluator-v1', repeat('c', 64),
+                    'PROJECT_DEFAULT', NULL, 'model-binding-v1',
+                    'CALIBRATED', '{}', '[]',
+                    '{"temperature":0,"maxOutputTokens":1000}',
+                    '{
+                      "configurationVersion":"push-configurable-evaluator-runtime-v1",
+                      "mechanism":"LLM",
+                      "inputs":[
+                        {"name":"title","source":"TITLE","required":true}
+                      ],
+                      "output":{
+                        "schemaVersion":"configurable-evaluator-v1",
+                        "allowedOutcomes":["COMPLIANT","VIOLATION"],
+                        "evidenceRequired":true
+                      },
+                      "failureAction":"MARK_FAILED"
+                    }',
+                    repeat('d', 64), repeat('e', 64),
+                    'migration-test', now()
+                )
+                """.formatted(
+                RETAINED_PROMPT_VERSION_ID,
+                PROJECT_ID,
+                RETAINED_EVALUATOR_CODE,
+                RETAINED_PROMPT_ARTIFACT_ID
+        ));
+        statement.executeUpdate("""
+                UPDATE push_evaluator_prompt_definitions
+                   SET current_version_id = '%s',
+                       production_version_id = '%s',
+                       definition_revision = 2,
+                       updated_at = clock_timestamp()
+                 WHERE project_id = '%s'
+                   AND evaluator_code = '%s'
+                """.formatted(
+                RETAINED_PROMPT_VERSION_ID,
+                RETAINED_PROMPT_VERSION_ID,
+                PROJECT_ID,
+                RETAINED_EVALUATOR_CODE
+        ));
+    }
+
     private static ClaimedJob claimedRowJob(
             RowEvaluationFixture fixture,
             UUID leaseToken,
@@ -1148,7 +1266,6 @@ class PushQualityMigrationPostgresTest {
                 1,
                 "rules-v1",
                 "a".repeat(64),
-                null,
                 null,
                 null,
                 null,

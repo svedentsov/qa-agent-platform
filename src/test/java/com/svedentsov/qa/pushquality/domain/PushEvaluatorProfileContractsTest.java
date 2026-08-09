@@ -1,0 +1,127 @@
+package com.svedentsov.qa.pushquality.domain;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
+        .EvaluatorBinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
+        .EvaluatorPromptLineage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .InputSource;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .InputVariable;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
+        .ReferenceType;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
+        .SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class PushEvaluatorProfileContractsTest {
+
+    private static final UUID EVALUATOR_VERSION_ID = UUID.fromString(
+            "20000000-0000-0000-0000-000000000001"
+    );
+    private static final UUID REFERENCE_VERSION_ID = UUID.fromString(
+            "30000000-0000-0000-0000-000000000001"
+    );
+
+    @Test
+    void promptLineageMatchesBindingsAfterJsonRoundTrip() throws Exception {
+        List<EvaluatorBinding> bindings = List.of(binding(
+                ReferenceType.BRAND_DICTIONARY,
+                REFERENCE_VERSION_ID
+        ));
+        EvaluatorPromptLineage lineage = EvaluatorPromptLineage.materialized(
+                bindings,
+                "c".repeat(64)
+        );
+        ObjectMapper objectMapper = new ObjectMapper()
+                .findAndRegisterModules();
+
+        List<EvaluatorBinding> restored = objectMapper.readValue(
+                objectMapper.writeValueAsBytes(bindings),
+                new TypeReference<List<EvaluatorBinding>>() { }
+        );
+
+        assertThat(restored).isEqualTo(bindings);
+        assertThat(lineage.matchesBindings(restored)).isTrue();
+    }
+
+    @Test
+    void promptLineageIncludesExactProjectReferenceTypeAndVersion() {
+        List<EvaluatorBinding> bindings = List.of(binding(
+                ReferenceType.BRAND_DICTIONARY,
+                REFERENCE_VERSION_ID
+        ));
+        EvaluatorPromptLineage lineage = EvaluatorPromptLineage.materialized(
+                bindings,
+                "c".repeat(64)
+        );
+
+        assertThat(lineage.matchesBindings(List.of(binding(
+                ReferenceType.EDITORIAL_LEXICON,
+                REFERENCE_VERSION_ID
+        )))).isFalse();
+        assertThat(lineage.matchesBindings(List.of(binding(
+                ReferenceType.BRAND_DICTIONARY,
+                UUID.fromString(
+                        "30000000-0000-0000-0000-000000000099"
+                )
+        )))).isFalse();
+    }
+
+    private static EvaluatorBinding binding(
+            ReferenceType referenceType,
+            UUID referenceVersionId
+    ) {
+        RuntimeConfiguration execution = new RuntimeConfiguration(
+                RuntimeConfiguration.VERSION,
+                ExecutionMechanism.LLM,
+                List.of(
+                        new InputVariable(
+                                "title",
+                                InputSource.TITLE,
+                                true
+                        ),
+                        new InputVariable(
+                                "dictionary",
+                                InputSource.PROJECT_REFERENCE,
+                                true,
+                                referenceType,
+                                referenceVersionId
+                        )
+                ),
+                new OutputConfiguration(
+                        "configurable-evaluator-v1",
+                        Set.of("REVIEW", "VIOLATION", "COMPLIANT"),
+                        true
+                ),
+                FailureAction.MARK_FAILED
+        );
+        return new EvaluatorBinding(
+                "TOV_PROJECT_DICTIONARY",
+                "TONE_OF_VOICE",
+                CONFIGURABLE_EVALUATOR_EXECUTE,
+                EVALUATOR_VERSION_ID,
+                4,
+                "a".repeat(64),
+                "evaluator-version:" + EVALUATOR_VERSION_ID + ":4",
+                "b".repeat(64),
+                execution
+        );
+    }
+}

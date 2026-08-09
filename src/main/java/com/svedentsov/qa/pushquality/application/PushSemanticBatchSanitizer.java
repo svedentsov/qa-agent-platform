@@ -10,6 +10,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -58,6 +60,22 @@ public final class PushSemanticBatchSanitizer {
                 );
             }
         }
+        if (input instanceof ConfigurableEvaluatorTaskInput evaluator
+                && evaluator.items().stream().anyMatch(ruleItem ->
+                        ruleItem.referenceMaterials().stream()
+                                .flatMap(material -> material.entries().stream())
+                                .anyMatch(entry ->
+                                        containsSensitiveLiteral(entry.term())
+                                                || (entry.value() != null
+                                                && containsSensitiveLiteral(entry.value()))
+                                                || (entry.note() != null
+                                                && containsSensitiveLiteral(entry.note()))
+                                )
+                )) {
+            throw new SemanticBatchRejectedException(
+                    RejectionReason.SENSITIVE_CONTENT
+            );
+        }
         return input;
     }
 
@@ -66,6 +84,11 @@ public final class PushSemanticBatchSanitizer {
     ) {
         return switch (input) {
             case ContentTaskInput content -> content.items();
+            case ConfigurableEvaluatorTaskInput evaluator ->
+                    evaluator.items().stream()
+                            .map(item -> item.content())
+                            .distinct()
+                            .toList();
             case FindingVerifyTaskInput verification ->
                     List.of(verification.item());
             case RemediationTaskInput remediation ->

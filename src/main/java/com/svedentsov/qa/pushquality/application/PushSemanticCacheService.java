@@ -22,6 +22,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .RemediationPlanOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneSafetyOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -288,6 +290,22 @@ public final class PushSemanticCacheService {
                                     result.status()
                             ))
                             .toList()
+            );
+            // Configurable evaluator outcomes do not share the legacy
+            // ItemResultStatus reducer. Preserve exact coverage, but deny
+            // cache admission until a versioned terminal policy exists.
+            case ConfigurableEvaluatorOutput value -> new OutputCoverage(
+                    value.results().stream()
+                            .map(result -> result.itemRef())
+                            .sorted()
+                            .toList(),
+                    value.results().stream()
+                            .map(result -> result.contentHash())
+                            .sorted()
+                            .toList(),
+                    true,
+                    false,
+                    false
             );
             case FindingVerifyOutput value -> coverage(List.of(
                     new ReferenceStatus(

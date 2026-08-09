@@ -83,8 +83,6 @@ public class PostgresPushAgentOpsScorecardQueryRepository
                                lineage.rubric_version,
                                lineage.model_capability_profile_version,
                                lineage.model_fingerprint,
-                               lineage.calibration_profile_version,
-                               lineage.calibration_status,
                                lineage.recommendation_policy_version,
                                related_alert.id AS alert_id,
                                related_alert.severity AS alert_severity,
@@ -109,8 +107,6 @@ public class PostgresPushAgentOpsScorecardQueryRepository
                                      evaluation
                                          .model_capability_profile_version,
                                      evaluation.model_fingerprint,
-                                     evaluation.calibration_profile_version,
-                                     evaluation.calibration_status,
                                      evaluation.recommendation_policy_version
                                 FROM push_row_evaluations evaluation
                                WHERE evaluation.project_id = run.project_id
@@ -161,11 +157,6 @@ public class PostgresPushAgentOpsScorecardQueryRepository
                                 String.class
                         ),
                         row.get("model_fingerprint", String.class),
-                        row.get(
-                                "calibration_profile_version",
-                                String.class
-                        ),
-                        row.get("calibration_status", String.class),
                         row.get(
                                 "recommendation_policy_version",
                                 String.class
@@ -333,8 +324,6 @@ public class PostgresPushAgentOpsScorecardQueryRepository
                         head.rubricVersion(),
                         head.modelCapabilityProfileVersion(),
                         head.modelFingerprint(),
-                        head.calibrationProfileVersion(),
-                        head.calibrationStatus(),
                         head.recommendationPolicyVersion(),
                         head.sourceSha256(),
                         head.configFingerprint(),
@@ -404,8 +393,6 @@ public class PostgresPushAgentOpsScorecardQueryRepository
             String rubricVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
-            String calibrationStatus,
             String recommendationPolicyVersion,
             String sourceSha256,
             String configFingerprint,

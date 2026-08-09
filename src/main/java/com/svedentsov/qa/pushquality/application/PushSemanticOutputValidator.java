@@ -14,6 +14,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .RemediationPlanOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneSafetyOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
@@ -22,6 +24,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .RemediationTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,7 +64,9 @@ public final class PushSemanticOutputValidator {
             case FINDING_VERIFY -> VERSION
                     + "+" + PushSemanticDeterministicVerificationProjector
                     .VERSION;
-            default -> VERSION;
+            case CONFIGURABLE_EVALUATOR_EXECUTE -> VERSION;
+            case TONE_SAFETY_CLASSIFY -> VERSION;
+            case REMEDIATION_PLAN -> VERSION;
         };
     }
 
@@ -252,6 +258,8 @@ public final class PushSemanticOutputValidator {
         return switch (input) {
             case ContentTaskInput content ->
                     contentReferences(content, output);
+            case ConfigurableEvaluatorTaskInput evaluator ->
+                    configurableEvaluatorReferences(evaluator, output);
             case FindingVerifyTaskInput verification -> {
                 var typed = requireType(
                         output,
@@ -307,6 +315,89 @@ public final class PushSemanticOutputValidator {
         };
     }
 
+    private static List<ExpectedReference> configurableEvaluatorReferences(
+            ConfigurableEvaluatorTaskInput input,
+            PushSemanticTaskOutput output
+    ) {
+        ConfigurableEvaluatorOutput typed = requireType(
+                output,
+                ConfigurableEvaluatorOutput.class
+        );
+        if (!typed.evaluatorGroup().equals(input.evaluatorGroup())) {
+            throw rejected("CONFIGURABLE_EVALUATOR_GROUP_MISMATCH");
+        }
+        if (!typed.evaluatorVersion().equals(input.evaluatorVersion())) {
+            throw rejected("CONFIGURABLE_EVALUATOR_VERSION_MISMATCH");
+        }
+        if (typed.results().size() != input.items().size()) {
+            throw rejected("CONFIGURABLE_EVALUATOR_RESULT_COUNT_MISMATCH");
+        }
+
+        Map<String, com.svedentsov.qa.pushquality.domain
+                .PushSemanticOutputContracts.ConfigurableEvaluatorResult> actual =
+                new LinkedHashMap<>();
+        typed.results().forEach(result -> {
+            if (actual.put(result.itemRef(), result) != null) {
+                throw rejected("DUPLICATE_EVALUATOR_ITEM_REFERENCE");
+            }
+        });
+
+        return input.items().stream()
+                .map(item -> {
+                    var result = actual.get(item.itemRef());
+                    if (result == null) {
+                        throw rejected(
+                                "EVALUATOR_ITEM_REFERENCE_MISMATCH"
+                        );
+                    }
+                    if (!result.contentHash().equals(item.contentHash())) {
+                        throw rejected("EVALUATOR_CONTENT_HASH_MISMATCH");
+                    }
+                    if (!result.ruleCode().equals(item.ruleCode())) {
+                        throw rejected("CONFIGURABLE_EVALUATOR_CODE_MISMATCH");
+                    }
+                    if (!input.runtimeConfiguration().output()
+                            .allowedOutcomes().contains(
+                                    result.outcome().name()
+                            )) {
+                        throw rejected(
+                                "CONFIGURABLE_EVALUATOR_OUTCOME_NOT_ALLOWED"
+                        );
+                    }
+                    boolean negative = result.outcome()
+                            == com.svedentsov.qa.pushquality.domain
+                            .PushSemanticOutputContracts.EvaluatorOutcome
+                            .MINOR_DEVIATION
+                            || result.outcome()
+                            == com.svedentsov.qa.pushquality.domain
+                            .PushSemanticOutputContracts.EvaluatorOutcome
+                            .MAJOR_DEVIATION
+                            || result.outcome()
+                            == com.svedentsov.qa.pushquality.domain
+                            .PushSemanticOutputContracts.EvaluatorOutcome
+                            .VIOLATION;
+                    if (negative && input.runtimeConfiguration().output()
+                            .evidenceRequired() && result.evidence() == null) {
+                        throw rejected(
+                                "CONFIGURABLE_EVALUATOR_EVIDENCE_REQUIRED"
+                        );
+                    }
+                    if (result.evidence() != null
+                            && !item.evidenceWindows().contains(
+                            result.evidence())) {
+                        throw rejected(
+                                "EVALUATOR_EVIDENCE_WINDOW_MISMATCH"
+                        );
+                    }
+                    return new ExpectedReference(
+                            item.itemRef(),
+                            item.contentHash(),
+                            null
+                    );
+                })
+                .toList();
+    }
+
     private static List<ExpectedReference> contentReferences(
             ContentTaskInput input,
             PushSemanticTaskOutput output
@@ -336,7 +427,13 @@ public final class PushSemanticOutputValidator {
                             ))
                             .toList()
             );
-            default -> throw rejected("CONTENT_OUTPUT_TYPE_MISMATCH");
+            case ConfigurableEvaluatorOutput ignored ->
+                    throw rejected("CONTENT_OUTPUT_TYPE_MISMATCH");
+            case com.svedentsov.qa.pushquality.domain
+                    .PushSemanticOutputContracts.FindingVerifyOutput ignored ->
+                    throw rejected("CONTENT_OUTPUT_TYPE_MISMATCH");
+            case RemediationPlanOutput ignored ->
+                    throw rejected("CONTENT_OUTPUT_TYPE_MISMATCH");
         };
         if (actual.size() != input.items().size()) {
             throw rejected("CONTENT_RESULT_COUNT_MISMATCH");

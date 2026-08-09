@@ -46,7 +46,6 @@ public final class PushSemanticClusteringProfileResolver {
                 ),
                 hash(configuration, "embeddingModelDigest"),
                 text(configuration, "normalizationVersion"),
-                hash(configuration, "calibrationManifestDigest"),
                 integer(configuration, "dimensions"),
                 integer(configuration, "embeddingBatchSize"),
                 integer(configuration, "candidatePageSize")

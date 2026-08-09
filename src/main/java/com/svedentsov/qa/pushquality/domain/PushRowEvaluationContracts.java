@@ -11,10 +11,6 @@ import com.svedentsov.qa.pushquality.domain.PushIngestionContracts
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
         .SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .CalibrationMetadata;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .CalibrationStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 
@@ -277,7 +273,6 @@ public final class PushRowEvaluationContracts {
             String rubricVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
             String recommendationPolicyVersion
     ) {
 
@@ -286,9 +281,7 @@ public final class PushRowEvaluationContracts {
             if (available != (rubricVersion != null)
                     || available
                     != (modelCapabilityProfileVersion != null)
-                    || available != (modelFingerprint != null)
-                    || available
-                    != (calibrationProfileVersion != null)) {
+                    || available != (modelFingerprint != null)) {
                 throw new IllegalArgumentException(
                         "semantic version pins must be complete or unavailable"
                 );
@@ -310,11 +303,6 @@ public final class PushRowEvaluationContracts {
                         80
                 );
                 requireHash(modelFingerprint, "modelFingerprint");
-                calibrationProfileVersion = bounded(
-                        calibrationProfileVersion,
-                        "calibrationProfileVersion",
-                        80
-                );
             }
             recommendationPolicyVersion = bounded(
                     recommendationPolicyVersion,
@@ -448,7 +436,6 @@ public final class PushRowEvaluationContracts {
             String rubricVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
             String recommendationPolicyVersion,
             UUID approvalId,
             String campaignType,
@@ -509,11 +496,6 @@ public final class PushRowEvaluationContracts {
             if (modelFingerprint != null) {
                 requireHash(modelFingerprint, "modelFingerprint");
             }
-            calibrationProfileVersion = optionalBounded(
-                    calibrationProfileVersion,
-                    "calibrationProfileVersion",
-                    80
-            );
             recommendationPolicyVersion = bounded(
                     recommendationPolicyVersion,
                     "recommendationPolicyVersion",
@@ -585,115 +567,128 @@ public final class PushRowEvaluationContracts {
         }
     }
 
-    public enum ProfileEvaluationStatus {
-        CALCULATED,
-        NOT_APPLICABLE,
-        UNAVAILABLE
+    /**
+     * Outcome of one exact evaluator binding in a frozen evaluator execution plan.
+     * Unlike the legacy profile score projection, more than one evaluator may
+     * share a task type, so identity is always the evaluator code/version.
+     */
+    public enum EvaluatorResultStatus {
+        COMPLETED,
+        ABSTAINED,
+        SKIPPED,
+        UNAVAILABLE,
+        FAILED
     }
 
-    public enum PromptBindingStatus {
-        MATCH,
-        MISMATCH,
-        NOT_CALLED
-    }
-
-    /** One user-visible profile check with reproducible scoring provenance. */
-    public record ProfileEvaluationResult(
-            String code,
+    /**
+     * Safe evaluator-owned result envelope for evaluator run lineage. It intentionally
+     * contains only pinned identity and bounded result facts; raw prompts,
+     * provider payloads and model reasoning remain outside this projection.
+     */
+    public record EvaluatorResultEnvelope(
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            String definitionDigest,
+            String familyCode,
             SemanticTaskType taskType,
-            ProfileEvaluationStatus status,
+            EvaluatorResultStatus status,
+            boolean applicable,
+            String resultSchemaVersion,
+            String outcomeCode,
+            String safeSummaryCode,
             BigDecimal score,
-            int configuredWeightPercent,
-            BigDecimal effectiveWeightPercent,
-            BigDecimal contribution,
-            int acceptedFindingCount,
-            int candidateCount,
-            String formulaCode,
-            String explanationCode,
-            String expectedPromptVersion,
-            String expectedPromptDigest,
-            String actualPromptVersion,
-            String actualPromptDigest,
-            PromptBindingStatus promptBindingStatus
+            BigDecimal scoreContribution,
+            BigDecimal penaltyContribution,
+            String decisionAuthority
     ) {
 
-        public ProfileEvaluationResult {
-            code = bounded(code, "code", 80);
-            taskType = Objects.requireNonNull(taskType, "taskType");
-            status = Objects.requireNonNull(status, "status");
-            if (configuredWeightPercent < 0
-                    || configuredWeightPercent > 100
-                    || acceptedFindingCount < 0
-                    || candidateCount < 0
-                    || acceptedFindingCount > candidateCount) {
+        public static final String RESULT_SCHEMA_VERSION =
+                "push-evaluator-result-envelope-v1";
+
+        public EvaluatorResultEnvelope {
+            evaluatorCode = evaluatorCode(evaluatorCode);
+            Objects.requireNonNull(evaluatorVersionId, "evaluatorVersionId");
+            if (evaluatorVersion < 1) {
                 throw new IllegalArgumentException(
-                        "profile evaluation counters are invalid"
+                        "evaluatorVersion must be positive"
                 );
             }
-            formulaCode = machineCode(formulaCode, "formulaCode");
-            explanationCode = machineCode(
-                    explanationCode,
-                    "explanationCode"
+            requireHash(definitionDigest, "definitionDigest");
+            familyCode = familyCode(familyCode);
+            taskType = Objects.requireNonNull(taskType, "taskType");
+            status = Objects.requireNonNull(status, "status");
+            if ((status == EvaluatorResultStatus.SKIPPED) != !applicable) {
+                throw new IllegalArgumentException(
+                        "evaluator applicability does not match status"
+                );
+            }
+            if (!RESULT_SCHEMA_VERSION.equals(resultSchemaVersion)) {
+                throw new IllegalArgumentException(
+                        "unsupported evaluator result schema"
+                );
+            }
+            if (outcomeCode != null) {
+                outcomeCode = machineCode(outcomeCode, "outcomeCode");
+            }
+            safeSummaryCode = machineCode(
+                    safeSummaryCode,
+                    "safeSummaryCode"
             );
-            expectedPromptVersion = bounded(
-                    expectedPromptVersion,
-                    "expectedPromptVersion",
-                    160
+            decisionAuthority = machineCode(
+                    decisionAuthority,
+                    "decisionAuthority"
             );
-            requireHash(expectedPromptDigest, "expectedPromptDigest");
-            promptBindingStatus = Objects.requireNonNull(
-                    promptBindingStatus,
-                    "promptBindingStatus"
-            );
-            if (promptBindingStatus == PromptBindingStatus.NOT_CALLED) {
-                if (actualPromptVersion != null
-                        || actualPromptDigest != null) {
+            if (status != EvaluatorResultStatus.COMPLETED) {
+                if (score != null || scoreContribution != null
+                        || penaltyContribution != null) {
                     throw new IllegalArgumentException(
-                            "not-called evaluation has an actual prompt"
+                            "non-completed evaluator cannot contribute"
+                    );
+                }
+                if (status != EvaluatorResultStatus.ABSTAINED
+                        && outcomeCode != null) {
+                    throw new IllegalArgumentException(
+                            "unfinished evaluator cannot carry an outcome"
                     );
                 }
             } else {
-                actualPromptVersion = bounded(
-                        actualPromptVersion,
-                        "actualPromptVersion",
-                        160
+                score = optionalPercentage(score, "score");
+                scoreContribution = optionalPercentage(
+                        scoreContribution,
+                        "scoreContribution"
                 );
-                requireHash(actualPromptDigest, "actualPromptDigest");
-                boolean matches = expectedPromptVersion.equals(
-                        actualPromptVersion
-                ) && expectedPromptDigest.equals(actualPromptDigest);
-                if (matches != (promptBindingStatus
-                        == PromptBindingStatus.MATCH)) {
-                    throw new IllegalArgumentException(
-                            "profile prompt comparison is inconsistent"
-                    );
-                }
-            }
-            if (status == ProfileEvaluationStatus.CALCULATED) {
-                score = percentage(score, "score");
-                effectiveWeightPercent = percentage(
-                        effectiveWeightPercent,
-                        "effectiveWeightPercent"
-                );
-                contribution = percentage(
-                        contribution,
-                        "contribution"
-                );
-            } else if (score != null
-                    || effectiveWeightPercent != null
-                    || contribution != null) {
-                throw new IllegalArgumentException(
-                        "non-calculated evaluation cannot contribute"
+                penaltyContribution = optionalPercentage(
+                        penaltyContribution,
+                        "penaltyContribution"
                 );
             }
         }
 
-        private static BigDecimal percentage(
+        private static String evaluatorCode(String value) {
+            String normalized = bounded(value, "evaluatorCode", 120);
+            if (!normalized.matches("[A-Z][A-Z0-9_]*")) {
+                throw new IllegalArgumentException("evaluatorCode is invalid");
+            }
+            return normalized;
+        }
+
+        private static String familyCode(String value) {
+            String normalized = bounded(value, "familyCode", 80);
+            if (!normalized.matches("[A-Z][A-Z0-9_]*")) {
+                throw new IllegalArgumentException("familyCode is invalid");
+            }
+            return normalized;
+        }
+
+        private static BigDecimal optionalPercentage(
                 BigDecimal value,
                 String field
         ) {
-            if (value == null
-                    || value.compareTo(BigDecimal.ZERO) < 0
+            if (value == null) {
+                return null;
+            }
+            if (value.compareTo(BigDecimal.ZERO) < 0
                     || value.compareTo(BigDecimal.valueOf(100)) > 0) {
                 throw new IllegalArgumentException(
                         field + " must be within [0, 100]"
@@ -703,11 +698,7 @@ public final class PushRowEvaluationContracts {
         }
     }
 
-    /**
-     * Safe row-level semantic projection. PARTIAL is reserved for incomplete
-     * untrusted work. UNCALIBRATED means the full verifier/reducer/remediation
-     * path completed, but accepted findings remain advisory and require review.
-     */
+    /** Stable facade for the extracted semantic policy. */
     public record SemanticCompletion(
             SemanticState state,
             CacheStatus cacheStatus,
@@ -716,323 +707,125 @@ public final class PushRowEvaluationContracts {
             String rubricVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
-            CalibrationStatus calibrationStatus,
-            java.math.BigDecimal calibratedReliability,
             String failureCode,
             int acceptedFindingCount,
             boolean freshVerificationRequired,
             boolean reviewRequired,
-            List<ProfileEvaluationResult> profileEvaluations
+            List<EvaluatorResultEnvelope> evaluatorResults
     ) {
 
         public SemanticCompletion {
-            Objects.requireNonNull(state, "state");
-            cacheStatus = Objects.requireNonNull(
-                    cacheStatus,
-                    "cacheStatus"
+            var normalized = new SemanticCompletionPolicy(
+                    state, cacheStatus, latestSemanticExecutionId,
+                    promptVersion, rubricVersion,
+                    modelCapabilityProfileVersion, modelFingerprint,
+                    failureCode,
+                    acceptedFindingCount, freshVerificationRequired,
+                    reviewRequired, evaluatorResults
             );
-            calibrationStatus = Objects.requireNonNull(
-                    calibrationStatus,
-                    "calibrationStatus"
-            );
-            profileEvaluations = List.copyOf(
-                    profileEvaluations == null
-                            ? List.of()
-                            : profileEvaluations
-            );
-            if (profileEvaluations.stream()
-                    .map(ProfileEvaluationResult::taskType)
-                    .distinct()
-                    .count() != profileEvaluations.size()
-                    || !profileEvaluations.isEmpty()
-                    && profileEvaluations.size()
-                    != SemanticTaskType.values().length) {
-                throw new IllegalArgumentException(
-                        "profile evaluation result coverage is invalid"
-                );
-            }
-            if (state == SemanticState.NOT_REQUESTED) {
-                if (latestSemanticExecutionId != null
-                        || promptVersion != null
-                        || rubricVersion != null
-                        || modelCapabilityProfileVersion != null
-                        || modelFingerprint != null
-                        || calibrationProfileVersion != null
-                        || calibrationStatus
-                        != CalibrationStatus.NOT_APPLICABLE
-                        || calibratedReliability != null
-                        || failureCode != null
-                        || acceptedFindingCount != 0
-                        || freshVerificationRequired
-                        || reviewRequired
-                        || !profileEvaluations.isEmpty()) {
-                    throw new IllegalArgumentException(
-                            "not-requested semantic completion is invalid"
-                    );
-                }
-            } else if (state != SemanticState.PARTIAL
-                    && state != SemanticState.UNCALIBRATED
-                    && state != SemanticState.COMPLETED) {
-                throw new IllegalArgumentException(
-                        "semantic completion state is unsupported"
-                );
-            } else {
-                promptVersion = bounded(
-                        promptVersion,
-                        "promptVersion",
-                        80
-                );
-                rubricVersion = bounded(
-                        rubricVersion,
-                        "rubricVersion",
-                        80
-                );
-                modelCapabilityProfileVersion = bounded(
-                        modelCapabilityProfileVersion,
-                        "modelCapabilityProfileVersion",
-                        80
-                );
-                if (modelFingerprint != null) {
-                    requireHash(
-                            modelFingerprint,
-                            "modelFingerprint"
-                    );
-                }
-                calibrationProfileVersion = bounded(
-                        calibrationProfileVersion,
-                        "calibrationProfileVersion",
-                        80
-                );
-                CalibrationMetadata calibration =
-                        new CalibrationMetadata(
-                                calibrationStatus,
-                                calibratedReliability,
-                                calibrationProfileVersion
-                        );
-                calibratedReliability =
-                        calibration.calibratedReliability();
-                if (failureCode != null) {
-                    failureCode = machineCode(
-                            failureCode,
-                            "failureCode"
-                    );
-                }
-                if (state == SemanticState.PARTIAL) {
-                    if (acceptedFindingCount != 0
-                            || !freshVerificationRequired
-                            || !reviewRequired
-                            || calibrationStatus
-                            != CalibrationStatus.UNCALIBRATED) {
-                        throw new IllegalArgumentException(
-                                "partial semantic candidates "
-                                        + "must remain untrusted"
-                        );
-                    }
-                } else if (acceptedFindingCount < 0
-                        || freshVerificationRequired
-                        || failureCode != null
-                        || state == SemanticState.UNCALIBRATED
-                        != (calibrationStatus
-                        == CalibrationStatus.UNCALIBRATED)
-                        || reviewRequired
-                        != (calibrationStatus
-                        != CalibrationStatus.CALIBRATED)
-                        || state == SemanticState.COMPLETED
-                        && calibrationStatus
-                        != CalibrationStatus.CALIBRATED
-                        && calibrationStatus
-                        != CalibrationStatus.DEGRADED) {
-                    throw new IllegalArgumentException(
-                            "uncalibrated semantic completion is invalid"
-                    );
-                }
-            }
+            state = normalized.state();
+            cacheStatus = normalized.cacheStatus();
+            latestSemanticExecutionId = normalized.latestSemanticExecutionId();
+            promptVersion = normalized.promptVersion();
+            rubricVersion = normalized.rubricVersion();
+            modelCapabilityProfileVersion =
+                    normalized.modelCapabilityProfileVersion();
+            modelFingerprint = normalized.modelFingerprint();
+            failureCode = normalized.failureCode();
+            acceptedFindingCount = normalized.acceptedFindingCount();
+            freshVerificationRequired =
+                    normalized.freshVerificationRequired();
+            reviewRequired = normalized.reviewRequired();
+            evaluatorResults = normalized.evaluatorResults();
         }
 
         public static SemanticCompletion notRequested() {
-            return new SemanticCompletion(
-                    SemanticState.NOT_REQUESTED,
-                    CacheStatus.MISS,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    CalibrationStatus.NOT_APPLICABLE,
-                    null,
-                    null,
-                    0,
-                    false,
-                    false,
-                    List.of()
-            );
+            return from(SemanticCompletionPolicy.notRequested());
         }
 
         public static SemanticCompletion partial(
-                UUID latestSemanticExecutionId,
-                String promptVersion,
-                String rubricVersion,
-                String modelCapabilityProfileVersion,
+                UUID executionId, String promptVersion,
+                String rubricVersion, String capabilityVersion,
                 String modelFingerprint,
-                String calibrationProfileVersion,
                 String failureCode
         ) {
-            return partial(
-                    latestSemanticExecutionId,
-                    promptVersion,
-                    rubricVersion,
-                    modelCapabilityProfileVersion,
-                    modelFingerprint,
-                    calibrationProfileVersion,
-                    failureCode,
-                    CacheStatus.MISS
-            );
+            return from(SemanticCompletionPolicy.partial(
+                    executionId, promptVersion, rubricVersion,
+                    capabilityVersion, modelFingerprint,
+                    failureCode, CacheStatus.MISS
+            ));
         }
 
         public static SemanticCompletion partial(
-                UUID latestSemanticExecutionId,
-                String promptVersion,
-                String rubricVersion,
-                String modelCapabilityProfileVersion,
+                UUID executionId, String promptVersion,
+                String rubricVersion, String capabilityVersion,
                 String modelFingerprint,
-                String calibrationProfileVersion,
                 String failureCode,
                 CacheStatus cacheStatus
         ) {
-            return new SemanticCompletion(
-                    SemanticState.PARTIAL,
-                    cacheStatus,
-                    latestSemanticExecutionId,
-                    promptVersion,
-                    rubricVersion,
-                    modelCapabilityProfileVersion,
-                    modelFingerprint,
-                    calibrationProfileVersion,
-                    CalibrationStatus.UNCALIBRATED,
-                    null,
-                    failureCode,
-                    0,
-                    true,
-                    true,
-                    List.of()
-            );
-        }
-
-        public static SemanticCompletion uncalibrated(
-                UUID latestSemanticExecutionId,
-                String promptVersion,
-                String rubricVersion,
-                String modelCapabilityProfileVersion,
-                String modelFingerprint,
-                String calibrationProfileVersion,
-                int acceptedFindingCount
-        ) {
-            return new SemanticCompletion(
-                    SemanticState.UNCALIBRATED,
-                    CacheStatus.MISS,
-                    latestSemanticExecutionId,
-                    promptVersion,
-                    rubricVersion,
-                    modelCapabilityProfileVersion,
-                    modelFingerprint,
-                    calibrationProfileVersion,
-                    CalibrationStatus.UNCALIBRATED,
-                    null,
-                    null,
-                    acceptedFindingCount,
-                    false,
-                    true,
-                    List.of()
-            );
+            return from(SemanticCompletionPolicy.partial(
+                    executionId, promptVersion, rubricVersion,
+                    capabilityVersion, modelFingerprint,
+                    failureCode, cacheStatus
+            ));
         }
 
         public static SemanticCompletion evaluated(
-                UUID latestSemanticExecutionId,
-                String promptVersion,
-                String rubricVersion,
-                String modelCapabilityProfileVersion,
+                UUID executionId, String promptVersion,
+                String rubricVersion, String capabilityVersion,
                 String modelFingerprint,
-                CalibrationMetadata calibration,
                 int acceptedFindingCount
         ) {
-            return evaluated(
-                    latestSemanticExecutionId,
-                    promptVersion,
-                    rubricVersion,
-                    modelCapabilityProfileVersion,
-                    modelFingerprint,
-                    calibration,
-                    acceptedFindingCount,
-                    CacheStatus.MISS
-            );
+            return from(SemanticCompletionPolicy.evaluated(
+                    executionId, promptVersion, rubricVersion,
+                    capabilityVersion, modelFingerprint,
+                    acceptedFindingCount, CacheStatus.MISS,
+                    List.of()
+            ));
         }
 
         public static SemanticCompletion evaluated(
-                UUID latestSemanticExecutionId,
-                String promptVersion,
-                String rubricVersion,
-                String modelCapabilityProfileVersion,
+                UUID executionId, String promptVersion,
+                String rubricVersion, String capabilityVersion,
                 String modelFingerprint,
-                CalibrationMetadata calibration,
                 int acceptedFindingCount,
                 CacheStatus cacheStatus
         ) {
-            return evaluated(
-                    latestSemanticExecutionId,
-                    promptVersion,
-                    rubricVersion,
-                    modelCapabilityProfileVersion,
-                    modelFingerprint,
-                    calibration,
-                    acceptedFindingCount,
-                    cacheStatus,
+            return from(SemanticCompletionPolicy.evaluated(
+                    executionId, promptVersion, rubricVersion,
+                    capabilityVersion, modelFingerprint,
+                    acceptedFindingCount, cacheStatus,
                     List.of()
-            );
+            ));
         }
 
         public static SemanticCompletion evaluated(
-                UUID latestSemanticExecutionId,
-                String promptVersion,
-                String rubricVersion,
-                String modelCapabilityProfileVersion,
+                UUID executionId, String promptVersion,
+                String rubricVersion, String capabilityVersion,
                 String modelFingerprint,
-                CalibrationMetadata calibration,
                 int acceptedFindingCount,
                 CacheStatus cacheStatus,
-                List<ProfileEvaluationResult> profileEvaluations
+                List<EvaluatorResultEnvelope> evaluatorResults
         ) {
-            CalibrationMetadata required = Objects.requireNonNull(
-                    calibration,
-                    "calibration"
-            );
-            if (required.calibrationStatus()
-                    == CalibrationStatus.NOT_APPLICABLE) {
-                throw new IllegalArgumentException(
-                        "semantic evaluation requires model calibration"
-                );
-            }
+            return from(SemanticCompletionPolicy.evaluated(
+                    executionId, promptVersion, rubricVersion,
+                    capabilityVersion, modelFingerprint,
+                    acceptedFindingCount, cacheStatus, evaluatorResults
+            ));
+        }
+
+        private static SemanticCompletion from(
+                SemanticCompletionPolicy value
+        ) {
             return new SemanticCompletion(
-                    required.calibrationStatus()
-                            == CalibrationStatus.UNCALIBRATED
-                            ? SemanticState.UNCALIBRATED
-                            : SemanticState.COMPLETED,
-                    cacheStatus,
-                    latestSemanticExecutionId,
-                    promptVersion,
-                    rubricVersion,
-                    modelCapabilityProfileVersion,
-                    modelFingerprint,
-                    required.calibrationProfileVersion(),
-                    required.calibrationStatus(),
-                    required.calibratedReliability(),
-                    null,
-                    acceptedFindingCount,
-                    false,
-                    required.calibrationStatus()
-                            != CalibrationStatus.CALIBRATED,
-                    profileEvaluations
+                    value.state(), value.cacheStatus(),
+                    value.latestSemanticExecutionId(), value.promptVersion(),
+                    value.rubricVersion(),
+                    value.modelCapabilityProfileVersion(),
+                    value.modelFingerprint(),
+                    value.failureCode(), value.acceptedFindingCount(),
+                    value.freshVerificationRequired(), value.reviewRequired(),
+                    value.evaluatorResults()
             );
         }
     }

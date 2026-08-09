@@ -184,7 +184,7 @@ class PushCorrectedRunServiceTest {
                 PARENT_RUN_ID,
                 ROW_ID,
                 "\"push-decision-7\"",
-                "push-op-v3:corrected-run:g4:"
+                "push-op-v1:corrected-run:g4:"
                         + "63000000-0000-0000-0000-000000000004",
                 new Request(
                         ROW_EVALUATION_ID,

@@ -1,5 +1,7 @@
 package com.svedentsov.qa.pushquality.domain;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ClaimCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -8,10 +10,18 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .LanguageDimensionSignal;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleGroup;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
         .ReferenceKind;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
+        .ReferenceType;
+import com.svedentsov.qa.pushquality.domain
+        .PushProjectDictionaryContracts.DictionaryEntry;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
@@ -25,15 +35,15 @@ import java.util.Set;
 public final class PushSemanticPromptContracts {
 
     public static final String ENVELOPE_VERSION =
-            "push-semantic-untrusted-data-v5";
+            "push-semantic-untrusted-data-v7";
     private static final int MAX_SOURCE_FIELD_BYTES = 32_768;
 
     private PushSemanticPromptContracts() {
     }
 
     public sealed interface SemanticTaskInput
-            permits ContentTaskInput, FindingVerifyTaskInput,
-            RemediationTaskInput {
+            permits ContentTaskInput, ConfigurableEvaluatorTaskInput,
+            FindingVerifyTaskInput, RemediationTaskInput {
 
         SemanticTaskType taskType();
     }
@@ -158,6 +168,209 @@ public final class PushSemanticPromptContracts {
                 );
             }
             items = boundedItems(items);
+        }
+    }
+
+    public record ConfigurableEvaluatorItem(
+            String itemRef,
+            String contentHash,
+            EvaluatorRuleCode ruleCode,
+            SemanticContentItem content,
+            List<EvidenceSpan> evidenceWindows,
+            List<EvaluatorReferenceMaterial> referenceMaterials
+    ) {
+
+        public ConfigurableEvaluatorItem {
+            itemRef = reference(itemRef, "itemRef");
+            contentHash = hash(contentHash, "contentHash");
+            ruleCode = Objects.requireNonNull(ruleCode, "ruleCode");
+            content = Objects.requireNonNull(content, "content");
+            if (!content.contentHash().equals(contentHash)) {
+                throw new IllegalArgumentException(
+                        "Configurable evaluator item is not bound to content"
+                );
+            }
+            evidenceWindows = boundedEvidenceWindows(
+                    content,
+                    evidenceWindows
+            );
+            referenceMaterials = boundedEvaluatorReferenceMaterials(
+                    referenceMaterials
+            );
+        }
+
+        public ConfigurableEvaluatorItem(
+                String itemRef,
+                String contentHash,
+                EvaluatorRuleCode ruleCode,
+                SemanticContentItem content,
+                List<EvidenceSpan> evidenceWindows
+        ) {
+            this(
+                    itemRef,
+                    contentHash,
+                    ruleCode,
+                    content,
+                    evidenceWindows,
+                    List.of()
+            );
+        }
+
+        @Override
+        public String toString() {
+            return "ConfigurableEvaluatorItem[itemRef=" + itemRef
+                    + ", contentHash=" + contentHash
+                    + ", ruleCode=" + ruleCode
+                    + ", evidenceWindowCount=" + evidenceWindows.size()
+                    + ", referenceMaterialCount="
+                    + referenceMaterials.size()
+                    + ", privateContent=[REDACTED]]";
+        }
+    }
+
+    public enum EvaluatorReferenceSource {
+        CENTRAL,
+        PROJECT
+    }
+
+    public enum EvaluatorReferenceContentState {
+        AVAILABLE,
+        UNAVAILABLE
+    }
+
+    /**
+     * Bounded, exact slice of one immutable reference version visible to the
+     * judge. {@code referenceDigest} identifies the complete source version;
+     * counts and {@code truncated} make selection explicit instead of making
+     * an omitted entry look like an empty dictionary.
+     */
+    public record EvaluatorReferenceMaterial(
+            ReferenceType type,
+            EvaluatorReferenceSource source,
+            String versionRef,
+            String referenceDigest,
+            EvaluatorReferenceContentState contentState,
+            int sourceEntryCount,
+            int matchedEntryCount,
+            boolean truncated,
+            List<DictionaryEntry> entries
+    ) {
+
+        public static final int MAX_VISIBLE_ENTRIES = 4;
+
+        public EvaluatorReferenceMaterial {
+            type = Objects.requireNonNull(type, "type");
+            source = Objects.requireNonNull(source, "source");
+            versionRef = version(versionRef, "versionRef");
+            referenceDigest = hash(referenceDigest, "referenceDigest");
+            contentState = Objects.requireNonNull(
+                    contentState,
+                    "contentState"
+            );
+            entries = List.copyOf(entries == null ? List.of() : entries);
+            if (sourceEntryCount < 0 || sourceEntryCount > 2_000
+                    || matchedEntryCount < 0
+                    || matchedEntryCount > sourceEntryCount
+                    || entries.size() > MAX_VISIBLE_ENTRIES
+                    || entries.stream().anyMatch(Objects::isNull)
+                    || entries.stream().map(DictionaryEntry::entryId)
+                    .distinct().count() != entries.size()) {
+                throw new IllegalArgumentException(
+                        "Evaluator reference material exceeds its bound"
+                );
+            }
+            if (contentState == EvaluatorReferenceContentState.UNAVAILABLE
+                    && (sourceEntryCount != 0
+                    || matchedEntryCount != 0
+                    || truncated
+                    || !entries.isEmpty())) {
+                throw new IllegalArgumentException(
+                        "Unavailable reference cannot expose contents"
+                );
+            }
+            if (contentState == EvaluatorReferenceContentState.AVAILABLE
+                    && (entries.size() > matchedEntryCount
+                    || truncated != (matchedEntryCount > entries.size()))) {
+                throw new IllegalArgumentException(
+                        "Visible reference selection is inconsistent"
+                );
+            }
+        }
+
+        public boolean matchPresent() {
+            return matchedEntryCount > 0;
+        }
+
+        @Override
+        public String toString() {
+            return "EvaluatorReferenceMaterial[type=" + type
+                    + ", source=" + source
+                    + ", versionRef=" + versionRef
+                    + ", referenceDigest=[HASH]"
+                    + ", contentState=" + contentState
+                    + ", sourceEntryCount=" + sourceEntryCount
+                    + ", matchedEntryCount=" + matchedEntryCount
+                    + ", truncated=" + truncated
+                    + ", entries=[REDACTED_REFERENCE_CONTENT]]";
+        }
+    }
+
+    public record ConfigurableEvaluatorTaskInput(
+            EvaluatorRuleGroup evaluatorGroup,
+            String evaluatorVersion,
+            List<ConfigurableEvaluatorItem> items,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            String promptSelectionDigest,
+            com.svedentsov.qa.pushquality.domain
+                    .PushEvaluatorPromptContracts.RuntimeConfiguration
+                    runtimeConfiguration
+    ) implements SemanticTaskInput {
+
+        public ConfigurableEvaluatorTaskInput {
+            EvaluatorRuleGroup requiredFamily = Objects.requireNonNull(
+                    evaluatorGroup,
+                    "evaluatorGroup"
+            );
+            evaluatorGroup = requiredFamily;
+            evaluatorVersion = version(evaluatorVersion, "evaluatorVersion");
+            items = boundedConfigurableEvaluatorItems(items, requiredFamily);
+            if (promptSelectionDigest != null
+                    && !promptSelectionDigest.matches("[0-9a-f]{64}")) {
+                throw new IllegalArgumentException(
+                        "promptSelectionDigest must be SHA-256"
+                );
+            }
+            runtimeConfiguration = runtimeConfiguration == null
+                    ? com.svedentsov.qa.pushquality.domain
+                    .PushEvaluatorPromptContracts.RuntimeConfiguration
+                    .DEFAULT_LLM
+                    : runtimeConfiguration;
+        }
+
+        public ConfigurableEvaluatorTaskInput(
+                EvaluatorRuleGroup evaluatorGroup,
+                String evaluatorVersion,
+                List<ConfigurableEvaluatorItem> items,
+                String promptSelectionDigest
+        ) {
+            this(
+                    evaluatorGroup, evaluatorVersion, items,
+                    promptSelectionDigest, null
+            );
+        }
+
+        /** Historical/test compatibility before selected card lineage. */
+        public ConfigurableEvaluatorTaskInput(
+                EvaluatorRuleGroup evaluatorGroup,
+                String evaluatorVersion,
+                List<ConfigurableEvaluatorItem> items
+        ) {
+            this(evaluatorGroup, evaluatorVersion, items, null, null);
+        }
+
+        @Override
+        public SemanticTaskType taskType() {
+            return SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
         }
     }
 
@@ -328,6 +541,98 @@ public final class PushSemanticPromptContracts {
             }
         }
         return items;
+    }
+
+    private static List<ConfigurableEvaluatorItem> boundedConfigurableEvaluatorItems(
+            List<ConfigurableEvaluatorItem> values,
+            EvaluatorRuleGroup family
+    ) {
+        List<ConfigurableEvaluatorItem> items = List.copyOf(values);
+        if (items.isEmpty()
+                || items.size() > 8
+                || items.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException(
+                    "Evaluator items exceed the task bound"
+            );
+        }
+        Set<String> references = new HashSet<>();
+        for (ConfigurableEvaluatorItem item : items) {
+            if (!item.ruleCode().family().equals(
+                    EvaluatorRuleGroup.GENERAL
+            ) && !item.ruleCode().family().equals(family)) {
+                throw new IllegalArgumentException(
+                        "Configurable evaluator item is outside the declared rule family"
+                );
+            }
+            if (!references.add(item.itemRef())) {
+                throw new IllegalArgumentException(
+                        "Evaluator item references must be unique"
+                );
+            }
+        }
+        return items;
+    }
+
+    private static List<EvaluatorReferenceMaterial>
+    boundedEvaluatorReferenceMaterials(
+            List<EvaluatorReferenceMaterial> values
+    ) {
+        List<EvaluatorReferenceMaterial> materials = List.copyOf(
+                values == null ? List.of() : values
+        );
+        if (materials.size() > 16
+                || materials.stream().anyMatch(Objects::isNull)
+                || materials.stream().map(material ->
+                material.source().name() + ':' + material.type().name()
+                        + ':' + material.versionRef())
+                .distinct().count() != materials.size()
+                || materials.stream().mapToInt(material ->
+                material.entries().size()).sum() > 32) {
+            throw new IllegalArgumentException(
+                    "Evaluator reference materials exceed the request bound"
+            );
+        }
+        return materials;
+    }
+
+    private static List<EvidenceSpan> boundedEvidenceWindows(
+            SemanticContentItem content,
+            List<EvidenceSpan> values
+    ) {
+        List<EvidenceSpan> windows = List.copyOf(values);
+        if (windows.isEmpty()
+                || windows.size() > 96
+                || windows.stream().anyMatch(Objects::isNull)
+                || windows.stream().distinct().count() != windows.size()) {
+            throw new IllegalArgumentException(
+                    "Evaluator evidence windows exceed the task bound"
+            );
+        }
+        windows.forEach(window -> requireExactWindow(content, window));
+        return windows;
+    }
+
+    private static void requireExactWindow(
+            SemanticContentItem content,
+            EvidenceSpan window
+    ) {
+        String source = switch (window.field()) {
+            case TITLE -> content.title();
+            case DESCRIPTION -> content.description();
+        };
+        int codePoints = source.codePointCount(0, source.length());
+        if (window.endCodePoint() > codePoints) {
+            throw new IllegalArgumentException(
+                    "Evaluator evidence window is outside content"
+            );
+        }
+        int start = source.offsetByCodePoints(0, window.startCodePoint());
+        int end = source.offsetByCodePoints(0, window.endCodePoint());
+        if (!source.substring(start, end).equals(window.excerpt())) {
+            throw new IllegalArgumentException(
+                    "Evaluator evidence window is not exact"
+            );
+        }
     }
 
     private static List<ReferenceEvidence> boundedReferenceEvidence(

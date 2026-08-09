@@ -35,19 +35,15 @@ import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.SCORE_DEFINITION_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.THRESHOLD_VERSION;
 import static com.svedentsov.qa.pushquality.infrastructure.PushRowEvaluationPersistenceStores.AuditOutboxWriter;
 import static com.svedentsov.qa.pushquality.infrastructure.PushRowEvaluationPersistenceStores.CommandLedgerStore;
 import static com.svedentsov.qa.pushquality.infrastructure.PushRowEvaluationPersistenceStores.CompletionFactWriter;
@@ -907,7 +903,6 @@ final class PostgresPushRowEvaluationPersistence implements
                                evaluation.rubric_version,
                                evaluation.model_capability_profile_version,
                                evaluation.model_fingerprint,
-                               evaluation.calibration_profile_version,
                                evaluation.recommendation_policy_version,
                                content.content_hash,
                                content.encrypted_artifact_locator,
@@ -961,10 +956,6 @@ final class PostgresPushRowEvaluationPersistence implements
                                 String.class
                         ),
                         row.get("model_fingerprint", String.class),
-                        row.get(
-                                "calibration_profile_version",
-                                String.class
-                        ),
                         row.get(
                                 "recommendation_policy_version",
                                 String.class
@@ -1225,8 +1216,6 @@ final class PostgresPushRowEvaluationPersistence implements
                             prompt_version, rubric_version,
                             model_capability_profile_version,
                             model_fingerprint,
-                            calibration_profile_version,
-                            calibration_status,
                             recommendation_policy_version,
                             improvement_plan_json,
                             evaluation_fingerprint,
@@ -1251,8 +1240,6 @@ final class PostgresPushRowEvaluationPersistence implements
                             :rubricVersion,
                             :modelCapabilityProfileVersion,
                             :modelFingerprint,
-                            :calibrationProfileVersion,
-                            'NOT_APPLICABLE',
                             :recommendationPolicyVersion,
                             CAST(:improvementPlan AS jsonb), NULL,
                             :semanticCachePolicy, :cacheStatus,
@@ -1325,12 +1312,6 @@ final class PostgresPushRowEvaluationPersistence implements
                 spec,
                 "modelFingerprint",
                 command.semanticVersions().modelFingerprint()
-        );
-        spec = nullableText(
-                spec,
-                "calibrationProfileVersion",
-                command.semanticVersions()
-                        .calibrationProfileVersion()
         );
         return spec.fetch()
                 .rowsUpdated()
@@ -1847,7 +1828,6 @@ final class PostgresPushRowEvaluationPersistence implements
                                evaluation
                                    .model_capability_profile_version,
                                evaluation.model_fingerprint,
-                               evaluation.calibration_profile_version,
                                evaluation
                                    .recommendation_policy_version,
                                route.row_number, route.user_id_hmac,
@@ -1987,10 +1967,6 @@ final class PostgresPushRowEvaluationPersistence implements
                                  String.class
                          ),
                          row.get("model_fingerprint", String.class),
-                         row.get(
-                                 "calibration_profile_version",
-                                 String.class
-                         ),
                          row.get(
                                  "recommendation_policy_version",
                                  String.class
@@ -2276,7 +2252,6 @@ final class PostgresPushRowEvaluationPersistence implements
                 work.rubricVersion(),
                 work.modelCapabilityProfileVersion(),
                 work.modelFingerprint(),
-                work.calibrationProfileVersion(),
                 work.recommendationPolicyVersion(),
                 work.approvalId(),
                 work.campaignType(),
@@ -2519,8 +2494,7 @@ final class PostgresPushRowEvaluationPersistence implements
                         INSERT INTO push_evaluation_findings (
                             id, project_id, run_id, row_id,
                             row_evaluation_id, rule_code, severity,
-                            verification_status,
-                            calibration_status, evidence,
+                            verification_status, evidence,
                             details_json, source, rule_version,
                             remediation_status,
                             remediation_reason_code,
@@ -2536,9 +2510,7 @@ final class PostgresPushRowEvaluationPersistence implements
                         ) VALUES (
                             :id, :projectId, :runId, :rowId,
                             :rowEvaluationId, :ruleCode, :severity,
-                            :verificationStatus,
-                            'NOT_APPLICABLE',
-                            :evidence, :details,
+                            :verificationStatus, :evidence, :details,
                             'DETERMINISTIC', :ruleVersion,
                             :remediationStatus,
                             :remediationReasonCode,
@@ -2706,8 +2678,6 @@ final class PostgresPushRowEvaluationPersistence implements
                                    :requiresHumanReview,
                                 display_metrics_json = :displayMetrics,
                                 semantic_state = :semanticState,
-                                calibration_status =
-                                    :calibrationStatus,
                                 latest_semantic_execution_id =
                                     :latestSemanticExecutionId,
                                 improvement_plan_json =
@@ -2743,11 +2713,6 @@ final class PostgresPushRowEvaluationPersistence implements
                 .bind(
                         "semanticState",
                         completion.semantic().state().name()
-                )
-                .bind(
-                        "calibrationStatus",
-                        completion.semantic()
-                                .calibrationStatus().name()
                 )
                 .bind(
                         "displayMetrics",
@@ -3193,114 +3158,20 @@ final class PostgresPushRowEvaluationPersistence implements
     private static Map<String, Object> displayMetrics(
             PersistedRowEvaluation evaluation
     ) {
-        return displayMetrics(evaluation, null);
+        return PushEvaluationDisplayMetricsProjection.project(
+                evaluation,
+                null
+        );
     }
 
-    private static Map<String, Object> displayMetrics(
+    static Map<String, Object> displayMetrics(
             PersistedRowEvaluation evaluation,
             SemanticCompletion semantic
     ) {
-        Map<String, Object> display = new LinkedHashMap<>();
-        var measurements = evaluation.contentMeasurements();
-        if (measurements.available()) {
-            display.put(
-                    "titleCodePoints",
-                    measurements.titleCodePoints()
-            );
-            display.put(
-                    "titleGraphemes",
-                    measurements.titleGraphemes()
-            );
-            display.put(
-                    "titleUtf8Bytes",
-                    measurements.titleUtf8Bytes()
-            );
-            display.put(
-                    "descriptionCodePoints",
-                    measurements.descriptionCodePoints()
-            );
-            display.put(
-                    "descriptionGraphemes",
-                    measurements.descriptionGraphemes()
-            );
-            display.put(
-                    "descriptionUtf8Bytes",
-                    measurements.descriptionUtf8Bytes()
-            );
-            display.put(
-                    "payloadUtf8Bytes",
-                    measurements.payloadUtf8Bytes()
-            );
-            display.put("truncated", false);
-            display.put(
-                    "providerHardLimitExceeded",
-                    measurements.providerHardLimitExceeded()
-            );
-        }
-        display.put(
-                "scoreDefinitionVersion",
-                evaluation.decision().softScore().definitionVersion()
+        return PushEvaluationDisplayMetricsProjection.project(
+                evaluation,
+                semantic
         );
-        display.put("thresholdVersion", THRESHOLD_VERSION);
-        display.put(
-                "hardGatePolicyVersion",
-                HARD_GATE_POLICY_VERSION
-        );
-        display.put(
-                "dimensions",
-                evaluation.decision().softScore().dimensions()
-        );
-        if (semantic != null && !semantic.profileEvaluations().isEmpty()) {
-            Map<String, Object> effectiveWeights = new LinkedHashMap<>();
-            Map<String, Object> contributions = new LinkedHashMap<>();
-            semantic.profileEvaluations().forEach(result -> {
-                effectiveWeights.put(
-                        result.code(),
-                        result.effectiveWeightPercent() == null
-                                ? BigDecimal.ZERO
-                                : result.effectiveWeightPercent()
-                );
-                contributions.put(
-                        result.code(),
-                        result.contribution() == null
-                                ? BigDecimal.ZERO
-                                : result.contribution()
-                );
-            });
-            display.put(
-                    "profileEvaluations",
-                    semantic.profileEvaluations()
-            );
-            display.put("profileEffectiveWeights", effectiveWeights);
-            display.put("profileContributions", contributions);
-            display.put(
-                    "profileMissingResultPolicy",
-                    "EXCLUDE_AND_REWEIGHT"
-            );
-        }
-        display.put(
-                "deterministicHardGateCount",
-                evaluation.decision().deterministicHardGateCount()
-        );
-        display.put(
-                "exactContentGroupFingerprint",
-                evaluation.duplicateSignal()
-                        .exactContentGroupFingerprint()
-        );
-        display.put(
-                "exactContentGroupSize",
-                evaluation.duplicateSignal().exactContentGroupSize()
-        );
-        display.put(
-                "recipientGroupFingerprint",
-                evaluation.duplicateSignal()
-                        .recipientGroupFingerprint()
-        );
-        display.put(
-                "recipientGroupSize",
-                evaluation.duplicateSignal().recipientGroupSize()
-        );
-        return display;
     }
 
     private Mono<Instant> databaseNow() {
@@ -3522,7 +3393,6 @@ final class PostgresPushRowEvaluationPersistence implements
             String rubricVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
             String recommendationPolicyVersion,
             String contentHash,
             String encryptedArtifactLocator,
@@ -3575,7 +3445,6 @@ final class PostgresPushRowEvaluationPersistence implements
             String rubricVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
             String recommendationPolicyVersion,
             int rowNumber,
             String userIdHmac,
@@ -3620,7 +3489,6 @@ final class PostgresPushRowEvaluationPersistence implements
                     rubricVersion,
                     modelCapabilityProfileVersion,
                     modelFingerprint,
-                    calibrationProfileVersion,
                     recommendationPolicyVersion,
                     rowNumber,
                     userIdHmac,

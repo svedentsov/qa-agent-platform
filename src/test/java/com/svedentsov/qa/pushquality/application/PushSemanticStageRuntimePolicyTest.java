@@ -610,7 +610,6 @@ class PushSemanticStageRuntimePolicyTest {
                 hash(3),
                 "gpt-oss-20b-local-v1",
                 hash(4),
-                "gpt-oss-20b-ru-v1",
                 "push-remediation-v1",
                 PushSemanticBatchSanitizer.VERSION,
                 "content-only-v1"

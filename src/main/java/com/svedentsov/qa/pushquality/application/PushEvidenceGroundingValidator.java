@@ -9,9 +9,15 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvidenceSpan;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .FindingVerifyOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .LanguageRelationOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .RemediationPlanOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneSafetyOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ClaimVerificationCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
@@ -22,6 +28,10 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .RemediationTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
@@ -44,6 +54,10 @@ public final class PushEvidenceGroundingValidator {
         switch (validated.input()) {
             case ContentTaskInput content -> validateContent(
                     content,
+                    validated.output()
+            );
+            case ConfigurableEvaluatorTaskInput evaluator -> validateEvaluator(
+                    evaluator,
                     validated.output()
             );
             case FindingVerifyTaskInput verification ->
@@ -86,8 +100,34 @@ public final class PushEvidenceGroundingValidator {
                                     requiredItem(items, result.itemRef()),
                                     candidate.evidence()
                             )));
-            default -> throw rejected();
+            case ConfigurableEvaluatorOutput ignored -> throw rejected();
+            case FindingVerifyOutput ignored -> throw rejected();
+            case RemediationPlanOutput ignored -> throw rejected();
         }
+    }
+
+    private static void validateEvaluator(
+            ConfigurableEvaluatorTaskInput input,
+            com.svedentsov.qa.pushquality.domain
+                    .PushSemanticOutputContracts.PushSemanticTaskOutput output
+    ) {
+        if (!(output instanceof ConfigurableEvaluatorOutput evaluator)) {
+            throw rejected();
+        }
+        Map<String, ConfigurableEvaluatorItem> items = input.items().stream()
+                .collect(Collectors.toUnmodifiableMap(
+                        ConfigurableEvaluatorItem::itemRef,
+                        Function.identity()
+                ));
+        evaluator.results().forEach(result -> {
+            ConfigurableEvaluatorItem item = items.get(result.itemRef());
+            if (item == null) {
+                throw rejected(GroundingViolation.ITEM_REFERENCE_UNKNOWN);
+            }
+            if (result.evidence() != null) {
+                validateSpan(item.content(), result.evidence());
+            }
+        });
     }
 
     private static void validateVerificationInput(

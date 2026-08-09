@@ -232,6 +232,14 @@ public class PostgresPushEvaluationRepository
     }
 
     @Override
+    public Mono<Long> countPartialEvaluations(
+            UUID projectId,
+            UUID runId
+    ) {
+        return projections.countPartialEvaluations(projectId, runId);
+    }
+
+    @Override
     public Mono<Map<String, Long>> loadFindingCounts(
             UUID projectId,
             UUID runId

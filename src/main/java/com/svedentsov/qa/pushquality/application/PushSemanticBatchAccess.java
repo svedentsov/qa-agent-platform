@@ -195,7 +195,8 @@ public final class PushSemanticBatchAccess {
         List<ExpectedReference> references = List.copyOf(values);
         int maximum = switch (taskType) {
             case CLAIM_EXTRACT, LANGUAGE_RELATION_EVALUATE,
-                    TONE_SAFETY_CLASSIFY -> 8;
+                    TONE_SAFETY_CLASSIFY,
+                    CONFIGURABLE_EVALUATOR_EXECUTE -> 8;
             case FINDING_VERIFY, REMEDIATION_PLAN -> 1;
         };
         if (references.isEmpty()
@@ -217,9 +218,12 @@ public final class PushSemanticBatchAccess {
         Set<String> itemRefs = new HashSet<>();
         Set<String> hashes = new HashSet<>();
         Set<String> candidateRefs = new HashSet<>();
+        boolean sharedContentHashAllowed = taskType
+                == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
         for (ExpectedReference reference : references) {
             if (!itemRefs.add(reference.itemRef())
-                    || !hashes.add(reference.contentHash())
+                    || (!sharedContentHashAllowed
+                    && !hashes.add(reference.contentHash()))
                     || reference.candidateRef() != null
                     && !candidateRefs.add(reference.candidateRef())) {
                 throw new IllegalArgumentException(

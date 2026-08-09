@@ -137,7 +137,6 @@ public class PostgresPushSemanticClusteringRepository
                             embedding_model_digest,
                             normalization_version,
                             threshold_version,
-                            calibration_manifest_digest,
                             cosine_threshold,
                             max_candidates_per_content,
                             input_fingerprint,
@@ -156,7 +155,6 @@ public class PostgresPushSemanticClusteringRepository
                             :embeddingModelDigest,
                             :normalizationVersion,
                             :thresholdVersion,
-                            :calibrationManifestDigest,
                             :cosineThreshold,
                             :maxCandidates,
                             :inputFingerprint,
@@ -184,10 +182,6 @@ public class PostgresPushSemanticClusteringRepository
                         profile.normalizationVersion()
                 )
                 .bind("thresholdVersion", analyzer.thresholdVersion())
-                .bind(
-                        "calibrationManifestDigest",
-                        profile.calibrationManifestDigest()
-                )
                 .bind(
                         "cosineThreshold",
                         BigDecimal.valueOf(analyzer.cosineThreshold())

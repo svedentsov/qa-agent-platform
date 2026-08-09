@@ -79,8 +79,7 @@ public final class PushRowSemanticFindingPersistenceService {
             ValidatedInitialStages initial,
             ValidatedVerificationStages verification,
             ReductionBatch reductions,
-            ValidatedRemediationStages remediation,
-            PushSemanticCalibrationReceipt calibrationReceipt
+            ValidatedRemediationStages remediation
     ) {
         return persist(
                 PushSemanticEvaluationRequest.forRowRevision(job),
@@ -88,8 +87,7 @@ public final class PushRowSemanticFindingPersistenceService {
                 initial,
                 verification,
                 reductions,
-                remediation,
-                calibrationReceipt
+                remediation
         );
     }
 
@@ -99,8 +97,7 @@ public final class PushRowSemanticFindingPersistenceService {
             ValidatedInitialStages initial,
             ValidatedVerificationStages verification,
             ReductionBatch reductions,
-            ValidatedRemediationStages remediation,
-            PushSemanticCalibrationReceipt calibrationReceipt
+            ValidatedRemediationStages remediation
     ) {
         PushSemanticEvaluationRequest requiredJob =
                 Objects.requireNonNull(job, "job");
@@ -121,11 +118,6 @@ public final class PushRowSemanticFindingPersistenceService {
         ).accepted();
         ValidatedRemediationStages requiredRemediation =
                 Objects.requireNonNull(remediation, "remediation");
-        PushSemanticCalibrationReceipt requiredCalibration =
-                Objects.requireNonNull(
-                        calibrationReceipt,
-                        "calibrationReceipt"
-                );
         return Flux.fromIterable(accepted)
                 .concatMap(candidate -> persistOne(
                         requiredJob,
@@ -133,7 +125,6 @@ public final class PushRowSemanticFindingPersistenceService {
                         requiredInitial,
                         requiredVerification,
                         requiredRemediation,
-                        requiredCalibration,
                         candidate
                 ))
                 .collectList()
@@ -146,7 +137,6 @@ public final class PushRowSemanticFindingPersistenceService {
             ValidatedInitialStages initial,
             ValidatedVerificationStages verification,
             ValidatedRemediationStages remediation,
-            PushSemanticCalibrationReceipt calibrationReceipt,
             AcceptedCandidate accepted
     ) {
         return Mono.defer(() -> {
@@ -183,7 +173,6 @@ public final class PushRowSemanticFindingPersistenceService {
                             command.taskVersions().get(
                                     SemanticTaskType.REMEDIATION_PLAN
                             ),
-                            calibrationReceipt,
                             Locale.forLanguageTag(job.locale())
                     )
             );

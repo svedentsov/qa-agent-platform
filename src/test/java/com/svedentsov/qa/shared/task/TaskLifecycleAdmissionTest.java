@@ -405,7 +405,8 @@ class TaskLifecycleAdmissionTest {
         StepVerifier.create(retryObserved.asMono()
                         .timeout(Duration.ofSeconds(2))
                         .then(localService.completeTask(taskId)))
-                .verifyComplete();
+                .expectComplete()
+                .verify(Duration.ofSeconds(3));
 
         assertThat(renewalAttempts.get()).isGreaterThanOrEqualTo(2);
         verify(localAdmission, atLeast(2)).renew(lease);

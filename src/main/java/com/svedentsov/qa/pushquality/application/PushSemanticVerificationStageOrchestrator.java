@@ -164,7 +164,8 @@ public final class PushSemanticVerificationStageOrchestrator {
                         command,
                         materialized.stagePlan().calls().get(index),
                         materialized.batches().get(index)
-                ))
+                ).map(PushRowSemanticInitialEvaluationService.StageReceipt
+                        ::from))
                 .takeUntil(receipt -> receipt.status() == StageStatus.FAILED)
                 .collectList()
                 .map(receipts -> PushRowSemanticInitialEvaluationService

@@ -12,6 +12,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 public final class PushSemanticOutputContracts {
 
@@ -20,7 +22,8 @@ public final class PushSemanticOutputContracts {
 
     public sealed interface PushSemanticTaskOutput
             permits ClaimExtractOutput, LanguageRelationOutput,
-            ToneSafetyOutput, FindingVerifyOutput, RemediationPlanOutput {
+            ToneSafetyOutput, ConfigurableEvaluatorOutput, FindingVerifyOutput,
+            RemediationPlanOutput {
 
         String schemaVersion();
 
@@ -106,6 +109,157 @@ public final class PushSemanticOutputContracts {
         MANIPULATIVE_PRESSURE,
         INTRUSIVE_PERSONALIZATION,
         AMBIGUOUS_SEMANTIC_SAFETY_RISK
+    }
+
+    /**
+     * Data value rather than an enum: adding a group through API or stored
+     * configuration must not require rebuilding the backend.
+     */
+    public static final class EvaluatorRuleGroup
+            implements Comparable<EvaluatorRuleGroup> {
+        public static final EvaluatorRuleGroup GENERAL = known("GENERAL");
+
+        private static final ConcurrentMap<String, EvaluatorRuleGroup> VALUES =
+                new ConcurrentHashMap<>();
+
+        static {
+            VALUES.put(GENERAL.name, GENERAL);
+        }
+
+        private final String name;
+
+        private EvaluatorRuleGroup(String name) {
+            this.name = dynamicCode(name, "evaluatorGroup");
+        }
+
+        private static EvaluatorRuleGroup known(String name) {
+            return new EvaluatorRuleGroup(name);
+        }
+
+        @JsonCreator
+        public static EvaluatorRuleGroup valueOf(String name) {
+            String normalized = dynamicCode(name, "evaluatorGroup");
+            return VALUES.computeIfAbsent(
+                    normalized,
+                    EvaluatorRuleGroup::new
+            );
+        }
+
+        @JsonValue
+        public String name() {
+            return name;
+        }
+
+        @Override
+        public int compareTo(EvaluatorRuleGroup other) {
+            return name.compareTo(Objects.requireNonNull(other, "other").name);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof EvaluatorRuleGroup value
+                    && name.equals(value.name);
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    /** Open evaluator identifier supplied by stored evaluator metadata. */
+    public static final class EvaluatorRuleCode
+            implements Comparable<EvaluatorRuleCode> {
+        private static final ConcurrentMap<String, EvaluatorRuleCode> VALUES =
+                new ConcurrentHashMap<>();
+
+        private final String name;
+        private final EvaluatorRuleGroup family;
+
+        private EvaluatorRuleCode(String name, EvaluatorRuleGroup family) {
+            this.name = dynamicCode(name, "evaluatorCode");
+            this.family = Objects.requireNonNull(family, "family");
+        }
+
+        @JsonCreator
+        public static EvaluatorRuleCode valueOf(String name) {
+            String normalized = dynamicCode(name, "evaluatorCode");
+            return VALUES.computeIfAbsent(
+                    normalized,
+                    key -> new EvaluatorRuleCode(key, EvaluatorRuleGroup.GENERAL)
+            );
+        }
+
+        public static EvaluatorRuleCode of(
+                String name,
+                EvaluatorRuleGroup family
+        ) {
+            String normalized = dynamicCode(name, "evaluatorCode");
+            EvaluatorRuleGroup requiredFamily = Objects.requireNonNull(
+                    family,
+                    "family"
+            );
+            return new EvaluatorRuleCode(normalized, requiredFamily);
+        }
+
+        @JsonValue
+        public String name() {
+            return name;
+        }
+
+        public EvaluatorRuleGroup family() {
+            return family;
+        }
+
+        @Override
+        public int compareTo(EvaluatorRuleCode other) {
+            return name.compareTo(Objects.requireNonNull(other, "other").name);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof EvaluatorRuleCode value
+                    && name.equals(value.name);
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    public enum EvaluatorOutcome {
+        COMPLIANT,
+        MINOR_DEVIATION,
+        MAJOR_DEVIATION,
+        VIOLATION,
+        REVIEW,
+        ABSTAIN
+    }
+
+    public enum EvaluatorReasonCode {
+        RULE_COMPLIANT,
+        MINOR_DEVIATION_OBSERVED,
+        MAJOR_DEVIATION_OBSERVED,
+        RULE_VIOLATION_OBSERVED,
+        MANUAL_REVIEW_REQUIRED
+    }
+
+    public enum EvaluatorRationaleCode {
+        DIRECT_RULE_EVIDENCE,
+        CROSS_FIELD_RULE_EVIDENCE,
+        REFERENCE_BOUND_RULE_EVIDENCE,
+        CONTEXT_BOUND_RULE_EVIDENCE
     }
 
     public enum RationaleCode {
@@ -372,6 +526,64 @@ public final class PushSemanticOutputContracts {
         }
     }
 
+    public record ConfigurableEvaluatorResult(
+            String itemRef,
+            String contentHash,
+            EvaluatorRuleCode ruleCode,
+            EvaluatorOutcome outcome,
+            EvaluatorReasonCode reasonCode,
+            EvidenceSpan evidence,
+            EvaluatorRationaleCode rationaleCode,
+            AbstainReason abstainReason
+    ) {
+
+        public ConfigurableEvaluatorResult {
+            itemRef = reference(itemRef, "itemRef");
+            contentHash = hash(contentHash, "contentHash");
+            ruleCode = Objects.requireNonNull(ruleCode, "ruleCode");
+            outcome = Objects.requireNonNull(outcome, "outcome");
+            validateConfigurableEvaluatorResult(
+                    outcome,
+                    reasonCode,
+                    evidence,
+                    rationaleCode,
+                    abstainReason
+            );
+        }
+    }
+
+    public record ConfigurableEvaluatorOutput(
+            String schemaVersion,
+            EvaluatorRuleGroup evaluatorGroup,
+            String evaluatorVersion,
+            List<ConfigurableEvaluatorResult> results
+    ) implements PushSemanticTaskOutput {
+
+        public ConfigurableEvaluatorOutput {
+            requireVersion(schemaVersion, "configurable-evaluator-v1");
+            EvaluatorRuleGroup requiredFamily = Objects.requireNonNull(
+                    evaluatorGroup,
+                    "evaluatorGroup"
+            );
+            evaluatorGroup = requiredFamily;
+            evaluatorVersion = version(evaluatorVersion, "evaluatorVersion");
+            results = PushSemanticOutputContracts.results(results, 8);
+            if (results.stream().anyMatch(result ->
+                    !result.ruleCode().family().equals(
+                            EvaluatorRuleGroup.GENERAL
+                    ) && !result.ruleCode().family().equals(requiredFamily))) {
+                throw new IllegalArgumentException(
+                        "Configurable evaluator result is outside the declared rule family"
+                );
+            }
+        }
+
+        @Override
+        public SemanticTaskType taskType() {
+            return SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
+        }
+    }
+
     public record FindingVerifyOutput(
             String schemaVersion,
             String candidateRef,
@@ -546,6 +758,51 @@ public final class PushSemanticOutputContracts {
         }
     }
 
+    private static void validateConfigurableEvaluatorResult(
+            EvaluatorOutcome outcome,
+            EvaluatorReasonCode reasonCode,
+            EvidenceSpan evidence,
+            EvaluatorRationaleCode rationaleCode,
+            AbstainReason abstainReason
+    ) {
+        EvaluatorReasonCode expectedReason = switch (outcome) {
+            case COMPLIANT -> EvaluatorReasonCode.RULE_COMPLIANT;
+            case MINOR_DEVIATION ->
+                    EvaluatorReasonCode.MINOR_DEVIATION_OBSERVED;
+            case MAJOR_DEVIATION ->
+                    EvaluatorReasonCode.MAJOR_DEVIATION_OBSERVED;
+            case VIOLATION ->
+                    EvaluatorReasonCode.RULE_VIOLATION_OBSERVED;
+            case REVIEW ->
+                    EvaluatorReasonCode.MANUAL_REVIEW_REQUIRED;
+            case ABSTAIN -> null;
+        };
+        boolean negative = outcome == EvaluatorOutcome.MINOR_DEVIATION
+                || outcome == EvaluatorOutcome.MAJOR_DEVIATION
+                || outcome == EvaluatorOutcome.VIOLATION;
+        boolean validAbstain = outcome == EvaluatorOutcome.ABSTAIN
+                && reasonCode == null
+                && evidence == null
+                && rationaleCode == null
+                && abstainReason != null;
+        boolean validNegative = negative
+                && reasonCode == expectedReason
+                && ((evidence != null && rationaleCode != null)
+                || (evidence == null && rationaleCode == null))
+                && abstainReason == null;
+        boolean validNonNegative = !negative
+                && outcome != EvaluatorOutcome.ABSTAIN
+                && reasonCode == expectedReason
+                && evidence == null
+                && rationaleCode == null
+                && abstainReason == null;
+        if (!validAbstain && !validNegative && !validNonNegative) {
+            throw new IllegalArgumentException(
+                    "Evaluator outcome payload is inconsistent"
+            );
+        }
+    }
+
     private static LanguageRuleCode expectedRule(
             LanguageDimension dimension
     ) {
@@ -624,6 +881,7 @@ public final class PushSemanticOutputContracts {
                 case ClaimItemResult item -> item.itemRef();
                 case LanguageItemResult item -> item.itemRef();
                 case ToneItemResult item -> item.itemRef();
+                case ConfigurableEvaluatorResult item -> item.itemRef();
                 case RemediationItemResult item -> item.candidateRef();
                 default -> throw new IllegalArgumentException(
                         "unsupported semantic result type"
@@ -641,6 +899,9 @@ public final class PushSemanticOutputContracts {
                 case ClaimItemResult item -> item.contentHash();
                 case LanguageItemResult item -> item.contentHash();
                 case ToneItemResult item -> item.contentHash();
+                // A family batch may evaluate several rules for the same
+                // immutable content hash. itemRef remains the unique binding.
+                case ConfigurableEvaluatorResult ignored -> null;
                 default -> null;
             };
             if (contentHash != null && !contentHashes.add(contentHash)) {
@@ -683,10 +944,33 @@ public final class PushSemanticOutputContracts {
         return value;
     }
 
+    private static String dynamicCode(String value, String field) {
+        if (value == null) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!normalized.matches("[A-Z][A-Z0-9_]{1,79}")) {
+            throw new IllegalArgumentException(
+                    field + " must be a bounded uppercase code"
+            );
+        }
+        return normalized;
+    }
+
     private static String hash(String value, String field) {
         if (value == null || !value.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
                     field + " must be a lowercase SHA-256 hash"
+            );
+        }
+        return value;
+    }
+
+    private static String version(String value, String field) {
+        if (value == null
+                || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
+            throw new IllegalArgumentException(
+                    field + " must be a bounded version"
             );
         }
         return value;

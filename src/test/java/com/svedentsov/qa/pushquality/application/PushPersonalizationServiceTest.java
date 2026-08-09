@@ -219,7 +219,7 @@ class PushPersonalizationServiceTest {
                 PROJECT_ID,
                 CONTEXT_ID,
                 EXPERIMENT_ID,
-                "push-op-v3:personalization-decision:g3:"
+                "push-op-v1:personalization-decision:g3:"
                         + "50000000-0000-0000-0000-000000000003"
         ).block();
 
@@ -279,7 +279,7 @@ class PushPersonalizationServiceTest {
                 DECISION_ID,
                 SendEventType.DISPATCHED,
                 null,
-                "push-op-v3:personalization-send:g4:"
+                "push-op-v1:personalization-send:g4:"
                         + "50000000-0000-0000-0000-000000000004",
                 occurredAt
         ).block();
@@ -289,7 +289,7 @@ class PushPersonalizationServiceTest {
                 sendEventId,
                 OutcomeType.CONVERSION,
                 new BigDecimal("1.00"),
-                "push-op-v3:personalization-outcome:g5:"
+                "push-op-v1:personalization-outcome:g5:"
                         + "50000000-0000-0000-0000-000000000005",
                 occurredAt
         ).block();

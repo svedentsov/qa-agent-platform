@@ -6,8 +6,6 @@ import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
         .Result;
 import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
         .SuccessDetails;
-import com.svedentsov.qa.pushquality.application
-        .PushRowSemanticInitialEvaluationService.StageReceipt;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
         .CacheStatus;
 import org.springframework.stereotype.Component;
@@ -18,7 +16,7 @@ public final class PushSemanticStageReceiptMapper {
 
     static final String RESULT_INVALID = "SEMANTIC_AGENT_RESULT_INVALID";
 
-    StageReceipt map(
+    PushSemanticStageReceipt map(
             PushSemanticStagePlanner.PlannedCall call,
             PushSemanticBatchAccess access,
             Result result
@@ -33,7 +31,7 @@ public final class PushSemanticStageReceiptMapper {
         };
     }
 
-    private static StageReceipt success(
+    private static PushSemanticStageReceipt success(
             PushSemanticStagePlanner.PlannedCall call,
             PushSemanticBatchAccess access,
             SuccessDetails details
@@ -48,13 +46,14 @@ public final class PushSemanticStageReceiptMapper {
                 details.semanticBatchId()
         )
                 || access.taskType() != details.taskType()
-                || details.resultCount() != 1
+                || details.resultCount()
+                != access.expectedReferences().size()
                 || (details.cacheStatus() == CacheStatus.REUSED
                 && (details.usage().inputTokens() != 0
                 || details.usage().outputTokens() != 0))) {
             return failed(call, access);
         }
-        return StageReceipt.stored(
+        return PushSemanticStageReceipt.stored(
                 call,
                 access,
                 details.stageResultId(),
@@ -73,7 +72,7 @@ public final class PushSemanticStageReceiptMapper {
         );
     }
 
-    private static StageReceipt failure(
+    private static PushSemanticStageReceipt failure(
             PushSemanticStagePlanner.PlannedCall call,
             PushSemanticBatchAccess access,
             FailureDetails details
@@ -81,7 +80,7 @@ public final class PushSemanticStageReceiptMapper {
         if (details == null) {
             return failed(call, access);
         }
-        return StageReceipt.failed(
+        return PushSemanticStageReceipt.failed(
                 call,
                 access,
                 details.failureCode(),
@@ -91,11 +90,11 @@ public final class PushSemanticStageReceiptMapper {
         );
     }
 
-    private static StageReceipt failed(
+    private static PushSemanticStageReceipt failed(
             PushSemanticStagePlanner.PlannedCall call,
             PushSemanticBatchAccess access
     ) {
-        return StageReceipt.failed(
+        return PushSemanticStageReceipt.failed(
                 call,
                 access,
                 RESULT_INVALID,

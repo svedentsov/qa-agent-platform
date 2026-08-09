@@ -109,14 +109,12 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
                 correctionCoveredByCheckpoint(job, context)
         );
         AtomicLong parsed = new AtomicLong();
-        Flux<CsvRow> source = parser.rows(
-                artifacts.streamSource(
-                        context.projectId(),
-                        context.runId(),
-                        DefaultDataBufferFactory.sharedInstance
-                ),
-                context.columnMapping()
+        var input = artifacts.streamSource(
+                context.projectId(),
+                context.runId(),
+                DefaultDataBufferFactory.sharedInstance
         );
+        Flux<CsvRow> source = parser.rows(input, context.columnMapping());
         return source
                 .doOnNext(ignored -> parsed.incrementAndGet())
                 .filter(row -> row.rowNumber()
@@ -221,20 +219,20 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
                             storedContent
                     )
                     .map(stored -> new IngestedRow(
-                            rowId,
-                            originRowId,
-                            storedRevisionId,
-                            Math.toIntExact(row.rowNumber()),
-                            recipientHasher.hash(
-                                    context.projectId(),
-                                    row.userId()
-                            ),
-                            contentHash,
-                            stored.locator(),
-                            context.ownerId(),
-                            context.startedAt(),
-                            null
-                    ));
+                                rowId,
+                                originRowId,
+                                storedRevisionId,
+                                Math.toIntExact(row.rowNumber()),
+                                recipientHasher.hash(
+                                        context.projectId(),
+                                        row.userId()
+                                ),
+                                contentHash,
+                                stored.locator(),
+                                context.ownerId(),
+                                context.startedAt(),
+                                null
+                        ));
         });
     }
 

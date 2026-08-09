@@ -63,6 +63,29 @@ class PushPiiRulesTest {
     }
 
     @Test
+    void lifecycleStatusAfterReferenceNounIsNotTreatedAsAnIdentifier() {
+        RuleContext safe = context(
+                "Заказ готов",
+                "Ваш заказ готов. Спасибо, что вы с нами!"
+        );
+
+        assertThat(new PushPiiCandidateRule().evaluate(safe)).isEmpty();
+    }
+
+    @Test
+    void unmarkedReferenceContainingDigitsStillRequiresReview() {
+        var finding = new PushPiiCandidateRule().evaluate(context(
+                "Счёт AB-1234 готов",
+                "Откройте приложение для просмотра"
+        )).getFirst();
+
+        assertThat(finding.ruleCode()).isEqualTo("PII_CANDIDATE");
+        assertThat(finding.requiresHumanReview()).isTrue();
+        assertThat(finding.details().get("types").toString())
+                .contains("ORDER_OR_ACCOUNT_REFERENCE");
+    }
+
+    @Test
     void knownSecretFamiliesAreConfirmedWithoutLeakingTheirValue() {
         String token = "sk-abcdefghijklmnopqrstuvwxyz123456";
 

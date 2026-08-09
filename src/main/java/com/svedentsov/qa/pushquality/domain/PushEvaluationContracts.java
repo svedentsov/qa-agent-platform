@@ -1,15 +1,7 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushProfileCalibrationContracts
-        .PromptBinding;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptQualityState;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
-
-import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -207,7 +199,6 @@ public final class PushEvaluationContracts {
             String configFingerprint,
             String requestedAiMode,
             boolean defaultProfile,
-            List<PublishedPromptLineage> prompts,
             ProfileScorePolicy scorePolicy
     ) {
 
@@ -234,76 +225,23 @@ public final class PushEvaluationContracts {
                     requestedAiMode,
                     "requestedAiMode"
             ).toUpperCase();
-            if (!List.of("LEGACY", "ADVISORY", "DECISION")
+            if (!List.of("ADVISORY", "DECISION")
                     .contains(requestedAiMode)) {
                 throw new IllegalArgumentException(
                         "profile AI mode is invalid"
                 );
             }
-            prompts = List.copyOf(prompts == null ? List.of() : prompts);
-            boolean managed = "push-evaluation-profile-v2".equals(
-                    profileSchemaVersion
-            );
-            if (managed && (prompts.size() != 5
-                    || prompts.stream()
-                    .map(lineage -> lineage.prompt().taskType())
-                    .distinct()
-                    .count() != 5)) {
+            PushEvaluationProfileSchemaCatalog.Definition schema =
+                    PushEvaluationProfileSchemaCatalog.require(
+                            profileSchemaVersion
+                    );
+            boolean managed = schema.managed();
+            if (managed && scorePolicy != null
+                    && !scorePolicy.supports(profileSchemaVersion)) {
                 throw new IllegalArgumentException(
-                        "managed profile prompt lineage is incomplete"
+                        "profile score policy does not match its schema"
                 );
             }
-        }
-
-        /** Compatibility constructor for callers that predate profile scoring. */
-        public PublishedProfile(
-                UUID id,
-                UUID projectId,
-                UUID profileFamilyId,
-                int version,
-                String status,
-                String profileSchemaVersion,
-                String configFingerprint,
-                String requestedAiMode,
-                boolean defaultProfile,
-                List<PublishedPromptLineage> prompts
-        ) {
-            this(
-                    id,
-                    projectId,
-                    profileFamilyId,
-                    version,
-                    status,
-                    profileSchemaVersion,
-                    configFingerprint,
-                    requestedAiMode,
-                    defaultProfile,
-                    prompts,
-                    null
-            );
-        }
-
-        /** Compatibility constructor for immutable pre-builder profiles. */
-        public PublishedProfile(
-                UUID id,
-                UUID projectId,
-                int version,
-                String status,
-                String configFingerprint
-        ) {
-            this(
-                    id,
-                    projectId,
-                    id,
-                    version,
-                    status,
-                    "push-evaluation-profile-v1",
-                    configFingerprint,
-                    "LEGACY",
-                    false,
-                    List.of(),
-                    null
-            );
         }
 
         public boolean published() {
@@ -313,25 +251,32 @@ public final class PushEvaluationContracts {
 
     /** Immutable production scoring policy copied from one profile version. */
     public record ProfileScorePolicy(
-            Map<SemanticTaskType, Integer> weights,
+            Map<String, Integer> weights,
             int rowThreshold,
             int batchThreshold,
             String reaction
     ) {
 
         public ProfileScorePolicy {
-            EnumMap<SemanticTaskType, Integer> copy =
-                    new EnumMap<>(SemanticTaskType.class);
+            Map<String, Integer> copy = new LinkedHashMap<>();
             if (weights != null) {
-                copy.putAll(weights);
+                weights.forEach((code, weight) -> {
+                    String normalized = required(
+                            code,
+                            "evaluatorCode"
+                    ).toUpperCase(java.util.Locale.ROOT);
+                    if (!normalized.matches("[A-Z][A-Z0-9_]{0,119}")) {
+                        throw new IllegalArgumentException(
+                                "evaluatorCode is invalid"
+                        );
+                    }
+                    copy.put(normalized, weight);
+                });
             }
-            if (copy.size() != SemanticTaskType.values().length
-                    || copy.values().stream().anyMatch(value ->
-                    value == null || value < 0 || value > 100)
-                    || copy.values().stream().mapToInt(Integer::intValue)
-                    .sum() != 100) {
+            if (copy.isEmpty() || copy.values().stream().anyMatch(value ->
+                    value == null || value != 1)) {
                 throw new IllegalArgumentException(
-                        "profile score weights must cover five tasks and sum to 100"
+                        "profile score weights must cover selected evaluators equally"
                 );
             }
             if (rowThreshold < 0 || rowThreshold > 100
@@ -349,121 +294,15 @@ public final class PushEvaluationContracts {
             }
             weights = Map.copyOf(copy);
         }
-    }
 
-    /** Raw-text-free immutable binding copied from a published profile. */
-    public record PublishedPromptLineage(
-            PromptBinding prompt,
-            PromptQualityState qualityStateAtPublication
-    ) {
-
-        public PublishedPromptLineage {
-            prompt = Objects.requireNonNull(prompt, "prompt");
-            qualityStateAtPublication = Objects.requireNonNull(
-                    qualityStateAtPublication,
-                    "qualityStateAtPublication"
-            );
+        public boolean supports(String profileSchemaVersion) {
+            return PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION.equals(
+                    profileSchemaVersion
+            ) && !weights.isEmpty();
         }
     }
 
-    /** Exact current report metadata frozen into one run at explicit start. */
-    public record ProfilePromptRunLineage(
-            PromptBinding prompt,
-            PromptQualityState qualityStateAtPublication,
-            PromptQualityState qualityStateAtStart,
-            UUID calibrationJobId,
-            String calibrationReportDigest,
-            String calibrationFingerprint,
-            String corpusVersion,
-            String corpusManifestDigest,
-            String oracleVersion,
-            String modelRuntimeFingerprint,
-            BigDecimal calibratedReliability,
-            Instant calibrationCompletedAt,
-            Instant calibrationExpiresAt
-    ) {
-
-        public ProfilePromptRunLineage {
-            prompt = Objects.requireNonNull(prompt, "prompt");
-            qualityStateAtPublication = Objects.requireNonNull(
-                    qualityStateAtPublication,
-                    "qualityStateAtPublication"
-            );
-            qualityStateAtStart = Objects.requireNonNull(
-                    qualityStateAtStart,
-                    "qualityStateAtStart"
-            );
-            boolean calibrated = qualityStateAtStart
-                    == PromptQualityState.CALIBRATED;
-            boolean complete = calibrationJobId != null
-                    && calibrationReportDigest != null
-                    && calibrationFingerprint != null
-                    && corpusVersion != null
-                    && corpusManifestDigest != null
-                    && oracleVersion != null
-                    && modelRuntimeFingerprint != null
-                    && calibratedReliability != null
-                    && calibrationCompletedAt != null
-                    && calibrationExpiresAt != null;
-            if (calibrated != complete) {
-                throw new IllegalArgumentException(
-                        "profile prompt calibration lineage is incomplete"
-                );
-            }
-            if (calibrated) {
-                calibrationReportDigest = sha256(
-                        calibrationReportDigest,
-                        "calibrationReportDigest"
-                );
-                calibrationFingerprint = sha256(
-                        calibrationFingerprint,
-                        "calibrationFingerprint"
-                );
-                corpusVersion = required(
-                        corpusVersion,
-                        "corpusVersion"
-                );
-                corpusManifestDigest = sha256(
-                        corpusManifestDigest,
-                        "corpusManifestDigest"
-                );
-                oracleVersion = required(oracleVersion, "oracleVersion");
-                modelRuntimeFingerprint = sha256(
-                        modelRuntimeFingerprint,
-                        "modelRuntimeFingerprint"
-                );
-                if (!calibrationExpiresAt.isAfter(
-                        calibrationCompletedAt
-                )) {
-                    throw new IllegalArgumentException(
-                            "profile prompt calibration expiry is invalid"
-                    );
-                }
-            } else if (calibrationJobId != null
-                    || calibrationReportDigest != null
-                    || calibrationFingerprint != null
-                    || corpusVersion != null
-                    || corpusManifestDigest != null
-                    || oracleVersion != null
-                    || modelRuntimeFingerprint != null
-                    || calibratedReliability != null
-                    || calibrationCompletedAt != null
-                    || calibrationExpiresAt != null) {
-                throw new IllegalArgumentException(
-                        "uncalibrated prompt cannot carry report lineage"
-                );
-            }
-            if (calibratedReliability != null
-                    && (calibratedReliability.compareTo(BigDecimal.ZERO) < 0
-                    || calibratedReliability.compareTo(BigDecimal.ONE) > 0)) {
-                throw new IllegalArgumentException(
-                        "calibrated reliability is invalid"
-                );
-            }
-        }
-    }
-
-    /** Immutable profile and five-prompt authority snapshot for one run. */
+    /** Immutable schema-versioned profile authority snapshot for one run. */
     public record ProfileRuntimeSnapshot(
             String schemaVersion,
             UUID profileId,
@@ -473,9 +312,9 @@ public final class PushEvaluationContracts {
             String profileConfigFingerprint,
             String requestedAiMode,
             String effectiveAiMode,
-            List<ProfilePromptRunLineage> prompts,
             Instant capturedAt,
-            ProfileScorePolicy scorePolicy
+            ProfileScorePolicy scorePolicy,
+            PushEvaluatorProfileContracts.Publication evaluatorPublication
     ) {
 
         public ProfileRuntimeSnapshot {
@@ -497,61 +336,38 @@ public final class PushEvaluationContracts {
             );
             requestedAiMode = aiMode(requestedAiMode);
             effectiveAiMode = aiMode(effectiveAiMode);
-            prompts = List.copyOf(prompts == null ? List.of() : prompts);
             capturedAt = Objects.requireNonNull(capturedAt, "capturedAt");
-            boolean managed = "push-evaluation-profile-v2".equals(
+            boolean managed = PushEvaluationProfileSchemaCatalog.managed(
                     profileSchemaVersion
             );
-            if (managed && (prompts.size() != 5
-                    || prompts.stream()
-                    .map(lineage -> lineage.prompt().taskType())
-                    .distinct()
-                    .count() != 5)) {
+            if (managed && scorePolicy != null
+                    && !scorePolicy.supports(profileSchemaVersion)) {
                 throw new IllegalArgumentException(
-                        "profile runtime prompt lineage is incomplete"
+                        "profile runtime score policy is incompatible"
+                );
+            }
+            if (evaluatorPublication == null) {
+                throw new IllegalArgumentException(
+                        "Profile runtime requires its exact evaluator publication"
                 );
             }
             if ("DECISION".equals(effectiveAiMode)
-                    && (!"DECISION".equals(requestedAiMode)
-                    || prompts.stream().anyMatch(lineage ->
-                    lineage.qualityStateAtStart()
-                            != PromptQualityState.CALIBRATED))) {
+                    && !"DECISION".equals(requestedAiMode)) {
                 throw new IllegalArgumentException(
-                        "automatic profile authority requires exact calibration"
+                        "Decision authority was not requested by the profile"
+                );
+            }
+            if (evaluatorPublication != null
+                    && (!profileId.equals(evaluatorPublication.profileId())
+                    || profileVersion != evaluatorPublication.profileVersion())) {
+                throw new IllegalArgumentException(
+                        "evaluator evaluator publication does not match runtime profile"
                 );
             }
         }
 
-        /** Compatibility constructor for historical run snapshots. */
-        public ProfileRuntimeSnapshot(
-                String schemaVersion,
-                UUID profileId,
-                UUID profileFamilyId,
-                int profileVersion,
-                String profileSchemaVersion,
-                String profileConfigFingerprint,
-                String requestedAiMode,
-                String effectiveAiMode,
-                List<ProfilePromptRunLineage> prompts,
-                Instant capturedAt
-        ) {
-            this(
-                    schemaVersion,
-                    profileId,
-                    profileFamilyId,
-                    profileVersion,
-                    profileSchemaVersion,
-                    profileConfigFingerprint,
-                    requestedAiMode,
-                    effectiveAiMode,
-                    prompts,
-                    capturedAt,
-                    null
-            );
-        }
-
         public boolean managed() {
-            return "push-evaluation-profile-v2".equals(
+            return PushEvaluationProfileSchemaCatalog.managed(
                     profileSchemaVersion
             );
         }
@@ -560,16 +376,9 @@ public final class PushEvaluationContracts {
             return "DECISION".equals(effectiveAiMode);
         }
 
-        public String calibrationBundleVersion() {
-            return managed()
-                    ? "profile-v" + profileVersion + "-"
-                    + profileConfigFingerprint.substring(0, 12)
-                    : "legacy-profile-v" + profileVersion;
-        }
-
         private static String aiMode(String value) {
             String normalized = required(value, "aiMode").toUpperCase();
-            if (!List.of("LEGACY", "ADVISORY", "DECISION")
+            if (!List.of("ADVISORY", "DECISION")
                     .contains(normalized)) {
                 throw new IllegalArgumentException(
                         "profile runtime AI mode is invalid"
@@ -585,8 +394,7 @@ public final class PushEvaluationContracts {
             String name,
             int version,
             boolean defaultProfile,
-            String aiMode,
-            String calibrationState
+            String aiMode
     ) {
 
         public EvaluationProfileOption {
@@ -607,38 +415,14 @@ public final class PushEvaluationContracts {
                 );
             }
             aiMode = required(aiMode, "aiMode").toUpperCase();
-            calibrationState = required(
-                    calibrationState,
-                    "calibrationState"
-            ).toUpperCase();
             if (!List.of("LEGACY", "ADVISORY", "DECISION")
-                    .contains(aiMode)
-                    || !List.of(
-                    "LEGACY",
-                    "NEEDS_CHECK",
-                    "CALIBRATED_AT_PUBLICATION"
-            ).contains(calibrationState)) {
+                    .contains(aiMode)) {
                 throw new IllegalArgumentException(
                         "evaluation profile option state is invalid"
                 );
             }
         }
 
-        public EvaluationProfileOption(
-                UUID id,
-                String name,
-                int version
-        ) {
-            this(
-                    id,
-                    id,
-                    name,
-                    version,
-                    false,
-                    "LEGACY",
-                    "LEGACY"
-            );
-        }
     }
 
     public record Run(
@@ -668,7 +452,8 @@ public final class PushEvaluationContracts {
             RunType runType,
             long version,
             String configFingerprint,
-            String idempotencyKeyHash
+            String idempotencyKeyHash,
+            String sourceFilename
     ) {
 
         public Run(
@@ -725,7 +510,62 @@ public final class PushEvaluationContracts {
                     runType,
                     version,
                     configFingerprint,
-                    idempotencyKeyHash
+                    idempotencyKeyHash,
+                    null
+            );
+        }
+
+        /**
+         * Compatibility constructor for persisted/corrected-run callers which
+         * already carry lineage but predate the optional upload filename.
+         */
+        public Run(
+                UUID id,
+                UUID projectId,
+                String ownerId,
+                String sourceArtifactUri,
+                String sourceSha256,
+                Preflight preflight,
+                UUID profileId,
+                Integer profileVersion,
+                RunStatus status,
+                double progress,
+                int totalRows,
+                int processedRows,
+                Double totalScore,
+                String verdict,
+                long decisionVersion,
+                Instant createdAt,
+                Instant uploadedAt,
+                Instant startedAt,
+                Instant updatedAt,
+                Instant completedAt,
+                String failureCode,
+                UUID parentRunId,
+                UUID rootRunId,
+                RunType runType,
+                long version,
+                String configFingerprint,
+                String idempotencyKeyHash
+        ) {
+            this(
+                    id, projectId, ownerId, sourceArtifactUri, sourceSha256,
+                    preflight, profileId, profileVersion, status, progress,
+                    totalRows, processedRows, totalScore, verdict,
+                    decisionVersion, createdAt, uploadedAt, startedAt, updatedAt,
+                    completedAt, failureCode, parentRunId, rootRunId, runType,
+                    version, configFingerprint, idempotencyKeyHash, null
+            );
+        }
+
+        public Run withSourceFilename(String value) {
+            return new Run(
+                    id, projectId, ownerId, sourceArtifactUri, sourceSha256,
+                    preflight, profileId, profileVersion, status, progress,
+                    totalRows, processedRows, totalScore, verdict,
+                    decisionVersion, createdAt, uploadedAt, startedAt, updatedAt,
+                    completedAt, failureCode, parentRunId, rootRunId, runType,
+                    version, configFingerprint, idempotencyKeyHash, value
             );
         }
 
@@ -784,7 +624,8 @@ public final class PushEvaluationContracts {
                     runType,
                     version,
                     configFingerprint,
-                    idempotencyKeyHash
+                    idempotencyKeyHash,
+                    sourceFilename
             );
         }
     }
@@ -859,7 +700,12 @@ public final class PushEvaluationContracts {
         }
     }
 
-    public record CsvRow(long rowNumber, String userId, String title, String description) {
+    public record CsvRow(
+            long rowNumber,
+            String userId,
+            String title,
+            String description
+    ) {
 
         public CsvRow {
             if (rowNumber < 1) {

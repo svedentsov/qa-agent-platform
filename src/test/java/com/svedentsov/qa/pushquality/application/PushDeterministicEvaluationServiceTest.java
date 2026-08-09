@@ -194,11 +194,13 @@ class PushDeterministicEvaluationServiceTest {
         repository.evaluations.values().removeIf(
                 evaluation -> evaluation.rowNumber() == 2
         );
+        repository.partialEvaluationCount = 1;
 
         var resumed = service.process(job(projectId, runId, 1)).block();
 
         assertThat(resumed).isNotNull();
         assertThat(resumed.checkpointRowNumber()).isEqualTo(2);
+        assertThat(resumed.partialFailureCount()).isEqualTo(1);
         assertThat(repository.persistedRowNumbers).containsExactly(2);
         assertThat(repository.evaluations).hasSize(2);
         @SuppressWarnings("unchecked")
@@ -258,7 +260,6 @@ class PushDeterministicEvaluationServiceTest {
                         .PushSemanticRubricContracts.REGISTRY_VERSION,
                 PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                 "2".repeat(64),
-                PushRowSemanticRuntimeService.CALIBRATION_PROFILE_VERSION,
                 com.svedentsov.qa.pushquality.domain
                         .PushRemediationContracts.REMEDIATION_VERSION
         );
@@ -314,7 +315,6 @@ class PushDeterministicEvaluationServiceTest {
                 versions.rubricVersion(),
                 versions.modelCapabilityProfileVersion(),
                 versions.modelFingerprint(),
-                versions.calibrationProfileVersion(),
                 "SEMANTIC_REVIEW_REQUIRED",
                 CacheStatus.MISS
             ));
@@ -610,6 +610,7 @@ class PushDeterministicEvaluationServiceTest {
         private final List<CorpusRow> corpus;
         private final Map<UUID, PersistedRowEvaluation> evaluations =
                 new LinkedHashMap<>();
+        private long partialEvaluationCount;
         private final List<Integer> persistedRowNumbers = new ArrayList<>();
         private final List<String> semanticEvents = new ArrayList<>();
         private final Map<UUID, SemanticCompletion> semanticCompletions =
@@ -715,6 +716,14 @@ class PushDeterministicEvaluationServiceTest {
                 UUID runId
         ) {
             return Mono.just((long) evaluations.size());
+        }
+
+        @Override
+        public Mono<Long> countPartialEvaluations(
+                UUID projectId,
+                UUID runId
+        ) {
+            return Mono.just(partialEvaluationCount);
         }
 
         @Override

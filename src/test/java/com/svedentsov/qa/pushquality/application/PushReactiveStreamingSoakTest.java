@@ -225,6 +225,8 @@ class PushReactiveStreamingSoakTest {
                 });
         when(repository.countCompletedEvaluations(projectId, runId))
                 .thenAnswer(ignored -> Mono.just(persisted.get()));
+        when(repository.countPartialEvaluations(projectId, runId))
+                .thenReturn(Mono.just(0L));
         var service = new PushDeterministicEvaluationService(
                 artifacts,
                 parser,

@@ -1,6 +1,8 @@
 package com.svedentsov.qa.pushquality.api;
 
 import com.svedentsov.qa.pushquality.application.PushEvaluationApplicationService;
+import com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluationApplicationService
         .SourceCsvDownload;
 import com.svedentsov.qa.pushquality.application.PushCorrectedRunService;
@@ -75,6 +77,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService.ApiVersion.V1;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -94,6 +98,9 @@ class PushEvaluationControllerTest {
     private static final UUID PROFILE_ID = UUID.fromString(
             "70000000-0000-0000-0000-000000000003"
     );
+    private static final UUID PROFILE_FAMILY_ID = UUID.fromString(
+            "34000000-0000-0000-0000-000000000007"
+    );
     private static final UUID PROVIDER_ID = UUID.fromString(
             "70000000-0000-0000-0000-000000000004"
     );
@@ -105,6 +112,7 @@ class PushEvaluationControllerTest {
     );
 
     private PushEvaluationApplicationService service;
+    private PushAuditTransportVersionService versions;
     private PushEvaluationLifecycleService lifecycle;
     private PushEvaluationExportService exports;
     private PushRowDetailService rowDetails;
@@ -118,6 +126,7 @@ class PushEvaluationControllerTest {
     @BeforeEach
     void setUp() {
         service = mock(PushEvaluationApplicationService.class);
+        versions = mock(PushAuditTransportVersionService.class);
         lifecycle = mock(PushEvaluationLifecycleService.class);
         exports = mock(PushEvaluationExportService.class);
         rowDetails = mock(PushRowDetailService.class);
@@ -151,9 +160,15 @@ class PushEvaluationControllerTest {
                 .thenAnswer(invocation -> Mono.just(snapshotSelection(
                         invocation.getArgument(2)
                 )));
+        when(versions.requireStart(any(), any(), any()))
+                .thenReturn(Mono.empty());
+        when(versions.requireRun(any(), any())).thenReturn(Mono.empty());
+        when(versions.profiles(any(), any(), any()))
+                .thenAnswer(invocation -> invocation.getArgument(1));
         client = WebTestClient.bindToController(
-                new PushRunController(service, lifecycle),
+                new PushRunController(service, lifecycle, versions),
                 new PushRowController(
+                        versions,
                         lifecycle,
                         metricQueries,
                         filterParser,
@@ -163,11 +178,13 @@ class PushEvaluationControllerTest {
                         correctedRuns
                 ),
                 new PushExportController(
+                        versions,
                         exports,
                         metricQueries,
                         filterParser
                 ),
                 new PushMetricsController(
+                        versions,
                         metricQueries,
                         filterParser
                 )
@@ -275,11 +292,14 @@ class PushEvaluationControllerTest {
 
     @Test
     void listsProjectScopedPublishedProfilesForTheUploadForm() {
-        when(service.listPublishedProfiles(PROJECT_ID)).thenReturn(Flux.just(
+        when(service.listConfigurableProfiles(PROJECT_ID)).thenReturn(Flux.just(
                 new EvaluationProfileOption(
                         PROFILE_ID,
+                        PROFILE_FAMILY_ID,
                         "Default mobile quality",
-                        3
+                        3,
+                        true,
+                        "DECISION"
                 )
         ));
 
@@ -294,12 +314,18 @@ class PushEvaluationControllerTest {
                 .expectBody()
                 .jsonPath("$[0].id")
                 .isEqualTo(PROFILE_ID.toString())
+                .jsonPath("$[0].profileFamilyId")
+                .isEqualTo(PROFILE_FAMILY_ID.toString())
                 .jsonPath("$[0].name")
                 .isEqualTo("Default mobile quality")
                 .jsonPath("$[0].version")
-                .isEqualTo(3);
+                .isEqualTo(3)
+                .jsonPath("$[0].defaultProfile")
+                .isEqualTo(true)
+                .jsonPath("$[0].aiMode")
+                .isEqualTo("DECISION");
 
-        verify(service).listPublishedProfiles(PROJECT_ID);
+        verify(service).listConfigurableProfiles(PROJECT_ID);
     }
 
     @Test
@@ -363,6 +389,7 @@ class PushEvaluationControllerTest {
                         List.of(new RunHistoryItem(
                                 RUN_ID,
                                 "a".repeat(64),
+                                "push-quality-annotated.csv",
                                 SourceState.AVAILABLE,
                                 RunStatus.COMPLETED,
                                 1,
@@ -398,6 +425,8 @@ class PushEvaluationControllerTest {
                 .isEqualTo(1)
                 .jsonPath("$.items[0].runId")
                 .isEqualTo(RUN_ID.toString())
+                .jsonPath("$.items[0].sourceFilename")
+                .isEqualTo("push-quality-annotated.csv")
                 .jsonPath("$.items[0].status")
                 .isEqualTo("COMPLETED")
                 .jsonPath("$.items[0].verdict")
@@ -561,7 +590,7 @@ class PushEvaluationControllerTest {
                 1,
                 "d".repeat(64)
         );
-        when(service.start(
+        when(service.startWithConfigurableProfile(
                 eq(RUN_ID),
                 eq("\"push-draft-0\""),
                 eq("client-key"),
@@ -604,7 +633,7 @@ class PushEvaluationControllerTest {
                 Instant.parse("2026-07-28T05:35:00Z"),
                 "TRANSIENT_PROVIDER_FAILURE"
         );
-        when(service.start(
+        when(service.startWithConfigurableProfile(
                 eq(RUN_ID),
                 eq("\"push-draft-0\""),
                 eq("client-key"),
@@ -644,7 +673,7 @@ class PushEvaluationControllerTest {
                 2,
                 "d".repeat(64)
         );
-        when(service.start(
+        when(service.startWithConfigurableProfile(
                 eq(RUN_ID),
                 eq("\"push-draft-0\""),
                 eq("client-key"),
@@ -691,6 +720,34 @@ class PushEvaluationControllerTest {
                 .jsonPath("$.preflightErrors").isArray()
                 .jsonPath("$.statusUrl")
                 .isEqualTo("/api/v1/push-evaluations/" + RUN_ID);
+    }
+
+    @Test
+    void restoresTheBoundedDraftPreviewWithoutAllowingHttpCaching() {
+        Preflight preflight = run(
+                RunStatus.UPLOADED,
+                null,
+                0,
+                null
+        ).preflight();
+        when(service.loadDraftPreview(RUN_ID)).thenReturn(Mono.just(preflight));
+
+        client.get()
+                .uri(
+                        "/api/v1/push-evaluations/{runId}/preview",
+                        RUN_ID
+                )
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Cache-Control", "no-store")
+                .expectBody()
+                .jsonPath("$.totalRows").isEqualTo(1)
+                .jsonPath("$.previewRowLimit").isEqualTo(20)
+                .jsonPath("$.previewRows[0].user_id").isEqualTo("u***")
+                .jsonPath("$.previewRows[0].title").isEqualTo("Hello")
+                .jsonPath("$.previewRows[0].description").isEqualTo("World");
+
+        verify(service).loadDraftPreview(RUN_ID);
     }
 
     @Test
@@ -821,6 +878,31 @@ class PushEvaluationControllerTest {
                 .jsonPath("$.allowedActions[0]").isEqualTo("RESCORE")
                 .jsonPath("$.rescoreUrl").isEqualTo(
                         "/api/v1/push-evaluations/" + RUN_ID + "/rescore"
+                );
+    }
+
+    @Test
+    void cancelReturnsCanonicalV1LifecycleLinks() {
+        StatusProjection cancelled = statusProjection(
+                RunStatus.CANCELLED,
+                Instant.parse("2026-07-28T05:25:00Z")
+        );
+        when(lifecycle.cancel(RUN_ID)).thenReturn(Mono.just(cancelled));
+
+        client.post()
+                .uri("/api/v1/push-evaluations/{runId}/cancel", RUN_ID)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("CANCELLED")
+                .jsonPath("$.statusUrl").isEqualTo(
+                        "/api/v1/push-evaluations/" + RUN_ID
+                )
+                .jsonPath("$.rescoreUrl").isEqualTo(
+                        "/api/v1/push-evaluations/" + RUN_ID + "/rescore"
+                )
+                .jsonPath("$.rowsUrl").isEqualTo(
+                        "/api/v1/push-evaluations/" + RUN_ID + "/rows"
                 );
     }
 
@@ -1238,6 +1320,59 @@ class PushEvaluationControllerTest {
                 .jsonPath("$.exportId").isEqualTo(exportId.toString())
                 .jsonPath("$.status").isEqualTo("QUEUED")
                 .jsonPath("$.downloadToken").isEqualTo("download-secret");
+    }
+
+    @Test
+    void correctedExportAdvertisesCanonicalV1StatusAndDownloadLinks() {
+        UUID rowId = UUID.randomUUID();
+        UUID rowEvaluationId = UUID.randomUUID();
+        UUID exportId = UUID.randomUUID();
+        ExportJob queued = exportJob(
+                exportId,
+                ExportStatus.QUEUED,
+                null,
+                0,
+                null,
+                null
+        );
+        when(exports.createCorrected(
+                eq(RUN_ID),
+                eq("v3-export-key"),
+                any()
+        )).thenReturn(Mono.just(new CreatedExport(
+                queued,
+                "v3-download-secret"
+        )));
+
+        client.post()
+                .uri("/api/v1/push-evaluations/{runId}/exports", RUN_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Idempotency-Key", "v3-export-key")
+                .bodyValue("""
+                        {
+                          "format": "corrected_csv",
+                          "selections": [{
+                            "rowId": "%s",
+                            "rowEvaluationId": "%s"
+                          }]
+                        }
+                        """.formatted(rowId, rowEvaluationId))
+                .exchange()
+                .expectStatus().isAccepted()
+                .expectHeader().valueEquals(
+                        "Location",
+                        "/api/v1/push-evaluations/" + RUN_ID
+                                + "/exports/" + exportId
+                )
+                .expectBody()
+                .jsonPath("$.statusUrl").isEqualTo(
+                        "/api/v1/push-evaluations/" + RUN_ID
+                                + "/exports/" + exportId
+                )
+                .jsonPath("$.downloadUrl").isEqualTo(
+                        "/api/v1/push-evaluations/" + RUN_ID
+                                + "/exports/" + exportId + "/download"
+                );
     }
 
     @Test

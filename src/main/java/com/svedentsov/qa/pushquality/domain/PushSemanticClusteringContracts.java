@@ -68,7 +68,6 @@ public final class PushSemanticClusteringContracts {
             ClusteringProfile analyzerProfile,
             String embeddingModelDigest,
             String normalizationVersion,
-            String calibrationManifestDigest,
             int dimensions,
             int embeddingBatchSize,
             int candidatePageSize
@@ -87,10 +86,6 @@ public final class PushSemanticClusteringContracts {
             normalizationVersion = requireVersion(
                     normalizationVersion,
                     "normalizationVersion"
-            );
-            requireHash(
-                    calibrationManifestDigest,
-                    "calibrationManifestDigest"
             );
             if (dimensions != EMBEDDING_DIMENSIONS) {
                 throw new IllegalArgumentException(

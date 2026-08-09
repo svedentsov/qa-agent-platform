@@ -60,6 +60,7 @@ class AuditSourceHealthServiceTest {
                 new AuditApiDtos.SourceHealth("producer-runtime:settings", "UNKNOWN", 0),
                 new AuditApiDtos.SourceHealth("producer-runtime:integration", "UNKNOWN", 0),
                 new AuditApiDtos.SourceHealth("producer-runtime:sensitive-view", "UNKNOWN", 0),
+                new AuditApiDtos.SourceHealth("producer-runtime:pushquality", "UNKNOWN", 0),
                 new AuditApiDtos.SourceHealth("producer-runtime-instrumented", "CURRENT", 0),
                 new AuditApiDtos.SourceHealth("producer-runtime-completeness", "CURRENT", 0)
         );
@@ -77,7 +78,7 @@ class AuditSourceHealthServiceTest {
                 repository(Mono.error(new IllegalStateException("query role unavailable"))), SCOPE
         ).block();
 
-        assertThat(result).hasSize(16);
+        assertThat(result).hasSize(17);
         assertThat(result).filteredOn(item -> "producer-contract-coverage".equals(item.source()))
                 .extracting(AuditApiDtos.SourceHealth::status)
                 .containsExactly("CURRENT");

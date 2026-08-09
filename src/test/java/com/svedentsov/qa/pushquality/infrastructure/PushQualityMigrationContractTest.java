@@ -280,6 +280,76 @@ class PushQualityMigrationContractTest {
     }
 
     @Test
+    void initialRetentionFinalizationUsesTheBoundedIndexedPath()
+            throws IOException {
+        String migration = Files.readString(Path.of(
+                "src/main/resources/db/migration/"
+                        + "V538__Bound_initial_push_content_retention_finalization.sql"
+        ));
+
+        assertThat(migration)
+                .contains("CREATE OR REPLACE FUNCTION "
+                        + "finalize_push_content_revision_retention()")
+                .contains("IF OLD.source_expires_at IS NULL THEN")
+                .contains("FROM push_row_evaluations evaluation")
+                .contains("evaluation.source_run_id = NEW.id")
+                .contains("FROM push_evaluation_rows evaluation_row")
+                .contains("NEW.source_expires_at < revision.retention_deadline")
+                .contains("canonical content retention deadline cannot be extended")
+                .contains("SECURITY DEFINER")
+                .contains("REVOKE ALL ON FUNCTION "
+                        + "finalize_push_content_revision_retention()")
+                .doesNotContain("user_id")
+                .doesNotContain("title TEXT")
+                .doesNotContain("description TEXT");
+    }
+
+    @Test
+    void activeLegacyContentDeadlinesAreBackfilledOutsideTheWorker()
+            throws IOException {
+        String migration = Files.readString(Path.of(
+                "src/main/resources/db/migration/"
+                        + "V539__Backfill_active_push_content_retention_deadlines.sql"
+        ));
+
+        assertThat(migration)
+                .contains("active_revision_deadlines AS MATERIALIZED")
+                .contains("FROM push_row_evaluations evaluation")
+                .contains("run.id = evaluation.source_run_id")
+                .contains("'VALIDATING', 'EVALUATING', 'AGGREGATING'")
+                .contains("run.uploaded_at + interval '7 days'")
+                .contains("revision.retention_deadline IS NULL")
+                .doesNotContain("user_id")
+                .doesNotContain("title TEXT")
+                .doesNotContain("description TEXT");
+    }
+
+    @Test
+    void activeLegacyClusteringDeadlinesAreBackfilledBeforeWorkerRecovery()
+            throws IOException {
+        String migration = Files.readString(Path.of(
+                "src/main/resources/db/migration/"
+                        + "V540__Backfill_active_push_clustering_retention_deadlines.sql"
+        ));
+
+        assertThat(migration)
+                .contains("CREATE OR REPLACE FUNCTION "
+                        + "guard_push_semantic_clustering_run_mutation()")
+                .contains("CREATE OR REPLACE FUNCTION "
+                        + "guard_push_semantic_source_derived_mutation()")
+                .contains("UPDATE push_evaluation_runs run")
+                .contains("run.uploaded_at + interval '7 days'")
+                .contains("UPDATE push_semantic_clustering_runs receipt")
+                .contains("receipt.retention_deadline IS NULL")
+                .contains("UPDATE push_semantic_content_embeddings embedding")
+                .contains("embedding.retention_deadline IS NULL")
+                .contains("'VALIDATING', 'EVALUATING', 'AGGREGATING'")
+                .doesNotContain("user_id")
+                .doesNotContain("title TEXT")
+                .doesNotContain("description TEXT");
+    }
+
+    @Test
     void pushQualityRetentionHelperExtendsTheGlobalSecurityDefinerAllowlist()
             throws IOException {
         String bootstrap = Files.readString(Path.of(

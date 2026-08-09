@@ -22,12 +22,20 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneItemResult;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneSafetyOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorResult;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
@@ -59,8 +67,14 @@ public final class PushSemanticEvidenceCanonicalizer {
                 Objects.requireNonNull(input, "input");
         PushSemanticTaskOutput requiredOutput =
                 Objects.requireNonNull(output, "output");
-        if (!(requiredInput instanceof ContentTaskInput content)
-                || requiredInput.taskType() != requiredOutput.taskType()) {
+        if (requiredInput.taskType() != requiredOutput.taskType()) {
+            return requiredOutput;
+        }
+        if (requiredInput instanceof ConfigurableEvaluatorTaskInput evaluator
+                && requiredOutput instanceof ConfigurableEvaluatorOutput toneOutput) {
+            return canonicalizeEvaluator(evaluator, toneOutput);
+        }
+        if (!(requiredInput instanceof ContentTaskInput content)) {
             return requiredOutput;
         }
         Map<String, SemanticContentItem> items = content.items().stream()
@@ -99,6 +113,77 @@ public final class PushSemanticEvidenceCanonicalizer {
             );
             default -> requiredOutput;
         };
+    }
+
+    private static ConfigurableEvaluatorOutput canonicalizeEvaluator(
+            ConfigurableEvaluatorTaskInput input,
+            ConfigurableEvaluatorOutput output
+    ) {
+        Map<String, ConfigurableEvaluatorItem> items = input.items().stream()
+                .collect(Collectors.toUnmodifiableMap(
+                        ConfigurableEvaluatorItem::itemRef,
+                        Function.identity()
+                ));
+        return new ConfigurableEvaluatorOutput(
+                output.schemaVersion(),
+                output.evaluatorGroup(),
+                output.evaluatorVersion(),
+                output.results().stream()
+                        .map(result -> canonicalizeEvaluatorResult(
+                                result,
+                                items.get(result.itemRef())
+                        ))
+                        .toList()
+        );
+    }
+
+    private static ConfigurableEvaluatorResult canonicalizeEvaluatorResult(
+            ConfigurableEvaluatorResult result,
+            ConfigurableEvaluatorItem item
+    ) {
+        if (item == null || result.evidence() == null) {
+            return result;
+        }
+        EvidenceSpan evidence = result.evidence();
+        EvidenceSpan canonical = item.evidenceWindows().stream()
+                .filter(window -> window.field() == evidence.field()
+                        && window.startCodePoint()
+                        == evidence.startCodePoint()
+                        && window.endCodePoint() == evidence.endCodePoint())
+                .findFirst()
+                .orElseGet(() -> exactWindowByText(item, evidence));
+        if (canonical == evidence) {
+            return result;
+        }
+        return new ConfigurableEvaluatorResult(
+                result.itemRef(),
+                result.contentHash(),
+                result.ruleCode(),
+                result.outcome(),
+                result.reasonCode(),
+                canonical,
+                result.rationaleCode(),
+                result.abstainReason()
+        );
+    }
+
+    private static EvidenceSpan exactWindowByText(
+            ConfigurableEvaluatorItem item,
+            EvidenceSpan evidence
+    ) {
+        String expected = Normalizer.normalize(
+                evidence.excerpt(),
+                Normalizer.Form.NFC
+        );
+        var matches = item.evidenceWindows().stream()
+                .filter(window -> window.field() == evidence.field())
+                .filter(window -> Normalizer.normalize(
+                        window.excerpt(),
+                        Normalizer.Form.NFC
+                ).equals(expected))
+                .limit(2)
+                .toList();
+        return matches.size() == 1 ? matches.getFirst() : evidence;
     }
 
     private static ClaimItemResult canonicalizeClaim(

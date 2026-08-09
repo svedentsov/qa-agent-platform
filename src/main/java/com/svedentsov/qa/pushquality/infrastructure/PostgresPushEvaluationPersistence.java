@@ -45,6 +45,8 @@ import com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushEvaluationContextR
 import com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushStoredPlanFindingRowMapper;
 import com.svedentsov.qa.pushquality.infrastructure.r2dbc
         .PushStoredPlanFindingRowMapper.StoredPlanFinding;
+import com.svedentsov.qa.pushquality.infrastructure
+        .PushEvaluationFindingIndex.IndexedFinding;
 import org.springframework.r2dbc.core.DatabaseClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -69,6 +71,8 @@ import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REME
 import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationPersistenceStores.CompletionFactWriter;
 import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationPersistenceStores.ContextReadStore;
 import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationPersistenceStores.ProjectionReadStore;
+import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationFindingIndex.findingId;
+import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationFindingIndex.indexedFindings;
 import static com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushR2dbcBinder.timestamp;
 import static com.svedentsov.qa.pushquality.infrastructure.r2dbc
         .PushQualitySqlPolicy.liveLeaseStatement;
@@ -79,7 +83,6 @@ final class PostgresPushEvaluationPersistence implements
         ProjectionReadStore {
 
     private static final int MAX_PERSIST_BATCH = 500;
-
     private final DatabaseClient database;
     private final ObjectMapper objectMapper;
     private final PushR2dbcJsonCodec jsonCodec;
@@ -89,7 +92,6 @@ final class PostgresPushEvaluationPersistence implements
     private final PushImprovementPlanAssembler improvementPlans;
     private final EvaluationBatchStagingStore batchStaging;
     private final FencedBatchCommitter batchCommitter;
-
     PostgresPushEvaluationPersistence(
             DatabaseClient database,
             ObjectMapper objectMapper,
@@ -832,6 +834,42 @@ final class PostgresPushEvaluationPersistence implements
     }
 
     @Override
+    public Mono<Long> countPartialEvaluations(UUID projectId, UUID runId) {
+        return database.sql("""
+                        SELECT count(*) AS evaluation_count
+                          FROM push_row_evaluations evaluation
+                         WHERE evaluation.project_id = :projectId
+                           AND evaluation.source_run_id = :runId
+                           AND evaluation.contributes_to_batch_verdict
+                           AND evaluation.status = 'COMPLETED'
+                           AND (
+                               evaluation.semantic_state IN (
+                                   'PARTIAL', 'ABSTAINED', 'FAILED'
+                               )
+                               OR EXISTS (
+                                   SELECT 1
+                                     FROM jsonb_array_elements(
+                                         COALESCE(
+                                             evaluation.display_metrics_json
+                                                 -> 'evaluatorResults',
+                                             '[]'::jsonb
+                                         )
+                                     ) AS result
+                                    WHERE result ->> 'status' IN (
+                                        'ABSTAINED', 'UNAVAILABLE', 'FAILED'
+                                    )
+                               )
+                           )
+                        """)
+                .bind("projectId", projectId)
+                .bind("runId", runId)
+                .map((row, metadata) -> rowReaders.read(row)
+                        .requiredLong("evaluation_count"))
+                .one()
+                .defaultIfEmpty(0L);
+    }
+
+    @Override
     public Mono<Map<String, Long>> loadFindingCounts(
             UUID projectId,
             UUID runId
@@ -1116,7 +1154,6 @@ final class PostgresPushEvaluationPersistence implements
                                display_metrics_json =
                                    CAST(:displayMetrics AS jsonb),
                                semantic_state = :semanticState,
-                               calibration_status = :calibrationStatus,
                                latest_semantic_execution_id =
                                    :latestSemanticExecutionId,
                                cache_status = :cacheStatus,
@@ -1139,7 +1176,10 @@ final class PostgresPushEvaluationPersistence implements
                 .bind("semanticState", semantic.state().name())
                 .bind(
                         "systemVerdict",
-                        effectiveSemanticVerdict(evaluation, semantic)
+                        PushEvaluationDisplayMetricsProjection.effectiveVerdict(
+                                evaluation,
+                                semantic
+                        )
                 )
                 .bind(
                         "qualityScore",
@@ -1151,10 +1191,6 @@ final class PostgresPushEvaluationPersistence implements
                                 displayMetrics(evaluation, semantic),
                                 "semantic profile display metrics"
                         )
-                )
-                .bind(
-                        "calibrationStatus",
-                        semantic.calibrationStatus().name()
                 )
                 .bind("cacheStatus", semantic.cacheStatus().name())
                 .bind(
@@ -1288,6 +1324,9 @@ final class PostgresPushEvaluationPersistence implements
                                    ELSE effective_verdict
                                END,
                                semantic_state = :semanticState,
+                               quality_score = :qualityScore,
+                               display_metrics_json =
+                                   CAST(:displayMetrics AS jsonb),
                                requires_human_review = :requiresReview,
                                review_state = CASE
                                    WHEN :requiresReview
@@ -1307,6 +1346,17 @@ final class PostgresPushEvaluationPersistence implements
                            AND semantic_state = 'NOT_REQUESTED'
                         """)
                 .bind("semanticState", semantic.state().name())
+                .bind(
+                        "qualityScore",
+                        evaluation.decision().softScore().total()
+                )
+                .bind(
+                        "displayMetrics",
+                        jsonCodec.write(
+                                displayMetrics(evaluation, semantic),
+                                "batch semantic display metrics"
+                        )
+                )
                 .bind("requiresReview", requiresReview)
                 .bind("rowId", evaluation.rowId())
                 .bind("projectId", context.projectId())
@@ -1923,8 +1973,7 @@ final class PostgresPushEvaluationPersistence implements
                             prompt_version, rubric_version,
                             model_capability_profile_version,
                             model_fingerprint,
-                            calibration_profile_version,
-                            calibration_status, recommendation_policy_version,
+                            recommendation_policy_version,
                             improvement_plan_json, evaluation_fingerprint,
                             semantic_cache_policy, cache_status, attempt_count,
                             approval_id,
@@ -1953,8 +2002,7 @@ final class PostgresPushEvaluationPersistence implements
                             :promptVersion, :rubricVersion,
                             :modelCapabilityProfileVersion,
                             :modelFingerprint,
-                            :calibrationProfileVersion,
-                            'NOT_APPLICABLE', :recommendationPolicyVersion,
+                            :recommendationPolicyVersion,
                             CAST(:improvementPlan AS jsonb), :evaluationFingerprint,
                             :semanticCachePolicy, :cacheStatus, 1,
                             :approvalId,
@@ -2060,10 +2108,6 @@ final class PostgresPushEvaluationPersistence implements
                             String.class
                     )
                     .bindNull("modelFingerprint", String.class)
-                    .bindNull(
-                            "calibrationProfileVersion",
-                            String.class
-                    )
                     .bindNull("approvalId", UUID.class)
                     .bind("completedAt", timestamp(evaluatedAt));
         }
@@ -2075,10 +2119,6 @@ final class PostgresPushEvaluationPersistence implements
                         versions.modelCapabilityProfileVersion()
                 )
                 .bind("modelFingerprint", versions.modelFingerprint())
-                .bind(
-                        "calibrationProfileVersion",
-                        versions.calibrationProfileVersion()
-                )
                 .bind("approvalId", semantic.approvalId())
                 .bindNull("completedAt", OffsetDateTime.class);
     }
@@ -2160,10 +2200,6 @@ final class PostgresPushEvaluationPersistence implements
                                CAST(:modelCapabilityProfileVersion AS varchar)
                            AND model_fingerprint IS NOT DISTINCT FROM
                                CAST(:modelFingerprint AS varchar)
-                           AND calibration_profile_version
-                               IS NOT DISTINCT FROM
-                               CAST(:calibrationProfileVersion AS varchar)
-                           AND calibration_status = 'NOT_APPLICABLE'
                            AND recommendation_policy_version = :recommendationPolicyVersion
                            AND improvement_plan_json = CAST(:improvementPlan AS jsonb)
                            AND evaluation_fingerprint = :fingerprint
@@ -2342,7 +2378,7 @@ final class PostgresPushEvaluationPersistence implements
                         INSERT INTO push_evaluation_findings (
                             id, project_id, run_id, row_id, row_evaluation_id,
                             rule_code, severity, verification_status,
-                            calibration_status, evidence, details_json,
+                            evidence, details_json,
                             source, rule_version, remediation_status,
                             remediation_reason_code,
                             remediation_action_code, remediation_target_fields,
@@ -2353,7 +2389,7 @@ final class PostgresPushEvaluationPersistence implements
                         ) VALUES (
                             :id, :projectId, :runId, :rowId, :rowEvaluationId,
                             :ruleCode, :severity, :verificationStatus,
-                            'NOT_APPLICABLE', CAST(:evidence AS jsonb),
+                            CAST(:evidence AS jsonb),
                             CAST(:details AS jsonb), 'DETERMINISTIC', :ruleVersion,
                             :remediationStatus, :remediationReasonCode,
                             :remediationActionCode,
@@ -2411,9 +2447,6 @@ final class PostgresPushEvaluationPersistence implements
                            AND rule_code = :ruleCode
                            AND severity = :severity
                            AND verification_status = :verificationStatus
-                           AND calibration_status = 'NOT_APPLICABLE'
-                           AND calibrated_reliability IS NULL
-                           AND calibration_profile_version IS NULL
                            AND evidence = CAST(:evidence AS jsonb)
                            AND details_json = CAST(:details AS jsonb)
                            AND source = 'DETERMINISTIC'
@@ -2634,12 +2667,20 @@ final class PostgresPushEvaluationPersistence implements
                 .rowsUpdated()
                 .flatMap(updated -> updated == 1
                         ? Mono.empty()
-                        : verifyProjection(context, evaluation));
+                        : verifyProjection(context, evaluation, semantic));
     }
 
     private Mono<Void> verifyProjection(
             EvaluationContext context,
             PersistedRowEvaluation evaluation
+    ) {
+        return verifyProjection(context, evaluation, null);
+    }
+
+    private Mono<Void> verifyProjection(
+            EvaluationContext context,
+            PersistedRowEvaluation evaluation,
+            SemanticCompletion semantic
     ) {
         DatabaseClient.GenericExecuteSpec spec = database.sql("""
                         SELECT count(*) AS matching
@@ -2709,7 +2750,7 @@ final class PostgresPushEvaluationPersistence implements
                 .bind(
                         "displayMetrics",
                         jsonCodec.write(
-                                displayMetrics(evaluation),
+                                displayMetrics(evaluation, semantic),
                                 "batch semantic display metrics"
                         )
                 )
@@ -2730,145 +2771,23 @@ final class PostgresPushEvaluationPersistence implements
                         )));
     }
 
-    private static UUID findingId(
-            PersistedRowEvaluation evaluation,
-            IndexedFinding indexed
-    ) {
-        RuleFinding finding = indexed.finding();
-        return PushStableIds.forFact(
-                evaluation.rowEvaluationId(),
-                "finding",
-                indexed.index() + ":" + finding.ruleCode()
-                        + ":" + finding.ruleVersion()
-        );
-    }
-
     private static Map<String, Object> displayMetrics(
             PersistedRowEvaluation evaluation
     ) {
-        return displayMetrics(evaluation, null);
+        return PushEvaluationDisplayMetricsProjection.project(
+                evaluation,
+                null
+        );
     }
 
-    private static Map<String, Object> displayMetrics(
+    static Map<String, Object> displayMetrics(
             PersistedRowEvaluation evaluation,
             SemanticCompletion semantic
     ) {
-        Map<String, Object> displayMetrics = new LinkedHashMap<>();
-        var measurements = evaluation.contentMeasurements();
-        if (measurements.available()) {
-            displayMetrics.put(
-                    "titleCodePoints",
-                    measurements.titleCodePoints()
-            );
-            displayMetrics.put(
-                    "titleGraphemes",
-                    measurements.titleGraphemes()
-            );
-            displayMetrics.put(
-                    "titleUtf8Bytes",
-                    measurements.titleUtf8Bytes()
-            );
-            displayMetrics.put(
-                    "descriptionCodePoints",
-                    measurements.descriptionCodePoints()
-            );
-            displayMetrics.put(
-                    "descriptionGraphemes",
-                    measurements.descriptionGraphemes()
-            );
-            displayMetrics.put(
-                    "descriptionUtf8Bytes",
-                    measurements.descriptionUtf8Bytes()
-            );
-            displayMetrics.put(
-                    "payloadUtf8Bytes",
-                    measurements.payloadUtf8Bytes()
-            );
-            displayMetrics.put("truncated", false);
-            displayMetrics.put(
-                    "providerHardLimitExceeded",
-                    measurements.providerHardLimitExceeded()
-            );
-        }
-        displayMetrics.put(
-                "scoreDefinitionVersion",
-                evaluation.decision().softScore().definitionVersion()
+        return PushEvaluationDisplayMetricsProjection.project(
+                evaluation,
+                semantic
         );
-        displayMetrics.put("thresholdVersion", THRESHOLD_VERSION);
-        displayMetrics.put("hardGatePolicyVersion", HARD_GATE_POLICY_VERSION);
-        displayMetrics.put("dimensions", evaluation.decision().softScore().dimensions());
-        if (semantic != null && !semantic.profileEvaluations().isEmpty()) {
-            Map<String, Object> effectiveWeights = new LinkedHashMap<>();
-            Map<String, Object> contributions = new LinkedHashMap<>();
-            semantic.profileEvaluations().forEach(result -> {
-                effectiveWeights.put(
-                        result.code(),
-                        result.effectiveWeightPercent() == null
-                                ? BigDecimal.ZERO
-                                : result.effectiveWeightPercent()
-                );
-                contributions.put(
-                        result.code(),
-                        result.contribution() == null
-                                ? BigDecimal.ZERO
-                                : result.contribution()
-                );
-            });
-            displayMetrics.put(
-                    "profileEvaluations",
-                    semantic.profileEvaluations()
-            );
-            displayMetrics.put(
-                    "profileEffectiveWeights",
-                    effectiveWeights
-            );
-            displayMetrics.put("profileContributions", contributions);
-            displayMetrics.put(
-                    "profileMissingResultPolicy",
-                    "EXCLUDE_AND_REWEIGHT"
-            );
-        }
-        displayMetrics.put(
-                "deterministicHardGateCount",
-                evaluation.decision().deterministicHardGateCount()
-        );
-        displayMetrics.put(
-                "exactContentGroupFingerprint",
-                evaluation.duplicateSignal().exactContentGroupFingerprint()
-        );
-        displayMetrics.put(
-                "exactContentGroupSize",
-                evaluation.duplicateSignal().exactContentGroupSize()
-        );
-        displayMetrics.put(
-                "recipientGroupFingerprint",
-                evaluation.duplicateSignal().recipientGroupFingerprint()
-        );
-        displayMetrics.put(
-                "recipientGroupSize",
-                evaluation.duplicateSignal().recipientGroupSize()
-        );
-        return displayMetrics;
-    }
-
-    private static String effectiveSemanticVerdict(
-            PersistedRowEvaluation evaluation,
-            SemanticCompletion semantic
-    ) {
-        Verdict verdict = evaluation.decision().verdict();
-        return semantic.reviewRequired() && verdict == Verdict.PASS
-                ? Verdict.REVIEW.name()
-                : verdict.name();
-    }
-
-    private List<IndexedFinding> indexedFindings(
-            PersistedRowEvaluation evaluation
-    ) {
-        java.util.ArrayList<IndexedFinding> indexed = new java.util.ArrayList<>();
-        for (int index = 0; index < evaluation.findings().size(); index++) {
-            indexed.add(new IndexedFinding(index, evaluation.findings().get(index)));
-        }
-        return List.copyOf(indexed);
     }
 
     private static UUID selectedParentEvaluationId(
@@ -2888,9 +2807,6 @@ final class PostgresPushEvaluationPersistence implements
             case FULL_RESCORE -> "FULL_RESCORE";
             case ROW_CORRECTION -> "BATCH_CHILD";
         };
-    }
-
-    private record IndexedFinding(int index, RuleFinding finding) {
     }
 
     private record CheckpointRange(int previous, int next) {

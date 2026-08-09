@@ -16,11 +16,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PublishedPro
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .EvaluationProfileOption;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ProfilePromptRunLineage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileRuntimeSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .PublishedPromptLineage;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
@@ -30,14 +26,6 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.StartRequest
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
 import com.svedentsov.qa.pushquality.domain.PushCsvContractException;
 import com.svedentsov.qa.pushquality.domain.PushOperationalMetricCatalog;
-import com.svedentsov.qa.pushquality.domain.PushProfileCalibrationContracts
-        .PromptBinding;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptProtection;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptQualityState;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptSource;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
         .SemanticVersionSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
@@ -62,14 +50,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static com.svedentsov.qa.pushquality.domain
-        .PushProfilePromptContracts.MAX_PROMPT_CHARACTERS;
-import static com.svedentsov.qa.pushquality.domain
-        .PushProfilePromptContracts.PROMPT_TOKEN_BUDGET;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -100,6 +85,9 @@ class PushEvaluationApplicationServiceTest {
     private PushQualityAuditPort audit;
     private PushQualityAuditReceiptBoundary auditReceipts;
     private PushRowSemanticVersionPinProvider semanticPins;
+    private PushProfileRuntimeSnapshotResolver profileRuntime;
+    private PushEvaluatorProfileRuntimeSelector evaluatorRuntimeProfiles;
+    private PushEvaluatorProfileDefaultService evaluatorDefaults;
     private PushEvaluationApplicationService service;
 
     @BeforeEach
@@ -111,6 +99,11 @@ class PushEvaluationApplicationServiceTest {
         audit = mock(PushQualityAuditPort.class);
         auditReceipts = mock(PushQualityAuditReceiptBoundary.class);
         semanticPins = mock(PushRowSemanticVersionPinProvider.class);
+        profileRuntime = mock(PushProfileRuntimeSnapshotResolver.class);
+        evaluatorRuntimeProfiles = mock(
+                PushEvaluatorProfileRuntimeSelector.class
+        );
+        evaluatorDefaults = mock(PushEvaluatorProfileDefaultService.class);
         when(semanticPins.capture()).thenReturn(Mono.just(
                 semanticVersions()
         ));
@@ -129,7 +122,13 @@ class PushEvaluationApplicationServiceTest {
                 auditReceipts,
                 new ObjectMapper().findAndRegisterModules(),
                 Clock.fixed(NOW, ZoneOffset.UTC),
-                semanticPins
+                PushQualityMetricsPort.noop(),
+                PushQualityTelemetryPort.noop(),
+                semanticPins,
+                PushReferenceSnapshotPort.noop(),
+                profileRuntime,
+                evaluatorRuntimeProfiles,
+                evaluatorDefaults
         );
         when(authorizer.requireProjectAccess(PROJECT_ID)).thenReturn(Mono.just(
                 RequestIdentity.authenticated(
@@ -142,14 +141,31 @@ class PushEvaluationApplicationServiceTest {
                 )
         ));
         when(audit.preflightFailed(any())).thenReturn(Mono.empty());
+        when(profileRuntime.resolve(
+                eq(PROJECT_ID),
+                any(PublishedProfile.class),
+                anyString(),
+                any(SemanticVersionSnapshot.class),
+                any(Instant.class)
+        )).thenAnswer(invocation -> Mono.just(managedRuntime(
+                invocation.getArgument(1),
+                invocation.getArgument(4)
+        )));
+        when(evaluatorRuntimeProfiles.selected(PROJECT_ID, PROFILE_ID))
+                .thenReturn(Mono.just(storedPublication(
+                        publishedProfile(1)
+                )));
     }
 
     @Test
     void listsProfilesOnlyAfterProjectAuthorization() {
         EvaluationProfileOption profile = new EvaluationProfileOption(
                 PROFILE_ID,
+                profileFamilyId(2),
                 "Default mobile quality",
-                2
+                2,
+                true,
+                "ADVISORY"
         );
         when(repository.listPublishedProfiles(PROJECT_ID))
                 .thenReturn(Flux.just(profile));
@@ -243,6 +259,89 @@ class PushEvaluationApplicationServiceTest {
     }
 
     @Test
+    void rebuildsAnAuthorizedUploadedDraftPreviewFromEncryptedSource()
+            throws Exception {
+        Run run = draft();
+        Preflight preview = readyPreflightWithPreview();
+        when(repository.findById(run.id())).thenReturn(Mono.just(run));
+        when(repository.findSourceAccess(run.id())).thenReturn(Mono.just(
+                new SourceAccess(
+                        run.id(),
+                        PROJECT_ID,
+                        SourceState.AVAILABLE,
+                        NOW
+                )
+        ));
+        when(artifactStore.readSource(
+                eq(PROJECT_ID),
+                eq(run.id()),
+                any()
+        )).thenAnswer(invocation -> {
+            ArtifactReader<?> reader = invocation.getArgument(2);
+            return Mono.just(reader.read(
+                    new ByteArrayInputStream(csvBytes())
+            ));
+        });
+        when(csvParser.preflight(any())).thenReturn(preview);
+
+        StepVerifier.create(service.loadDraftPreview(run.id()))
+                .expectNext(preview)
+                .verifyComplete();
+
+        verify(authorizer).requireProjectAccess(PROJECT_ID);
+        verify(artifactStore).readSource(
+                eq(PROJECT_ID),
+                eq(run.id()),
+                any()
+        );
+    }
+
+    @Test
+    void refusesToRebuildPreviewAfterTheDraftHasStarted() {
+        Run started = terminalRun(RunStatus.EVALUATING);
+        when(repository.findById(started.id())).thenReturn(Mono.just(started));
+
+        StepVerifier.create(service.loadDraftPreview(started.id()))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isInstanceOf(PushQualityFailure.class);
+                    PushQualityFailure response = (PushQualityFailure) error;
+                    assertThat(response.kind()).isEqualTo(FailureKind.CONFLICT);
+                    assertThat(response.getMessage())
+                            .isEqualTo("DRAFT_PREVIEW_UNAVAILABLE");
+                })
+                .verify();
+
+        verify(repository, never()).findSourceAccess(any());
+        verify(artifactStore, never()).readSource(any(), any(), any());
+    }
+
+    @Test
+    void refusesToRebuildPreviewAfterTheDraftSourceHasExpired() {
+        Run run = draft();
+        when(repository.findById(run.id())).thenReturn(Mono.just(run));
+        when(repository.findSourceAccess(run.id())).thenReturn(Mono.just(
+                new SourceAccess(
+                        run.id(),
+                        PROJECT_ID,
+                        SourceState.EXPIRED,
+                        NOW
+                )
+        ));
+
+        StepVerifier.create(service.loadDraftPreview(run.id()))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isInstanceOf(PushQualityFailure.class);
+                    PushQualityFailure response = (PushQualityFailure) error;
+                    assertThat(response.kind()).isEqualTo(FailureKind.GONE);
+                    assertThat(response.getMessage())
+                            .isEqualTo("SOURCE_EXPIRED");
+                })
+                .verify();
+
+        verify(artifactStore, never()).readSource(any(), any(), any());
+    }
+
+    @Test
     void uploadCreatesOnlyUploadedDraftAfterPrivateStorageAndPreflight() throws Exception {
         FilePart file = csvFile();
         Preflight preflight = readyPreflight();
@@ -278,7 +377,12 @@ class PushEvaluationApplicationServiceTest {
         assertThat(result.totalScore()).isNull();
         assertThat(result.verdict()).isNull();
         assertThat(result.preflight()).isEqualTo(preflight);
-        verify(repository).insertDraft(any(), eq(48L));
+        org.mockito.ArgumentCaptor<Run> inserted =
+                org.mockito.ArgumentCaptor.forClass(Run.class);
+        verify(repository).insertDraft(inserted.capture(), eq(48L));
+        assertThat(inserted.getValue().sourceFilename())
+                .isEqualTo("pushes.csv");
+        assertThat(result.sourceFilename()).isEqualTo("pushes.csv");
         verify(repository, never()).start(any());
     }
 
@@ -306,7 +410,11 @@ class PushEvaluationApplicationServiceTest {
                         Clock.fixed(NOW, ZoneOffset.UTC),
                         operational,
                         PushQualitySafeTelemetry.noop(),
-                        semanticPins
+                        semanticPins,
+                        PushReferenceSnapshotPort.noop(),
+                        profileRuntime,
+                        evaluatorRuntimeProfiles,
+                        evaluatorDefaults
                 );
         FilePart invalid = mock(FilePart.class);
         when(invalid.filename()).thenReturn("pushes.txt");
@@ -533,13 +641,7 @@ class PushEvaluationApplicationServiceTest {
     void startBuildsStableSnapshotAndDelegatesOneAtomicCommit() {
         Run draft = draft();
         StartRequest request = startRequest();
-        PublishedProfile profile = new PublishedProfile(
-                PROFILE_ID,
-                PROJECT_ID,
-                3,
-                "PUBLISHED",
-                "b".repeat(64)
-        );
+        PublishedProfile profile = publishedProfile(3);
         when(repository.findById(draft.id())).thenReturn(Mono.just(draft));
         when(repository.findPublishedProfile(PROJECT_ID, PROFILE_ID)).thenReturn(Mono.just(profile));
         when(repository.start(any())).thenAnswer(invocation -> {
@@ -605,25 +707,20 @@ class PushEvaluationApplicationServiceTest {
                 .contains("push-semantic-initial-prompts-v1")
                 .contains("gpt-oss-20b-local-v1")
                 .contains("2".repeat(64));
+        assertThat(commit.inputSnapshot())
+                .doesNotContainKeys(
+                        "toneOfVoiceContext",
+                        "toneOfVoiceContextDigest"
+                );
     }
 
     @Test
-    void startFreezesExactManagedProfilePromptLineage() {
+    void startFreezesExactManagedEvaluatorPublication() {
         Run draft = draft();
-        List<PublishedPromptLineage> publishedPrompts = publishedPrompts();
-        PublishedProfile profile = new PublishedProfile(
-                PROFILE_ID,
-                PROJECT_ID,
-                UUID.fromString(
-                        "60000000-0000-0000-0000-000000000007"
-                ),
+        PublishedProfile profile = publishedProfile(
                 4,
-                "PUBLISHED",
-                "push-evaluation-profile-v2",
-                "b".repeat(64),
-                "DECISION",
-                true,
-                publishedPrompts
+                profileFamilyId(7),
+                "DECISION"
         );
         ProfileRuntimeSnapshot runtime = managedRuntime(profile);
         PushProfileRuntimeSnapshotResolver runtimeResolver = mock(
@@ -650,7 +747,9 @@ class PushEvaluationApplicationServiceTest {
                         PushQualityTelemetryPort.noop(),
                         semanticPins,
                         PushReferenceSnapshotPort.noop(),
-                        runtimeResolver
+                        runtimeResolver,
+                        evaluatorRuntimeProfiles,
+                        evaluatorDefaults
                 );
         when(repository.findById(draft.id())).thenReturn(Mono.just(draft));
         when(repository.findPublishedProfile(PROJECT_ID, PROFILE_ID))
@@ -675,19 +774,172 @@ class PushEvaluationApplicationServiceTest {
                 .isEqualTo(runtime);
         assertThat(runtime.profileFamilyId())
                 .isEqualTo(profile.profileFamilyId());
-        assertThat(runtime.prompts()).hasSize(5);
-        assertThat(runtime.prompts())
-                .extracting(lineage -> lineage.prompt().promptDigest())
-                .containsExactlyElementsOf(publishedPrompts.stream()
-                        .map(lineage -> lineage.prompt().promptDigest())
-                        .toList());
+        assertThat(runtime.evaluatorPublication().bindings())
+                .extracting(binding -> binding.evaluatorCode())
+                .containsExactly("TOV_TITLE_LENGTH");
+        assertThat(runtime.evaluatorPublication().bindings().get(0)
+                .evaluatorVersionId()).isEqualTo(
+                        evaluatorVersionId()
+                );
         assertThat(commit.configFingerprint()).matches("[0-9a-f]{64}");
+        assertThat(commit.inputSnapshot())
+                .doesNotContainKeys(
+                        "toneOfVoiceContext",
+                        "toneOfVoiceContextDigest"
+                );
         verify(runtimeResolver).resolve(
                 PROJECT_ID,
                 profile,
                 startRequest().locale(),
                 semanticVersions(),
                 NOW
+        );
+    }
+
+    @Test
+    void configurableStartDoesNotCreateHiddenEvaluatorContext() {
+        Run draft = draft();
+        PublishedProfile profile = publishedProfile(
+                5,
+                profileFamilyId(8),
+                "ADVISORY"
+        );
+        ProfileRuntimeSnapshot runtime = managedRuntime(profile);
+        PushProfileRuntimeSnapshotResolver runtimeResolver = mock(
+                PushProfileRuntimeSnapshotResolver.class
+        );
+        when(runtimeResolver.resolve(
+                PROJECT_ID,
+                profile,
+                startRequest().locale(),
+                semanticVersions(),
+                NOW
+        )).thenReturn(Mono.just(runtime));
+        PushEvaluationApplicationService configurableService =
+                new PushEvaluationApplicationService(
+                        authorizer,
+                        artifactStore,
+                        csvParser,
+                        repository,
+                        audit,
+                        auditReceipts,
+                        new ObjectMapper().findAndRegisterModules(),
+                        Clock.fixed(NOW, ZoneOffset.UTC),
+                        PushQualityMetricsPort.noop(),
+                        PushQualityTelemetryPort.noop(),
+                        semanticPins,
+                        PushReferenceSnapshotPort.noop(),
+                        runtimeResolver,
+                        evaluatorRuntimeProfiles,
+                        evaluatorDefaults
+                );
+        when(repository.findById(draft.id())).thenReturn(Mono.just(draft));
+        when(repository.findPublishedProfile(PROJECT_ID, PROFILE_ID))
+                .thenReturn(Mono.just(profile));
+        when(repository.start(any())).thenReturn(Mono.just(draft));
+
+        configurableService.start(
+                draft.id(),
+                draft.etag(),
+                "configurable-context-start",
+                startRequest()
+        ).block();
+
+        ArgumentCaptor<StartCommit> captor = ArgumentCaptor.forClass(
+                StartCommit.class
+        );
+        verify(repository).start(captor.capture());
+        StartCommit commit = captor.getValue();
+        assertThat(commit.inputSnapshot())
+                .containsKey("profileRuntimeCommand")
+                .doesNotContainKeys(
+                        "toneOfVoiceContext",
+                        "toneOfVoiceContextDigest",
+                        "toneOfVoiceContextCommand"
+                );
+    }
+
+    @Test
+    void configurableRetryKeepsStableCommandFingerprintWhenClockAdvances() {
+        Run draft = draft();
+        PublishedProfile profile = publishedProfile(
+                5,
+                profileFamilyId(9),
+                "ADVISORY"
+        );
+        Clock advancingClock = mock(Clock.class);
+        when(advancingClock.instant()).thenReturn(
+                NOW,
+                NOW.plusSeconds(1)
+        );
+        PushProfileRuntimeSnapshotResolver runtimeResolver = mock(
+                PushProfileRuntimeSnapshotResolver.class
+        );
+        when(runtimeResolver.resolve(
+                eq(PROJECT_ID),
+                eq(profile),
+                eq(startRequest().locale()),
+                eq(semanticVersions()),
+                any(Instant.class)
+        )).thenAnswer(invocation -> Mono.just(managedRuntime(
+                profile,
+                invocation.getArgument(4)
+        )));
+        PushEvaluationApplicationService configurableService =
+                new PushEvaluationApplicationService(
+                        authorizer,
+                        artifactStore,
+                        csvParser,
+                        repository,
+                        audit,
+                        auditReceipts,
+                        new ObjectMapper().findAndRegisterModules(),
+                        advancingClock,
+                        PushQualityMetricsPort.noop(),
+                        PushQualityTelemetryPort.noop(),
+                        semanticPins,
+                        PushReferenceSnapshotPort.noop(),
+                        runtimeResolver,
+                        evaluatorRuntimeProfiles,
+                        evaluatorDefaults
+                );
+        when(repository.findById(draft.id())).thenReturn(Mono.just(draft));
+        when(repository.findPublishedProfile(PROJECT_ID, PROFILE_ID))
+                .thenReturn(Mono.just(profile));
+        when(repository.start(any())).thenReturn(Mono.just(draft));
+
+        configurableService.start(
+                draft.id(),
+                draft.etag(),
+                "same-retry-key",
+                startRequest()
+        ).block();
+        configurableService.start(
+                draft.id(),
+                draft.etag(),
+                "same-retry-key",
+                startRequest()
+        ).block();
+
+        ArgumentCaptor<StartCommit> captor = ArgumentCaptor.forClass(
+                StartCommit.class
+        );
+        verify(repository, times(2)).start(captor.capture());
+        StartCommit first = captor.getAllValues().get(0);
+        StartCommit retry = captor.getAllValues().get(1);
+        assertThat(first.inputSnapshotHash())
+                .isNotEqualTo(retry.inputSnapshotHash());
+        assertThat(first.configFingerprint())
+                .isEqualTo(retry.configFingerprint());
+        assertThat(first.inputSnapshot().get(
+                "profileRuntimeCommand"
+        )).isEqualTo(retry.inputSnapshot().get(
+                "profileRuntimeCommand"
+        ));
+        assertThat(first.inputSnapshot()).doesNotContainKeys(
+                "toneOfVoiceContext",
+                "toneOfVoiceContextDigest",
+                "toneOfVoiceContextCommand"
         );
     }
 
@@ -706,13 +958,7 @@ class PushEvaluationApplicationServiceTest {
                 ),
                 "d".repeat(64)
         );
-        PublishedProfile profile = new PublishedProfile(
-                PROFILE_ID,
-                PROJECT_ID,
-                3,
-                "PUBLISHED",
-                "b".repeat(64)
-        );
+        PublishedProfile profile = publishedProfile(3);
         when(repository.findById(firstDraft.id()))
                 .thenReturn(Mono.just(firstDraft));
         when(repository.findById(secondDraft.id()))
@@ -779,6 +1025,93 @@ class PushEvaluationApplicationServiceTest {
                 .containsEntry("sourceSha256", secondDraft.sourceSha256());
     }
 
+    @Test
+    void startsFromSelectedConfigurablePublicationWithoutLegacyProfileLookup() {
+        Run draft = draft();
+        PublishedProfile profile = publishedProfile(
+                2,
+                profileFamilyId(10),
+                "ADVISORY"
+        );
+        PushProfileRuntimeSnapshotResolver runtime = mock(
+                PushProfileRuntimeSnapshotResolver.class
+        );
+        PushEvaluatorProfileRuntimeSelector runtimeProfiles = mock(
+                PushEvaluatorProfileRuntimeSelector.class
+        );
+        PushEvaluatorProfileDefaultService defaults = mock(
+                PushEvaluatorProfileDefaultService.class
+        );
+        PushEvaluationApplicationService configurableService =
+                new PushEvaluationApplicationService(
+                        authorizer,
+                        artifactStore,
+                        csvParser,
+                        repository,
+                        audit,
+                        auditReceipts,
+                        new ObjectMapper().findAndRegisterModules(),
+                        Clock.fixed(NOW, ZoneOffset.UTC),
+                        PushQualityMetricsPort.noop(),
+                        PushQualityTelemetryPort.noop(),
+                        semanticPins,
+                        PushReferenceSnapshotPort.noop(),
+                        runtime,
+                        runtimeProfiles,
+                        defaults
+                );
+        when(repository.findById(draft.id())).thenReturn(Mono.just(draft));
+        var storedPublication = storedPublication(profile);
+        when(defaults.current(PROJECT_ID)).thenReturn(Mono.just(
+                new PushEvaluatorProfileDefaultService.DefaultSelection(
+                        new PushEvaluatorProfileDefaultPort.DefaultEvent(
+                                UUID.randomUUID(), PROJECT_ID,
+                                storedPublication.id(), "test", NOW
+                        ),
+                        storedPublication
+                )
+        ));
+        when(runtime.resolveConfigurable(
+                eq(PROJECT_ID),
+                eq(storedPublication),
+                anyString(),
+                any(),
+                any()
+        )).thenReturn(Mono.just(managedRuntime(profile)));
+        when(repository.start(any())).thenReturn(Mono.just(draft));
+
+        StepVerifier.create(configurableService.startWithConfigurableProfile(
+                        draft.id(),
+                        draft.etag(),
+                        "configurable-runtime-key",
+                        startRequest()
+                ))
+                .expectNext(draft)
+                .verifyComplete();
+
+        verify(repository, never()).findPublishedProfile(
+                PROJECT_ID, PROFILE_ID
+        );
+    }
+
+    @Test
+    void stableProfileRuntimePinsTheExactEvaluatorPublication() {
+        PublishedProfile profile = publishedProfile(
+                2,
+                profileFamilyId(9),
+                "ADVISORY"
+        );
+        var runtime = managedRuntime(profile);
+
+        Map<String, Object> stable = PushEvaluationApplicationService
+                .stableProfileRuntime(runtime);
+
+        assertThat(stable).containsEntry(
+                "evaluatorPublication",
+                runtime.evaluatorPublication()
+        );
+    }
+
     private static SemanticVersionSnapshot semanticVersions() {
         return new SemanticVersionSnapshot(
                 PushRowSemanticRuntimeService.INITIAL_PROMPT_SET_VERSION,
@@ -786,62 +1119,112 @@ class PushEvaluationApplicationServiceTest {
                         .PushSemanticRubricContracts.REGISTRY_VERSION,
                 PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                 "2".repeat(64),
-                PushRowSemanticRuntimeService.CALIBRATION_PROFILE_VERSION,
                 com.svedentsov.qa.pushquality.domain
                         .PushRemediationContracts.REMEDIATION_VERSION
         );
     }
 
-    private static List<PublishedPromptLineage> publishedPrompts() {
-        PromptProtection protection = new PromptProtection(
-                "safety-envelope-v1",
-                "rubric-v1",
-                "3".repeat(64),
-                "schema-v1",
-                "4".repeat(64),
-                "model-binding-v1",
-                List.of("message.title", "message.description"),
-                MAX_PROMPT_CHARACTERS,
-                PROMPT_TOKEN_BUDGET,
-                List.of("NO_TOOLS", "STRICT_SCHEMA")
+    private static PublishedProfile publishedProfile(int version) {
+        return publishedProfile(
+                version,
+                profileFamilyId(version),
+                "ADVISORY"
         );
-        return java.util.Arrays.stream(SemanticTaskType.values())
-                .map(task -> new PublishedPromptLineage(
-                        new PromptBinding(
-                                task,
-                                PromptSource.BUILT_IN,
-                                null,
-                                null,
-                                "built-in-v1",
-                                Integer.toHexString(task.ordinal() + 5)
-                                        .repeat(64),
-                                protection
-                        ),
-                        PromptQualityState.NEEDS_CHECK
-                ))
-                .toList();
+    }
+
+    private static PublishedProfile publishedProfile(
+            int version,
+            UUID familyId,
+            String aiMode
+    ) {
+        return new PublishedProfile(
+                PROFILE_ID,
+                PROJECT_ID,
+                familyId,
+                version,
+                "PUBLISHED",
+                com.svedentsov.qa.pushquality.domain
+                        .PushEvaluationProfileSchemaCatalog.CURRENT,
+                "b".repeat(64),
+                aiMode,
+                true,
+                null
+        );
+    }
+
+    private static UUID profileFamilyId(int suffix) {
+        return UUID.fromString(
+                "60000000-0000-0000-0000-%012d".formatted(suffix)
+        );
+    }
+
+    private static UUID evaluatorVersionId() {
+        return UUID.fromString(
+                "10000000-0000-0000-0000-000000000001"
+        );
+    }
+
+    private static PushEvaluatorProfilePublicationPort.StoredPublication
+            storedPublication(PublishedProfile profile) {
+        return new PushEvaluatorProfilePublicationPort.StoredPublication(
+                UUID.nameUUIDFromBytes((profile.id() + ":" + profile.version())
+                        .getBytes(StandardCharsets.UTF_8)),
+                exactPublication(profile, NOW),
+                "test",
+                NOW
+        );
+    }
+
+    private static com.svedentsov.qa.pushquality.domain
+            .PushEvaluatorProfileContracts.Publication exactPublication(
+            PublishedProfile profile,
+            Instant capturedAt
+    ) {
+        var bindings = List.of(new com.svedentsov.qa.pushquality.domain
+                .PushEvaluatorProfileContracts.EvaluatorBinding(
+                "TOV_TITLE_LENGTH",
+                "TONE_OF_VOICE",
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                evaluatorVersionId(),
+                1,
+                "a".repeat(64),
+                Map.of(),
+                "prompt-v1",
+                "d".repeat(64)
+        ));
+        var runtimeConfiguration = com.svedentsov.qa.pushquality.domain
+                .PushEvaluatorProfileContracts.RuntimeConfiguration
+                .from(profile)
+                .withEvaluatorPromptLineage(
+                        com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorProfileContracts
+                                .EvaluatorPromptLineage.materialized(
+                                        bindings,
+                                        "e".repeat(64)
+                                )
+                );
+        return new PushEvaluatorProfilePublicationCompiler()
+                .compileBindings(
+                        profile.projectId(),
+                        profile.id(),
+                        profile.version(),
+                        bindings,
+                        runtimeConfiguration,
+                        capturedAt
+                );
     }
 
     private static ProfileRuntimeSnapshot managedRuntime(
             PublishedProfile profile
     ) {
-        List<ProfilePromptRunLineage> prompts = profile.prompts().stream()
-                .map(published -> new ProfilePromptRunLineage(
-                        published.prompt(),
-                        published.qualityStateAtPublication(),
-                        PromptQualityState.NEEDS_CHECK,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null
-                ))
-                .toList();
+        return managedRuntime(profile, NOW);
+    }
+
+    private static ProfileRuntimeSnapshot managedRuntime(
+            PublishedProfile profile,
+            Instant capturedAt
+    ) {
+        var publication = exactPublication(profile, NOW);
         return new ProfileRuntimeSnapshot(
                 "push-profile-run-lineage-v1",
                 profile.id(),
@@ -851,8 +1234,9 @@ class PushEvaluationApplicationServiceTest {
                 profile.configFingerprint(),
                 profile.requestedAiMode(),
                 "ADVISORY",
-                prompts,
-                NOW
+                capturedAt,
+                profile.scorePolicy(),
+                publication
         );
     }
 
@@ -1159,6 +1543,24 @@ class PushEvaluationApplicationServiceTest {
                 List.of("user_id", "title", "description"),
                 1,
                 20,
+                new ColumnMapping("user_id", "title", "description"),
+                List.of()
+        );
+    }
+
+    private static Preflight readyPreflightWithPreview() {
+        return new Preflight(
+                PreflightStatus.READY,
+                "UTF-8",
+                ",",
+                List.of("user_id", "title", "description"),
+                1,
+                20,
+                List.of(Map.of(
+                        "user_id", "u-1",
+                        "title", "Hello",
+                        "description", "World"
+                )),
                 new ColumnMapping("user_id", "title", "description"),
                 List.of()
         );

@@ -152,7 +152,8 @@ class PushSemanticCacheContractsTest {
                 .noneMatch(name -> name.contains("VERDICT"))
                 .noneMatch(name -> name.contains("USER_ID"))
                 .noneMatch(name -> name.contains("TITLE"))
-                .noneMatch(name -> name.contains("BODY"));
+                .noneMatch(name -> name.contains("BODY"))
+                .noneMatch(name -> name.contains("CALIBRATION"));
         assertThat(fingerprint.toString())
                 .doesNotContain(CONTENT_HASH)
                 .doesNotContain("private-looking-token-v1")
@@ -181,8 +182,8 @@ class PushSemanticCacheContractsTest {
                 SemanticTaskType.CLAIM_EXTRACT,
                 components()
         ).digest()).isEqualTo(
-                "69e5e00305434c86eeb282d98b32602d"
-                        + "f1fd3afdb18efdbee8dc5728993e1566"
+                "ce57f82d193e9ad94f5c25ef180317d3"
+                        + "cb2dbe1de17f3c77c05d4f55e55100bd"
         );
     }
 

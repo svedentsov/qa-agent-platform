@@ -23,7 +23,7 @@ class PushOperationContractsTest {
 
     @Test
     void versionedKeyCarriesTypedGenerationWhileLegacyKeyRemainsReplayable() {
-        String versioned = "push-op-v3:run-retry:g7:"
+        String versioned = "push-op-v1:run-retry:g7:"
                 + "30000000-0000-0000-0000-000000000001";
         String fingerprint = framedFingerprint(
                 "push-run-technical-retry-v1",
@@ -52,7 +52,7 @@ class PushOperationContractsTest {
 
     @Test
     void versionedKeyCannotCrossOperationBoundaryOrUseMalformedGeneration() {
-        String runKey = "push-op-v3:run-retry:g2:"
+        String runKey = "push-op-v1:run-retry:g2:"
                 + "30000000-0000-0000-0000-000000000001";
 
         assertThatThrownBy(() -> PushOperationContracts.generation(
@@ -62,7 +62,7 @@ class PushOperationContractsTest {
                 .hasMessageContaining("does not match endpoint");
         assertThatThrownBy(() -> PushOperationContracts.generation(
                 RUN_TECHNICAL_RETRY,
-                "push-op-v3:run-retry:g0:not-a-uuid"
+                "push-op-v1:run-retry:g0:not-a-uuid"
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("malformed");
     }

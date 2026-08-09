@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure
         .FailureKind;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationPort
+        .StoredPublication;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushCsvParserPort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
@@ -15,6 +17,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RescoreCommit;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .EvaluationProfileOption;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
@@ -57,6 +60,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
 
 @Service
 public final class PushEvaluationApplicationService {
@@ -74,6 +78,8 @@ public final class PushEvaluationApplicationService {
     private final PushRowSemanticVersionPinProvider semanticPins;
     private final PushReferenceSnapshotPort referenceSnapshots;
     private final PushProfileRuntimeSnapshotResolver profileRuntime;
+    private final PushEvaluatorProfileRuntimeSelector evaluatorRuntimeProfiles;
+    private final PushEvaluatorProfileDefaultService evaluatorDefaults;
 
     @Autowired
     public PushEvaluationApplicationService(
@@ -89,7 +95,9 @@ public final class PushEvaluationApplicationService {
             PushQualityTelemetryPort telemetry,
             PushRowSemanticVersionPinProvider semanticPins,
             PushReferenceSnapshotPort referenceSnapshots,
-            PushProfileRuntimeSnapshotResolver profileRuntime
+            PushProfileRuntimeSnapshotResolver profileRuntime,
+            PushEvaluatorProfileRuntimeSelector evaluatorRuntimeProfiles,
+            PushEvaluatorProfileDefaultService evaluatorDefaults
     ) {
         this.authorizer = authorizer;
         this.artifactStore = artifactStore;
@@ -115,8 +123,16 @@ public final class PushEvaluationApplicationService {
                 profileRuntime,
                 "profileRuntime"
         );
+        this.evaluatorRuntimeProfiles = Objects.requireNonNull(
+                evaluatorRuntimeProfiles,
+                "evaluatorRuntimeProfiles"
+        );
+        // Null is retained only by pre-evaluator unit-fixture constructors. Production
+        // uses the @Autowired constructor and therefore always has this service.
+        this.evaluatorDefaults = evaluatorDefaults;
     }
 
+    /** Compatibility constructor for unit fixtures predating evaluator defaults. */
     public PushEvaluationApplicationService(
             PushProjectScopeAuthorizer authorizer,
             PushArtifactStorePort artifactStore,
@@ -128,52 +144,23 @@ public final class PushEvaluationApplicationService {
             Clock clock,
             PushQualityMetricsPort metrics,
             PushQualityTelemetryPort telemetry,
-            PushRowSemanticVersionPinProvider semanticPins
+            PushRowSemanticVersionPinProvider semanticPins,
+            PushReferenceSnapshotPort referenceSnapshots,
+            PushProfileRuntimeSnapshotResolver profileRuntime,
+            PushEvaluatorProfileRuntimeSelector evaluatorRuntimeProfiles
     ) {
         this(
-                authorizer,
-                artifactStore,
-                csvParser,
-                repository,
-                audit,
-                auditReceipts,
-                objectMapper,
-                clock,
-                metrics,
-                telemetry,
-                semanticPins,
-                PushReferenceSnapshotPort.noop(),
-                PushProfileRuntimeSnapshotResolver.legacyOnly()
+                authorizer, artifactStore, csvParser, repository, audit,
+                auditReceipts, objectMapper, clock, metrics, telemetry,
+                semanticPins, referenceSnapshots, profileRuntime,
+                evaluatorRuntimeProfiles, absentEvaluatorDefaults()
         );
     }
 
-    public PushEvaluationApplicationService(
-            PushProjectScopeAuthorizer authorizer,
-            PushArtifactStorePort artifactStore,
-            PushCsvParserPort csvParser,
-            PushRunRepositoryPort repository,
-            PushQualityAuditPort audit,
-            PushQualityAuditReceiptBoundary auditReceipts,
-            ObjectMapper objectMapper,
-            Clock clock,
-            PushRowSemanticVersionPinProvider semanticPins
+    public Mono<Run> upload(
+            UUID projectId,
+            PushUploadSource source
     ) {
-        this(
-                authorizer,
-                artifactStore,
-                csvParser,
-                repository,
-                audit,
-                auditReceipts,
-                objectMapper,
-                clock,
-                PushQualityMetricsPort.noop(),
-                PushQualityTelemetryPort.noop(),
-                semanticPins
-        );
-    }
-
-    public Mono<Run> upload(UUID projectId, PushUploadSource source) {
         return Mono.defer(() -> {
             long startedNanos = System.nanoTime();
             UUID correlationId = UUID.randomUUID();
@@ -248,11 +235,12 @@ public final class PushEvaluationApplicationService {
                                                     0,
                                                     null,
                                                     null
+                                            ).withSourceFilename(source.filename());
+                                            Mono<Run> insert = repository.insertDraft(
+                                                    draft,
+                                                    stored.plaintextBytes()
                                             );
-                                            return repository.insertDraft(
-                                                            draft,
-                                                            stored.plaintextBytes()
-                                                    )
+                                            return insert
                                                     .onErrorResume(error ->
                                                             reconcileDraftInsertFailure(
                                                                     draft,
@@ -375,6 +363,71 @@ public final class PushEvaluationApplicationService {
         requireHeader(idempotencyKey, "Idempotency-Key");
         Objects.requireNonNull(request, "request");
 
+        return startWithValidatedProfile(
+                runId,
+                ifMatch,
+                idempotencyKey,
+                request,
+                (run, startRequest) -> validateStartRequest(
+                        run, ifMatch, startRequest
+                )
+        );
+    }
+
+    /**
+     * Starts a canonical V1 run from only its selected immutable configurable
+     * publication. This deliberately does not look up a legacy profile row
+     * when forming the run snapshot.
+     */
+    public Mono<Run> startWithConfigurableProfile(
+            UUID runId,
+            String ifMatch,
+            String idempotencyKey,
+            StartRequest request
+    ) {
+        requireHeader(ifMatch, "If-Match");
+        requireHeader(idempotencyKey, "Idempotency-Key");
+        Objects.requireNonNull(request, "request");
+
+        return startWithValidatedConfigurableProfile(
+                runId,
+                ifMatch,
+                idempotencyKey,
+                request,
+                (run, startRequest) -> validateConfigurableStartRequest(
+                        run, ifMatch, startRequest
+                )
+        );
+    }
+
+    /** The single immutable configurable publication eligible for V1 runs. */
+    public Flux<EvaluationProfileOption> listConfigurableProfiles(UUID projectId) {
+        Objects.requireNonNull(projectId, "projectId");
+        return currentEvaluatorDefault(projectId)
+                .map(PushEvaluatorProfileDefaultService.DefaultSelection::publication)
+                .map(stored -> {
+                    var publication = stored.publication();
+                    var runtime = publication.runtimeConfiguration();
+                    return new EvaluationProfileOption(
+                            publication.profileId(),
+                            runtime.profileFamilyId(),
+                            "Configurable: " + runtime.profileSchemaVersion(),
+                            Math.toIntExact(publication.profileVersion()),
+                            true,
+                            runtime.requestedAiMode()
+                    );
+                })
+                .flux();
+    }
+
+    private Mono<Run> startWithValidatedProfile(
+            UUID runId,
+            String ifMatch,
+            String idempotencyKey,
+            StartRequest request,
+            BiFunction<Run, StartRequest, Mono<PublishedProfile>> profileValidator
+    ) {
+
         return repository.findById(runId)
                 .switchIfEmpty(Mono.error(new NotFoundException("Evaluation run not found")))
                 .flatMap(run -> authorizer.requireProjectAccess(run.projectId())
@@ -382,81 +435,151 @@ public final class PushEvaluationApplicationService {
                                 run,
                                 firstNonBlank(identity.userId(), identity.username())
                         )))
-                .flatMap(authorized -> validateStartRequest(
-                                authorized.run(),
-                                ifMatch,
-                                request
+                .flatMap(authorized -> profileValidator.apply(
+                                authorized.run(), request
                         )
                         .flatMap(profile -> semanticPins.capture()
                                 .flatMap(pins -> {
+                                    Run run = authorized.run();
+                                    Instant startedAt = clock.instant();
+                                    return profileRuntime.resolve(
+                                                    run.projectId(), profile,
+                                                    request.locale(), pins, startedAt
+                                            )
+                                            .flatMap(runtime -> startWithResolvedRuntime(
+                                                    authorized, request, idempotencyKey,
+                                                    profile.id(), profile.version(),
+                                                    profile.configFingerprint(), pins,
+                                                    runtime, startedAt
+                                            ));
+                                })));
+    }
+
+    private Mono<Run> startWithValidatedConfigurableProfile(
+            UUID runId,
+            String ifMatch,
+            String idempotencyKey,
+            StartRequest request,
+            BiFunction<Run, StartRequest, Mono<StoredPublication>> publicationValidator
+    ) {
+        return repository.findById(runId)
+                .switchIfEmpty(Mono.error(new NotFoundException("Evaluation run not found")))
+                .flatMap(run -> authorizer.requireProjectAccess(run.projectId())
+                        .map(identity -> new AuthorizedRun(
+                                run, firstNonBlank(identity.userId(), identity.username())
+                        )))
+                .flatMap(authorized -> publicationValidator.apply(authorized.run(), request)
+                        .flatMap(stored -> semanticPins.capture().flatMap(pins -> {
                             Run run = authorized.run();
                             Instant startedAt = clock.instant();
-                            return profileRuntime.resolve(
-                                            run.projectId(),
-                                            profile,
-                                            request.locale(),
-                                            pins,
-                                            startedAt
+                            var publication = stored.publication();
+                            return profileRuntime.resolveConfigurable(
+                                            run.projectId(), stored, request.locale(), pins, startedAt
                                     )
-                                    .flatMap(runtime -> referenceSnapshot(
-                                            run,
-                                            request,
-                                            startedAt
-                                    ).flatMap(reference -> {
-                                Map<String, Object> mapping =
-                                        mapping(request);
-                                Map<String, Object> inputSnapshot =
-                                        inputSnapshot(
-                                                run,
-                                                request,
-                                                profile,
-                                                pins,
-                                                runtime,
-                                                reference
-                                        );
-                                String inputHash = hash(
-                                        canonicalBytes(inputSnapshot)
-                                );
-                                String configHash = hash(canonicalBytes(
-                                        configurationSnapshot(inputSnapshot)
-                                ));
-                                UUID correlationId = UUID.randomUUID();
-                                StartCommit commit = new StartCommit(
-                                        run.id(),
-                                        run.projectId(),
-                                        authorized.actorId(),
-                                        run.version(),
-                                        profile.id(),
-                                        profile.version(),
-                                        mapping,
-                                        inputSnapshot,
-                                        inputHash,
-                                        configHash,
-                                        correlationId,
-                                        hash(idempotencyKey.trim().getBytes(
-                                                StandardCharsets.UTF_8
-                                        )),
-                                        startedAt
-                                );
-                                return telemetry.observe(
-                                        Operation.EXPLICIT_START,
-                                        DiagnosticContext.run(
-                                                correlationId,
-                                                run.id(),
-                                                run.projectId(),
-                                                profile.version(),
-                                                Stage.START
-                                        ),
-                                                repository.start(commit)
-                                );
-                            }));
+                                    .flatMap(runtime -> startWithResolvedRuntime(
+                                            authorized, request, idempotencyKey,
+                                            publication.profileId(), Math.toIntExact(publication.profileVersion()),
+                                            publication.runtimeConfiguration().profileConfigFingerprint(),
+                                            pins, runtime, startedAt
+                                    ));
                         })));
+    }
+
+    private Mono<Run> startWithResolvedRuntime(
+            AuthorizedRun authorized,
+            StartRequest request,
+            String idempotencyKey,
+            UUID profileId,
+            int profileVersion,
+            String profileFingerprint,
+            SemanticVersionSnapshot pins,
+            ProfileRuntimeSnapshot runtime,
+            Instant startedAt
+    ) {
+        Run run = authorized.run();
+        return referenceSnapshot(run, request, startedAt).flatMap(reference -> {
+            Map<String, Object> mapping = mapping(request);
+            Map<String, Object> inputSnapshot = inputSnapshot(
+                    run, request, profileId, profileVersion, profileFingerprint,
+                    pins, runtime, reference
+            );
+            String inputHash = hash(canonicalBytes(inputSnapshot));
+            String configHash = hash(canonicalBytes(configurationSnapshot(inputSnapshot)));
+            UUID correlationId = UUID.randomUUID();
+            StartCommit commit = new StartCommit(
+                    run.id(), run.projectId(), authorized.actorId(), run.version(),
+                    profileId, profileVersion, mapping, inputSnapshot, inputHash,
+                    configHash, correlationId,
+                    hash(idempotencyKey.trim().getBytes(StandardCharsets.UTF_8)),
+                    startedAt
+            );
+            return telemetry.observe(
+                    Operation.EXPLICIT_START,
+                    DiagnosticContext.run(
+                            correlationId, run.id(), run.projectId(), profileVersion, Stage.START
+                    ),
+                    repository.start(commit)
+            );
+        });
     }
 
     public Mono<Run> status(UUID runId) {
         return repository.findById(runId)
                 .switchIfEmpty(Mono.error(new NotFoundException("Evaluation run not found")))
                 .flatMap(run -> authorizer.requireProjectAccess(run.projectId()).thenReturn(run));
+    }
+
+    /**
+     * Rebuilds the bounded plaintext preview from the encrypted source while an
+     * upload is still an available, never-started draft. Preview rows are not
+     * persisted in the run projection.
+     */
+    public Mono<Preflight> loadDraftPreview(UUID runId) {
+        return repository.findById(runId)
+                .switchIfEmpty(Mono.error(
+                        new NotFoundException("Evaluation run not found")
+                ))
+                .flatMap(run -> authorizer.requireProjectAccess(
+                                run.projectId()
+                        )
+                        .thenReturn(run))
+                .flatMap(run -> {
+                    if (run.status() != RunStatus.UPLOADED
+                            || run.evaluationStarted()) {
+                        return Mono.error(new PushQualityFailure(
+                                FailureKind.CONFLICT,
+                                "DRAFT_PREVIEW_UNAVAILABLE"
+                        ));
+                    }
+                    return repository.findSourceAccess(run.id())
+                            .switchIfEmpty(Mono.error(
+                                    new NotFoundException(
+                                            "Evaluation run not found"
+                                    )
+                            ))
+                            .flatMap(access -> {
+                                if (!run.projectId().equals(
+                                        access.projectId()
+                                )) {
+                                    return Mono.error(new NotFoundException(
+                                            "Evaluation run not found"
+                                    ));
+                                }
+                                if (!access.available()) {
+                                    return Mono.error(
+                                            new PushQualityFailure(
+                                                    FailureKind.GONE,
+                                                    "SOURCE_EXPIRED"
+                                            )
+                                    );
+                                }
+                                return artifactStore.readSource(
+                                        access.projectId(),
+                                        access.runId(),
+                                        csvParser::preflight
+                                );
+                            });
+                });
     }
 
     public Mono<SourceCsvDownload> downloadSource(
@@ -690,6 +813,77 @@ public final class PushEvaluationApplicationService {
             String ifMatch,
             StartRequest request
     ) {
+        return validateStartPreconditions(run, ifMatch, request)
+                .then(evaluatorRuntimeProfiles.selected(
+                                run.projectId(),
+                                request.evaluationProfileId()
+                        )
+                        .flatMap(ignored -> repository.findPublishedProfile(
+                                        run.projectId(),
+                                        request.evaluationProfileId()
+                                )
+                                .switchIfEmpty(Mono.error(new PushQualityFailure(
+                                        FailureKind.UNPROCESSABLE_ENTITY,
+                                        "EVALUATION_PROFILE_NOT_FOUND"
+                                ))))
+                        .switchIfEmpty(Mono.defer(() -> repository
+                                .findPublishedProfile(
+                                        run.projectId(),
+                                        request.evaluationProfileId()
+                                )))
+                        .switchIfEmpty(Mono.error(new PushQualityFailure(
+                                FailureKind.UNPROCESSABLE_ENTITY,
+                                "EVALUATION_PROFILE_NOT_FOUND"
+                        )))
+                        .flatMap(profile -> {
+                            if (run.status() == RunStatus.UPLOADED
+                                    && !profile.published()) {
+                                return Mono.error(new PushQualityFailure(
+                                        FailureKind.UNPROCESSABLE_ENTITY,
+                                        "EVALUATION_PROFILE_NOT_PUBLISHED"
+                                ));
+                            }
+                            return Mono.just(profile);
+                        }));
+    }
+
+    private Mono<StoredPublication> validateConfigurableStartRequest(
+            Run run,
+            String ifMatch,
+            StartRequest request
+    ) {
+        return validateStartPreconditions(run, ifMatch, request)
+                .then(currentEvaluatorDefault(run.projectId())
+                        .map(PushEvaluatorProfileDefaultService.DefaultSelection::publication)
+                        .filter(selected -> request.evaluationProfileId().equals(
+                                selected.publication().profileId()
+                        ))
+                        .switchIfEmpty(Mono.error(new PushQualityFailure(
+                                FailureKind.UNPROCESSABLE_ENTITY,
+                                "CONFIGURABLE_EVALUATOR_PUBLICATION_REQUIRED"
+                        )))
+                );
+    }
+
+    private static PushEvaluatorProfileDefaultService absentEvaluatorDefaults() {
+        return null;
+    }
+
+    private Mono<PushEvaluatorProfileDefaultService.DefaultSelection>
+            currentEvaluatorDefault(UUID projectId) {
+        if (evaluatorDefaults == null) {
+            return Mono.error(new IllegalStateException(
+                    "evaluator default-selection service is unavailable"
+            ));
+        }
+        return evaluatorDefaults.current(projectId);
+    }
+
+    private static Mono<Void> validateStartPreconditions(
+            Run run,
+            String ifMatch,
+            StartRequest request
+    ) {
         if (expiredDraft(run)) {
             return Mono.error(new PushQualityFailure(
                     FailureKind.GONE,
@@ -709,20 +903,7 @@ public final class PushEvaluationApplicationService {
                     "COLUMN_MAPPING_INVALID"
             ));
         }
-        return repository.findPublishedProfile(run.projectId(), request.evaluationProfileId())
-                .switchIfEmpty(Mono.error(new PushQualityFailure(
-                        FailureKind.UNPROCESSABLE_ENTITY,
-                        "EVALUATION_PROFILE_NOT_FOUND"
-                )))
-                .flatMap(profile -> {
-                    if (run.status() == RunStatus.UPLOADED && !profile.published()) {
-                        return Mono.error(new PushQualityFailure(
-                                FailureKind.UNPROCESSABLE_ENTITY,
-                                "EVALUATION_PROFILE_NOT_PUBLISHED"
-                        ));
-                    }
-                    return Mono.just(profile);
-                });
+        return Mono.empty();
     }
 
     private static boolean expiredDraft(Run run) {
@@ -739,10 +920,12 @@ public final class PushEvaluationApplicationService {
         return Map.copyOf(mapping);
     }
 
-    private static Map<String, Object> inputSnapshot(
+    private Map<String, Object> inputSnapshot(
             Run run,
             StartRequest request,
-            PublishedProfile profile,
+            UUID profileId,
+            long profileVersion,
+            String profileFingerprint,
             SemanticVersionSnapshot semanticPins,
             ProfileRuntimeSnapshot profileRuntime,
             Optional<ReferenceSnapshot> referenceSnapshot
@@ -753,10 +936,11 @@ public final class PushEvaluationApplicationService {
         snapshot.put("projectId", run.projectId().toString());
         snapshot.put("sourceSha256", run.sourceSha256());
         snapshot.put("columnMapping", mapping(request));
-        snapshot.put("evaluationProfileId", profile.id().toString());
-        snapshot.put("evaluationProfileVersion", profile.version());
-        snapshot.put("evaluationProfileFingerprint", profile.configFingerprint());
+        snapshot.put("evaluationProfileId", profileId.toString());
+        snapshot.put("evaluationProfileVersion", profileVersion);
+        snapshot.put("evaluationProfileFingerprint", profileFingerprint);
         snapshot.put("profileRuntime", profileRuntime);
+        snapshot.put("profileRuntimeCommand", stableProfileRuntime(profileRuntime));
         snapshot.put("campaignType", request.campaignType());
         snapshot.put("locale", request.locale());
         snapshot.put("platform", request.platform());
@@ -814,10 +998,14 @@ public final class PushEvaluationApplicationService {
                 configuration,
                 "evaluationProfileFingerprint"
         );
-        copyRequiredConfigurationValue(
-                inputSnapshot,
-                configuration,
-                "profileRuntime"
+        configuration.put(
+                "profileRuntime",
+                inputSnapshot.containsKey("profileRuntimeCommand")
+                        ? inputSnapshot.get("profileRuntimeCommand")
+                        : Objects.requireNonNull(
+                                inputSnapshot.get("profileRuntime"),
+                                "Missing configuration value: profileRuntime"
+                        )
         );
         copyRequiredConfigurationValue(
                 inputSnapshot,
@@ -870,6 +1058,37 @@ public final class PushEvaluationApplicationService {
                 "referenceSchemaVersion"
         );
         return Map.copyOf(configuration);
+    }
+
+    static Map<String, Object> stableProfileRuntime(
+            ProfileRuntimeSnapshot runtime
+    ) {
+        Map<String, Object> stable = new LinkedHashMap<>();
+        stable.put("schemaVersion", runtime.schemaVersion());
+        stable.put("profileId", runtime.profileId().toString());
+        stable.put(
+                "profileFamilyId",
+                runtime.profileFamilyId().toString()
+        );
+        stable.put("profileVersion", runtime.profileVersion());
+        stable.put(
+                "profileSchemaVersion",
+                runtime.profileSchemaVersion()
+        );
+        stable.put(
+                "profileConfigFingerprint",
+                runtime.profileConfigFingerprint()
+        );
+        stable.put("requestedAiMode", runtime.requestedAiMode());
+        stable.put("effectiveAiMode", runtime.effectiveAiMode());
+        if (runtime.scorePolicy() != null) {
+            stable.put("scorePolicy", runtime.scorePolicy());
+        }
+        stable.put(
+                "evaluatorPublication",
+                runtime.evaluatorPublication()
+        );
+        return Map.copyOf(stable);
     }
 
     private static void copyRequiredConfigurationValue(
@@ -934,10 +1153,6 @@ public final class PushEvaluationApplicationService {
                 required.modelCapabilityProfileVersion()
         );
         versions.put("modelFingerprint", required.modelFingerprint());
-        versions.put(
-                "calibrationProfileVersion",
-                required.calibrationProfileVersion()
-        );
         versions.put(
                 "recommendationPolicyVersion",
                 required.recommendationPolicyVersion()

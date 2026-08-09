@@ -8,8 +8,8 @@ import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
         .SuccessDetails;
 import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
         .TokenUsage;
-import com.svedentsov.qa.pushquality.application
-        .PushRowSemanticInitialEvaluationService.StageStatus;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageReceipt
+        .Status;
 import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner
         .PlannedCall;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
@@ -49,7 +49,7 @@ class PushSemanticStageReceiptMapperTest {
                 ))
         );
 
-        assertThat(receipt.status()).isEqualTo(StageStatus.STORED);
+        assertThat(receipt.status()).isEqualTo(Status.STORED);
         assertThat(receipt.semanticExecutionId()).isEqualTo(EXECUTION_ID);
         assertThat(receipt.semanticBatchId()).isEqualTo(BATCH_ID);
         assertThat(receipt.stageResultId()).isEqualTo(RESULT_ID);
@@ -57,6 +57,30 @@ class PushSemanticStageReceiptMapperTest {
         assertThat(receipt.outputTokens()).isEqualTo(5);
         assertThat(receipt.cacheStatus()).isEqualTo(CacheStatus.MISS);
         assertThat(receipt.failureCode()).isNull();
+    }
+
+    @Test
+    void rejectsCombinedMultiResultResponseForOneIndependentCheck() {
+        var binding = binding();
+        SuccessDetails success = success(
+                EXECUTION_ID,
+                CacheStatus.MISS,
+                TokenUsage.confirmed(31, 12),
+                null,
+                null,
+                3
+        );
+
+        var receipt = mapper.map(
+                binding.call(),
+                binding.access(),
+                Result.succeeded(success)
+        );
+
+        assertThat(receipt.status()).isEqualTo(Status.FAILED);
+        assertThat(receipt.failureCode()).isEqualTo(
+                PushSemanticStageReceiptMapper.RESULT_INVALID
+        );
     }
 
     @Test
@@ -73,7 +97,7 @@ class PushSemanticStageReceiptMapperTest {
                 ))
         );
 
-        assertThat(receipt.status()).isEqualTo(StageStatus.FAILED);
+        assertThat(receipt.status()).isEqualTo(Status.FAILED);
         assertThat(receipt.failureCode())
                 .isEqualTo("SEMANTIC_PROVIDER_TIMEOUT");
         assertThat(receipt.retryable()).isTrue();
@@ -110,7 +134,7 @@ class PushSemanticStageReceiptMapperTest {
                     result
             );
 
-            assertThat(receipt.status()).isEqualTo(StageStatus.FAILED);
+            assertThat(receipt.status()).isEqualTo(Status.FAILED);
             assertThat(receipt.failureCode()).isEqualTo(
                     PushSemanticStageReceiptMapper.RESULT_INVALID
             );
@@ -127,13 +151,31 @@ class PushSemanticStageReceiptMapperTest {
             UUID cacheSourceExecutionId,
             UUID cacheSourceAttemptId
     ) {
+        return success(
+                executionId,
+                cacheStatus,
+                usage,
+                cacheSourceExecutionId,
+                cacheSourceAttemptId,
+                1
+        );
+    }
+
+    private static SuccessDetails success(
+            UUID executionId,
+            CacheStatus cacheStatus,
+            TokenUsage usage,
+            UUID cacheSourceExecutionId,
+            UUID cacheSourceAttemptId,
+            int resultCount
+    ) {
         return new SuccessDetails(
                 executionId,
                 BATCH_ID,
-                SemanticTaskType.CLAIM_EXTRACT,
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
                 RESULT_ID,
                 "1".repeat(64),
-                1,
+                resultCount,
                 false,
                 "2".repeat(64),
                 "2".repeat(64),
@@ -153,9 +195,21 @@ class PushSemanticStageReceiptMapperTest {
                 PushSemanticBatchAccess.class
         );
         when(call.plannedCallId()).thenReturn(EXECUTION_ID);
-        when(call.taskType()).thenReturn(SemanticTaskType.CLAIM_EXTRACT);
+        when(call.taskType()).thenReturn(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        );
         when(access.semanticBatchId()).thenReturn(BATCH_ID);
-        when(access.taskType()).thenReturn(SemanticTaskType.CLAIM_EXTRACT);
+        when(access.taskType()).thenReturn(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        );
+        when(access.expectedReferences()).thenReturn(
+                java.util.List.of(new PushSemanticBatchAccess
+                        .ExpectedReference(
+                                "evaluator:row-1:check-one",
+                                "5".repeat(64),
+                                null
+                        ))
+        );
         return new Binding(call, access);
     }
 

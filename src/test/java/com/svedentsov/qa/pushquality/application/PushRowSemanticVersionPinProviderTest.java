@@ -4,10 +4,6 @@ import com.svedentsov.qa.pushquality.application
         .PushSemanticOllamaCapabilityProbe.CapabilityDecision;
 import com.svedentsov.qa.pushquality.application
         .PushSemanticOllamaCapabilityProbe.ProbeMismatch;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .CalibrationStatus;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .GatingMode;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 
@@ -28,8 +24,6 @@ class PushRowSemanticVersionPinProviderTest {
                 new CapabilityDecision(
                         PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                         true,
-                        CalibrationStatus.UNCALIBRATED,
-                        GatingMode.ADVISORY_ONLY,
                         List.of(),
                         fingerprint
                 )
@@ -60,8 +54,6 @@ class PushRowSemanticVersionPinProviderTest {
                 new CapabilityDecision(
                         PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                         false,
-                        CalibrationStatus.UNCALIBRATED,
-                        GatingMode.ADVISORY_ONLY,
                         List.of(ProbeMismatch.PROBE_UNAVAILABLE),
                         null
                 )

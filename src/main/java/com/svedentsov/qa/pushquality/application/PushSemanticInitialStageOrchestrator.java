@@ -84,6 +84,7 @@ public final class PushSemanticInitialStageOrchestrator {
                         command
                 ),
                 List.of(command.item()),
+                command.executionPlan(),
                 budget,
                 clock.instant()
         );
@@ -160,7 +161,8 @@ public final class PushSemanticInitialStageOrchestrator {
                         command,
                         materialized.stagePlan().calls().get(index),
                         materialized.batches().get(index)
-                ))
+                ).map(PushRowSemanticInitialEvaluationService.StageReceipt
+                        ::from))
                 .takeUntil(receipt -> receipt.status() == StageStatus.FAILED)
                 .collectList()
                 .map(receipts ->

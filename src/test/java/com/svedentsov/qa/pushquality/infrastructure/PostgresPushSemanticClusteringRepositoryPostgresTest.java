@@ -105,7 +105,6 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
     private static final String CONFIG_FINGERPRINT = "7".repeat(64);
     private static final String INPUT_FINGERPRINT = "6".repeat(64);
     private static final String MODEL_DIGEST = "8".repeat(64);
-    private static final String CALIBRATION_DIGEST = "9".repeat(64);
     private static final String HASH_A = "1".repeat(64);
     private static final String HASH_B = "2".repeat(64);
     private static final String HASH_C = "3".repeat(64);
@@ -423,7 +422,6 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
                 clusteringProfile(),
                 MODEL_DIGEST,
                 "push-title-body-nfc-l2-v1",
-                CALIBRATION_DIGEST,
                 EMBEDDING_DIMENSIONS,
                 16,
                 6
@@ -653,7 +651,7 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
                     id, project_id, name, version, status,
                     profile_schema_version, platform_profile, brand_policy,
                     rules_json, thresholds_json, model_capability_profile,
-                    calibration_policy, config_fingerprint, created_by
+                    config_fingerprint, created_by
                 ) VALUES (
                     '%s', '%s', 'Semantic active profile', 1, 'PUBLISHED',
                     'push-profile-v1', '{}'::jsonb, '{}'::jsonb,
@@ -670,13 +668,12 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
                         "maxCandidatesPerContent": 2,
                         "embeddingModelDigest": "%s",
                         "normalizationVersion": "push-title-body-nfc-l2-v1",
-                        "calibrationManifestDigest": "%s",
                         "dimensions": 1024,
                         "embeddingBatchSize": 16,
                         "candidatePageSize": 6
                       }
                     }'::jsonb,
-                    '{}'::jsonb, '{}'::jsonb, '%s', 'pgvector-test'
+                    '{}'::jsonb, '%s', 'pgvector-test'
                 );
                 INSERT INTO push_evaluation_runs (
                     id, project_id, owner_id, source_artifact_uri,
@@ -704,7 +701,6 @@ class PostgresPushSemanticClusteringRepositoryPostgresTest {
                 PROFILE_ID,
                 PROJECT_ID,
                 MODEL_DIGEST,
-                CALIBRATION_DIGEST,
                 CONFIG_FINGERPRINT,
                 ACTIVE_RUN_ID,
                 PROJECT_ID,

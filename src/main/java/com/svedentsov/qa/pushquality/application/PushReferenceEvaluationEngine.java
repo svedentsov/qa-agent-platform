@@ -73,6 +73,31 @@ import static com.svedentsov.qa.pushquality.domain
 @Component
 public final class PushReferenceEvaluationEngine {
 
+    /**
+     * Stable inventory of every finding code this engine may emit. The
+     * evaluator catalog test keeps this set in bijection with the packaged
+     * mandatory definitions, so a new runtime check cannot become invisible.
+     */
+    public static final Set<String> EVALUATOR_CODES = Set.of(
+            "BRAND_GUIDE_FORBIDDEN_PHRASE",
+            "TERMINOLOGY_DENYLIST_MATCH",
+            "PRODUCT_CATALOG_INACTIVE_REFERENCE",
+            "PRODUCT_AVAILABILITY_MISMATCH",
+            "PRODUCT_PRICE_MISMATCH",
+            "PROMOTION_MINIMUM_ORDER_MISMATCH",
+            "PROMOTION_PRODUCT_MISMATCH",
+            "PROMOTION_NOT_EFFECTIVE",
+            "PROMOTION_DISCOUNT_MISMATCH",
+            "PROMOTION_QUALIFIER_MISSING",
+            "ELIGIBILITY_QUALIFIER_MISSING",
+            "CAMPAIGN_OBJECTIVE_CTA_MISSING",
+            "CAMPAIGN_OBJECTIVE_CLAIM_NOT_ALLOWED",
+            "DELIVERY_SLA_MISMATCH",
+            "DELIVERY_FEE_MISMATCH",
+            "DELIVERY_FEE_AMOUNT_MISMATCH",
+            "DELIVERY_SLA_QUALIFIER_MISSING"
+    );
+
     private static final Pattern PRICE = Pattern.compile(
             "(?iu)(\\d{1,9}(?:[.,]\\d{1,2})?)\\s*"
                     + "(?:₽|руб(?:\\.|ля|лей)?)"

@@ -2,29 +2,19 @@ package com.svedentsov.qa.pushquality.api;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.svedentsov.qa.pushquality.api.PushProfileBuilderController
-        .CreateDraftRequest;
-import com.svedentsov.qa.pushquality.api.PushProfileBuilderController
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.svedentsov.qa.pushquality.api.PushProfileDraftController
+        .CreateRecommendedDraftRequest;
+import com.svedentsov.qa.pushquality.api.PushProfileDraftController
         .UpdateDraftRequest;
-import com.svedentsov.qa.pushquality.api.PushProfileCalibrationController
-        .StartCheckRequest;
-import com.svedentsov.qa.pushquality.api.PushProfileLifecycleController
-        .RetireProfileRequest;
-import com.svedentsov.qa.pushquality.api.PushProfilePromptController
-        .UpdatePromptRequest;
-import com.svedentsov.qa.pushquality.application.PushProfileBuilderCompiler;
-import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts
-        .PresetCode;
-import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts
-        .ProfileForm;
-import com.svedentsov.qa.pushquality.domain.PushProfilePreviewContracts
-        .PreviewMode;
-import com.svedentsov.qa.pushquality.domain.PushProfilePreviewContracts
-        .PreviewRequest;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
+        .ConfigurablePresetCode;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
+        .ConfigurableProfileForm;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
+        .EvaluatorSelection;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -39,30 +29,29 @@ class PushProfileStrictJsonInputTest {
             .findAndRegisterModules();
 
     @Test
-    void everyProfileBuilderCommandRejectsUnknownJsonProperties() {
-        ProfileForm form = new PushProfileBuilderCompiler(mapper)
-                .preset(PresetCode.RECOMMENDED);
+    void everyProfileCommandRejectsUnknownJsonProperties() {
+        ConfigurableProfileForm source = PushProfileCatalogContracts
+                .recommendedPreset();
+        var form = new ConfigurableProfileForm(
+                source.schemaVersion(), source.name(), source.description(),
+                source.preset(), source.scope(), source.allowances(),
+                List.of(new EvaluatorSelection(
+                "LANGUAGE_RELATION_EVALUATE",
+                java.util.UUID.fromString(
+                        "10000000-0000-0000-0000-000000000001"
+                )
+        )));
         List<StrictCandidate> candidates = List.of(
-                candidate(new CreateDraftRequest(
-                        PresetCode.RECOMMENDED,
-                        null
+                candidate(new CreateRecommendedDraftRequest(
+                        ConfigurablePresetCode.RECOMMENDED
                 )),
                 candidate(new UpdateDraftRequest(form)),
+                candidate(new PushProfileLifecycleController
+                        .RetireProfileRequest("REPLACED")),
                 candidate(form),
                 candidate(form.scope()),
                 candidate(form.allowances()),
-                candidate(form.decision()),
-                candidate(new UpdatePromptRequest("Проверь {{title}}")),
-                candidate(new StartCheckRequest(
-                        SemanticTaskType.CLAIM_EXTRACT
-                )),
-                candidate(new RetireProfileRequest("REPLACED")),
-                candidate(new PreviewRequest(
-                        PreviewMode.SYNTHETIC,
-                        "service-status",
-                        null,
-                        null
-                ))
+                candidate(form.evaluatorBindings().getFirst())
         );
 
         for (StrictCandidate candidate : candidates) {

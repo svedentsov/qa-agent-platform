@@ -147,14 +147,11 @@ public final class PushSourceRowSummaryService {
                     null
             ));
         }
-        Set<ContentField> sensitiveFields =
-                PushRowPrivacyProjection.effectiveSensitiveFields(
-                        stored.hasSensitiveFinding(),
-                        stored.sensitiveFields()
-                );
-        DetailContentVisibility visibility = sensitiveFields.isEmpty()
-                ? DetailContentVisibility.FULL
-                : DetailContentVisibility.MASKED;
+        // The table is rendered only after project-scope authorization. Do not
+        // hide the whole title/description merely because a validation rule
+        // found sensitive data in it: this view exists to inspect that exact
+        // product message. Recipient IDs keep their separate masked projection.
+        DetailContentVisibility visibility = DetailContentVisibility.FULL;
         String locator = "pushquality://projects/" + projectId
                 + "/runs/" + stored.contentArtifactRunId()
                 + "/normalized/" + stored.contentArtifactId();
@@ -183,7 +180,7 @@ public final class PushSourceRowSummaryService {
                             PushRowPrivacyProjection.contentProjection(
                                     content,
                                     visibility,
-                                    sensitiveFields
+                                    Set.of()
                             )
                     );
                 });

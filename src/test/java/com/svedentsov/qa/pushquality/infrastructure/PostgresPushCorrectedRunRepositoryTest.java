@@ -509,11 +509,12 @@ public class PostgresPushCorrectedRunRepositoryTest {
                     id, project_id, name, version, status,
                     profile_schema_version, platform_profile, brand_policy,
                     rules_json, thresholds_json, model_capability_profile,
-                    calibration_policy, config_fingerprint, created_by
+                    config_fingerprint, created_by
                 ) VALUES (
                     '%s', '%s', 'default', 1, 'PUBLISHED',
                     'push-evaluation-profile-v1', '{}', '{}',
-                    '{}', '{}', '{}', '{}', '%s', '%s'
+                    '{}', '{"semanticEvaluation":{"enabled":false}}',
+                    '{}', '%s', '%s'
                 )
                 """.formatted(
                 PROFILE_ID,
@@ -550,7 +551,16 @@ public class PostgresPushCorrectedRunRepositoryTest {
                     '{
                       "campaignType":"PROMO",
                       "locale":"ru-RU",
-                      "platform":"ANDROID"
+                      "platform":"ANDROID",
+                      "profileRuntime":{
+                        "profileSchemaVersion":"push-evaluation-profile-v1",
+                        "evaluatorPublication":{
+                          "runtimeConfiguration":{},
+                          "bindings":[{
+                            "taskType":"CONFIGURABLE_EVALUATOR_EXECUTE"
+                          }]
+                        }
+                      }
                     }'::jsonb,
                     '%s', 1, 'COMPLETED', 1, 1, 1, 0, 91, 'PASS', 7,
                     clock_timestamp() - interval '5 minutes',
@@ -680,7 +690,7 @@ public class PostgresPushCorrectedRunRepositoryTest {
                     revision_number, trigger, status,
                     contributes_to_batch_verdict, system_verdict,
                     quality_score, max_severity, semantic_state,
-                    profile_version, rule_version, calibration_status,
+                    profile_version, rule_version,
                     recommendation_policy_version,
                     improvement_plan_json, semantic_cache_policy,
                     cache_status, attempt_count, version,
@@ -692,7 +702,7 @@ public class PostgresPushCorrectedRunRepositoryTest {
                     '%s', '%s', '%s', '%s', '%s', '%s',
                     %s, '%s', %d, '%s', 'COMPLETED',
                     %s, 'PASS', 91, 'LOW', 'COMPLETED',
-                    1, 'push-rules-v1', 'NOT_APPLICABLE',
+                    1, 'push-rules-v1',
                     'push-remediation-v1',
                     '{
                       "status":"NOT_APPLICABLE",

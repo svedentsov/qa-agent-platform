@@ -15,6 +15,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .RemediationPlanOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneSafetyOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ClaimVerificationCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
@@ -31,6 +33,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ToneVerificationCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .VerificationCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
@@ -85,6 +89,11 @@ public final class PushSemanticPrivatePayloadCodec {
                 case CLAIM_EXTRACT, LANGUAGE_RELATION_EVALUATE,
                         TONE_SAFETY_CLASSIFY ->
                         mapper.treeToValue(payload, ContentTaskInput.class);
+                case CONFIGURABLE_EVALUATOR_EXECUTE ->
+                        mapper.treeToValue(
+                                payload,
+                                ConfigurableEvaluatorTaskInput.class
+                        );
                 case REMEDIATION_PLAN ->
                         mapper.treeToValue(
                                 payload,
@@ -126,6 +135,8 @@ public final class PushSemanticPrivatePayloadCodec {
                         );
                 case TONE_SAFETY_CLASSIFY ->
                         mapper.treeToValue(payload, ToneSafetyOutput.class);
+                case CONFIGURABLE_EVALUATOR_EXECUTE ->
+                        mapper.treeToValue(payload, ConfigurableEvaluatorOutput.class);
                 case FINDING_VERIFY ->
                         mapper.treeToValue(payload, FindingVerifyOutput.class);
                 case REMEDIATION_PLAN ->

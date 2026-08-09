@@ -24,7 +24,6 @@ import org.springframework.transaction.ReactiveTransactionManager;
 import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -475,9 +474,6 @@ public class PostgresPushSemanticRepository
                                    AND remediation_batch.versions_json
                                        ->> 'recommendationPolicyVersion' =
                                        :remediationPolicyVersion
-                                   AND remediation_batch.versions_json
-                                       ->> 'calibrationProfileVersion' =
-                                       :calibrationProfileVersion
                                )
                            )
                         """)
@@ -509,10 +505,6 @@ public class PostgresPushSemanticRepository
                         "remediationPolicyVersion",
                         write.remediationPolicyVersion()
                 )
-                .bind(
-                        "calibrationProfileVersion",
-                        write.calibration().calibrationProfileVersion()
-                )
                 .bind("rowEvaluationId", write.rowEvaluationId());
         spec = nullable(
                 spec,
@@ -543,9 +535,7 @@ public class PostgresPushSemanticRepository
                         INSERT INTO push_evaluation_findings (
                             id, project_id, run_id, row_id,
                             row_evaluation_id, rule_code, severity,
-                            verification_status, calibration_status,
-                            calibrated_reliability,
-                            calibration_profile_version, evidence,
+                            verification_status, evidence,
                             details_json, source, rule_version,
                             remediation_status, remediation_reason_code,
                             remediation_action_code,
@@ -558,10 +548,7 @@ public class PostgresPushSemanticRepository
                         ) VALUES (
                             :id, :projectId, :runId, :rowId,
                             :rowEvaluationId, :ruleCode, :severity,
-                            'VERIFIED', :calibrationStatus,
-                            :calibratedReliability,
-                            :calibrationProfileVersion,
-                            CAST(:evidence AS jsonb),
+                            'VERIFIED', CAST(:evidence AS jsonb),
                             CAST(:details AS jsonb), 'SEMANTIC',
                             :ruleVersion, :remediationStatus,
                             :remediationReasonCode,
@@ -581,10 +568,6 @@ public class PostgresPushSemanticRepository
                 .bind("rowEvaluationId", write.rowEvaluationId())
                 .bind("ruleCode", write.finding().ruleCode())
                 .bind("severity", write.finding().severity().name())
-                .bind(
-                        "calibrationStatus",
-                        write.calibration().calibrationStatus().name()
-                )
                 .bind("evidence", json(write.finding().evidence()))
                 .bind("details", json(write.finding().details()))
                 .bind("ruleVersion", write.finding().ruleVersion())
@@ -605,18 +588,6 @@ public class PostgresPushSemanticRepository
                         remediation.definitionVersion()
                 )
                 .bind("createdAt", timestamp(write.createdAt()));
-        spec = nullable(
-                spec,
-                "calibratedReliability",
-                write.calibration().calibratedReliability(),
-                BigDecimal.class
-        );
-        spec = nullable(
-                spec,
-                "calibrationProfileVersion",
-                write.calibration().calibrationProfileVersion(),
-                String.class
-        );
         spec = nullable(
                 spec,
                 "remediationReasonCode",

@@ -121,8 +121,6 @@ public final class PushAgentOpsScorecardContracts {
             String rubricVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
-            String calibrationStatus,
             String recommendationPolicyVersion,
             String sourceSha256,
             String configFingerprint,
@@ -147,14 +145,6 @@ public final class PushAgentOpsScorecardContracts {
             modelFingerprint = optionalDigest(
                     modelFingerprint,
                     "modelFingerprint"
-            );
-            calibrationProfileVersion = optional(
-                    calibrationProfileVersion,
-                    "calibrationProfileVersion"
-            );
-            calibrationStatus = required(
-                    calibrationStatus,
-                    "calibrationStatus"
             );
             recommendationPolicyVersion = required(
                     recommendationPolicyVersion,

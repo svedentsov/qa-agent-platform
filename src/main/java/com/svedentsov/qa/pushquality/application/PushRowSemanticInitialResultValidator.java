@@ -24,6 +24,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Backend trust boundary that re-opens initial private stage outputs and
@@ -73,18 +74,25 @@ public final class PushRowSemanticInitialResultValidator {
                 outcome,
                 "outcome"
         );
+        List<SemanticTaskType> expected = expectedInitialTasks(
+                requiredCommand
+        );
         List<StageReceipt> receipts = requireExactOutcome(
                 requiredCommand,
-                requiredOutcome
+                requiredOutcome,
+                expected
         );
-        return Flux.range(0, INITIAL_ORDER.size())
+        return Flux.range(0, expected.size())
                 .concatMap(index -> validateStage(
                         requiredCommand,
                         receipts.get(index),
-                        INITIAL_ORDER.get(index)
+                        expected.get(index)
                 ))
                 .collectList()
-                .map(ValidatedInitialStages::new);
+                .map(validated -> new ValidatedInitialStages(
+                        validated,
+                        expected
+                ));
     }
 
     private Mono<GroundedInitialStage> validateStage(
@@ -121,7 +129,8 @@ public final class PushRowSemanticInitialResultValidator {
 
     private static List<StageReceipt> requireExactOutcome(
             EvaluationCommand command,
-            Outcome outcome
+            Outcome outcome,
+            List<SemanticTaskType> expected
     ) {
         List<StageReceipt> receipts = outcome.provenance().stages();
         if (outcome.state() != OutcomeState.UNTRUSTED_CANDIDATES_READY
@@ -139,13 +148,13 @@ public final class PushRowSemanticInitialResultValidator {
                 || !outcome.reviewRequired()
                 || outcome.failureCode() != null
                 || outcome.retryable()
-                || receipts.size() != INITIAL_ORDER.size()) {
+                || receipts.size() != expected.size()) {
             throw rejected();
         }
-        for (int index = 0; index < INITIAL_ORDER.size(); index++) {
+        for (int index = 0; index < expected.size(); index++) {
             StageReceipt receipt = receipts.get(index);
             PushSemanticBatchAccess access = receipt.access();
-            if (receipt.taskType() != INITIAL_ORDER.get(index)
+            if (receipt.taskType() != expected.get(index)
                     || receipt.status() != StageStatus.STORED
                     || !access.projectId().equals(command.projectId())
                     || !access.runId().equals(command.runId())
@@ -170,6 +179,31 @@ public final class PushRowSemanticInitialResultValidator {
         return receipts;
     }
 
+    /**
+     * A evaluator publication may select only a subset of the generic analyzer
+     * tasks. The exact frozen plan, rather than the old fixed-three order,
+     * is the only authority for which private outputs this validator accepts.
+     */
+    static List<SemanticTaskType> expectedInitialTasks(
+            EvaluationCommand command
+    ) {
+        List<SemanticTaskType> expected = Objects.requireNonNull(
+                        command,
+                        "command"
+                ).executionPlan()
+                .taskTypes().stream()
+                .filter(task -> task
+                        != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE)
+                .filter(task -> task != SemanticTaskType.FINDING_VERIFY)
+                .filter(task -> task != SemanticTaskType.REMEDIATION_PLAN)
+                .toList();
+        if (expected.stream().anyMatch(task -> !INITIAL_ORDER.contains(task))
+                || Set.copyOf(expected).size() != expected.size()) {
+            throw rejected();
+        }
+        return expected;
+    }
+
     private static IllegalArgumentException rejected() {
         return new IllegalArgumentException(
                 "initial semantic stage result binding mismatch"
@@ -179,10 +213,28 @@ public final class PushRowSemanticInitialResultValidator {
     public static final class ValidatedInitialStages {
 
         private final Map<SemanticTaskType, GroundedInitialStage> stages;
+        private final List<SemanticTaskType> expectedOrder;
 
         ValidatedInitialStages(
                 List<GroundedInitialStage> validated
         ) {
+            this(validated, INITIAL_ORDER);
+        }
+
+        ValidatedInitialStages(
+                List<GroundedInitialStage> validated,
+                List<SemanticTaskType> expectedOrder
+        ) {
+            this.expectedOrder = List.copyOf(Objects.requireNonNull(
+                    expectedOrder,
+                    "expectedOrder"
+            ));
+            if (this.expectedOrder.stream().anyMatch(task ->
+                    !INITIAL_ORDER.contains(task))
+                    || Set.copyOf(this.expectedOrder).size()
+                    != this.expectedOrder.size()) {
+                throw rejected();
+            }
             EnumMap<SemanticTaskType, GroundedInitialStage> indexed =
                     new EnumMap<>(SemanticTaskType.class);
             for (GroundedInitialStage stage : validated) {
@@ -194,7 +246,7 @@ public final class PushRowSemanticInitialResultValidator {
                 }
             }
             if (!indexed.keySet().equals(
-                    java.util.Set.copyOf(INITIAL_ORDER)
+                    Set.copyOf(this.expectedOrder)
             )) {
                 throw rejected();
             }
@@ -211,8 +263,15 @@ public final class PushRowSemanticInitialResultValidator {
             return stage;
         }
 
+        public boolean contains(SemanticTaskType taskType) {
+            return stages.containsKey(Objects.requireNonNull(
+                    taskType,
+                    "taskType"
+            ));
+        }
+
         public List<GroundedInitialStage> stages() {
-            return INITIAL_ORDER.stream().map(this::require).toList();
+            return expectedOrder.stream().map(this::require).toList();
         }
 
         @Override

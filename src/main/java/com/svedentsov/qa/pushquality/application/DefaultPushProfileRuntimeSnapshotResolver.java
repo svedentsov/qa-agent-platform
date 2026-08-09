@@ -1,31 +1,21 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ProfilePromptRunLineage;
+import com.svedentsov.qa.pushquality.application
+        .PushEvaluatorProfilePublicationPort.StoredPublication;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileRuntimeSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .PublishedProfile;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .PublishedPromptLineage;
-import com.svedentsov.qa.pushquality.domain.PushProfileCalibrationContracts
-        .CalibrationJobView;
-import com.svedentsov.qa.pushquality.domain.PushProfileCalibrationContracts
-        .CheckKind;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptQualityState;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
         .SemanticVersionSnapshot;
 import org.springframework.stereotype.Component;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Production exact-report resolver for an immutable run profile snapshot. */
+/** Resolves a run only from one immutable configurable profile publication. */
 @Component
 public final class DefaultPushProfileRuntimeSnapshotResolver
         implements PushProfileRuntimeSnapshotResolver {
@@ -33,21 +23,18 @@ public final class DefaultPushProfileRuntimeSnapshotResolver
     private static final String SNAPSHOT_VERSION =
             "push-profile-run-lineage-v1";
 
-    private final PushProfileCalibrationPort calibrations;
-    private final PushProfileCalibrationFingerprintFactory fingerprints;
+    private final PushEvaluatorProfilePublicationPort publications;
+    private final PushEvaluatorProfileDefaultPort defaults;
 
     public DefaultPushProfileRuntimeSnapshotResolver(
-            PushProfileCalibrationPort calibrations,
-            PushProfileCalibrationFingerprintFactory fingerprints
+            PushEvaluatorProfilePublicationPort publications,
+            PushEvaluatorProfileDefaultPort defaults
     ) {
-        this.calibrations = Objects.requireNonNull(
-                calibrations,
-                "calibrations"
+        this.publications = Objects.requireNonNull(
+                publications,
+                "publications"
         );
-        this.fingerprints = Objects.requireNonNull(
-                fingerprints,
-                "fingerprints"
-        );
+        this.defaults = Objects.requireNonNull(defaults, "defaults");
     }
 
     @Override
@@ -58,171 +45,75 @@ public final class DefaultPushProfileRuntimeSnapshotResolver
             SemanticVersionSnapshot runtime,
             Instant capturedAt
     ) {
+        Objects.requireNonNull(profile, "profile");
+        return selectedPublication(projectId, profile.id(), profile.version())
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                        "Configurable evaluator profile publication is required"
+                )))
+                .flatMap(stored -> resolveConfigurable(
+                        projectId, stored, locale, runtime, capturedAt
+                ));
+    }
+
+    @Override
+    public Mono<ProfileRuntimeSnapshot> resolveConfigurable(
+            UUID projectId,
+            StoredPublication stored,
+            String locale,
+            SemanticVersionSnapshot runtime,
+            Instant capturedAt
+    ) {
         Objects.requireNonNull(projectId, "projectId");
-        PublishedProfile required = Objects.requireNonNull(
-                profile,
-                "profile"
-        );
+        Objects.requireNonNull(stored, "publication");
         Objects.requireNonNull(runtime, "runtime");
         Objects.requireNonNull(capturedAt, "capturedAt");
-        if (!projectId.equals(required.projectId())) {
-            return Mono.error(new IllegalArgumentException(
-                    "Profile runtime project binding is invalid"
-            ));
-        }
-        if (!"push-evaluation-profile-v2".equals(
-                required.profileSchemaVersion()
-        )) {
-            return Mono.just(snapshot(
-                    required,
-                    "LEGACY",
-                    List.of(),
-                    capturedAt
-            ));
-        }
         String normalizedLocale = locale == null ? "" : locale.trim();
         if (normalizedLocale.isEmpty()) {
             return Mono.error(new IllegalArgumentException(
                     "Profile runtime locale is required"
             ));
         }
-        return Flux.fromIterable(required.prompts())
-                .concatMap(prompt -> lineage(
-                        projectId,
-                        prompt,
-                        normalizedLocale,
-                        runtime.modelFingerprint(),
-                        capturedAt
-                ))
-                .collectList()
-                .map(prompts -> {
-                    boolean exactFive = prompts.size() == 5
-                            && prompts.stream().allMatch(lineage ->
-                            lineage.qualityStateAtStart()
-                                    == PromptQualityState.CALIBRATED);
-                    String effective = "DECISION".equals(
-                            required.requestedAiMode()
-                    ) && exactFive ? "DECISION" : "ADVISORY";
-                    return snapshot(
-                            required,
-                            effective,
-                            prompts,
-                            capturedAt
-                    );
-                });
-    }
-
-    private Mono<ProfilePromptRunLineage> lineage(
-            UUID projectId,
-            PublishedPromptLineage published,
-            String locale,
-            String modelFingerprint,
-            Instant capturedAt
-    ) {
-        if (modelFingerprint == null) {
-            return Mono.just(uncalibrated(published));
+        var publication = stored.publication();
+        if (!projectId.equals(publication.projectId())
+                || !publication.hasStandaloneRuntimeConfiguration()) {
+            return Mono.error(new IllegalArgumentException(
+                    "Configurable evaluator publication is invalid"
+            ));
         }
-        String taskFingerprint = fingerprints.taskFingerprint(
-                published.prompt(),
-                modelFingerprint,
-                locale
-        );
-        return calibrations.findCurrentPassed(
-                        projectId,
-                        published.prompt().taskType(),
-                        taskFingerprint,
-                        capturedAt
-                )
-                .filter(job -> validAcceptance(
-                        job,
-                        published,
-                        modelFingerprint,
-                        locale,
-                        capturedAt
-                ))
-                .map(job -> calibrated(published, job))
-                .defaultIfEmpty(uncalibrated(published));
-    }
-
-    private static boolean validAcceptance(
-            CalibrationJobView job,
-            PublishedPromptLineage published,
-            String modelFingerprint,
-            String locale,
-            Instant capturedAt
-    ) {
-        return job.kind() == CheckKind.ACCEPTANCE
-                && job.qualityState() == PromptQualityState.CALIBRATED
-                && job.prompt().equals(published.prompt())
-                && modelFingerprint.equals(job.modelRuntimeFingerprint())
-                && locale.equals(job.locale())
-                && job.aggregate() != null
-                && job.aggregate().reportDigest() != null
-                && job.aggregate().calibratedReliability() != null
-                && job.completedAt() != null
-                && job.reportExpiresAt() != null
-                && capturedAt.isBefore(job.reportExpiresAt());
-    }
-
-    private static ProfilePromptRunLineage calibrated(
-            PublishedPromptLineage published,
-            CalibrationJobView job
-    ) {
-        return new ProfilePromptRunLineage(
-                published.prompt(),
-                published.qualityStateAtPublication(),
-                PromptQualityState.CALIBRATED,
-                job.id(),
-                job.aggregate().reportDigest(),
-                job.calibrationFingerprint(),
-                job.corpusVersion(),
-                job.corpusManifestDigest(),
-                job.oracleVersion(),
-                job.modelRuntimeFingerprint(),
-                job.aggregate().calibratedReliability(),
-                job.completedAt(),
-                job.reportExpiresAt()
-        );
-    }
-
-    private static ProfilePromptRunLineage uncalibrated(
-            PublishedPromptLineage published
-    ) {
-        return new ProfilePromptRunLineage(
-                published.prompt(),
-                published.qualityStateAtPublication(),
-                PromptQualityState.NEEDS_CHECK,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null
-        );
-    }
-
-    private static ProfileRuntimeSnapshot snapshot(
-            PublishedProfile profile,
-            String effectiveAiMode,
-            List<ProfilePromptRunLineage> prompts,
-            Instant capturedAt
-    ) {
-        return new ProfileRuntimeSnapshot(
+        var configuration = publication.runtimeConfiguration();
+        ProfileRuntimeSnapshot snapshot = new ProfileRuntimeSnapshot(
                 SNAPSHOT_VERSION,
-                profile.id(),
-                profile.profileFamilyId(),
-                profile.version(),
-                profile.profileSchemaVersion(),
-                profile.configFingerprint(),
-                profile.requestedAiMode(),
-                effectiveAiMode,
-                prompts,
+                publication.profileId(),
+                configuration.profileFamilyId(),
+                Math.toIntExact(publication.profileVersion()),
+                configuration.profileSchemaVersion(),
+                configuration.profileConfigFingerprint(),
+                configuration.requestedAiMode(),
+                configuration.requestedAiMode(),
                 capturedAt,
-                profile.scorePolicy()
+                configuration.scorePolicy(),
+                publication
         );
+        return Mono.just(snapshot);
     }
+
+    private Mono<StoredPublication> selectedPublication(
+            UUID projectId,
+            UUID profileId,
+            long profileVersion
+    ) {
+        Objects.requireNonNull(projectId, "projectId");
+        return defaults.findLatest(projectId)
+                .flatMap(event -> publications.findById(
+                        projectId, event.publicationId()
+                ))
+                .filter(stored -> profileId.equals(
+                        stored.publication().profileId()
+                ))
+                .filter(stored -> profileVersion
+                        == stored.publication().profileVersion())
+                .filter(stored -> stored.publication()
+                        .hasStandaloneRuntimeConfiguration());
+    }
+
 }

@@ -1,5 +1,6 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.port.ingestion.PushIngestionRepositoryPort;
 import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.IngestionArtifactBatch;
@@ -23,6 +24,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -50,11 +52,12 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                                COALESCE(run.root_run_id, run.id)
                                    AS root_run_id,
                                run.run_type, run.owner_id,
-                               run.source_artifact_uri,
-                               run.column_mapping_json, run.total_rows,
-                               run.profile_version,
-                               run.config_fingerprint, run.started_at,
-                               correction.parent_run_id
+                                run.source_artifact_uri,
+                                run.column_mapping_json, run.total_rows,
+                                run.profile_version,
+                                run.config_fingerprint, run.started_at,
+                                run.input_snapshot_json,
+                                correction.parent_run_id
                                    AS correction_parent_run_id,
                                correction.source_row_id
                                    AS correction_source_row_id,
@@ -85,14 +88,14 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                            AND content.project_id = run.project_id
                            AND content.origin_row_id =
                                correction.origin_row_id
-                         WHERE run.id = :runId
+                          WHERE run.id = :runId
                            AND run.project_id = :projectId
                            AND run.status = 'VALIDATING'
                            AND run.started_at IS NOT NULL
                         """)
                 .bind("runId", runId)
                 .bind("projectId", projectId)
-                .map((row, metadata) -> new IngestionContext(
+                .map((row, metadata) -> new StoredIngestionContext(
                         row.get("id", UUID.class),
                         row.get("project_id", UUID.class),
                         row.get("root_run_id", UUID.class),
@@ -106,9 +109,78 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
                         number(row.get("profile_version")),
                         row.get("config_fingerprint", String.class),
                         instant(row.get("started_at")),
-                        selectedCorrection(row)
+                        selectedCorrection(row),
+                        row.get("input_snapshot_json")
                 ))
-                .one();
+                .one()
+                .flatMap(stored -> Mono.justOrEmpty(
+                                evaluatorScope(
+                                        stored.inputSnapshot()
+                                )
+                        )
+                        .switchIfEmpty(Mono.error(new IllegalStateException(
+                                "Evaluator publication is required for ingestion"
+                        )))
+                        .map(stored::context));
+    }
+
+    /** Reads the exact evaluator execution authority from the run snapshot. */
+    private Optional<IngestionProfileScope> evaluatorScope(
+            Object inputSnapshot
+    ) {
+        if (inputSnapshot == null) {
+            return Optional.empty();
+        }
+        try {
+            String source = inputSnapshot instanceof Json json
+                    ? json.asString()
+                    : String.valueOf(inputSnapshot);
+            JsonNode runtime = objectMapper.readTree(source)
+                    .path("profileRuntime");
+            JsonNode publication = runtime.path("evaluatorPublication");
+            if (!publication.isObject()) {
+                return Optional.empty();
+            }
+            JsonNode runtimeConfiguration = publication.path(
+                    "runtimeConfiguration"
+            );
+            if (runtimeConfiguration.isMissingNode()
+                    || runtimeConfiguration.isNull()) {
+                throw new IllegalStateException(
+                        "Evaluator runtime configuration is missing"
+                );
+            }
+            if (!runtimeConfiguration.isObject()
+                    || !publication.path("bindings").isArray()) {
+                throw new IllegalStateException(
+                        "Evaluator ingestion profile runtime is invalid"
+                );
+            }
+            String schema = runtime.path("profileSchemaVersion").asText(null);
+            if (schema == null || schema.isBlank()) {
+                throw new IllegalStateException(
+                        "Evaluator ingestion profile schema is missing"
+                );
+            }
+            com.svedentsov.qa.pushquality.domain
+                    .PushEvaluationProfileSchemaCatalog.require(schema);
+            for (JsonNode binding : publication.path("bindings")) {
+                String taskType = binding.path("taskType").asText(null);
+                if (taskType == null || taskType.isBlank()) {
+                    throw new IllegalStateException(
+                            "Evaluator ingestion binding is invalid"
+                    );
+                }
+            }
+            return Optional.of(new IngestionProfileScope(schema));
+        } catch (IllegalStateException error) {
+            throw error;
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                    "Stored evaluator ingestion profile runtime is invalid",
+                    error
+            );
+        }
     }
 
     @Override
@@ -598,6 +670,17 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
         }
     }
 
+    private Json json(Object value) {
+        try {
+            return Json.of(objectMapper.writeValueAsString(value));
+        } catch (Exception error) {
+            throw new IllegalStateException(
+                    "Could not serialize Push Quality payload",
+                    error
+            );
+        }
+    }
+
     private static SelectedCorrection selectedCorrection(
             io.r2dbc.spi.Row row
     ) {
@@ -665,5 +748,45 @@ public class PostgresPushCsvIngestionRepository implements PushIngestionReposito
     }
 
     private record CheckpointRange(int previous, int next) {
+    }
+
+    private record IngestionProfileScope(
+            String profileSchemaVersion
+    ) {
+    }
+
+    private record StoredIngestionContext(
+            UUID runId,
+            UUID projectId,
+            UUID rootRunId,
+            RunType runType,
+            String ownerId,
+            String sourceArtifactUri,
+            ColumnMapping columnMapping,
+            int expectedRows,
+            int profileVersion,
+            String configFingerprint,
+            Instant startedAt,
+            SelectedCorrection selectedCorrection,
+            Object inputSnapshot
+    ) {
+
+        private IngestionContext context(IngestionProfileScope scope) {
+            return new IngestionContext(
+                    runId,
+                    projectId,
+                    rootRunId,
+                    runType,
+                    ownerId,
+                    sourceArtifactUri,
+                    columnMapping,
+                    expectedRows,
+                    profileVersion,
+                    configFingerprint,
+                    startedAt,
+                    selectedCorrection,
+                    scope.profileSchemaVersion()
+            );
+        }
     }
 }

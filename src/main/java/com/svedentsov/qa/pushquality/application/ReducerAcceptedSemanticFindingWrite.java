@@ -8,10 +8,6 @@ import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
         .Remediation;
 import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
         .RemediationSource;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .CalibrationMetadata;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .CalibrationStatus;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -41,7 +37,6 @@ public final class ReducerAcceptedSemanticFindingWrite {
     private final String reducerVersion;
     private final RuleFinding finding;
     private final Remediation remediation;
-    private final CalibrationMetadata calibration;
     private final String remediationOutputSchemaVersion;
     private final String remediationPolicyVersion;
     private final String findingFingerprint;
@@ -140,13 +135,6 @@ public final class ReducerAcceptedSemanticFindingWrite {
                     "semantic remediation must be backend templated"
             );
         }
-        this.calibration = remediationProjection.calibration();
-        if (calibration.calibrationStatus()
-                == CalibrationStatus.NOT_APPLICABLE) {
-            throw new IllegalArgumentException(
-                    "semantic finding requires calibration state"
-            );
-        }
         this.remediationOutputSchemaVersion =
                 remediationProjection.outputSchemaVersion();
         this.remediationPolicyVersion =
@@ -230,10 +218,6 @@ public final class ReducerAcceptedSemanticFindingWrite {
         return remediation;
     }
 
-    public CalibrationMetadata calibration() {
-        return calibration;
-    }
-
     public String remediationOutputSchemaVersion() {
         return remediationOutputSchemaVersion;
     }
@@ -309,7 +293,6 @@ public final class ReducerAcceptedSemanticFindingWrite {
         );
         value.put("finding", finding);
         value.put("remediation", remediation);
-        value.put("calibration", calibration);
         return PushSemanticCanonicalTreeDigest.digest(
                 "push-semantic-accepted-finding-v1",
                 value

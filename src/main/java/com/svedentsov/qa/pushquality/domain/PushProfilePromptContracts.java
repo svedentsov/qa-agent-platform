@@ -27,19 +27,21 @@ public final class PushProfilePromptContracts {
             "push-semantic-built-in-prompt-v1";
     public static final String BUILT_IN_PROMPT_VERSION_V2 =
             "push-semantic-built-in-prompt-v2";
+    public static final String BUILT_IN_PROMPT_VERSION_V3 =
+            "push-semantic-built-in-prompt-v3";
 
     private PushProfilePromptContracts() {
     }
 
     public enum PromptSource {
         BUILT_IN,
-        DRAFT_VERSION
+        DRAFT_VERSION,
+        EVALUATOR_VERSION
     }
 
     public enum PromptQualityState {
         NEEDS_CHECK,
-        DEVELOPMENT_PASSED,
-        CALIBRATED
+        DEVELOPMENT_PASSED
     }
 
     public record PromptLintIssue(

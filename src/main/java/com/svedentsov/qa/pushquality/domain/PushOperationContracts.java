@@ -15,14 +15,14 @@ import java.util.regex.Pattern;
  * <p>The raw idempotency key and request payload never enter the contract. A
  * server ledger persists only an operation kind, typed resource scope, an
  * opaque generation, the key hash and a canonical request fingerprint. Keys
- * created before this contract are represented by generation {@code 0}; this
- * keeps deployed clients and existing ledger rows replayable.</p>
+ * generation is part of the key so retries remain deterministic.</p>
  */
 public final class PushOperationContracts {
 
-    public static final String KEY_PREFIX = "push-op-v3:";
+    /** Canonical prefix emitted by current Push Quality clients. */
+    public static final String KEY_PREFIX = "push-op-v1:";
     private static final Pattern VERSIONED_KEY = Pattern.compile(
-            "^push-op-v3:([a-z][a-z0-9-]{1,39}):g([1-9][0-9]{0,8}):"
+            "^push-op-v1:([a-z][a-z0-9-]{1,39}):g([1-9][0-9]{0,8}):"
                     + "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"
                     + "[0-9a-f]{4}-[0-9a-f]{12})$"
     );

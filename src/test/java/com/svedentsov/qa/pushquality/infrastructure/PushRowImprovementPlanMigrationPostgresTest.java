@@ -67,10 +67,10 @@ class PushRowImprovementPlanMigrationPostgresTest {
         PushQualityMigrationTestSupport.migrateAllPending(throughV482);
         seedFailedPlaceholder();
 
-        Flyway head = flyway(null);
-        PushQualityMigrationTestSupport.migrateAllPending(head);
-        head.validate();
-        PushQualityMigrationTestSupport.assertRepeatIsNoOp(head);
+        Flyway throughV483 = flyway("483");
+        PushQualityMigrationTestSupport.migrateAllPending(throughV483);
+        throughV483.validate();
+        PushQualityMigrationTestSupport.assertRepeatIsNoOp(throughV483);
     }
 
     @AfterAll

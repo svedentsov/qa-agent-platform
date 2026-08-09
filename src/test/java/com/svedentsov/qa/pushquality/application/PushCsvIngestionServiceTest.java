@@ -110,7 +110,6 @@ class PushCsvIngestionServiceTest {
         assertThat(repository.rows.values())
                 .extracting(IngestedRow::retentionDeadline)
                 .containsOnlyNulls();
-
         IngestedRow first = repository.rows.values().stream()
                 .filter(row -> row.rowNumber() == 1)
                 .findFirst()
@@ -652,5 +651,6 @@ class PushCsvIngestionServiceTest {
         public Mono<Long> countRows(UUID projectId, UUID runId) {
             return Mono.just((long) rows.size());
         }
+
     }
 }

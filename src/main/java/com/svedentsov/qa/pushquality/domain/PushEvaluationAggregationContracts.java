@@ -46,7 +46,8 @@ public final class PushEvaluationAggregationContracts {
             total = score(total, "total");
             dimensions = Map.copyOf(dimensions == null ? Map.of() : dimensions);
             dimensions.forEach((code, value) -> {
-                if (code == null || !code.matches("[a-z][a-z0-9_]{1,79}")) {
+                if (code == null
+                        || !code.matches("[a-z][A-Za-z0-9_]{1,79}")) {
                     throw new IllegalArgumentException("invalid soft dimension code");
                 }
                 score(value, code);

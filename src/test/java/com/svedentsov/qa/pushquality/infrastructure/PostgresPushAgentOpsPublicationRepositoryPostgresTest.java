@@ -60,6 +60,13 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
     @BeforeAll
     static void prepareDatabase() throws SQLException {
         POSTGRES.start();
+        try (Connection connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(),
+                POSTGRES.getUsername(),
+                POSTGRES.getPassword()
+        ); Statement statement = connection.createStatement()) {
+            statement.execute("CREATE ROLE qa_runtime NOLOGIN");
+        }
         Flyway flyway = Flyway.configure()
                 .dataSource(
                         POSTGRES.getJdbcUrl(),
@@ -212,8 +219,6 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
         assertThat(projected.lineage().profileVersion()).isOne();
         assertThat(projected.lineage().ruleVersion())
                 .isEqualTo("push-deterministic-rules-v1");
-        assertThat(projected.lineage().calibrationProfileVersion())
-                .isEqualTo("gpt-oss-20b-ru-v15");
         assertThat(projected.lineage().sourceSha256())
                 .isEqualTo("c".repeat(64));
         assertThat(projected.relatedAlert()).isNotNull();
@@ -391,14 +396,14 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
                         id, project_id, name, version, status,
                         profile_schema_version, platform_profile,
                         brand_policy, rules_json, thresholds_json,
-                        model_capability_profile, calibration_policy,
+                        model_capability_profile,
                         config_fingerprint, created_by
                     ) VALUES (
                         '49100000-0000-0000-0000-000000000002',
                         '49100000-0000-0000-0000-000000000001',
                         'publication-test', 1, 'PUBLISHED',
                         'push-evaluation-profile-v1',
-                        '{}', '{}', '{}', '{}', '{}', '{}',
+                        '{}', '{}', '{}', '{}', '{}',
                         repeat('a', 64), 'test-owner'
                     )
                     """);
@@ -488,8 +493,6 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
                         prompt_version, rubric_version,
                         model_capability_profile_version,
                         model_fingerprint,
-                        calibration_profile_version,
-                        calibration_status,
                         recommendation_policy_version,
                         improvement_plan_json,
                         semantic_cache_policy, cache_status,
@@ -509,7 +512,6 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
                         'push-semantic-initial-prompts-v1',
                         'push-semantic-rubrics-v1',
                         'gpt-oss-20b-local-v1', repeat('d', 64),
-                        'gpt-oss-20b-ru-v15', 'UNCALIBRATED',
                         'push-remediation-v1',
                         '{
                           "status": "NOT_APPLICABLE",
@@ -539,7 +541,7 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
                     INSERT INTO push_evaluation_findings (
                         id, project_id, run_id, row_id,
                         row_evaluation_id, rule_code, severity,
-                        verification_status, calibration_status,
+                        verification_status,
                         evidence, details_json, source, rule_version,
                         remediation_status, remediation_reason_code,
                         remediation_action_code,
@@ -556,7 +558,7 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
                         '49100000-0000-0000-0000-000000000006',
                         '49100000-0000-0000-0000-000000000008',
                         'UNRESOLVED_PLACEHOLDER', 'CRITICAL',
-                        'NOT_REQUIRED', 'NOT_APPLICABLE',
+                        'NOT_REQUIRED',
                         '[]', '{}', 'DETERMINISTIC',
                         'push-deterministic-rules-v1',
                         'NEEDS_CONTEXT', 'REFERENCE_SOURCE_MISSING',

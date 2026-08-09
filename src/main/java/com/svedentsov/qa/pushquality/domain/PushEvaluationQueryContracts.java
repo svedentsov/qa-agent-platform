@@ -52,8 +52,7 @@ public final class PushEvaluationQueryContracts {
         COMPLETED,
         PARTIAL,
         ABSTAINED,
-        FAILED,
-        UNCALIBRATED
+        FAILED
     }
 
     public enum ReviewState {
@@ -110,10 +109,96 @@ public final class PushEvaluationQueryContracts {
         }
     }
 
+    /**
+     * Safe, immutable evaluator evaluator identity shown with a historical run.
+     * It intentionally contains no prompt material, provider payload or row
+     * content; callers can use the code/version pair to navigate back to the
+     * evaluator catalog without reconstructing a current configuration.
+     */
+    public record EvaluatorPlanBinding(
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            String familyCode,
+            String taskType
+    ) {
+
+        public EvaluatorPlanBinding {
+            evaluatorCode = normalized(
+                    evaluatorCode,
+                    "evaluatorCode",
+                    120
+            );
+            evaluatorVersionId = Objects.requireNonNull(
+                    evaluatorVersionId,
+                    "evaluatorVersionId"
+            );
+            if (evaluatorVersion < 1) {
+                throw new IllegalArgumentException(
+                        "evaluatorVersion must be positive"
+                );
+            }
+            familyCode = normalized(familyCode, "familyCode", 120);
+            taskType = normalized(taskType, "taskType", 120);
+        }
+    }
+
+    /**
+     * Public projection of the exact evaluator publication frozen in a run input
+     * snapshot. A {@code null} value on {@link StatusProjection} means that
+     * the historical run predates evaluator selection; it is never inferred from a
+     * current profile or catalog state.
+     */
+    public record EvaluatorPlanLineage(
+            UUID profileId,
+            UUID profileFamilyId,
+            long profileVersion,
+            String publicationVersion,
+            String executionPlanDigest,
+            List<EvaluatorPlanBinding> bindings
+    ) {
+
+        public EvaluatorPlanLineage {
+            profileId = Objects.requireNonNull(profileId, "profileId");
+            profileFamilyId = Objects.requireNonNull(
+                    profileFamilyId,
+                    "profileFamilyId"
+            );
+            if (profileVersion < 1) {
+                throw new IllegalArgumentException(
+                        "evaluator profile version must be positive"
+                );
+            }
+            publicationVersion = normalized(
+                    publicationVersion,
+                    "publicationVersion",
+                    120
+            );
+            executionPlanDigest = Objects.requireNonNull(
+                    nullableSha256(
+                            executionPlanDigest,
+                            "executionPlanDigest"
+                    ),
+                    "executionPlanDigest"
+            );
+            bindings = List.copyOf(bindings == null ? List.of() : bindings);
+            if (bindings.isEmpty()
+                    || bindings.stream()
+                    .map(EvaluatorPlanBinding::evaluatorCode)
+                    .collect(java.util.stream.Collectors.toSet())
+                    .size() != bindings.size()) {
+                throw new IllegalArgumentException(
+                        "evaluator evaluator plan bindings must be non-empty and unique"
+                );
+            }
+        }
+    }
+
     public record StatusProjection(
             UUID runId,
             UUID projectId,
             String sourceSha256,
+            String sourceFilename,
             SourceState sourceState,
             Instant retentionDeadline,
             Preflight preflight,
@@ -137,8 +222,98 @@ public final class PushEvaluationQueryContracts {
             String failureCode,
             JobDiagnostic job,
             List<StateTransition> timeline,
-            Instant observedAt
+            Instant observedAt,
+            EvaluatorPlanLineage evaluatorPlan
     ) {
+
+        /**
+         * Compatibility constructor for status projections created before the
+         * optional evaluator evaluator-plan lineage was added.
+         */
+        public StatusProjection(
+                UUID runId,
+                UUID projectId,
+                String sourceSha256,
+                String sourceFilename,
+                SourceState sourceState,
+                Instant retentionDeadline,
+                Preflight preflight,
+                RunStatus status,
+                double progress,
+                int totalRows,
+                int processedRows,
+                int partialFailureCount,
+                Double totalScore,
+                Verdict verdict,
+                long decisionVersion,
+                RunType runType,
+                UUID parentRunId,
+                UUID rootRunId,
+                long version,
+                Instant createdAt,
+                Instant uploadedAt,
+                Instant startedAt,
+                Instant updatedAt,
+                Instant completedAt,
+                String failureCode,
+                JobDiagnostic job,
+                List<StateTransition> timeline,
+                Instant observedAt
+        ) {
+            this(
+                    runId, projectId, sourceSha256, sourceFilename,
+                    sourceState, retentionDeadline, preflight, status,
+                    progress, totalRows, processedRows, partialFailureCount,
+                    totalScore, verdict, decisionVersion, runType,
+                    parentRunId, rootRunId, version, createdAt, uploadedAt,
+                    startedAt, updatedAt, completedAt, failureCode, job,
+                    timeline, observedAt, null
+            );
+        }
+
+        /**
+         * Compatibility constructor for projections created before optional
+         * upload filename support. Historical status values retain their
+         * original semantics and simply expose no filename.
+         */
+        public StatusProjection(
+                UUID runId,
+                UUID projectId,
+                String sourceSha256,
+                SourceState sourceState,
+                Instant retentionDeadline,
+                Preflight preflight,
+                RunStatus status,
+                double progress,
+                int totalRows,
+                int processedRows,
+                int partialFailureCount,
+                Double totalScore,
+                Verdict verdict,
+                long decisionVersion,
+                RunType runType,
+                UUID parentRunId,
+                UUID rootRunId,
+                long version,
+                Instant createdAt,
+                Instant uploadedAt,
+                Instant startedAt,
+                Instant updatedAt,
+                Instant completedAt,
+                String failureCode,
+                JobDiagnostic job,
+                List<StateTransition> timeline,
+                Instant observedAt
+        ) {
+            this(
+                    runId, projectId, sourceSha256, null, sourceState,
+                    retentionDeadline, preflight, status, progress, totalRows,
+                    processedRows, partialFailureCount, totalScore, verdict,
+                    decisionVersion, runType, parentRunId, rootRunId, version,
+                    createdAt, uploadedAt, startedAt, updatedAt, completedAt,
+                    failureCode, job, timeline, observedAt, null
+            );
+        }
 
         public StatusProjection {
             runId = Objects.requireNonNull(runId, "runId");
@@ -219,6 +394,7 @@ public final class PushEvaluationQueryContracts {
     public record RunHistoryItem(
             UUID runId,
             String sourceSha256,
+            String sourceFilename,
             SourceState sourceState,
             RunStatus status,
             double progress,

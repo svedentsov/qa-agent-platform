@@ -6,6 +6,20 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvidenceSpan;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleGroup;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.junit.jupiter.api.Test;
@@ -25,11 +39,24 @@ class PushSemanticEvaluationFingerprintFactoryTest {
     private static final UUID SUBJECT_ID =
             UUID.fromString("30000000-0000-0000-0000-000000000003");
     private static final String CONTENT_HASH = "1".repeat(64);
+    private static final EvaluatorRuleGroup STYLE_GROUP =
+            EvaluatorRuleGroup.valueOf("STYLE");
+    private static final EvaluatorRuleCode SIMPLE_LANGUAGE_RULE =
+            EvaluatorRuleCode.of("TOV_SIMPLE_LANGUAGE", STYLE_GROUP);
+    private static final EvaluatorRuleCode CONCISE_STYLE_RULE =
+            EvaluatorRuleCode.of("TOV_CONCISE_STYLE", STYLE_GROUP);
+    private static final PushSemanticOutputSchemaRegistry SCHEMAS =
+            new PushSemanticOutputSchemaRegistry();
+    private static final PushSemanticTaskContractRegistry CONTRACTS =
+            new PushSemanticTaskContractRegistry(
+                    new PushSemanticRubricRegistry(),
+                    SCHEMAS
+            );
 
     @Test
     void buildsExactProductionManifestAndBindsTaskInputAndModel() {
         PushSemanticEvaluationFingerprintFactory factory =
-                new PushSemanticEvaluationFingerprintFactory();
+                new PushSemanticEvaluationFingerprintFactory(CONTRACTS);
         ContentTaskInput baselineInput = input(List.of("RULE_A"));
         var baseline = factory.create(
                 access(
@@ -103,6 +130,58 @@ class PushSemanticEvaluationFingerprintFactoryTest {
         ).digest()).isNotEqualTo(baseline.digest());
     }
 
+    @Test
+    void fingerprintsTheExactEnabledToneOfVoiceRuleSchema() {
+        PushSemanticEvaluationFingerprintFactory factory =
+                new PushSemanticEvaluationFingerprintFactory(CONTRACTS);
+        ConfigurableEvaluatorTaskInput simple = toneOfVoiceInput(
+                SIMPLE_LANGUAGE_RULE
+        );
+        ConfigurableEvaluatorTaskInput concise = toneOfVoiceInput(
+                CONCISE_STYLE_RULE
+        );
+
+        var simpleFingerprint = factory.create(
+                access(
+                        "2".repeat(64),
+                        "3".repeat(64),
+                        simple
+                ),
+                simple
+        );
+        var conciseFingerprint = factory.create(
+                access(
+                        "2".repeat(64),
+                        "3".repeat(64),
+                        concise
+                ),
+                concise
+        );
+
+        assertThat(simpleFingerprint.components()).containsEntry(
+                FingerprintComponent.OUTPUT_SCHEMA_DIGEST,
+                SCHEMAS.responseSchema(simple).schemaDigest()
+        );
+        assertThat(simpleFingerprint.components()).containsEntry(
+                FingerprintComponent.MAX_OUTPUT_TOKENS,
+                "6144"
+        );
+        assertThat(simpleFingerprint.components()).containsEntry(
+                FingerprintComponent.CONTEXT_WINDOW,
+                "24576"
+        );
+        assertThat(conciseFingerprint.components()).containsEntry(
+                FingerprintComponent.OUTPUT_SCHEMA_DIGEST,
+                SCHEMAS.responseSchema(concise).schemaDigest()
+        );
+        assertThat(SCHEMAS.responseSchema(simple).schemaDigest())
+                .isNotEqualTo(
+                        SCHEMAS.responseSchema(concise).schemaDigest()
+                );
+        assertThat(simpleFingerprint.digest())
+                .isNotEqualTo(conciseFingerprint.digest());
+    }
+
     private static ContentTaskInput input(List<String> signals) {
         return new ContentTaskInput(
                 SemanticTaskType.CLAIM_EXTRACT,
@@ -122,8 +201,9 @@ class PushSemanticEvaluationFingerprintFactoryTest {
     private static PushSemanticBatchAccess access(
             String configFingerprint,
             String modelFingerprint,
-            ContentTaskInput input
+            SemanticTaskInput input
     ) {
+        var contract = CONTRACTS.require(input.taskType());
         return new PushSemanticBatchAccess(
                 PROJECT_ID,
                 RUN_ID,
@@ -135,20 +215,22 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                 UUID.fromString(
                         "50000000-0000-0000-0000-000000000005"
                 ),
-                SemanticTaskType.CLAIM_EXTRACT,
+                input.taskType(),
                 configFingerprint,
                 PushSemanticTaskInputFingerprint.digest(input),
                 new PushSemanticBatchVersions(
-                        "push-content-v1",
-                        "claim-extract-prompt-v1",
+                        "profile:" + PROJECT_ID + ":v1",
+                        input.taskType()
+                                == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+                                ? "evaluator-set:" + "6".repeat(64)
+                                : "claim-extract-prompt-v1",
                         "6".repeat(64),
-                        "claim-extract-rubric-v1",
-                        "7".repeat(64),
-                        "claim-extract-v1",
-                        "8".repeat(64),
+                        contract.rubric().rubricVersion(),
+                        contract.rubric().rubricDigest(),
+                        contract.outputSchema().outputContractVersion(),
+                        contract.outputSchema().schemaDigest(),
                         PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                         modelFingerprint,
-                        "gpt-oss-20b-ru-v1",
                         "push-remediation-v1",
                         PushSemanticBatchSanitizer.VERSION,
                         "content-only-v1"
@@ -158,6 +240,31 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                         SUBJECT_ID.toString(),
                         CONTENT_HASH,
                         null
+                ))
+        );
+    }
+
+    private static ConfigurableEvaluatorTaskInput toneOfVoiceInput(
+            EvaluatorRuleCode ruleCode
+    ) {
+        SemanticContentItem content = input(List.of()).items().getFirst();
+        EvidenceSpan evidence = new EvidenceSpan(
+                SemanticContentField.TITLE,
+                0,
+                content.title().codePointCount(0, content.title().length()),
+                content.title()
+        );
+        return new ConfigurableEvaluatorTaskInput(
+                STYLE_GROUP,
+                "tone-of-voice-style-v1",
+                List.of(new ConfigurableEvaluatorItem(
+                        "tov-" + ruleCode.name().toLowerCase(
+                                java.util.Locale.ROOT
+                        ),
+                        content.contentHash(),
+                        ruleCode,
+                        content,
+                        List.of(evidence)
                 ))
         );
     }

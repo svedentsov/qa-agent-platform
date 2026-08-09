@@ -13,7 +13,6 @@ public record PushSemanticBatchVersions(
         String outputSchemaDigest,
         String modelCapabilityProfileVersion,
         String modelFingerprint,
-        String calibrationProfileVersion,
         String recommendationPolicyVersion,
         String sanitizerVersion,
         String referenceSnapshotVersion
@@ -43,10 +42,6 @@ public record PushSemanticBatchVersions(
         modelFingerprint = hash(
                 modelFingerprint,
                 "modelFingerprint"
-        );
-        calibrationProfileVersion = version(
-                calibrationProfileVersion,
-                "calibrationProfileVersion"
         );
         recommendationPolicyVersion = version(
                 recommendationPolicyVersion,

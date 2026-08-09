@@ -75,8 +75,8 @@ public final class PushDeterministicEvaluationService
     private static final Duration CHECKPOINT_INTERVAL = Duration.ofSeconds(30);
     private static final long CHECKPOINT_INTERVAL_NANOS =
             CHECKPOINT_INTERVAL.toNanos();
-    private static final String EXACT_DUPLICATE_RULE = "EXACT_CONTENT_DUPLICATE";
-    private static final String DUPLICATE_RECIPIENT_RULE = "DUPLICATE_RECIPIENT";
+    public static final String EXACT_DUPLICATE_RULE = "EXACT_CONTENT_DUPLICATE";
+    public static final String DUPLICATE_RECIPIENT_RULE = "DUPLICATE_RECIPIENT";
 
     private final PushArtifactStorePort artifacts;
     private final PushCsvParserPort parser;
@@ -302,19 +302,25 @@ public final class PushDeterministicEvaluationService
                         ), 1)
                         .then();
         return persistence
-                .then(Mono.defer(() ->
+                .then(Mono.defer(() -> Mono.zip(
                         projections.countCompletedEvaluations(
                                 context.projectId(),
                                 context.runId()
-                        )))
-                .flatMap(completed -> outcome(
+                        ),
+                        projections.countPartialEvaluations(
+                                context.projectId(),
+                                context.runId()
+                        )
+                )))
+                .flatMap(counts -> outcome(
                         context,
                         analysis,
                         findingCounts,
                         referenceSnapshot,
                         correctionApplied.get(),
                         parsed.get(),
-                        completed
+                        counts.getT1(),
+                        counts.getT2()
                 ));
     }
 
@@ -406,7 +412,7 @@ public final class PushDeterministicEvaluationService
                         .EvaluationResult.empty();
         findings.addAll(reference.findings());
         findings.forEach(finding -> findingCounts.merge(
-                finding.severity().name() + "|" + ruleFamily(
+                finding.severity().name() + "|" + evaluatorGroup(
                         finding.ruleCode()
                 ),
                 1L,
@@ -490,6 +496,7 @@ public final class PushDeterministicEvaluationService
                         context.runId(),
                         evaluation.rowId(),
                         evaluation.rowEvaluationId(),
+                        evaluation.contentRevisionId(),
                         evaluation.contentHash(),
                         context.profileVersion(),
                         context.configFingerprint(),
@@ -497,7 +504,6 @@ public final class PushDeterministicEvaluationService
                         versions.rubricVersion(),
                         versions.modelCapabilityProfileVersion(),
                         versions.modelFingerprint(),
-                        versions.calibrationProfileVersion(),
                         versions.recommendationPolicyVersion(),
                         semantic.approvalId(),
                         semantic.campaignType(),
@@ -648,7 +654,7 @@ public final class PushDeterministicEvaluationService
         return List.copyOf(findings);
     }
 
-    private static String ruleFamily(String ruleCode) {
+    private static String evaluatorGroup(String ruleCode) {
         if (PushUnresolvedPlaceholderRule.CODE.equals(ruleCode)) {
             return "PLACEHOLDER";
         }
@@ -704,7 +710,7 @@ public final class PushDeterministicEvaluationService
                         return;
                     }
                     result.merge(
-                            components[0] + "|" + ruleFamily(
+                            components[0] + "|" + evaluatorGroup(
                                     components[1]
                             ),
                             count,
@@ -755,7 +761,8 @@ public final class PushDeterministicEvaluationService
             Optional<BoundReferenceSnapshot> referenceSnapshot,
             boolean correctionApplied,
             long parsed,
-            long completed
+            long completed,
+            long partial
     ) {
         if (parsed != context.expectedRows()
                 || completed != parsed
@@ -775,7 +782,7 @@ public final class PushDeterministicEvaluationService
                 Math.toIntExact(parsed),
                 Math.toIntExact(parsed),
                 Math.toIntExact(parsed),
-                0,
+                Math.toIntExact(partial),
                 null,
                 null,
                 "DETERMINISTIC_EVALUATION_COMPLETED",

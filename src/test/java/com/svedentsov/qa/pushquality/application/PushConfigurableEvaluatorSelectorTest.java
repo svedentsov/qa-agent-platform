@@ -1,0 +1,311 @@
+package com.svedentsov.qa.pushquality.application;
+
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
+        .EvaluatorBinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
+        .Publication;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .InputSource;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .InputVariable;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
+        .ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
+        .EvaluationApplicability;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .EvaluatorReferenceContentState;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .EvaluatorReferenceMaterial;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .EvaluatorReferenceSource;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
+        .SemanticTaskType;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class PushConfigurableEvaluatorSelectorTest {
+
+    private static final Instant CAPTURED_AT = Instant.parse(
+            "2026-08-04T10:00:00Z"
+    );
+    private final PushConfigurableEvaluatorSelector selector =
+            new PushConfigurableEvaluatorSelector();
+
+    @Test
+    void usesOpenCodesAndStoredCategoryWithoutBackendMapping() {
+        List<EvaluatorBinding> bindings = List.of(
+                binding("CHECK_FACTS", "FACTS", 1),
+                binding("CHECK_SOURCE", "FACTS", 2),
+                binding("CHECK_BRAND", "BRAND_LANGUAGE", 3)
+        );
+
+        var selection = selector.select(
+                publication(bindings),
+                content("ru-RU")
+        );
+
+        assertThat(selection.enabledRuleCodes()).containsExactlyInAnyOrder(
+                "CHECK_FACTS", "CHECK_SOURCE", "CHECK_BRAND"
+        );
+        assertThat(selection.expectations()).extracting(value ->
+                value.family().name()).containsExactly(
+                "BRAND_LANGUAGE", "FACTS"
+        );
+        assertThat(selection.calls()).hasSize(3)
+                .allSatisfy(call -> assertThat(call.items()).hasSize(1));
+        assertThat(selection.calls())
+                .extracting(call -> call.items().getFirst().ruleCode().name())
+                .containsExactly("CHECK_BRAND", "CHECK_FACTS", "CHECK_SOURCE");
+    }
+
+    @Test
+    void storedCategoryOverridesCategoryOfKnownSeedCode() {
+        var selection = selector.select(
+                publication(List.of(binding(
+                        EvaluatorRuleCode.valueOf("TOV_SIMPLE_LANGUAGE").name(),
+                        "BRAND_LANGUAGE",
+                        7
+                ))),
+                content("ru-RU")
+        );
+
+        assertThat(selection.calls()).singleElement().satisfies(call -> {
+            assertThat(call.evaluatorGroup().name())
+                    .isEqualTo("BRAND_LANGUAGE");
+            assertThat(call.items().getFirst().ruleCode().family().name())
+                    .isEqualTo("BRAND_LANGUAGE");
+        });
+    }
+
+    @Test
+    void localeComesFromTheVisibleContentInput() {
+        var selection = selector.select(
+                publication(List.of(binding("CHECK_FACTS", "FACTS", 1))),
+                content("en-US")
+        );
+
+        assertThat(selection.applicability())
+                .isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(selection.calls()).singleElement().satisfies(call ->
+                assertThat(call.items().getFirst().content().locale())
+                        .isEqualTo("en-US"));
+    }
+
+    @Test
+    void rejectsAnExactConfigurableBindingThatDoesNotUseLlm() {
+        EvaluatorBinding deterministic = binding(
+                "CHECK_FACTS",
+                "FACTS",
+                1,
+                RuntimeConfiguration.DEFAULT_DETERMINISTIC
+        );
+
+        assertThatThrownBy(() -> selector.select(
+                publication(List.of(deterministic)),
+                content("ru-RU")
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("CHECK_FACTS")
+                .hasMessageContaining("LLM mechanism");
+    }
+
+    @Test
+    void eachCallReceivesOnlyItsExplicitlyPinnedProjectDictionary() {
+        UUID brandVersionId = UUID.fromString(
+                "30000000-0000-0000-0000-000000000001"
+        );
+        UUID exceptionsVersionId = UUID.fromString(
+                "30000000-0000-0000-0000-000000000002"
+        );
+        EvaluatorBinding brand = binding(
+                "CHECK_BRAND",
+                "BRAND_LANGUAGE",
+                1,
+                runtimeWithReference(
+                        "brand_dictionary",
+                        ReferenceType.BRAND_DICTIONARY,
+                        brandVersionId
+                )
+        );
+        EvaluatorBinding exceptions = binding(
+                "CHECK_EXCEPTIONS",
+                "BRAND_LANGUAGE",
+                2,
+                runtimeWithReference(
+                        "exceptions",
+                        ReferenceType.EXCEPTIONS,
+                        exceptionsVersionId
+                )
+        );
+        var resolved = new PushEvaluatorProjectReferenceResolver
+                .ResolvedReferences(Map.of(
+                new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+                        ReferenceType.BRAND_DICTIONARY,
+                        brandVersionId
+                ), material(ReferenceType.BRAND_DICTIONARY, brandVersionId),
+                new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+                        ReferenceType.EXCEPTIONS,
+                        exceptionsVersionId
+                ), material(ReferenceType.EXCEPTIONS, exceptionsVersionId)
+        ));
+
+        var selection = selector.select(
+                publication(List.of(brand, exceptions)),
+                content("ru-RU"),
+                resolved
+        );
+
+        assertThat(selection.calls()).hasSize(2);
+        assertThat(selection.calls().get(0).items().getFirst()
+                .referenceMaterials()).singleElement().satisfies(value -> {
+                    assertThat(value.type())
+                            .isEqualTo(ReferenceType.BRAND_DICTIONARY);
+                    assertThat(value.versionRef())
+                            .isEqualTo(brandVersionId.toString());
+                });
+        assertThat(selection.calls().get(1).items().getFirst()
+                .referenceMaterials()).singleElement().satisfies(value -> {
+                    assertThat(value.type())
+                            .isEqualTo(ReferenceType.EXCEPTIONS);
+                    assertThat(value.versionRef())
+                            .isEqualTo(exceptionsVersionId.toString());
+                });
+    }
+
+    private static Publication publication(List<EvaluatorBinding> bindings) {
+        return new Publication(
+                com.svedentsov.qa.pushquality.domain
+                        .PushEvaluatorProfileContracts.PUBLICATION_VERSION,
+                UUID.fromString("10000000-0000-0000-0000-000000000001"),
+                UUID.fromString("10000000-0000-0000-0000-000000000002"),
+                1,
+                bindings,
+                PushEvaluatorExecutionPlan.compileBindings(bindings).digest(),
+                CAPTURED_AT,
+                new com.svedentsov.qa.pushquality.domain
+                        .PushEvaluatorProfileContracts.RuntimeConfiguration(
+                        com.svedentsov.qa.pushquality.domain
+                                .PushEvaluatorProfileContracts
+                                .RUNTIME_CONFIGURATION_VERSION,
+                        UUID.fromString(
+                                "10000000-0000-0000-0000-000000000003"
+                        ),
+                        com.svedentsov.qa.pushquality.domain
+                                .PushEvaluationProfileSchemaCatalog.CURRENT,
+                        "f".repeat(64),
+                        "ADVISORY",
+                        null,
+                        null
+                )
+        );
+    }
+
+    private static EvaluatorBinding binding(
+            String code,
+            String family,
+            int suffix
+    ) {
+        return binding(code, family, suffix, RuntimeConfiguration.DEFAULT_LLM);
+    }
+
+    private static EvaluatorBinding binding(
+            String code,
+            String family,
+            int suffix,
+            RuntimeConfiguration runtime
+    ) {
+        UUID versionId = UUID.nameUUIDFromBytes((code + suffix).getBytes(
+                java.nio.charset.StandardCharsets.UTF_8
+        ));
+        return new EvaluatorBinding(
+                code,
+                family,
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                versionId,
+                1,
+                Integer.toString(suffix).repeat(64),
+                Map.of(),
+                "evaluator-version:" + versionId + ":1",
+                Integer.toHexString((suffix + 3) % 16).repeat(64),
+                runtime
+        );
+    }
+
+    private static RuntimeConfiguration runtimeWithReference(
+            String name,
+            ReferenceType type,
+            UUID versionId
+    ) {
+        return new RuntimeConfiguration(
+                RuntimeConfiguration.VERSION,
+                ExecutionMechanism.LLM,
+                List.of(
+                        new InputVariable("title", InputSource.TITLE, true),
+                        new InputVariable(
+                                name,
+                                InputSource.PROJECT_REFERENCE,
+                                true,
+                                type,
+                                versionId
+                        )
+                ),
+                new OutputConfiguration(
+                        "configurable-evaluator-v1",
+                        Set.of("COMPLIANT", "VIOLATION"),
+                        true
+                ),
+                FailureAction.MARK_FAILED
+        );
+    }
+
+    private static EvaluatorReferenceMaterial material(
+            ReferenceType type,
+            UUID versionId
+    ) {
+        return new EvaluatorReferenceMaterial(
+                type,
+                EvaluatorReferenceSource.PROJECT,
+                versionId.toString(),
+                "e".repeat(64),
+                EvaluatorReferenceContentState.AVAILABLE,
+                0,
+                0,
+                false,
+                List.of()
+        );
+    }
+
+    private static SemanticContentItem content(String locale) {
+        return new SemanticContentItem(
+                "row-1",
+                "d".repeat(64),
+                locale,
+                "PROMO",
+                "platform-v1",
+                "Скидка 20%",
+                "Закажите продукты сегодня",
+                List.of(),
+                List.of()
+        );
+    }
+
+}

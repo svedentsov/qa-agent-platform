@@ -44,7 +44,10 @@ class OrchestrationReactiveBoundaryTest {
                         "com/svedentsov/qa/audit/config/AuditDatabasePrivilegeStartupValidator.java"),
                 // DocumentParserClient is a deliberately synchronous isolation-process bridge.
                 productionSources.resolve(
-                        "com/svedentsov/qa/ingestion/TikaServerDocumentParserClient.java")
+                        "com/svedentsov/qa/ingestion/TikaServerDocumentParserClient.java"),
+                // Owns and fences processor, heartbeat and cleanup subscriptions as one lifecycle.
+                productionSources.resolve(
+                        "com/svedentsov/qa/pushquality/application/FencedLeaseRunner.java")
         );
         try (var productionFiles = Files.walk(productionSources)) {
             var violations = productionFiles

@@ -98,11 +98,11 @@ class PushSemanticScopeIntegrityPostgresTest {
             insertLegacyScopeFixture(statement, true);
         }
 
-        Flyway head = flyway(null);
+        Flyway throughV509 = flyway("509");
         WriterProbe writerProbe = startWriterProbe();
         long startedAt = System.nanoTime();
         try {
-            PushQualityMigrationTestSupport.migrateAllPending(head);
+            PushQualityMigrationTestSupport.migrateAllPending(throughV509);
         } finally {
             representativeMigrationDuration = Duration.ofNanos(
                     System.nanoTime() - startedAt
@@ -126,8 +126,8 @@ class PushSemanticScopeIntegrityPostgresTest {
                 "REF06_MAX_WRITER_BLOCK_MS=%d%n",
                 maximumWriterBlockDuration.toMillis()
         );
-        head.validate();
-        PushQualityMigrationTestSupport.assertRepeatIsNoOp(head);
+        throughV509.validate();
+        PushQualityMigrationTestSupport.assertRepeatIsNoOp(throughV509);
     }
 
     @AfterAll

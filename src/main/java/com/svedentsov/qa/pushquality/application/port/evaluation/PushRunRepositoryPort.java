@@ -16,7 +16,31 @@ public interface PushRunRepositoryPort {
 
     Mono<Run> insertDraft(Run draft, long sourceBytes);
 
+    default Mono<Run> insertDraft(
+            Run draft,
+            long sourceBytes,
+            String auditApiVersion
+    ) {
+        if (!"V1".equals(auditApiVersion)) {
+            return Mono.error(new UnsupportedOperationException(
+                    "Versioned Push audit upload is not supported"
+            ));
+        }
+        return insertDraft(draft, sourceBytes);
+    }
+
     Mono<Run> findById(UUID runId);
+
+    /**
+     * Returns the durable HTTP contract negotiated when the source was
+     * uploaded. The value is one of {@code V1} or {@code V3}.
+     */
+    default Mono<String> findAuditApiVersion(
+            UUID projectId,
+            UUID runId
+    ) {
+        return Mono.empty();
+    }
 
     Mono<SourceAccess> findSourceAccess(UUID runId);
 

@@ -39,6 +39,7 @@ class PushQualityE2eFixtureManifestTest {
             "UI-E2E-PRIVACY",
             "UI-E2E-DUPLICATES",
             "UI-E2E-SEMANTIC",
+            "UI-E2E-CONFIGURABLE-EVALUATORS",
             "UI-E2E-SINGLE-PUSH",
             "UI-E2E-DASHBOARD",
             "UI-E2E-PROMPT-INJECTION",
@@ -55,7 +56,7 @@ class PushQualityE2eFixtureManifestTest {
 
         assertThat(manifest.path("schemaVersion").asText())
                 .isEqualTo("push-quality-ui-e2e-fixtures-v1");
-        assertThat(manifest.path("fixtureVersion").asText()).isEqualTo("1.0.0");
+        assertThat(manifest.path("fixtureVersion").asText()).isEqualTo("1.1.0");
         assertThat(manifest.path("columnContract").path("canonicalHeaders"))
                 .extracting(JsonNode::asText)
                 .containsExactly("user_id", "title", "description");
@@ -106,45 +107,41 @@ class PushQualityE2eFixtureManifestTest {
         JsonNode environment = objectMapper.readTree(MANIFEST.toFile()).path("environment");
 
         assertThat(environment.path("baseUrl").asText()).isEqualTo("http://127.0.0.1:8080");
+        assertThat(environment.path("apiVersion").asText()).isEqualTo("/api/v1");
         assertThat(environment.path("runtimeManifest").asText())
                 .isEqualTo(".codex-tmp/push-quality-e2e-runtime.json");
-        assertThat(environment.path("publishedProfile").path("name").asText())
-                .isEqualTo("PCQG E2E Content-only v1");
-        assertThat(environment.path("publishedProfile").path("version").asInt())
-                .isEqualTo(2);
-        assertThat(environment.path("publishedProfile").path("status").asText())
+        assertThat(environment.path("runtimeManifestSchemaVersion").asText())
+                .isEqualTo("push-quality-e2e-runtime-v2");
+        JsonNode genericProfile = environment.path("genericEvaluatorProfile");
+        assertThat(genericProfile.path("name").asText())
+                .isEqualTo("PCQG E2E Configurable checks");
+        assertThat(genericProfile.path("status").asText())
                 .isEqualTo("PUBLISHED");
-        assertThat(environment.path("publishedProfile").path("configFingerprint").asText())
-                .matches("[0-9a-f]{64}");
-        assertThat(environment.path("volumeProfile").path("name").asText())
-                .isEqualTo("PCQG E2E Deterministic volume v1");
-        assertThat(environment.path("volumeProfile").path("version").asInt())
+        assertThat(genericProfile.path("publishedProfilesPerProject").asInt())
                 .isEqualTo(1);
-        assertThat(environment.path("volumeProfile").path("status").asText())
-                .isEqualTo("PUBLISHED");
-        assertThat(environment.path("volumeProfile")
-                .path("configFingerprint").asText())
-                .matches("[0-9a-f]{64}")
-                .isNotEqualTo(environment.path("publishedProfile")
-                        .path("configFingerprint").asText());
-        assertThat(environment.path("volumeProfile")
-                .path("semanticEvaluationEnabled").asBoolean()).isFalse();
-        assertThat(environment.path("volumeProfile")
-                .path("semanticClusteringEnabled").asBoolean()).isFalse();
-        assertThat(environment.path("incompatibleDashboardProfile")
-                .path("name").asText())
-                .isEqualTo("ZZ PCQG E2E Incompatible metrics v1");
-        assertThat(environment.path("incompatibleDashboardProfile")
-                .path("configFingerprint").asText())
-                .matches("[0-9a-f]{64}")
-                .isNotEqualTo(environment.path("publishedProfile")
-                        .path("configFingerprint").asText());
+        assertThat(genericProfile.path("configurableEvaluatorCount").asInt())
+                .isEqualTo(1);
+        assertThat(genericProfile.path("exactStoredEvaluatorBindings").asBoolean())
+                .isTrue();
+        assertThat(environment.has("publishedProfile")).isFalse();
+        assertThat(environment.has("volumeProfile")).isFalse();
+        assertThat(environment.has("incompatibleDashboardProfile")).isFalse();
         assertThat(environment.path("accounts"))
                 .extracting(account -> account.path("username").asText())
-                .containsExactly("pcqg-e2e-user-a", "pcqg-e2e-user-b");
+                .containsExactly(
+                        "pcqg-e2e-user-a",
+                        "pcqg-e2e-user-b",
+                        "pcqg-e2e-read-only"
+                );
+        assertThat(environment.path("accounts"))
+                .extracting(account -> account.path("role").asText())
+                .containsExactly(
+                        "USER",
+                        "USER",
+                        "USER_READ_ONLY_PUSH_QUALITY"
+                );
         assertThat(environment.path("accounts"))
                 .allSatisfy(account -> {
-                    assertThat(account.path("role").asText()).isEqualTo("USER");
                     assertThat(account.has("password")).isFalse();
                     assertThat(account.path("passwordSecretFile").asText()).startsWith(".secrets/");
                 });
@@ -152,6 +149,49 @@ class PushQualityE2eFixtureManifestTest {
                 .isEqualTo(200);
         assertThat(environment.path("isolationContract").path("foreignProject").asInt())
                 .isEqualTo(404);
+        assertThat(environment.path("isolationContract")
+                .path("readOnlyOwnProject").asInt()).isEqualTo(200);
+        assertThat(environment.path("isolationContract")
+                .path("readOnlyMutation").asInt()).isEqualTo(403);
+    }
+
+    @Test
+    void duplicateFixtureUsesAThresholdContractWithoutCalibrationMetadata()
+            throws IOException {
+        JsonNode expected = fixture("UI-E2E-DUPLICATES").path("expected");
+
+        assertThat(expected.path("semanticThreshold").asDouble())
+                .isEqualTo(0.85d);
+        assertThat(expected.path("semanticThresholdVersion").asText())
+                .isEqualTo("push-semantic-cosine-ru-v1");
+        assertThat(expected.has("calibrationManifest")).isFalse();
+        assertThat(expected.has("calibrationManifestSha256")).isFalse();
+    }
+
+    @Test
+    void localProvisionerUsesAnExactStoredEvaluatorWithoutFamilyHardcoding()
+            throws IOException {
+        String provisioner = Files.readString(REPOSITORY_ROOT.resolve(
+                "scripts/push-quality-e2e/provision-local-e2e.ps1"
+        ));
+
+        assertThat(provisioner).contains(
+                "push-evaluators?lifecycle=ACTIVE&limit=100&offset=0",
+                "Select-E2eConfigurableEvaluator",
+                "$form.evaluatorBindings",
+                "evaluatorVersionId = $expectedVersionId",
+                "'PUSH_QUALITY_PROMPT_EDIT'",
+                "does not preserve its exact draft binding",
+                "defaultPublicationId = [string]$profileA.defaultPublicationId",
+                "defaultPublicationId = [string]$profileB.defaultPublicationId",
+                "push-profile-draft-v1-"
+        ).doesNotContain(
+                "profileEvaluatorCodes",
+                "evaluatorVersionId = $null",
+                "push-profile-v3",
+                "tone-of-voice",
+                "TOV_"
+        );
     }
 
     @Test

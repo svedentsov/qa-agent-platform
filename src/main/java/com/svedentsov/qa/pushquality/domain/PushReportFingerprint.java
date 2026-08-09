@@ -291,15 +291,13 @@ public final class PushReportFingerprint {
             value(
                     digest,
                     selection == null
-                            ? row.calibrationProfileVersion()
-                            : selection.calibrationProfileVersion()
-            );
-            value(
-                    digest,
-                    selection == null
                             ? row.recommendationPolicyVersion()
                             : selection.recommendationPolicyVersion()
             );
+            if (row.evaluatorResultsJson() != null) {
+                value(digest, "EVALUATOR_RESULTS_V1");
+                value(digest, row.evaluatorResultsJson());
+            }
         }
 
         public String finish() {

@@ -21,6 +21,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RunHist
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StateTransition;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StatusProjection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
+        .EvaluatorPlanLineage;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportJob;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSelection;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportStatus;
@@ -80,6 +82,13 @@ public final class PushEvaluationApi {
         public static EvaluationHistoryResponse from(
                 RunHistoryPage value
         ) {
+            return from(value, "/api/v1");
+        }
+
+        private static EvaluationHistoryResponse from(
+                RunHistoryPage value,
+                String apiPrefix
+        ) {
             return new EvaluationHistoryResponse(
                     value.projectId(),
                     value.page(),
@@ -87,7 +96,10 @@ public final class PushEvaluationApi {
                     value.totalItems(),
                     value.totalPages(),
                     value.items().stream()
-                            .map(EvaluationHistoryItemResponse::from)
+                            .map(item -> EvaluationHistoryItemResponse.from(
+                                    item,
+                                    apiPrefix
+                            ))
                             .toList()
             );
         }
@@ -96,6 +108,7 @@ public final class PushEvaluationApi {
     public record EvaluationHistoryItemResponse(
             UUID runId,
             String sourceSha256,
+            String sourceFilename,
             String sourceState,
             String status,
             double progress,
@@ -121,12 +134,15 @@ public final class PushEvaluationApi {
     ) {
 
         private static EvaluationHistoryItemResponse from(
-                RunHistoryItem value
+                RunHistoryItem value,
+                String apiPrefix
         ) {
-            String apiBase = "/api/v1/push-evaluations/" + value.runId();
+            String apiBase = apiPrefix + "/push-evaluations/"
+                    + value.runId();
             return new EvaluationHistoryItemResponse(
                     value.runId(),
                     value.sourceSha256(),
+                    value.sourceFilename(),
                     publicSourceState(value.sourceState()),
                     value.status().name(),
                     value.progress(),
@@ -193,8 +209,7 @@ public final class PushEvaluationApi {
             String name,
             int version,
             boolean defaultProfile,
-            String aiMode,
-            String calibrationState
+            String aiMode
     ) {
 
         static EvaluationProfileOptionResponse from(
@@ -206,10 +221,10 @@ public final class PushEvaluationApi {
                     value.name(),
                     value.version(),
                     value.defaultProfile(),
-                    value.aiMode(),
-                    value.calibrationState()
+                    value.aiMode()
             );
         }
+
     }
 
     public record EvaluationResponse(
@@ -220,6 +235,7 @@ public final class PushEvaluationApi {
             @JsonFormat(shape = JsonFormat.Shape.STRING)
             Instant startedAt,
             String sourceSha256,
+            String sourceFilename,
             String sourceState,
             @JsonFormat(shape = JsonFormat.Shape.STRING)
             Instant retentionDeadline,
@@ -241,6 +257,7 @@ public final class PushEvaluationApi {
             UUID rootRunId,
             String failureCode,
             JobResponse job,
+            EvaluatorPlanResponse evaluatorPlan,
             List<StateTransitionResponse> timeline,
             @JsonFormat(shape = JsonFormat.Shape.STRING)
             Instant createdAt,
@@ -260,16 +277,25 @@ public final class PushEvaluationApi {
     ) {
 
         public static EvaluationResponse from(StatusProjection projection) {
-            return from(projection, projection.preflight());
+            return from(projection, projection.preflight(), "/api/v1");
         }
 
         /**
-         * Upload is the only response allowed to carry the bounded plaintext preview.
-         * All lifecycle fields still come from the project-safe persisted projection.
+         * Upload is the only full evaluation response allowed to carry the
+         * bounded plaintext preview. Later draft preview reads use the dedicated
+         * no-store endpoint and never add raw rows to lifecycle projections.
          */
         public static EvaluationResponse fromUpload(
                 StatusProjection projection,
                 Preflight uploadPreflight
+        ) {
+            return fromUpload(projection, uploadPreflight, "/api/v1");
+        }
+
+        private static EvaluationResponse fromUpload(
+                StatusProjection projection,
+                Preflight uploadPreflight,
+                String apiPrefix
         ) {
             if (projection.status() != RunStatus.UPLOADED
                     || projection.evaluationStarted()) {
@@ -277,15 +303,17 @@ public final class PushEvaluationApi {
                         "Upload response requires a never-started UPLOADED projection"
                 );
             }
-            return from(projection, uploadPreflight);
+            return from(projection, uploadPreflight, apiPrefix);
         }
 
         private static EvaluationResponse from(
                 StatusProjection projection,
-                Preflight responsePreflight
+                Preflight responsePreflight,
+                String apiPrefix
         ) {
             boolean startAllowed = projection.startAllowed();
-            String base = "/api/v1/push-evaluations/" + projection.runId();
+            String base = apiPrefix + "/push-evaluations/"
+                    + projection.runId();
             return new EvaluationResponse(
                     projection.runId(),
                     projection.projectId(),
@@ -293,6 +321,7 @@ public final class PushEvaluationApi {
                     projection.evaluationStarted(),
                     projection.startedAt(),
                     projection.sourceSha256(),
+                    projection.sourceFilename(),
                     publicSourceState(projection.sourceState()),
                     projection.retentionDeadline(),
                     PreflightResponse.from(responsePreflight),
@@ -318,6 +347,7 @@ public final class PushEvaluationApi {
                     projection.rootRunId(),
                     projection.failureCode(),
                     JobResponse.from(projection.job()),
+                    EvaluatorPlanResponse.from(projection.evaluatorPlan()),
                     projection.timeline().stream()
                             .map(StateTransitionResponse::from)
                             .toList(),
@@ -375,6 +405,57 @@ public final class PushEvaluationApi {
 
         private static boolean sourceAvailable(StatusProjection projection) {
             return projection.sourceState() == SourceState.AVAILABLE;
+        }
+    }
+
+    /**
+     * Safe read model for the immutable evaluator publication that was frozen at
+     * run start. It deliberately excludes prompt material and any provider
+     * or row payload.
+     */
+    public record EvaluatorPlanResponse(
+            UUID profileId,
+            UUID profileFamilyId,
+            long profileVersion,
+            String publicationVersion,
+            String executionPlanDigest,
+            List<EvaluatorPlanBindingResponse> bindings
+    ) {
+
+        static EvaluatorPlanResponse from(EvaluatorPlanLineage value) {
+            return value == null ? null : new EvaluatorPlanResponse(
+                    value.profileId(),
+                    value.profileFamilyId(),
+                    value.profileVersion(),
+                    value.publicationVersion(),
+                    value.executionPlanDigest(),
+                    value.bindings().stream()
+                            .map(EvaluatorPlanBindingResponse::from)
+                            .toList()
+            );
+        }
+    }
+
+    public record EvaluatorPlanBindingResponse(
+            String evaluatorCode,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            String familyCode,
+            String taskType
+    ) {
+
+        static EvaluatorPlanBindingResponse from(
+                com.svedentsov.qa.pushquality.domain
+                        .PushEvaluationQueryContracts.EvaluatorPlanBinding
+                        value
+        ) {
+            return new EvaluatorPlanBindingResponse(
+                    value.evaluatorCode(),
+                    value.evaluatorVersionId(),
+                    value.evaluatorVersion(),
+                    value.familyCode(),
+                    value.taskType()
+            );
         }
     }
 
@@ -439,6 +520,13 @@ public final class PushEvaluationApi {
     ) {
 
         public static RowsResponse from(PushSourceRowSummaryPage value) {
+            return from(value, "/api/v1");
+        }
+
+        private static RowsResponse from(
+                PushSourceRowSummaryPage value,
+                String apiPrefix
+        ) {
             RowsPage rows = value.rows();
             return new RowsResponse(
                     rows.runId(),
@@ -453,13 +541,21 @@ public final class PushEvaluationApi {
                     Map.of(),
                     null,
                     null,
-                    rowResponses(value)
+                    rowResponses(value, apiPrefix)
             );
         }
 
         public static RowsResponse from(
                 SnapshotRowsPage value,
                 PushSourceRowSummaryPage summaryPage
+        ) {
+            return from(value, summaryPage, "/api/v1");
+        }
+
+        private static RowsResponse from(
+                SnapshotRowsPage value,
+                PushSourceRowSummaryPage summaryPage,
+                String apiPrefix
         ) {
             RowsPage rows = value.rows();
             if (!summaryPage.rows().equals(rows)) {
@@ -480,12 +576,13 @@ public final class PushEvaluationApi {
                     value.appliedFilters(),
                     value.snapshotTokenHashReference(),
                     value.current(),
-                    rowResponses(summaryPage)
+                    rowResponses(summaryPage, apiPrefix)
             );
         }
 
         private static List<RowResponse> rowResponses(
-                PushSourceRowSummaryPage page
+                PushSourceRowSummaryPage page,
+                String apiPrefix
         ) {
             RowsPage rows = page.rows();
             return java.util.stream.IntStream.range(
@@ -495,7 +592,8 @@ public final class PushEvaluationApi {
                     .mapToObj(index -> RowResponse.from(
                             rows.runId(),
                             rows.items().get(index),
-                            page.summaries().get(index)
+                            page.summaries().get(index),
+                            apiPrefix
                     ))
                     .toList();
         }
@@ -558,7 +656,8 @@ public final class PushEvaluationApi {
         static RowResponse from(
                 UUID runId,
                 RowItem value,
-                SourceRowSummary summary
+                SourceRowSummary summary,
+                String apiPrefix
         ) {
             if (!value.rowId().equals(summary.rowId())
                     || !java.util.Objects.equals(
@@ -593,7 +692,7 @@ public final class PushEvaluationApi {
                     value.latestRevisionNumber(),
                     enumName(value.latestRevisionStatus()),
                     value.updatedAt(),
-                    "/api/v1/push-evaluations/" + runId + "/rows/"
+                    apiPrefix + "/push-evaluations/" + runId + "/rows/"
                             + value.rowId()
             );
         }
@@ -751,6 +850,13 @@ public final class PushEvaluationApi {
     ) {
 
         public static CorrectedRunResponse from(CreatedRun value) {
+            return from(value, "/api/v1");
+        }
+
+        private static CorrectedRunResponse from(
+                CreatedRun value,
+                String apiPrefix
+        ) {
             return new CorrectedRunResponse(
                     value.runId(),
                     value.parentRunId(),
@@ -760,7 +866,7 @@ public final class PushEvaluationApi {
                     value.changedOriginRowId(),
                     value.status().name(),
                     value.replay(),
-                    "/api/v1/push-evaluations/" + value.runId()
+                    apiPrefix + "/push-evaluations/" + value.runId()
             );
         }
     }
@@ -781,7 +887,14 @@ public final class PushEvaluationApi {
     ) {
 
         public static RowEvaluationResponse from(Resource value) {
-            String statusUrl = "/api/v1/push-evaluations/"
+            return from(value, "/api/v1");
+        }
+
+        private static RowEvaluationResponse from(
+                Resource value,
+                String apiPrefix
+        ) {
+            String statusUrl = apiPrefix + "/push-evaluations/"
                     + value.sourceRunId() + "/rows/"
                     + value.sourceRowId() + "/evaluations/"
                     + value.rowEvaluationId();
@@ -824,7 +937,15 @@ public final class PushEvaluationApi {
                 ExportJob job,
                 String downloadToken
         ) {
-            String base = "/api/v1/push-evaluations/" + job.runId()
+            return from(job, downloadToken, "/api/v1");
+        }
+
+        private static ExportCreatedResponse from(
+                ExportJob job,
+                String downloadToken,
+                String apiPrefix
+        ) {
+            String base = apiPrefix + "/push-evaluations/" + job.runId()
                     + "/exports/" + job.id();
             return new ExportCreatedResponse(
                     job.id(),
@@ -860,6 +981,13 @@ public final class PushEvaluationApi {
     ) {
 
         public static ExportStatusResponse from(ExportJob job) {
+            return from(job, "/api/v1");
+        }
+
+        private static ExportStatusResponse from(
+                ExportJob job,
+                String apiPrefix
+        ) {
             return new ExportStatusResponse(
                     job.id(),
                     job.runId(),
@@ -876,7 +1004,7 @@ public final class PushEvaluationApi {
                     job.completedAt(),
                     job.expiresAt(),
                     job.status() == ExportStatus.COMPLETED
-                            ? "/api/v1/push-evaluations/" + job.runId()
+                            ? apiPrefix + "/push-evaluations/" + job.runId()
                             + "/exports/" + job.id() + "/download"
                             : null
             );

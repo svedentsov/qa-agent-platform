@@ -42,6 +42,7 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -140,6 +141,24 @@ public final class PushEvaluationLifecycleService {
         validateHistoryPage(page, size);
         return authorizer.requireProjectAccess(projectId)
                 .then(queries.findHistory(projectId, page, size))
+                .switchIfEmpty(Mono.error(runNotFound()));
+    }
+
+    public Mono<RunHistoryPage> history(
+            UUID projectId,
+            int page,
+            int size,
+            PushAuditTransportVersionService.ApiVersion apiVersion
+    ) {
+        validateHistoryPage(page, size);
+        Objects.requireNonNull(apiVersion, "apiVersion");
+        return authorizer.requireProjectAccess(projectId)
+                .then(queries.findHistory(
+                        projectId,
+                        page,
+                        size,
+                        apiVersion.name()
+                ))
                 .switchIfEmpty(Mono.error(runNotFound()));
     }
 

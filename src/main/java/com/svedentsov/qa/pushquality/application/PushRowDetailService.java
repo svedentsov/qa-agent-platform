@@ -3,6 +3,8 @@ package com.svedentsov.qa.pushquality.application;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure
@@ -50,6 +52,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REMEDIATION_VERSION;
@@ -62,6 +65,15 @@ public final class PushRowDetailService {
 
     private static final String ROW_NOT_FOUND =
             "Push evaluation row not found";
+    private static final Set<String> SAFE_TEXT_METADATA_KEYS = Set.of(
+            "field",
+            "offsetUnit",
+            "unit",
+            "status",
+            "source",
+            "taskType",
+            "decisionAuthority"
+    );
 
     private final PushProjectScopeAuthorizer authorizer;
     private final PushRunRepositoryPort runs;
@@ -196,12 +208,12 @@ public final class PushRowDetailService {
                         locator
                 )
                 .map(content -> {
+                    // The audit workspace is project-authorized: product
+                    // messages must stay readable even when a rule found PII
+                    // or a secret. Recipient IDs and private agent artifacts
+                    // remain protected by their own boundaries.
                     DetailContentVisibility visibility =
-                            PushRowPrivacyProjection.hasSensitiveFinding(
-                                    snapshot.findings()
-                            )
-                            ? DetailContentVisibility.MASKED
-                            : DetailContentVisibility.FULL;
+                            DetailContentVisibility.FULL;
                     return build(snapshot, content, visibility);
                 });
     }
@@ -218,11 +230,13 @@ public final class PushRowDetailService {
                 );
         Map<String, Object> displayMetrics = displayMetrics(
                 snapshot,
-                rawContent
+                rawContent,
+                visibility
         );
         JsonNode dimensions = snapshot.persistedDisplayMetrics()
                 .path("dimensions")
                 .deepCopy();
+        redactRestrictedText(dimensions, visibility);
         if (!dimensions.isArray() && !dimensions.isObject()) {
             dimensions = objectMapper.createArrayNode();
         }
@@ -280,11 +294,12 @@ public final class PushRowDetailService {
 
     private Map<String, Object> displayMetrics(
             RowDetailSnapshot snapshot,
-            NormalizedContent content
+            NormalizedContent content,
+            DetailContentVisibility visibility
     ) {
-        Map<String, Object> values = jsonMap(
-                snapshot.persistedDisplayMetrics()
-        );
+        JsonNode persisted = snapshot.persistedDisplayMetrics().deepCopy();
+        redactRestrictedText(persisted, visibility);
+        Map<String, Object> values = jsonMap(persisted);
         if (content != null && !values.containsKey("titleGraphemes")) {
             var title = PushUnicodeTextMetrics.measure(content.title());
             var description = PushUnicodeTextMetrics.measure(
@@ -333,6 +348,72 @@ public final class PushRowDetailService {
                 snapshot.providerLimits()
         ));
         return Collections.unmodifiableMap(values);
+    }
+
+    /**
+     * Persisted display metrics can contain evaluator-owned diagnostic trees.
+     * Once source content is no longer visible, keep only explicitly safe
+     * machine metadata and non-text metrics. Unknown text is removed
+     * fail-closed, regardless of evaluator family or JSON nesting.
+     */
+    private static void redactRestrictedText(
+            JsonNode value,
+            DetailContentVisibility visibility
+    ) {
+        if (visibility == DetailContentVisibility.FULL) {
+            return;
+        }
+        redactRestrictedText(value);
+    }
+
+    private static boolean redactRestrictedText(JsonNode value) {
+        if (value instanceof ObjectNode object) {
+            List<String> fields = new ArrayList<>();
+            object.fieldNames().forEachRemaining(fields::add);
+            boolean redacted = false;
+            for (String field : fields) {
+                JsonNode child = object.get(field);
+                if (child == null) {
+                    continue;
+                }
+                if (child.isTextual() && !isSafeTextMetadata(field)) {
+                    object.remove(field);
+                    object.put(field + "Redacted", true);
+                    redacted = true;
+                } else if (child.isContainerNode()
+                        && redactRestrictedText(child)) {
+                    if (child.isArray()) {
+                        object.put(field + "Redacted", true);
+                    }
+                    redacted = true;
+                }
+            }
+            return redacted;
+        }
+        if (value instanceof ArrayNode array) {
+            boolean redacted = false;
+            for (int index = array.size() - 1; index >= 0; index--) {
+                JsonNode child = array.get(index);
+                if (child.isTextual()) {
+                    array.remove(index);
+                    redacted = true;
+                } else if (child.isContainerNode()) {
+                    redacted |= redactRestrictedText(child);
+                }
+            }
+            return redacted;
+        }
+        return false;
+    }
+
+    private static boolean isSafeTextMetadata(String field) {
+        return SAFE_TEXT_METADATA_KEYS.contains(field)
+                || field.endsWith("Id")
+                || field.endsWith("Code")
+                || field.endsWith("Version")
+                || field.endsWith("Digest")
+                || field.endsWith("Hash")
+                || field.endsWith("Fingerprint");
     }
 
     private static Map<String, Object> appliedLimits(
@@ -421,18 +502,30 @@ public final class PushRowDetailService {
                     finding.severity(),
                     finding.source(),
                     finding.blocksRelease(),
-                    finding.evidence(),
-                    finding.details(),
+                    restrictedTextProjection(
+                            finding.evidence(),
+                            visibility
+                    ),
+                    restrictedTextProjection(
+                            finding.details(),
+                            visibility
+                    ),
                     finding.rationaleCode(),
                     finding.verificationStatus(),
-                    finding.calibrationStatus(),
-                    finding.calibratedReliability(),
-                    finding.calibrationProfileVersion(),
                     finding.resolution(),
                     remediation
             ));
         }
         return List.copyOf(projected);
+    }
+
+    private static JsonNode restrictedTextProjection(
+            JsonNode stored,
+            DetailContentVisibility visibility
+    ) {
+        JsonNode projected = stored.deepCopy();
+        redactRestrictedText(projected, visibility);
+        return projected;
     }
 
     private JsonNode projectImprovementPlan(
@@ -525,8 +618,6 @@ public final class PushRowDetailService {
                 snapshot.rubricVersion(),
                 snapshot.modelCapabilityProfileVersion(),
                 snapshot.modelFingerprint(),
-                snapshot.calibrationProfileVersion(),
-                snapshot.calibrationStatus(),
                 snapshot.recommendationPolicyVersion(),
                 snapshot.sourceSha256(),
                 snapshot.configFingerprint(),

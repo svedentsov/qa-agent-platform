@@ -150,12 +150,12 @@ class PostgresPushEvaluationCommandRepositoryTest {
                     INSERT INTO push_evaluation_profiles (
                         id, project_id, name, version, status, profile_schema_version,
                         platform_profile, brand_policy, rules_json, thresholds_json,
-                        model_capability_profile, calibration_policy, config_fingerprint,
+                        model_capability_profile, config_fingerprint,
                         created_by
                     ) VALUES (
                         '%s', '%s', 'default', 1, 'PUBLISHED',
                         'push-evaluation-profile-v1',
-                        '{}', '{}', '{}', '{}', '{}', '{}',
+                        '{}', '{}', '{}', '{}', '{}',
                         repeat('a', 64), 'owner-1'
                     )
                     """.formatted(PROFILE_ID, PROJECT_ID));
@@ -1014,7 +1014,7 @@ class PostgresPushEvaluationCommandRepositoryTest {
                     profile_version, algorithm_version,
                     candidate_index_version, embedding_version,
                     embedding_model_digest, normalization_version,
-                    threshold_version, calibration_manifest_digest,
+                    threshold_version,
                     cosine_threshold, max_candidates_per_content,
                     input_fingerprint, total_rows, eligible_rows,
                     embedded_rows, clustered_rows, unique_content_count,
@@ -1027,7 +1027,7 @@ class PostgresPushEvaluationCommandRepositoryTest {
                        'pgvector-hnsw-cosine-v1',
                        'mxbai-embed-large:1.0.0', repeat('8', 64),
                        'push-title-body-nfc-l2-v1',
-                       'push-near-duplicate-ru-v1', repeat('9', 64),
+                       'push-near-duplicate-ru-v1',
                        0.90000000, 32, repeat('6', 64), 1, 1, 1, 1,
                        1, 1, 0, 1.0, '{}'::jsonb, completed_at,
                        source_expires_at

@@ -236,7 +236,6 @@ class PushSemanticPrivateAdaptersTest {
                 "3".repeat(64),
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
-                "gpt-oss-20b-ru-v1",
                 "push-remediation-v1",
                 PushSemanticBatchSanitizer.VERSION,
                 "content-only-v1"

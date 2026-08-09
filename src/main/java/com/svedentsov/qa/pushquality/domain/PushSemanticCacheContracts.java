@@ -124,8 +124,6 @@ public final class PushSemanticCacheContracts {
         CIRCUIT_BREAKER_POLICY_VERSION(FingerprintValueKind.VERSION),
         FALLBACK_POLICY_VERSION(FingerprintValueKind.VERSION),
         FAIL_CLOSED_POLICY_VERSION(FingerprintValueKind.VERSION),
-        CALIBRATION_PROFILE_VERSION(FingerprintValueKind.VERSION),
-        CALIBRATION_THRESHOLD_VERSION(FingerprintValueKind.VERSION),
         REMEDIATION_POLICY_VERSION(FingerprintValueKind.VERSION),
         REMEDIATION_TEMPLATE_VERSION(FingerprintValueKind.VERSION),
         SANITIZER_VERSION(FingerprintValueKind.VERSION),

@@ -227,15 +227,15 @@ class PushSourceRowSummaryServiceTest {
 
         assertThat(result).isNotNull();
         assertThat(result.summaries().get(0).contentVisibility())
-                .isEqualTo(DetailContentVisibility.MASKED);
+                .isEqualTo(DetailContentVisibility.FULL);
         assertThat(result.summaries().get(0).content().title())
-                .isEqualTo("[REDACTED]");
+                .isEqualTo(CONTENT.title());
         assertThat(result.summaries().get(0).content().description())
                 .isEqualTo(CONTENT.description());
         assertThat(result.summaries().get(1).content().title())
-                .isEqualTo("[REDACTED]");
+                .isEqualTo(CONTENT.title());
         assertThat(result.summaries().get(1).content().description())
-                .isEqualTo("[REDACTED]");
+                .isEqualTo(CONTENT.description());
         assertThat(result.summaries().get(2).contentVisibility())
                 .isEqualTo(DetailContentVisibility.EXPIRED);
         assertThat(result.summaries().get(2).content()).isNull();

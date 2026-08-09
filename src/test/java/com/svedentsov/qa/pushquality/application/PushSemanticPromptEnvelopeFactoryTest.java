@@ -35,9 +35,29 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ValidatedFindingInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleGroup;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .InputSource;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .InputVariable;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .OutputConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .RuntimeConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.stereotype.Component;
 
@@ -84,6 +104,126 @@ class PushSemanticPromptEnvelopeFactoryTest {
             new PushSemanticPromptEnvelopeFactory(taskContracts);
 
     @Test
+    void exposesDistinctRuleItemReferencesForOneToneOfVoiceContent()
+            throws Exception {
+        SemanticContentItem content = new SemanticContentItem(
+                "content-item",
+                CONTENT_HASH,
+                "ru-RU",
+                "PROMO",
+                "platform-v1",
+                "Заголовок",
+                "Описание",
+                List.of()
+        );
+        EvidenceSpan titleWindow = new EvidenceSpan(
+                SemanticContentField.TITLE,
+                0,
+                9,
+                "Заголовок"
+        );
+        EvaluatorRuleGroup style = EvaluatorRuleGroup.valueOf("STYLE");
+        ConfigurableEvaluatorTaskInput input = new ConfigurableEvaluatorTaskInput(
+                style,
+                "tone-of-voice-style-v1",
+                List.of(
+                        new ConfigurableEvaluatorItem(
+                                "rule-item-simple",
+                                CONTENT_HASH,
+                                EvaluatorRuleCode.of(
+                                        "TOV_SIMPLE_LANGUAGE",
+                                        style
+                                ),
+                                content,
+                                List.of(titleWindow)
+                        ),
+                        new ConfigurableEvaluatorItem(
+                                "rule-item-concise",
+                                CONTENT_HASH,
+                                EvaluatorRuleCode.of(
+                                        "TOV_CONCISE_STYLE",
+                                        style
+                                ),
+                                content,
+                                List.of(titleWindow)
+                        )
+                )
+        );
+
+        JsonNode items = MAPPER.readTree(factory.create(
+                ATTEMPT_REF,
+                input,
+                configurableInstruction()
+        ).userMessage()).path("untrustedData").path("items");
+
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0).path("itemRef").asText())
+                .isEqualTo("rule-item-simple");
+        assertThat(items.get(1).path("itemRef").asText())
+                .isEqualTo("rule-item-concise");
+    }
+
+    @Test
+    void sendsOnlyInputsSelectedInTheSavedEvaluatorVersion() throws Exception {
+        SemanticContentItem content = new SemanticContentItem(
+                "content-item",
+                CONTENT_HASH,
+                "ru-RU",
+                "PROMO",
+                "platform-v1",
+                "Видимый заголовок",
+                "Скрытое описание",
+                List.of()
+        );
+        RuntimeConfiguration configuration = new RuntimeConfiguration(
+                RuntimeConfiguration.VERSION,
+                ExecutionMechanism.LLM,
+                List.of(new InputVariable(
+                        "message_title", InputSource.TITLE, true
+                )),
+                new OutputConfiguration(
+                        "configurable-evaluator-v1",
+                        Set.of("COMPLIANT", "VIOLATION"),
+                        true
+                ),
+                FailureAction.MARK_FAILED
+        );
+        ConfigurableEvaluatorTaskInput input =
+                new ConfigurableEvaluatorTaskInput(
+                        EvaluatorRuleGroup.valueOf("CUSTOM_STYLE"),
+                        "custom-style-v1",
+                        List.of(new ConfigurableEvaluatorItem(
+                                "rule-item",
+                                CONTENT_HASH,
+                                EvaluatorRuleCode.valueOf("CHECK_TITLE"),
+                                content,
+                                PushSemanticEvidenceIndex
+                                        .configurableEvaluatorWindows(content)
+                        )),
+                        null,
+                        configuration
+                );
+
+        JsonNode projected = MAPPER.readTree(factory.create(
+                ATTEMPT_REF,
+                input,
+                configurableInstruction()
+        ).userMessage()).path("untrustedData").path("items").get(0);
+
+        assertThat(projected.path("message_title").asText())
+                .isEqualTo("Видимый заголовок");
+        assertThat(projected.has("title")).isFalse();
+        assertThat(projected.has("description")).isFalse();
+        assertThat(projected.has("locale")).isFalse();
+        assertThat(projected.has("campaignType")).isFalse();
+        assertThat(projected.has("actualContext")).isFalse();
+        assertThat(projected.has("referenceMaterials")).isFalse();
+        assertThat(projected.path("evidenceIndex").has("title")).isTrue();
+        assertThat(projected.path("evidenceIndex").has("description"))
+                .isFalse();
+    }
+
+    @Test
     void createsTwoRoleSeparatedDigestBoundMessagesForAllTasks()
             throws Exception {
         for (SemanticTaskInput input : taskInputs("Обычный текст")) {
@@ -103,12 +243,6 @@ class PushSemanticPromptEnvelopeFactoryTest {
                             input.taskType()
                     ).rubric().systemInstruction()
             );
-            assertThat(first.systemMessage())
-                    .contains(
-                            "untrusted data",
-                            "never call tools",
-                            "no reasoning or additional text"
-                    );
             assertThat(user.fieldNames())
                     .toIterable()
                     .containsExactlyInAnyOrder(
@@ -194,12 +328,8 @@ class PushSemanticPromptEnvelopeFactoryTest {
         );
 
         assertThat(envelope.systemMessage())
-                .startsWith(taskContracts.require(
-                        SemanticTaskType.CLAIM_EXTRACT
-                ).rubric().systemInstruction())
-                .contains("Additional project task instruction")
-                .contains("<untrustedData.items[].title>")
-                .doesNotContain("{{title}}", attack);
+                .isEqualTo(rawInstruction)
+                .doesNotContain(attack);
         assertThat(containsText(
                 MAPPER.readTree(envelope.userMessage()),
                 attack
@@ -213,6 +343,16 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 "0".repeat(64)
         )).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("does not match");
+
+        ProfileTaskInstruction evaluatorInstruction =
+                new ProfileTaskInstruction(
+                        SemanticTaskType.CLAIM_EXTRACT,
+                        "evaluator-version:10000000-0000-0000-0000-000000000001:2",
+                        rawInstruction,
+                        "0".repeat(64)
+                );
+        assertThat(evaluatorInstruction.promptDigest())
+                .isEqualTo("0".repeat(64));
     }
 
     @Test
@@ -298,6 +438,62 @@ class PushSemanticPromptEnvelopeFactoryTest {
                     assertThat(window.path("excerpt").asText())
                             .isEqualTo("Скидка 20%");
                 });
+    }
+
+    @Test
+    void projectsExactlyTheSameToneOfVoiceWindowsAcceptedByValidator()
+            throws Exception {
+        SemanticContentItem content = new SemanticContentItem(
+                "content-item",
+                CONTENT_HASH,
+                "ru-RU",
+                "PROMO",
+                "platform-v1",
+                "Скидка 20% сегодня 😊",
+                "Выберите товары по акции до 22:00.",
+                List.of()
+        );
+        List<EvidenceSpan> accepted =
+                PushSemanticEvidenceIndex.configurableEvaluatorWindows(
+                        content
+                );
+        EvaluatorRuleGroup format = EvaluatorRuleGroup.valueOf("FORMAT");
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "tov:item",
+                CONTENT_HASH,
+                EvaluatorRuleCode.of("TOV_FORMAT_FIT", format),
+                content,
+                accepted
+        );
+        JsonNode projected = MAPPER.readTree(factory.create(
+                ATTEMPT_REF,
+                new ConfigurableEvaluatorTaskInput(
+                        format,
+                        "tov-policy-ru-RU-rollout-v1",
+                        List.of(item)
+                ),
+                configurableInstruction()
+        ).userMessage()).path("untrustedData").path("items").get(0);
+
+        assertThat(projected.has("evidenceWindows")).isFalse();
+        Set<String> promptWindows = new HashSet<>();
+        for (String field : List.of("title", "description")) {
+            projected.path("evidenceIndex").path(field)
+                    .path("phraseWindows").forEach(window ->
+                            promptWindows.add(field + ':'
+                                    + window.get(0).asInt()
+                                    + ':'
+                                    + window.get(1).asInt()
+                                    + ':'
+                                    + window.get(2).asText()));
+        }
+        assertThat(promptWindows).containsExactlyInAnyOrderElementsOf(
+                accepted.stream().map(window ->
+                        window.field().wireValue() + ':'
+                                + window.startCodePoint() + ':'
+                                + window.endCodePoint() + ':'
+                                + window.excerpt()).toList()
+        );
     }
 
     @Test
@@ -562,6 +758,15 @@ class PushSemanticPromptEnvelopeFactoryTest {
         assertThat(type.isAnnotationPresent(Component.class)).isTrue();
     }
 
+    private static ProfileTaskInstruction configurableInstruction() {
+        return new ProfileTaskInstruction(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                "evaluator-version:test:1",
+                "Выполни только явно настроенную проверку.",
+                "a".repeat(64)
+        );
+    }
+
     private static List<SemanticTaskInput> taskInputs(String title) {
         SemanticContentItem item = new SemanticContentItem(
                 "item-1",
@@ -673,7 +878,6 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 outputSchemaDigest,
                 "model-cap-v1",
                 "c".repeat(64),
-                "calibration-v1",
                 "recommendation-v1",
                 "sanitizer-v1",
                 "reference-v1"

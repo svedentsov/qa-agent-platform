@@ -23,6 +23,7 @@ public record PushSemanticEvaluationRequest(
         UUID sourceRunId,
         UUID sourceRowId,
         UUID rowEvaluationId,
+        UUID contentRevisionId,
         String contentHash,
         int profileVersion,
         String configFingerprint,
@@ -30,7 +31,6 @@ public record PushSemanticEvaluationRequest(
         String rubricVersion,
         String modelCapabilityProfileVersion,
         String modelFingerprint,
-        String calibrationProfileVersion,
         String recommendationPolicyVersion,
         UUID approvalId,
         String campaignType,
@@ -50,6 +50,7 @@ public record PushSemanticEvaluationRequest(
         Objects.requireNonNull(sourceRunId, "sourceRunId");
         Objects.requireNonNull(sourceRowId, "sourceRowId");
         Objects.requireNonNull(rowEvaluationId, "rowEvaluationId");
+        Objects.requireNonNull(contentRevisionId, "contentRevisionId");
         hash(contentHash, "contentHash");
         if (profileVersion < 1) {
             throw new IllegalArgumentException(
@@ -89,6 +90,7 @@ public record PushSemanticEvaluationRequest(
                 required.resource().sourceRunId(),
                 required.resource().sourceRowId(),
                 required.resource().rowEvaluationId(),
+                required.contentRevisionId(),
                 required.contentHash(),
                 required.profileVersion(),
                 required.configFingerprint(),
@@ -96,7 +98,6 @@ public record PushSemanticEvaluationRequest(
                 required.rubricVersion(),
                 required.modelCapabilityProfileVersion(),
                 required.modelFingerprint(),
-                required.calibrationProfileVersion(),
                 required.recommendationPolicyVersion(),
                 required.approvalId(),
                 required.campaignType(),
@@ -115,6 +116,7 @@ public record PushSemanticEvaluationRequest(
             UUID sourceRunId,
             UUID sourceRowId,
             UUID rowEvaluationId,
+            UUID contentRevisionId,
             String contentHash,
             int profileVersion,
             String configFingerprint,
@@ -122,7 +124,6 @@ public record PushSemanticEvaluationRequest(
             String rubricVersion,
             String modelCapabilityProfileVersion,
             String modelFingerprint,
-            String calibrationProfileVersion,
             String recommendationPolicyVersion,
             UUID approvalId,
             String campaignType,
@@ -138,6 +139,7 @@ public record PushSemanticEvaluationRequest(
                 sourceRunId,
                 sourceRowId,
                 rowEvaluationId,
+                contentRevisionId,
                 contentHash,
                 profileVersion,
                 configFingerprint,
@@ -145,7 +147,6 @@ public record PushSemanticEvaluationRequest(
                 rubricVersion,
                 modelCapabilityProfileVersion,
                 modelFingerprint,
-                calibrationProfileVersion,
                 recommendationPolicyVersion,
                 approvalId,
                 campaignType,

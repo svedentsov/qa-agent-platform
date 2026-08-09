@@ -1,0 +1,251 @@
+package com.svedentsov.qa.pushquality.application;
+
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
+        .EvaluatorBinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
+        .Publication;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvidenceSpan;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .EvaluatorReferenceMaterial;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
+        .EvaluationApplicability;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+
+import static com.svedentsov.qa.pushquality.domain
+        .PushSemanticRubricContracts.SemanticTaskType
+        .CONFIGURABLE_EVALUATOR_EXECUTE;
+
+/**
+ * Builds one independent model call for every exact evaluator version frozen
+ * in a profile publication. Categories, codes, prompt settings and inputs are
+ * data from that publication; this class has no built-in check families.
+ */
+@Component
+public final class PushConfigurableEvaluatorSelector {
+
+    public Selection select(
+            Publication publication,
+            SemanticContentItem content
+    ) {
+        return select(
+                publication,
+                content,
+                PushEvaluatorProjectReferenceResolver.ResolvedReferences
+                        .empty()
+        );
+    }
+
+    public Selection select(
+            Publication publication,
+            SemanticContentItem content,
+            PushEvaluatorProjectReferenceResolver.ResolvedReferences
+                    resolvedReferences
+    ) {
+        Publication exactPublication = Objects.requireNonNull(
+                publication,
+                "publication"
+        );
+        SemanticContentItem item = Objects.requireNonNull(content, "content");
+        PushEvaluatorProjectReferenceResolver.ResolvedReferences references =
+                Objects.requireNonNull(
+                        resolvedReferences,
+                        "resolvedReferences"
+                );
+        List<EvaluatorBinding> bindings = exactPublication.bindings().stream()
+                .filter(binding -> binding.taskType()
+                        == CONFIGURABLE_EVALUATOR_EXECUTE)
+                .sorted(Comparator.comparing(EvaluatorBinding::evaluatorCode))
+                .toList();
+        bindings.stream()
+                .filter(binding -> binding.executionConfiguration().mechanism()
+                        != ExecutionMechanism.LLM)
+                .findFirst()
+                .ifPresent(binding -> {
+                    throw new IllegalArgumentException(
+                            "Configurable evaluator "
+                                    + binding.evaluatorCode()
+                                    + " must use the LLM mechanism"
+                    );
+                });
+        Set<String> enabledCodes = bindings.stream()
+                .map(EvaluatorBinding::evaluatorCode)
+                .collect(Collectors.toUnmodifiableSet());
+        List<EvidenceSpan> windows = PushSemanticEvidenceIndex
+                .configurableEvaluatorWindows(item);
+        Map<EvaluatorRuleGroup, List<SelectedEvaluator>> grouped =
+                new TreeMap<>();
+        bindings.forEach(binding -> {
+                    EvaluatorRuleGroup group = EvaluatorRuleGroup.valueOf(
+                            binding.familyCode()
+                    );
+                    EvaluatorRuleCode code = EvaluatorRuleCode.of(
+                            binding.evaluatorCode(),
+                            group
+                    );
+                    grouped.computeIfAbsent(group, ignored -> new ArrayList<>())
+                            .add(new SelectedEvaluator(binding, code));
+                });
+
+        List<FamilyExpectation> expectations = new ArrayList<>();
+        List<ConfigurableEvaluatorTaskInput> calls = new ArrayList<>();
+        grouped.forEach((group, selectedEvaluators) -> {
+            List<EvaluatorRuleCode> codes = selectedEvaluators.stream()
+                    .map(SelectedEvaluator::code)
+                    .distinct()
+                    .sorted()
+                    .toList();
+            boolean callable = !codes.isEmpty() && !windows.isEmpty();
+            expectations.add(new FamilyExpectation(group, codes, callable));
+            if (!callable) {
+                return;
+            }
+            selectedEvaluators.forEach(selected -> {
+                EvaluatorBinding binding = selected.binding();
+                calls.add(new ConfigurableEvaluatorTaskInput(
+                        group,
+                        "evaluator-version:" + binding.evaluatorVersionId()
+                                + ":" + binding.evaluatorVersion(),
+                        List.of(item(
+                                item,
+                                selected.code(),
+                                windows,
+                                references.forConfiguration(
+                                        binding.executionConfiguration()
+                                )
+                        )),
+                        null,
+                        binding.executionConfiguration()
+                ));
+            });
+        });
+        return new Selection(
+                bindings.isEmpty()
+                        ? EvaluationApplicability.NOT_APPLICABLE
+                        : EvaluationApplicability.APPLICABLE,
+                enabledCodes,
+                expectations,
+                calls
+        );
+    }
+
+    private static ConfigurableEvaluatorItem item(
+            SemanticContentItem content,
+            EvaluatorRuleCode code,
+            List<EvidenceSpan> windows,
+            List<EvaluatorReferenceMaterial> references
+    ) {
+        return new ConfigurableEvaluatorItem(
+                "evaluator:" + content.contentHash().substring(0, 16)
+                        + ":" + code.name().toLowerCase(Locale.ROOT),
+                content.contentHash(),
+                code,
+                content,
+                windows,
+                references
+        );
+    }
+
+    public record FamilyExpectation(
+            EvaluatorRuleGroup family,
+            List<EvaluatorRuleCode> ruleCodes,
+            boolean callable
+    ) {
+
+        public FamilyExpectation {
+            family = Objects.requireNonNull(family, "family");
+            EvaluatorRuleGroup expectedFamily = family;
+            ruleCodes = List.copyOf(ruleCodes);
+            if (ruleCodes.isEmpty()
+                    || ruleCodes.size() != Set.copyOf(ruleCodes).size()
+                    || ruleCodes.stream().anyMatch(rule -> rule == null
+                    || !rule.family().equals(EvaluatorRuleGroup.GENERAL)
+                    && !rule.family().equals(expectedFamily))) {
+                throw new IllegalArgumentException(
+                        "Configurable evaluator group expectation is invalid"
+                );
+            }
+        }
+    }
+
+    public record Selection(
+            EvaluationApplicability applicability,
+            Set<String> enabledRuleCodes,
+            List<FamilyExpectation> expectations,
+            List<ConfigurableEvaluatorTaskInput> calls
+    ) {
+
+        public Selection {
+            applicability = Objects.requireNonNull(
+                    applicability,
+                    "applicability"
+            );
+            enabledRuleCodes = Set.copyOf(enabledRuleCodes);
+            expectations = List.copyOf(expectations);
+            calls = List.copyOf(calls);
+            if (expectations.stream().map(FamilyExpectation::family)
+                    .distinct().count() != expectations.size()) {
+                throw new IllegalArgumentException(
+                        "Configurable evaluator groups are not unique"
+                );
+            }
+            if (calls.stream().anyMatch(call -> call.items().size() != 1)) {
+                throw new IllegalArgumentException(
+                        "One evaluator call must contain exactly one check"
+                );
+            }
+            Set<EvaluatorRuleCode> callable = expectations.stream()
+                    .filter(FamilyExpectation::callable)
+                    .flatMap(expectation -> expectation.ruleCodes().stream())
+                    .collect(Collectors.toSet());
+            Set<EvaluatorRuleCode> called = calls.stream()
+                    .map(call -> call.items().getFirst().ruleCode())
+                    .collect(Collectors.toSet());
+            if (!callable.equals(called)) {
+                throw new IllegalArgumentException(
+                        "Evaluator calls do not match expectations"
+                );
+            }
+            if (calls.stream()
+                    .map(call -> call.items().getFirst().ruleCode())
+                    .distinct().count() != calls.size()) {
+                throw new IllegalArgumentException(
+                        "Evaluator calls must be unique per check"
+                );
+            }
+        }
+    }
+
+    private record SelectedEvaluator(
+            EvaluatorBinding binding,
+            EvaluatorRuleCode code
+    ) {
+
+        private SelectedEvaluator {
+            Objects.requireNonNull(binding, "binding");
+            Objects.requireNonNull(code, "code");
+        }
+    }
+}

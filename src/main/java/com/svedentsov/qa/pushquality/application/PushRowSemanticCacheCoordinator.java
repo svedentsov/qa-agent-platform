@@ -44,6 +44,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .RemediationPlanOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneSafetyOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
@@ -52,6 +54,8 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .RemediationTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
+        .ConfigurableEvaluatorTaskInput;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -117,9 +121,18 @@ public final class PushRowSemanticCacheCoordinator {
                     stage.grounded()
             ));
         }
-        if (stages.size() < 3) {
-            throw new IllegalArgumentException(
-                    "completed semantic cache coverage is incomplete"
+        if (stages.isEmpty()) {
+            // A plan may intentionally contain only configurable evaluators.
+            // That lane has no cache-admission policy;
+            // it must complete as a cache miss rather than look like a
+            // malformed legacy three-analyzer execution.
+            return new CacheCompletion(
+                    requiredCommand.semanticCachePolicy()
+                            == SemanticCachePolicy.BYPASS
+                            ? CacheStatus.BYPASSED
+                            : CacheStatus.MISS,
+                    0,
+                    0
             );
         }
 
@@ -145,6 +158,13 @@ public final class PushRowSemanticCacheCoordinator {
             }
             everyStageReused &= receipt.cacheStatus()
                     == CacheStatus.REUSED;
+            if (input instanceof ConfigurableEvaluatorTaskInput) {
+                // A configurable evaluator result has no generic cache
+                // admission contract. Keep evaluation valid, but deny cache
+                // admission until that policy is independently versioned.
+                everyStageReused = false;
+                continue;
+            }
             String expectedReference = expectedReference(input);
             UUID sourceExecution = receipt.cacheStatus()
                     == CacheStatus.REUSED
@@ -213,6 +233,9 @@ public final class PushRowSemanticCacheCoordinator {
                 }
                 yield content.items().getFirst().itemRef();
             }
+            case ConfigurableEvaluatorTaskInput ignored -> throw new IllegalArgumentException(
+                    "Configurable evaluator cache admission is not supported"
+            );
             case FindingVerifyTaskInput verification ->
                     verification.candidate().candidateRef();
             case RemediationTaskInput remediation ->
@@ -233,6 +256,10 @@ public final class PushRowSemanticCacheCoordinator {
             case ToneSafetyOutput value -> value.results().stream()
                     .map(result -> result.status())
                     .toList();
+            case ConfigurableEvaluatorOutput ignored ->
+                    throw new IllegalArgumentException(
+                            "Configurable evaluator cache outcome is undefined"
+                    );
             case FindingVerifyOutput value -> List.of(value.status());
             case RemediationPlanOutput value -> value.results().stream()
                     .map(result -> result.status())
@@ -268,7 +295,7 @@ public final class PushRowSemanticCacheCoordinator {
 
         public CacheCompletion {
             Objects.requireNonNull(cacheStatus, "cacheStatus");
-            if (validatedStageCount < 3
+            if (validatedStageCount < 0
                     || admittedStageCount < 0
                     || admittedStageCount > validatedStageCount) {
                 throw new IllegalArgumentException(

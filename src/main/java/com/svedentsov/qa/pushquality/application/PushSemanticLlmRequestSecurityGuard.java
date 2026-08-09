@@ -31,8 +31,6 @@ public final class PushSemanticLlmRequestSecurityGuard {
 
     private static final LlmProvider PINNED_PROVIDER =
             LlmProvider.OLLAMA;
-    private static final String PINNED_MODEL = "gpt-oss:20b";
-
     private final PushSemanticTaskContractRegistry taskContracts;
     private final PushSemanticPromptEnvelopeFactory promptEnvelopes;
 
@@ -61,23 +59,32 @@ public final class PushSemanticLlmRequestSecurityGuard {
             throw rejected(RequestViolation.REQUEST_OPTIONS_MISSING);
         }
         SemanticTaskType taskType = promptEnvelope.taskType();
+        var modelConfiguration = promptEnvelope.profileInstruction() == null
+                ? null
+                : promptEnvelope.profileInstruction().modelConfiguration();
         SemanticTaskContract contract = taskContracts.require(taskType);
         if (proposed.provider() != PINNED_PROVIDER) {
             throw rejected(RequestViolation.PROVIDER_MISMATCH);
         }
-        if (!PINNED_MODEL.equals(proposed.modelName())) {
+        if (!PushSemanticTaskRuntimePolicy.PINNED_MODEL.equals(
+                proposed.modelName()
+        )) {
             throw rejected(RequestViolation.MODEL_MISMATCH);
         }
         if (!Objects.equals(
                 proposed.maxOutputTokens(),
-                requiredOutputTokens(taskType)
+                PushSemanticTaskRuntimePolicy.outputTokens(
+                        taskType, modelConfiguration
+                )
         )) {
             throw rejected(
                     RequestViolation.OUTPUT_TOKEN_LIMIT_MISMATCH
             );
         }
         OllamaRuntimeOptions requiredRuntimeOptions =
-                requiredRuntimeOptions(taskType);
+                PushSemanticTaskRuntimePolicy.runtimeOptions(
+                        taskType, modelConfiguration
+                );
         if (!requiredRuntimeOptions.equals(
                 proposed.ollamaRuntimeOptions()
         )) {
@@ -93,7 +100,10 @@ public final class PushSemanticLlmRequestSecurityGuard {
                     RequestViolation.SYSTEM_PROMPT_OVERRIDE_ENABLED
             );
         }
-        validateResponseFormat(contract, proposed.structuredOutputSchema());
+        validateResponseFormat(
+                promptEnvelope,
+                proposed.structuredOutputSchema()
+        );
         if (proposed.hasTools()) {
             throw rejected(RequestViolation.TOOLS_PRESENT);
         }
@@ -117,7 +127,7 @@ public final class PushSemanticLlmRequestSecurityGuard {
                 true,
                 false,
                 proposed.maxOutputTokens(),
-                contract.outputSchema().responseFormat(),
+                promptEnvelope.responseFormat(),
                 List.of(),
                 null,
                 List.of(),
@@ -137,7 +147,7 @@ public final class PushSemanticLlmRequestSecurityGuard {
     }
 
     private static void validateResponseFormat(
-            SemanticTaskContract contract,
+            PromptEnvelope promptEnvelope,
             JsonSchemaResponseFormat proposed
     ) {
         if (proposed == null || !proposed.isUsable()) {
@@ -147,7 +157,7 @@ public final class PushSemanticLlmRequestSecurityGuard {
             throw rejected(RequestViolation.NON_STRICT_SCHEMA);
         }
         JsonSchemaResponseFormat required =
-                contract.outputSchema().responseFormat();
+                promptEnvelope.responseFormat();
         if (!required.name().equals(proposed.name())
                 || !required.schema().equals(proposed.schema())) {
             throw rejected(RequestViolation.TASK_SCHEMA_MISMATCH);
@@ -158,29 +168,6 @@ public final class PushSemanticLlmRequestSecurityGuard {
             RequestViolation violation
     ) {
         return new RequestRejectedException(violation);
-    }
-
-    private static int requiredOutputTokens(
-            SemanticTaskType taskType
-    ) {
-        return switch (taskType) {
-            case CLAIM_EXTRACT -> 768;
-            case LANGUAGE_RELATION_EVALUATE -> 2_048;
-            case TONE_SAFETY_CLASSIFY, FINDING_VERIFY -> 1_024;
-            case REMEDIATION_PLAN -> 512;
-        };
-    }
-
-    private static OllamaRuntimeOptions requiredRuntimeOptions(
-            SemanticTaskType taskType
-    ) {
-        OllamaRuntimeOptions.ReasoningLevel reasoning =
-                OllamaRuntimeOptions.ReasoningLevel.LOW;
-        return OllamaRuntimeOptions.deterministic(
-                8192,
-                424242,
-                reasoning
-        );
     }
 
     private static String securedRequestDigest(
@@ -203,7 +190,7 @@ public final class PushSemanticLlmRequestSecurityGuard {
                     options.ollamaRuntimeOptions()
                             .canonicalFingerprintInput()
             );
-            update(digest, contract.outputSchema().schemaDigest());
+            update(digest, envelope.responseSchemaDigest());
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception exception) {
             throw new IllegalStateException(
@@ -330,7 +317,7 @@ public final class PushSemanticLlmRequestSecurityGuard {
                     + ", securedRequestDigest="
                     + securedRequestDigest
                     + ", schemaDigest="
-                    + taskContract().outputSchema().schemaDigest()
+                    + promptEnvelope.responseSchemaDigest()
                     + "]";
         }
     }

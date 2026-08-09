@@ -41,4 +41,5 @@ public interface PushIngestionRepositoryPort {
     );
 
     Mono<Long> countRows(UUID projectId, UUID runId);
+
 }

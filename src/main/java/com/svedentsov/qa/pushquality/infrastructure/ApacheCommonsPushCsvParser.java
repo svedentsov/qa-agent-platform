@@ -101,6 +101,13 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
             Publisher<DataBuffer> input,
             ColumnMapping mapping
     ) {
+        return rowsInternal(input, mapping);
+    }
+
+    private Flux<CsvRow> rowsInternal(
+            Publisher<DataBuffer> input,
+            ColumnMapping mapping
+    ) {
         if (input == null) {
             return Flux.error(new IllegalArgumentException(
                     "CSV input is required"

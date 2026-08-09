@@ -10,10 +10,6 @@ import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
         .RemediationSource;
 import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
         .RemediationStatus;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .CalibrationMetadata;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .CalibrationStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ItemResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -58,17 +54,12 @@ public final class PushSemanticRemediationProjector {
             RemediationPlanOutput output,
             ServerValidatedFindingScope scope,
             PushSemanticBatchVersions versions,
-            PushSemanticCalibrationReceipt calibrationReceipt,
             Locale locale
     ) {
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(scope, "scope");
         Objects.requireNonNull(versions, "versions");
-        Objects.requireNonNull(
-                calibrationReceipt,
-                "calibrationReceipt"
-        );
-        validatePinnedVersions(output, versions, calibrationReceipt);
+        validatePinnedVersions(output, versions);
 
         RemediationItemResult result = output.results().getFirst();
         if (!scope.candidateRef().equals(result.candidateRef())) {
@@ -83,7 +74,6 @@ public final class PushSemanticRemediationProjector {
         return new ValidatedProjection(
                 scope.candidateRef(),
                 remediation,
-                calibrationReceipt.metadata(),
                 versions.outputSchemaVersion(),
                 versions.recommendationPolicyVersion()
         );
@@ -227,20 +217,13 @@ public final class PushSemanticRemediationProjector {
 
     private void validatePinnedVersions(
             RemediationPlanOutput output,
-            PushSemanticBatchVersions versions,
-            PushSemanticCalibrationReceipt calibrationReceipt
+            PushSemanticBatchVersions versions
     ) {
-        CalibrationMetadata calibration = calibrationReceipt.metadata();
         if (!OUTPUT_SCHEMA_VERSION.equals(output.schemaVersion())
                 || !output.schemaVersion()
                 .equals(versions.outputSchemaVersion())
                 || !registry.version()
-                .equals(versions.recommendationPolicyVersion())
-                || calibration.calibrationStatus()
-                == CalibrationStatus.NOT_APPLICABLE
-                || !versions.calibrationProfileVersion().equals(
-                        calibration.calibrationProfileVersion()
-                )) {
+                .equals(versions.recommendationPolicyVersion())) {
             throw rejected("PINNED_VERSION_MISMATCH");
         }
     }
@@ -281,7 +264,7 @@ public final class PushSemanticRemediationProjector {
     }
 
     /**
-     * Safe bounded failure classification for calibration/runtime telemetry.
+     * Safe bounded failure classification for runtime telemetry.
      *
      * <p>The code identifies only the rejected contract dimension and never
      * includes model output, source content, candidate references, or
@@ -348,20 +331,17 @@ public final class PushSemanticRemediationProjector {
 
         private final String candidateRef;
         private final Remediation remediation;
-        private final CalibrationMetadata calibration;
         private final String outputSchemaVersion;
         private final String recommendationPolicyVersion;
 
         private ValidatedProjection(
                 String candidateRef,
                 Remediation remediation,
-                CalibrationMetadata calibration,
                 String outputSchemaVersion,
                 String recommendationPolicyVersion
         ) {
             this.candidateRef = candidateRef;
             this.remediation = remediation;
-            this.calibration = calibration;
             this.outputSchemaVersion = outputSchemaVersion;
             this.recommendationPolicyVersion =
                     recommendationPolicyVersion;
@@ -373,10 +353,6 @@ public final class PushSemanticRemediationProjector {
 
         public Remediation remediation() {
             return remediation;
-        }
-
-        public CalibrationMetadata calibration() {
-            return calibration;
         }
 
         public String outputSchemaVersion() {
@@ -394,8 +370,6 @@ public final class PushSemanticRemediationProjector {
                     + ", source=" + remediation.source()
                     + ", definitionVersion="
                     + remediation.definitionVersion()
-                    + ", calibrationStatus="
-                    + calibration.calibrationStatus()
                     + ", guidance=[REDACTED]]";
         }
     }

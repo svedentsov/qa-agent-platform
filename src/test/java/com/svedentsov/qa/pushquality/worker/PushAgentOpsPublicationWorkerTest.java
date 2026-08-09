@@ -41,10 +41,9 @@ class PushAgentOpsPublicationWorkerTest {
                 .thenReturn(Mono.just(claim));
         when(processor.renewLease(claim, LEASE))
                 .thenReturn(Mono.just(true));
-        when(processor.publish(claim)).thenReturn(Mono.delay(
-                        Duration.ofSeconds(7)
-                )
-                .thenReturn(true));
+        when(processor.publish(claim)).thenReturn(Mono.defer(() ->
+                Mono.delay(Duration.ofSeconds(7)).thenReturn(true)
+        ));
 
         StepVerifier.withVirtualTime(worker::processNext)
                 .thenAwait(Duration.ofSeconds(7))

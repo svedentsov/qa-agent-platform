@@ -4,15 +4,16 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .ProfileRuntimeSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
         .PublishedProfile;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationPort
+        .StoredPublication;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
         .SemanticVersionSnapshot;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
-/** Freezes current profile/prompt/calibration authority at explicit start. */
+/** Freezes the exact evaluator publication selected at explicit start. */
 public interface PushProfileRuntimeSnapshotResolver {
 
     Mono<ProfileRuntimeSnapshot> resolve(
@@ -23,21 +24,19 @@ public interface PushProfileRuntimeSnapshotResolver {
             Instant capturedAt
     );
 
-    /** Compatibility path for tests and pre-builder profiles. */
-    static PushProfileRuntimeSnapshotResolver legacyOnly() {
-        return (projectId, profile, locale, runtime, capturedAt) ->
-                Mono.just(new ProfileRuntimeSnapshot(
-                        "push-profile-run-lineage-v1",
-                        profile.id(),
-                        profile.profileFamilyId(),
-                        profile.version(),
-                        profile.profileSchemaVersion(),
-                        profile.configFingerprint(),
-                        "LEGACY",
-                        "LEGACY",
-                        List.of(),
-                        capturedAt,
-                        null
-                ));
+    /**
+     * Resolves a runtime directly from the immutable publication.
+     */
+    default Mono<ProfileRuntimeSnapshot> resolveConfigurable(
+            UUID projectId,
+            StoredPublication publication,
+            String locale,
+            SemanticVersionSnapshot runtime,
+            Instant capturedAt
+    ) {
+        return Mono.error(new UnsupportedOperationException(
+                "Configurable evaluator runtime is unavailable"
+        ));
     }
+
 }

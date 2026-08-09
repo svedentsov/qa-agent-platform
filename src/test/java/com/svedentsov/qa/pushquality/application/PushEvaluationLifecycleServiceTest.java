@@ -258,7 +258,7 @@ class PushEvaluationLifecycleServiceTest {
         clearInvocations(commands);
         service.retry(
                 RUN_ID,
-                "push-op-v3:run-retry:g7:"
+                "push-op-v1:run-retry:g7:"
                         + "53000000-0000-0000-0000-000000000007"
         ).block();
         verify(commands).retryTechnicalFailure(command.capture());
@@ -280,6 +280,7 @@ class PushEvaluationLifecycleServiceTest {
         RunHistoryItem item = new RunHistoryItem(
                 RUN_ID,
                 "a".repeat(64),
+                "push-quality-test.csv",
                 SourceState.AVAILABLE,
                 RunStatus.COMPLETED,
                 1,

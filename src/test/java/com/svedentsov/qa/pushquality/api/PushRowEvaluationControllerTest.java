@@ -1,6 +1,8 @@
 package com.svedentsov.qa.pushquality.api;
 
 import com.svedentsov.qa.pushquality.application.PushCorrectedRunService;
+import com.svedentsov.qa.pushquality.application
+        .PushAuditTransportVersionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluationLifecycleService;
 import com.svedentsov.qa.pushquality.application.PushMetricQueryService;
 import com.svedentsov.qa.pushquality.application.PushRowDetailService;
@@ -59,8 +61,12 @@ class PushRowEvaluationControllerTest {
     @BeforeEach
     void setUp() {
         rowEvaluations = mock(PushRowEvaluationService.class);
+        PushAuditTransportVersionService versions =
+                mock(PushAuditTransportVersionService.class);
+        when(versions.requireRun(any(), any())).thenReturn(Mono.empty());
         client = WebTestClient.bindToController(
                 new PushRowController(
+                        versions,
                         mock(PushEvaluationLifecycleService.class),
                         mock(PushMetricQueryService.class),
                         new PushEvaluationFilterParser(),

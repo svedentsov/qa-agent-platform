@@ -26,27 +26,14 @@ public final class PushRowSemanticRuntimeService {
 
     public static final String INITIAL_PROMPT_SET_VERSION =
             PushRowSemanticWorkflowFacade.INITIAL_PROMPT_SET_VERSION;
-    public static final String CALIBRATION_PROFILE_VERSION =
-            PushRowSemanticWorkflowFacade.CALIBRATION_PROFILE_VERSION;
     public static final String REFERENCE_SNAPSHOT_VERSION =
             PushRowSemanticWorkflowFacade.REFERENCE_SNAPSHOT_VERSION;
-    public static final String CALIBRATION_TAXONOMY_VERSION =
-            PushRowSemanticWorkflowFacade.CALIBRATION_TAXONOMY_VERSION;
     public static final String RUNTIME_UNAVAILABLE =
             PushRowSemanticWorkflowFacade.RUNTIME_UNAVAILABLE;
     public static final String CAPABILITY_MISMATCH =
             PushRowSemanticWorkflowFacade.CAPABILITY_MISMATCH;
     public static final String PINNED_CONFIG_UNAVAILABLE =
             PushRowSemanticWorkflowFacade.PINNED_CONFIG_UNAVAILABLE;
-    public static final String INITIAL_RESULT_REJECTED =
-            PushRowSemanticWorkflowFacade.INITIAL_RESULT_REJECTED;
-    public static final String VERIFICATION_RESULT_REJECTED =
-            PushRowSemanticWorkflowFacade.VERIFICATION_RESULT_REJECTED;
-    public static final String REMEDIATION_RESULT_REJECTED =
-            PushRowSemanticWorkflowFacade.REMEDIATION_RESULT_REJECTED;
-    public static final String FINDING_PERSISTENCE_FAILED =
-            PushRowSemanticWorkflowFacade.FINDING_PERSISTENCE_FAILED;
-
     private final PushRowSemanticWorkflowFacade workflow;
 
     @Autowired
@@ -54,60 +41,6 @@ public final class PushRowSemanticRuntimeService {
             PushRowSemanticWorkflowFacade workflow
     ) {
         this.workflow = Objects.requireNonNull(workflow, "workflow");
-    }
-
-    public PushRowSemanticRuntimeService(
-            PushRowSemanticInitialEvaluationService initial,
-            PushRowSemanticInitialResultValidator initialResults,
-            PushSemanticCandidateExtractor candidates,
-            PushRowSemanticVerificationResultValidator verificationResults,
-            PushRowSemanticReductionService reductions,
-            PushRowSemanticRemediationResultValidator remediationResults,
-            PushSemanticCalibrationRegistry calibrationRegistry,
-            PushRowSemanticFindingPersistenceService persistence,
-            PushSemanticOllamaCapabilityProbe capabilities,
-            PushSemanticTaskContractRegistry contracts,
-            PushRowSemanticCacheCoordinator semanticCache
-    ) {
-        this(new PushRowSemanticWorkflowFacade(
-                initial,
-                initialResults,
-                candidates,
-                verificationResults,
-                reductions,
-                remediationResults,
-                calibrationRegistry,
-                persistence,
-                capabilities,
-                contracts,
-                semanticCache
-        ));
-    }
-
-    public PushRowSemanticRuntimeService(
-            PushRowSemanticInitialEvaluationService initial,
-            PushRowSemanticInitialResultValidator initialResults,
-            PushSemanticCandidateExtractor candidates,
-            PushRowSemanticVerificationResultValidator verificationResults,
-            PushRowSemanticReductionService reductions,
-            PushRowSemanticRemediationResultValidator remediationResults,
-            PushSemanticCalibrationRegistry calibrationRegistry,
-            PushRowSemanticFindingPersistenceService persistence,
-            PushSemanticOllamaCapabilityProbe capabilities,
-            PushSemanticTaskContractRegistry contracts
-    ) {
-        this(new PushRowSemanticWorkflowFacade(
-                initial,
-                initialResults,
-                candidates,
-                verificationResults,
-                reductions,
-                remediationResults,
-                calibrationRegistry,
-                persistence,
-                capabilities,
-                contracts
-        ));
     }
 
     public Mono<SemanticCompletion> evaluate(

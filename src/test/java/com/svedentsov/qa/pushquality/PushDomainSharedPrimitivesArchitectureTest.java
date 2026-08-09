@@ -217,7 +217,12 @@ class PushDomainSharedPrimitivesArchitectureTest {
                         "private static <T> DatabaseClient.GenericExecuteSpec"
                 );
         assertThat(textBlocks(row)).isEqualTo(44);
-        assertThat(textBlocks(evaluation)).isEqualTo(28);
+        // The thirtieth typed SQL statement is countPartialEvaluations: it
+        // explicitly counts PARTIAL/ABSTAINED/FAILED evaluator outcomes for
+        // the batch verdict instead of hiding that state in another query.
+        assertThat(textBlocks(evaluation))
+                .as("30 audited typed SQL statements, including partial outcomes")
+                .isEqualTo(30);
         assertThat(occurrences(row, "liveLeaseStatement(\"\"\""))
                 .isEqualTo(matches(LIVE_LEASE, row));
         assertThat(occurrences(evaluation, "liveLeaseStatement(\"\"\""))
@@ -227,7 +232,9 @@ class PushDomainSharedPrimitivesArchitectureTest {
                 .contains("evaluationContexts.map(row)")
                 .doesNotContain("private EvaluationContext mapEvaluationContext(");
         assertThat(lines(row)).isLessThanOrEqualTo(3_650);
-        assertThat(lines(evaluation)).isLessThanOrEqualTo(2_800);
+        // countPartialEvaluations keeps its outcome audit SQL explicit. The
+        // 2,825-line ceiling leaves only 11 lines above the current source.
+        assertThat(lines(evaluation)).isLessThanOrEqualTo(2_825);
     }
 
     @Test

@@ -1,0 +1,241 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "QA Agent Platform Configurable Evaluators API",
+    "version": "1.0.0",
+    "description": "Immutable, evaluator-pinned publications for configurable Push Quality profiles. A publication contains the exact dependency-closed evaluator plan and never resolves latest evaluator versions at run time.",
+    "x-push-quality-contract-version": 1
+  },
+  "security": [{ "sessionCookie": [] }, { "bearerAuth": [] }],
+  "tags": [{ "name": "Push Quality Configurable Evaluators V1" }],
+  "paths": {
+    "/api/v1/projects/{projectId}/push-evaluations": {
+      "get": { "operationId": "listPushEvaluationHistoryV1", "tags": ["Push Quality Runs V1"], "parameters": [{ "$ref": "#/components/parameters/ProjectId" }], "responses": { "200": { "description": "V1 run history." }, "401": { "$ref": "#/components/responses/PushQualityError" } } },
+      "post": { "operationId": "uploadPushEvaluationV1", "tags": ["Push Quality Runs V1"], "parameters": [{ "$ref": "#/components/parameters/ProjectId" }], "requestBody": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "required": ["file"], "properties": { "file": { "type": "string", "format": "binary" } } } } } }, "responses": { "201": { "description": "Immutable V1 draft created." }, "400": { "$ref": "#/components/responses/PushQualityError" }, "401": { "$ref": "#/components/responses/PushQualityError" } } }
+    },
+    "/api/v1/projects/{projectId}/push-evaluation-profiles": {
+      "get": { "operationId": "listPushEvaluationProfilesV1", "tags": ["Push Quality Runs V1"], "parameters": [{ "$ref": "#/components/parameters/ProjectId" }], "responses": { "200": { "description": "Eligible V1 evaluator publication profiles only." }, "401": { "$ref": "#/components/responses/PushQualityError" } } }
+    },
+    "/api/v1/push-evaluations/{runId}": {
+      "get": { "operationId": "getPushEvaluationV1", "tags": ["Push Quality Runs V1"], "parameters": [{ "$ref": "#/components/parameters/RunId" }], "responses": { "200": { "description": "V1 run." }, "404": { "$ref": "#/components/responses/PushQualityError" } } },
+      "delete": { "operationId": "deletePushEvaluationV1", "tags": ["Push Quality Runs V1"], "parameters": [{ "$ref": "#/components/parameters/RunId" }], "responses": { "204": { "description": "V1 test/draft run deleted." }, "404": { "$ref": "#/components/responses/PushQualityError" } } }
+    },
+    "/api/v1/push-evaluations/{runId}/start": {
+      "post": { "operationId": "startPushEvaluationV1", "tags": ["Push Quality Runs V1"], "parameters": [{ "$ref": "#/components/parameters/RunId" }], "responses": { "202": { "description": "V1 run started with an exact V1 publication." }, "422": { "$ref": "#/components/responses/PushQualityError" } } }
+    },
+    "/api/v1/push-evaluations/{runId}/rows": {
+      "get": { "operationId": "listPushEvaluationRowsV1", "tags": ["Push Quality Rows V1"], "parameters": [{ "$ref": "#/components/parameters/RunId" }], "responses": { "200": { "description": "V1 row projection." }, "404": { "$ref": "#/components/responses/PushQualityError" } } }
+    },
+    "/api/v1/push-evaluations/{runId}/dashboard": {
+      "get": { "operationId": "getPushEvaluationDashboardV1", "tags": ["Push Quality Metrics V1"], "parameters": [{ "$ref": "#/components/parameters/RunId" }], "responses": { "200": { "description": "V1 dashboard." } } }
+    },
+    "/api/v1/push-evaluations/{runId}/export": {
+      "get": { "operationId": "downloadPushAnnotatedExportV1", "tags": ["Push Quality Exports V1"], "parameters": [{ "$ref": "#/components/parameters/RunId" }], "responses": { "200": { "description": "V1 annotated CSV export." } } }
+    },
+    "/api/v1/push-evaluations/{runId}/score-explanation": {
+      "get": { "operationId": "getPushScoreExplanationV1", "tags": ["Push Quality Score Explanation V1"], "parameters": [{ "$ref": "#/components/parameters/RunId" }], "responses": { "200": { "description": "V1 score explanation." } } }
+    },
+    "/api/v1/projects/{projectId}/push-evaluation-profiles/{profileId}/versions/{profileVersion}/evaluator-publication": {
+      "get": {
+        "operationId": "getPushEvaluatorProfileV1Publication",
+        "tags": ["Push Quality Configurable Evaluators V1"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/ProfileId" },
+          { "$ref": "#/components/parameters/ProfileVersion" }
+        ],
+        "responses": {
+          "200": { "description": "Exact append-only publication.", "headers": { "Cache-Control": { "schema": { "type": "string", "enum": ["no-store"] } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorProfileV1StoredPublication" } } } },
+          "400": { "$ref": "#/components/responses/PushQualityError" },
+          "401": { "$ref": "#/components/responses/PushQualityError" },
+          "403": { "$ref": "#/components/responses/PushQualityError" },
+          "404": { "$ref": "#/components/responses/PushQualityError" }
+        }
+      },
+      "post": {
+        "operationId": "publishPushEvaluatorProfileV1",
+        "tags": ["Push Quality Configurable Evaluators V1"],
+        "parameters": [
+          { "$ref": "#/components/parameters/ProjectId" },
+          { "$ref": "#/components/parameters/ProfileId" },
+          { "$ref": "#/components/parameters/ProfileVersion" }
+        ],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PublishPushEvaluatorProfileV1Request" } } } },
+        "responses": {
+          "200": { "description": "Publication persisted or an idempotent replay returned.", "headers": { "Cache-Control": { "schema": { "type": "string", "enum": ["no-store"] } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorProfileV1StoredPublication" } } } },
+          "400": { "$ref": "#/components/responses/PushQualityError" },
+          "401": { "$ref": "#/components/responses/PushQualityError" },
+          "403": { "$ref": "#/components/responses/PushQualityError" },
+          "409": { "$ref": "#/components/responses/PushQualityError" },
+          "404": { "$ref": "#/components/responses/PushQualityError" }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluation-profiles/evaluator-default": {
+      "get": {
+        "operationId": "getPushEvaluatorProfileV1Default",
+        "tags": ["Push Quality Configurable Evaluators V1"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+        "responses": {
+          "200": { "description": "Current explicit v1 default selection.", "headers": { "Cache-Control": { "schema": { "type": "string", "enum": ["no-store"] } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorProfileV1DefaultSelection" } } } },
+          "400": { "$ref": "#/components/responses/PushQualityError" },
+          "401": { "$ref": "#/components/responses/PushQualityError" },
+          "403": { "$ref": "#/components/responses/PushQualityError" },
+          "404": { "$ref": "#/components/responses/PushQualityError" }
+        }
+      },
+      "post": {
+        "operationId": "selectPushEvaluatorProfileV1Default",
+        "tags": ["Push Quality Configurable Evaluators V1"],
+        "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SelectPushEvaluatorProfileV1DefaultRequest" } } } },
+        "responses": {
+          "200": { "description": "Append-only v1 default selection persisted.", "headers": { "Cache-Control": { "schema": { "type": "string", "enum": ["no-store"] } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushEvaluatorProfileV1DefaultSelection" } } } },
+          "400": { "$ref": "#/components/responses/PushQualityError" },
+          "401": { "$ref": "#/components/responses/PushQualityError" },
+          "403": { "$ref": "#/components/responses/PushQualityError" },
+          "404": { "$ref": "#/components/responses/PushQualityError" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": { "type": "apiKey", "in": "cookie", "name": "JSESSIONID" },
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "parameters": {
+      "ProjectId": { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "RunId": { "name": "runId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "ProfileId": { "name": "profileId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "ProfileVersion": { "name": "profileVersion", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
+    },
+    "responses": {
+      "PushQualityError": { "description": "Typed Push Quality failure.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PushQualityError" } } } }
+    },
+    "schemas": {
+      "PublishPushEvaluatorProfileV1Request": {
+        "type": "object", "additionalProperties": false,
+        "required": ["bindings"],
+        "properties": { "bindings": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/PushEvaluatorProfileV1RequestedBinding" } } }
+      },
+      "PushEvaluatorProfileV1RequestedBinding": {
+        "type": "object", "additionalProperties": false,
+        "required": ["evaluatorCode", "evaluatorVersionId"],
+        "properties": {
+          "evaluatorCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,119}$" },
+          "evaluatorVersionId": { "type": "string", "format": "uuid", "description": "Exact immutable evaluator version selected by the profile." }
+        }
+      },
+      "PushEvaluatorProfileV1EvaluatorBinding": {
+        "type": "object", "additionalProperties": false,
+        "required": ["evaluatorCode", "familyCode", "taskType", "evaluatorVersionId", "evaluatorVersion", "definitionDigest", "executionConfiguration"],
+        "properties": {
+          "evaluatorCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,119}$" },
+          "familyCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,79}$" },
+          "taskType": { "type": "string", "enum": ["CLAIM_EXTRACT", "LANGUAGE_RELATION_EVALUATE", "TONE_SAFETY_CLASSIFY", "FINDING_VERIFY", "REMEDIATION_PLAN", "CONFIGURABLE_EVALUATOR_EXECUTE"] },
+          "evaluatorVersionId": { "type": "string", "format": "uuid" },
+          "evaluatorVersion": { "type": "integer", "minimum": 1 },
+          "definitionDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "promptVersion": { "type": "string", "nullable": true },
+          "promptDigest": { "type": "string", "nullable": true, "pattern": "^[0-9a-f]{64}$" },
+          "executionConfiguration": { "$ref": "#/components/schemas/PushEvaluatorRuntimeConfigurationV1" }
+        }
+      },
+      "PushEvaluatorRuntimeConfigurationV1": {
+        "type": "object", "additionalProperties": false,
+        "required": ["configurationVersion", "mechanism", "inputs", "output", "failureAction"],
+        "properties": {
+          "configurationVersion": { "type": "string", "enum": ["push-configurable-evaluator-runtime-v1"] },
+          "mechanism": { "type": "string", "enum": ["LLM", "DETERMINISTIC"] },
+          "inputs": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/PushEvaluatorRuntimeInputV1" } },
+          "output": { "$ref": "#/components/schemas/PushEvaluatorRuntimeOutputV1" },
+          "failureAction": { "type": "string", "enum": ["MARK_FAILED", "REVIEW", "ABSTAIN"] }
+        }
+      },
+      "PushEvaluatorRuntimeInputV1": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "source", "required"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+          "source": { "type": "string", "enum": ["TITLE", "DESCRIPTION", "LOCALE", "CAMPAIGN_TYPE", "PROJECT_REFERENCE"] },
+          "required": { "type": "boolean" },
+          "referenceType": {
+            "type": "string",
+            "enum": ["COUNTRY_POLICY", "HOLIDAY_POLICY", "LEGAL_REFERENCE", "EMOJI_COMPATIBILITY_POLICY", "PRODUCT_CATALOG", "EDITORIAL_LEXICON", "PAIN_WORD_LIST", "BRAND_DICTIONARY", "WORD_REPLACEMENTS", "EXCEPTIONS", "EMOJI_ALLOWLIST"],
+            "description": "Required only when source is PROJECT_REFERENCE; absent for every other source."
+          },
+          "referenceVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Exact immutable published dictionary version. Required only when source is PROJECT_REFERENCE; absent for every other source."
+          }
+        }
+      },
+      "PushEvaluatorRuntimeOutputV1": {
+        "type": "object", "additionalProperties": false,
+        "required": ["schemaVersion", "allowedOutcomes", "evidenceRequired"],
+        "properties": {
+          "schemaVersion": { "type": "string" },
+          "allowedOutcomes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "enum": ["COMPLIANT", "MINOR_DEVIATION", "MAJOR_DEVIATION", "VIOLATION", "REVIEW", "ABSTAIN"] } },
+          "evidenceRequired": { "type": "boolean" }
+        }
+      },
+      "PushEvaluatorProfileV1Publication": {
+        "type": "object", "additionalProperties": false,
+        "required": ["publicationVersion", "projectId", "profileId", "profileVersion", "bindings", "executionPlanDigest", "publishedAt"],
+        "properties": {
+          "publicationVersion": { "type": "string", "enum": ["push-evaluator-profile-v1-publication-v1"] },
+          "projectId": { "type": "string", "format": "uuid" },
+          "profileId": { "type": "string", "format": "uuid" },
+          "profileVersion": { "type": "integer", "format": "int64", "minimum": 1 },
+          "bindings": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/PushEvaluatorProfileV1EvaluatorBinding" } },
+          "executionPlanDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "publishedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PushEvaluatorProfileV1StoredPublication": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "publication", "publishedBy", "persistedAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "publication": { "$ref": "#/components/schemas/PushEvaluatorProfileV1Publication" },
+          "publishedBy": { "type": "string", "maxLength": 255 },
+          "persistedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "SelectPushEvaluatorProfileV1DefaultRequest": {
+        "type": "object", "additionalProperties": false,
+        "required": ["profileId", "profileVersion"],
+        "properties": {
+          "profileId": { "type": "string", "format": "uuid" },
+          "profileVersion": { "type": "integer", "format": "int64", "minimum": 1 }
+        }
+      },
+      "PushEvaluatorProfileV1DefaultEvent": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "projectId", "publicationId", "selectedBy", "selectedAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "projectId": { "type": "string", "format": "uuid" },
+          "publicationId": { "type": "string", "format": "uuid" },
+          "selectedBy": { "type": "string", "maxLength": 255 },
+          "selectedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PushEvaluatorProfileV1DefaultSelection": {
+        "type": "object", "additionalProperties": false,
+        "required": ["event", "publication"],
+        "properties": {
+          "event": { "$ref": "#/components/schemas/PushEvaluatorProfileV1DefaultEvent" },
+          "publication": { "$ref": "#/components/schemas/PushEvaluatorProfileV1StoredPublication" }
+        }
+      },
+      "PushQualityError": {
+        "type": "object", "additionalProperties": false,
+        "required": ["code", "message"],
+        "properties": { "code": { "type": "string" }, "message": { "type": "string" } }
+      }
+    }
+  }
+}
