@@ -150,6 +150,7 @@ const devApiMutationProxy = (): Plugin => ({
           body: body.length > 0 ? body : undefined,
         })
         const payload = Buffer.from(await upstream.arrayBuffer())
+        console.error(`[dev-api-mutation-proxy] ${method} ${requestUrl} -> ${upstream.status}; ${payload.length} bytes; ${upstream.headers.get('content-type') ?? 'no-content-type'}; final=${upstream.url}`)
         response.statusCode = upstream.status
         const headersWithSetCookie = upstream.headers as Headers & {
           getSetCookie?: () => string[]
@@ -183,9 +184,12 @@ const devApiMutationProxy = (): Plugin => ({
   },
 })
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   root: __dirname,
-  base: '/assets/',
+  // В собранном приложении Spring раздаёт фронтенд из /assets/.
+  // При локальной разработке корневая база нужна для прямого открытия SPA-маршрутов
+  // и быстрой проверки интерфейса без пересборки контейнера.
+  base: command === 'serve' ? '/' : '/assets/',
   plugins: [
     react({
       babel: {
@@ -314,4 +318,4 @@ export default defineConfig({
       }
     },
   }
-})
+}))

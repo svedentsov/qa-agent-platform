@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = process.env.REAL_BACKEND_BASE_URL || 'http://127.0.0.1:18080';
+const baseURL = process.env.REAL_BACKEND_BASE_URL || 'http://127.0.0.1:8080';
 const storageState = process.env.REAL_BACKEND_STORAGE_STATE;
 
 export default defineConfig({

@@ -14,6 +14,7 @@ WORKDIR /app
 # bound parallelism and give the single-use daemon enough heap to avoid GC
 # thrashing while still staying well below normal CI/Docker memory limits.
 ARG GRADLE_MAX_WORKERS=4
+ARG SKIP_FRONTEND_BUILD=false
 ENV GRADLE_DOCKER_JVM_ARGS="-Xms256m -Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
 # --- ШАГ 1: Копирование файлов сборки и скриптов ---
@@ -52,7 +53,8 @@ COPY src ./src
 # следует запускать в отдельном шаге CI/CD конвейера.
 RUN --mount=type=cache,id=qa-agent-platform-gradle,target=/home/gradle/.gradle,uid=1000,gid=1000 \
     --mount=type=cache,id=qa-agent-platform-npm,target=/home/gradle/.npm,uid=1000,gid=1000 \
-    ./gradlew bootJar -x test --no-daemon --max-workers=${GRADLE_MAX_WORKERS} \
+    ./gradlew bootJar -x test -PskipFrontendBuild=${SKIP_FRONTEND_BUILD} \
+    --no-daemon --max-workers=${GRADLE_MAX_WORKERS} \
     -Dorg.gradle.jvmargs="${GRADLE_DOCKER_JVM_ARGS}" --stacktrace
 
 # =======================================================================================

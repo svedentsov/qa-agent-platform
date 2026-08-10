@@ -1,0 +1,6 @@
+services:
+  rag-app:
+    # Быстрый локальный цикл: Gradle собирает только app.jar, а контейнер
+    # запускает его через read-only bind mount без пересборки Docker-образа.
+    volumes:
+      - ./build/libs/app.jar:/app/app.jar:ro

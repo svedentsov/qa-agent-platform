@@ -14,19 +14,12 @@ $utf8WithoutBom = New-Object System.Text.UTF8Encoding($false)
 $adminUsername = 'pcqg-e2e-admin'
 $userAUsername = 'pcqg-e2e-user-a'
 $userBUsername = 'pcqg-e2e-user-b'
+$readOnlyUsername = 'pcqg-e2e-read-only'
 $projectAName = 'PCQG E2E Project A'
 $projectBName = 'PCQG E2E Project B'
-$profileName = 'PCQG E2E Content-only v1'
-$profileVersion = 2
-$profileSchemaVersion = 'push-evaluation-profile-v1'
-$profileConfigFingerprint = '298ab13915530d28abd45e2146233b5c7b6ca113b23ee2cea5fe9c9f8524270d'
-$semanticClusteringThresholdsJson = '{"semanticClustering":{"enabled":true,"profileVersion":"push-semantic-clustering-v1","algorithmVersion":"semantic-cluster-union-v1","candidateIndexVersion":"pgvector-hnsw-cosine-v1","embeddingVersion":"mxbai-embed-large:1.0.0","thresholdVersion":"push-semantic-cosine-ru-v1","cosineThreshold":0.85,"maxCandidatesPerContent":32,"embeddingModelDigest":"468836162de7f81e041c43663fedbbba921dcea9b9fefea135685a39b2d83dd8","normalizationVersion":"push-title-body-nfc-l2-v1","calibrationManifestDigest":"3949e0f187b0c32cbf71020675215255f06997a24b75d2c2eeca4c92f8a140f9","dimensions":1024,"embeddingBatchSize":64,"candidatePageSize":2048}}'
-$volumeProfileName = 'PCQG E2E Deterministic volume v1'
-$volumeProfileVersion = 1
-$volumeProfileConfigFingerprint = 'a225fe13d98b741710cee03a11a6d4b71c3644447972345e98716e808bd9b184'
-$volumeThresholdsJson = '{"semanticEvaluation":{"enabled":false},"semanticClustering":{"enabled":false}}'
-$incompatibleProfileName = 'ZZ PCQG E2E Incompatible metrics v1'
-$incompatibleProfileConfigFingerprint = 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'
+$evaluatorLifecycleProjectName = 'PCQG E2E Evaluator Lifecycle'
+$readOnlyProjectName = 'PCQG E2E Read-only Project'
+$profileName = 'PCQG E2E Configurable checks'
 
 New-Item -ItemType Directory -Force -Path $secretRoot, $temporaryRoot | Out-Null
 
@@ -57,6 +50,7 @@ $adminRecoverySecretPath = Ensure-SecretFile 'push-quality-e2e-admin-recovery-pa
 $adminSecretPath = Ensure-SecretFile 'push-quality-e2e-admin-password'
 $userASecretPath = Ensure-SecretFile 'push-quality-e2e-user-a-password'
 $userBSecretPath = Ensure-SecretFile 'push-quality-e2e-user-b-password'
+$readOnlySecretPath = Ensure-SecretFile 'push-quality-e2e-read-only-password'
 
 function Read-Csrf([string]$CookieJar, [switch]$AllowMissing) {
     $line = Get-Content -LiteralPath $CookieJar |
@@ -91,12 +85,14 @@ function Invoke-E2eRequest {
         [Parameter(Mandatory)][string]$Method,
         [Parameter(Mandatory)][string]$Path,
         $Payload,
+        [hashtable]$Headers = @{},
         [int[]]$ExpectedStatus = @(200)
     )
 
     $requestId = [Guid]::NewGuid().ToString('N')
     $outputPath = Join-Path $temporaryRoot "$requestId.response"
     $bodyPath = Join-Path $temporaryRoot "$requestId.request"
+    $headerPath = Join-Path $temporaryRoot "$requestId.headers"
     $arguments = @(
         '--silent',
         '--output', $outputPath,
@@ -116,6 +112,19 @@ function Invoke-E2eRequest {
             '--data-binary', ('@' + $bodyPath.Replace('\', '/'))
         )
     }
+    if ($Headers.Count -gt 0) {
+        $headerLines = @($Headers.GetEnumerator() | ForEach-Object {
+            "$($_.Key): $($_.Value)"
+        })
+        [System.IO.File]::WriteAllLines(
+            $headerPath,
+            [string[]]$headerLines,
+            $utf8WithoutBom
+        )
+        $arguments += @(
+            '--header', ('@' + $headerPath.Replace('\', '/'))
+        )
+    }
 
     try {
         $statusText = & curl.exe @arguments "$BaseUrl$Path"
@@ -130,14 +139,27 @@ function Invoke-E2eRequest {
         }
         if ($status -notin $ExpectedStatus) {
             $errorCode = ''
+            $errorMessage = ''
             if (-not [string]::IsNullOrWhiteSpace($responseText)) {
                 try {
-                    $errorCode = ([string]($responseText | ConvertFrom-Json).code)
+                    $problem = $responseText | ConvertFrom-Json
+                    $errorCode = [string]$problem.code
+                    $errorMessage = [string]$problem.message
+                    if ([string]::IsNullOrWhiteSpace($errorMessage)) {
+                        $errorMessage = [string]$problem.detail
+                    }
+                    if ([string]::IsNullOrWhiteSpace($errorCode) -and $problem.errors) {
+                        $errorCode = [string]$problem.errors[0].code
+                    }
+                    if ([string]::IsNullOrWhiteSpace($errorMessage) -and $problem.errors) {
+                        $errorMessage = [string]$problem.errors[0].message
+                    }
                 } catch {
                     $errorCode = ''
+                    $errorMessage = ''
                 }
             }
-            throw "Unexpected HTTP $status for $Method $Path (code=$errorCode)"
+            throw "Unexpected HTTP $status for $Method $Path (code=$errorCode; message=$errorMessage)"
         }
         $nextCsrf = Read-Csrf $Session.CookieJar -AllowMissing
         if (-not [string]::IsNullOrWhiteSpace($nextCsrf)) {
@@ -148,7 +170,8 @@ function Invoke-E2eRequest {
         }
         return $responseText | ConvertFrom-Json
     } finally {
-        Remove-Item -LiteralPath $bodyPath, $outputPath -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $bodyPath, $outputPath, $headerPath `
+            -ErrorAction SilentlyContinue
     }
 }
 
@@ -184,7 +207,10 @@ function Recover-E2eAdministrator {
     $temporaryPassword = Read-Secret $adminRecoverySecretPath
     Push-Location $repoRoot
     try {
-        & docker compose run --rm --no-deps `
+        & docker compose `
+            -f docker-compose.yml `
+            -f docker-compose.local-backend.yml `
+            run --rm --no-deps `
             -e SPRING_PROFILES_ACTIVE=local `
             -e SPRING_MAIN_WEB_APPLICATION_TYPE=none `
             -e APP_SECURITY_IAM_RECOVERY_ENABLED=true `
@@ -251,6 +277,71 @@ function Activate-E2eUser(
     return Login-E2eUser $SessionName $Username $finalPassword
 }
 
+function Ensure-E2ePushQualityAccess($AdminSession, [string]$UserId) {
+    $detail = Invoke-E2eRequest -Session $AdminSession -Method GET `
+        -Path "/api/v1/admin/users/$UserId"
+    $roleIds = @($detail.roles | ForEach-Object { [string]$_.id })
+    if ($roleIds.Count -eq 0) {
+        throw "The E2E user $UserId has no IAM role."
+    }
+    $directPermissions = @(
+        @($detail.directPermissions) +
+        'PUSH_QUALITY_PROFILE_READ' +
+        'PUSH_QUALITY_PROFILE_EDIT' +
+        'PUSH_QUALITY_PROFILE_PUBLISH' +
+        'PUSH_QUALITY_PROMPT_EDIT' +
+        'PUSH_QUALITY_EVALUATOR_CREATE' +
+        'PUSH_QUALITY_EVALUATOR_EDIT' +
+        'PUSH_QUALITY_EVALUATOR_ARCHIVE' +
+        'PUSH_QUALITY_EVALUATOR_RESTORE' +
+        'PUSH_QUALITY_EVALUATOR_DELETE' +
+        'PUSH_QUALITY_DICTIONARY_EDIT'
+    ) | Sort-Object -Unique
+    Invoke-E2eRequest -Session $AdminSession -Method PUT `
+        -Path "/api/v1/admin/users/$UserId/access" `
+        -Payload @{
+            roleIds = $roleIds
+            directPermissions = $directPermissions
+            version = [long]$detail.version
+            reason = 'Push Quality v1 configurable evaluator E2E access'
+            confirmed = $false
+        } | Out-Null
+}
+
+function Ensure-E2ePushQualityReadOnlyAccess(
+    $AdminSession,
+    [string]$UserId
+) {
+    $detail = Invoke-E2eRequest -Session $AdminSession -Method GET `
+        -Path "/api/v1/admin/users/$UserId"
+    $roleIds = @($detail.roles | ForEach-Object { [string]$_.id })
+    if ($roleIds.Count -eq 0) {
+        throw "The read-only E2E user $UserId has no IAM role."
+    }
+    $forbidden = @(
+        'PUSH_QUALITY_PROFILE_EDIT',
+        'PUSH_QUALITY_PROFILE_PUBLISH',
+        'PUSH_QUALITY_PROMPT_EDIT',
+        'PUSH_QUALITY_LLM_TRACE_READ',
+        'PUSH_QUALITY_DICTIONARY_EDIT'
+    )
+    $directPermissions = @(@(
+        @($detail.directPermissions | Where-Object {
+            $forbidden -notcontains [string]$_
+        }) +
+        'PUSH_QUALITY_PROFILE_READ'
+    ) | Sort-Object -Unique)
+    Invoke-E2eRequest -Session $AdminSession -Method PUT `
+        -Path "/api/v1/admin/users/$UserId/access" `
+        -Payload @{
+            roleIds = $roleIds
+            directPermissions = $directPermissions
+            version = [long]$detail.version
+            reason = 'Push Quality evaluator library read-only production E2E access'
+            confirmed = $false
+        } | Out-Null
+}
+
 function Ensure-E2eProject($Login, [string]$ProjectName) {
     $projects = Invoke-E2eRequest -Session $Login.Session -Method GET -Path '/api/v1/tms/projects/active'
     $project = @($projects) | Where-Object { $_.name -eq $ProjectName } | Select-Object -First 1
@@ -265,50 +356,168 @@ function Ensure-E2eProject($Login, [string]$ProjectName) {
     } -ExpectedStatus @(201)
 }
 
-function Ensure-E2eProfile(
-    $Project,
-    [string]$OwnerUsername,
-    [string]$Name,
-    [int]$Version,
-    [string]$ConfigFingerprint,
-    [string]$ThresholdsJson
-) {
-    if ($Version -lt 1) {
-        throw "Invalid Push Quality profile version for $Name."
+function New-E2eDraftEtag([long]$Revision) {
+    if ($Revision -lt 1) {
+        throw 'A profile draft revision must be positive.'
     }
-    if ($ConfigFingerprint -notmatch '^[0-9a-f]{64}$') {
-        throw "Invalid Push Quality profile fingerprint for $Name."
-    }
-    try {
-        $null = $ThresholdsJson | ConvertFrom-Json
-    } catch {
-        throw "Invalid Push Quality profile thresholds for $Name."
-    }
-    $projectId = [Guid]::Parse([string]$Project.id).ToString()
-    $safeOwner = $OwnerUsername.Replace("'", "''")
-    $safeName = $Name.Replace("'", "''")
-    $safeSchemaVersion = $profileSchemaVersion.Replace("'", "''")
-    $safeThresholdsJson = $ThresholdsJson.Replace("'", "''")
-    $sql = @"
-INSERT INTO push_evaluation_profiles (
-    id, project_id, name, version, status, profile_schema_version,
-    platform_profile, brand_policy, rules_json, thresholds_json,
-    model_capability_profile, calibration_policy, config_fingerprint,
-    created_by
-)
-VALUES (
-    gen_random_uuid(), '$projectId', '$safeName', $Version, 'PUBLISHED',
-    '$safeSchemaVersion', '{}'::jsonb, '{}'::jsonb, '{}'::jsonb,
-    '$safeThresholdsJson'::jsonb,
-    '{}'::jsonb, '{}'::jsonb, '$ConfigFingerprint', '$safeOwner'
-)
-ON CONFLICT (project_id, name, version) DO NOTHING;
-"@
+    return '"push-profile-draft-v1-' + $Revision + '"'
+}
 
-    $sql | & docker exec --interactive rag-postgres `
-        psql --quiet --set ON_ERROR_STOP=1 --username user --dbname ragdb
-    if ($LASTEXITCODE -ne 0) {
-        throw "Unable to provision the published Push Quality profile for $projectId."
+function New-E2eStableKeyFragment([string]$Value) {
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        throw 'The idempotency key source value must not be blank.'
+    }
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($Value)
+        $hex = [BitConverter]::ToString($sha256.ComputeHash($bytes))
+        $hex = $hex.Replace('-', '').Substring(0, 16)
+        return $hex.ToLowerInvariant()
+    } finally {
+        $sha256.Dispose()
+    }
+}
+
+function Select-E2eConfigurableEvaluator($Login, [string]$ProjectId) {
+    $catalog = Invoke-E2eRequest -Session $Login.Session -Method GET `
+        -Path "/api/v1/projects/$ProjectId/push-evaluators?lifecycle=ACTIVE&limit=100&offset=0"
+    $evaluator = @($catalog.items) | Where-Object {
+        [string]$_.lifecycleState -eq 'ACTIVE' -and
+        -not [string]::IsNullOrWhiteSpace([string]$_.versionRef.evaluatorVersionId) -and
+        (@($_.mechanisms) -contains 'SEMANTIC' -or @($_.mechanisms) -contains 'HYBRID')
+    } | Sort-Object -Property evaluatorCode | Select-Object -First 1
+    if ($null -eq $evaluator) {
+        throw "Project $ProjectId has no active stored configurable LLM evaluator."
+    }
+    return $evaluator
+}
+
+function Ensure-ConfigurableE2eProfile(
+    $Login,
+    $Project,
+    [string]$Name
+) {
+    $projectId = [Guid]::Parse([string]$Project.id).ToString()
+    $evaluator = Select-E2eConfigurableEvaluator $Login $projectId
+    $expectedCode = [string]$evaluator.evaluatorCode
+    $expectedVersionId = [Guid]::Parse(
+        [string]$evaluator.versionRef.evaluatorVersionId
+    ).ToString()
+    $families = Invoke-E2eRequest -Session $Login.Session -Method GET `
+        -Path "/api/v1/projects/$projectId/push-evaluation-profile-families?limit=100&offset=0"
+    $family = @($families) |
+        Where-Object { $_.name -eq $Name } |
+        Select-Object -First 1
+    $draft = $null
+    $published = $null
+
+    if ($null -eq $family) {
+        $draft = Invoke-E2eRequest -Session $Login.Session -Method POST `
+            -Path "/api/v1/projects/$projectId/push-evaluation-profile-drafts" `
+            -Payload @{ presetCode = 'RECOMMENDED' } `
+            -Headers @{
+                'Idempotency-Key' = "configurable-profile-create-$projectId-$(New-E2eStableKeyFragment $Name)"
+            } `
+            -ExpectedStatus @(201)
+    } elseif (-not [string]::IsNullOrWhiteSpace([string]$family.draftId)) {
+        $draft = Invoke-E2eRequest -Session $Login.Session -Method GET `
+            -Path ("/api/v1/projects/$projectId/push-evaluation-profile-drafts/" +
+                [string]$family.draftId)
+    } elseif (-not [string]::IsNullOrWhiteSpace([string]$family.latestProfileId)) {
+        $detail = Invoke-E2eRequest -Session $Login.Session -Method GET `
+            -Path ("/api/v1/projects/$projectId/push-evaluation-profile-families/" +
+                "$($family.profileFamilyId)/versions/$($family.latestVersion)")
+        $published = $detail.version
+    } else {
+        throw "Configurable profile family $Name has no draft or published version."
+    }
+
+    if ($null -ne $draft) {
+        $currentBindings = @($draft.form.evaluatorBindings)
+        $bindingMatches = $currentBindings.Count -eq 1 -and
+            [string]$currentBindings[0].evaluatorCode -eq $expectedCode -and
+            [string]$currentBindings[0].evaluatorVersionId -eq $expectedVersionId
+        if ([string]$draft.form.name -ne $Name -or -not $bindingMatches) {
+            $form = $draft.form
+            $form.name = $Name
+            $form.description = 'API-created configurable profile for clean rollout E2E.'
+            $form.evaluatorBindings = @(
+                [ordered]@{
+                    evaluatorCode = $expectedCode
+                    evaluatorVersionId = $expectedVersionId
+                }
+            )
+            $draft = Invoke-E2eRequest -Session $Login.Session -Method PATCH `
+                -Path ("/api/v1/projects/$projectId/push-evaluation-profile-drafts/" +
+                    [string]$draft.id) `
+                -Payload @{ form = $form } `
+                -Headers @{
+                    'If-Match' = New-E2eDraftEtag ([long]$draft.revision)
+                }
+        }
+        if ([string]$draft.validationState -ne 'VALID') {
+            $draft = Invoke-E2eRequest -Session $Login.Session -Method POST `
+                -Path ("/api/v1/projects/$projectId/push-evaluation-profile-drafts/" +
+                    "$($draft.id)/validate") `
+                -Headers @{
+                    'If-Match' = New-E2eDraftEtag ([long]$draft.revision)
+                    'Idempotency-Key' = "configurable-profile-validate-$($draft.id)-$($draft.revision)"
+                }
+        }
+        if ([string]$draft.validationState -ne 'VALID') {
+            $errors = @($draft.validationIssues | Where-Object {
+                [string]$_.severity -eq 'ERROR'
+            })
+            throw "Configurable profile $Name is invalid: $($errors.code -join ', ')."
+        }
+        $published = Invoke-E2eRequest -Session $Login.Session -Method POST `
+            -Path ("/api/v1/projects/$projectId/push-evaluation-profile-drafts/" +
+                "$($draft.id)/publish") `
+            -Headers @{
+                'If-Match' = New-E2eDraftEtag ([long]$draft.revision)
+                'Idempotency-Key' = "configurable-profile-publish-$($draft.id)-$($draft.revision)"
+            }
+    }
+
+    $publicationPath = "/api/v1/projects/$projectId/push-evaluation-profiles/" +
+        "$($published.profileId)/versions/$($published.version)/evaluator-publication"
+    $plan = Invoke-E2eRequest -Session $Login.Session -Method GET `
+        -Path $publicationPath -ExpectedStatus @(200)
+    $actualBindings = @($plan.publication.bindings)
+    if ($actualBindings.Count -ne 1 -or
+        [string]$actualBindings[0].evaluatorCode -ne $expectedCode -or
+        [string]$actualBindings[0].evaluatorVersionId -ne $expectedVersionId) {
+        throw "Published evaluator plan for $Name does not preserve its exact draft binding."
+    }
+    $selectionPath = "/api/v1/projects/$projectId/push-evaluation-profiles/evaluator-default"
+    $selection = Invoke-E2eRequest -Session $Login.Session -Method GET `
+        -Path $selectionPath -ExpectedStatus @(200, 404)
+    if ([string]$selection.publication.id -ne [string]$plan.id) {
+        $selection = Invoke-E2eRequest -Session $Login.Session -Method POST `
+            -Path $selectionPath `
+            -Payload @{
+                profileId = [string]$published.profileId
+                profileVersion = [int]$published.version
+            }
+    }
+    $runtime = Invoke-E2eRequest -Session $Login.Session -Method GET `
+        -Path "/api/v1/projects/$projectId/push-evaluation-profiles"
+    if ([string]$runtime.id -ne [string]$published.profileId) {
+        throw "Runtime default does not match configurable profile $Name."
+    }
+
+    return [pscustomobject]@{
+        id = [string]$published.profileId
+        profileFamilyId = [string]$published.profileFamilyId
+        projectId = $projectId
+        name = [string]$published.name
+        version = [int]$published.version
+        configFingerprint = [string]$published.configFingerprint
+        evaluatorPublicationId = [string]$plan.id
+        evaluatorCodes = @($plan.publication.bindings | ForEach-Object {
+            [string]$_.evaluatorCode
+        })
+        defaultPublicationId = [string]$selection.publication.id
     }
 }
 
@@ -319,59 +528,47 @@ if (-not $SkipAdminRecovery) {
 $adminLogin = Login-E2eUser 'admin' $adminUsername (Read-Secret $adminSecretPath)
 $userAProvisioning = Ensure-E2eUser $adminLogin.Session $userAUsername 'Push Quality E2E User A'
 $userBProvisioning = Ensure-E2eUser $adminLogin.Session $userBUsername 'Push Quality E2E User B'
+$readOnlyProvisioning = Ensure-E2eUser $adminLogin.Session $readOnlyUsername 'Push Quality E2E Read-only User'
+
+Ensure-E2ePushQualityAccess $adminLogin.Session $userAProvisioning.Id
+Ensure-E2ePushQualityAccess $adminLogin.Session $userBProvisioning.Id
+Ensure-E2ePushQualityReadOnlyAccess $adminLogin.Session $readOnlyProvisioning.Id
 
 $userALogin = Activate-E2eUser 'user-a' $userAUsername `
     $userAProvisioning.TemporaryPassword $userASecretPath
 $userBLogin = Activate-E2eUser 'user-b' $userBUsername `
     $userBProvisioning.TemporaryPassword $userBSecretPath
+$readOnlyLogin = Activate-E2eUser 'read-only' $readOnlyUsername `
+    $readOnlyProvisioning.TemporaryPassword $readOnlySecretPath
 
 $projectA = Ensure-E2eProject $userALogin $projectAName
 $projectB = Ensure-E2eProject $userBLogin $projectBName
+$evaluatorLifecycleProject = Ensure-E2eProject $userALogin $evaluatorLifecycleProjectName
+$readOnlyProject = Ensure-E2eProject $readOnlyLogin $readOnlyProjectName
 
-Ensure-E2eProfile $projectA $userAUsername `
-    $profileName $profileVersion $profileConfigFingerprint `
-    $semanticClusteringThresholdsJson
-Ensure-E2eProfile $projectB $userBUsername `
-    $profileName $profileVersion $profileConfigFingerprint `
-    $semanticClusteringThresholdsJson
-Ensure-E2eProfile $projectA $userAUsername `
-    $volumeProfileName $volumeProfileVersion `
-    $volumeProfileConfigFingerprint $volumeThresholdsJson
-Ensure-E2eProfile $projectB $userBUsername `
-    $volumeProfileName $volumeProfileVersion `
-    $volumeProfileConfigFingerprint $volumeThresholdsJson
-Ensure-E2eProfile $projectA $userAUsername `
-    $incompatibleProfileName 1 $incompatibleProfileConfigFingerprint '{}'
-Ensure-E2eProfile $projectB $userBUsername `
-    $incompatibleProfileName 1 $incompatibleProfileConfigFingerprint '{}'
+# A project created after login becomes visible immediately to its owner, but
+# re-authentication also verifies that the durable IAM scope is correct.
+$userALogin = Login-E2eUser 'user-a' $userAUsername `
+    (Read-Secret $userASecretPath)
+$userBLogin = Login-E2eUser 'user-b' $userBUsername `
+    (Read-Secret $userBSecretPath)
+$readOnlyLogin = Login-E2eUser 'read-only' $readOnlyUsername `
+    (Read-Secret $readOnlySecretPath)
+
+$profileA = Ensure-ConfigurableE2eProfile `
+    $userALogin $projectA $profileName
+$profileB = Ensure-ConfigurableE2eProfile `
+    $userBLogin $projectB $profileName
 
 $ownA = Invoke-E2eRequest -Session $userALogin.Session -Method GET `
     -Path "/api/v1/projects/$($projectA.id)/push-evaluation-profiles"
 $ownB = Invoke-E2eRequest -Session $userBLogin.Session -Method GET `
     -Path "/api/v1/projects/$($projectB.id)/push-evaluation-profiles"
-$profileA = @($ownA) | Where-Object { $_.name -eq $profileName } | Select-Object -First 1
-$profileB = @($ownB) | Where-Object { $_.name -eq $profileName } | Select-Object -First 1
-$volumeProfileA = @($ownA) |
-    Where-Object { $_.name -eq $volumeProfileName } |
-    Select-Object -First 1
-$volumeProfileB = @($ownB) |
-    Where-Object { $_.name -eq $volumeProfileName } |
-    Select-Object -First 1
-$incompatibleProfileA = @($ownA) |
-    Where-Object { $_.name -eq $incompatibleProfileName } |
-    Select-Object -First 1
-$incompatibleProfileB = @($ownB) |
-    Where-Object { $_.name -eq $incompatibleProfileName } |
-    Select-Object -First 1
 if (
-    $null -eq $profileA -or
-    $null -eq $profileB -or
-    $null -eq $volumeProfileA -or
-    $null -eq $volumeProfileB -or
-    $null -eq $incompatibleProfileA -or
-    $null -eq $incompatibleProfileB
+    [string]$ownA.id -ne [string]$profileA.id -or
+    [string]$ownB.id -ne [string]$profileB.id
 ) {
-    throw 'The versioned published Push Quality E2E profile is missing.'
+    throw 'The configurable Push Quality E2E runtime profile is missing.'
 }
 Invoke-E2eRequest -Session $userALogin.Session -Method GET `
     -Path "/api/v1/projects/$($projectB.id)/push-evaluation-profiles" `
@@ -379,9 +576,32 @@ Invoke-E2eRequest -Session $userALogin.Session -Method GET `
 Invoke-E2eRequest -Session $userBLogin.Session -Method GET `
     -Path "/api/v1/projects/$($projectA.id)/push-evaluation-profiles" `
     -ExpectedStatus @(404) | Out-Null
+$readOnlyCapabilities = Invoke-E2eRequest -Session $readOnlyLogin.Session -Method GET `
+    -Path "/api/v1/projects/$($readOnlyProject.id)/push-evaluator-capabilities" `
+    -ExpectedStatus @(200)
+if (-not $readOnlyCapabilities.readOnly) {
+    throw 'Read-only evaluator capability was not reported by the backend.'
+}
+$readOnlyConfigure = @($readOnlyCapabilities.operations) |
+        Where-Object { $_.code -eq 'CONFIGURE_EVALUATOR_IN_PROFILE' } |
+        Select-Object -First 1
+if ($null -eq $readOnlyConfigure -or $readOnlyConfigure.allowed) {
+    throw 'Read-only evaluator configuration capability is not fail-closed.'
+}
+Invoke-E2eRequest -Session $readOnlyLogin.Session -Method GET `
+    -Path "/api/v1/projects/$($readOnlyProject.id)/push-evaluators" `
+    -ExpectedStatus @(200) | Out-Null
+Invoke-E2eRequest -Session $readOnlyLogin.Session -Method POST `
+    -Path "/api/v1/projects/$($readOnlyProject.id)/push-evaluation-profile-drafts" `
+    -Payload @{ presetCode = 'RECOMMENDED' } `
+    -Headers @{ 'Idempotency-Key' = 'read-only-create-draft-denied-v1' } `
+    -ExpectedStatus @(403) | Out-Null
+Invoke-E2eRequest -Session $readOnlyLogin.Session -Method GET `
+    -Path "/api/v1/projects/$($projectA.id)/push-evaluators" `
+    -ExpectedStatus @(404) | Out-Null
 
 $runtimeManifest = [ordered]@{
-    schemaVersion = 'push-quality-e2e-runtime-v1'
+    schemaVersion = 'push-quality-e2e-runtime-v2'
     generatedAt = (Get-Date).ToUniversalTime().ToString('o')
     baseUrl = $BaseUrl
     accounts = @(
@@ -396,71 +616,56 @@ $runtimeManifest = [ordered]@{
             role = 'USER'
             passwordSecretFile = '.secrets/push-quality-e2e-user-b-password'
             projectId = [string]$projectB.id
+        },
+        [ordered]@{
+            username = $readOnlyUsername
+            role = 'USER_READ_ONLY_PUSH_QUALITY'
+            passwordSecretFile = '.secrets/push-quality-e2e-read-only-password'
+            projectId = [string]$readOnlyProject.id
         }
     )
     projects = @(
         [ordered]@{ id = [string]$projectA.id; name = [string]$projectA.name; owner = $userAUsername },
-        [ordered]@{ id = [string]$projectB.id; name = [string]$projectB.name; owner = $userBUsername }
+        [ordered]@{ id = [string]$projectB.id; name = [string]$projectB.name; owner = $userBUsername },
+        [ordered]@{ id = [string]$evaluatorLifecycleProject.id; name = [string]$evaluatorLifecycleProject.name; owner = $userAUsername },
+        [ordered]@{ id = [string]$readOnlyProject.id; name = [string]$readOnlyProject.name; owner = $readOnlyUsername }
     )
     publishedProfileCounts = [ordered]@{
-        projectA = @($ownA).Count
-        projectB = @($ownB).Count
+        projectA = 1
+        projectB = 1
     }
     evaluationProfiles = @(
         [ordered]@{
             id = [string]$profileA.id
+            profileFamilyId = [string]$profileA.profileFamilyId
             projectId = [string]$projectA.id
             name = [string]$profileA.name
             version = [int]$profileA.version
+            configFingerprint = [string]$profileA.configFingerprint
+            evaluatorPublicationId = [string]$profileA.evaluatorPublicationId
+            defaultPublicationId = [string]$profileA.defaultPublicationId
+            evaluatorCodes = @($profileA.evaluatorCodes)
         },
         [ordered]@{
             id = [string]$profileB.id
+            profileFamilyId = [string]$profileB.profileFamilyId
             projectId = [string]$projectB.id
             name = [string]$profileB.name
             version = [int]$profileB.version
-        },
-        [ordered]@{
-            id = [string]$volumeProfileA.id
-            projectId = [string]$projectA.id
-            name = [string]$volumeProfileA.name
-            version = [int]$volumeProfileA.version
-        },
-        [ordered]@{
-            id = [string]$volumeProfileB.id
-            projectId = [string]$projectB.id
-            name = [string]$volumeProfileB.name
-            version = [int]$volumeProfileB.version
-        },
-        [ordered]@{
-            id = [string]$incompatibleProfileA.id
-            projectId = [string]$projectA.id
-            name = [string]$incompatibleProfileA.name
-            version = [int]$incompatibleProfileA.version
-        },
-        [ordered]@{
-            id = [string]$incompatibleProfileB.id
-            projectId = [string]$projectB.id
-            name = [string]$incompatibleProfileB.name
-            version = [int]$incompatibleProfileB.version
+            configFingerprint = [string]$profileB.configFingerprint
+            evaluatorPublicationId = [string]$profileB.evaluatorPublicationId
+            defaultPublicationId = [string]$profileB.defaultPublicationId
+            evaluatorCodes = @($profileB.evaluatorCodes)
         }
     )
-    dashboardProfileVariants = [ordered]@{
-        compatible = [ordered]@{
-            name = $profileName
-            version = $profileVersion
-            profileConfigFingerprint = $profileConfigFingerprint
-        }
-        incompatible = [ordered]@{
-            name = $incompatibleProfileName
-            version = 1
-            profileConfigFingerprint = $incompatibleProfileConfigFingerprint
-        }
-    }
     isolation = [ordered]@{
         ownProjectA = 200
         ownProjectB = 200
         crossProjectAtoB = 404
         crossProjectBtoA = 404
+        readOnlyOwnCatalog = 200
+        readOnlyCreateDraft = 403
+        readOnlyCrossProject = 404
     }
 }
 
@@ -476,6 +681,8 @@ Get-ChildItem -LiteralPath $temporaryRoot -Filter '*.cookies' |
 
 Write-Output (
     "Provisioned $userAUsername/$($projectA.id) and " +
-    "$userBUsername/$($projectB.id); own=200, cross=404; " +
+    "$userBUsername/$($projectB.id), evaluator lifecycle " +
+    "$userAUsername/$($evaluatorLifecycleProject.id), plus read-only " +
+    "$readOnlyUsername/$($readOnlyProject.id); own=200, cross=404, mutation=403; " +
     "runtime manifest=.codex-tmp/push-quality-e2e-runtime.json"
 )

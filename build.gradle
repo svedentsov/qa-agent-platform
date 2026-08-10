@@ -178,7 +178,29 @@ tasks.named('npm_run_build') {
 }
 
 // Связываем сборку фронтенда с жизненным циклом сборки бэкенда
-processResources.dependsOn(tasks.named('npm_run_build'))
+// Backend-only local iteration may reuse an already verified frontend bundle.
+// Production builds keep the default and always rebuild the UI.
+def skipFrontendBuild = providers.gradleProperty('skipFrontendBuild')
+        .map { it.toBoolean() }
+        .orElse(false)
+if (skipFrontendBuild.get()) {
+    tasks.named('npmInstall') {
+        enabled = false
+    }
+    tasks.named('npm_run_build') {
+        enabled = false
+    }
+    processResources.doFirst {
+        def manifest = file('src/main/resources/static/assets/.vite/manifest.json')
+        if (!manifest.isFile()) {
+            throw new GradleException(
+                    'skipFrontendBuild requires an existing verified frontend bundle'
+            )
+        }
+    }
+} else {
+    processResources.dependsOn(tasks.named('npm_run_build'))
+}
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
