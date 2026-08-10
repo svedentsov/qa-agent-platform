@@ -83,7 +83,7 @@
     "@vitejs/plugin-react": "4.7.0",
     "jsdom": "25.0.1",
     "patch-package": "8.0.1",
-    "typescript": "5.2.2",
+    "typescript": "7.0.2",
     "vite": "7.3.6",
     "vitest": "3.2.6"
   }
