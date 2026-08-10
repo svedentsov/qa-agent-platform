@@ -1,0 +1,76 @@
+{
+    "runId":  "6627539a-826a-4f43-86bd-ed56eee32d14",
+    "page":  0,
+    "size":  50,
+    "totalItems":  2,
+    "totalPages":  1,
+    "runDecisionVersion":  1,
+    "reviewCutoff":  "2026-08-09T05:54:19.100878Z",
+    "dataWatermark":  "2026-08-09T05:54:19.100878Z",
+    "filtersFingerprint":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "appliedFilters":  {
+
+                       },
+    "snapshotTokenHashReference":  "1c129b44910ddac8c34b7dd1fcfe827bd2b689cf7d92de4d949eb1add6f8ab60",
+    "isCurrent":  true,
+    "items":  [
+                  {
+                      "rowId":  "6eabe968-1a03-880f-ba12-3225f1e05568",
+                      "rowNumber":  1,
+                      "systemVerdict":  "REVIEW",
+                      "effectiveVerdict":  "REVIEW",
+                      "qualityScore":  100.000,
+                      "maxSeverity":  "HIGH",
+                      "requiresHumanReview":  true,
+                      "clusterId":  null,
+                      "clusterSize":  0,
+                      "semanticNearDuplicate":  false,
+                      "semanticState":  "UNCALIBRATED",
+                      "reviewState":  "PENDING",
+                      "sourceState":  "AVAILABLE",
+                      "contentVisibility":  "FULL",
+                      "maskedUserId":  "u-***-a641",
+                      "content":  {
+                                      "title":  "Заказ готов",
+                                      "description":  "Заберите заказ сегодня до 21:00"
+                                  },
+                      "rowVersion":  2,
+                      "reviewVersion":  0,
+                      "initialRowEvaluationId":  "f30e5308-9d54-8b5a-a3af-254c8bb14d33",
+                      "latestRowEvaluationId":  "f30e5308-9d54-8b5a-a3af-254c8bb14d33",
+                      "latestRevisionNumber":  1,
+                      "latestRevisionStatus":  "COMPLETED",
+                      "updatedAt":  "2026-08-09T05:54:18.333659Z",
+                      "detailUrl":  "/api/v1/push-evaluations/6627539a-826a-4f43-86bd-ed56eee32d14/rows/6eabe968-1a03-880f-ba12-3225f1e05568"
+                  },
+                  {
+                      "rowId":  "823c72d8-fb76-8c1b-b890-765b058a9663",
+                      "rowNumber":  2,
+                      "systemVerdict":  "REVIEW",
+                      "effectiveVerdict":  "REVIEW",
+                      "qualityScore":  0.000,
+                      "maxSeverity":  null,
+                      "requiresHumanReview":  true,
+                      "clusterId":  null,
+                      "clusterSize":  0,
+                      "semanticNearDuplicate":  false,
+                      "semanticState":  "UNCALIBRATED",
+                      "reviewState":  "PENDING",
+                      "sourceState":  "AVAILABLE",
+                      "contentVisibility":  "FULL",
+                      "maskedUserId":  "u-***-da32",
+                      "content":  {
+                                      "title":  "Это намеренно очень длинный заголовок push-сообщения для проверки превышения допустимой длины",
+                                      "description":  "Подробности предложения доступны в приложении"
+                                  },
+                      "rowVersion":  2,
+                      "reviewVersion":  0,
+                      "initialRowEvaluationId":  "082a6ce6-4713-8a00-8c92-d2522a00195f",
+                      "latestRowEvaluationId":  "082a6ce6-4713-8a00-8c92-d2522a00195f",
+                      "latestRevisionNumber":  1,
+                      "latestRevisionStatus":  "COMPLETED",
+                      "updatedAt":  "2026-08-09T05:54:18.503802Z",
+                      "detailUrl":  "/api/v1/push-evaluations/6627539a-826a-4f43-86bd-ed56eee32d14/rows/823c72d8-fb76-8c1b-b890-765b058a9663"
+                  }
+              ]
+}

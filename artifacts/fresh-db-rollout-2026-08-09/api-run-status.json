@@ -1,0 +1,126 @@
+{
+    "runId":  "6627539a-826a-4f43-86bd-ed56eee32d14",
+    "projectId":  "eabbf7b6-375b-4ad8-9c92-eb6489f28028",
+    "status":  "COMPLETED",
+    "evaluationStarted":  true,
+    "startedAt":  "2026-08-09T05:54:16.764260Z",
+    "sourceSha256":  "a7f80573c2b0a3f5ed7aacf21c781abda031eb4d8435c86c2703e61cb3e33600",
+    "sourceFilename":  null,
+    "sourceState":  "AVAILABLE",
+    "retentionDeadline":  "2026-08-16T05:54:19.100878Z",
+    "preflight":  {
+                      "status":  "READY",
+                      "encoding":  "UTF-8",
+                      "delimiter":  ",",
+                      "headers":  [
+                                      "user_id",
+                                      "title",
+                                      "description"
+                                  ],
+                      "totalRows":  2,
+                      "previewRowLimit":  20,
+                      "previewRows":  [
+
+                                      ],
+                      "proposedColumnMapping":  {
+                                                    "userId":  "user_id",
+                                                    "title":  "title",
+                                                    "description":  "description"
+                                                },
+                      "errors":  [
+
+                                 ]
+                  },
+    "preflightErrors":  [
+
+                        ],
+    "mappingReady":  true,
+    "startAllowed":  false,
+    "allowedActions":  [
+                           "EXPORT",
+                           "RESCORE"
+                       ],
+    "progress":  1.0,
+    "totalRows":  2,
+    "processedRows":  2,
+    "partialFailure":  false,
+    "partialFailureCount":  0,
+    "totalScore":  50.0,
+    "verdict":  "REVIEW",
+    "decisionVersion":  1,
+    "runType":  "INITIAL",
+    "parentRunId":  null,
+    "rootRunId":  null,
+    "failureCode":  null,
+    "job":  {
+                "status":  "COMPLETED",
+                "checkpointRowNumber":  2,
+                "attemptCount":  1,
+                "nextAttemptAt":  "2026-08-09T05:54:19.100878Z",
+                "failureCode":  null
+            },
+    "evaluatorPlan":  {
+                          "profileId":  "1c8cc497-2f1a-4bb1-ba40-bc095426acbf",
+                          "profileFamilyId":  "50de6655-62be-4795-a0ab-9fefc96c3b43",
+                          "profileVersion":  1,
+                          "publicationVersion":  "push-evaluator-profile-v1-publication-v1",
+                          "executionPlanDigest":  "f0053a3c4671c32b0584d06762a1c6cfb616c27d493abf7205624504ceb5c90d",
+                          "bindings":  [
+                                           {
+                                               "evaluatorCode":  "TOV_TITLE_LENGTH",
+                                               "evaluatorVersionId":  "0ec8256b-2089-33ef-ac57-21307c3523ba",
+                                               "evaluatorVersion":  1,
+                                               "familyCode":  "TONE_OF_VOICE",
+                                               "taskType":  "TONE_OF_VOICE_EVALUATE"
+                                           }
+                                       ]
+                      },
+    "timeline":  [
+                     {
+                         "sequenceNumber":  1,
+                         "previousStatus":  null,
+                         "newStatus":  "UPLOADED",
+                         "reasonCode":  "UPLOAD_PREFLIGHT_COMPLETED",
+                         "occurredAt":  "2026-08-09T05:54:16.413561Z"
+                     },
+                     {
+                         "sequenceNumber":  2,
+                         "previousStatus":  "UPLOADED",
+                         "newStatus":  "VALIDATING",
+                         "reasonCode":  "EXPLICIT_START",
+                         "occurredAt":  "2026-08-09T05:54:16.764260Z"
+                     },
+                     {
+                         "sequenceNumber":  3,
+                         "previousStatus":  "VALIDATING",
+                         "newStatus":  "EVALUATING",
+                         "reasonCode":  "CSV_INGESTED",
+                         "occurredAt":  "2026-08-09T05:54:17.136370Z"
+                     },
+                     {
+                         "sequenceNumber":  4,
+                         "previousStatus":  "EVALUATING",
+                         "newStatus":  "AGGREGATING",
+                         "reasonCode":  "DETERMINISTIC_EVALUATION_COMPLETED",
+                         "occurredAt":  "2026-08-09T05:54:18.511171Z"
+                     },
+                     {
+                         "sequenceNumber":  5,
+                         "previousStatus":  "AGGREGATING",
+                         "newStatus":  "COMPLETED",
+                         "reasonCode":  "BATCH_AGGREGATED",
+                         "occurredAt":  "2026-08-09T05:54:19.100878Z"
+                     }
+                 ],
+    "createdAt":  "2026-08-09T05:54:16.413561Z",
+    "uploadedAt":  "2026-08-09T05:54:16.413561Z",
+    "updatedAt":  "2026-08-09T05:54:19.100878Z",
+    "completedAt":  "2026-08-09T05:54:19.100878Z",
+    "etag":  "\"push-draft-4\"",
+    "statusUrl":  "/api/v1/push-evaluations/6627539a-826a-4f43-86bd-ed56eee32d14",
+    "startUrl":  "/api/v1/push-evaluations/6627539a-826a-4f43-86bd-ed56eee32d14/start",
+    "rowsUrl":  "/api/v1/push-evaluations/6627539a-826a-4f43-86bd-ed56eee32d14/rows",
+    "cancelUrl":  "/api/v1/push-evaluations/6627539a-826a-4f43-86bd-ed56eee32d14/cancel",
+    "retryUrl":  "/api/v1/push-evaluations/6627539a-826a-4f43-86bd-ed56eee32d14/retry",
+    "rescoreUrl":  "/api/v1/push-evaluations/6627539a-826a-4f43-86bd-ed56eee32d14/rescore"
+}

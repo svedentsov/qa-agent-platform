@@ -1,0 +1,24 @@
+{
+  "projectId": "eabbf7b6-375b-4ad8-9c92-eb6489f28028",
+  "profileId": "1c8cc497-2f1a-4bb1-ba40-bc095426acbf",
+  "runId": "2cdc6b74-4a07-400e-b553-dde31802b682",
+  "sourceFilename": "e2e-input.csv",
+  "status": "COMPLETED",
+  "processedRows": 2,
+  "totalRows": 2,
+  "verdict": "REVIEW",
+  "score": 50.0,
+  "failureCode": null,
+  "rows": [
+    {
+      "rowId": "0fcda4a6-b3b3-847b-90d8-0fe35ee5765f",
+      "rowNumber": 1,
+      "score": 100.0
+    },
+    {
+      "rowId": "f803fe6c-4fe2-8b50-a23c-78669d54838c",
+      "rowNumber": 2,
+      "score": 0.0
+    }
+  ]
+}
