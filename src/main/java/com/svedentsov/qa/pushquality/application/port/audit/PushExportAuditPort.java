@@ -4,7 +4,9 @@ import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.ExportComp
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.ExportRequested;
 import reactor.core.publisher.Mono;
 
-/** Canonical audit events owned by export creation and completion. */
+/**
+ * Canonical audit events owned by export creation and completion.
+ */
 public interface PushExportAuditPort {
 
     Mono<Void> exportRequested(ExportRequested command);

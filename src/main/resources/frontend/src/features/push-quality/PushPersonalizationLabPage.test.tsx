@@ -3,9 +3,11 @@ import {
   fireEvent,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
+import * as testCaseApi from '../tms/api/testCaseApi';
 import * as pushApi from './api';
 import { PushPersonalizationLabPage } from './PushPersonalizationLabPage';
 import { renderPushQualityTest } from './pushQualityTestHarness';
@@ -32,6 +34,11 @@ vi.mock('./api', () => ({
   recordPushPersonalizationOutcome: vi.fn(),
   recordPushPersonalizationSendEvent: vi.fn(),
   registerPushPersonalizationAction: vi.fn(),
+}));
+
+vi.mock('../tms/api/testCaseApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../tms/api/testCaseApi')>()),
+  getProjects: vi.fn(),
 }));
 
 const projectId = '10000000-0000-0000-0000-000000000001';
@@ -163,6 +170,9 @@ beforeEach(() => {
     activeTestCases: 0,
     draftTestCases: 0,
   }]);
+  vi.mocked(testCaseApi.getProjects).mockImplementation(async () => (
+    await pushApi.listPushEvaluationProjects()
+  ) as Awaited<ReturnType<typeof testCaseApi.getProjects>>);
   vi.mocked(pushApi.listPushUserContexts).mockResolvedValue([
     {
       id: contextOne,
@@ -280,6 +290,23 @@ afterEach(() => {
 });
 
 describe('PushPersonalizationLabPage', () => {
+  it('shows the product root before the current section in breadcrumbs', async () => {
+    renderPage();
+
+    await screen.findByRole('tab', { name: 'Персонализация' });
+    const breadcrumbs = screen.getByRole('navigation', {
+      name: 'Хлебные крошки',
+    });
+    const breadcrumbButtons = within(breadcrumbs).getAllByRole('button');
+
+    expect(breadcrumbButtons.map(button => button.textContent)).toEqual([
+      'Аудит push-контента',
+      'Персонализация',
+    ]);
+    expect(breadcrumbButtons[0].getAttribute('aria-current')).toBeNull();
+    expect(breadcrumbButtons[1].getAttribute('aria-current')).toBe('page');
+  });
+
   it('scopes idempotency to the binding and evaluates persisted arms', async () => {
     renderPage();
 

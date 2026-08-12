@@ -90,6 +90,22 @@ export const pushQualityKeys = {
   history: (projectId: string, page: number, pageSize: number) => (
     ['push-quality-history', projectId, page, pageSize] as const
   ),
+  systemHistoryRoot: () => (
+    ['push-quality-history', 'all'] as const
+  ),
+  systemHistory: (
+    projectSignature: string,
+    page: number,
+    pageSize: number,
+  ) => (
+    [
+      'push-quality-history',
+      'all',
+      projectSignature,
+      page,
+      pageSize,
+    ] as const
+  ),
   dashboardRoot: (runId: string) => (
     ['push-quality-dashboard', runId] as const
   ),
@@ -291,6 +307,7 @@ export const pushQualityMutationInvalidations = (
     case 'RUN_SNAPSHOT_APPLIED':
       return [
         pushQualityKeys.historyRoot(event.projectId),
+        pushQualityKeys.systemHistoryRoot(),
         pushQualityKeys.dashboardRoot(event.runId),
         pushQualityKeys.rowsRoot(event.runId),
         pushQualityKeys.sourceRowsRoot(event.runId),
@@ -304,6 +321,7 @@ export const pushQualityMutationInvalidations = (
         pushQualityKeys.rowRoot(event.runId, event.rowId),
         pushQualityKeys.run(event.runId),
         pushQualityKeys.historyRoot(event.projectId),
+        pushQualityKeys.systemHistoryRoot(),
         pushQualityKeys.dashboardRoot(event.runId),
         pushQualityKeys.rowsRoot(event.runId),
         pushQualityKeys.sourceRowsRoot(event.runId),
@@ -314,6 +332,7 @@ export const pushQualityMutationInvalidations = (
     case 'HISTORY_CHANGED':
       return [
         pushQualityKeys.historyRoot(event.projectId),
+        pushQualityKeys.systemHistoryRoot(),
         pushQualityKeys.operationalDashboardRoot(event.projectId),
         pushQualityKeys.trendsRoot(event.projectId),
         pushQualityKeys.compareRoot(event.projectId),

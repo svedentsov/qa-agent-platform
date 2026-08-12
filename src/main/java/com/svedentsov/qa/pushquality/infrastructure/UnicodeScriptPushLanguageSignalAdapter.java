@@ -2,12 +2,7 @@ package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.PushLanguageSignalPort;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ContentField;
-import com.svedentsov.qa.pushquality.domain.PushLanguageSignalContracts.ExpectedScript;
-import com.svedentsov.qa.pushquality.domain.PushLanguageSignalContracts.LanguageRelation;
-import com.svedentsov.qa.pushquality.domain.PushLanguageSignalContracts.LanguageSignal;
-import com.svedentsov.qa.pushquality.domain.PushLanguageSignalContracts.LanguageSignalRequest;
-import com.svedentsov.qa.pushquality.domain.PushLanguageSignalContracts.ObservedScript;
-import com.svedentsov.qa.pushquality.domain.PushLanguageSignalContracts.ScriptSignal;
+import com.svedentsov.qa.pushquality.domain.PushLanguageSignalContracts.*;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
@@ -26,7 +21,7 @@ import static com.svedentsov.qa.pushquality.domain.PushLanguageSignalContracts.S
  */
 @Component
 public final class UnicodeScriptPushLanguageSignalAdapter
-        implements PushLanguageSignalPort {
+    implements PushLanguageSignalPort {
 
     static final int MIN_LETTERS = 3;
     static final int MIXED_MIN_LETTERS_PER_SCRIPT = 3;
@@ -39,24 +34,24 @@ public final class UnicodeScriptPushLanguageSignalAdapter
         Counts descriptionCounts = count(request.content().description());
         Counts aggregateCounts = titleCounts.plus(descriptionCounts);
         ScriptSignal aggregate = signal(
-                ContentField.ROW,
-                aggregateCounts,
-                expected
+            ContentField.ROW,
+            aggregateCounts,
+            expected
         );
         return new LanguageSignal(
-                SIGNAL_VERSION,
-                SEMANTIC_TASK_TYPE,
-                request.expectedLocale(),
-                expected,
-                aggregate,
-                List.of(
-                        signal(ContentField.TITLE, titleCounts, expected),
-                        signal(
-                                ContentField.DESCRIPTION,
-                                descriptionCounts,
-                                expected
-                        )
+            SIGNAL_VERSION,
+            SEMANTIC_TASK_TYPE,
+            request.expectedLocale(),
+            expected,
+            aggregate,
+            List.of(
+                signal(ContentField.TITLE, titleCounts, expected),
+                signal(
+                    ContentField.DESCRIPTION,
+                    descriptionCounts,
+                    expected
                 )
+            )
         );
     }
 
@@ -69,27 +64,27 @@ public final class UnicodeScriptPushLanguageSignalAdapter
     }
 
     private static ScriptSignal signal(
-            ContentField field,
-            Counts counts,
-            ExpectedScript expected
+        ContentField field,
+        Counts counts,
+        ExpectedScript expected
     ) {
         ObservedScript observed = observed(counts);
         LanguageRelation relation = relation(expected, observed);
         return new ScriptSignal(
-                field,
-                observed,
-                relation,
-                counts.letters(),
-                counts.cyrillic(),
-                counts.latin(),
-                counts.other(),
-                counts.mixedTokens()
+            field,
+            observed,
+            relation,
+            counts.letters(),
+            counts.cyrillic(),
+            counts.latin(),
+            counts.other(),
+            counts.mixedTokens()
         );
     }
 
     private static LanguageRelation relation(
-            ExpectedScript expected,
-            ObservedScript observed
+        ExpectedScript expected,
+        ObservedScript observed
     ) {
         if (expected == ExpectedScript.UNSUPPORTED) {
             return LanguageRelation.UNSUPPORTED_LOCALE;
@@ -101,9 +96,9 @@ public final class UnicodeScriptPushLanguageSignalAdapter
             return LanguageRelation.MIXED_SCRIPT;
         }
         if ((expected == ExpectedScript.CYRILLIC
-                && observed == ObservedScript.CYRILLIC)
-                || (expected == ExpectedScript.LATIN
-                && observed == ObservedScript.LATIN)) {
+            && observed == ObservedScript.CYRILLIC)
+            || (expected == ExpectedScript.LATIN
+            && observed == ObservedScript.LATIN)) {
             return LanguageRelation.MATCH;
         }
         return LanguageRelation.POSSIBLE_MISMATCH;
@@ -117,7 +112,7 @@ public final class UnicodeScriptPushLanguageSignalAdapter
             return ObservedScript.MIXED_CYRILLIC_LATIN;
         }
         if (counts.cyrillic() >= counts.latin()
-                && counts.cyrillic() >= counts.other()) {
+            && counts.cyrillic() >= counts.other()) {
             return ObservedScript.CYRILLIC;
         }
         if (counts.latin() >= counts.other()) {
@@ -129,12 +124,12 @@ public final class UnicodeScriptPushLanguageSignalAdapter
     private static boolean materialMix(Counts counts) {
         int relevant = counts.cyrillic() + counts.latin();
         if (counts.cyrillic() < MIXED_MIN_LETTERS_PER_SCRIPT
-                || counts.latin() < MIXED_MIN_LETTERS_PER_SCRIPT) {
+            || counts.latin() < MIXED_MIN_LETTERS_PER_SCRIPT) {
             return false;
         }
         int minority = Math.min(counts.cyrillic(), counts.latin());
         return minority * 10_000L
-                >= relevant * (long) MIXED_MIN_SHARE_BASIS_POINTS;
+            >= relevant * (long) MIXED_MIN_SHARE_BASIS_POINTS;
     }
 
     private static Counts count(String source) {
@@ -167,7 +162,7 @@ public final class UnicodeScriptPushLanguageSignalAdapter
                     mixedTokenCounted = true;
                 }
             } else if (!Character.isDigit(codePoint)
-                    && !isCombiningMark(codePoint)) {
+                && !isCombiningMark(codePoint)) {
                 tokenMask = 0;
                 mixedTokenCounted = false;
             }
@@ -178,15 +173,15 @@ public final class UnicodeScriptPushLanguageSignalAdapter
     private static boolean isCombiningMark(int codePoint) {
         int type = Character.getType(codePoint);
         return type == Character.NON_SPACING_MARK
-                || type == Character.COMBINING_SPACING_MARK
-                || type == Character.ENCLOSING_MARK;
+            || type == Character.COMBINING_SPACING_MARK
+            || type == Character.ENCLOSING_MARK;
     }
 
     private record Counts(
-            int cyrillic,
-            int latin,
-            int other,
-            int mixedTokens
+        int cyrillic,
+        int latin,
+        int other,
+        int mixedTokens
     ) {
 
         int letters() {
@@ -195,10 +190,10 @@ public final class UnicodeScriptPushLanguageSignalAdapter
 
         Counts plus(Counts otherCounts) {
             return new Counts(
-                    cyrillic + otherCounts.cyrillic,
-                    latin + otherCounts.latin,
-                    other + otherCounts.other,
-                    mixedTokens + otherCounts.mixedTokens
+                cyrillic + otherCounts.cyrillic,
+                latin + otherCounts.latin,
+                other + otherCounts.other,
+                mixedTokens + otherCounts.mixedTokens
             );
         }
     }

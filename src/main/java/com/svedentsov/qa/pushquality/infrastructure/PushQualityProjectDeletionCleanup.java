@@ -6,11 +6,7 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 import java.io.IOException;
-import java.nio.file.FileVisitResult;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
+import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Objects;
 import java.util.UUID;
@@ -20,12 +16,12 @@ import java.util.UUID;
  */
 @Component
 public final class PushQualityProjectDeletionCleanup
-        implements ProjectDeletionCleanup {
+    implements ProjectDeletionCleanup {
 
     private final PushQualityStorageProperties properties;
 
     public PushQualityProjectDeletionCleanup(
-            PushQualityStorageProperties properties
+        PushQualityStorageProperties properties
     ) {
         this.properties = Objects.requireNonNull(properties, "properties");
     }
@@ -34,8 +30,8 @@ public final class PushQualityProjectDeletionCleanup
     public Mono<Void> deleteProjectStorage(UUID projectId) {
         Objects.requireNonNull(projectId, "projectId");
         return Mono.fromRunnable(() -> deleteProjectStorageBlocking(projectId))
-                .subscribeOn(Schedulers.boundedElastic())
-                .then();
+            .subscribeOn(Schedulers.boundedElastic())
+            .then();
     }
 
     private void deleteProjectStorageBlocking(UUID projectId) {
@@ -57,14 +53,14 @@ public final class PushQualityProjectDeletionCleanup
             }
         } catch (IOException exception) {
             throw new IllegalStateException(
-                    "Push Quality project storage cleanup failed",
-                    exception
+                "Push Quality project storage cleanup failed",
+                exception
             );
         }
     }
 
     private static void deleteDirectChild(Path parent, String childName)
-            throws IOException {
+        throws IOException {
         Path child = parent.resolve(childName).normalize();
         requireDirectChild(child, parent, "project storage");
         if (!Files.exists(child, LinkOption.NOFOLLOW_LINKS)) {
@@ -78,8 +74,8 @@ public final class PushQualityProjectDeletionCleanup
         Files.walkFileTree(child, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult visitFile(
-                    Path file,
-                    BasicFileAttributes attributes
+                Path file,
+                BasicFileAttributes attributes
             ) throws IOException {
                 Files.delete(file);
                 return FileVisitResult.CONTINUE;
@@ -87,8 +83,8 @@ public final class PushQualityProjectDeletionCleanup
 
             @Override
             public FileVisitResult postVisitDirectory(
-                    Path directory,
-                    IOException error
+                Path directory,
+                IOException error
             ) throws IOException {
                 if (error != null) {
                     throw error;
@@ -100,9 +96,9 @@ public final class PushQualityProjectDeletionCleanup
     }
 
     private static void requireDirectChild(
-            Path child,
-            Path parent,
-            String label
+        Path child,
+        Path parent,
+        String label
     ) {
         if (!parent.equals(child.getParent())) {
             throw new IllegalArgumentException(label + " escaped its boundary");
@@ -111,7 +107,7 @@ public final class PushQualityProjectDeletionCleanup
 
     private static void requireRealDirectory(Path path, String label) {
         if (Files.isSymbolicLink(path)
-                || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
             throw new IllegalArgumentException(label + " must be a real directory");
         }
     }

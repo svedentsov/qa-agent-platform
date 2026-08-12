@@ -7,11 +7,21 @@ const cloneColumns = <T,>(columns: ColumnDef<T>[]): ColumnDef<T>[] => (
   columns.map(column => ({ ...column }))
 );
 
+type UseTableSettingsOptions = {
+  columnOrderRevision?: number;
+};
+
+type StoredTableSettings<T> = TableSettings<T> & {
+  columnOrderRevision?: number;
+};
+
 export function useTableSettings<T>(
   tableId: string,
-  defaultColumns: ColumnDef<T>[]
+  defaultColumns: ColumnDef<T>[],
+  options: UseTableSettingsOptions = {},
 ) {
   const storageKey = `${STORAGE_KEY_PREFIX}${tableId}`;
+  const { columnOrderRevision } = options;
 
   const [settings, setSettings] = useState<TableSettings<T>>(() => ({
     columns: cloneColumns(defaultColumns),
@@ -22,7 +32,9 @@ export function useTableSettings<T>(
     try {
       const stored = localStorage.getItem(storageKey);
       if (stored) {
-        const parsed = JSON.parse(stored) as TableSettings<T>;
+        const parsed = JSON.parse(stored) as StoredTableSettings<T>;
+        const shouldAdoptDefaultOrder = columnOrderRevision !== undefined
+          && parsed.columnOrderRevision !== columnOrderRevision;
         // Merge с дефолтными значениями, чтобы новые свойства (например, align) применялись
         // Приоритет: дефолтные значения для новых свойств, сохранённые для пользовательских настроек
         const mergedColumns = defaultColumns.map(defaultCol => {
@@ -31,7 +43,9 @@ export function useTableSettings<T>(
             return {
               ...defaultCol,
               visible: storedCol.visible,
-              order: storedCol.order,
+              order: shouldAdoptDefaultOrder
+                ? defaultCol.order
+                : storedCol.order,
             };
           }
           return defaultCol;
@@ -42,17 +56,23 @@ export function useTableSettings<T>(
       console.error('Не удалось загрузить настройки таблицы:', e);
     }
     setIsLoaded(true);
-  }, [defaultColumns, storageKey]);
+  }, [columnOrderRevision, defaultColumns, storageKey]);
 
   useEffect(() => {
     if (isLoaded) {
       try {
-        localStorage.setItem(storageKey, JSON.stringify(settings));
+        const persistedSettings: StoredTableSettings<T> = {
+          ...settings,
+          ...(columnOrderRevision === undefined
+            ? {}
+            : { columnOrderRevision }),
+        };
+        localStorage.setItem(storageKey, JSON.stringify(persistedSettings));
       } catch (e) {
         console.error('Не удалось сохранить настройки таблицы:', e);
       }
     }
-  }, [settings, storageKey, isLoaded]);
+  }, [columnOrderRevision, settings, storageKey, isLoaded]);
 
   const toggleColumnVisibility = useCallback((key: string) => {
     setSettings(prev => ({

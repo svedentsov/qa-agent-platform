@@ -1,10 +1,10 @@
 package com.svedentsov.qa.pushquality.worker;
 
-import com.svedentsov.qa.pushquality.application.PushAgentOpsPublicationProcessor;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceOutcome;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceStatus;
 import com.svedentsov.qa.pushquality.application.PushAgentOpsPublicationPort.ClaimedPublication;
+import com.svedentsov.qa.pushquality.application.PushAgentOpsPublicationProcessor;
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort;
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.WorkerKind;
 import org.springframework.beans.factory.annotation.Autowired;

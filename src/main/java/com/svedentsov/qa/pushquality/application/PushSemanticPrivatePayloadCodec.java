@@ -7,14 +7,12 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimExt
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.FindingVerifyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.LanguageRelationOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.RemediationPlanOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneSafetyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ClaimVerificationCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.FindingVerifyTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.LanguageVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.RemediationTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ToneVerificationCandidate;
@@ -33,7 +31,7 @@ import java.util.Objects;
 public final class PushSemanticPrivatePayloadCodec {
 
     private static final String CODEC_VERSION =
-            "push-semantic-private-payload-json-v1";
+        "push-semantic-private-payload-json-v1";
 
     private final ObjectMapper mapper;
 
@@ -48,8 +46,8 @@ public final class PushSemanticPrivatePayloadCodec {
         envelope.put("taskType", input.taskType().name());
         if (input instanceof FindingVerifyTaskInput verification) {
             envelope.put(
-                    "candidateKind",
-                    candidateKind(verification.candidate())
+                "candidateKind",
+                candidateKind(verification.candidate())
             );
         }
         envelope.set("payload", mapper.valueToTree(input));
@@ -57,32 +55,24 @@ public final class PushSemanticPrivatePayloadCodec {
     }
 
     public SemanticTaskInput decodeInput(
-            SemanticTaskType expectedTaskType,
-            byte[] bytes
+        SemanticTaskType expectedTaskType,
+        byte[] bytes
     ) {
         JsonNode envelope = readEnvelope(
-                expectedTaskType,
-                bytes,
-                expectedTaskType == SemanticTaskType.FINDING_VERIFY
+            expectedTaskType,
+            bytes,
+            expectedTaskType == SemanticTaskType.FINDING_VERIFY
         );
         JsonNode payload = required(envelope, "payload");
         try {
             return switch (expectedTaskType) {
                 case CLAIM_EXTRACT, LANGUAGE_RELATION_EVALUATE,
-                        TONE_SAFETY_CLASSIFY ->
-                        mapper.treeToValue(payload, ContentTaskInput.class);
-                case CONFIGURABLE_EVALUATOR_EXECUTE ->
-                        mapper.treeToValue(
-                                payload,
-                                ConfigurableEvaluatorTaskInput.class
-                        );
-                case REMEDIATION_PLAN ->
-                        mapper.treeToValue(
-                                payload,
-                                RemediationTaskInput.class
-                        );
-                case FINDING_VERIFY ->
-                        decodeVerification(envelope, payload);
+                     TONE_SAFETY_CLASSIFY -> mapper.treeToValue(payload, ContentTaskInput.class);
+                case CONFIGURABLE_EVALUATOR_EXECUTE -> mapper.treeToValue(
+                    payload,
+                    ConfigurableEvaluatorTaskInput.class
+                );
+                case FINDING_VERIFY -> decodeVerification(envelope, payload);
             };
         } catch (Exception exception) {
             throw invalidPayload(exception);
@@ -99,33 +89,23 @@ public final class PushSemanticPrivatePayloadCodec {
     }
 
     public PushSemanticTaskOutput decodeOutput(
-            SemanticTaskType expectedTaskType,
-            byte[] bytes
+        SemanticTaskType expectedTaskType,
+        byte[] bytes
     ) {
         JsonNode payload = required(
-                readEnvelope(expectedTaskType, bytes, false),
-                "payload"
+            readEnvelope(expectedTaskType, bytes, false),
+            "payload"
         );
         try {
             return switch (expectedTaskType) {
-                case CLAIM_EXTRACT ->
-                        mapper.treeToValue(payload, ClaimExtractOutput.class);
-                case LANGUAGE_RELATION_EVALUATE ->
-                        mapper.treeToValue(
-                                payload,
-                                LanguageRelationOutput.class
-                        );
-                case TONE_SAFETY_CLASSIFY ->
-                        mapper.treeToValue(payload, ToneSafetyOutput.class);
-                case CONFIGURABLE_EVALUATOR_EXECUTE ->
-                        mapper.treeToValue(payload, ConfigurableEvaluatorOutput.class);
-                case FINDING_VERIFY ->
-                        mapper.treeToValue(payload, FindingVerifyOutput.class);
-                case REMEDIATION_PLAN ->
-                        mapper.treeToValue(
-                                payload,
-                                RemediationPlanOutput.class
-                        );
+                case CLAIM_EXTRACT -> mapper.treeToValue(payload, ClaimExtractOutput.class);
+                case LANGUAGE_RELATION_EVALUATE -> mapper.treeToValue(
+                    payload,
+                    LanguageRelationOutput.class
+                );
+                case TONE_SAFETY_CLASSIFY -> mapper.treeToValue(payload, ToneSafetyOutput.class);
+                case CONFIGURABLE_EVALUATOR_EXECUTE -> mapper.treeToValue(payload, ConfigurableEvaluatorOutput.class);
+                case FINDING_VERIFY -> mapper.treeToValue(payload, FindingVerifyOutput.class);
             };
         } catch (Exception exception) {
             throw invalidPayload(exception);
@@ -133,70 +113,70 @@ public final class PushSemanticPrivatePayloadCodec {
     }
 
     private FindingVerifyTaskInput decodeVerification(
-            JsonNode envelope,
-            JsonNode payload
+        JsonNode envelope,
+        JsonNode payload
     ) throws Exception {
         SemanticContentItem item = mapper.treeToValue(
-                required(payload, "item"),
-                SemanticContentItem.class
+            required(payload, "item"),
+            SemanticContentItem.class
         );
         JsonNode candidateNode = required(payload, "candidate");
         String candidateKind = text(envelope, "candidateKind");
         VerificationCandidate candidate = switch (candidateKind) {
             case "CLAIM" -> mapper.treeToValue(
-                    candidateNode,
-                    ClaimVerificationCandidate.class
+                candidateNode,
+                ClaimVerificationCandidate.class
             );
             case "LANGUAGE" -> mapper.treeToValue(
-                    candidateNode,
-                    LanguageVerificationCandidate.class
+                candidateNode,
+                LanguageVerificationCandidate.class
             );
             case "TONE" -> mapper.treeToValue(
-                    candidateNode,
-                    ToneVerificationCandidate.class
+                candidateNode,
+                ToneVerificationCandidate.class
             );
             default -> throw new IllegalArgumentException(
-                    "semantic verification candidate kind is invalid"
+                "semantic verification candidate kind is invalid"
             );
         };
         return new FindingVerifyTaskInput(item, candidate);
     }
 
     private JsonNode readEnvelope(
-            SemanticTaskType expectedTaskType,
-            byte[] bytes,
-            boolean candidateKindExpected
+        SemanticTaskType expectedTaskType,
+        byte[] bytes,
+        boolean candidateKindExpected
     ) {
         if (bytes == null
-                || bytes.length < 1
-                || bytes.length
-                > PushSemanticPrivateArtifactPort.MAX_PAYLOAD_BYTES) {
+            || bytes.length < 1
+            || bytes.length
+            > PushSemanticPrivateArtifactPort.MAX_PAYLOAD_BYTES) {
             throw new IllegalArgumentException(
-                    "private semantic payload size is invalid"
+                "private semantic payload size is invalid"
             );
         }
         try {
             JsonNode root = mapper.readTree(bytes);
             if (!(root instanceof ObjectNode)
-                    || root.size() != (candidateKindExpected ? 4 : 3)
-                    || candidateKindExpected != root.has("candidateKind")
-                    || !CODEC_VERSION.equals(
-                    text(root, "codecVersion")
+                || root.size() != (candidateKindExpected ? 4 : 3)
+                || candidateKindExpected != root.has("candidateKind")
+                || !CODEC_VERSION.equals(
+                text(root, "codecVersion")
             )
-                    || !expectedTaskType.name().equals(
-                    text(root, "taskType")
+                || !expectedTaskType.name().equals(
+                text(root, "taskType")
             )) {
                 throw new IllegalArgumentException(
-                        "private semantic payload envelope is invalid"
+                    "private semantic payload envelope is invalid"
                 );
             }
             root.fieldNames().forEachRemaining(field -> {
                 if (!field.equals("codecVersion")
-                        && !field.equals("taskType")
-                        && !field.equals("candidateKind")
-                        && !field.equals("payload")) {
+                    && !field.equals("taskType")
+                    && !field.equals("candidateKind")
+                    && !field.equals("payload")) {
                     throw new IllegalArgumentException(
-                            "private semantic payload field is invalid"
+                        "private semantic payload field is invalid"
                     );
                 }
             });
@@ -212,10 +192,10 @@ public final class PushSemanticPrivatePayloadCodec {
         try {
             byte[] bytes = mapper.writeValueAsBytes(value);
             if (bytes.length < 1
-                    || bytes.length
-                    > PushSemanticPrivateArtifactPort.MAX_PAYLOAD_BYTES) {
+                || bytes.length
+                > PushSemanticPrivateArtifactPort.MAX_PAYLOAD_BYTES) {
                 throw new IllegalArgumentException(
-                        "private semantic payload exceeds the storage bound"
+                    "private semantic payload exceeds the storage bound"
                 );
             }
             return bytes;
@@ -230,7 +210,7 @@ public final class PushSemanticPrivatePayloadCodec {
         JsonNode value = object.get(field);
         if (value == null || value.isNull()) {
             throw new IllegalArgumentException(
-                    "private semantic payload is incomplete"
+                "private semantic payload is incomplete"
             );
         }
         return value;
@@ -240,14 +220,14 @@ public final class PushSemanticPrivatePayloadCodec {
         JsonNode value = required(object, field);
         if (!value.isTextual()) {
             throw new IllegalArgumentException(
-                    "private semantic payload discriminator is invalid"
+                "private semantic payload discriminator is invalid"
             );
         }
         return value.textValue();
     }
 
     private static String candidateKind(
-            VerificationCandidate candidate
+        VerificationCandidate candidate
     ) {
         return switch (candidate) {
             case ClaimVerificationCandidate ignored -> "CLAIM";
@@ -257,11 +237,11 @@ public final class PushSemanticPrivatePayloadCodec {
     }
 
     private static IllegalArgumentException invalidPayload(
-            Exception exception
+        Exception exception
     ) {
         return new IllegalArgumentException(
-                "private semantic payload is invalid",
-                exception
+            "private semantic payload is invalid",
+            exception
         );
     }
 }

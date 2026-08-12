@@ -182,8 +182,8 @@ class PushSemanticCacheContractsTest {
                 SemanticTaskType.CLAIM_EXTRACT,
                 components()
         ).digest()).isEqualTo(
-                "ce57f82d193e9ad94f5c25ef180317d3"
-                        + "cb2dbe1de17f3c77c05d4f55e55100bd"
+                "2c1768742bc9edab67f41fa6895e57fea"
+                        + "998454d8ffa544032a9cf52d02c913e"
         );
     }
 

@@ -13,7 +13,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ClaimVer
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.FindingVerifyTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.LanguageVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.RemediationTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ReferenceEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
@@ -53,22 +52,22 @@ public final class PushSemanticPromptEnvelopeFactory {
     private static final int MAX_PHRASE_WINDOW_SEGMENTS = 7;
     private static final int MAX_PHRASE_WINDOW_CODE_POINTS = 160;
     private static final String MESSAGE_TYPE =
-            "SERVER_WRAPPED_UNTRUSTED_TASK_DATA";
+        "SERVER_WRAPPED_UNTRUSTED_TASK_DATA";
     private static final int MAX_PROFILE_INSTRUCTION_CODE_POINTS = 4_000;
     private static final ObjectMapper CANONICAL_JSON =
-            JsonMapper.builder()
-                    .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
-                    .build();
+        JsonMapper.builder()
+            .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+            .build();
 
     private final PushSemanticTaskContractRegistry taskContracts;
 
     @Autowired
     public PushSemanticPromptEnvelopeFactory(
-            PushSemanticTaskContractRegistry taskContracts
+        PushSemanticTaskContractRegistry taskContracts
     ) {
         this.taskContracts = Objects.requireNonNull(
-                taskContracts,
-                "taskContracts"
+            taskContracts,
+            "taskContracts"
         );
     }
 
@@ -77,63 +76,63 @@ public final class PushSemanticPromptEnvelopeFactory {
      * user message contains data only and cannot add evaluation rules.
      */
     public PromptEnvelope create(
-            UUID stageAttemptRef,
-            SemanticTaskInput taskInput,
-            ProfileTaskInstruction profileInstruction
+        UUID stageAttemptRef,
+        SemanticTaskInput taskInput,
+        ProfileTaskInstruction profileInstruction
     ) {
         UUID requiredAttemptRef = Objects.requireNonNull(
-                stageAttemptRef,
-                "stageAttemptRef"
+            stageAttemptRef,
+            "stageAttemptRef"
         );
         SemanticTaskInput requiredInput = Objects.requireNonNull(
-                taskInput,
-                "taskInput"
+            taskInput,
+            "taskInput"
         );
         ProfileTaskInstruction requiredInstruction = Objects.requireNonNull(
-                profileInstruction,
-                "profileInstruction"
+            profileInstruction,
+            "profileInstruction"
         );
         SemanticTaskContract contract = taskContracts.require(
-                requiredInput.taskType()
+            requiredInput.taskType()
         );
         ScopedOutputSchema responseSchema = taskContracts.responseSchema(
-                requiredInput
+            requiredInput
         );
         if (requiredInstruction.taskType() != contract.taskType()) {
             throw new IllegalArgumentException(
-                    "Profile task instruction type does not match input"
+                "Profile task instruction type does not match input"
             );
         }
         PlanningProjection planning = planningProjection(
-                contract,
-                requiredInput,
-                responseSchema
+            contract,
+            requiredInput,
+            responseSchema
         );
         String userMessage = planning.userMessage();
         String inputDigest = planning.inputDigest();
         String systemMessage = requiredInstruction.rawInstruction();
         String promptBindingDigest = requiredInstruction.promptDigest();
         String envelopeDigest = digest(
-                ENVELOPE_VERSION,
-                contract.taskType().name(),
-                contract.rubric().rubricDigest(),
-                responseSchema.schemaDigest(),
-                contract.securityPolicy().policyDigest(),
-                systemMessage,
-                requiredInstruction.versionBinding(),
-                promptBindingDigest,
-                requiredAttemptRef.toString(),
-                inputDigest
+            ENVELOPE_VERSION,
+            contract.taskType().name(),
+            contract.rubric().rubricDigest(),
+            responseSchema.schemaDigest(),
+            contract.securityPolicy().policyDigest(),
+            systemMessage,
+            requiredInstruction.versionBinding(),
+            promptBindingDigest,
+            requiredAttemptRef.toString(),
+            inputDigest
         );
         return new PromptEnvelope(
-                contract,
-                requiredAttemptRef,
-                systemMessage,
-                userMessage,
-                inputDigest,
-                envelopeDigest,
-                responseSchema,
-                requiredInstruction
+            contract,
+            requiredAttemptRef,
+            systemMessage,
+            userMessage,
+            inputDigest,
+            envelopeDigest,
+            responseSchema,
+            requiredInstruction
         );
     }
 
@@ -144,31 +143,31 @@ public final class PushSemanticPromptEnvelopeFactory {
      */
     PlanningProjection planningProjection(SemanticTaskInput taskInput) {
         SemanticTaskInput requiredInput = Objects.requireNonNull(
-                taskInput,
-                "taskInput"
+            taskInput,
+            "taskInput"
         );
         SemanticTaskContract contract = taskContracts.require(
-                requiredInput.taskType()
+            requiredInput.taskType()
         );
         return planningProjection(
-                contract,
-                requiredInput,
-                taskContracts.responseSchema(requiredInput)
+            contract,
+            requiredInput,
+            taskContracts.responseSchema(requiredInput)
         );
     }
 
     private static PlanningProjection planningProjection(
-            SemanticTaskContract contract,
-            SemanticTaskInput taskInput,
-            ScopedOutputSchema responseSchema
+        SemanticTaskContract contract,
+        SemanticTaskInput taskInput,
+        ScopedOutputSchema responseSchema
     ) {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("envelopeVersion", ENVELOPE_VERSION);
         root.put("messageType", MESSAGE_TYPE);
         root.put("semanticTaskType", contract.taskType().name());
         root.put(
-                "serverContract",
-                serverContract(contract, responseSchema)
+            "serverContract",
+            serverContract(contract, responseSchema)
         );
         root.put("untrustedData", taskData(taskInput));
         String canonicalUserMessage;
@@ -179,13 +178,13 @@ public final class PushSemanticPromptEnvelopeFactory {
         }
         String userMessage = canonicalUserMessage;
         if (userMessage.getBytes(StandardCharsets.UTF_8).length
-                > MAX_USER_MESSAGE_BYTES) {
+            > MAX_USER_MESSAGE_BYTES) {
             throw rejected(PromptViolation.PROMPT_SIZE_EXCEEDED);
         }
         return new PlanningProjection(
-                userMessage,
-                responseSchema,
-                digest(userMessage)
+            userMessage,
+            responseSchema,
+            digest(userMessage)
         );
     }
 
@@ -198,36 +197,36 @@ public final class PushSemanticPromptEnvelopeFactory {
      * request that was sent by an older attempt.</p>
      */
     boolean matchesHistoricalVersions(
-            PushSemanticBatchVersions versions,
-            SemanticTaskType taskType,
-            ProfileTaskInstruction profileInstruction
+        PushSemanticBatchVersions versions,
+        SemanticTaskType taskType,
+        ProfileTaskInstruction profileInstruction
     ) {
         PushSemanticBatchVersions required = Objects.requireNonNull(
-                versions,
-                "versions"
+            versions,
+            "versions"
         );
         SemanticTaskContract contract = taskContracts.require(
-                Objects.requireNonNull(taskType, "taskType")
+            Objects.requireNonNull(taskType, "taskType")
         );
         if (profileInstruction == null
-                || profileInstruction.taskType() != contract.taskType()) {
+            || profileInstruction.taskType() != contract.taskType()) {
             return false;
         }
         String promptVersion = profileInstruction.versionBinding();
         String promptDigest = profileInstruction.promptDigest();
         return required.promptVersion().equals(promptVersion)
-                && required.promptDigest().equals(promptDigest)
-                && required.rubricVersion().equals(
-                contract.rubric().rubricVersion()
+            && required.promptDigest().equals(promptDigest)
+            && required.rubricVersion().equals(
+            contract.rubric().rubricVersion()
         )
-                && required.rubricDigest().equals(
-                contract.rubric().rubricDigest()
+            && required.rubricDigest().equals(
+            contract.rubric().rubricDigest()
         )
-                && required.outputSchemaVersion().equals(
-                contract.outputSchema().outputContractVersion()
+            && required.outputSchemaVersion().equals(
+            contract.outputSchema().outputContractVersion()
         )
-                && required.outputSchemaDigest().equals(
-                contract.outputSchema().schemaDigest()
+            && required.outputSchemaDigest().equals(
+            contract.outputSchema().schemaDigest()
         );
     }
 
@@ -236,143 +235,136 @@ public final class PushSemanticPromptEnvelopeFactory {
             return false;
         }
         SemanticTaskContract canonical = taskContracts.require(
-                envelope.taskType()
+            envelope.taskType()
         );
         ProfileTaskInstruction instruction = envelope.profileInstruction();
         if (instruction == null
-                || instruction.taskType() != canonical.taskType()) {
+            || instruction.taskType() != canonical.taskType()) {
             return false;
         }
         String expectedSystemMessage = instruction.rawInstruction();
         String promptBindingDigest = instruction.promptDigest();
         String expectedInputDigest = digest(envelope.userMessage());
         if (canonical.taskType()
-                != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE) {
+            != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE) {
             ScopedOutputSchema expected = new ScopedOutputSchema(
-                    canonical.outputSchema().responseFormat(),
-                    canonical.outputSchema().schemaDigest()
+                canonical.outputSchema().responseFormat(),
+                canonical.outputSchema().schemaDigest()
             );
             if (!expected.equals(envelope.responseSchema())) {
                 return false;
             }
         }
         String expectedEnvelopeDigest = digest(
-                ENVELOPE_VERSION,
-                canonical.taskType().name(),
-                canonical.rubric().rubricDigest(),
-                envelope.responseSchema().schemaDigest(),
-                canonical.securityPolicy().policyDigest(),
-                expectedSystemMessage,
-                instruction.versionBinding(),
-                promptBindingDigest,
-                envelope.stageAttemptRef().toString(),
-                expectedInputDigest
+            ENVELOPE_VERSION,
+            canonical.taskType().name(),
+            canonical.rubric().rubricDigest(),
+            envelope.responseSchema().schemaDigest(),
+            canonical.securityPolicy().policyDigest(),
+            expectedSystemMessage,
+            instruction.versionBinding(),
+            promptBindingDigest,
+            envelope.stageAttemptRef().toString(),
+            expectedInputDigest
         );
         return envelope.taskContract() == canonical
-                && expectedSystemMessage.equals(
-                envelope.systemMessage()
+            && expectedSystemMessage.equals(
+            envelope.systemMessage()
         )
-                && expectedInputDigest.equals(envelope.inputDigest())
-                && expectedEnvelopeDigest.equals(
-                envelope.envelopeDigest()
-                );
+            && expectedInputDigest.equals(envelope.inputDigest())
+            && expectedEnvelopeDigest.equals(
+            envelope.envelopeDigest()
+        );
     }
 
     private static Map<String, Object> serverContract(
-            SemanticTaskContract contract,
-            ScopedOutputSchema responseSchema
+        SemanticTaskContract contract,
+        ScopedOutputSchema responseSchema
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put(
-                "outputContractVersion",
-                contract.outputSchema().outputContractVersion()
+            "outputContractVersion",
+            contract.outputSchema().outputContractVersion()
         );
         value.put(
-                "promptVersion",
-                contract.rubric().promptVersion()
+            "promptVersion",
+            contract.rubric().promptVersion()
         );
         value.put(
-                "rubricDigest",
-                contract.rubric().rubricDigest()
+            "rubricDigest",
+            contract.rubric().rubricDigest()
         );
         value.put(
-                "rubricVersion",
-                contract.rubric().rubricVersion()
+            "rubricVersion",
+            contract.rubric().rubricVersion()
         );
         value.put(
-                "schemaDigest",
-                responseSchema.schemaDigest()
+            "schemaDigest",
+            responseSchema.schemaDigest()
         );
         value.put(
-                "schemaName",
-                responseSchema.responseFormat().name()
+            "schemaName",
+            responseSchema.responseFormat().name()
         );
         value.put(
-                "securityPolicyDigest",
-                contract.securityPolicy().policyDigest()
+            "securityPolicyDigest",
+            contract.securityPolicy().policyDigest()
         );
         value.put(
-                "securityPolicyVersion",
-                contract.securityPolicy().policyVersion()
+            "securityPolicyVersion",
+            contract.securityPolicy().policyVersion()
         );
         return value;
     }
 
     private static Map<String, Object> taskData(
-            SemanticTaskInput input
+        SemanticTaskInput input
     ) {
         return switch (input) {
             case ContentTaskInput content -> Map.of(
-                    "items",
-                    content.items().stream()
-                            .map(item -> item(item, content.taskType()))
-                            .toList()
+                "items",
+                content.items().stream()
+                    .map(item -> item(item, content.taskType()))
+                    .toList()
             );
-            case ConfigurableEvaluatorTaskInput evaluator ->
-                    configurableEvaluatorTaskData(evaluator);
+            case ConfigurableEvaluatorTaskInput evaluator -> configurableEvaluatorTaskData(evaluator);
             case FindingVerifyTaskInput verification -> Map.of(
-                    "candidate",
-                    candidate(verification.candidate()),
-                    "item",
-                    item(verification.item())
-            );
-            case RemediationTaskInput remediation -> Map.of(
-                    "item",
-                    item(remediation.item()),
-                    "validatedFinding",
-                    finding(remediation.validatedFinding())
+                "candidate",
+                candidate(verification.candidate()),
+                "item",
+                item(verification.item())
             );
         };
     }
 
     private static Map<String, Object> configurableEvaluatorTaskData(
-            ConfigurableEvaluatorTaskInput input
+        ConfigurableEvaluatorTaskInput input
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("evaluatorVersion", input.evaluatorVersion());
         value.put(
-                "items",
-                input.items().stream()
-                        .map(PushSemanticPromptEnvelopeFactory
-                                .configurableEvaluatorItem(
-                                        input.runtimeConfiguration()
-                                ))
-                        .toList()
+            "items",
+            input.items().stream()
+                .map(PushSemanticPromptEnvelopeFactory
+                    .configurableEvaluatorItem(
+                        input.runtimeConfiguration()
+                    ))
+                .toList()
         );
         value.put("evaluatorGroup", input.evaluatorGroup().name());
         if (input.promptSelectionDigest() != null) {
             value.put(
-                    "promptSelectionDigest",
-                    input.promptSelectionDigest()
+                "promptSelectionDigest",
+                input.promptSelectionDigest()
             );
         }
         return Map.copyOf(value);
     }
 
     private static java.util.function.Function<ConfigurableEvaluatorItem,
-            Map<String, Object>> configurableEvaluatorItem(
-            com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-                    .RuntimeConfiguration configuration
+        Map<String, Object>> configurableEvaluatorItem(
+        com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+            .RuntimeConfiguration configuration
     ) {
         return item -> {
             Map<String, Object> value = new LinkedHashMap<>();
@@ -384,31 +376,31 @@ public final class PushSemanticPromptEnvelopeFactory {
                     case LOCALE -> item.content().locale();
                     case CAMPAIGN_TYPE -> item.content().campaignType();
                     case PROJECT_REFERENCE -> item.referenceMaterials().stream()
-                            .filter(material -> material.type()
-                                    == input.referenceType()
-                                    && material.versionRef().equals(
-                                    input.referenceVersionId().toString()
-                            ))
-                            .map(PushEvaluatorPromptInputProjection
-                                     ::promptReference)
-                            .toList();
+                        .filter(material -> material.type()
+                            == input.referenceType()
+                            && material.versionRef().equals(
+                            input.referenceVersionId().toString()
+                        ))
+                        .map(PushEvaluatorPromptInputProjection
+                            ::promptReference)
+                        .toList();
                 };
                 value.put(input.name(), resolved);
                 if (input.source()
-                        == com.svedentsov.qa.pushquality.domain
-                        .PushEvaluatorPromptContracts.InputSource.TITLE) {
+                    == com.svedentsov.qa.pushquality.domain
+                    .PushEvaluatorPromptContracts.InputSource.TITLE) {
                     evidence.put("title", evidenceIndex(
-                            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
-                            SemanticContentField.TITLE,
-                            item.content().title()
+                        SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                        SemanticContentField.TITLE,
+                        item.content().title()
                     ));
                 } else if (input.source()
-                        == com.svedentsov.qa.pushquality.domain
-                        .PushEvaluatorPromptContracts.InputSource.DESCRIPTION) {
+                    == com.svedentsov.qa.pushquality.domain
+                    .PushEvaluatorPromptContracts.InputSource.DESCRIPTION) {
                     evidence.put("description", evidenceIndex(
-                            SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
-                            SemanticContentField.DESCRIPTION,
-                            item.content().description()
+                        SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                        SemanticContentField.DESCRIPTION,
+                        item.content().description()
                     ));
                 }
             });
@@ -421,77 +413,77 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private static Map<String, Object> item(
-            SemanticContentItem item
+        SemanticContentItem item
     ) {
         return item(item, null);
     }
 
     private static Map<String, Object> item(
-            SemanticContentItem item,
-            SemanticTaskType taskType
+        SemanticContentItem item,
+        SemanticTaskType taskType
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("campaignType", item.campaignType());
         value.put("contentHash", item.contentHash());
         value.put("description", item.description());
         value.put("evidenceIndex", Map.of(
-                "description", evidenceIndex(
-                        taskType,
-                        SemanticContentField.DESCRIPTION,
-                        item.description()
-                ),
-                "title", evidenceIndex(
-                        taskType,
-                        SemanticContentField.TITLE,
-                        item.title()
-                )
+            "description", evidenceIndex(
+                taskType,
+                SemanticContentField.DESCRIPTION,
+                item.description()
+            ),
+            "title", evidenceIndex(
+                taskType,
+                SemanticContentField.TITLE,
+                item.title()
+            )
         ));
         value.put(
-                "deterministicSignals",
-                item.deterministicSignals()
+            "deterministicSignals",
+            item.deterministicSignals()
         );
         if (taskType == SemanticTaskType.LANGUAGE_RELATION_EVALUATE) {
             value.put(
-                    "deterministicEvidenceHints",
-                    PushSemanticDeterministicSignalEnricher.evidenceHints(
-                                    item.deterministicSignals(),
-                                    item.locale(),
-                                    item.title(),
-                                    item.description()
-                            ).stream()
-                            .map(PushSemanticPromptEnvelopeFactory
-                                    ::deterministicEvidenceHint)
-                            .toList()
+                "deterministicEvidenceHints",
+                PushSemanticDeterministicSignalEnricher.evidenceHints(
+                        item.deterministicSignals(),
+                        item.locale(),
+                        item.title(),
+                        item.description()
+                    ).stream()
+                    .map(PushSemanticPromptEnvelopeFactory
+                        ::deterministicEvidenceHint)
+                    .toList()
             );
         } else if (taskType == SemanticTaskType.CLAIM_EXTRACT) {
             value.put(
-                    "deterministicEvidenceHints",
-                    PushSemanticDeterministicClaimEvidenceScanner
-                            .scan(item).stream()
-                            .map(PushSemanticPromptEnvelopeFactory
-                                    ::claimEvidenceHint)
-                            .toList()
+                "deterministicEvidenceHints",
+                PushSemanticDeterministicClaimEvidenceScanner
+                    .scan(item).stream()
+                    .map(PushSemanticPromptEnvelopeFactory
+                        ::claimEvidenceHint)
+                    .toList()
             );
         }
         value.put("itemRef", item.itemRef());
         value.put("locale", item.locale());
         value.put(
-                "platformProfileVersion",
-                item.platformProfileVersion()
+            "platformProfileVersion",
+            item.platformProfileVersion()
         );
         value.put(
-                "referenceEvidence",
-                item.referenceEvidence().stream()
-                        .map(PushSemanticPromptEnvelopeFactory
-                                ::referenceEvidence)
-                        .toList()
+            "referenceEvidence",
+            item.referenceEvidence().stream()
+                .map(PushSemanticPromptEnvelopeFactory
+                    ::referenceEvidence)
+                .toList()
         );
         value.put("title", item.title());
         return value;
     }
 
     private static Map<String, Object> deterministicEvidenceHint(
-            DeterministicEvidenceHint hint
+        DeterministicEvidenceHint hint
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("endCodePoint", hint.endCodePoint());
@@ -503,8 +495,8 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private static Map<String, Object> claimEvidenceHint(
-            PushSemanticDeterministicClaimEvidenceScanner
-                    .ClaimEvidenceHint hint
+        PushSemanticDeterministicClaimEvidenceScanner
+            .ClaimEvidenceHint hint
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("claimType", hint.claimType().name());
@@ -518,7 +510,7 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private static Map<String, Object> referenceEvidence(
-            ReferenceEvidence evidence
+        ReferenceEvidence evidence
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("evidenceRef", evidence.evidenceRef());
@@ -531,28 +523,28 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private static Map<String, Object> evidenceIndex(
-            SemanticTaskType taskType,
-            SemanticContentField field,
-            String source
+        SemanticTaskType taskType,
+        SemanticContentField field,
+        String source
     ) {
         if (taskType != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE) {
             return legacyEvidenceIndex(source);
         }
         PushSemanticEvidenceIndex.FieldIndex index =
-                PushSemanticEvidenceIndex.index(field, source);
+            PushSemanticEvidenceIndex.index(field, source);
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("codePointLength", index.codePointLength());
         value.put("complete", index.complete());
         value.put(
-                "phraseWindows",
-                index.phraseWindows().stream()
-                        .map(PushSemanticPromptEnvelopeFactory
-                                ::evidenceWindow)
-                        .toList()
+            "phraseWindows",
+            index.phraseWindows().stream()
+                .map(PushSemanticPromptEnvelopeFactory
+                    ::evidenceWindow)
+                .toList()
         );
         value.put(
-                "phraseWindowsComplete",
-                index.phraseWindowsComplete()
+            "phraseWindowsComplete",
+            index.phraseWindowsComplete()
         );
         return value;
     }
@@ -560,58 +552,58 @@ public final class PushSemanticPromptEnvelopeFactory {
     private static Map<String, Object> legacyEvidenceIndex(String source) {
         int codePointLength = source.codePointCount(0, source.length());
         boolean complete = codePointLength
-                <= MAX_INDEXED_FIELD_CODE_POINTS;
+            <= MAX_INDEXED_FIELD_CODE_POINTS;
         List<Map<String, Object>> segments = complete
-                ? legacyEvidenceSegments(source, codePointLength)
-                : List.of();
+            ? legacyEvidenceSegments(source, codePointLength)
+            : List.of();
         LegacyPhraseWindowIndex phraseWindows = complete
-                ? legacyEvidencePhraseWindows(source, segments)
-                : new LegacyPhraseWindowIndex(List.of(), false);
+            ? legacyEvidencePhraseWindows(source, segments)
+            : new LegacyPhraseWindowIndex(List.of(), false);
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("codePointLength", codePointLength);
         value.put("complete", complete);
         value.put("phraseWindows", phraseWindows.windows());
         value.put(
-                "phraseWindowsComplete",
-                phraseWindows.complete()
+            "phraseWindowsComplete",
+            phraseWindows.complete()
         );
         value.put("segments", segments);
         return value;
     }
 
     private static LegacyPhraseWindowIndex legacyEvidencePhraseWindows(
-            String source,
-            List<Map<String, Object>> segments
+        String source,
+        List<Map<String, Object>> segments
     ) {
         List<Map<String, Object>> windows = new java.util.ArrayList<>();
         for (int start = 0; start < segments.size(); start++) {
             String first = (String) segments.get(start).get("excerpt");
             if (first.isEmpty()
-                    || legacyCodePointClass(first.codePointAt(0)) != 1) {
+                || legacyCodePointClass(first.codePointAt(0)) != 1) {
                 continue;
             }
             int maximumEnd = Math.min(
-                    segments.size() - 1,
-                    start + MAX_PHRASE_WINDOW_SEGMENTS - 1
+                segments.size() - 1,
+                start + MAX_PHRASE_WINDOW_SEGMENTS - 1
             );
             for (int end = start + 1; end <= maximumEnd; end++) {
                 String last = (String) segments.get(end).get("excerpt");
                 if (last.isEmpty()
-                        || legacyCodePointClass(last.codePointAt(0)) == 0) {
+                    || legacyCodePointClass(last.codePointAt(0)) == 0) {
                     continue;
                 }
                 int startCodePoint = (int) segments.get(start)
-                        .get("startCodePoint");
+                    .get("startCodePoint");
                 int endCodePoint = (int) segments.get(end)
-                        .get("endCodePoint");
+                    .get("endCodePoint");
                 if (endCodePoint - startCodePoint
-                        > MAX_PHRASE_WINDOW_CODE_POINTS) {
+                    > MAX_PHRASE_WINDOW_CODE_POINTS) {
                     break;
                 }
                 windows.add(legacyEvidenceSegment(
-                        source,
-                        startCodePoint,
-                        endCodePoint
+                    source,
+                    startCodePoint,
+                    endCodePoint
                 ));
                 if (windows.size() == MAX_PHRASE_WINDOWS) {
                     return new LegacyPhraseWindowIndex(windows, false);
@@ -622,8 +614,8 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private static List<Map<String, Object>> legacyEvidenceSegments(
-            String source,
-            int codePointLength
+        String source,
+        int codePointLength
     ) {
         if (codePointLength == 0) {
             return List.of();
@@ -634,30 +626,30 @@ public final class PushSemanticPromptEnvelopeFactory {
         for (int offset = 1; offset < codePointLength; offset++) {
             int utf16Offset = source.offsetByCodePoints(0, offset);
             int currentClass = legacyCodePointClass(
-                    source.codePointAt(utf16Offset)
+                source.codePointAt(utf16Offset)
             );
             if (currentClass != previousClass) {
                 result.add(legacyEvidenceSegment(
-                        source,
-                        segmentStart,
-                        offset
+                    source,
+                    segmentStart,
+                    offset
                 ));
                 segmentStart = offset;
                 previousClass = currentClass;
             }
         }
         result.add(legacyEvidenceSegment(
-                source,
-                segmentStart,
-                codePointLength
+            source,
+            segmentStart,
+            codePointLength
         ));
         return List.copyOf(result);
     }
 
     private static Map<String, Object> legacyEvidenceSegment(
-            String source,
-            int startCodePoint,
-            int endCodePoint
+        String source,
+        int startCodePoint,
+        int endCodePoint
     ) {
         int start = source.offsetByCodePoints(0, startCodePoint);
         int end = source.offsetByCodePoints(0, endCodePoint);
@@ -679,17 +671,17 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private static List<Object> evidenceWindow(
-            EvidenceSpan window
+        EvidenceSpan window
     ) {
         return List.of(
-                window.startCodePoint(),
-                window.endCodePoint(),
-                window.excerpt()
+            window.startCodePoint(),
+            window.endCodePoint(),
+            window.excerpt()
         );
     }
 
     private static Map<String, Object> evidenceSegment(
-            PushSemanticEvidenceIndex.Segment segment
+        PushSemanticEvidenceIndex.Segment segment
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("endCodePoint", segment.endCodePoint());
@@ -699,8 +691,8 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private record LegacyPhraseWindowIndex(
-            List<Map<String, Object>> windows,
-            boolean complete
+        List<Map<String, Object>> windows,
+        boolean complete
     ) {
 
         private LegacyPhraseWindowIndex {
@@ -709,53 +701,53 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private static Map<String, Object> candidate(
-            VerificationCandidate candidate
+        VerificationCandidate candidate
     ) {
         Map<String, Object> value = candidateBinding(candidate);
         switch (candidate) {
             case ClaimVerificationCandidate claim -> {
                 value.put("candidateType", "CLAIM");
                 value.put(
-                        "claimType",
-                        claim.candidate().claimType().name()
+                    "claimType",
+                    claim.candidate().claimType().name()
                 );
                 value.put(
-                        "normalizedLiteral",
-                        claim.candidate().normalizedLiteral()
+                    "normalizedLiteral",
+                    claim.candidate().normalizedLiteral()
                 );
                 value.put(
-                        "rationaleCode",
-                        claim.candidate().rationaleCode().name()
+                    "rationaleCode",
+                    claim.candidate().rationaleCode().name()
                 );
             }
             case LanguageVerificationCandidate language -> {
                 value.put("candidateType", "LANGUAGE_RELATION");
                 value.put(
-                        "dimension",
-                        language.candidate().dimension().name()
+                    "dimension",
+                    language.candidate().dimension().name()
                 );
                 value.put(
-                        "ordinalValue",
-                        language.candidate().ordinalValue()
+                    "ordinalValue",
+                    language.candidate().ordinalValue()
                 );
                 value.put(
-                        "rationaleCode",
-                        language.candidate().rationaleCode().name()
+                    "rationaleCode",
+                    language.candidate().rationaleCode().name()
                 );
                 value.put(
-                        "ruleCode",
-                        language.candidate().ruleCode().name()
+                    "ruleCode",
+                    language.candidate().ruleCode().name()
                 );
             }
             case ToneVerificationCandidate tone -> {
                 value.put("candidateType", "TONE_SAFETY");
                 value.put(
-                        "category",
-                        tone.candidate().category().name()
+                    "category",
+                    tone.candidate().category().name()
                 );
                 value.put(
-                        "rationaleCode",
-                        tone.candidate().rationaleCode().name()
+                    "rationaleCode",
+                    tone.candidate().rationaleCode().name()
                 );
             }
         }
@@ -763,7 +755,7 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private static Map<String, Object> candidateBinding(
-            VerificationCandidate candidate
+        VerificationCandidate candidate
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("candidateRef", candidate.candidateRef());
@@ -774,7 +766,7 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private static Map<String, Object> finding(
-            ValidatedFindingInput finding
+        ValidatedFindingInput finding
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("candidateRef", finding.candidateRef());
@@ -783,8 +775,8 @@ public final class PushSemanticPromptEnvelopeFactory {
         value.put("findingRef", finding.findingRef());
         value.put("itemRef", finding.itemRef());
         value.put(
-                "referenceEvidenceAvailable",
-                finding.referenceEvidenceAvailable()
+            "referenceEvidenceAvailable",
+            finding.referenceEvidenceAvailable()
         );
         value.put("ruleCode", finding.ruleCode());
         return value;
@@ -800,7 +792,7 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     private static PromptEnvelopeRejectedException rejected(
-            PromptViolation violation
+        PromptViolation violation
     ) {
         return new PromptEnvelopeRejectedException(violation);
     }
@@ -811,34 +803,34 @@ public final class PushSemanticPromptEnvelopeFactory {
             for (String value : values) {
                 byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
                 digest.update(ByteBuffer.allocate(Integer.BYTES)
-                        .putInt(bytes.length)
-                        .array());
+                    .putInt(bytes.length)
+                    .array());
                 digest.update(bytes);
             }
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not fingerprint semantic prompt envelope",
-                    exception
+                "Could not fingerprint semantic prompt envelope",
+                exception
             );
         }
     }
 
     record PlanningProjection(
-            String userMessage,
-            ScopedOutputSchema responseSchema,
-            String inputDigest
+        String userMessage,
+        ScopedOutputSchema responseSchema,
+        String inputDigest
     ) {
 
         PlanningProjection {
             userMessage = Objects.requireNonNull(userMessage, "userMessage");
             responseSchema = Objects.requireNonNull(
-                    responseSchema,
-                    "responseSchema"
+                responseSchema,
+                "responseSchema"
             );
             if (!digest(userMessage).equals(inputDigest)) {
                 throw new IllegalArgumentException(
-                        "Planning projection digest mismatch"
+                    "Planning projection digest mismatch"
                 );
             }
         }
@@ -846,9 +838,9 @@ public final class PushSemanticPromptEnvelopeFactory {
         @Override
         public String toString() {
             return "PlanningProjection[inputDigest=" + inputDigest
-                    + ", responseSchemaDigest="
-                    + responseSchema.schemaDigest()
-                    + ", untrustedData=[REDACTED]]";
+                + ", responseSchemaDigest="
+                + responseSchema.schemaDigest()
+                + ", untrustedData=[REDACTED]]";
         }
     }
 
@@ -859,20 +851,20 @@ public final class PushSemanticPromptEnvelopeFactory {
     }
 
     public static final class PromptEnvelopeRejectedException
-            extends IllegalArgumentException {
+        extends IllegalArgumentException {
 
         private final PromptViolation violation;
 
         private PromptEnvelopeRejectedException(
-                PromptViolation violation
+            PromptViolation violation
         ) {
             super(
-                    "semantic prompt envelope rejected: "
-                            + violation.name()
+                "semantic prompt envelope rejected: "
+                    + violation.name()
             );
             this.violation = Objects.requireNonNull(
-                    violation,
-                    "violation"
+                violation,
+                "violation"
             );
         }
 
@@ -893,46 +885,46 @@ public final class PushSemanticPromptEnvelopeFactory {
         private final ProfileTaskInstruction profileInstruction;
 
         private PromptEnvelope(
-                SemanticTaskContract taskContract,
-                UUID stageAttemptRef,
-                String systemMessage,
-                String userMessage,
-                String inputDigest,
-                String envelopeDigest,
-                ScopedOutputSchema responseSchema,
-                ProfileTaskInstruction profileInstruction
+            SemanticTaskContract taskContract,
+            UUID stageAttemptRef,
+            String systemMessage,
+            String userMessage,
+            String inputDigest,
+            String envelopeDigest,
+            ScopedOutputSchema responseSchema,
+            ProfileTaskInstruction profileInstruction
         ) {
             this.taskContract = Objects.requireNonNull(
-                    taskContract,
-                    "taskContract"
+                taskContract,
+                "taskContract"
             );
             this.stageAttemptRef = Objects.requireNonNull(
-                    stageAttemptRef,
-                    "stageAttemptRef"
+                stageAttemptRef,
+                "stageAttemptRef"
             );
             this.systemMessage = Objects.requireNonNull(
-                    systemMessage,
-                    "systemMessage"
+                systemMessage,
+                "systemMessage"
             );
             this.userMessage = Objects.requireNonNull(
-                    userMessage,
-                    "userMessage"
+                userMessage,
+                "userMessage"
             );
             this.inputDigest = Objects.requireNonNull(
-                    inputDigest,
-                    "inputDigest"
+                inputDigest,
+                "inputDigest"
             );
             this.envelopeDigest = Objects.requireNonNull(
-                    envelopeDigest,
-                    "envelopeDigest"
+                envelopeDigest,
+                "envelopeDigest"
             );
             this.responseSchema = Objects.requireNonNull(
-                    responseSchema,
-                    "responseSchema"
+                responseSchema,
+                "responseSchema"
             );
             this.profileInstruction = Objects.requireNonNull(
-                    profileInstruction,
-                    "profileInstruction"
+                profileInstruction,
+                "profileInstruction"
             );
         }
 
@@ -983,103 +975,107 @@ public final class PushSemanticPromptEnvelopeFactory {
         @Override
         public String toString() {
             return "PromptEnvelope[taskType="
-                    + taskType()
-                    + ", stageAttemptRef="
-                    + stageAttemptRef
-                    + ", inputDigest="
-                    + inputDigest
-                    + ", envelopeDigest="
-                    + envelopeDigest
-                    + "]";
+                + taskType()
+                + ", stageAttemptRef="
+                + stageAttemptRef
+                + ", inputDigest="
+                + inputDigest
+                + ", envelopeDigest="
+                + envelopeDigest
+                + "]";
         }
     }
 
-    /** Exact trusted binding of an editable prompt to one semantic task. */
+    /**
+     * Exact trusted binding of an editable prompt to one semantic task.
+     */
     public record ProfileTaskInstruction(
-            SemanticTaskType taskType,
-            String versionBinding,
-            String rawInstruction,
-            String rawUserInstruction,
-            String promptDigest,
-            ModelConfiguration modelConfiguration
+        SemanticTaskType taskType,
+        String versionBinding,
+        String rawInstruction,
+        String rawUserInstruction,
+        String promptDigest,
+        ModelConfiguration modelConfiguration
     ) {
 
         public ProfileTaskInstruction {
             taskType = Objects.requireNonNull(taskType, "taskType");
             modelConfiguration = modelConfiguration == null
-                    ? ModelConfiguration.DEFAULT
-                    : modelConfiguration;
+                ? ModelConfiguration.DEFAULT
+                : modelConfiguration;
             versionBinding = requiredInstructionText(
-                    versionBinding,
-                    "versionBinding",
-                    160
+                versionBinding,
+                "versionBinding",
+                160
             );
             rawInstruction = requiredInstructionText(
-                    rawInstruction,
-                    "rawInstruction",
-                    MAX_PROFILE_INSTRUCTION_CODE_POINTS
+                rawInstruction,
+                "rawInstruction",
+                MAX_PROFILE_INSTRUCTION_CODE_POINTS
             );
             if (rawInstruction.codePointCount(0, rawInstruction.length())
-                    > MAX_PROFILE_INSTRUCTION_CODE_POINTS) {
+                > MAX_PROFILE_INSTRUCTION_CODE_POINTS) {
                 throw new IllegalArgumentException(
-                        "rawInstruction exceeds the profile prompt limit"
+                    "rawInstruction exceeds the profile prompt limit"
                 );
             }
             if (rawUserInstruction != null) {
                 throw new IllegalArgumentException(
-                        "Only one visible evaluator prompt is supported"
+                    "Only one visible evaluator prompt is supported"
                 );
             }
             String exactDigest = rawSha256(rawInstruction);
             boolean evaluatorLineageDigest = versionBinding.startsWith(
-                    "evaluator-set:"
+                "evaluator-set:"
             ) || versionBinding.startsWith("evaluator-version:");
             if (promptDigest == null
-                    || !promptDigest.matches("[0-9a-f]{64}")
-                    || (!promptDigest.equals(exactDigest)
-                    && !evaluatorLineageDigest)) {
+                || !promptDigest.matches("[0-9a-f]{64}")
+                || (!promptDigest.equals(exactDigest)
+                && !evaluatorLineageDigest)) {
                 throw new IllegalArgumentException(
-                        "promptDigest does not match profile prompt material"
+                    "promptDigest does not match profile prompt material"
                 );
             }
         }
 
         public ProfileTaskInstruction(
-                SemanticTaskType taskType,
-                String versionBinding,
-                String rawInstruction,
-                String rawUserInstruction,
-                String promptDigest
+            SemanticTaskType taskType,
+            String versionBinding,
+            String rawInstruction,
+            String rawUserInstruction,
+            String promptDigest
         ) {
             this(
-                    taskType, versionBinding, rawInstruction,
-                    rawUserInstruction, promptDigest,
-                    ModelConfiguration.DEFAULT
+                taskType, versionBinding, rawInstruction,
+                rawUserInstruction, promptDigest,
+                ModelConfiguration.DEFAULT
             );
         }
 
-        /** Convenience constructor for one exact stored system prompt. */
+        /**
+         * Convenience constructor for one exact stored system prompt.
+         */
         public ProfileTaskInstruction(
-                SemanticTaskType taskType,
-                String versionBinding,
-                String rawInstruction,
-                String promptDigest
+            SemanticTaskType taskType,
+            String versionBinding,
+            String rawInstruction,
+            String promptDigest
         ) {
             this(
-                    taskType,
-                    versionBinding,
-                    rawInstruction,
-                    null,
-                    promptDigest,
-                    ModelConfiguration.DEFAULT
+                taskType,
+                versionBinding,
+                rawInstruction,
+                null,
+                promptDigest,
+                ModelConfiguration.DEFAULT
             );
         }
     }
 
     private static String requiredInstructionText(
-            String value,
-            String field,
-            int maximum
+        String value,
+        String field,
+        int maximum
     ) {
         if (value == null || value.isBlank() || value.length() > maximum) {
             throw new IllegalArgumentException(field + " is invalid");
@@ -1090,14 +1086,14 @@ public final class PushSemanticPromptEnvelopeFactory {
     static String rawSha256(String value) {
         try {
             return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(
-                            value.getBytes(StandardCharsets.UTF_8)
-                    )
+                MessageDigest.getInstance("SHA-256").digest(
+                    value.getBytes(StandardCharsets.UTF_8)
+                )
             );
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not fingerprint profile task instruction",
-                    exception
+                "Could not fingerprint profile task instruction",
+                exception
             );
         }
     }

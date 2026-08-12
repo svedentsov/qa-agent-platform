@@ -48,9 +48,9 @@ export const PushEvaluatorLibraryPage = lazyNamedPage(() => import('../features/
 export const PushEvaluatorDetailPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorDetailPage'), 'PushEvaluatorDetailPage');
 export const PushQualityRowPage = lazyNamedPage(() => import('../features/push-quality/PushQualityRowPage'), 'PushQualityRowPage');
 export const PushOperationalDashboardPage = lazyNamedPage(() => import('../features/push-quality/PushOperationalDashboardPage'), 'PushOperationalDashboardPage');
+export const PushOperationsOverviewPage = lazyNamedPage(() => import('../features/push-quality/PushOperationsOverviewPage'), 'PushOperationsOverviewPage');
 export const PushReferenceSnapshotsPage = lazyNamedPage(() => import('../features/push-quality/PushReferenceSnapshotsPage'), 'PushReferenceSnapshotsPage');
 export const PushDictionariesPage = lazyNamedPage(() => import('../features/push-quality/PushDictionariesPage'), 'PushDictionariesPage');
-export const PushEvaluatorTemplatesPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorTemplatesPage'), 'PushEvaluatorTemplatesPage');
 export const PushPersonalizationLabPage = lazyNamedPage(() => import('../features/push-quality/PushPersonalizationLabPage'), 'PushPersonalizationLabPage');
 
 export const ScenarioBuilderPage = lazyNamedPage(() => import('../features/agentops/scenario-builder'), 'ScenarioBuilderPage');

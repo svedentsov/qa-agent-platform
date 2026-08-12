@@ -24,30 +24,29 @@ import java.util.Set;
  */
 public final class PushSemanticPromptContracts {
 
-    public static final String ENVELOPE_VERSION =
-            "push-semantic-untrusted-data-v7";
+    public static final String ENVELOPE_VERSION = "push-semantic-untrusted-data-v7";
     private static final int MAX_SOURCE_FIELD_BYTES = 32_768;
 
     private PushSemanticPromptContracts() {
     }
 
     public sealed interface SemanticTaskInput
-            permits ContentTaskInput, ConfigurableEvaluatorTaskInput,
-            FindingVerifyTaskInput, RemediationTaskInput {
+        permits ContentTaskInput, ConfigurableEvaluatorTaskInput,
+        FindingVerifyTaskInput {
 
         SemanticTaskType taskType();
     }
 
     public record SemanticContentItem(
-            String itemRef,
-            String contentHash,
-            String locale,
-            String campaignType,
-            String platformProfileVersion,
-            String title,
-            String description,
-            List<String> deterministicSignals,
-            List<ReferenceEvidence> referenceEvidence
+        String itemRef,
+        String contentHash,
+        String locale,
+        String campaignType,
+        String platformProfileVersion,
+        String title,
+        String description,
+        List<String> deterministicSignals,
+        List<ReferenceEvidence> referenceEvidence
     ) {
 
         public SemanticContentItem {
@@ -55,71 +54,71 @@ public final class PushSemanticPromptContracts {
             contentHash = hash(contentHash, "contentHash");
             locale = languageTag(locale);
             campaignType = boundedCode(
-                    campaignType,
-                    "campaignType"
+                campaignType,
+                "campaignType"
             );
             platformProfileVersion = version(
-                    platformProfileVersion,
-                    "platformProfileVersion"
+                platformProfileVersion,
+                "platformProfileVersion"
             );
             title = sourceText(title, "title");
             description = sourceText(description, "description");
             deterministicSignals = machineCodes(
-                    deterministicSignals,
-                    32,
-                    "deterministicSignals"
+                deterministicSignals,
+                32,
+                "deterministicSignals"
             );
             referenceEvidence = boundedReferenceEvidence(
-                    referenceEvidence
+                referenceEvidence
             );
         }
 
         public SemanticContentItem(
-                String itemRef,
-                String contentHash,
-                String locale,
-                String campaignType,
-                String platformProfileVersion,
-                String title,
-                String description,
-                List<String> deterministicSignals
+            String itemRef,
+            String contentHash,
+            String locale,
+            String campaignType,
+            String platformProfileVersion,
+            String title,
+            String description,
+            List<String> deterministicSignals
         ) {
             this(
-                    itemRef,
-                    contentHash,
-                    locale,
-                    campaignType,
-                    platformProfileVersion,
-                    title,
-                    description,
-                    deterministicSignals,
-                    List.of()
+                itemRef,
+                contentHash,
+                locale,
+                campaignType,
+                platformProfileVersion,
+                title,
+                description,
+                deterministicSignals,
+                List.of()
             );
         }
 
         @Override
         public String toString() {
             return "SemanticContentItem[itemRef=" + itemRef
-                    + ", contentHash=" + contentHash
-                    + ", locale=" + locale
-                    + ", campaignType=" + campaignType
-                    + ", platformProfileVersion="
-                    + platformProfileVersion
-                    + ", deterministicSignals="
-                    + deterministicSignals
-                    + ", referenceEvidenceCount="
-                    + referenceEvidence.size()
-                    + ", privateContent=[REDACTED]]";
+                + ", contentHash=" + contentHash
+                + ", locale=" + locale
+                + ", campaignType=" + campaignType
+                + ", platformProfileVersion="
+                + platformProfileVersion
+                + ", deterministicSignals="
+                + deterministicSignals
+                + ", referenceEvidenceCount="
+                + referenceEvidence.size()
+                + ", privateContent=[REDACTED]]";
         }
     }
 
     public record ReferenceEvidence(
-            String evidenceRef,
-            String snapshotHash,
-            ReferenceKind kind,
-            String subjectRef,
-            String factCode,
-            String factValue
+        String evidenceRef,
+        String snapshotHash,
+        ReferenceKind kind,
+        String subjectRef,
+        String factCode,
+        String factValue
     ) {
 
         public ReferenceEvidence {
@@ -134,27 +133,27 @@ public final class PushSemanticPromptContracts {
         @Override
         public String toString() {
             return "ReferenceEvidence[evidenceRef=" + evidenceRef
-                    + ", snapshotHash=[HASH]"
-                    + ", kind=" + kind
-                    + ", subjectRef=" + subjectRef
-                    + ", factCode=" + factCode
-                    + ", factValue=[REDACTED_REFERENCE_FACT]]";
+                + ", snapshotHash=[HASH]"
+                + ", kind=" + kind
+                + ", subjectRef=" + subjectRef
+                + ", factCode=" + factCode
+                + ", factValue=[REDACTED_REFERENCE_FACT]]";
         }
     }
 
     public record ContentTaskInput(
-            SemanticTaskType taskType,
-            List<SemanticContentItem> items
+        SemanticTaskType taskType,
+        List<SemanticContentItem> items
     ) implements SemanticTaskInput {
 
         public ContentTaskInput {
             taskType = Objects.requireNonNull(taskType, "taskType");
             if (taskType != SemanticTaskType.CLAIM_EXTRACT
-                    && taskType
-                    != SemanticTaskType.LANGUAGE_RELATION_EVALUATE
-                    && taskType != SemanticTaskType.TONE_SAFETY_CLASSIFY) {
+                && taskType
+                != SemanticTaskType.LANGUAGE_RELATION_EVALUATE
+                && taskType != SemanticTaskType.TONE_SAFETY_CLASSIFY) {
                 throw new IllegalArgumentException(
-                        "content input is not valid for this semantic task"
+                    "content input is not valid for this semantic task"
                 );
             }
             items = boundedItems(items);
@@ -162,12 +161,12 @@ public final class PushSemanticPromptContracts {
     }
 
     public record ConfigurableEvaluatorItem(
-            String itemRef,
-            String contentHash,
-            EvaluatorRuleCode ruleCode,
-            SemanticContentItem content,
-            List<EvidenceSpan> evidenceWindows,
-            List<EvaluatorReferenceMaterial> referenceMaterials
+        String itemRef,
+        String contentHash,
+        EvaluatorRuleCode ruleCode,
+        SemanticContentItem content,
+        List<EvidenceSpan> evidenceWindows,
+        List<EvaluatorReferenceMaterial> referenceMaterials
     ) {
 
         public ConfigurableEvaluatorItem {
@@ -177,44 +176,44 @@ public final class PushSemanticPromptContracts {
             content = Objects.requireNonNull(content, "content");
             if (!content.contentHash().equals(contentHash)) {
                 throw new IllegalArgumentException(
-                        "Configurable evaluator item is not bound to content"
+                    "Configurable evaluator item is not bound to content"
                 );
             }
             evidenceWindows = boundedEvidenceWindows(
-                    content,
-                    evidenceWindows
+                content,
+                evidenceWindows
             );
             referenceMaterials = boundedEvaluatorReferenceMaterials(
-                    referenceMaterials
+                referenceMaterials
             );
         }
 
         public ConfigurableEvaluatorItem(
-                String itemRef,
-                String contentHash,
-                EvaluatorRuleCode ruleCode,
-                SemanticContentItem content,
-                List<EvidenceSpan> evidenceWindows
+            String itemRef,
+            String contentHash,
+            EvaluatorRuleCode ruleCode,
+            SemanticContentItem content,
+            List<EvidenceSpan> evidenceWindows
         ) {
             this(
-                    itemRef,
-                    contentHash,
-                    ruleCode,
-                    content,
-                    evidenceWindows,
-                    List.of()
+                itemRef,
+                contentHash,
+                ruleCode,
+                content,
+                evidenceWindows,
+                List.of()
             );
         }
 
         @Override
         public String toString() {
             return "ConfigurableEvaluatorItem[itemRef=" + itemRef
-                    + ", contentHash=" + contentHash
-                    + ", ruleCode=" + ruleCode
-                    + ", evidenceWindowCount=" + evidenceWindows.size()
-                    + ", referenceMaterialCount="
-                    + referenceMaterials.size()
-                    + ", privateContent=[REDACTED]]";
+                + ", contentHash=" + contentHash
+                + ", ruleCode=" + ruleCode
+                + ", evidenceWindowCount=" + evidenceWindows.size()
+                + ", referenceMaterialCount="
+                + referenceMaterials.size()
+                + ", privateContent=[REDACTED]]";
         }
     }
 
@@ -235,15 +234,15 @@ public final class PushSemanticPromptContracts {
      * an omitted entry look like an empty dictionary.
      */
     public record EvaluatorReferenceMaterial(
-            ReferenceType type,
-            EvaluatorReferenceSource source,
-            String versionRef,
-            String referenceDigest,
-            EvaluatorReferenceContentState contentState,
-            int sourceEntryCount,
-            int matchedEntryCount,
-            boolean truncated,
-            List<DictionaryEntry> entries
+        ReferenceType type,
+        EvaluatorReferenceSource source,
+        String versionRef,
+        String referenceDigest,
+        EvaluatorReferenceContentState contentState,
+        int sourceEntryCount,
+        int matchedEntryCount,
+        boolean truncated,
+        List<DictionaryEntry> entries
     ) {
 
         public static final int MAX_VISIBLE_ENTRIES = 4;
@@ -254,35 +253,35 @@ public final class PushSemanticPromptContracts {
             versionRef = version(versionRef, "versionRef");
             referenceDigest = hash(referenceDigest, "referenceDigest");
             contentState = Objects.requireNonNull(
-                    contentState,
-                    "contentState"
+                contentState,
+                "contentState"
             );
             entries = List.copyOf(entries == null ? List.of() : entries);
             if (sourceEntryCount < 0 || sourceEntryCount > 2_000
-                    || matchedEntryCount < 0
-                    || matchedEntryCount > sourceEntryCount
-                    || entries.size() > MAX_VISIBLE_ENTRIES
-                    || entries.stream().anyMatch(Objects::isNull)
-                    || entries.stream().map(DictionaryEntry::entryId)
-                    .distinct().count() != entries.size()) {
+                || matchedEntryCount < 0
+                || matchedEntryCount > sourceEntryCount
+                || entries.size() > MAX_VISIBLE_ENTRIES
+                || entries.stream().anyMatch(Objects::isNull)
+                || entries.stream().map(DictionaryEntry::entryId)
+                .distinct().count() != entries.size()) {
                 throw new IllegalArgumentException(
-                        "Evaluator reference material exceeds its bound"
+                    "Evaluator reference material exceeds its bound"
                 );
             }
             if (contentState == EvaluatorReferenceContentState.UNAVAILABLE
-                    && (sourceEntryCount != 0
-                    || matchedEntryCount != 0
-                    || truncated
-                    || !entries.isEmpty())) {
+                && (sourceEntryCount != 0
+                || matchedEntryCount != 0
+                || truncated
+                || !entries.isEmpty())) {
                 throw new IllegalArgumentException(
-                        "Unavailable reference cannot expose contents"
+                    "Unavailable reference cannot expose contents"
                 );
             }
             if (contentState == EvaluatorReferenceContentState.AVAILABLE
-                    && (entries.size() > matchedEntryCount
-                    || truncated != (matchedEntryCount > entries.size()))) {
+                && (entries.size() > matchedEntryCount
+                || truncated != (matchedEntryCount > entries.size()))) {
                 throw new IllegalArgumentException(
-                        "Visible reference selection is inconsistent"
+                    "Visible reference selection is inconsistent"
                 );
             }
         }
@@ -294,66 +293,68 @@ public final class PushSemanticPromptContracts {
         @Override
         public String toString() {
             return "EvaluatorReferenceMaterial[type=" + type
-                    + ", source=" + source
-                    + ", versionRef=" + versionRef
-                    + ", referenceDigest=[HASH]"
-                    + ", contentState=" + contentState
-                    + ", sourceEntryCount=" + sourceEntryCount
-                    + ", matchedEntryCount=" + matchedEntryCount
-                    + ", truncated=" + truncated
-                    + ", entries=[REDACTED_REFERENCE_CONTENT]]";
+                + ", source=" + source
+                + ", versionRef=" + versionRef
+                + ", referenceDigest=[HASH]"
+                + ", contentState=" + contentState
+                + ", sourceEntryCount=" + sourceEntryCount
+                + ", matchedEntryCount=" + matchedEntryCount
+                + ", truncated=" + truncated
+                + ", entries=[REDACTED_REFERENCE_CONTENT]]";
         }
     }
 
     public record ConfigurableEvaluatorTaskInput(
-            EvaluatorRuleGroup evaluatorGroup,
-            String evaluatorVersion,
-            List<ConfigurableEvaluatorItem> items,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String promptSelectionDigest,
-            com.svedentsov.qa.pushquality.domain
-                    .PushEvaluatorPromptContracts.RuntimeConfiguration
-                    runtimeConfiguration
+        EvaluatorRuleGroup evaluatorGroup,
+        String evaluatorVersion,
+        List<ConfigurableEvaluatorItem> items,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String promptSelectionDigest,
+        com.svedentsov.qa.pushquality.domain
+            .PushEvaluatorPromptContracts.RuntimeConfiguration
+        runtimeConfiguration
     ) implements SemanticTaskInput {
 
         public ConfigurableEvaluatorTaskInput {
             EvaluatorRuleGroup requiredFamily = Objects.requireNonNull(
-                    evaluatorGroup,
-                    "evaluatorGroup"
+                evaluatorGroup,
+                "evaluatorGroup"
             );
             evaluatorGroup = requiredFamily;
             evaluatorVersion = version(evaluatorVersion, "evaluatorVersion");
             items = boundedConfigurableEvaluatorItems(items, requiredFamily);
             if (promptSelectionDigest != null
-                    && !promptSelectionDigest.matches("[0-9a-f]{64}")) {
+                && !promptSelectionDigest.matches("[0-9a-f]{64}")) {
                 throw new IllegalArgumentException(
-                        "promptSelectionDigest must be SHA-256"
+                    "promptSelectionDigest must be SHA-256"
                 );
             }
             runtimeConfiguration = runtimeConfiguration == null
-                    ? com.svedentsov.qa.pushquality.domain
-                    .PushEvaluatorPromptContracts.RuntimeConfiguration
-                    .DEFAULT_LLM
-                    : runtimeConfiguration;
+                ? com.svedentsov.qa.pushquality.domain
+                  .PushEvaluatorPromptContracts.RuntimeConfiguration
+                  .DEFAULT_LLM
+                : runtimeConfiguration;
         }
 
         public ConfigurableEvaluatorTaskInput(
-                EvaluatorRuleGroup evaluatorGroup,
-                String evaluatorVersion,
-                List<ConfigurableEvaluatorItem> items,
-                String promptSelectionDigest
+            EvaluatorRuleGroup evaluatorGroup,
+            String evaluatorVersion,
+            List<ConfigurableEvaluatorItem> items,
+            String promptSelectionDigest
         ) {
             this(
-                    evaluatorGroup, evaluatorVersion, items,
-                    promptSelectionDigest, null
+                evaluatorGroup, evaluatorVersion, items,
+                promptSelectionDigest, null
             );
         }
 
-        /** Historical/test compatibility before selected card lineage. */
+        /**
+         * Historical/test compatibility before selected card lineage.
+         */
         public ConfigurableEvaluatorTaskInput(
-                EvaluatorRuleGroup evaluatorGroup,
-                String evaluatorVersion,
-                List<ConfigurableEvaluatorItem> items
+            EvaluatorRuleGroup evaluatorGroup,
+            String evaluatorVersion,
+            List<ConfigurableEvaluatorItem> items
         ) {
             this(evaluatorGroup, evaluatorVersion, items, null, null);
         }
@@ -365,9 +366,9 @@ public final class PushSemanticPromptContracts {
     }
 
     public sealed interface VerificationCandidate
-            permits ClaimVerificationCandidate,
-            LanguageVerificationCandidate,
-            ToneVerificationCandidate {
+        permits ClaimVerificationCandidate,
+        LanguageVerificationCandidate,
+        ToneVerificationCandidate {
 
         String candidateRef();
 
@@ -379,10 +380,10 @@ public final class PushSemanticPromptContracts {
     }
 
     public record ClaimVerificationCandidate(
-            String candidateRef,
-            String itemRef,
-            String contentHash,
-            ClaimCandidate candidate
+        String candidateRef,
+        String itemRef,
+        String contentHash,
+        ClaimCandidate candidate
     ) implements VerificationCandidate {
 
         public ClaimVerificationCandidate {
@@ -399,10 +400,10 @@ public final class PushSemanticPromptContracts {
     }
 
     public record LanguageVerificationCandidate(
-            String candidateRef,
-            String itemRef,
-            String contentHash,
-            LanguageDimensionSignal candidate
+        String candidateRef,
+        String itemRef,
+        String contentHash,
+        LanguageDimensionSignal candidate
     ) implements VerificationCandidate {
 
         public LanguageVerificationCandidate {
@@ -411,9 +412,9 @@ public final class PushSemanticPromptContracts {
             contentHash = hash(contentHash, "contentHash");
             candidate = Objects.requireNonNull(candidate, "candidate");
             if (candidate.ordinalValue() == 0
-                    || candidate.evidence() == null) {
+                || candidate.evidence() == null) {
                 throw new IllegalArgumentException(
-                        "verification requires a non-zero language candidate"
+                    "verification requires a non-zero language candidate"
                 );
             }
         }
@@ -425,10 +426,10 @@ public final class PushSemanticPromptContracts {
     }
 
     public record ToneVerificationCandidate(
-            String candidateRef,
-            String itemRef,
-            String contentHash,
-            ToneCandidate candidate
+        String candidateRef,
+        String itemRef,
+        String contentHash,
+        ToneCandidate candidate
     ) implements VerificationCandidate {
 
         public ToneVerificationCandidate {
@@ -445,17 +446,17 @@ public final class PushSemanticPromptContracts {
     }
 
     public record FindingVerifyTaskInput(
-            SemanticContentItem item,
-            VerificationCandidate candidate
+        SemanticContentItem item,
+        VerificationCandidate candidate
     ) implements SemanticTaskInput {
 
         public FindingVerifyTaskInput {
             item = Objects.requireNonNull(item, "item");
             candidate = Objects.requireNonNull(candidate, "candidate");
             requireSameItem(
-                    item,
-                    candidate.itemRef(),
-                    candidate.contentHash()
+                item,
+                candidate.itemRef(),
+                candidate.contentHash()
             );
         }
 
@@ -466,13 +467,13 @@ public final class PushSemanticPromptContracts {
     }
 
     public record ValidatedFindingInput(
-            String findingRef,
-            String candidateRef,
-            String itemRef,
-            String contentHash,
-            String ruleCode,
-            EvidenceSpan evidence,
-            boolean referenceEvidenceAvailable
+        String findingRef,
+        String candidateRef,
+        String itemRef,
+        String contentHash,
+        String ruleCode,
+        EvidenceSpan evidence,
+        boolean referenceEvidenceAvailable
     ) {
 
         public ValidatedFindingInput {
@@ -485,48 +486,24 @@ public final class PushSemanticPromptContracts {
         }
     }
 
-    public record RemediationTaskInput(
-            SemanticContentItem item,
-            ValidatedFindingInput validatedFinding
-    ) implements SemanticTaskInput {
-
-        public RemediationTaskInput {
-            item = Objects.requireNonNull(item, "item");
-            validatedFinding = Objects.requireNonNull(
-                    validatedFinding,
-                    "validatedFinding"
-            );
-            requireSameItem(
-                    item,
-                    validatedFinding.itemRef(),
-                    validatedFinding.contentHash()
-            );
-        }
-
-        @Override
-        public SemanticTaskType taskType() {
-            return SemanticTaskType.REMEDIATION_PLAN;
-        }
-    }
-
     private static List<SemanticContentItem> boundedItems(
-            List<SemanticContentItem> values
+        List<SemanticContentItem> values
     ) {
         List<SemanticContentItem> items = List.copyOf(values);
         if (items.isEmpty()
-                || items.size() > 8
-                || items.stream().anyMatch(Objects::isNull)) {
+            || items.size() > 8
+            || items.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException(
-                    "semantic content items exceed the task bound"
+                "semantic content items exceed the task bound"
             );
         }
         Set<String> references = new HashSet<>();
         Set<String> hashes = new HashSet<>();
         for (SemanticContentItem item : items) {
             if (!references.add(item.itemRef())
-                    || !hashes.add(item.contentHash())) {
+                || !hashes.add(item.contentHash())) {
                 throw new IllegalArgumentException(
-                        "semantic content item bindings must be unique"
+                    "semantic content item bindings must be unique"
                 );
             }
         }
@@ -534,29 +511,29 @@ public final class PushSemanticPromptContracts {
     }
 
     private static List<ConfigurableEvaluatorItem> boundedConfigurableEvaluatorItems(
-            List<ConfigurableEvaluatorItem> values,
-            EvaluatorRuleGroup family
+        List<ConfigurableEvaluatorItem> values,
+        EvaluatorRuleGroup family
     ) {
         List<ConfigurableEvaluatorItem> items = List.copyOf(values);
         if (items.isEmpty()
-                || items.size() > 8
-                || items.stream().anyMatch(Objects::isNull)) {
+            || items.size() > 8
+            || items.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException(
-                    "Evaluator items exceed the task bound"
+                "Evaluator items exceed the task bound"
             );
         }
         Set<String> references = new HashSet<>();
         for (ConfigurableEvaluatorItem item : items) {
             if (!item.ruleCode().family().equals(
-                    EvaluatorRuleGroup.GENERAL
+                EvaluatorRuleGroup.GENERAL
             ) && !item.ruleCode().family().equals(family)) {
                 throw new IllegalArgumentException(
-                        "Configurable evaluator item is outside the declared rule family"
+                    "Configurable evaluator item is outside the declared rule family"
                 );
             }
             if (!references.add(item.itemRef())) {
                 throw new IllegalArgumentException(
-                        "Evaluator item references must be unique"
+                    "Evaluator item references must be unique"
                 );
             }
         }
@@ -565,37 +542,37 @@ public final class PushSemanticPromptContracts {
 
     private static List<EvaluatorReferenceMaterial>
     boundedEvaluatorReferenceMaterials(
-            List<EvaluatorReferenceMaterial> values
+        List<EvaluatorReferenceMaterial> values
     ) {
         List<EvaluatorReferenceMaterial> materials = List.copyOf(
-                values == null ? List.of() : values
+            values == null ? List.of() : values
         );
         if (materials.size() > 16
-                || materials.stream().anyMatch(Objects::isNull)
-                || materials.stream().map(material ->
+            || materials.stream().anyMatch(Objects::isNull)
+            || materials.stream().map(material ->
                 material.source().name() + ':' + material.type().name()
-                        + ':' + material.versionRef())
-                .distinct().count() != materials.size()
-                || materials.stream().mapToInt(material ->
-                material.entries().size()).sum() > 32) {
+                    + ':' + material.versionRef())
+            .distinct().count() != materials.size()
+            || materials.stream().mapToInt(material ->
+            material.entries().size()).sum() > 32) {
             throw new IllegalArgumentException(
-                    "Evaluator reference materials exceed the request bound"
+                "Evaluator reference materials exceed the request bound"
             );
         }
         return materials;
     }
 
     private static List<EvidenceSpan> boundedEvidenceWindows(
-            SemanticContentItem content,
-            List<EvidenceSpan> values
+        SemanticContentItem content,
+        List<EvidenceSpan> values
     ) {
         List<EvidenceSpan> windows = List.copyOf(values);
         if (windows.isEmpty()
-                || windows.size() > 96
-                || windows.stream().anyMatch(Objects::isNull)
-                || windows.stream().distinct().count() != windows.size()) {
+            || windows.size() > 96
+            || windows.stream().anyMatch(Objects::isNull)
+            || windows.stream().distinct().count() != windows.size()) {
             throw new IllegalArgumentException(
-                    "Evaluator evidence windows exceed the task bound"
+                "Evaluator evidence windows exceed the task bound"
             );
         }
         windows.forEach(window -> requireExactWindow(content, window));
@@ -603,8 +580,8 @@ public final class PushSemanticPromptContracts {
     }
 
     private static void requireExactWindow(
-            SemanticContentItem content,
-            EvidenceSpan window
+        SemanticContentItem content,
+        EvidenceSpan window
     ) {
         String source = switch (window.field()) {
             case TITLE -> content.title();
@@ -613,63 +590,63 @@ public final class PushSemanticPromptContracts {
         int codePoints = source.codePointCount(0, source.length());
         if (window.endCodePoint() > codePoints) {
             throw new IllegalArgumentException(
-                    "Evaluator evidence window is outside content"
+                "Evaluator evidence window is outside content"
             );
         }
         int start = source.offsetByCodePoints(0, window.startCodePoint());
         int end = source.offsetByCodePoints(0, window.endCodePoint());
         if (!source.substring(start, end).equals(window.excerpt())) {
             throw new IllegalArgumentException(
-                    "Evaluator evidence window is not exact"
+                "Evaluator evidence window is not exact"
             );
         }
     }
 
     private static List<ReferenceEvidence> boundedReferenceEvidence(
-            List<ReferenceEvidence> values
+        List<ReferenceEvidence> values
     ) {
         List<ReferenceEvidence> evidence = List.copyOf(
-                values == null ? List.of() : values
+            values == null ? List.of() : values
         );
         if (evidence.size()
-                > PushReferenceContracts.MAX_REFERENCE_EVIDENCE
-                || evidence.stream().anyMatch(Objects::isNull)
-                || evidence.stream()
-                .map(ReferenceEvidence::evidenceRef)
-                .distinct()
-                .count() != evidence.size()) {
+            > PushReferenceContracts.MAX_REFERENCE_EVIDENCE
+            || evidence.stream().anyMatch(Objects::isNull)
+            || evidence.stream()
+            .map(ReferenceEvidence::evidenceRef)
+            .distinct()
+            .count() != evidence.size()) {
             throw new IllegalArgumentException(
-                    "referenceEvidence exceeds its bounded contract"
+                "referenceEvidence exceeds its bounded contract"
             );
         }
         return evidence;
     }
 
     private static void requireSameItem(
-            SemanticContentItem item,
-            String itemRef,
-            String contentHash
+        SemanticContentItem item,
+        String itemRef,
+        String contentHash
     ) {
         if (!item.itemRef().equals(itemRef)
-                || !item.contentHash().equals(contentHash)) {
+            || !item.contentHash().equals(contentHash)) {
             throw new IllegalArgumentException(
-                    "semantic candidate is not bound to the content item"
+                "semantic candidate is not bound to the content item"
             );
         }
     }
 
     private static List<String> machineCodes(
-            List<String> values,
-            int maximum,
-            String field
+        List<String> values,
+        int maximum,
+        String field
     ) {
         List<String> result = List.copyOf(
-                values == null ? List.of() : values
+            values == null ? List.of() : values
         );
         if (result.size() > maximum
-                || result.stream().distinct().count() != result.size()) {
+            || result.stream().distinct().count() != result.size()) {
             throw new IllegalArgumentException(
-                    field + " exceeds its bounded contract"
+                field + " exceeds its bounded contract"
             );
         }
         result.forEach(value -> machineCode(value, field));
@@ -678,9 +655,9 @@ public final class PushSemanticPromptContracts {
 
     private static String machineCode(String value, String field) {
         if (value == null
-                || !value.matches("[A-Z][A-Z0-9_]{0,79}")) {
+            || !value.matches("[A-Z][A-Z0-9_]{0,79}")) {
             throw new IllegalArgumentException(
-                    field + " must contain bounded machine codes"
+                field + " must contain bounded machine codes"
             );
         }
         return value;
@@ -688,9 +665,9 @@ public final class PushSemanticPromptContracts {
 
     private static String reference(String value, String field) {
         if (value == null
-                || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
+            || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
             throw new IllegalArgumentException(
-                    field + " must be a bounded server reference"
+                field + " must be a bounded server reference"
             );
         }
         return value;
@@ -699,7 +676,7 @@ public final class PushSemanticPromptContracts {
     private static String hash(String value, String field) {
         if (value == null || !value.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    field + " must be a lowercase SHA-256 hash"
+                field + " must be a lowercase SHA-256 hash"
             );
         }
         return value;
@@ -707,11 +684,11 @@ public final class PushSemanticPromptContracts {
 
     private static String languageTag(String value) {
         if (value == null
-                || !value.matches(
-                "[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}"
+            || !value.matches(
+            "[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}"
         )) {
             throw new IllegalArgumentException(
-                    "locale must be a bounded language tag"
+                "locale must be a bounded language tag"
             );
         }
         return value;
@@ -719,9 +696,9 @@ public final class PushSemanticPromptContracts {
 
     private static String boundedCode(String value, String field) {
         if (value == null
-                || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}")) {
+            || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}")) {
             throw new IllegalArgumentException(
-                    field + " must be a bounded server code"
+                field + " must be a bounded server code"
             );
         }
         return value;
@@ -729,9 +706,9 @@ public final class PushSemanticPromptContracts {
 
     private static String version(String value, String field) {
         if (value == null
-                || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
+            || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
             throw new IllegalArgumentException(
-                    field + " must be a bounded version"
+                field + " must be a bounded version"
             );
         }
         return value;
@@ -739,14 +716,14 @@ public final class PushSemanticPromptContracts {
 
     private static String sourceText(String value, String field) {
         if (value == null
-                || !hasWellFormedUtf16(value)
-                || value.getBytes(StandardCharsets.UTF_8).length
-                > MAX_SOURCE_FIELD_BYTES
-                || value.codePoints().anyMatch(
-                PushSemanticPromptContracts::forbiddenControl
+            || !hasWellFormedUtf16(value)
+            || value.getBytes(StandardCharsets.UTF_8).length
+            > MAX_SOURCE_FIELD_BYTES
+            || value.codePoints().anyMatch(
+            PushSemanticPromptContracts::forbiddenControl
         )) {
             throw new IllegalArgumentException(
-                    field + " violates the sanitized source boundary"
+                field + " violates the sanitized source boundary"
             );
         }
         return value;
@@ -754,14 +731,14 @@ public final class PushSemanticPromptContracts {
 
     private static String boundedFactValue(String value) {
         if (value == null
-                || value.isBlank()
-                || value.length() > 512
-                || !hasWellFormedUtf16(value)
-                || value.codePoints().anyMatch(
-                PushSemanticPromptContracts::forbiddenControl
+            || value.isBlank()
+            || value.length() > 512
+            || !hasWellFormedUtf16(value)
+            || value.codePoints().anyMatch(
+            PushSemanticPromptContracts::forbiddenControl
         )) {
             throw new IllegalArgumentException(
-                    "factValue violates the bounded reference boundary"
+                "factValue violates the bounded reference boundary"
             );
         }
         return value.trim();
@@ -769,9 +746,9 @@ public final class PushSemanticPromptContracts {
 
     private static boolean forbiddenControl(int codePoint) {
         return Character.isISOControl(codePoint)
-                && codePoint != '\n'
-                && codePoint != '\r'
-                && codePoint != '\t';
+            && codePoint != '\n'
+            && codePoint != '\r'
+            && codePoint != '\t';
     }
 
     private static boolean hasWellFormedUtf16(String value) {
@@ -779,8 +756,8 @@ public final class PushSemanticPromptContracts {
             char character = value.charAt(index);
             if (Character.isHighSurrogate(character)) {
                 if (index + 1 >= value.length()
-                        || !Character.isLowSurrogate(
-                        value.charAt(index + 1)
+                    || !Character.isLowSurrogate(
+                    value.charAt(index + 1)
                 )) {
                     return false;
                 }

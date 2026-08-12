@@ -2,7 +2,9 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
 
-/** Bounded offset window shared by profile catalog and version history reads. */
+/**
+ * Bounded offset window shared by profile catalog and version history reads.
+ */
 public record PushProfilePageWindow(int limit, int offset) {
 
     public static final int MAX_LIMIT = 200;
@@ -12,8 +14,8 @@ public record PushProfilePageWindow(int limit, int offset) {
     public PushProfilePageWindow {
         if (limit < 1 || limit > MAX_LIMIT || offset < 0) {
             throw new PushQualityFailure(
-                    FailureKind.BAD_REQUEST,
-                    "PROFILE_PAGE_INVALID"
+                FailureKind.BAD_REQUEST,
+                "PROFILE_PAGE_INVALID"
             );
         }
     }

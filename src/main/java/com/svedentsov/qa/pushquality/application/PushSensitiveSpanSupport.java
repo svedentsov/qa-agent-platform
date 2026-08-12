@@ -20,8 +20,8 @@ final class PushSensitiveSpanSupport {
     }
 
     static void forEachField(
-            RuleContext context,
-            BiConsumer<ContentField, String> consumer
+        RuleContext context,
+        BiConsumer<ContentField, String> consumer
     ) {
         consumer.accept(ContentField.TITLE, context.content().title());
         consumer.accept(ContentField.DESCRIPTION, context.content().description());
@@ -29,54 +29,54 @@ final class PushSensitiveSpanSupport {
 
     static List<DetectedSpan> stableUnique(List<DetectedSpan> spans) {
         spans.sort(Comparator
-                .comparing(DetectedSpan::field)
-                .thenComparingInt(DetectedSpan::startCodePoint)
-                .thenComparingInt(DetectedSpan::endCodePoint)
-                .thenComparing(DetectedSpan::kind));
+            .comparing(DetectedSpan::field)
+            .thenComparingInt(DetectedSpan::startCodePoint)
+            .thenComparingInt(DetectedSpan::endCodePoint)
+            .thenComparing(DetectedSpan::kind));
         Map<String, DetectedSpan> unique = new LinkedHashMap<>();
         for (DetectedSpan span : spans) {
             unique.putIfAbsent(
-                    span.field() + ":" + span.startCodePoint() + ":" + span.endCodePoint(),
-                    span
+                span.field() + ":" + span.startCodePoint() + ":" + span.endCodePoint(),
+                span
             );
         }
         return List.copyOf(unique.values());
     }
 
     static DetectedSpan span(
-            ContentField field,
-            String text,
-            int startOffset,
-            int endOffset,
-            String kind
+        ContentField field,
+        String text,
+        int startOffset,
+        int endOffset,
+        String kind
     ) {
         String excerpt = text.substring(startOffset, endOffset);
         return new DetectedSpan(
-                field,
-                text.codePointCount(0, startOffset),
-                text.codePointCount(0, endOffset),
-                sha256(excerpt),
-                kind
+            field,
+            text.codePointCount(0, startOffset),
+            text.codePointCount(0, endOffset),
+            sha256(excerpt),
+            kind
         );
     }
 
     static List<RuleEvidence> evidence(List<DetectedSpan> spans) {
         return spans.stream()
-                .map(span -> new RuleEvidence(
-                        span.field(),
-                        span.startCodePoint(),
-                        span.endCodePoint(),
-                        span.excerptHash()
-                ))
-                .toList();
+            .map(span -> new RuleEvidence(
+                span.field(),
+                span.startCodePoint(),
+                span.endCodePoint(),
+                span.excerptHash()
+            ))
+            .toList();
     }
 
     static List<String> kinds(List<DetectedSpan> spans) {
         return spans.stream()
-                .map(DetectedSpan::kind)
-                .distinct()
-                .sorted()
-                .toList();
+            .map(DetectedSpan::kind)
+            .distinct()
+            .sorted()
+            .toList();
     }
 
     static List<DetectedSpan> mutableSpans() {
@@ -86,18 +86,18 @@ final class PushSensitiveSpanSupport {
     private static String sha256(String value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+                .digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception exception) {
             throw new IllegalStateException("Could not hash sensitive evidence", exception);
         }
     }
 
     record DetectedSpan(
-            ContentField field,
-            int startCodePoint,
-            int endCodePoint,
-            String excerptHash,
-            String kind
+        ContentField field,
+        int startCodePoint,
+        int endCodePoint,
+        String excerptHash,
+        String kind
     ) {
     }
 }

@@ -2,13 +2,7 @@ package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.PushAgentOpsScorecardAdapter;
 import com.svedentsov.qa.pushquality.application.PushAgentOpsScorecardQueryPort;
-import com.svedentsov.qa.pushquality.domain.PushAgentOpsScorecardContracts.AggregateRate;
-import com.svedentsov.qa.pushquality.domain.PushAgentOpsScorecardContracts.BatchAggregates;
-import com.svedentsov.qa.pushquality.domain.PushAgentOpsScorecardContracts.HardGate;
-import com.svedentsov.qa.pushquality.domain.PushAgentOpsScorecardContracts.Lineage;
-import com.svedentsov.qa.pushquality.domain.PushAgentOpsScorecardContracts.Metric;
-import com.svedentsov.qa.pushquality.domain.PushAgentOpsScorecardContracts.RelatedAlert;
-import com.svedentsov.qa.pushquality.domain.PushAgentOpsScorecardContracts.Scorecard;
+import com.svedentsov.qa.pushquality.domain.PushAgentOpsScorecardContracts.*;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Flux;
@@ -75,7 +69,6 @@ public class PostgresPushAgentOpsScorecardQueryRepository
                        lineage.rubric_version,
                        lineage.model_capability_profile_version,
                        lineage.model_fingerprint,
-                       lineage.recommendation_policy_version,
                        related_alert.id AS alert_id,
                        related_alert.severity AS alert_severity,
                        related_alert.status AS alert_status
@@ -98,8 +91,7 @@ public class PostgresPushAgentOpsScorecardQueryRepository
                              evaluation.rubric_version,
                              evaluation
                                  .model_capability_profile_version,
-                             evaluation.model_fingerprint,
-                             evaluation.recommendation_policy_version
+                             evaluation.model_fingerprint
                         FROM push_row_evaluations evaluation
                        WHERE evaluation.project_id = run.project_id
                          AND evaluation.source_run_id = run.id
@@ -149,10 +141,6 @@ public class PostgresPushAgentOpsScorecardQueryRepository
                     String.class
                 ),
                 row.get("model_fingerprint", String.class),
-                row.get(
-                    "recommendation_policy_version",
-                    String.class
-                ),
                 row.get("source_sha256", String.class),
                 row.get("config_fingerprint", String.class),
                 number(row.get("decision_version")).longValue(),
@@ -316,7 +304,6 @@ public class PostgresPushAgentOpsScorecardQueryRepository
                 head.rubricVersion(),
                 head.modelCapabilityProfileVersion(),
                 head.modelFingerprint(),
-                head.recommendationPolicyVersion(),
                 head.sourceSha256(),
                 head.configFingerprint(),
                 head.decisionVersion(),
@@ -385,7 +372,6 @@ public class PostgresPushAgentOpsScorecardQueryRepository
         String rubricVersion,
         String modelCapabilityProfileVersion,
         String modelFingerprint,
-        String recommendationPolicyVersion,
         String sourceSha256,
         String configFingerprint,
         long decisionVersion,

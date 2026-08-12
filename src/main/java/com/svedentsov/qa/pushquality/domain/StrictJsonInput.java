@@ -13,11 +13,11 @@ public interface StrictJsonInput {
 
     @JsonAnySetter
     default void rejectUnknownJsonProperty(
-            String propertyName,
-            Object ignoredValue
+        String propertyName,
+        Object ignoredValue
     ) {
         throw new IllegalArgumentException(
-                "Unknown JSON property is not allowed: " + propertyName
+            "Unknown JSON property is not allowed: " + propertyName
         );
     }
 }

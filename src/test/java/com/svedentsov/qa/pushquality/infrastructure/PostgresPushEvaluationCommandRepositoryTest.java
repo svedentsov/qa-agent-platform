@@ -379,6 +379,10 @@ class PostgresPushEvaluationCommandRepositoryTest {
                 17,
                 startedAt
         );
+        ActiveSemanticWork semanticWork = insertActiveSemanticWork(
+                runId,
+                startedAt.plusSeconds(1)
+        );
         Instant cancelledAt = startedAt.plusSeconds(30);
         CancelRun command = new CancelRun(
                 PROJECT_ID,
@@ -418,6 +422,7 @@ class PostgresPushEvaluationCommandRepositoryTest {
                   FROM push_semantic_execution_approvals
                  WHERE id = '%s'
                 """.formatted(approvalId))).isEqualTo("REVOKED:USER_CANCELLED");
+        assertSemanticWorkCancelled(semanticWork);
         assertThat(text("""
                 SELECT actor_id || ':' || reason_code
                   FROM push_evaluation_state_events
@@ -436,6 +441,16 @@ class PostgresPushEvaluationCommandRepositoryTest {
         assertThat(replay).isNotNull();
         assertThat(replay.disposition()).isEqualTo(Disposition.REPLAYED);
         assertThat(replay.occurredAt()).isEqualTo(applied.occurredAt());
+        ActiveSemanticWork replayRecovery = insertActiveSemanticWork(
+                runId,
+                cancelledAt.plusSeconds(1)
+        );
+        var repairedReplay = commands.cancel(command).block();
+        assertThat(repairedReplay).isNotNull();
+        assertThat(repairedReplay.disposition()).isEqualTo(
+                Disposition.REPLAYED
+        );
+        assertSemanticWorkCancelled(replayRecovery);
         assertThat(count("push_evaluation_run_commands", runId)).isOne();
         assertThat(count("push_evaluation_state_events", runId)).isEqualTo(4);
     }
@@ -975,6 +990,164 @@ class PostgresPushEvaluationCommandRepositoryTest {
         }
     }
 
+    private static ActiveSemanticWork insertActiveSemanticWork(
+            UUID runId,
+            Instant startedAt
+    ) throws SQLException {
+        UUID originRowId = UUID.randomUUID();
+        UUID sourceRowId = UUID.randomUUID();
+        UUID revisionId = UUID.randomUUID();
+        UUID rowEvaluationId = UUID.randomUUID();
+        UUID batchId = UUID.randomUUID();
+        UUID artifactId = UUID.randomUUID();
+        UUID semanticExecutionId = UUID.randomUUID();
+        UUID attemptId = UUID.randomUUID();
+        long rowNumber = scalar("""
+                SELECT COALESCE(max(row_number), 0) + 1
+                  FROM push_evaluation_rows
+                 WHERE run_id = '%s'
+                """.formatted(runId));
+        execute("""
+                INSERT INTO push_content_revisions (
+                    id, project_id, origin_row_id, content_hash,
+                    encrypted_artifact_locator, content_visibility,
+                    created_by, created_at, retention_deadline
+                ) VALUES (
+                    '%s', '%s', '%s', '%s',
+                    'pushquality://cancel-test/revisions/%s', 'AVAILABLE',
+                    'owner-1', '%s', '%s'
+                );
+
+                INSERT INTO push_evaluation_rows (
+                    id, project_id, run_id, row_number, origin_row_id,
+                    user_id_hmac, content_hash, source_state,
+                    content_visibility, created_at, updated_at
+                ) VALUES (
+                    '%s', '%s', '%s', %d, '%s',
+                    '%s', '%s', 'AVAILABLE', 'AVAILABLE', '%s', '%s'
+                );
+
+                INSERT INTO push_row_evaluations (
+                    id, project_id, source_run_id, root_run_id,
+                    source_row_id, origin_row_id, content_revision_id,
+                    revision_number, trigger, status,
+                    contributes_to_batch_verdict, semantic_state,
+                    profile_version, rule_version, semantic_cache_policy,
+                    cache_status, attempt_count, version,
+                    idempotency_key_hash, created_by, created_at, started_at
+                ) VALUES (
+                    '%s', '%s', '%s', '%s', '%s', '%s', '%s',
+                    1, 'BATCH_INITIAL', 'EVALUATING', true, 'RUNNING',
+                    1, 'push-rules-v1', 'BYPASS', 'BYPASSED', 1, 1,
+                    '%s', 'owner-1', '%s', '%s'
+                );
+
+                INSERT INTO push_semantic_batches (
+                    id, project_id, run_id, evaluation_subject_type,
+                    evaluation_subject_id, artifact_id, semantic_task_type,
+                    config_fingerprint, task_input_fingerprint,
+                    batch_fingerprint, versions_json,
+                    expected_references_json, artifact_locator,
+                    artifact_plaintext_sha256, artifact_plaintext_bytes,
+                    status, retention_deadline, created_at, updated_at
+                ) VALUES (
+                    '%s', '%s', '%s', 'BATCH_RUN', '%s', '%s',
+                    'CONFIGURABLE_EVALUATOR_EXECUTE', '%s', '%s', '%s',
+                    '{}'::jsonb, '[{"itemRef":"evaluator:test"}]'::jsonb,
+                    'pushquality://projects/%s/runs/%s/semantic/batches/%s',
+                    '%s', 1, 'READY', '%s', '%s', '%s'
+                );
+
+                INSERT INTO push_semantic_stage_attempts (
+                    id, row_evaluation_id, semantic_batch_id,
+                    semantic_task_type, attempt_number, status,
+                    model_fingerprint, prompt_version, rubric_version,
+                    output_schema_version, semantic_execution_id,
+                    input_fingerprint, input_tokens, output_tokens,
+                    latency_millis, started_at, project_id, run_id
+                ) VALUES (
+                    '%s', '%s', '%s', 'CONFIGURABLE_EVALUATOR_EXECUTE',
+                    1, 'RUNNING', '%s', 'prompt-v1', 'rubric-v1',
+                    'schema-v1', '%s', '%s', 0, 0, 0, '%s', '%s', '%s'
+                )
+                """.formatted(
+                revisionId,
+                PROJECT_ID,
+                originRowId,
+                uuidHash(revisionId),
+                revisionId,
+                startedAt,
+                startedAt.plusSeconds(7 * 24 * 60 * 60),
+                sourceRowId,
+                PROJECT_ID,
+                runId,
+                rowNumber,
+                originRowId,
+                uuidHash(sourceRowId),
+                uuidHash(revisionId),
+                startedAt,
+                startedAt,
+                rowEvaluationId,
+                PROJECT_ID,
+                runId,
+                runId,
+                sourceRowId,
+                originRowId,
+                revisionId,
+                uuidHash(rowEvaluationId),
+                startedAt,
+                startedAt,
+                batchId,
+                PROJECT_ID,
+                runId,
+                runId,
+                artifactId,
+                uuidHash(batchId),
+                uuidHash(artifactId),
+                uuidHash(semanticExecutionId),
+                PROJECT_ID,
+                runId,
+                artifactId,
+                uuidHash(originRowId),
+                startedAt.plusSeconds(7 * 24 * 60 * 60),
+                startedAt,
+                startedAt,
+                attemptId,
+                rowEvaluationId,
+                batchId,
+                uuidHash(UUID.randomUUID()),
+                semanticExecutionId,
+                uuidHash(attemptId),
+                startedAt,
+                PROJECT_ID,
+                runId
+        ));
+        return new ActiveSemanticWork(attemptId, rowEvaluationId);
+    }
+
+    private static void assertSemanticWorkCancelled(
+            ActiveSemanticWork work
+    ) throws SQLException {
+        assertThat(text("""
+                SELECT status || ':' || failure_reason_code || ':' ||
+                       (completed_at IS NOT NULL)
+                  FROM push_semantic_stage_attempts
+                 WHERE id = '%s'
+                """.formatted(work.attemptId())))
+                .isEqualTo("FAILED:CANCELLED:true");
+        assertThat(text("""
+                SELECT status || ':' || semantic_state || ':' ||
+                       failure_code || ':' || (completed_at IS NOT NULL)
+                  FROM push_row_evaluations
+                 WHERE id = '%s'
+                """.formatted(work.rowEvaluationId())))
+                .isEqualTo("CANCELLED:FAILED:USER_CANCELLED:true");
+    }
+
+    private static String uuidHash(UUID value) {
+        return value.toString().replace("-", "").repeat(2);
+    }
+
     private static void insertTerminal(UUID runId, Instant startedAt) throws SQLException {
         insertWorking(
                 runId,
@@ -1151,5 +1324,11 @@ class PostgresPushEvaluationCommandRepositoryTest {
 
     private static String sqlLiteral(String value) {
         return value.replace("'", "''");
+    }
+
+    private record ActiveSemanticWork(
+            UUID attemptId,
+            UUID rowEvaluationId
+    ) {
     }
 }

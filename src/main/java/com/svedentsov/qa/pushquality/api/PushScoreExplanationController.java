@@ -20,7 +20,9 @@ import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.application.PushAuditTransportVersionService.ApiVersion.V1;
 
-/** V1 score arithmetic and explicitly authorized private LLM trace reads. */
+/**
+ * V1 score arithmetic and explicitly authorized private LLM trace reads.
+ */
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "Push Quality Score Explanation")
@@ -30,53 +32,53 @@ public final class PushScoreExplanationController {
     private final PushScoreExplanationService explanations;
 
     public PushScoreExplanationController(
-            PushAuditTransportVersionService versions,
-            PushScoreExplanationService explanations
+        PushAuditTransportVersionService versions,
+        PushScoreExplanationService explanations
     ) {
         this.versions = Objects.requireNonNull(versions, "versions");
         this.explanations = Objects.requireNonNull(
-                explanations,
-                "explanations"
+            explanations,
+            "explanations"
         );
     }
 
     @Operation(operationId = "getPushScoreExplanation")
     @GetMapping(
-            value = "/push-evaluations/{runId}/score-explanation",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluations/{runId}/score-explanation",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<ScoreExplanation>> explanation(
-            @PathVariable UUID runId
+        @PathVariable UUID runId
     ) {
         return versions.requireRun(runId, V1)
-                .then(explanations.explain(runId))
-                .map(body -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(body));
+            .then(explanations.explain(runId))
+            .map(body -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(body));
     }
 
     @Operation(operationId = "getPushSemanticExchange")
     @GetMapping(
-            value = "/push-evaluations/{runId}/rows/{rowId}"
-                    + "/evaluations/{rowEvaluationId}"
-                    + "/semantic-attempts/{stageAttemptId}/exchange",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluations/{runId}/rows/{rowId}"
+            + "/evaluations/{rowEvaluationId}"
+            + "/semantic-attempts/{stageAttemptId}/exchange",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<SemanticExchange>> exchange(
-            @PathVariable UUID runId,
-            @PathVariable UUID rowId,
-            @PathVariable UUID rowEvaluationId,
-            @PathVariable UUID stageAttemptId
+        @PathVariable UUID runId,
+        @PathVariable UUID rowId,
+        @PathVariable UUID rowEvaluationId,
+        @PathVariable UUID stageAttemptId
     ) {
         return versions.requireRun(runId, V1)
-                .then(explanations.exchange(
-                        runId,
-                        rowId,
-                        rowEvaluationId,
-                        stageAttemptId
-                ))
-                .map(body -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(body));
+            .then(explanations.exchange(
+                runId,
+                rowId,
+                rowEvaluationId,
+                stageAttemptId
+            ))
+            .map(body -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(body));
     }
 }

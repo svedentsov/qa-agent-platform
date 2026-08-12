@@ -6,7 +6,9 @@ import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ContextF
 import java.util.Locale;
 import java.util.Objects;
 
-/** Canonical comparison policy used only by Profile v3 context conditions. */
+/**
+ * Canonical comparison policy used only by Profile v3 context conditions.
+ */
 public final class PushProfileContextConditionPolicy {
 
     private PushProfileContextConditionPolicy() {
@@ -14,22 +16,22 @@ public final class PushProfileContextConditionPolicy {
 
     public static String campaignType(ConfigurableCampaignType value) {
         return canonical(
-                ContextFieldCode.CAMPAIGN_TYPE,
-                Objects.requireNonNull(value, "value").name()
+            ContextFieldCode.CAMPAIGN_TYPE,
+            Objects.requireNonNull(value, "value").name()
         );
     }
 
     public static boolean matches(
-            ContextFieldCode field,
-            String actual,
-            String expected
+        ContextFieldCode field,
+        String actual,
+        String expected
     ) {
         return canonical(field, actual).equals(canonical(field, expected));
     }
 
     public static String canonical(
-            ContextFieldCode field,
-            String value
+        ContextFieldCode field,
+        String value
     ) {
         Objects.requireNonNull(field, "field");
         String normalized = Objects.requireNonNull(value, "value").trim();

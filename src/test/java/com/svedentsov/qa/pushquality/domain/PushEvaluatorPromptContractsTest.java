@@ -11,8 +11,6 @@ import com.svedentsov.qa.pushquality.application
 import com.svedentsov.qa.pushquality.application
         .PushSemanticTaskContractRegistry;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .EvaluatorPromptSource;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .EvaluatorPromptVersionHistory;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .EvaluatorPromptVersionSummary;
@@ -23,6 +21,10 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ModelBindingMode;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ModelConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .PromptVersionLabel;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
         .PromptQualityState;
@@ -32,6 +34,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
@@ -68,8 +71,7 @@ class PushEvaluatorPromptContractsTest {
                 versionId,
                 1,
                 null,
-                EvaluatorPromptSource.PACKAGED_BUILT_IN,
-                "prompt-v1",
+                null,
                 promptTemplate,
                 compiler.digest(encoded),
                 PromptQualityState.NEEDS_CHECK,
@@ -79,6 +81,12 @@ class PushEvaluatorPromptContractsTest {
                         ModelBindingMode.PROJECT_DEFAULT,
                         null,
                         "push-semantic-model-binding-v1"
+                ),
+                ModelConfiguration.DEFAULT,
+                RuntimeConfiguration.DEFAULT_LLM,
+                Set.of(
+                        PromptVersionLabel.LATEST,
+                        PromptVersionLabel.PRODUCTION
                 ),
                 true,
                 "platform",

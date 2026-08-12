@@ -8,15 +8,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** PostgreSQL JSON codec with field-aware persistence failures. */
+/**
+ * PostgreSQL JSON codec with field-aware persistence failures.
+ */
 public final class PushR2dbcJsonCodec {
 
     private final ObjectMapper objectMapper;
 
     public PushR2dbcJsonCodec(ObjectMapper objectMapper) {
         this.objectMapper = Objects.requireNonNull(
-                objectMapper,
-                "objectMapper"
+            objectMapper,
+            "objectMapper"
         );
     }
 
@@ -25,8 +27,8 @@ public final class PushR2dbcJsonCodec {
             throw invalid(field, "JSON value is missing or has a wrong type");
         }
         String value = raw instanceof Json json
-                ? json.asString()
-                : raw.toString();
+            ? json.asString()
+            : raw.toString();
         try {
             JsonNode result = objectMapper.readTree(value);
             if (result == null || result.isNull()) {
@@ -37,8 +39,8 @@ public final class PushR2dbcJsonCodec {
             throw error;
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "Stored Push Quality JSON is invalid: " + field,
-                    error
+                "Stored Push Quality JSON is invalid: " + field,
+                error
             );
         }
     }
@@ -49,8 +51,8 @@ public final class PushR2dbcJsonCodec {
             return Json.of(objectMapper.writeValueAsString(value));
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "Could not serialize Push Quality JSON: " + field,
-                    error
+                "Could not serialize Push Quality JSON: " + field,
+                error
             );
         }
     }
@@ -64,8 +66,8 @@ public final class PushR2dbcJsonCodec {
         for (JsonNode value : values) {
             if (!value.isTextual()) {
                 throw invalid(
-                        field,
-                        "JSON array must contain only strings"
+                    field,
+                    "JSON array must contain only strings"
                 );
             }
             result.add(value.textValue());
@@ -74,19 +76,19 @@ public final class PushR2dbcJsonCodec {
     }
 
     public <E extends Enum<E>> List<E> readEnumList(
-            Object raw,
-            Class<E> type,
-            String field
+        Object raw,
+        Class<E> type,
+        String field
     ) {
         return readStringList(raw, field).stream()
-                .map(value -> enumValue(value, type, field))
-                .toList();
+            .map(value -> enumValue(value, type, field))
+            .toList();
     }
 
     static <E extends Enum<E>> E enumValue(
-            String value,
-            Class<E> type,
-            String field
+        String value,
+        Class<E> type,
+        String field
     ) {
         try {
             return Enum.valueOf(type, value);
@@ -96,8 +98,8 @@ public final class PushR2dbcJsonCodec {
     }
 
     private static IllegalStateException invalid(
-            String field,
-            String reason
+        String field,
+        String reason
     ) {
         return new IllegalStateException(field + ": " + reason);
     }

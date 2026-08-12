@@ -1,7 +1,7 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticProviderPort;
 import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityGuard.SecuredRequest;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderPort;
 import com.svedentsov.qa.pushquality.infrastructure.PushSemanticProviderConfiguration.PushSemanticProviderSettings;
 import com.svedentsov.qa.shared.llm.LlmRequestOptions;
 import com.svedentsov.qa.shared.llm.OllamaRuntimeOptions;
@@ -12,11 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.concurrent.TimeoutException;
 
 /**

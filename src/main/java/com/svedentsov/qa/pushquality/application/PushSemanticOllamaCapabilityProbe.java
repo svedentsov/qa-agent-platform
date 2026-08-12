@@ -20,118 +20,111 @@ import java.util.Set;
 @Component
 public final class PushSemanticOllamaCapabilityProbe {
 
-    public static final String PROFILE_VERSION =
-            "gpt-oss-20b-local-v1";
+    public static final String PROFILE_VERSION = "gpt-oss-20b-local-v1";
     public static final String MODEL_NAME = "gpt-oss:20b";
     public static final String RUNTIME_VERSION = "0.18.2";
-    public static final String RUNTIME_CONTAINER_IMAGE_DIGEST =
-            "sha256:5a5d014aa774f78ebe1340c0d4afc2e35afc12a2c3b34c84e71f78ea20af4ba3";
-    public static final String MANIFEST_DIGEST =
-            "sha256:17052f91a42e97930aa6e28a6c6c06a983e6a58dbb00434885a0cf5313e376f7";
-    public static final String MODEL_CONFIG_DIGEST =
-            "sha256:776beb3adb235076157cfea408b8ea2a2d25eae99d7f5da997f607f6b69fa0fa";
-    public static final String MODEL_WEIGHTS_DIGEST =
-            "sha256:e7b273f9636059a689e3ddcab3716e4f65abe0143ac978e46673ad0e52d09efb";
-    public static final String CHAT_TEMPLATE_DIGEST =
-            "sha256:fa6710a93d78da62641e192361344be7a8c0a1c3737f139cf89f20ce1626b99c";
-    public static final String PARAMETERS_DIGEST =
-            "sha256:d8ba2f9a17b3bbdeb5690efaa409b3fcb0b56296a777c7a69c78aa33bbddf182";
+    public static final String RUNTIME_CONTAINER_IMAGE_DIGEST = "sha256:5a5d014aa774f78ebe1340c0d4afc2e35afc12a2c3b34c84e71f78ea20af4ba3";
+    public static final String MANIFEST_DIGEST = "sha256:17052f91a42e97930aa6e28a6c6c06a983e6a58dbb00434885a0cf5313e376f7";
+    public static final String MODEL_CONFIG_DIGEST = "sha256:776beb3adb235076157cfea408b8ea2a2d25eae99d7f5da997f607f6b69fa0fa";
+    public static final String MODEL_WEIGHTS_DIGEST = "sha256:e7b273f9636059a689e3ddcab3716e4f65abe0143ac978e46673ad0e52d09efb";
+    public static final String CHAT_TEMPLATE_DIGEST = "sha256:fa6710a93d78da62641e192361344be7a8c0a1c3737f139cf89f20ce1626b99c";
+    public static final String PARAMETERS_DIGEST = "sha256:d8ba2f9a17b3bbdeb5690efaa409b3fcb0b56296a777c7a69c78aa33bbddf182";
     private static final Set<String> CAPABILITIES =
-            Set.of("completion", "tools", "thinking");
+        Set.of("completion", "tools", "thinking");
 
     private final PushSemanticRuntimeCapabilityPort capabilityPort;
 
     public PushSemanticOllamaCapabilityProbe(
-            PushSemanticRuntimeCapabilityPort capabilityPort
+        PushSemanticRuntimeCapabilityPort capabilityPort
     ) {
         this.capabilityPort = Objects.requireNonNull(
-                capabilityPort,
-                "capabilityPort"
+            capabilityPort,
+            "capabilityPort"
         );
     }
 
     public Mono<CapabilityDecision> probe() {
         return capabilityPort.inspect(MODEL_NAME)
-                .map(this::assess)
-                .onErrorReturn(unavailable(ProbeMismatch.PROBE_UNAVAILABLE));
+            .map(this::assess)
+            .onErrorReturn(unavailable(ProbeMismatch.PROBE_UNAVAILABLE));
     }
 
     CapabilityDecision assess(RuntimeFacts facts) {
         Objects.requireNonNull(facts, "facts");
         LinkedHashSet<ProbeMismatch> mismatches =
-                new LinkedHashSet<>();
+            new LinkedHashSet<>();
         mismatch(
-                mismatches,
-                RUNTIME_VERSION.equals(facts.runtimeVersion()),
-                ProbeMismatch.RUNTIME_VERSION_MISMATCH
+            mismatches,
+            RUNTIME_VERSION.equals(facts.runtimeVersion()),
+            ProbeMismatch.RUNTIME_VERSION_MISMATCH
         );
         mismatch(
-                mismatches,
-                MODEL_NAME.equals(facts.modelName()),
-                ProbeMismatch.MODEL_MISMATCH
+            mismatches,
+            MODEL_NAME.equals(facts.modelName()),
+            ProbeMismatch.MODEL_MISMATCH
         );
         mismatch(
-                mismatches,
-                MANIFEST_DIGEST.equals(facts.manifestDigest()),
-                ProbeMismatch.MANIFEST_MISMATCH
+            mismatches,
+            MANIFEST_DIGEST.equals(facts.manifestDigest()),
+            ProbeMismatch.MANIFEST_MISMATCH
         );
         mismatch(
-                mismatches,
-                "gptoss".equals(facts.modelFamily()),
-                ProbeMismatch.MODEL_FAMILY_MISMATCH
+            mismatches,
+            "gptoss".equals(facts.modelFamily()),
+            ProbeMismatch.MODEL_FAMILY_MISMATCH
         );
         mismatch(
-                mismatches,
-                "20.9B".equals(facts.parameterSize()),
-                ProbeMismatch.PARAMETER_SIZE_MISMATCH
+            mismatches,
+            "20.9B".equals(facts.parameterSize()),
+            ProbeMismatch.PARAMETER_SIZE_MISMATCH
         );
         mismatch(
-                mismatches,
-                "MXFP4".equals(facts.quantization()),
-                ProbeMismatch.QUANTIZATION_MISMATCH
+            mismatches,
+            "MXFP4".equals(facts.quantization()),
+            ProbeMismatch.QUANTIZATION_MISMATCH
         );
         mismatch(
-                mismatches,
-                facts.nativeContextTokens() == 131072,
-                ProbeMismatch.NATIVE_CONTEXT_MISMATCH
+            mismatches,
+            facts.nativeContextTokens() == 131072,
+            ProbeMismatch.NATIVE_CONTEXT_MISMATCH
         );
         mismatch(
-                mismatches,
-                CAPABILITIES.equals(facts.capabilities()),
-                ProbeMismatch.CAPABILITY_SET_MISMATCH
+            mismatches,
+            CAPABILITIES.equals(facts.capabilities()),
+            ProbeMismatch.CAPABILITY_SET_MISMATCH
         );
         String fingerprint = fingerprint(facts);
         if (!mismatches.isEmpty()) {
             return new CapabilityDecision(
-                    PROFILE_VERSION,
-                    false,
-                    List.copyOf(mismatches),
-                    fingerprint
+                PROFILE_VERSION,
+                false,
+                List.copyOf(mismatches),
+                fingerprint
             );
         }
         return new CapabilityDecision(
-                PROFILE_VERSION,
-                true,
-                List.of(),
-                fingerprint
+            PROFILE_VERSION,
+            true,
+            List.of(),
+            fingerprint
         );
     }
 
     private static CapabilityDecision unavailable(
-            ProbeMismatch mismatch
+        ProbeMismatch mismatch
     ) {
         return new CapabilityDecision(
-                PROFILE_VERSION,
-                false,
-                List.of(mismatch),
-                null
+            PROFILE_VERSION,
+            false,
+            List.of(mismatch),
+            null
         );
     }
 
     private static void mismatch(
-            Set<ProbeMismatch> mismatches,
-            boolean matches,
-            ProbeMismatch mismatch
+        Set<ProbeMismatch> mismatches,
+        boolean matches,
+        ProbeMismatch mismatch
     ) {
         if (!matches) {
             mismatches.add(mismatch);
@@ -148,17 +141,17 @@ public final class PushSemanticOllamaCapabilityProbe {
             update(digest, facts.parameterSize());
             update(digest, facts.quantization());
             update(
-                    digest,
-                    Integer.toString(facts.nativeContextTokens())
+                digest,
+                Integer.toString(facts.nativeContextTokens())
             );
             facts.capabilities().stream()
-                    .sorted(Comparator.naturalOrder())
-                    .forEach(value -> update(digest, value));
+                .sorted(Comparator.naturalOrder())
+                .forEach(value -> update(digest, value));
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not fingerprint Ollama capability facts",
-                    exception
+                "Could not fingerprint Ollama capability facts",
+                exception
             );
         }
     }
@@ -166,29 +159,29 @@ public final class PushSemanticOllamaCapabilityProbe {
     private static void update(MessageDigest digest, String value) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         digest.update(ByteBuffer.allocate(Integer.BYTES)
-                .putInt(bytes.length)
-                .array());
+            .putInt(bytes.length)
+            .array());
         digest.update(bytes);
     }
 
     public record CapabilityDecision(
-            String profileVersion,
-            boolean compatible,
-            List<ProbeMismatch> mismatches,
-            String runtimeFingerprint
+        String profileVersion,
+        boolean compatible,
+        List<ProbeMismatch> mismatches,
+        String runtimeFingerprint
     ) {
 
         public CapabilityDecision {
             profileVersion = Objects.requireNonNull(
-                    profileVersion,
-                    "profileVersion"
+                profileVersion,
+                "profileVersion"
             );
             mismatches = List.copyOf(
-                    Objects.requireNonNull(mismatches, "mismatches")
+                Objects.requireNonNull(mismatches, "mismatches")
             );
             if (compatible && !mismatches.isEmpty()) {
                 throw new IllegalArgumentException(
-                        "compatible runtime cannot contain mismatches"
+                    "compatible runtime cannot contain mismatches"
                 );
             }
         }
@@ -196,14 +189,14 @@ public final class PushSemanticOllamaCapabilityProbe {
         @Override
         public String toString() {
             return "CapabilityDecision[profileVersion="
-                    + profileVersion
-                    + ", compatible="
-                    + compatible
-                    + ", mismatches="
-                    + mismatches
-                    + ", runtimeFingerprint="
-                    + runtimeFingerprint
-                    + "]";
+                + profileVersion
+                + ", compatible="
+                + compatible
+                + ", mismatches="
+                + mismatches
+                + ", runtimeFingerprint="
+                + runtimeFingerprint
+                + "]";
         }
     }
 

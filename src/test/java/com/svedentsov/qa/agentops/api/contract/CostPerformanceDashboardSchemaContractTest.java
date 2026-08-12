@@ -25,6 +25,7 @@ class CostPerformanceDashboardSchemaContractTest {
                 .kpis(List.of())
                 .costTrend(List.of())
                 .latencyTrend(List.of())
+                .semanticUsageTrend(List.of())
                 .agentGroupCost(List.of())
                 .agentGroupCostTrend(List.of())
                 .modelComparison(List.of(
@@ -91,6 +92,7 @@ class CostPerformanceDashboardSchemaContractTest {
         assertHas(root, "kpis");
         assertHas(root, "costTrend");
         assertHas(root, "latencyTrend");
+        assertHas(root, "semanticUsageTrend");
         assertHas(root, "agentGroupCost");
         assertHas(root, "agentGroupCostTrend");
         assertHas(root, "modelComparison");

@@ -10,7 +10,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.FindingV
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ItemResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.LanguageRelationOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.RemediationPlanOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneSafetyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
 
@@ -29,23 +28,23 @@ public final class PushSemanticCacheService {
     private final Clock clock;
 
     public PushSemanticCacheService(
-            PushSemanticCachePort cache,
-            Clock clock
+        PushSemanticCachePort cache,
+        Clock clock
     ) {
         this.cache = Objects.requireNonNull(cache, "cache");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     public CacheLookup lookup(
-            SemanticCachePolicy policy,
-            FullEvaluationFingerprint fingerprint
+        SemanticCachePolicy policy,
+        FullEvaluationFingerprint fingerprint
     ) {
         SemanticCachePolicy requiredPolicy = Objects.requireNonNull(
-                policy,
-                "policy"
+            policy,
+            "policy"
         );
         FullEvaluationFingerprint requiredFingerprint =
-                Objects.requireNonNull(fingerprint, "fingerprint");
+            Objects.requireNonNull(fingerprint, "fingerprint");
         if (requiredPolicy == SemanticCachePolicy.BYPASS) {
             return CacheLookup.bypassed();
         }
@@ -53,8 +52,8 @@ public final class PushSemanticCacheService {
         Optional<PushSemanticCacheEntry> candidate;
         try {
             candidate = cache.find(
-                    requiredFingerprint.projectId(),
-                    requiredFingerprint.digest()
+                requiredFingerprint.projectId(),
+                requiredFingerprint.digest()
             );
         } catch (RuntimeException cacheFailure) {
             return CacheLookup.miss();
@@ -65,9 +64,9 @@ public final class PushSemanticCacheService {
 
         PushSemanticCacheEntry entry = candidate.orElseThrow();
         if (!isReusable(
-                requiredFingerprint,
-                entry,
-                clock.instant()
+            requiredFingerprint,
+            entry,
+            clock.instant()
         )) {
             quarantine(requiredFingerprint, entry);
             return CacheLookup.miss();
@@ -82,28 +81,28 @@ public final class PushSemanticCacheService {
      * entry.
      */
     public CacheAdmission admit(
-            SemanticCachePolicy policy,
-            FullEvaluationFingerprint fingerprint,
-            PushSemanticTaskOutput output,
-            PushSemanticValidationReceipt validationReceipt,
-            Instant authoritativeRetentionDeadline
+        SemanticCachePolicy policy,
+        FullEvaluationFingerprint fingerprint,
+        PushSemanticTaskOutput output,
+        PushSemanticValidationReceipt validationReceipt,
+        Instant authoritativeRetentionDeadline
     ) {
         SemanticCachePolicy requiredPolicy = Objects.requireNonNull(
-                policy,
-                "policy"
+            policy,
+            "policy"
         );
         FullEvaluationFingerprint requiredFingerprint =
-                Objects.requireNonNull(fingerprint, "fingerprint");
+            Objects.requireNonNull(fingerprint, "fingerprint");
         CacheStatus cacheStatus = requiredPolicy
-                == SemanticCachePolicy.BYPASS
-                ? CacheStatus.BYPASSED
-                : CacheStatus.MISS;
+            == SemanticCachePolicy.BYPASS
+            ? CacheStatus.BYPASSED
+            : CacheStatus.MISS;
         boolean admissible;
         try {
             admissible = isAdmissible(
-                    requiredFingerprint,
-                    output,
-                    validationReceipt
+                requiredFingerprint,
+                output,
+                validationReceipt
             );
         } catch (RuntimeException invalidPayload) {
             admissible = false;
@@ -112,30 +111,30 @@ public final class PushSemanticCacheService {
             return CacheAdmission.rejectedUnsafe(cacheStatus);
         }
         return admitValidated(
-                requiredFingerprint,
-                output,
-                validationReceipt,
-                cacheStatus,
-                authoritativeRetentionDeadline
+            requiredFingerprint,
+            output,
+            validationReceipt,
+            cacheStatus,
+            authoritativeRetentionDeadline
         );
     }
 
     private CacheAdmission admitValidated(
-            FullEvaluationFingerprint requiredFingerprint,
-            PushSemanticTaskOutput output,
-            PushSemanticValidationReceipt validationReceipt,
-            CacheStatus cacheStatus,
-            Instant retentionDeadline
+        FullEvaluationFingerprint requiredFingerprint,
+        PushSemanticTaskOutput output,
+        PushSemanticValidationReceipt validationReceipt,
+        CacheStatus cacheStatus,
+        Instant retentionDeadline
     ) {
         Instant createdAt = clock.instant();
         PushSemanticCacheEntry entry;
         try {
             entry = new PushSemanticCacheEntry(
-                    requiredFingerprint,
-                    output,
-                    validationReceipt,
-                    createdAt,
-                    retentionDeadline
+                requiredFingerprint,
+                output,
+                validationReceipt,
+                createdAt,
+                retentionDeadline
             );
         } catch (RuntimeException invalidEntry) {
             return CacheAdmission.rejectedUnsafe(cacheStatus);
@@ -149,49 +148,49 @@ public final class PushSemanticCacheService {
             writeResult = cache.putIfAbsent(entry);
         } catch (RuntimeException cacheFailure) {
             return CacheAdmission.storeUnavailable(
-                    cacheStatus,
-                    entry.outputFingerprint()
+                cacheStatus,
+                entry.outputFingerprint()
             );
         }
         if (writeResult == null) {
             return CacheAdmission.storeUnavailable(
-                    cacheStatus,
-                    entry.outputFingerprint()
+                cacheStatus,
+                entry.outputFingerprint()
             );
         }
         return switch (writeResult) {
             case STORED -> CacheAdmission.stored(
-                    cacheStatus,
-                    entry.outputFingerprint()
+                cacheStatus,
+                entry.outputFingerprint()
             );
             case EXISTING_SAME_OUTPUT -> CacheAdmission.alreadyPresent(
-                    cacheStatus,
-                    entry.outputFingerprint()
+                cacheStatus,
+                entry.outputFingerprint()
             );
             case CONFLICT -> CacheAdmission.conflict(
-                    cacheStatus,
-                    entry.outputFingerprint()
+                cacheStatus,
+                entry.outputFingerprint()
             );
         };
     }
 
     private boolean isReusable(
-            FullEvaluationFingerprint requestedFingerprint,
-            PushSemanticCacheEntry entry,
-            Instant now
+        FullEvaluationFingerprint requestedFingerprint,
+        PushSemanticCacheEntry entry,
+        Instant now
     ) {
         try {
             if (!requestedFingerprint.equals(entry.evaluationFingerprint())
-                    || entry.isExpiredAt(now)
-                    || !isAdmissible(
-                    requestedFingerprint,
-                    entry.output(),
-                    entry.validationReceipt()
+                || entry.isExpiredAt(now)
+                || !isAdmissible(
+                requestedFingerprint,
+                entry.output(),
+                entry.validationReceipt()
             )) {
                 return false;
             }
             return entry.outputFingerprint().equals(
-                    PushSemanticOutputFingerprint.digest(entry.output())
+                PushSemanticOutputFingerprint.digest(entry.output())
             );
         } catch (RuntimeException corruptPayload) {
             return false;
@@ -199,40 +198,40 @@ public final class PushSemanticCacheService {
     }
 
     static boolean isAdmissible(
-            FullEvaluationFingerprint fingerprint,
-            PushSemanticTaskOutput output,
-            PushSemanticValidationReceipt receipt
+        FullEvaluationFingerprint fingerprint,
+        PushSemanticTaskOutput output,
+        PushSemanticValidationReceipt receipt
     ) {
         if (output == null
-                || receipt == null
-                || output.taskType() != fingerprint.taskType()
-                || !output.schemaVersion().equals(
-                fingerprint.outputSchemaVersion()
+            || receipt == null
+            || output.taskType() != fingerprint.taskType()
+            || !output.schemaVersion().equals(
+            fingerprint.outputSchemaVersion()
         )
-                || !receipt.evaluationFingerprint().equals(
-                fingerprint.digest()
+            || !receipt.evaluationFingerprint().equals(
+            fingerprint.digest()
         )
-                || !receipt.taskInputFingerprint().equals(
-                fingerprint.components().get(
-                        FingerprintComponent.TASK_INPUT_FINGERPRINT
-                )
+            || !receipt.taskInputFingerprint().equals(
+            fingerprint.components().get(
+                FingerprintComponent.TASK_INPUT_FINGERPRINT
+            )
         )
-                || !receipt.outputFingerprint().equals(
-                PushSemanticOutputFingerprint.digest(output)
+            || !receipt.outputFingerprint().equals(
+            PushSemanticOutputFingerprint.digest(output)
         )
-                || !receipt.permitsCacheAdmission()) {
+            || !receipt.permitsCacheAdmission()) {
             return false;
         }
 
         OutputCoverage coverage = coverage(output);
         if (coverage.references().size() != 1
-                || !coverage.references().equals(
-                receipt.expectedReferences()
+            || !coverage.references().equals(
+            receipt.expectedReferences()
         )
-                || coverage.hasAbstain()
-                || (!coverage.contentHashes().isEmpty()
-                && !coverage.contentHashes().equals(
-                List.of(fingerprint.contentHash())
+            || coverage.hasAbstain()
+            || (!coverage.contentHashes().isEmpty()
+            && !coverage.contentHashes().equals(
+            List.of(fingerprint.contentHash())
         ))) {
             return false;
         }
@@ -254,106 +253,97 @@ public final class PushSemanticCacheService {
     private static OutputCoverage coverage(PushSemanticTaskOutput output) {
         return switch (output) {
             case ClaimExtractOutput value -> coverage(
-                    value.results().stream()
-                            .map(result -> new ReferenceStatus(
-                                    result.itemRef(),
-                                    result.contentHash(),
-                                    result.status()
-                            ))
-                            .toList()
+                value.results().stream()
+                    .map(result -> new ReferenceStatus(
+                        result.itemRef(),
+                        result.contentHash(),
+                        result.status()
+                    ))
+                    .toList()
             );
             case LanguageRelationOutput value -> coverage(
-                    value.results().stream()
-                            .map(result -> new ReferenceStatus(
-                                    result.itemRef(),
-                                    result.contentHash(),
-                                    result.status()
-                            ))
-                            .toList()
+                value.results().stream()
+                    .map(result -> new ReferenceStatus(
+                        result.itemRef(),
+                        result.contentHash(),
+                        result.status()
+                    ))
+                    .toList()
             );
             case ToneSafetyOutput value -> coverage(
-                    value.results().stream()
-                            .map(result -> new ReferenceStatus(
-                                    result.itemRef(),
-                                    result.contentHash(),
-                                    result.status()
-                            ))
-                            .toList()
+                value.results().stream()
+                    .map(result -> new ReferenceStatus(
+                        result.itemRef(),
+                        result.contentHash(),
+                        result.status()
+                    ))
+                    .toList()
             );
             // Configurable evaluator outcomes do not share the legacy
             // ItemResultStatus reducer. Preserve exact coverage, but deny
             // cache admission until a versioned terminal policy exists.
             case ConfigurableEvaluatorOutput value -> new OutputCoverage(
-                    value.results().stream()
-                            .map(result -> result.itemRef())
-                            .sorted()
-                            .toList(),
-                    value.results().stream()
-                            .map(result -> result.contentHash())
-                            .sorted()
-                            .toList(),
-                    true,
-                    false,
-                    false
+                value.results().stream()
+                    .map(result -> result.itemRef())
+                    .sorted()
+                    .toList(),
+                value.results().stream()
+                    .map(result -> result.contentHash())
+                    .sorted()
+                    .toList(),
+                true,
+                false,
+                false
             );
             case FindingVerifyOutput value -> coverage(List.of(
-                    new ReferenceStatus(
-                            value.candidateRef(),
-                            null,
-                            value.status()
-                    )
+                new ReferenceStatus(
+                    value.candidateRef(),
+                    null,
+                    value.status()
+                )
             ));
-            case RemediationPlanOutput value -> coverage(
-                    value.results().stream()
-                            .map(result -> new ReferenceStatus(
-                                    result.candidateRef(),
-                                    null,
-                                    result.status()
-                            ))
-                            .toList()
-            );
         };
     }
 
     private static OutputCoverage coverage(
-            List<ReferenceStatus> statuses
+        List<ReferenceStatus> statuses
     ) {
         List<String> references = statuses.stream()
-                .map(ReferenceStatus::reference)
-                .sorted()
-                .toList();
+            .map(ReferenceStatus::reference)
+            .sorted()
+            .toList();
         List<String> contentHashes = statuses.stream()
-                .map(ReferenceStatus::contentHash)
-                .filter(Objects::nonNull)
-                .sorted()
-                .toList();
+            .map(ReferenceStatus::contentHash)
+            .filter(Objects::nonNull)
+            .sorted()
+            .toList();
         boolean hasAbstain = statuses.stream().anyMatch(
-                value -> value.status() == ItemResultStatus.ABSTAIN
+            value -> value.status() == ItemResultStatus.ABSTAIN
         );
         boolean allNoFindings = statuses.stream().allMatch(
-                value -> value.status() == ItemResultStatus.NO_FINDINGS
+            value -> value.status() == ItemResultStatus.NO_FINDINGS
         );
         boolean hasCompleted = statuses.stream().anyMatch(
-                value -> value.status() == ItemResultStatus.COMPLETED
+            value -> value.status() == ItemResultStatus.COMPLETED
         );
         return new OutputCoverage(
-                references,
-                contentHashes,
-                hasAbstain,
-                allNoFindings,
-                hasCompleted
+            references,
+            contentHashes,
+            hasAbstain,
+            allNoFindings,
+            hasCompleted
         );
     }
 
     private void quarantine(
-            FullEvaluationFingerprint requestedFingerprint,
-            PushSemanticCacheEntry entry
+        FullEvaluationFingerprint requestedFingerprint,
+        PushSemanticCacheEntry entry
     ) {
         try {
             cache.evictIfSame(
-                    requestedFingerprint.projectId(),
-                    requestedFingerprint.digest(),
-                    entry
+                requestedFingerprint.projectId(),
+                requestedFingerprint.digest(),
+                entry
             );
         } catch (RuntimeException ignoredCacheFailure) {
             // Cache failure cannot change semantic correctness.
@@ -361,18 +351,18 @@ public final class PushSemanticCacheService {
     }
 
     private record ReferenceStatus(
-            String reference,
-            String contentHash,
-            ItemResultStatus status
+        String reference,
+        String contentHash,
+        ItemResultStatus status
     ) {
     }
 
     private record OutputCoverage(
-            List<String> references,
-            List<String> contentHashes,
-            boolean hasAbstain,
-            boolean allNoFindings,
-            boolean hasCompleted
+        List<String> references,
+        List<String> contentHashes,
+        boolean hasAbstain,
+        boolean allNoFindings,
+        boolean hasCompleted
     ) {
     }
 
@@ -385,83 +375,83 @@ public final class PushSemanticCacheService {
     }
 
     public record CacheAdmission(
-            AdmissionStatus status,
-            CacheStatus cacheStatus,
-            String outputFingerprint
+        AdmissionStatus status,
+        CacheStatus cacheStatus,
+        String outputFingerprint
     ) {
 
         public CacheAdmission {
             status = Objects.requireNonNull(status, "status");
             cacheStatus = Objects.requireNonNull(
-                    cacheStatus,
-                    "cacheStatus"
+                cacheStatus,
+                "cacheStatus"
             );
             if (outputFingerprint != null
-                    && !outputFingerprint.matches("[0-9a-f]{64}")) {
+                && !outputFingerprint.matches("[0-9a-f]{64}")) {
                 throw new IllegalArgumentException(
-                        "outputFingerprint must be lowercase SHA-256"
+                    "outputFingerprint must be lowercase SHA-256"
                 );
             }
         }
 
         private static CacheAdmission stored(
-                CacheStatus cacheStatus,
-                String outputFingerprint
+            CacheStatus cacheStatus,
+            String outputFingerprint
         ) {
             return new CacheAdmission(
-                    AdmissionStatus.STORED,
-                    cacheStatus,
-                    outputFingerprint
+                AdmissionStatus.STORED,
+                cacheStatus,
+                outputFingerprint
             );
         }
 
         private static CacheAdmission alreadyPresent(
-                CacheStatus cacheStatus,
-                String outputFingerprint
+            CacheStatus cacheStatus,
+            String outputFingerprint
         ) {
             return new CacheAdmission(
-                    AdmissionStatus.ALREADY_PRESENT,
-                    cacheStatus,
-                    outputFingerprint
+                AdmissionStatus.ALREADY_PRESENT,
+                cacheStatus,
+                outputFingerprint
             );
         }
 
         private static CacheAdmission rejectedUnsafe(
-                CacheStatus cacheStatus
+            CacheStatus cacheStatus
         ) {
             return new CacheAdmission(
-                    AdmissionStatus.REJECTED_UNSAFE,
-                    cacheStatus,
-                    null
+                AdmissionStatus.REJECTED_UNSAFE,
+                cacheStatus,
+                null
             );
         }
 
         private static CacheAdmission conflict(
-                CacheStatus cacheStatus,
-                String outputFingerprint
+            CacheStatus cacheStatus,
+            String outputFingerprint
         ) {
             return new CacheAdmission(
-                    AdmissionStatus.REJECTED_CONFLICT,
-                    cacheStatus,
-                    outputFingerprint
+                AdmissionStatus.REJECTED_CONFLICT,
+                cacheStatus,
+                outputFingerprint
             );
         }
 
         private static CacheAdmission storeUnavailable(
-                CacheStatus cacheStatus,
-                String outputFingerprint
+            CacheStatus cacheStatus,
+            String outputFingerprint
         ) {
             return new CacheAdmission(
-                    AdmissionStatus.STORE_UNAVAILABLE,
-                    cacheStatus,
-                    outputFingerprint
+                AdmissionStatus.STORE_UNAVAILABLE,
+                cacheStatus,
+                outputFingerprint
             );
         }
     }
 
     public record CacheLookup(
-            CacheStatus status,
-            @JsonIgnore PushSemanticCacheEntry entry
+        CacheStatus status,
+        @JsonIgnore PushSemanticCacheEntry entry
     ) {
 
         public CacheLookup {
@@ -469,7 +459,7 @@ public final class PushSemanticCacheService {
             boolean reused = status == CacheStatus.REUSED;
             if (reused != (entry != null)) {
                 throw new IllegalArgumentException(
-                        "only a reused lookup can carry a cache entry"
+                    "only a reused lookup can carry a cache entry"
                 );
             }
         }
@@ -484,19 +474,19 @@ public final class PushSemanticCacheService {
 
         private static CacheLookup reused(PushSemanticCacheEntry entry) {
             return new CacheLookup(
-                    CacheStatus.REUSED,
-                    Objects.requireNonNull(entry, "entry")
+                CacheStatus.REUSED,
+                Objects.requireNonNull(entry, "entry")
             );
         }
 
         @Override
         public String toString() {
             return "CacheLookup[status=" + status
-                    + ", entry="
-                    + (entry == null
-                    ? "none"
-                    : "[PRIVATE_SEMANTIC_CACHE_ENTRY]")
-                    + "]";
+                + ", entry="
+                + (entry == null
+                ? "none"
+                : "[PRIVATE_SEMANTIC_CACHE_ENTRY]")
+                + "]";
         }
     }
 }

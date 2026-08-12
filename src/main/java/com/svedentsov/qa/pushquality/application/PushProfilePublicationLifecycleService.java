@@ -26,20 +26,22 @@ import java.util.regex.Pattern;
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_PUBLISH;
 import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
 
-/** Authorization and exact-snapshot coordinator for profile lifecycle. */
+/**
+ * Authorization and exact-snapshot coordinator for profile lifecycle.
+ */
 @Service
 public class PushProfilePublicationLifecycleService {
 
     private static final Pattern DRAFT_ETAG = Pattern.compile(
-            "\"push-profile-draft-v1-([1-9][0-9]*)\""
+        "\"push-profile-draft-v1-([1-9][0-9]*)\""
     );
     private static final Pattern REASON_CODE = Pattern.compile(
-            "[A-Z][A-Z0-9_]{0,99}"
+        "[A-Z][A-Z0-9_]{0,99}"
     );
     private static final String DRAFT_NOT_FOUND =
-            "PROFILE_DRAFT_NOT_FOUND";
+        "PROFILE_DRAFT_NOT_FOUND";
     private static final String VERSION_NOT_FOUND =
-            "PROFILE_VERSION_NOT_FOUND";
+        "PROFILE_VERSION_NOT_FOUND";
 
     private final PushProjectScopeAuthorizer projectAuthorizer;
     private final PermissionDecisionService permissions;
@@ -48,269 +50,269 @@ public class PushProfilePublicationLifecycleService {
     private final PushProfilePublicationCompiler compiler;
     private final PushEvaluatorVersionBindingResolver evaluatorVersions;
     private final PushEvaluatorProfilePublicationService
-            evaluatorPublications;
+        evaluatorPublications;
     private final PushEvaluatorProfileDefaultService evaluatorDefaults;
     private final Clock clock;
 
     public PushProfilePublicationLifecycleService(
-            PushProjectScopeAuthorizer projectAuthorizer,
-            PermissionDecisionService permissions,
-            PushProfileDraftPort drafts,
-            PushProfilePublicationLifecyclePort lifecycle,
-            PushProfilePublicationCompiler compiler,
-            PushEvaluatorVersionBindingResolver evaluatorVersions,
-            PushEvaluatorProfilePublicationService evaluatorPublications,
-            PushEvaluatorProfileDefaultService evaluatorDefaults,
-            Clock clock
+        PushProjectScopeAuthorizer projectAuthorizer,
+        PermissionDecisionService permissions,
+        PushProfileDraftPort drafts,
+        PushProfilePublicationLifecyclePort lifecycle,
+        PushProfilePublicationCompiler compiler,
+        PushEvaluatorVersionBindingResolver evaluatorVersions,
+        PushEvaluatorProfilePublicationService evaluatorPublications,
+        PushEvaluatorProfileDefaultService evaluatorDefaults,
+        Clock clock
     ) {
         this.projectAuthorizer = Objects.requireNonNull(
-                projectAuthorizer,
-                "projectAuthorizer"
+            projectAuthorizer,
+            "projectAuthorizer"
         );
         this.permissions = Objects.requireNonNull(
-                permissions,
-                "permissions"
+            permissions,
+            "permissions"
         );
         this.drafts = Objects.requireNonNull(drafts, "drafts");
         this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
         this.compiler = Objects.requireNonNull(compiler, "compiler");
         this.evaluatorVersions = Objects.requireNonNull(
-                evaluatorVersions,
-                "evaluatorVersions"
+            evaluatorVersions,
+            "evaluatorVersions"
         );
         this.evaluatorPublications = Objects.requireNonNull(
-                evaluatorPublications,
-                "evaluatorPublications"
+            evaluatorPublications,
+            "evaluatorPublications"
         );
         this.evaluatorDefaults = Objects.requireNonNull(
-                evaluatorDefaults,
-                "evaluatorDefaults"
+            evaluatorDefaults,
+            "evaluatorDefaults"
         );
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     public Flux<ProfileFamilySummary> families(
-            UUID projectId,
-            int limit,
-            int offset
+        UUID projectId,
+        int limit,
+        int offset
     ) {
         PushProfilePageWindow page = new PushProfilePageWindow(limit, offset);
         return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
-                .thenMany(lifecycle.listFamilies(projectId, page));
+            .thenMany(lifecycle.listFamilies(projectId, page));
     }
 
     public Flux<ProfileVersion> versions(
-            UUID projectId,
-            UUID profileFamilyId,
-            int limit,
-            int offset
+        UUID projectId,
+        UUID profileFamilyId,
+        int limit,
+        int offset
     ) {
         Objects.requireNonNull(profileFamilyId, "profileFamilyId");
         PushProfilePageWindow page = new PushProfilePageWindow(limit, offset);
         return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
-                .thenMany(lifecycle.listVersions(
-                        projectId,
-                        profileFamilyId,
-                        page
-                ));
+            .thenMany(lifecycle.listVersions(
+                projectId,
+                profileFamilyId,
+                page
+            ));
     }
 
     public Mono<ProfileVersionDetail> version(
-            UUID projectId,
-            UUID profileFamilyId,
-            int version
+        UUID projectId,
+        UUID profileFamilyId,
+        int version
     ) {
         Objects.requireNonNull(profileFamilyId, "profileFamilyId");
         if (version < 1) {
             return Mono.error(new PushQualityFailure(
-                    FailureKind.BAD_REQUEST,
-                    "PROFILE_VERSION_INVALID"
+                FailureKind.BAD_REQUEST,
+                "PROFILE_VERSION_INVALID"
             ));
         }
         return authorize(projectId, PUSH_QUALITY_PROFILE_READ)
-                .then(lifecycle.findVersion(
-                        projectId,
-                        profileFamilyId,
-                        version
-                ))
-                .switchIfEmpty(Mono.error(new PushQualityFailure(
-                        FailureKind.NOT_FOUND,
-                        VERSION_NOT_FOUND
+            .then(lifecycle.findVersion(
+                projectId,
+                profileFamilyId,
+                version
+            ))
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                FailureKind.NOT_FOUND,
+                VERSION_NOT_FOUND
+            )))
+            .flatMap(found -> lifecycle.findSnapshot(
+                    projectId,
+                    found.profileId()
+                )
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                    "Profile publication snapshot is missing"
                 )))
-                .flatMap(found -> lifecycle.findSnapshot(
-                                projectId,
-                                found.profileId()
-                        )
-                        .switchIfEmpty(Mono.error(new IllegalStateException(
-                                "Profile publication snapshot is missing"
-                        )))
-                        .map(snapshot -> new ProfileVersionDetail(
-                                        found,
-                                        snapshot.form(),
-                                        snapshot.formFingerprint()
-                                )));
+                .map(snapshot -> new ProfileVersionDetail(
+                    found,
+                    snapshot.form(),
+                    snapshot.formFingerprint()
+                )));
     }
 
     @Transactional
     public Mono<ProfileVersion> publish(
-            UUID projectId,
-            UUID draftId,
-            String ifMatch,
-            String idempotencyKey
+        UUID projectId,
+        UUID draftId,
+        String ifMatch,
+        String idempotencyKey
     ) {
         Objects.requireNonNull(draftId, "draftId");
         long expectedRevision = revision(ifMatch);
         String keyHash = idempotencyHash(idempotencyKey);
         return authorizePublish(projectId)
-                .flatMap(identity -> requireDraft(projectId, draftId)
-                        .flatMap(draft -> {
-                            if (draft.revision() != expectedRevision) {
-                                return Mono.error(new PushQualityFailure(
-                                        FailureKind.PRECONDITION_FAILED,
-                                        "PROFILE_DRAFT_VERSION_CONFLICT"
-                                ));
-                            }
-                            var requestedBindings = draft.form()
-                                    .evaluatorBindings().stream()
-                                    .map(selection -> new
-                                            PushEvaluatorProfileBindingResolver
-                                                    .RequestedBinding(
-                                                    selection.evaluatorCode(),
-                                                    selection
-                                                            .evaluatorVersionId()
-                                            ))
-                                    .toList();
-                            return evaluatorVersions.resolve(
-                                            projectId,
-                                            draft,
-                                            actor(identity)
-                                    ).map(versions -> compiler.compile(
-                                    draft,
-                                    versions
-                            )).flatMap(snapshot -> lifecycle.publish(
-                                    new PublishProfileCommand(
-                                            projectId,
-                                            draftId,
-                                            expectedRevision,
-                                            snapshot,
-                                            keyHash,
-                                            PushProfilePublicationCompiler
-                                                    .fingerprint(
-                                                            "PUBLISH_PROFILE",
-                                                            projectId.toString(),
-                                                            draftId.toString(),
-                                                            Long.toString(
-                                                                    expectedRevision
-                                                            ),
-                                                            snapshot
-                                                                    .snapshotFingerprint()
-                                                    ),
-                                            actor(identity),
-                                            clock.instant()
-                                    )
-                            )).flatMap(version -> evaluatorPublications
-                                    .publishBindings(
-                                            projectId,
-                                            version.profileId(),
-                                            version.version(),
-                                            requestedBindings
-                                    )
-                                    .thenReturn(version));
-                        }));
+            .flatMap(identity -> requireDraft(projectId, draftId)
+                .flatMap(draft -> {
+                    if (draft.revision() != expectedRevision) {
+                        return Mono.error(new PushQualityFailure(
+                            FailureKind.PRECONDITION_FAILED,
+                            "PROFILE_DRAFT_VERSION_CONFLICT"
+                        ));
+                    }
+                    var requestedBindings = draft.form()
+                        .evaluatorBindings().stream()
+                        .map(selection -> new
+                            PushEvaluatorProfileBindingResolver
+                                .RequestedBinding(
+                            selection.evaluatorCode(),
+                            selection
+                                .evaluatorVersionId()
+                        ))
+                        .toList();
+                    return evaluatorVersions.resolve(
+                        projectId,
+                        draft,
+                        actor(identity)
+                    ).map(versions -> compiler.compile(
+                        draft,
+                        versions
+                    )).flatMap(snapshot -> lifecycle.publish(
+                        new PublishProfileCommand(
+                            projectId,
+                            draftId,
+                            expectedRevision,
+                            snapshot,
+                            keyHash,
+                            PushProfilePublicationCompiler
+                                .fingerprint(
+                                    "PUBLISH_PROFILE",
+                                    projectId.toString(),
+                                    draftId.toString(),
+                                    Long.toString(
+                                        expectedRevision
+                                    ),
+                                    snapshot
+                                        .snapshotFingerprint()
+                                ),
+                            actor(identity),
+                            clock.instant()
+                        )
+                    )).flatMap(version -> evaluatorPublications
+                        .publishBindings(
+                            projectId,
+                            version.profileId(),
+                            version.version(),
+                            requestedBindings
+                        )
+                        .thenReturn(version));
+                }));
     }
 
     @Transactional
     public Mono<ProfileVersion> makeDefault(
-            UUID projectId,
-            UUID profileFamilyId,
-            int version,
-            String idempotencyKey
+        UUID projectId,
+        UUID profileFamilyId,
+        int version,
+        String idempotencyKey
     ) {
         return versionCommand(
-                projectId,
-                profileFamilyId,
-                version,
-                null,
-                idempotencyKey,
-                "MAKE_PROFILE_DEFAULT",
-                lifecycle::makeDefault
+            projectId,
+            profileFamilyId,
+            version,
+            null,
+            idempotencyKey,
+            "MAKE_PROFILE_DEFAULT",
+            lifecycle::makeDefault
         ).flatMap(selected -> evaluatorDefaults.select(
-                        projectId,
-                        selected.profileId(),
-                        selected.version()
-                )
-                .thenReturn(selected));
+                projectId,
+                selected.profileId(),
+                selected.version()
+            )
+            .thenReturn(selected));
     }
 
     public Mono<ProfileVersion> retire(
-            UUID projectId,
-            UUID profileFamilyId,
-            int version,
-            String reasonCode,
-            String idempotencyKey
+        UUID projectId,
+        UUID profileFamilyId,
+        int version,
+        String reasonCode,
+        String idempotencyKey
     ) {
         return versionCommand(
-                projectId,
-                profileFamilyId,
-                version,
-                retirementReason(reasonCode),
-                idempotencyKey,
-                "RETIRE_PROFILE",
-                lifecycle::retire
+            projectId,
+            profileFamilyId,
+            version,
+            retirementReason(reasonCode),
+            idempotencyKey,
+            "RETIRE_PROFILE",
+            lifecycle::retire
         );
     }
 
     private Mono<ProfileVersion> versionCommand(
-            UUID projectId,
-            UUID profileFamilyId,
-            int version,
-            String reasonCode,
-            String idempotencyKey,
-            String operation,
-            java.util.function.Function<VersionCommand,
-                    Mono<ProfileVersion>> action
+        UUID projectId,
+        UUID profileFamilyId,
+        int version,
+        String reasonCode,
+        String idempotencyKey,
+        String operation,
+        java.util.function.Function<VersionCommand,
+            Mono<ProfileVersion>> action
     ) {
         Objects.requireNonNull(profileFamilyId, "profileFamilyId");
         if (version < 1) {
             return Mono.error(new PushQualityFailure(
-                    FailureKind.BAD_REQUEST,
-                    "PROFILE_VERSION_INVALID"
+                FailureKind.BAD_REQUEST,
+                "PROFILE_VERSION_INVALID"
             ));
         }
         String keyHash = idempotencyHash(idempotencyKey);
         String requestFingerprint = PushProfilePublicationCompiler
-                .fingerprint(
-                        operation,
-                        projectId.toString(),
-                        profileFamilyId.toString(),
-                        Integer.toString(version),
-                        reasonCode == null ? "" : reasonCode
-                );
+            .fingerprint(
+                operation,
+                projectId.toString(),
+                profileFamilyId.toString(),
+                Integer.toString(version),
+                reasonCode == null ? "" : reasonCode
+            );
         return authorize(projectId, PUSH_QUALITY_PROFILE_PUBLISH)
-                .flatMap(identity -> action.apply(new VersionCommand(
-                        projectId,
-                        profileFamilyId,
-                        version,
-                        reasonCode,
-                        keyHash,
-                        requestFingerprint,
-                        actor(identity),
-                        clock.instant()
-                )))
-                .switchIfEmpty(Mono.error(new PushQualityFailure(
-                        FailureKind.NOT_FOUND,
-                        VERSION_NOT_FOUND
-                )));
+            .flatMap(identity -> action.apply(new VersionCommand(
+                projectId,
+                profileFamilyId,
+                version,
+                reasonCode,
+                keyHash,
+                requestFingerprint,
+                actor(identity),
+                clock.instant()
+            )))
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                FailureKind.NOT_FOUND,
+                VERSION_NOT_FOUND
+            )));
     }
 
     private Mono<RequestIdentity> authorize(
-            UUID projectId,
-            String permission
+        UUID projectId,
+        String permission
     ) {
         Objects.requireNonNull(projectId, "projectId");
         return projectAuthorizer.requireProjectAccess(projectId)
-                .flatMap(identity -> permissions.require(permission)
-                        .thenReturn(identity));
+            .flatMap(identity -> permissions.require(permission)
+                .thenReturn(identity));
     }
 
     private Mono<RequestIdentity> authorizePublish(UUID projectId) {
@@ -318,37 +320,37 @@ public class PushProfilePublicationLifecycleService {
     }
 
     private Mono<ProfileDraft> requireDraft(
-            UUID projectId,
-            UUID draftId
+        UUID projectId,
+        UUID draftId
     ) {
         return drafts.findDraft(projectId, draftId)
-                .switchIfEmpty(Mono.error(new PushQualityFailure(
-                        FailureKind.NOT_FOUND,
-                        DRAFT_NOT_FOUND
-                )));
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                FailureKind.NOT_FOUND,
+                DRAFT_NOT_FOUND
+            )));
     }
 
     private static long revision(String ifMatch) {
         if (ifMatch == null || ifMatch.isBlank()) {
             throw new PushQualityFailure(
-                    FailureKind.PRECONDITION_REQUIRED,
-                    "PROFILE_DRAFT_IF_MATCH_REQUIRED"
+                FailureKind.PRECONDITION_REQUIRED,
+                "PROFILE_DRAFT_IF_MATCH_REQUIRED"
             );
         }
         Matcher matcher = DRAFT_ETAG.matcher(ifMatch.trim());
         if (!matcher.matches()) {
             throw new PushQualityFailure(
-                    FailureKind.PRECONDITION_FAILED,
-                    "PROFILE_DRAFT_IF_MATCH_INVALID"
+                FailureKind.PRECONDITION_FAILED,
+                "PROFILE_DRAFT_IF_MATCH_INVALID"
             );
         }
         try {
             return Long.parseLong(matcher.group(1));
         } catch (NumberFormatException error) {
             throw new PushQualityFailure(
-                    FailureKind.PRECONDITION_FAILED,
-                    "PROFILE_DRAFT_IF_MATCH_INVALID",
-                    error
+                FailureKind.PRECONDITION_FAILED,
+                "PROFILE_DRAFT_IF_MATCH_INVALID",
+                error
             );
         }
     }
@@ -356,15 +358,15 @@ public class PushProfilePublicationLifecycleService {
     private static String retirementReason(String value) {
         if (value == null || value.isBlank()) {
             throw new PushQualityFailure(
-                    FailureKind.BAD_REQUEST,
-                    "PROFILE_RETIREMENT_REASON_REQUIRED"
+                FailureKind.BAD_REQUEST,
+                "PROFILE_RETIREMENT_REASON_REQUIRED"
             );
         }
         String normalized = value.trim().toUpperCase();
         if (!REASON_CODE.matcher(normalized).matches()) {
             throw new PushQualityFailure(
-                    FailureKind.BAD_REQUEST,
-                    "PROFILE_RETIREMENT_REASON_INVALID"
+                FailureKind.BAD_REQUEST,
+                "PROFILE_RETIREMENT_REASON_INVALID"
             );
         }
         return normalized;
@@ -373,27 +375,27 @@ public class PushProfilePublicationLifecycleService {
     private static String idempotencyHash(String key) {
         if (key == null || key.isBlank()) {
             throw new PushQualityFailure(
-                    FailureKind.PRECONDITION_REQUIRED,
-                    "IDEMPOTENCY_KEY_REQUIRED"
+                FailureKind.PRECONDITION_REQUIRED,
+                "IDEMPOTENCY_KEY_REQUIRED"
             );
         }
         String normalized = key.trim();
         if (normalized.length() < 8 || normalized.length() > 200) {
             throw new PushQualityFailure(
-                    FailureKind.BAD_REQUEST,
-                    "IDEMPOTENCY_KEY_INVALID"
+                FailureKind.BAD_REQUEST,
+                "IDEMPOTENCY_KEY_INVALID"
             );
         }
         try {
             return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(
-                            normalized.getBytes(StandardCharsets.UTF_8)
-                    )
+                MessageDigest.getInstance("SHA-256").digest(
+                    normalized.getBytes(StandardCharsets.UTF_8)
+                )
             );
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "Could not hash profile idempotency key",
-                    error
+                "Could not hash profile idempotency key",
+                error
             );
         }
     }
@@ -403,7 +405,7 @@ public class PushProfilePublicationLifecycleService {
             return identity.userId().trim();
         }
         if (identity.username() != null
-                && !identity.username().isBlank()) {
+            && !identity.username().isBlank()) {
             return identity.username().trim();
         }
         return "unknown";

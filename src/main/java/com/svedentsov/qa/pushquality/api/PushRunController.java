@@ -44,7 +44,9 @@ import static com.svedentsov.qa.pushquality.api.PushEvaluationHttpSupport.attach
 import static com.svedentsov.qa.pushquality.api.PushEvaluationHttpSupport.csvMediaType;
 import static com.svedentsov.qa.pushquality.application.PushAuditTransportVersionService.ApiVersion.V1;
 
-/** Run lifecycle, project/profile discovery and source-file HTTP resources. */
+/**
+ * Run lifecycle, project/profile discovery and source-file HTTP resources.
+ */
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "Push Quality Runs")
@@ -55,9 +57,9 @@ public final class PushRunController {
     private final PushAuditTransportVersionService versions;
 
     public PushRunController(
-            PushEvaluationApplicationService service,
-            PushEvaluationLifecycleService lifecycle,
-            PushAuditTransportVersionService versions
+        PushEvaluationApplicationService service,
+        PushEvaluationLifecycleService lifecycle,
+        PushAuditTransportVersionService versions
     ) {
         this.service = Objects.requireNonNull(service, "service");
         this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
@@ -66,252 +68,252 @@ public final class PushRunController {
 
     @Operation(operationId = "listPushQualityProjects")
     @GetMapping(
-            value = "/push-quality/projects",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-quality/projects",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Flux<EvaluationProjectOptionResponse> projects() {
         return service.listAccessibleProjects()
-                .map(EvaluationProjectOptionResponse::from);
+            .map(EvaluationProjectOptionResponse::from);
     }
 
     @Operation(operationId = "uploadPushEvaluation")
     @PostMapping(
-            value = "/projects/{projectId}/push-evaluations",
-            consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/projects/{projectId}/push-evaluations",
+        consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<EvaluationResponse>> upload(
-            @PathVariable UUID projectId,
-            @RequestPart("file") Mono<FilePart> file
+        @PathVariable UUID projectId,
+        @RequestPart("file") Mono<FilePart> file
     ) {
         return file.switchIfEmpty(Mono.error(
-                        new IllegalArgumentException("CSV file is required")
-                ))
-                .flatMap(part -> service.upload(
-                        projectId,
-                        new PushUploadSource(
-                                part.filename(),
-                                part.content()
+                new IllegalArgumentException("CSV file is required")
+            ))
+            .flatMap(part -> service.upload(
+                projectId,
+                new PushUploadSource(
+                    part.filename(),
+                    part.content()
+                )
+            ))
+            .flatMap(run -> lifecycle.status(run.id())
+                .map(status -> {
+                    EvaluationResponse response =
+                        EvaluationResponse.fromUpload(
+                            status,
+                            run.preflight()
+                        );
+                    return ResponseEntity.created(
+                            URI.create(response.statusUrl())
                         )
-                ))
-                .flatMap(run -> lifecycle.status(run.id())
-                        .map(status -> {
-                            EvaluationResponse response =
-                                    EvaluationResponse.fromUpload(
-                                            status,
-                                            run.preflight()
-                                    );
-                            return ResponseEntity.created(
-                                            URI.create(response.statusUrl())
-                                    )
-                                    .eTag(response.etag())
-                                    .body(response);
-                        }));
+                        .eTag(response.etag())
+                        .body(response);
+                }));
     }
 
     @Operation(operationId = "listPushEvaluationHistory")
     @GetMapping(
-            value = "/projects/{projectId}/push-evaluations",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/projects/{projectId}/push-evaluations",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<EvaluationHistoryResponse> history(
-            @PathVariable UUID projectId,
-            @RequestParam(
-                    name = "page",
-                    defaultValue = "0"
-            )
-            int page,
-            @RequestParam(
-                    name = "size",
-                    defaultValue = PushEvaluationPageLimits
-                            .HISTORY_DEFAULT_PAGE_SIZE_TEXT
-            )
-            int size
+        @PathVariable UUID projectId,
+        @RequestParam(
+            name = "page",
+            defaultValue = "0"
+        )
+        int page,
+        @RequestParam(
+            name = "size",
+            defaultValue = PushEvaluationPageLimits
+                .HISTORY_DEFAULT_PAGE_SIZE_TEXT
+        )
+        int size
     ) {
         return lifecycle.history(projectId, page, size)
-                .map(EvaluationHistoryResponse::from);
+            .map(EvaluationHistoryResponse::from);
     }
 
     @Operation(operationId = "listPushEvaluationProfiles")
     @GetMapping(
-            value = "/projects/{projectId}/push-evaluation-profiles",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/projects/{projectId}/push-evaluation-profiles",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Flux<EvaluationProfileOptionResponse> profiles(
-            @PathVariable UUID projectId
+        @PathVariable UUID projectId
     ) {
         return service.listConfigurableProfiles(projectId)
-                .map(EvaluationProfileOptionResponse::from);
+            .map(EvaluationProfileOptionResponse::from);
     }
 
     @Operation(operationId = "startPushEvaluation")
     @PostMapping(
-            value = "/push-evaluations/{runId}/start",
-            consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluations/{runId}/start",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<EvaluationResponse>> start(
-            @PathVariable UUID runId,
-            @RequestHeader(
-                    value = HttpHeaders.IF_MATCH,
-                    required = false
-            )
-            String ifMatch,
-            @RequestHeader(
-                    value = "Idempotency-Key",
-                    required = false
-            )
-            String idempotencyKey,
-            @Valid @RequestBody StartEvaluationRequest request
+        @PathVariable UUID runId,
+        @RequestHeader(
+            value = HttpHeaders.IF_MATCH,
+            required = false
+        )
+        String ifMatch,
+        @RequestHeader(
+            value = "Idempotency-Key",
+            required = false
+        )
+        String idempotencyKey,
+        @Valid @RequestBody StartEvaluationRequest request
     ) {
         return versions.requireRun(runId, V1)
-                .then(Mono.defer(() -> service.startWithConfigurableProfile(
-                        runId,
-                        ifMatch,
-                        idempotencyKey,
-                        request.toDomain()
-                )))
-                .flatMap(run -> lifecycle.status(run.id()))
-                .map(status -> {
-                    EvaluationResponse response =
-                            EvaluationResponse.from(status);
-                    return ResponseEntity.status(HttpStatus.ACCEPTED)
-                            .location(URI.create(response.statusUrl()))
-                            .eTag(response.etag())
-                            .body(response);
-                });
+            .then(Mono.defer(() -> service.startWithConfigurableProfile(
+                runId,
+                ifMatch,
+                idempotencyKey,
+                request.toDomain()
+            )))
+            .flatMap(run -> lifecycle.status(run.id()))
+            .map(status -> {
+                EvaluationResponse response =
+                    EvaluationResponse.from(status);
+                return ResponseEntity.status(HttpStatus.ACCEPTED)
+                    .location(URI.create(response.statusUrl()))
+                    .eTag(response.etag())
+                    .body(response);
+            });
     }
 
     @Operation(operationId = "getPushEvaluation")
     @GetMapping(
-            value = "/push-evaluations/{runId}",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluations/{runId}",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<EvaluationResponse>> status(
-            @PathVariable UUID runId
+        @PathVariable UUID runId
     ) {
         return versions.requireRun(runId, V1)
-                .then(lifecycle.status(runId))
-                .map(status -> {
-                    EvaluationResponse response =
-                            EvaluationResponse.from(status);
-                    return ResponseEntity.ok()
-                            .eTag(response.etag())
-                            .body(response);
-                });
+            .then(lifecycle.status(runId))
+            .map(status -> {
+                EvaluationResponse response =
+                    EvaluationResponse.from(status);
+                return ResponseEntity.ok()
+                    .eTag(response.etag())
+                    .body(response);
+            });
     }
 
     @Operation(operationId = "getPushEvaluationDraftPreview")
     @GetMapping(
-            value = "/push-evaluations/{runId}/preview",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluations/{runId}/preview",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<PreflightResponse>> draftPreview(
-            @PathVariable UUID runId
+        @PathVariable UUID runId
     ) {
         return versions.requireRun(runId, V1)
-                .then(service.loadDraftPreview(runId))
-                .map(preflight -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(PreflightResponse.from(preflight)));
+            .then(service.loadDraftPreview(runId))
+            .map(preflight -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(PreflightResponse.from(preflight)));
     }
 
     @Operation(operationId = "downloadPushEvaluationSource")
     @GetMapping(
-            value = "/push-evaluations/{runId}/source",
-            produces = "text/csv"
+        value = "/push-evaluations/{runId}/source",
+        produces = "text/csv"
     )
     public Mono<ResponseEntity<Flux<DataBuffer>>> downloadSource(
-            @PathVariable UUID runId
+        @PathVariable UUID runId
     ) {
         return versions.requireRun(runId, V1)
-                .then(service.downloadSource(
-                        runId,
-                        DefaultDataBufferFactory.sharedInstance
-                ))
-                .map(download -> ResponseEntity.ok()
-                        .contentType(csvMediaType())
-                        .cacheControl(CacheControl.noStore())
-                        .header(
-                                HttpHeaders.CONTENT_DISPOSITION,
-                                attachment(download.filename())
-                        )
-                        .body(download.content()));
+            .then(service.downloadSource(
+                runId,
+                DefaultDataBufferFactory.sharedInstance
+            ))
+            .map(download -> ResponseEntity.ok()
+                .contentType(csvMediaType())
+                .cacheControl(CacheControl.noStore())
+                .header(
+                    HttpHeaders.CONTENT_DISPOSITION,
+                    attachment(download.filename())
+                )
+                .body(download.content()));
     }
 
     @Operation(operationId = "cancelPushEvaluation")
     @PostMapping(
-            value = "/push-evaluations/{runId}/cancel",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluations/{runId}/cancel",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<EvaluationResponse>> cancel(
-            @PathVariable UUID runId
+        @PathVariable UUID runId
     ) {
         return versions.requireRun(runId, V1)
-                .then(lifecycle.cancel(runId))
-                .map(status -> {
-                    EvaluationResponse response =
-                            EvaluationResponse.from(status);
-                    return ResponseEntity.ok()
-                            .eTag(response.etag())
-                            .body(response);
-                });
+            .then(lifecycle.cancel(runId))
+            .map(status -> {
+                EvaluationResponse response =
+                    EvaluationResponse.from(status);
+                return ResponseEntity.ok()
+                    .eTag(response.etag())
+                    .body(response);
+            });
     }
 
     @Operation(operationId = "deletePushEvaluation")
     @DeleteMapping("/push-evaluations/{runId}")
     public Mono<ResponseEntity<Void>> delete(@PathVariable UUID runId) {
         return versions.requireRun(runId, V1)
-                .then(lifecycle.delete(runId))
-                .thenReturn(ResponseEntity.noContent().build());
+            .then(lifecycle.delete(runId))
+            .thenReturn(ResponseEntity.noContent().build());
     }
 
     @Operation(operationId = "rescorePushEvaluation")
     @PostMapping(
-            value = "/push-evaluations/{runId}/rescore",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluations/{runId}/rescore",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<EvaluationResponse>> rescore(
-            @PathVariable UUID runId,
-            @RequestHeader(
-                    value = "Idempotency-Key",
-                    required = false
-            )
-            String idempotencyKey
+        @PathVariable UUID runId,
+        @RequestHeader(
+            value = "Idempotency-Key",
+            required = false
+        )
+        String idempotencyKey
     ) {
         return versions.requireRun(runId, V1)
-                .then(service.rescore(runId, idempotencyKey))
-                .flatMap(rescored -> lifecycle.status(rescored.id()))
-                .map(status -> {
-                    EvaluationResponse response =
-                            EvaluationResponse.from(status);
-                    return ResponseEntity.status(HttpStatus.ACCEPTED)
-                            .location(URI.create(response.statusUrl()))
-                            .eTag(response.etag())
-                            .body(response);
-                });
+            .then(service.rescore(runId, idempotencyKey))
+            .flatMap(rescored -> lifecycle.status(rescored.id()))
+            .map(status -> {
+                EvaluationResponse response =
+                    EvaluationResponse.from(status);
+                return ResponseEntity.status(HttpStatus.ACCEPTED)
+                    .location(URI.create(response.statusUrl()))
+                    .eTag(response.etag())
+                    .body(response);
+            });
     }
 
     @Operation(operationId = "retryPushEvaluation")
     @PostMapping(
-            value = "/push-evaluations/{runId}/retry",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluations/{runId}/retry",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<RunCommandResponse>> retry(
-            @PathVariable UUID runId,
-            @RequestHeader(
-                    value = "Idempotency-Key",
-                    required = false
-            )
-            String idempotencyKey
+        @PathVariable UUID runId,
+        @RequestHeader(
+            value = "Idempotency-Key",
+            required = false
+        )
+        String idempotencyKey
     ) {
         return versions.requireRun(runId, V1)
-                .then(lifecycle.retry(runId, idempotencyKey))
-                .map(result -> ResponseEntity.status(HttpStatus.ACCEPTED)
-                        .location(URI.create(
-                                "/api/v1/push-evaluations/"
-                                        + result.runId()
-                        ))
-                        .body(RunCommandResponse.from(result)));
+            .then(lifecycle.retry(runId, idempotencyKey))
+            .map(result -> ResponseEntity.status(HttpStatus.ACCEPTED)
+                .location(URI.create(
+                    "/api/v1/push-evaluations/"
+                        + result.runId()
+                ))
+                .body(RunCommandResponse.from(result)));
     }
 }

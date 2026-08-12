@@ -16,17 +16,13 @@ import java.util.stream.Collectors;
  */
 public final class PushEvaluatorScoringContracts {
 
-    public static final String SCORE_DEFINITION_VERSION =
-        "push-evaluator-equal-weight-score-definition-v1";
+    public static final String SCORE_DEFINITION_VERSION = "push-evaluator-equal-weight-score-definition-v1";
     public static final String SCORE_DEFINITION_DIGEST =
         "21c4c9defa860d21037da3f43bfefa54"
             + "080bac735251cba8ea5621ac5a007211";
-    public static final String REDUCER_VERSION =
-        "push-evaluator-average-reducer-v1";
-    public static final String FORMULA_CODE =
-        "EQUAL_COMPLETED_EVALUATOR_AVERAGE_V1";
-    public static final String SCORE_POLICY_VERSION =
-        "push-evaluator-equal-weight-policy-v1";
+    public static final String REDUCER_VERSION = "push-evaluator-average-reducer-v1";
+    public static final String FORMULA_CODE = "EQUAL_COMPLETED_EVALUATOR_AVERAGE_V1";
+    public static final String SCORE_POLICY_VERSION = "push-evaluator-equal-weight-policy-v1";
     public static final String SCORE_POLICY_DIGEST =
         "b36a6f1867417a9532578a471ed73449"
             + "49211cd5a3dacb20e24819b2845489db";

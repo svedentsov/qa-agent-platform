@@ -22,9 +22,9 @@ import java.util.Objects;
 final class PushSemanticCanonicalTreeDigest {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder()
-            .addModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-            .build();
+        .addModule(new JavaTimeModule())
+        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+        .build();
 
     private PushSemanticCanonicalTreeDigest() {
     }
@@ -32,12 +32,12 @@ final class PushSemanticCanonicalTreeDigest {
     static String digest(String domainVersion, Object value) {
         MessageDigest digest = sha256();
         update(
-                digest,
-                Objects.requireNonNull(domainVersion, "domainVersion")
+            digest,
+            Objects.requireNonNull(domainVersion, "domainVersion")
         );
         appendNode(
-                digest,
-                MAPPER.valueToTree(Objects.requireNonNull(value, "value"))
+            digest,
+            MAPPER.valueToTree(Objects.requireNonNull(value, "value"))
         );
         return HexFormat.of().formatHex(digest.digest());
     }
@@ -74,8 +74,8 @@ final class PushSemanticCanonicalTreeDigest {
             update(digest, "NUMBER");
             BigDecimal number = node.decimalValue().stripTrailingZeros();
             update(
-                    digest,
-                    number.signum() == 0 ? "0" : number.toPlainString()
+                digest,
+                number.signum() == 0 ? "0" : number.toPlainString()
             );
             return;
         }
@@ -85,16 +85,16 @@ final class PushSemanticCanonicalTreeDigest {
             return;
         }
         throw new IllegalArgumentException(
-                "unsupported semantic canonical-tree node"
+            "unsupported semantic canonical-tree node"
         );
     }
 
     private static void update(MessageDigest digest, String value) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         digest.update(
-                ByteBuffer.allocate(Integer.BYTES)
-                        .putInt(bytes.length)
-                        .array()
+            ByteBuffer.allocate(Integer.BYTES)
+                .putInt(bytes.length)
+                .array()
         );
         digest.update(bytes);
     }
@@ -104,8 +104,8 @@ final class PushSemanticCanonicalTreeDigest {
             return MessageDigest.getInstance("SHA-256");
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "SHA-256 is unavailable",
-                    exception
+                "SHA-256 is unavailable",
+                exception
             );
         }
     }

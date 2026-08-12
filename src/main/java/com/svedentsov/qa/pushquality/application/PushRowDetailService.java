@@ -19,7 +19,6 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.ContentVisibility;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.ImprovementPlan;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushUnicodeTextMetrics;
 import com.svedentsov.qa.shared.exception.NotFoundException;
@@ -29,8 +28,6 @@ import reactor.core.publisher.Mono;
 
 import java.time.Clock;
 import java.util.*;
-
-import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REMEDIATION_VERSION;
 
 /**
  * Authorized latest/revision-specific row detail and manual-review facade.
@@ -256,10 +253,6 @@ public final class PushRowDetailService {
             displayMetrics,
             dimensions,
             projectedFindings,
-            projectImprovementPlan(
-                snapshot.improvementPlan(),
-                visibility
-            ),
             corpus(snapshot),
             lineage(snapshot),
             snapshot.revisionHistory(),
@@ -455,22 +448,6 @@ public final class PushRowDetailService {
         }
         List<FindingDetail> projected = new ArrayList<>(findings.size());
         for (FindingDetail finding : findings) {
-            RemediationDetail remediation = finding.remediation();
-            if (!"NOT_APPLICABLE".equals(remediation.status())) {
-                remediation = new RemediationDetail(
-                    "NOT_AVAILABLE",
-                    "SOURCE_EXPIRED",
-                    null,
-                    List.of(),
-                    null,
-                    com.fasterxml.jackson.databind.node.JsonNodeFactory
-                        .instance.arrayNode(),
-                    false,
-                    remediation.source(),
-                    remediation.validationStatus(),
-                    remediation.definitionVersion()
-                );
-            }
             projected.add(new FindingDetail(
                 finding.id(),
                 finding.ruleCode(),
@@ -487,8 +464,7 @@ public final class PushRowDetailService {
                 ),
                 finding.rationaleCode(),
                 finding.verificationStatus(),
-                finding.resolution(),
-                remediation
+                finding.resolution()
             ));
         }
         return List.copyOf(projected);
@@ -500,41 +476,6 @@ public final class PushRowDetailService {
     ) {
         JsonNode projected = stored.deepCopy();
         redactRestrictedText(projected, visibility);
-        return projected;
-    }
-
-    private JsonNode projectImprovementPlan(
-        JsonNode stored,
-        DetailContentVisibility visibility
-    ) {
-        try {
-            objectMapper.treeToValue(stored, ImprovementPlan.class);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException
-                 | IllegalArgumentException exception) {
-            throw new IllegalStateException(
-                "Stored Push Quality improvement plan is invalid",
-                exception
-            );
-        }
-        if (visibility != DetailContentVisibility.EXPIRED) {
-            return stored.deepCopy();
-        }
-        var projected = objectMapper.createObjectNode();
-        projected.put("status", "NOT_AVAILABLE");
-        projected.put("reasonCode", "SOURCE_EXPIRED");
-        projected.putNull("summary");
-        JsonNode ordered = stored.path("orderedFindingIds");
-        projected.set(
-            "orderedFindingIds",
-            ordered.isArray()
-                ? ordered.deepCopy()
-                : objectMapper.createArrayNode()
-        );
-        projected.put("generatedRewriteAvailable", false);
-        String version = stored.path("definitionVersion").asText(
-            REMEDIATION_VERSION
-        );
-        projected.put("definitionVersion", version);
         return projected;
     }
 
@@ -593,7 +534,6 @@ public final class PushRowDetailService {
             snapshot.rubricVersion(),
             snapshot.modelCapabilityProfileVersion(),
             snapshot.modelFingerprint(),
-            snapshot.recommendationPolicyVersion(),
             snapshot.sourceSha256(),
             snapshot.configFingerprint(),
             snapshot.evaluatedAt()

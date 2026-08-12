@@ -1,7 +1,13 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Archive, ArchiveRestore, Edit, Trash } from 'lucide-react';
+import {
+  Archive,
+  ArchiveRestore,
+  Boxes,
+  Edit,
+  Trash,
+} from 'lucide-react';
 import { NavigationList } from '../../../components/navigation-list';
 import type { NavigationListEntry } from '../../../components/navigation-list';
 import { ScrollOverlay } from '../../../components/scroll';
@@ -17,11 +23,19 @@ import styles from './ProjectListSidebar.module.css';
 interface ProjectListSidebarProps {
   currentProjectId: string | null;
   projectHrefBase?: string;
+  projectHrefBuilder?: (projectId: string) => string;
+  showAllProjects?: boolean;
+  allProjectsActive?: boolean;
+  allProjectsHref?: string;
+  onSelectAllProjects?: () => void;
   onSelectProject: (projectId: string) => void;
   onEditProject: (project: TestCaseProject) => void;
   onArchiveProject: (projectId: string) => void;
   onUnarchiveProject: (projectId: string) => void;
+  onProjectsChanged?: () => void;
 }
+
+const ALL_PROJECTS_ITEM_ID = '__all-projects__';
 
 const getProjectErrorMessage = (error: unknown) => {
   if (error instanceof Error) {
@@ -39,10 +53,16 @@ const getProjectErrorMessage = (error: unknown) => {
 export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
   currentProjectId,
   projectHrefBase = '/tms/projects',
+  projectHrefBuilder,
+  showAllProjects = false,
+  allProjectsActive = false,
+  allProjectsHref,
+  onSelectAllProjects,
   onSelectProject,
   onEditProject,
   onArchiveProject,
   onUnarchiveProject,
+  onProjectsChanged,
 }) => {
   const projectSearchTerm = useTestCasesStore((state) => state.projectSearchTerm);
   const setProjectSearchTerm = useTestCasesStore((state) => state.setProjectSearchTerm);
@@ -86,7 +106,11 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     queryFn: api.getProjects,
   });
 
-  const getProjectHref = useCallback((projectId: string) => {
+  const resolveProjectHref = useCallback((projectId: string) => {
+    if (projectHrefBuilder) {
+      return projectHrefBuilder(projectId);
+    }
+
     const href = `${projectHrefBase}/${projectId}`;
 
     if (projectHrefBase !== '/tms/projects' || typeof window === 'undefined') {
@@ -95,14 +119,15 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
 
     const tab = new URLSearchParams(window.location.search).get('tab');
     return tab ? `${href}?tab=${tab}` : href;
-  }, [projectHrefBase]);
+  }, [projectHrefBase, projectHrefBuilder]);
 
   const createProjectMutation = useMutation({
     mutationFn: api.createProjectQuick,
     onSuccess: (newProject) => {
       toast.success('Проект создан');
-      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
-      navigate(getProjectHref(newProject.id));
+      void queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+      onProjectsChanged?.();
+      navigate(resolveProjectHref(newProject.id));
     },
     onError: (error: Error) => {
       toast.error(`Ошибка создания проекта: ${error.message}`);
@@ -114,7 +139,8 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
       api.updateProject(projectId, { name }),
     onSuccess: () => {
       toast.success('Проект переименован');
-      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+      void queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+      onProjectsChanged?.();
     },
     onError: (error: unknown) => {
       toast.error(`Ошибка переименования проекта: ${getProjectErrorMessage(error)}`);
@@ -125,7 +151,8 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     mutationFn: api.deleteProject,
     onSuccess: () => {
       toast.success('Проект удален');
-      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+      void queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+      onProjectsChanged?.();
     },
     onError: (error: Error) => {
       toast.error(`Ошибка удаления проекта: ${error.message}`);
@@ -161,14 +188,15 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     try {
       await api.reorderProjects(projectIds);
       toast.success('Порядок проектов сохранен');
-      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+      void queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+      onProjectsChanged?.();
     } catch (error) {
       toast.error(`Ошибка сохранения порядка: ${getProjectErrorMessage(error)}`);
       throw error;
     } finally {
       lastReorderRef.current = '';
     }
-  }, [queryClient]);
+  }, [onProjectsChanged, queryClient]);
 
   const handleRenameProject = useCallback((projectId: string, name: string) => {
     renameMutation.mutate({ projectId, name });
@@ -180,7 +208,7 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     return {
       id: project.id,
       title: project.name,
-      href: getProjectHref(project.id),
+      href: resolveProjectHref(project.id),
       description: project.description,
       timestamp: project.updatedAt,
       isMuted: isArchived,
@@ -221,13 +249,28 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
       ],
     };
   }), [
-    getProjectHref,
+    resolveProjectHref,
     handleArchiveProject,
     handleDeleteProject,
     handleUnarchiveProject,
     onEditProject,
     projects,
   ]);
+  const allProjectsItem = useMemo<NavigationListEntry>(() => ({
+    id: ALL_PROJECTS_ITEM_ID,
+    title: 'Все проекты',
+    href: allProjectsHref,
+    description: 'Файлы и метрики по всей системе',
+    leadingIcon: <Boxes size={16} />,
+    searchText: 'Все проекты файлы метрики вся система',
+  }), [allProjectsHref]);
+  const allProjectsMatchesSearch = useMemo(() => {
+    const query = projectSearchTerm.trim().toLocaleLowerCase('ru-RU');
+    if (!query) return true;
+    return `${allProjectsItem.title} ${allProjectsItem.searchText}`
+      .toLocaleLowerCase('ru-RU')
+      .includes(query);
+  }, [allProjectsItem, projectSearchTerm]);
 
   React.useLayoutEffect(() => {
     updateContentScrollEdges();
@@ -284,6 +327,24 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
           verticalOverlayScope="parent"
           onScroll={handleContentScroll}
         >
+          {showAllProjects && allProjectsMatchesSearch && (
+            <div className={styles.allProjectsEntry}>
+              <NavigationList
+                items={[allProjectsItem]}
+                isLoading={false}
+                activeItemId={allProjectsActive ? ALL_PROJECTS_ITEM_ID : null}
+                searchTerm=""
+                titleTypography="compact"
+                emptyLabel=""
+                emptySearchLabel=""
+                fallbackDescription=""
+                loadingLabel=""
+                highlightCacheKey="all-projects-list"
+                getItemUrl={(item) => item.href}
+                onNavigate={() => onSelectAllProjects?.()}
+              />
+            </div>
+          )}
           <NavigationList
             items={items}
             isLoading={isLoading}

@@ -20,7 +20,7 @@ public final class PushCorrectedRunContracts {
      * family's absolute retention deadline.
      */
     public static final Duration MINIMUM_RETENTION_BUDGET =
-            Duration.ofMinutes(30);
+        Duration.ofMinutes(30);
 
     private PushCorrectedRunContracts() {
     }
@@ -34,6 +34,18 @@ public final class PushCorrectedRunContracts {
     }
 
     public record ReplayQuery(
+        UUID projectId,
+        String actorId,
+        UUID parentRunId,
+        UUID sourceRowId,
+        UUID rowEvaluationId,
+        long expectedParentDecisionVersion,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        long operationGeneration
+    ) {
+
+        public ReplayQuery(
             UUID projectId,
             String actorId,
             UUID parentRunId,
@@ -41,30 +53,18 @@ public final class PushCorrectedRunContracts {
             UUID rowEvaluationId,
             long expectedParentDecisionVersion,
             String idempotencyKeyHash,
-            String requestFingerprint,
-            long operationGeneration
-    ) {
-
-        public ReplayQuery(
-                UUID projectId,
-                String actorId,
-                UUID parentRunId,
-                UUID sourceRowId,
-                UUID rowEvaluationId,
-                long expectedParentDecisionVersion,
-                String idempotencyKeyHash,
-                String requestFingerprint
+            String requestFingerprint
         ) {
             this(
-                    projectId,
-                    actorId,
-                    parentRunId,
-                    sourceRowId,
-                    rowEvaluationId,
-                    expectedParentDecisionVersion,
-                    idempotencyKeyHash,
-                    requestFingerprint,
-                    0L
+                projectId,
+                actorId,
+                parentRunId,
+                sourceRowId,
+                rowEvaluationId,
+                expectedParentDecisionVersion,
+                idempotencyKeyHash,
+                requestFingerprint,
+                0L
             );
         }
 
@@ -75,22 +75,45 @@ public final class PushCorrectedRunContracts {
             Objects.requireNonNull(sourceRowId, "sourceRowId");
             Objects.requireNonNull(rowEvaluationId, "rowEvaluationId");
             nonNegative(
-                    expectedParentDecisionVersion,
-                    "expectedParentDecisionVersion"
+                expectedParentDecisionVersion,
+                "expectedParentDecisionVersion"
             );
             idempotencyKeyHash = sha256(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             requestFingerprint = sha256(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
             generation(operationGeneration);
         }
     }
 
     public record AdmissionCommand(
+        UUID childRunId,
+        UUID parentRunId,
+        UUID projectId,
+        UUID sourceRowId,
+        UUID rowEvaluationId,
+        UUID semanticApprovalId,
+        UUID correctionArtifactId,
+        String actorId,
+        String sourceArtifactUri,
+        String sourceSha256,
+        String correctionArtifactLocator,
+        String correctionArtifactSha256,
+        String selectedContentHash,
+        Instant correctionRetentionDeadline,
+        long expectedParentDecisionVersion,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String reasonFingerprint,
+        long operationGeneration,
+        Instant requestedAt
+    ) {
+
+        public AdmissionCommand(
             UUID childRunId,
             UUID parentRunId,
             UUID projectId,
@@ -109,52 +132,29 @@ public final class PushCorrectedRunContracts {
             String idempotencyKeyHash,
             String requestFingerprint,
             String reasonFingerprint,
-            long operationGeneration,
             Instant requestedAt
-    ) {
-
-        public AdmissionCommand(
-                UUID childRunId,
-                UUID parentRunId,
-                UUID projectId,
-                UUID sourceRowId,
-                UUID rowEvaluationId,
-                UUID semanticApprovalId,
-                UUID correctionArtifactId,
-                String actorId,
-                String sourceArtifactUri,
-                String sourceSha256,
-                String correctionArtifactLocator,
-                String correctionArtifactSha256,
-                String selectedContentHash,
-                Instant correctionRetentionDeadline,
-                long expectedParentDecisionVersion,
-                String idempotencyKeyHash,
-                String requestFingerprint,
-                String reasonFingerprint,
-                Instant requestedAt
         ) {
             this(
-                    childRunId,
-                    parentRunId,
-                    projectId,
-                    sourceRowId,
-                    rowEvaluationId,
-                    semanticApprovalId,
-                    correctionArtifactId,
-                    actorId,
-                    sourceArtifactUri,
-                    sourceSha256,
-                    correctionArtifactLocator,
-                    correctionArtifactSha256,
-                    selectedContentHash,
-                    correctionRetentionDeadline,
-                    expectedParentDecisionVersion,
-                    idempotencyKeyHash,
-                    requestFingerprint,
-                    reasonFingerprint,
-                    0L,
-                    requestedAt
+                childRunId,
+                parentRunId,
+                projectId,
+                sourceRowId,
+                rowEvaluationId,
+                semanticApprovalId,
+                correctionArtifactId,
+                actorId,
+                sourceArtifactUri,
+                sourceSha256,
+                correctionArtifactLocator,
+                correctionArtifactSha256,
+                selectedContentHash,
+                correctionRetentionDeadline,
+                expectedParentDecisionVersion,
+                idempotencyKeyHash,
+                requestFingerprint,
+                reasonFingerprint,
+                0L,
+                requestedAt
             );
         }
 
@@ -163,7 +163,7 @@ public final class PushCorrectedRunContracts {
             Objects.requireNonNull(parentRunId, "parentRunId");
             if (childRunId.equals(parentRunId)) {
                 throw new IllegalArgumentException(
-                        "corrected run must differ from its parent"
+                    "corrected run must differ from its parent"
                 );
             }
             Objects.requireNonNull(projectId, "projectId");
@@ -171,46 +171,46 @@ public final class PushCorrectedRunContracts {
             Objects.requireNonNull(rowEvaluationId, "rowEvaluationId");
             Objects.requireNonNull(semanticApprovalId, "semanticApprovalId");
             Objects.requireNonNull(
-                    correctionArtifactId,
-                    "correctionArtifactId"
+                correctionArtifactId,
+                "correctionArtifactId"
             );
             actorId = required(actorId, "actorId");
             sourceArtifactUri = required(
-                    sourceArtifactUri,
-                    "sourceArtifactUri"
+                sourceArtifactUri,
+                "sourceArtifactUri"
             );
             sourceSha256 = sha256(sourceSha256, "sourceSha256");
             correctionArtifactLocator = required(
-                    correctionArtifactLocator,
-                    "correctionArtifactLocator"
+                correctionArtifactLocator,
+                "correctionArtifactLocator"
             );
             correctionArtifactSha256 = sha256(
-                    correctionArtifactSha256,
-                    "correctionArtifactSha256"
+                correctionArtifactSha256,
+                "correctionArtifactSha256"
             );
             selectedContentHash = sha256(
-                    selectedContentHash,
-                    "selectedContentHash"
+                selectedContentHash,
+                "selectedContentHash"
             );
             Objects.requireNonNull(
-                    correctionRetentionDeadline,
-                    "correctionRetentionDeadline"
+                correctionRetentionDeadline,
+                "correctionRetentionDeadline"
             );
             nonNegative(
-                    expectedParentDecisionVersion,
-                    "expectedParentDecisionVersion"
+                expectedParentDecisionVersion,
+                "expectedParentDecisionVersion"
             );
             idempotencyKeyHash = sha256(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             requestFingerprint = sha256(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
             reasonFingerprint = sha256(
-                    reasonFingerprint,
-                    "reasonFingerprint"
+                reasonFingerprint,
+                "reasonFingerprint"
             );
             generation(operationGeneration);
             Objects.requireNonNull(requestedAt, "requestedAt");
@@ -218,15 +218,15 @@ public final class PushCorrectedRunContracts {
 
         public ReplayQuery replayQuery() {
             return new ReplayQuery(
-                    projectId,
-                    actorId,
-                    parentRunId,
-                    sourceRowId,
-                    rowEvaluationId,
-                    expectedParentDecisionVersion,
-                    idempotencyKeyHash,
-                    requestFingerprint,
-                    operationGeneration
+                projectId,
+                actorId,
+                parentRunId,
+                sourceRowId,
+                rowEvaluationId,
+                expectedParentDecisionVersion,
+                idempotencyKeyHash,
+                requestFingerprint,
+                operationGeneration
             );
         }
     }
@@ -234,7 +234,7 @@ public final class PushCorrectedRunContracts {
     private static void generation(long value) {
         if (value < 0 || value > 999_999_999L) {
             throw new IllegalArgumentException(
-                    "operationGeneration must be within [0, 999999999]"
+                "operationGeneration must be within [0, 999999999]"
             );
         }
     }
@@ -245,33 +245,33 @@ public final class PushCorrectedRunContracts {
      * its parent run, and the root run.
      */
     public record CorrectionSource(
-            UUID contentRevisionId,
-            String contentHash,
-            String encryptedArtifactLocator,
-            Instant retentionDeadline,
-            boolean available
+        UUID contentRevisionId,
+        String contentHash,
+        String encryptedArtifactLocator,
+        Instant retentionDeadline,
+        boolean available
     ) {
 
         public CorrectionSource {
             Objects.requireNonNull(contentRevisionId, "contentRevisionId");
             contentHash = sha256(contentHash, "contentHash");
             encryptedArtifactLocator = required(
-                    encryptedArtifactLocator,
-                    "encryptedArtifactLocator"
+                encryptedArtifactLocator,
+                "encryptedArtifactLocator"
             );
             Objects.requireNonNull(retentionDeadline, "retentionDeadline");
         }
     }
 
     public record CreatedRun(
-            UUID runId,
-            UUID parentRunId,
-            UUID rootRunId,
-            UUID changedOriginRowId,
-            RunType runType,
-            RunStatus status,
-            boolean replay,
-            Instant admittedAt
+        UUID runId,
+        UUID parentRunId,
+        UUID rootRunId,
+        UUID changedOriginRowId,
+        RunType runType,
+        RunStatus status,
+        boolean replay,
+        Instant admittedAt
     ) {
 
         public CreatedRun {
@@ -281,10 +281,10 @@ public final class PushCorrectedRunContracts {
             Objects.requireNonNull(changedOriginRowId, "changedOriginRowId");
             Objects.requireNonNull(admittedAt, "admittedAt");
             if (runId.equals(parentRunId)
-                    || runType != RunType.ROW_CORRECTION
-                    || status == RunStatus.UPLOADED) {
+                || runType != RunType.ROW_CORRECTION
+                || status == RunStatus.UPLOADED) {
                 throw new IllegalArgumentException(
-                        "invalid corrected run projection"
+                    "invalid corrected run projection"
                 );
             }
         }
@@ -297,15 +297,15 @@ public final class PushCorrectedRunContracts {
      * the immutable source row in the parent run.
      */
     public record SelectedCorrection(
-            UUID parentRunId,
-            UUID sourceRowId,
-            UUID originRowId,
-            UUID rowEvaluationId,
-            UUID contentRevisionId,
-            int rowNumber,
-            String userIdHmac,
-            String contentHash,
-            String encryptedArtifactLocator
+        UUID parentRunId,
+        UUID sourceRowId,
+        UUID originRowId,
+        UUID rowEvaluationId,
+        UUID contentRevisionId,
+        int rowNumber,
+        String userIdHmac,
+        String contentHash,
+        String encryptedArtifactLocator
     ) {
 
         public SelectedCorrection {
@@ -316,14 +316,14 @@ public final class PushCorrectedRunContracts {
             Objects.requireNonNull(contentRevisionId, "contentRevisionId");
             if (rowNumber < 1) {
                 throw new IllegalArgumentException(
-                        "rowNumber must be positive"
+                    "rowNumber must be positive"
                 );
             }
             userIdHmac = sha256(userIdHmac, "userIdHmac");
             contentHash = sha256(contentHash, "contentHash");
             encryptedArtifactLocator = required(
-                    encryptedArtifactLocator,
-                    "encryptedArtifactLocator"
+                encryptedArtifactLocator,
+                "encryptedArtifactLocator"
             );
         }
     }
@@ -345,7 +345,7 @@ public final class PushCorrectedRunContracts {
         String normalized = required(value, name).toLowerCase();
         if (!normalized.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    name + " must be a lowercase SHA-256"
+                name + " must be a lowercase SHA-256"
             );
         }
         return normalized;

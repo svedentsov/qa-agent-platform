@@ -6,6 +6,7 @@ import com.svedentsov.qa.agentops.api.dto.response.CostPerformanceDashboardRespo
 import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,43 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ObservabilityResponseMapperTest {
 
     private final ObservabilityResponseMapper mapper = new ObservabilityResponseMapper();
+
+    @Test
+    void mapCostTrendShouldRespectFiveAndFifteenMinuteBuckets() {
+        CostMetricsDto metrics = CostMetricsDto.builder()
+                .dailyCosts(List.of(
+                        CostMetricsDto.DailyCost.builder()
+                                .date(Instant.parse("2026-04-01T10:02:00Z"))
+                                .costUsd(1.0)
+                                .build(),
+                        CostMetricsDto.DailyCost.builder()
+                                .date(Instant.parse("2026-04-01T10:06:00Z"))
+                                .costUsd(2.0)
+                                .build(),
+                        CostMetricsDto.DailyCost.builder()
+                                .date(Instant.parse("2026-04-01T10:17:00Z"))
+                                .costUsd(3.0)
+                                .build()
+                ))
+                .build();
+
+        List<CostPerformanceDashboardResponse.TrendPointDto> fiveMinutes =
+                mapper.mapCostTrend(metrics, "5m");
+        assertEquals(List.of(
+                        Instant.parse("2026-04-01T10:00:00Z"),
+                        Instant.parse("2026-04-01T10:05:00Z"),
+                        Instant.parse("2026-04-01T10:15:00Z")
+                ),
+                fiveMinutes.stream()
+                        .map(CostPerformanceDashboardResponse.TrendPointDto::timestamp)
+                        .toList());
+
+        List<CostPerformanceDashboardResponse.TrendPointDto> fifteenMinutes =
+                mapper.mapCostTrend(metrics, "15m");
+        assertEquals(2, fifteenMinutes.size());
+        assertEquals(3.0, fifteenMinutes.get(0).value());
+        assertEquals(3.0, fifteenMinutes.get(1).value());
+    }
 
     @Test
     void buildKpisShouldExposeSecondaryValuesAndCompareDelta() {

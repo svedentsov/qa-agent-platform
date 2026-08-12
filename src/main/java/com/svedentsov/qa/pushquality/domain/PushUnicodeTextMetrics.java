@@ -21,9 +21,9 @@ public final class PushUnicodeTextMetrics {
             graphemes++;
         }
         return new Measurement(
-                value.codePointCount(0, value.length()),
-                graphemes,
-                value.getBytes(StandardCharsets.UTF_8).length
+            value.codePointCount(0, value.length()),
+            graphemes,
+            value.getBytes(StandardCharsets.UTF_8).length
         );
     }
 

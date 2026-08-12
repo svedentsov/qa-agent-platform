@@ -1,9 +1,6 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PromptProtection;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PromptQualityState;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PromptSource;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,16 +18,11 @@ import java.util.UUID;
  */
 public final class PushProfileBuilderContracts {
 
-    public static final String UI_CONTRACT_VERSION =
-            "push-profile-builder-ui-v1";
-    public static final String FORM_SCHEMA_VERSION =
-            "push-profile-builder-form-v1";
-    public static final String PROFILE_SCHEMA_VERSION =
-            "push-evaluation-profile-v2";
-    public static final String CATALOG_VERSION =
-            "push-profile-builder-catalog-v1";
-    public static final String SAFETY_ENVELOPE_VERSION =
-            "push-semantic-safety-envelope-v1";
+    public static final String UI_CONTRACT_VERSION = "push-profile-builder-ui-v1";
+    public static final String FORM_SCHEMA_VERSION = "push-profile-builder-form-v1";
+    public static final String PROFILE_SCHEMA_VERSION = "push-evaluation-profile-v2";
+    public static final String CATALOG_VERSION = "push-profile-builder-catalog-v1";
+    public static final String SAFETY_ENVELOPE_VERSION = "push-semantic-safety-envelope-v1";
 
     private PushProfileBuilderContracts() {
     }
@@ -46,8 +38,7 @@ public final class PushProfileBuilderContracts {
         CLAIMS("CLAIM_EXTRACT"),
         LANGUAGE("LANGUAGE_RELATION_EVALUATE"),
         TONE("TONE_SAFETY_CLASSIFY"),
-        VERIFICATION("FINDING_VERIFY"),
-        REMEDIATION("REMEDIATION_PLAN");
+        VERIFICATION("FINDING_VERIFY");
 
         private final String taskType;
 
@@ -102,10 +93,10 @@ public final class PushProfileBuilderContracts {
     }
 
     public record ProfileScope(
-            List<String> campaignTypes,
-            List<String> locales,
-            List<String> platforms,
-            List<String> providers
+        List<String> campaignTypes,
+        List<String> locales,
+        List<String> platforms,
+        List<String> providers
     ) implements StrictJsonInput {
 
         public ProfileScope {
@@ -117,19 +108,19 @@ public final class PushProfileBuilderContracts {
     }
 
     public record ContentAllowances(
-            boolean emojiAllowed,
-            boolean discountsAllowed,
-            boolean freeDeliveryAllowed,
-            boolean limitedUrgencyAllowed
+        boolean emojiAllowed,
+        boolean discountsAllowed,
+        boolean freeDeliveryAllowed,
+        boolean limitedUrgencyAllowed
     ) implements StrictJsonInput {
     }
 
     public record DecisionPolicy(
-            Map<CheckType, Integer> weights,
-            int rowThreshold,
-            int batchThreshold,
-            Reaction reaction,
-            AiMode aiMode
+        Map<CheckType, Integer> weights,
+        int rowThreshold,
+        int batchThreshold,
+        Reaction reaction,
+        AiMode aiMode
     ) implements StrictJsonInput {
 
         public DecisionPolicy {
@@ -140,22 +131,22 @@ public final class PushProfileBuilderContracts {
     }
 
     public record ProfileForm(
-            String schemaVersion,
-            String name,
-            String description,
-            PresetCode presetCode,
-            ProfileScope scope,
-            ContentAllowances allowances,
-            Map<CheckType, Strictness> checkStrictness,
-            DecisionPolicy decision
+        String schemaVersion,
+        String name,
+        String description,
+        PresetCode presetCode,
+        ProfileScope scope,
+        ContentAllowances allowances,
+        Map<CheckType, Strictness> checkStrictness,
+        DecisionPolicy decision
     ) implements StrictJsonInput {
 
         public ProfileForm {
             schemaVersion = requiredText(
-                    schemaVersion,
-                    "schemaVersion",
-                    80,
-                    true
+                schemaVersion,
+                "schemaVersion",
+                80,
+                true
             );
             name = text(name, "name", 160);
             description = text(description, "description", 1_000);
@@ -163,55 +154,55 @@ public final class PushProfileBuilderContracts {
             scope = Objects.requireNonNull(scope, "scope");
             allowances = Objects.requireNonNull(allowances, "allowances");
             checkStrictness = enumMap(
-                    checkStrictness,
-                    "checkStrictness"
+                checkStrictness,
+                "checkStrictness"
             );
             decision = Objects.requireNonNull(decision, "decision");
         }
     }
 
     public record ValidationIssue(
-            IssueSeverity severity,
-            String code,
-            String fieldPath,
-            String message,
-            String correction
+        IssueSeverity severity,
+        String code,
+        String fieldPath,
+        String message,
+        String correction
     ) {
 
         public ValidationIssue {
             severity = Objects.requireNonNull(severity, "severity");
             code = machineCode(code, "code");
             fieldPath = requiredText(
-                    fieldPath,
-                    "fieldPath",
-                    200,
-                    true
+                fieldPath,
+                "fieldPath",
+                200,
+                true
             );
             message = requiredText(message, "message", 500, false);
             correction = requiredText(
-                    correction,
-                    "correction",
-                    500,
-                    false
+                correction,
+                "correction",
+                500,
+                false
             );
         }
     }
 
     public record ProfileDraft(
-            UUID id,
-            UUID projectId,
-            UUID profileFamilyId,
-            UUID baseProfileId,
-            DraftStatus status,
-            long revision,
-            ProfileForm form,
-            ValidationState validationState,
-            List<ValidationIssue> validationIssues,
-            String configFingerprint,
-            String createdBy,
-            Instant createdAt,
-            String updatedBy,
-            Instant updatedAt
+        UUID id,
+        UUID projectId,
+        UUID profileFamilyId,
+        UUID baseProfileId,
+        DraftStatus status,
+        long revision,
+        ProfileForm form,
+        ValidationState validationState,
+        List<ValidationIssue> validationIssues,
+        String configFingerprint,
+        String createdBy,
+        Instant createdAt,
+        String updatedBy,
+        Instant updatedAt
     ) {
 
         public ProfileDraft {
@@ -221,33 +212,33 @@ public final class PushProfileBuilderContracts {
             status = Objects.requireNonNull(status, "status");
             if (revision < 1) {
                 throw new IllegalArgumentException(
-                        "Profile draft revision must be positive"
+                    "Profile draft revision must be positive"
                 );
             }
             form = Objects.requireNonNull(form, "form");
             validationState = Objects.requireNonNull(
-                    validationState,
-                    "validationState"
+                validationState,
+                "validationState"
             );
             validationIssues = List.copyOf(
-                    Objects.requireNonNull(
-                            validationIssues,
-                            "validationIssues"
-                    )
+                Objects.requireNonNull(
+                    validationIssues,
+                    "validationIssues"
+                )
             );
             configFingerprint = nullableHash(configFingerprint);
             createdBy = requiredText(
-                    createdBy,
-                    "createdBy",
-                    255,
-                    false
+                createdBy,
+                "createdBy",
+                255,
+                false
             );
             createdAt = Objects.requireNonNull(createdAt, "createdAt");
             updatedBy = requiredText(
-                    updatedBy,
-                    "updatedBy",
-                    255,
-                    false
+                updatedBy,
+                "updatedBy",
+                255,
+                false
             );
             updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
         }
@@ -258,99 +249,19 @@ public final class PushProfileBuilderContracts {
         }
     }
 
-    /**
-     * Trusted metadata for the exact prompt used by one semantic task. Raw
-     * prompt text is deliberately absent from the profile snapshot.
-     */
-    public record ProfilePromptSnapshot(
-            CheckType checkType,
-            PromptSource source,
-            UUID promptVersionId,
-            Integer promptVersion,
-            String builtInVersion,
-            String promptDigest,
-            PromptQualityState qualityState,
-            PromptProtection protection
-    ) {
-
-        public ProfilePromptSnapshot {
-            checkType = Objects.requireNonNull(checkType, "checkType");
-            source = Objects.requireNonNull(source, "source");
-            promptDigest = hash(promptDigest, "promptDigest");
-            qualityState = Objects.requireNonNull(
-                    qualityState,
-                    "qualityState"
-            );
-            protection = Objects.requireNonNull(protection, "protection");
-            if (source == PromptSource.BUILT_IN) {
-                if (promptVersionId != null || promptVersion != null) {
-                    throw new IllegalArgumentException(
-                            "Built-in prompt cannot reference a draft version"
-                    );
-                }
-                builtInVersion = requiredText(
-                        builtInVersion,
-                        "builtInVersion",
-                        80,
-                        true
-                );
-            } else {
-                Objects.requireNonNull(
-                        promptVersionId,
-                        "promptVersionId"
-                );
-                if (promptVersion == null || promptVersion < 1) {
-                    throw new IllegalArgumentException(
-                            "Prompt version must be positive"
-                    );
-                }
-                if (builtInVersion != null) {
-                    throw new IllegalArgumentException(
-                            "Draft prompt cannot use a built-in version"
-                    );
-                }
-            }
-        }
-    }
-
-    /** Canonical server-owned payload ready for immutable publication. */
-    public record CompiledProfile(
-            Map<String, Object> platformProfile,
-            Map<String, Object> brandPolicy,
-            Map<String, Object> rules,
-            Map<String, Object> thresholds,
-            Map<String, Object> modelCapabilityProfile,
-            List<ProfilePromptSnapshot> prompts,
-            String configFingerprint
-    ) {
-
-        public CompiledProfile {
-            platformProfile = Map.copyOf(platformProfile);
-            brandPolicy = Map.copyOf(brandPolicy);
-            rules = Map.copyOf(rules);
-            thresholds = Map.copyOf(thresholds);
-            modelCapabilityProfile = Map.copyOf(modelCapabilityProfile);
-            prompts = List.copyOf(prompts);
-            configFingerprint = hash(
-                    configFingerprint,
-                    "configFingerprint"
-            );
-        }
-    }
-
     public record ProfileFamilySummary(
-            UUID familyId,
-            String name,
-            String description,
-            FamilyStatus status,
-            Integer publishedVersion,
-            UUID publishedProfileId,
-            UUID draftId,
-            Long draftRevision,
-            boolean defaultProfile,
-            Instant updatedAt,
-            String updatedBy,
-            long auditCount
+        UUID familyId,
+        String name,
+        String description,
+        FamilyStatus status,
+        Integer publishedVersion,
+        UUID publishedProfileId,
+        UUID draftId,
+        Long draftRevision,
+        boolean defaultProfile,
+        Instant updatedAt,
+        String updatedBy,
+        long auditCount
     ) {
 
         public ProfileFamilySummary {
@@ -360,33 +271,33 @@ public final class PushProfileBuilderContracts {
             status = Objects.requireNonNull(status, "status");
             if (publishedVersion != null && publishedVersion < 1) {
                 throw new IllegalArgumentException(
-                        "Published profile version must be positive"
+                    "Published profile version must be positive"
                 );
             }
             if (draftRevision != null && draftRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Draft revision must be positive"
+                    "Draft revision must be positive"
                 );
             }
             Objects.requireNonNull(updatedAt, "updatedAt");
             updatedBy = requiredText(
-                    updatedBy,
-                    "updatedBy",
-                    255,
-                    false
+                updatedBy,
+                "updatedBy",
+                255,
+                false
             );
             if (auditCount < 0) {
                 throw new IllegalArgumentException(
-                        "Audit count cannot be negative"
+                    "Audit count cannot be negative"
                 );
             }
         }
     }
 
     public record CatalogOption(
-            String code,
-            String label,
-            String description
+        String code,
+        String label,
+        String description
     ) {
 
         public CatalogOption {
@@ -397,40 +308,40 @@ public final class PushProfileBuilderContracts {
     }
 
     public record PresetDefinition(
-            PresetCode code,
-            String label,
-            String description,
-            String effect,
-            String reviewBias
+        PresetCode code,
+        String label,
+        String description,
+        String effect,
+        String reviewBias
     ) {
 
         public PresetDefinition {
             code = Objects.requireNonNull(code, "code");
             label = requiredText(label, "label", 160, false);
             description = requiredText(
-                    description,
-                    "description",
-                    500,
-                    false
+                description,
+                "description",
+                500,
+                false
             );
             effect = requiredText(effect, "effect", 500, false);
             reviewBias = requiredText(
-                    reviewBias,
-                    "reviewBias",
-                    500,
-                    false
+                reviewBias,
+                "reviewBias",
+                500,
+                false
             );
         }
     }
 
     public record CheckDefinition(
-            CheckType code,
-            String taskType,
-            String label,
-            String description,
-            String example,
-            String recommended,
-            boolean protectedSetting
+        CheckType code,
+        String taskType,
+        String label,
+        String description,
+        String example,
+        String recommended,
+        boolean protectedSetting
     ) {
 
         public CheckDefinition {
@@ -438,17 +349,17 @@ public final class PushProfileBuilderContracts {
             taskType = machineCode(taskType, "taskType");
             label = requiredText(label, "label", 160, false);
             description = requiredText(
-                    description,
-                    "description",
-                    500,
-                    false
+                description,
+                "description",
+                500,
+                false
             );
             example = requiredText(example, "example", 500, false);
             recommended = requiredText(
-                    recommended,
-                    "recommended",
-                    500,
-                    false
+                recommended,
+                "recommended",
+                500,
+                false
             );
         }
     }
@@ -463,10 +374,10 @@ public final class PushProfileBuilderContracts {
     }
 
     public record ScopeCatalog(
-            List<CatalogOption> campaignTypes,
-            List<CatalogOption> locales,
-            List<CatalogOption> platforms,
-            List<CatalogOption> providers
+        List<CatalogOption> campaignTypes,
+        List<CatalogOption> locales,
+        List<CatalogOption> platforms,
+        List<CatalogOption> providers
     ) {
 
         public ScopeCatalog {
@@ -478,63 +389,63 @@ public final class PushProfileBuilderContracts {
     }
 
     public record BuilderCatalog(
-            String contractVersion,
-            String catalogVersion,
-            String formSchemaVersion,
-            String profileSchemaVersion,
-            String safetyEnvelopeVersion,
-            List<PresetDefinition> presets,
-            ScopeCatalog scope,
-            List<CheckDefinition> checks,
-            NumberRange weightRange,
-            NumberRange thresholdRange,
-            List<CatalogOption> strictnessOptions,
-            List<CatalogOption> reactionOptions,
-            List<CatalogOption> aiModeOptions,
-            List<String> promptVariables
+        String contractVersion,
+        String catalogVersion,
+        String formSchemaVersion,
+        String profileSchemaVersion,
+        String safetyEnvelopeVersion,
+        List<PresetDefinition> presets,
+        ScopeCatalog scope,
+        List<CheckDefinition> checks,
+        NumberRange weightRange,
+        NumberRange thresholdRange,
+        List<CatalogOption> strictnessOptions,
+        List<CatalogOption> reactionOptions,
+        List<CatalogOption> aiModeOptions,
+        List<String> promptVariables
     ) {
 
         public BuilderCatalog {
             contractVersion = requiredText(
-                    contractVersion,
-                    "contractVersion",
-                    80,
-                    true
+                contractVersion,
+                "contractVersion",
+                80,
+                true
             );
             catalogVersion = requiredText(
-                    catalogVersion,
-                    "catalogVersion",
-                    80,
-                    true
+                catalogVersion,
+                "catalogVersion",
+                80,
+                true
             );
             formSchemaVersion = requiredText(
-                    formSchemaVersion,
-                    "formSchemaVersion",
-                    80,
-                    true
+                formSchemaVersion,
+                "formSchemaVersion",
+                80,
+                true
             );
             profileSchemaVersion = requiredText(
-                    profileSchemaVersion,
-                    "profileSchemaVersion",
-                    80,
-                    true
+                profileSchemaVersion,
+                "profileSchemaVersion",
+                80,
+                true
             );
             safetyEnvelopeVersion = requiredText(
-                    safetyEnvelopeVersion,
-                    "safetyEnvelopeVersion",
-                    80,
-                    true
+                safetyEnvelopeVersion,
+                "safetyEnvelopeVersion",
+                80,
+                true
             );
             presets = List.copyOf(presets);
             scope = Objects.requireNonNull(scope, "scope");
             checks = List.copyOf(checks);
             weightRange = Objects.requireNonNull(
-                    weightRange,
-                    "weightRange"
+                weightRange,
+                "weightRange"
             );
             thresholdRange = Objects.requireNonNull(
-                    thresholdRange,
-                    "thresholdRange"
+                thresholdRange,
+                "thresholdRange"
             );
             strictnessOptions = List.copyOf(strictnessOptions);
             reactionOptions = List.copyOf(reactionOptions);
@@ -544,15 +455,15 @@ public final class PushProfileBuilderContracts {
     }
 
     public record CreateDraftCommand(
-            UUID draftId,
-            UUID projectId,
-            UUID profileFamilyId,
-            UUID baseProfileId,
-            String familyStableKey,
-            ProfileForm form,
-            String idempotencyKeyHash,
-            String actorId,
-            Instant occurredAt
+        UUID draftId,
+        UUID projectId,
+        UUID profileFamilyId,
+        UUID baseProfileId,
+        String familyStableKey,
+        ProfileForm form,
+        String idempotencyKeyHash,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public CreateDraftCommand {
@@ -560,26 +471,28 @@ public final class PushProfileBuilderContracts {
             Objects.requireNonNull(projectId, "projectId");
             Objects.requireNonNull(profileFamilyId, "profileFamilyId");
             familyStableKey = requiredText(
-                    familyStableKey,
-                    "familyStableKey",
-                    200,
-                    true
+                familyStableKey,
+                "familyStableKey",
+                200,
+                true
             );
             form = Objects.requireNonNull(form, "form");
             idempotencyKeyHash = hash(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             actorId = requiredText(actorId, "actorId", 255, false);
             occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
         }
     }
 
-    /** Reconstructable v2 source used to create a new mutable version. */
+    /**
+     * Reconstructable v2 source used to create a new mutable version.
+     */
     public record PublishedProfileBase(
-            UUID profileFamilyId,
-            UUID profileId,
-            ProfileForm form
+        UUID profileFamilyId,
+        UUID profileId,
+        ProfileForm form
     ) {
 
         public PublishedProfileBase {
@@ -590,12 +503,12 @@ public final class PushProfileBuilderContracts {
     }
 
     public record UpdateDraftCommand(
-            UUID projectId,
-            UUID draftId,
-            long expectedRevision,
-            ProfileForm form,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        ProfileForm form,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public UpdateDraftCommand {
@@ -603,7 +516,7 @@ public final class PushProfileBuilderContracts {
             Objects.requireNonNull(draftId, "draftId");
             if (expectedRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Expected revision must be positive"
+                    "Expected revision must be positive"
                 );
             }
             form = Objects.requireNonNull(form, "form");
@@ -613,15 +526,15 @@ public final class PushProfileBuilderContracts {
     }
 
     public record ValidateDraftCommand(
-            UUID projectId,
-            UUID draftId,
-            long expectedRevision,
-            ValidationState validationState,
-            List<ValidationIssue> issues,
-            String configFingerprint,
-            String requestFingerprint,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        ValidationState validationState,
+        List<ValidationIssue> issues,
+        String configFingerprint,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public ValidateDraftCommand {
@@ -629,18 +542,18 @@ public final class PushProfileBuilderContracts {
             Objects.requireNonNull(draftId, "draftId");
             if (expectedRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Expected revision must be positive"
+                    "Expected revision must be positive"
                 );
             }
             validationState = Objects.requireNonNull(
-                    validationState,
-                    "validationState"
+                validationState,
+                "validationState"
             );
             issues = List.copyOf(issues);
             configFingerprint = nullableHash(configFingerprint);
             requestFingerprint = hash(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
             actorId = requiredText(actorId, "actorId", 255, false);
             occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
@@ -648,13 +561,13 @@ public final class PushProfileBuilderContracts {
     }
 
     public record AbandonDraftCommand(
-            UUID projectId,
-            UUID draftId,
-            long expectedRevision,
-            String idempotencyKeyHash,
-            String requestFingerprint,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public AbandonDraftCommand {
@@ -662,16 +575,16 @@ public final class PushProfileBuilderContracts {
             Objects.requireNonNull(draftId, "draftId");
             if (expectedRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Expected revision must be positive"
+                    "Expected revision must be positive"
                 );
             }
             idempotencyKeyHash = hash(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             requestFingerprint = hash(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
             actorId = requiredText(actorId, "actorId", 255, false);
             occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
@@ -679,22 +592,22 @@ public final class PushProfileBuilderContracts {
     }
 
     private static <V> Map<CheckType, V> enumMap(
-            Map<CheckType, V> source,
-            String field
+        Map<CheckType, V> source,
+        String field
     ) {
         Objects.requireNonNull(source, field);
         EnumMap<CheckType, V> copy = new EnumMap<>(CheckType.class);
         source.forEach((key, value) -> copy.put(
-                Objects.requireNonNull(key, field + " key"),
-                Objects.requireNonNull(value, field + " value")
+            Objects.requireNonNull(key, field + " key"),
+            Objects.requireNonNull(value, field + " value")
         ));
         return Collections.unmodifiableMap(copy);
     }
 
     private static List<String> values(
-            List<String> source,
-            int maximum,
-            String field
+        List<String> source,
+        int maximum,
+        String field
     ) {
         Objects.requireNonNull(source, field);
         if (source.size() > maximum) {
@@ -716,17 +629,17 @@ public final class PushProfileBuilderContracts {
     }
 
     private static String requiredText(
-            String value,
-            String field,
-            int maximum,
-            boolean machineSafe
+        String value,
+        String field,
+        int maximum,
+        boolean machineSafe
     ) {
         String normalized = text(value, field, maximum);
         if (normalized.isEmpty()) {
             throw new IllegalArgumentException(field + " is required");
         }
         if (machineSafe
-                && !normalized.matches("[A-Za-z0-9._:{}-]+")) {
+            && !normalized.matches("[A-Za-z0-9._:{}-]+")) {
             throw new IllegalArgumentException(field + " is invalid");
         }
         return normalized;

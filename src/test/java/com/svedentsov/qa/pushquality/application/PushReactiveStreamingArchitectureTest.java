@@ -1,6 +1,5 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushExportPorts
         .ExportRepository;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
@@ -153,17 +152,14 @@ class PushReactiveStreamingArchitectureTest {
                 anyInt()
         )).thenReturn(Mono.just(List.of()));
         when(repository.findCompletedRun(runId)).thenReturn(Mono.just(context));
-        var writer = new PushExportStructuredWriter(
-                repository,
-                new ObjectMapper()
-        );
+        var writer = new PushExportSummaryWriter(repository);
         var artifacts = artifactStore();
 
         StepVerifier.create(artifacts.writeEphemeralExportReactive(
                                 projectId,
                                 runId,
                                 artifactId,
-                                output -> writer.writeStructuredJson(
+                                output -> writer.writeHumanSummary(
                                         snapshot,
                                         "d".repeat(64),
                                         output
@@ -205,15 +201,12 @@ class PushReactiveStreamingArchitectureTest {
                 "[]",
                 List.of(),
                 null,
-                "[]",
-                List.of(),
-                null,
                 false,
                 1,
                 "rules-v1",
                 null,
                 null,
-                "recommend-v1"
+                null
         );
     }
 

@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * Finds exact evidence for the machine-verifiable subset of claim taxonomy.
  *
  * <p>The scanner supplies bounded grounding hints only. It cannot create a
- * model candidate, finding, severity, verdict or remediation.</p>
+ * model candidate, finding, severity or verdict.</p>
  */
 public final class PushSemanticDeterministicClaimEvidenceScanner {
 

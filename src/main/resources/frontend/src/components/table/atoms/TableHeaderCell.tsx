@@ -15,6 +15,9 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
   onSort,
 }) => {
   const alignClass = align === 'right' ? styles.headerCellRight : align === 'center' ? styles.headerCellCenter : '';
+  const sortableAlignClass = align === 'right'
+    ? styles.sortableHeaderRight
+    : align === 'center' ? styles.sortableHeaderCenter : '';
   const firstClass = isFirst ? styles.headerCellFirst : '';
 
   const handleClick = () => {
@@ -28,13 +31,16 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
       className={`${styles.headerCell} ${sortable ? styles.sortable : ''} ${alignClass} ${firstClass} ${className}`}
       role="columnheader"
       aria-sort={sortable && sorted ? (desc ? 'descending' : 'ascending') : undefined}
-      onClick={handleClick}
     >
       {sortable ? (
-        <span className={styles.sortableHeader}>
+        <button
+          type="button"
+          className={`${styles.sortableHeader} ${sortableAlignClass}`}
+          onClick={handleClick}
+        >
           {children}
           {!hideSortIcon && <TableSortIcon sorted={sorted} desc={desc} />}
-        </span>
+        </button>
       ) : (
         children
       )}

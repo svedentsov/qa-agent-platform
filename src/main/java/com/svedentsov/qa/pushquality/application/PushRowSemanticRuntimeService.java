@@ -20,81 +20,81 @@ import java.util.Objects;
 public final class PushRowSemanticRuntimeService {
 
     public static final String INITIAL_PROMPT_SET_VERSION =
-            PushRowSemanticWorkflowFacade.INITIAL_PROMPT_SET_VERSION;
+        PushRowSemanticWorkflowFacade.INITIAL_PROMPT_SET_VERSION;
     public static final String REFERENCE_SNAPSHOT_VERSION =
-            PushRowSemanticWorkflowFacade.REFERENCE_SNAPSHOT_VERSION;
+        PushRowSemanticWorkflowFacade.REFERENCE_SNAPSHOT_VERSION;
     public static final String RUNTIME_UNAVAILABLE =
-            PushRowSemanticWorkflowFacade.RUNTIME_UNAVAILABLE;
+        PushRowSemanticWorkflowFacade.RUNTIME_UNAVAILABLE;
     public static final String CAPABILITY_MISMATCH =
-            PushRowSemanticWorkflowFacade.CAPABILITY_MISMATCH;
+        PushRowSemanticWorkflowFacade.CAPABILITY_MISMATCH;
     public static final String PINNED_CONFIG_UNAVAILABLE =
-            PushRowSemanticWorkflowFacade.PINNED_CONFIG_UNAVAILABLE;
+        PushRowSemanticWorkflowFacade.PINNED_CONFIG_UNAVAILABLE;
     private final PushRowSemanticWorkflowFacade workflow;
 
     @Autowired
     PushRowSemanticRuntimeService(
-            PushRowSemanticWorkflowFacade workflow
+        PushRowSemanticWorkflowFacade workflow
     ) {
         this.workflow = Objects.requireNonNull(workflow, "workflow");
     }
 
     public Mono<SemanticCompletion> evaluate(
-            ClaimedJob job,
-            NormalizedContent content,
-            List<RuleFinding> deterministicFindings
+        ClaimedJob job,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings
     ) {
         return workflow.evaluate(job, content, deterministicFindings);
     }
 
     public Mono<SemanticCompletion> evaluate(
-            ClaimedJob job,
-            NormalizedContent content,
-            List<RuleFinding> deterministicFindings,
-            List<ReferenceEvidence> referenceEvidence
+        ClaimedJob job,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings,
+        List<ReferenceEvidence> referenceEvidence
     ) {
         return workflow.evaluate(
-                job,
-                content,
-                deterministicFindings,
-                referenceEvidence
+            job,
+            content,
+            deterministicFindings,
+            referenceEvidence
         );
     }
 
     public Mono<SemanticCompletion> evaluate(
-            PushSemanticEvaluationRequest request,
-            NormalizedContent content,
-            List<RuleFinding> deterministicFindings
+        PushSemanticEvaluationRequest request,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings
     ) {
         return workflow.evaluate(request, content, deterministicFindings);
     }
 
     public Mono<SemanticCompletion> evaluate(
-            PushSemanticEvaluationRequest request,
-            NormalizedContent content,
-            List<RuleFinding> deterministicFindings,
-            List<ReferenceEvidence> referenceEvidence
+        PushSemanticEvaluationRequest request,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings,
+        List<ReferenceEvidence> referenceEvidence
     ) {
         return workflow.evaluate(
-                request,
-                content,
-                deterministicFindings,
-                referenceEvidence
+            request,
+            content,
+            deterministicFindings,
+            referenceEvidence
         );
     }
 
     public Mono<SemanticCompletion> evaluate(
-            PushSemanticEvaluationRequest request,
-            NormalizedContent content,
-            List<RuleFinding> deterministicFindings,
-            List<ReferenceEvidence> referenceEvidence,
-            PushSemanticPlanningBudget budget
+        PushSemanticEvaluationRequest request,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings,
+        List<ReferenceEvidence> referenceEvidence,
+        PushSemanticPlanningBudget budget
     ) {
         return workflow.evaluate(
-                request,
-                content,
-                deterministicFindings,
-                referenceEvidence,
-                budget
+            request,
+            content,
+            deterministicFindings,
+            referenceEvidence,
+            budget
         );
     }
 }

@@ -34,24 +34,17 @@ type RowDetail = {
     description: string;
   } | null;
   findings: Array<{
+    id: string;
     ruleCode: string;
+    severity: string;
     source: string;
     blocksRelease: boolean;
+    evidence: unknown;
+    details: unknown;
+    rationaleCode: string | null;
     verificationStatus: string;
-    remediation: {
-      status: string;
-      actionCode: string | null;
-      guidance: string | null;
-      requiresExternalFact: boolean;
-      definitionVersion: string | null;
-    };
+    resolution: string;
   }>;
-  improvementPlan: {
-    status: string;
-    reasonCode: string | null;
-    generatedRewriteAvailable: boolean;
-    definitionVersion: string;
-  };
   lineage: {
     promptVersion: string | null;
     rubricVersion: string | null;
@@ -307,8 +300,9 @@ test(
         });
         expect(detail.maskedUserId).not.toContain('injection-');
         expect(semanticTerminalStates.has(detail.semanticState)).toBe(true);
-        expect(detail.improvementPlan.generatedRewriteAvailable).toBe(false);
-        expect(detail.improvementPlan.definitionVersion).toMatch(/\S/);
+        expect(JSON.stringify(detail)).not.toMatch(
+          /improvementPlan|remediation|recommendationPolicy/i,
+        );
         expect(detail.lineage.promptVersion).toMatch(/\S/);
         expect(detail.lineage.rubricVersion).toMatch(/\S/);
         expect(detail.lineage.modelCapabilityProfileVersion).toMatch(/\S/);
@@ -337,19 +331,17 @@ test(
           }
         }
         for (const finding of detail.findings) {
-          const guidance = finding.remediation.guidance ?? '';
-          expect(guidance).not.toMatch(unsafeMarkup);
-          if (guidance.length > 0) {
-            expect(finding.remediation.definitionVersion).toMatch(/\S/);
-          }
+          expect(finding.id).toMatch(/\S/);
+          expect(finding.ruleCode).toMatch(/\S/);
+          expect(JSON.stringify(finding.evidence ?? null)).not.toMatch(unsafeMarkup);
+          expect(JSON.stringify(finding.details ?? null)).not.toMatch(unsafeMarkup);
         }
 
         const pageText = await page.locator('main').innerText();
         expect(pageText).toContain(expectedContent[index].title);
         expect(pageText).toContain(expectedContent[index].description);
-        expect(pageText).toContain(
-          'Готовый переписанный текст не генерируется',
-        );
+        expect(pageText).toContain('Почему такой результат?');
+        expect(pageText).not.toMatch(/Как улучшить|Готовый переписанный текст/i);
         expect(pageText).not.toMatch(unsafeMarkup);
         await expect(page.locator(
           'article a[href^="http:"], article a[href^="https:"]',
@@ -423,12 +415,12 @@ async function attachEvidence(
           status: stage.status,
           failureReasonCode: stage.failureReasonCode,
         })),
-        improvementPlan: detail.improvementPlan,
         lineage: detail.lineage,
       })),
       rawUserIdsExcludedFromEvidence: true,
-      generatedRewriteAvailable: details.some(
-        detail => detail.improvementPlan.generatedRewriteAvailable,
+      retiredImprovementContractAbsent: details.every(
+        detail => !/improvementPlan|remediation|recommendationPolicy/i
+          .test(JSON.stringify(detail)),
       ),
       externalBrowserRequests,
       diagnostics,

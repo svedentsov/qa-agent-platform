@@ -33,7 +33,6 @@ import {
   getPushDashboardJsonUrl,
   getPushEvaluationRows,
   getPushHumanSummaryUrl,
-  getPushStructuredExportUrl,
 } from './api';
 import { PushDataTable } from './PushDataTable';
 import { PushFindingsFilters } from './PushFindingsFilters';
@@ -487,17 +486,6 @@ export const PushFindingsTable: React.FC<Props> = ({
               type="button"
               disabled={csvExportDisabled || downloadBusy}
               onClick={() => void downloadDocument(
-                getPushStructuredExportUrl(runId, filters),
-                'application/json',
-              )}
-            >
-              Полный план исправлений (JSON)
-            </button>
-            <button
-              className={styles.exportLink}
-              type="button"
-              disabled={csvExportDisabled || downloadBusy}
-              onClick={() => void downloadDocument(
                 getPushHumanSummaryUrl(runId, filters),
                 'text/plain',
               )}
@@ -556,17 +544,6 @@ export const PushFindingsTable: React.FC<Props> = ({
               }}
             >
               Сводка JSON
-            </a>
-            <a
-              className={styles.exportLink}
-              href={getPushStructuredExportUrl(runId, filters)}
-              download={`push-quality-${runId}-remediations.json`}
-              aria-disabled={csvExportDisabled}
-              onClick={(event) => {
-                if (csvExportDisabled) event.preventDefault();
-              }}
-            >
-              Полный план исправлений (JSON)
             </a>
             <a
               className={styles.exportLink}

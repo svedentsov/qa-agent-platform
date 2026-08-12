@@ -69,7 +69,7 @@ class PushEvaluationExportServiceTest {
     private PushExportSnapshotService snapshots;
     private PushExportReportService reports;
     private PushExportCsvWriter csvWriter;
-    private PushExportStructuredWriter structuredWriter;
+    private PushExportSummaryWriter summaryWriter;
     private PushArtifactStorePort artifacts;
     private ExportTokenCodec tokens;
     private PushProjectScopeAuthorizer authorizer;
@@ -83,7 +83,7 @@ class PushEvaluationExportServiceTest {
         snapshots = mock(PushExportSnapshotService.class);
         reports = mock(PushExportReportService.class);
         csvWriter = mock(PushExportCsvWriter.class);
-        structuredWriter = mock(PushExportStructuredWriter.class);
+        summaryWriter = mock(PushExportSummaryWriter.class);
         artifacts = mock(PushArtifactStorePort.class);
         tokens = mock(ExportTokenCodec.class);
         authorizer = mock(PushProjectScopeAuthorizer.class);
@@ -104,7 +104,7 @@ class PushEvaluationExportServiceTest {
                 snapshots,
                 reports,
                 csvWriter,
-                structuredWriter,
+                summaryWriter,
                 artifacts,
                 tokens,
                 authorizer,
@@ -667,12 +667,10 @@ class PushEvaluationExportServiceTest {
                 BigDecimal.valueOf(90),
                 "LOW",
                 List.of(),
-                List.of(),
                 1,
                 "rules-v1",
                 null,
-                null,
-                "recommend-v1"
+                null
         );
     }
 

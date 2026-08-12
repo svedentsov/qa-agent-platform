@@ -1801,7 +1801,6 @@ class PushEvaluationLifecyclePostgresTest {
                     contributes_to_batch_verdict, system_verdict,
                     quality_score, semantic_state, profile_version,
                     rule_version,
-                    recommendation_policy_version, improvement_plan_json,
                     semantic_cache_policy, cache_status, attempt_count,
                     version, idempotency_key_hash, created_by,
                     created_at, started_at, completed_at
@@ -1810,15 +1809,6 @@ class PushEvaluationLifecyclePostgresTest {
                         '%s', '%s', '%s', '%s', '%s', '%s', '%s',
                         1, 'BATCH_INITIAL', 'COMPLETED', true, 'PASS',
                         90, 'NOT_REQUESTED', 1, 'push-rules-v1',
-                        'push-remediation-v1',
-                        jsonb_build_object(
-                            'status', 'NOT_APPLICABLE',
-                            'reasonCode', 'NO_ACTION_REQUIRED',
-                            'summary', NULL,
-                            'orderedFindingIds', '[]'::jsonb,
-                            'generatedRewriteAvailable', FALSE,
-                            'definitionVersion', 'push-remediation-v1'
-                        ),
                         'BYPASS', 'BYPASSED', 1, 1, repeat('a', 64),
                         'owner-1', '%s', '%s', '%s'
                     ),
@@ -1826,15 +1816,6 @@ class PushEvaluationLifecyclePostgresTest {
                         '%s', '%s', '%s', '%s', '%s', '%s', '%s',
                         1, 'BATCH_INITIAL', 'COMPLETED', true, 'PASS',
                         90, 'NOT_REQUESTED', 1, 'push-rules-v1',
-                        'push-remediation-v1',
-                        jsonb_build_object(
-                            'status', 'NOT_APPLICABLE',
-                            'reasonCode', 'NO_ACTION_REQUIRED',
-                            'summary', NULL,
-                            'orderedFindingIds', '[]'::jsonb,
-                            'generatedRewriteAvailable', FALSE,
-                            'definitionVersion', 'push-remediation-v1'
-                        ),
                         'BYPASS', 'BYPASSED', 1, 1, repeat('b', 64),
                         'owner-1', '%s', '%s', '%s'
                     )
@@ -1999,7 +1980,6 @@ class PushEvaluationLifecyclePostgresTest {
                         4,
                         "f".repeat(64)
                 )),
-                "REMOVE_RECIPIENT_IDENTIFIER",
                 Map.of("matchCount", 1)
         );
         SoftScore score = new SoftScore(
@@ -2044,38 +2024,15 @@ class PushEvaluationLifecyclePostgresTest {
                 List.of(evaluation)
         ).block();
         assertThat(text("""
-                SELECT remediation_status || '|' ||
-                       remediation_action_code || '|' ||
-                       remediation_source || '|' ||
-                       remediation_validation_status || '|' ||
-                       remediation_definition_version
+                SELECT rule_code || '|' || severity || '|' ||
+                       verification_status || '|' || source || '|' ||
+                       rule_version
                   FROM push_evaluation_findings
                  WHERE row_evaluation_id = '%s'
                 """.formatted(rowEvaluationId))).isEqualTo(
-                "AVAILABLE|REMOVE_RECIPIENT_IDENTIFIER|"
-                        + "RULE_TEMPLATE|VALIDATED|push-remediation-v1"
+                "RECIPIENT_ID_EXPOSED|CRITICAL|NOT_REQUIRED|"
+                        + "DETERMINISTIC|recipient-id-leakage-rule-v1"
         );
-        assertThat(text("""
-                SELECT (improvement_plan_json ->> 'status')
-                       || '|' ||
-                       (improvement_plan_json
-                           ->> 'generatedRewriteAvailable')
-                       || '|' ||
-                       (improvement_plan_json
-                           ->> 'definitionVersion')
-                  FROM push_row_evaluations
-                 WHERE id = '%s'
-                """.formatted(rowEvaluationId)))
-                .isEqualTo(
-                        "AVAILABLE|false|push-remediation-v1"
-                );
-        assertThat(text("""
-                SELECT improvement_plan_json ->> 'summary'
-                  FROM push_row_evaluations
-                 WHERE id = '%s'
-                """.formatted(rowEvaluationId)))
-                .startsWith("Сначала: ")
-                .contains("идентификатор получателя");
         evaluationRepository.persistEvaluations(
                 evaluating,
                 evaluationContext,
@@ -2095,7 +2052,6 @@ class PushEvaluationLifecyclePostgresTest {
                         4,
                         "0".repeat(64)
                 )),
-                null,
                 Map.of("matchCount", 2)
         );
         PersistedRowEvaluation alteredFindingPayload = new PersistedRowEvaluation(
@@ -2295,7 +2251,7 @@ class PushEvaluationLifecyclePostgresTest {
                 .hasMessageContaining("content revision facts are immutable");
         assertThatThrownBy(() -> execute("""
                 UPDATE push_evaluation_findings
-                   SET remediation_guidance = 'unsafe mutation'
+                   SET details_json = '{"tampered":true}'::jsonb
                  WHERE row_evaluation_id = '%s'
                 """.formatted(rowEvaluationId)))
                 .isInstanceOf(SQLException.class)

@@ -125,16 +125,16 @@ public final class PushEvaluatorPolicyContracts {
     }
 
     public record SourceExampleRefs(
-            String sourceClauseId,
-            String positiveRef,
-            String negativeRef,
-            String exceptionRef
+        String sourceClauseId,
+        String positiveRef,
+        String negativeRef,
+        String exceptionRef
     ) {
 
         public SourceExampleRefs {
             sourceClauseId = identifier(
-                    sourceClauseId,
-                    "sourceClauseId"
+                sourceClauseId,
+                "sourceClauseId"
             );
             positiveRef = required(positiveRef, "positiveRef");
             negativeRef = required(negativeRef, "negativeRef");
@@ -147,15 +147,15 @@ public final class PushEvaluatorPolicyContracts {
      * owners unrepresentable in a valid policy rule.
      */
     public record RuleOwnership(
-            String sourceDecisionOwner,
-            String findingOwner,
-            String penaltyOwner
+        String sourceDecisionOwner,
+        String findingOwner,
+        String penaltyOwner
     ) {
 
         public RuleOwnership {
             sourceDecisionOwner = owner(
-                    sourceDecisionOwner,
-                    "sourceDecisionOwner"
+                sourceDecisionOwner,
+                "sourceDecisionOwner"
             );
             findingOwner = owner(findingOwner, "findingOwner");
             penaltyOwner = owner(penaltyOwner, "penaltyOwner");
@@ -163,157 +163,157 @@ public final class PushEvaluatorPolicyContracts {
     }
 
     public record RuleDefinition(
-            String ruleCode,
-            RuleGroup group,
-            RuleAuthorityStatus authorityStatus,
-            SourceClauseStatus sourceStatus,
-            List<RuleMechanism> mechanisms,
-            Applicability applicability,
-            MissingContextOutcome missingContextOutcome,
-            OutcomeMapping outcomeMapping,
-            int weight,
-            int maximumPenalty,
-            PenaltySeverity severity,
-            boolean hardGateAuthority,
-            RuleOwnership ownership,
-            List<String> sourceClauseIds,
-            List<SourceExampleRefs> sourceExamples,
-            List<ReferenceVersionField> referenceVersionFields
+        String ruleCode,
+        RuleGroup group,
+        RuleAuthorityStatus authorityStatus,
+        SourceClauseStatus sourceStatus,
+        List<RuleMechanism> mechanisms,
+        Applicability applicability,
+        MissingContextOutcome missingContextOutcome,
+        OutcomeMapping outcomeMapping,
+        int weight,
+        int maximumPenalty,
+        PenaltySeverity severity,
+        boolean hardGateAuthority,
+        RuleOwnership ownership,
+        List<String> sourceClauseIds,
+        List<SourceExampleRefs> sourceExamples,
+        List<ReferenceVersionField> referenceVersionFields
     ) {
 
         public RuleDefinition {
             ruleCode = normalizeRuleCode(ruleCode);
             group = Objects.requireNonNull(group, "group");
             authorityStatus = Objects.requireNonNull(
-                    authorityStatus,
-                    "authorityStatus"
+                authorityStatus,
+                "authorityStatus"
             );
             sourceStatus = Objects.requireNonNull(
-                    sourceStatus,
-                    "sourceStatus"
+                sourceStatus,
+                "sourceStatus"
             );
             mechanisms = immutableDistinct(
-                    mechanisms,
-                    "mechanisms"
+                mechanisms,
+                "mechanisms"
             );
             applicability = Objects.requireNonNull(
-                    applicability,
-                    "applicability"
+                applicability,
+                "applicability"
             );
             missingContextOutcome = Objects.requireNonNull(
-                    missingContextOutcome,
-                    "missingContextOutcome"
+                missingContextOutcome,
+                "missingContextOutcome"
             );
             outcomeMapping = Objects.requireNonNull(
-                    outcomeMapping,
-                    "outcomeMapping"
+                outcomeMapping,
+                "outcomeMapping"
             );
             if (weight < 1 || weight > 100) {
                 throw new IllegalArgumentException(
-                        "weight must be between 1 and 100"
+                    "weight must be between 1 and 100"
                 );
             }
             if (maximumPenalty < 0 || maximumPenalty > 100) {
                 throw new IllegalArgumentException(
-                        "maximumPenalty must be between 0 and 100"
+                    "maximumPenalty must be between 0 and 100"
                 );
             }
             severity = Objects.requireNonNull(severity, "severity");
             ownership = Objects.requireNonNull(ownership, "ownership");
             sourceClauseIds = immutableIdentifiers(
-                    sourceClauseIds,
-                    "sourceClauseIds"
+                sourceClauseIds,
+                "sourceClauseIds"
             );
             sourceExamples = List.copyOf(
-                    Objects.requireNonNull(
-                            sourceExamples,
-                            "sourceExamples"
-                    )
+                Objects.requireNonNull(
+                    sourceExamples,
+                    "sourceExamples"
+                )
             );
             referenceVersionFields = immutableDistinctAllowEmpty(
-                    referenceVersionFields == null
-                            ? List.of()
-                            : referenceVersionFields,
-                    "referenceVersionFields"
+                referenceVersionFields == null
+                    ? List.of()
+                    : referenceVersionFields,
+                "referenceVersionFields"
             );
 
             Set<String> exampleClauseIds = sourceExamples.stream()
-                    .map(SourceExampleRefs::sourceClauseId)
-                    .collect(Collectors.toSet());
+                .map(SourceExampleRefs::sourceClauseId)
+                .collect(Collectors.toSet());
             if (!exampleClauseIds.equals(Set.copyOf(sourceClauseIds))
-                    || sourceExamples.size() != sourceClauseIds.size()) {
+                || sourceExamples.size() != sourceClauseIds.size()) {
                 throw new IllegalArgumentException(
-                        "every source clause requires exactly one example set"
+                    "every source clause requires exactly one example set"
                 );
             }
             if (sourceStatus == SourceClauseStatus.CONFLICT
-                    || sourceStatus == SourceClauseStatus.SOURCE_GAP) {
+                || sourceStatus == SourceClauseStatus.SOURCE_GAP) {
                 throw new IllegalArgumentException(
-                        "conflict and source-gap clauses cannot define a rule"
+                    "conflict and source-gap clauses cannot define a rule"
                 );
             }
             if (sourceStatus == SourceClauseStatus.DEFERRED
-                    && authorityStatus != RuleAuthorityStatus.DEFERRED) {
+                && authorityStatus != RuleAuthorityStatus.DEFERRED) {
                 throw new IllegalArgumentException(
-                        "DEFERRED source cannot receive active authority"
+                    "DEFERRED source cannot receive active authority"
                 );
             }
             if (authorityStatus == RuleAuthorityStatus.DECISION_ELIGIBLE
-                    && sourceStatus != SourceClauseStatus.RULE_MAPPED) {
+                && sourceStatus != SourceClauseStatus.RULE_MAPPED) {
                 throw new IllegalArgumentException(
-                        "decision authority requires RULE_MAPPED source"
+                    "decision authority requires RULE_MAPPED source"
                 );
             }
             if (authorityStatus == RuleAuthorityStatus.DEFERRED
-                    && sourceStatus != SourceClauseStatus.DEFERRED) {
+                && sourceStatus != SourceClauseStatus.DEFERRED) {
                 throw new IllegalArgumentException(
-                        "only DEFERRED source can create a deferred rule"
+                    "only DEFERRED source can create a deferred rule"
                 );
             }
             if (sourceStatus == SourceClauseStatus.ADVISORY_ONLY
-                    && authorityStatus != RuleAuthorityStatus.ADVISORY_ONLY) {
+                && authorityStatus != RuleAuthorityStatus.ADVISORY_ONLY) {
                 throw new IllegalArgumentException(
-                        "ADVISORY_ONLY source cannot receive decision authority"
+                    "ADVISORY_ONLY source cannot receive decision authority"
                 );
             }
             switch (authorityStatus) {
                 case DECISION_ELIGIBLE -> {
                     if (outcomeMapping
-                            != OutcomeMapping.BINARY_DETERMINISTIC_100_0
-                            || maximumPenalty != 100
-                            || !mechanisms.equals(List.of(
-                                    RuleMechanism.DETERMINISTIC
-                            ))
-                            || !referenceVersionFields.isEmpty()) {
+                        != OutcomeMapping.BINARY_DETERMINISTIC_100_0
+                        || maximumPenalty != 100
+                        || !mechanisms.equals(List.of(
+                        RuleMechanism.DETERMINISTIC
+                    ))
+                        || !referenceVersionFields.isEmpty()) {
                         throw new IllegalArgumentException(
-                                "first-rollout decision rules must be binary "
-                                        + "pure deterministic rules without "
-                                        + "reference dependencies"
+                            "first-rollout decision rules must be binary "
+                                + "pure deterministic rules without "
+                                + "reference dependencies"
                         );
                     }
                 }
                 case ADVISORY_ONLY -> {
                     if (outcomeMapping != OutcomeMapping.ADVISORY_NO_SCORE
-                            || maximumPenalty != 0) {
+                        || maximumPenalty != 0) {
                         throw new IllegalArgumentException(
-                                "advisory rules cannot contribute a penalty"
+                            "advisory rules cannot contribute a penalty"
                         );
                     }
                 }
                 case DEFERRED -> {
                     if (outcomeMapping != OutcomeMapping.DEFERRED_NO_SCORE
-                            || maximumPenalty != 0
-                            || missingContextOutcome
-                            != MissingContextOutcome.DEFERRED) {
+                        || maximumPenalty != 0
+                        || missingContextOutcome
+                        != MissingContextOutcome.DEFERRED) {
                         throw new IllegalArgumentException(
-                                "deferred rules must remain non-scoring"
+                            "deferred rules must remain non-scoring"
                         );
                     }
                 }
             }
             if (hardGateAuthority) {
                 throw new IllegalArgumentException(
-                        "bootstrap evaluator rules cannot hard gate"
+                    "bootstrap evaluator rules cannot hard gate"
                 );
             }
         }
@@ -324,95 +324,95 @@ public final class PushEvaluatorPolicyContracts {
     }
 
     public record ReferenceVersions(
-            String editorialLexiconVersion,
-            String painWordListVersion,
-            String brandDictionaryVersion,
-            String emojiPolicyVersion,
-            String holidayPolicyVersion,
-            String countryPolicyVersion,
-            String legalReferenceVersion,
-            String productCatalogSnapshotId
+        String editorialLexiconVersion,
+        String painWordListVersion,
+        String brandDictionaryVersion,
+        String emojiPolicyVersion,
+        String holidayPolicyVersion,
+        String countryPolicyVersion,
+        String legalReferenceVersion,
+        String productCatalogSnapshotId
     ) {
 
         public ReferenceVersions {
             editorialLexiconVersion = normalizeVersion(
-                    editorialLexiconVersion,
-                    "editorialLexiconVersion"
+                editorialLexiconVersion,
+                "editorialLexiconVersion"
             );
             painWordListVersion = normalizeVersion(
-                    painWordListVersion,
-                    "painWordListVersion"
+                painWordListVersion,
+                "painWordListVersion"
             );
             brandDictionaryVersion = normalizeVersion(
-                    brandDictionaryVersion,
-                    "brandDictionaryVersion"
+                brandDictionaryVersion,
+                "brandDictionaryVersion"
             );
             emojiPolicyVersion = normalizeVersion(
-                    emojiPolicyVersion,
-                    "emojiPolicyVersion"
+                emojiPolicyVersion,
+                "emojiPolicyVersion"
             );
             holidayPolicyVersion = normalizeVersion(
-                    holidayPolicyVersion,
-                    "holidayPolicyVersion"
+                holidayPolicyVersion,
+                "holidayPolicyVersion"
             );
             countryPolicyVersion = normalizeVersion(
-                    countryPolicyVersion,
-                    "countryPolicyVersion"
+                countryPolicyVersion,
+                "countryPolicyVersion"
             );
             legalReferenceVersion = normalizeVersion(
-                    legalReferenceVersion,
-                    "legalReferenceVersion"
+                legalReferenceVersion,
+                "legalReferenceVersion"
             );
             productCatalogSnapshotId = normalizeVersion(
-                    productCatalogSnapshotId,
-                    "productCatalogSnapshotId"
+                productCatalogSnapshotId,
+                "productCatalogSnapshotId"
             );
         }
 
         public Map<ReferenceVersionField, String> asMap() {
             EnumMap<ReferenceVersionField, String> values =
-                    new EnumMap<>(ReferenceVersionField.class);
+                new EnumMap<>(ReferenceVersionField.class);
             values.put(
-                    ReferenceVersionField.EDITORIAL_LEXICON_VERSION,
-                    editorialLexiconVersion
+                ReferenceVersionField.EDITORIAL_LEXICON_VERSION,
+                editorialLexiconVersion
             );
             values.put(
-                    ReferenceVersionField.PAIN_WORD_LIST_VERSION,
-                    painWordListVersion
+                ReferenceVersionField.PAIN_WORD_LIST_VERSION,
+                painWordListVersion
             );
             values.put(
-                    ReferenceVersionField.BRAND_DICTIONARY_VERSION,
-                    brandDictionaryVersion
+                ReferenceVersionField.BRAND_DICTIONARY_VERSION,
+                brandDictionaryVersion
             );
             values.put(
-                    ReferenceVersionField.EMOJI_POLICY_VERSION,
-                    emojiPolicyVersion
+                ReferenceVersionField.EMOJI_POLICY_VERSION,
+                emojiPolicyVersion
             );
             values.put(
-                    ReferenceVersionField.HOLIDAY_POLICY_VERSION,
-                    holidayPolicyVersion
+                ReferenceVersionField.HOLIDAY_POLICY_VERSION,
+                holidayPolicyVersion
             );
             values.put(
-                    ReferenceVersionField.COUNTRY_POLICY_VERSION,
-                    countryPolicyVersion
+                ReferenceVersionField.COUNTRY_POLICY_VERSION,
+                countryPolicyVersion
             );
             values.put(
-                    ReferenceVersionField.LEGAL_REFERENCE_VERSION,
-                    legalReferenceVersion
+                ReferenceVersionField.LEGAL_REFERENCE_VERSION,
+                legalReferenceVersion
             );
             values.put(
-                    ReferenceVersionField.PRODUCT_CATALOG_SNAPSHOT_ID,
-                    productCatalogSnapshotId
+                ReferenceVersionField.PRODUCT_CATALOG_SNAPSHOT_ID,
+                productCatalogSnapshotId
             );
             return Map.copyOf(values);
         }
     }
 
     public record PolicyAudit(
-            String createdBy,
-            Instant createdAt,
-            String publishedBy,
-            Instant publishedAt
+        String createdBy,
+        Instant createdAt,
+        String publishedBy,
+        Instant publishedAt
     ) {
 
         public PolicyAudit {
@@ -420,93 +420,93 @@ public final class PushEvaluatorPolicyContracts {
             createdAt = Objects.requireNonNull(createdAt, "createdAt");
             publishedBy = owner(publishedBy, "publishedBy");
             publishedAt = Objects.requireNonNull(
-                    publishedAt,
-                    "publishedAt"
+                publishedAt,
+                "publishedAt"
             );
             if (publishedAt.isBefore(createdAt)) {
                 throw new IllegalArgumentException(
-                        "publishedAt cannot precede createdAt"
+                    "publishedAt cannot precede createdAt"
                 );
             }
         }
     }
 
     public record EvaluatorPolicySnapshot(
-            String policyId,
-            String version,
-            String locale,
-            PolicyStatus status,
-            String sourceDocumentUrl,
-            String sourceRevisionLabel,
-            String sourceDigest,
-            String sourceCoverageDigest,
-            String normalizedPolicyDigest,
-            String normalizedPolicyDigestAlgorithm,
-            ReferenceVersions referenceVersions,
-            PolicyAudit audit,
-            List<RuleDefinition> rules
+        String policyId,
+        String version,
+        String locale,
+        PolicyStatus status,
+        String sourceDocumentUrl,
+        String sourceRevisionLabel,
+        String sourceDigest,
+        String sourceCoverageDigest,
+        String normalizedPolicyDigest,
+        String normalizedPolicyDigestAlgorithm,
+        ReferenceVersions referenceVersions,
+        PolicyAudit audit,
+        List<RuleDefinition> rules
     ) {
 
         public EvaluatorPolicySnapshot {
             policyId = identifier(policyId, "policyId");
             version = normalizeVersion(
-                    version,
-                    "version"
+                version,
+                "version"
             );
             if (!FIRST_ROLLOUT_LOCALE.equals(locale)) {
                 throw new IllegalArgumentException(
-                        "bootstrap evaluator policy supports exact ru-RU only"
+                    "bootstrap evaluator policy supports exact ru-RU only"
                 );
             }
             status = Objects.requireNonNull(status, "status");
             sourceDocumentUrl = required(
-                    sourceDocumentUrl,
-                    "sourceDocumentUrl"
+                sourceDocumentUrl,
+                "sourceDocumentUrl"
             );
             if (!sourceDocumentUrl.startsWith(
-                    "https://docs.google.com/document/d/"
+                "https://docs.google.com/document/d/"
             )) {
                 throw new IllegalArgumentException(
-                        "sourceDocumentUrl must pin the Google document"
+                    "sourceDocumentUrl must pin the Google document"
                 );
             }
             sourceRevisionLabel = normalizeVersion(
-                    sourceRevisionLabel,
-                    "sourceRevisionLabel"
+                sourceRevisionLabel,
+                "sourceRevisionLabel"
             );
             sourceDigest = sha256(sourceDigest, "sourceDigest");
             sourceCoverageDigest = sha256(
-                    sourceCoverageDigest,
-                    "sourceCoverageDigest"
+                sourceCoverageDigest,
+                "sourceCoverageDigest"
             );
             normalizedPolicyDigest = sha256(
-                    normalizedPolicyDigest,
-                    "normalizedPolicyDigest"
+                normalizedPolicyDigest,
+                "normalizedPolicyDigest"
             );
             normalizedPolicyDigestAlgorithm = required(
-                    normalizedPolicyDigestAlgorithm,
-                    "normalizedPolicyDigestAlgorithm"
+                normalizedPolicyDigestAlgorithm,
+                "normalizedPolicyDigestAlgorithm"
             );
             referenceVersions = Objects.requireNonNull(
-                    referenceVersions,
-                    "referenceVersions"
+                referenceVersions,
+                "referenceVersions"
             );
             audit = Objects.requireNonNull(audit, "audit");
             rules = List.copyOf(Objects.requireNonNull(rules, "rules"));
 
             if (rules.size() != FIRST_ROLLOUT_RULE_COUNT) {
                 throw new IllegalArgumentException(
-                        "first rollout must contain exactly 51 rules"
+                    "first rollout must contain exactly 51 rules"
                 );
             }
             Map<String, Long> ruleCounts = rules.stream()
-                    .collect(Collectors.groupingBy(
-                            RuleDefinition::ruleCode,
-                            Collectors.counting()
-                    ));
+                .collect(Collectors.groupingBy(
+                    RuleDefinition::ruleCode,
+                    Collectors.counting()
+                ));
             if (ruleCounts.values().stream().anyMatch(count -> count != 1)) {
                 throw new IllegalArgumentException(
-                        "rule codes must be unique"
+                    "rule codes must be unique"
                 );
             }
             Set<String> clauseIds = new HashSet<>();
@@ -514,25 +514,25 @@ public final class PushEvaluatorPolicyContracts {
                 for (String clauseId : rule.sourceClauseIds()) {
                     if (!clauseIds.add(clauseId)) {
                         throw new IllegalArgumentException(
-                                "source clause has more than one rule owner: "
-                                        + clauseId
+                            "source clause has more than one rule owner: "
+                                + clauseId
                         );
                     }
                 }
             }
             if (rules.stream().anyMatch(RuleDefinition::hardGateAuthority)) {
                 throw new IllegalArgumentException(
-                        "first rollout cannot contain hard gates"
+                    "first rollout cannot contain hard gates"
                 );
             }
             Set<ReferenceVersionField> availableReferenceFields =
-                    referenceVersions.asMap().keySet();
+                referenceVersions.asMap().keySet();
             for (RuleDefinition rule : rules) {
                 if (!availableReferenceFields.containsAll(
-                        rule.referenceVersionFields()
+                    rule.referenceVersionFields()
                 )) {
                     throw new IllegalArgumentException(
-                            "rule refers to an unknown reference version field"
+                        "rule refers to an unknown reference version field"
                     );
                 }
             }
@@ -540,8 +540,8 @@ public final class PushEvaluatorPolicyContracts {
 
         public Map<String, RuleDefinition> rulesByCode() {
             return rules.stream().collect(Collectors.toUnmodifiableMap(
-                    RuleDefinition::ruleCode,
-                    Function.identity()
+                RuleDefinition::ruleCode,
+                Function.identity()
             ));
         }
     }
@@ -573,7 +573,7 @@ public final class PushEvaluatorPolicyContracts {
     private static String normalizeVersion(String value, String field) {
         String result = required(value, field);
         if (result.length() > 200 || result.contains("\n")
-                || result.contains("\r")) {
+            || result.contains("\r")) {
             throw new IllegalArgumentException(field + " is invalid");
         }
         return result;
@@ -595,16 +595,16 @@ public final class PushEvaluatorPolicyContracts {
     }
 
     private static List<String> immutableIdentifiers(
-            List<String> values,
-            String field
+        List<String> values,
+        String field
     ) {
         Objects.requireNonNull(values, field);
         if (values.isEmpty()) {
             throw new IllegalArgumentException(field + " must not be empty");
         }
         List<String> copy = values.stream()
-                .map(value -> identifier(value, field))
-                .toList();
+            .map(value -> identifier(value, field))
+            .toList();
         if (new HashSet<>(copy).size() != copy.size()) {
             throw new IllegalArgumentException(field + " contains duplicates");
         }
@@ -612,8 +612,8 @@ public final class PushEvaluatorPolicyContracts {
     }
 
     private static <T> List<T> immutableDistinct(
-            List<T> values,
-            String field
+        List<T> values,
+        String field
     ) {
         Objects.requireNonNull(values, field);
         if (values.isEmpty()) {
@@ -630,8 +630,8 @@ public final class PushEvaluatorPolicyContracts {
     }
 
     private static <T> List<T> immutableDistinctAllowEmpty(
-            List<T> values,
-            String field
+        List<T> values,
+        String field
     ) {
         Objects.requireNonNull(values, field);
         List<T> copy = List.copyOf(values);

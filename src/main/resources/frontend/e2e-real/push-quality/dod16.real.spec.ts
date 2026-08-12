@@ -61,7 +61,6 @@ type ScorecardResponse = {
     rubricVersion: string | null;
     modelCapabilityProfileVersion: string | null;
     modelFingerprint: string | null;
-    recommendationPolicyVersion: string;
     sourceSha256: string;
     configFingerprint: string;
     decisionVersion: number;
@@ -387,7 +386,6 @@ test('DOD16 exposes the exact Push Quality scorecard, lineage and alert in Agent
     expect(loadedScorecard.lineage).toMatchObject({
       profileVersion: completed.evaluatorPlan!.profileVersion,
       ruleVersion: 'push-deterministic-rules-v1',
-      recommendationPolicyVersion: 'push-remediation-v1',
       sourceSha256: expectedSourceSha256,
       decisionVersion: 1,
       rootRunId: uploaded.runId,

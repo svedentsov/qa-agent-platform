@@ -580,6 +580,33 @@ class PushConfigurableEvaluatorArchitectureTest {
         ).doesNotContain(
             "UPDATE push_evaluator_template_versions"
         );
+
+        List<Path> storedOnlyPublicSurface = List.of(
+            domain.resolve("PushEvaluatorPromptContracts.java"),
+            domain.resolve("PushProfilePromptContracts.java"),
+            domain.resolve("PushProfileBuilderContracts.java"),
+            domain.resolve("PushEvaluatorCatalogContracts.java"),
+            domain.resolve("PushProfilePublicationContracts.java"),
+            Path.of("src/main/resources/openapi/push-quality-v1.json"),
+            Path.of("src/main/resources/openapi/push-quality-audit.json"),
+            Path.of(
+                "src/main/resources/frontend/src/features/push-quality/"
+                    + "pushQualityApiContract.generated.ts"
+            ),
+            Path.of(
+                "src/main/resources/frontend/src/features/push-quality/"
+                    + "pushQualityAuditApiContract.generated.ts"
+            )
+        );
+        for (Path surface : storedOnlyPublicSurface) {
+            assertThat(read(surface))
+                .as("stored-only public prompt contract %s", surface)
+                .doesNotContain(
+                    "PACKAGED_" + "BUILT_IN",
+                    "builtIn" + "Version",
+                    "rulePrompt" + "Card"
+                );
+        }
     }
 
     private static List<String> fieldNames(JsonNode object) {

@@ -148,7 +148,6 @@ class PushSoftDimensionCalculatorTest {
                 false,
                 true,
                 List.<RuleEvidence>of(),
-                null,
                 Map.of()
         );
     }

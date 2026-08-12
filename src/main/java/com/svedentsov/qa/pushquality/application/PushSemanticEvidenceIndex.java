@@ -26,38 +26,38 @@ final class PushSemanticEvidenceIndex {
     }
 
     static FieldIndex index(
-            SemanticContentField field,
-            String source
+        SemanticContentField field,
+        String source
     ) {
         SemanticContentField requiredField = Objects.requireNonNull(
-                field,
-                "field"
+            field,
+            "field"
         );
         String requiredSource = Objects.requireNonNull(source, "source");
         int codePointLength = requiredSource.codePointCount(
-                0,
-                requiredSource.length()
+            0,
+            requiredSource.length()
         );
         if (codePointLength > MAX_INDEXED_FIELD_CODE_POINTS) {
             return new FieldIndex(
-                    codePointLength,
-                    false,
-                    List.of(),
-                    List.of(),
-                    false
+                codePointLength,
+                false,
+                List.of(),
+                List.of(),
+                false
             );
         }
         List<Segment> segments = segments(requiredSource, codePointLength);
         WindowCollector windows = new WindowCollector(
-                requiredField,
-                requiredSource
+            requiredField,
+            requiredSource
         );
         List<Integer> tokens = tokenSegments(segments);
 
         // Every atomic token is addressable, including a lone emoji.
         tokens.forEach(token -> windows.add(
-                segments.get(token).startCodePoint(),
-                segments.get(token).endCodePoint()
+            segments.get(token).startCodePoint(),
+            segments.get(token).endCodePoint()
         ));
 
         // Give complete clause prefixes/suffixes priority over the bounded
@@ -65,32 +65,32 @@ final class PushSemanticEvidenceIndex {
         // without using any oracle label or expected span.
         for (int position = 0; position < tokens.size(); position++) {
             int previousBoundary = previousBoundary(
-                    position,
-                    tokens,
-                    segments
+                position,
+                tokens,
+                segments
             );
             int nextBoundary = nextBoundary(
-                    position,
-                    tokens,
-                    segments
+                position,
+                tokens,
+                segments
             );
             windows.add(
-                    segments.get(tokens.get(previousBoundary)).startCodePoint(),
-                    segments.get(tokens.get(position)).endCodePoint()
+                segments.get(tokens.get(previousBoundary)).startCodePoint(),
+                segments.get(tokens.get(position)).endCodePoint()
             );
             windows.add(
-                    segments.get(tokens.get(position)).startCodePoint(),
-                    segments.get(tokens.get(nextBoundary)).endCodePoint()
+                segments.get(tokens.get(position)).startCodePoint(),
+                segments.get(tokens.get(nextBoundary)).endCodePoint()
             );
             int firstContent = firstContentToken(tokens, segments);
             int lastContent = lastContentToken(tokens, segments);
             windows.add(
-                    segments.get(tokens.get(firstContent)).startCodePoint(),
-                    segments.get(tokens.get(position)).endCodePoint()
+                segments.get(tokens.get(firstContent)).startCodePoint(),
+                segments.get(tokens.get(position)).endCodePoint()
             );
             windows.add(
-                    segments.get(tokens.get(position)).startCodePoint(),
-                    segments.get(tokens.get(lastContent)).endCodePoint()
+                segments.get(tokens.get(position)).startCodePoint(),
+                segments.get(tokens.get(lastContent)).endCodePoint()
             );
         }
 
@@ -101,42 +101,42 @@ final class PushSemanticEvidenceIndex {
                 int first = tokens.get(start);
                 int last = tokens.get(start + length - 1);
                 windows.add(
-                        segments.get(first).startCodePoint(),
-                        segments.get(last).endCodePoint()
+                    segments.get(first).startCodePoint(),
+                    segments.get(last).endCodePoint()
                 );
             }
         }
         return new FieldIndex(
-                codePointLength,
-                true,
-                segments,
-                windows.values(),
-                !windows.truncated()
+            codePointLength,
+            true,
+            segments,
+            windows.values(),
+            !windows.truncated()
         );
     }
 
     static List<EvidenceSpan> configurableEvaluatorWindows(
-            SemanticContentItem content
+        SemanticContentItem content
     ) {
         SemanticContentItem required = Objects.requireNonNull(
-                content,
-                "content"
+            content,
+            "content"
         );
         List<EvidenceSpan> result = new ArrayList<>();
         result.addAll(index(
-                SemanticContentField.TITLE,
-                required.title()
+            SemanticContentField.TITLE,
+            required.title()
         ).phraseWindows());
         result.addAll(index(
-                SemanticContentField.DESCRIPTION,
-                required.description()
+            SemanticContentField.DESCRIPTION,
+            required.description()
         ).phraseWindows());
         return List.copyOf(result);
     }
 
     private static List<Segment> segments(
-            String source,
-            int codePointLength
+        String source,
+        int codePointLength
     ) {
         if (codePointLength == 0) {
             return List.of();
@@ -147,41 +147,41 @@ final class PushSemanticEvidenceIndex {
         for (int offset = 1; offset < codePointLength; offset++) {
             int utf16Offset = source.offsetByCodePoints(0, offset);
             int currentClass = codePointClass(
-                    source.codePointAt(utf16Offset)
+                source.codePointAt(utf16Offset)
             );
             if (currentClass != previousClass) {
                 result.add(segment(
-                        source,
-                        segmentStart,
-                        offset,
-                        previousClass
+                    source,
+                    segmentStart,
+                    offset,
+                    previousClass
                 ));
                 segmentStart = offset;
                 previousClass = currentClass;
             }
         }
         result.add(segment(
-                source,
-                segmentStart,
-                codePointLength,
-                previousClass
+            source,
+            segmentStart,
+            codePointLength,
+            previousClass
         ));
         return List.copyOf(result);
     }
 
     private static Segment segment(
-            String source,
-            int startCodePoint,
-            int endCodePoint,
-            int characterClass
+        String source,
+        int startCodePoint,
+        int endCodePoint,
+        int characterClass
     ) {
         int start = source.offsetByCodePoints(0, startCodePoint);
         int end = source.offsetByCodePoints(0, endCodePoint);
         return new Segment(
-                startCodePoint,
-                endCodePoint,
-                source.substring(start, end),
-                characterClass
+            startCodePoint,
+            endCodePoint,
+            source.substring(start, end),
+            characterClass
         );
     }
 
@@ -196,9 +196,9 @@ final class PushSemanticEvidenceIndex {
     }
 
     private static int previousBoundary(
-            int position,
-            List<Integer> tokens,
-            List<Segment> segments
+        int position,
+        List<Integer> tokens,
+        List<Segment> segments
     ) {
         for (int index = position - 1; index >= 0; index--) {
             if (boundary(segments.get(tokens.get(index)).excerpt())) {
@@ -209,8 +209,8 @@ final class PushSemanticEvidenceIndex {
     }
 
     private static int firstContentToken(
-            List<Integer> tokens,
-            List<Segment> segments
+        List<Integer> tokens,
+        List<Segment> segments
     ) {
         for (int index = 0; index < tokens.size(); index++) {
             if (!boundary(segments.get(tokens.get(index)).excerpt())) {
@@ -221,8 +221,8 @@ final class PushSemanticEvidenceIndex {
     }
 
     private static int lastContentToken(
-            List<Integer> tokens,
-            List<Segment> segments
+        List<Integer> tokens,
+        List<Segment> segments
     ) {
         for (int index = tokens.size() - 1; index >= 0; index--) {
             if (!boundary(segments.get(tokens.get(index)).excerpt())) {
@@ -233,9 +233,9 @@ final class PushSemanticEvidenceIndex {
     }
 
     private static int nextBoundary(
-            int position,
-            List<Integer> tokens,
-            List<Segment> segments
+        int position,
+        List<Integer> tokens,
+        List<Segment> segments
     ) {
         for (int index = position + 1; index < tokens.size(); index++) {
             if (boundary(segments.get(tokens.get(index)).excerpt())) {
@@ -263,19 +263,19 @@ final class PushSemanticEvidenceIndex {
     }
 
     record Segment(
-            int startCodePoint,
-            int endCodePoint,
-            String excerpt,
-            int characterClass
+        int startCodePoint,
+        int endCodePoint,
+        String excerpt,
+        int characterClass
     ) {
     }
 
     record FieldIndex(
-            int codePointLength,
-            boolean complete,
-            List<Segment> segments,
-            List<EvidenceSpan> phraseWindows,
-            boolean phraseWindowsComplete
+        int codePointLength,
+        boolean complete,
+        List<Segment> segments,
+        List<EvidenceSpan> phraseWindows,
+        boolean phraseWindowsComplete
     ) {
 
         FieldIndex {
@@ -292,8 +292,8 @@ final class PushSemanticEvidenceIndex {
         private boolean truncated;
 
         private WindowCollector(
-                SemanticContentField field,
-                String source
+            SemanticContentField field,
+            String source
         ) {
             this.field = field;
             this.source = source;
@@ -301,17 +301,17 @@ final class PushSemanticEvidenceIndex {
 
         void add(int startCodePoint, int endCodePoint) {
             if (endCodePoint <= startCodePoint
-                    || endCodePoint - startCodePoint
-                    > MAX_PHRASE_WINDOW_CODE_POINTS) {
+                || endCodePoint - startCodePoint
+                > MAX_PHRASE_WINDOW_CODE_POINTS) {
                 return;
             }
             int start = source.offsetByCodePoints(0, startCodePoint);
             int end = source.offsetByCodePoints(0, endCodePoint);
             EvidenceSpan candidate = new EvidenceSpan(
-                    field,
-                    startCodePoint,
-                    endCodePoint,
-                    source.substring(start, end)
+                field,
+                startCodePoint,
+                endCodePoint,
+                source.substring(start, end)
             );
             if (windows.contains(candidate)) {
                 return;

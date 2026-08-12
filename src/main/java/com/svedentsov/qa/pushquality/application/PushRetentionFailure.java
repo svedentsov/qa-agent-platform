@@ -10,9 +10,9 @@ public final class PushRetentionFailure extends RuntimeException {
     public PushRetentionFailure(String failureCode, String message) {
         super(message);
         if (failureCode == null
-                || !failureCode.matches("[A-Z][A-Z0-9_]{0,79}")) {
+            || !failureCode.matches("[A-Z][A-Z0-9_]{0,79}")) {
             throw new IllegalArgumentException(
-                    "failureCode must be a bounded uppercase code"
+                "failureCode must be a bounded uppercase code"
             );
         }
         this.failureCode = failureCode;

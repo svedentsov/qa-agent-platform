@@ -41,60 +41,59 @@ public final class PushProviderSafeZoneRule implements PushDeterministicRule {
         ProviderLimitProfile limits = context.providerLimits();
         int title = PushUnicodeTextMetrics.measure(context.content().title()).graphemes();
         int description = PushUnicodeTextMetrics.measure(
-                context.content().description()
+            context.content().description()
         ).graphemes();
         List<Map<String, Object>> diagnostics = new ArrayList<>();
         Set<ContentField> affected = new LinkedHashSet<>();
         exceed(
-                "TITLE_GRAPHEME_SAFE_ZONE",
-                title,
-                limits.titleGraphemeSafeMax(),
-                ContentField.TITLE,
-                diagnostics,
-                affected
+            "TITLE_GRAPHEME_SAFE_ZONE",
+            title,
+            limits.titleGraphemeSafeMax(),
+            ContentField.TITLE,
+            diagnostics,
+            affected
         );
         exceed(
-                "DESCRIPTION_GRAPHEME_SAFE_ZONE",
-                description,
-                limits.descriptionGraphemeSafeMax(),
-                ContentField.DESCRIPTION,
-                diagnostics,
-                affected
+            "DESCRIPTION_GRAPHEME_SAFE_ZONE",
+            description,
+            limits.descriptionGraphemeSafeMax(),
+            ContentField.DESCRIPTION,
+            diagnostics,
+            affected
         );
         if (diagnostics.isEmpty()) {
             return List.of();
         }
         return List.of(new RuleFinding(
-                CODE,
-                VERSION,
-                Severity.MEDIUM,
-                false,
-                false,
-                affected.stream()
-                        .map(field -> PushProviderHardLimitRule.evidence(context, field))
-                        .toList(),
-                "SHORTEN_TO_PROVIDER_LIMIT",
-                Map.of(
-                        "providerFamily", limits.providerFamily(),
-                        "providerProfileVersion", limits.profileVersion(),
-                        "diagnostics", List.copyOf(diagnostics)
-                )
+            CODE,
+            VERSION,
+            Severity.MEDIUM,
+            false,
+            false,
+            affected.stream()
+                .map(field -> PushProviderHardLimitRule.evidence(context, field))
+                .toList(),
+            Map.of(
+                "providerFamily", limits.providerFamily(),
+                "providerProfileVersion", limits.profileVersion(),
+                "diagnostics", List.copyOf(diagnostics)
+            )
         ));
     }
 
     private static void exceed(
-            String metric,
-            int actual,
-            Integer limit,
-            ContentField field,
-            List<Map<String, Object>> diagnostics,
-            Set<ContentField> affected
+        String metric,
+        int actual,
+        Integer limit,
+        ContentField field,
+        List<Map<String, Object>> diagnostics,
+        Set<ContentField> affected
     ) {
         if (limit != null && actual > limit) {
             diagnostics.add(Map.of(
-                    "metric", metric,
-                    "actual", actual,
-                    "limit", limit
+                "metric", metric,
+                "actual", actual,
+                "limit", limit
             ));
             affected.add(field);
         }

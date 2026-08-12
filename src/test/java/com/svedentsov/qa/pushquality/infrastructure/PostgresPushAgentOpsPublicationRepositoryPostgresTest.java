@@ -493,8 +493,6 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
                         prompt_version, rubric_version,
                         model_capability_profile_version,
                         model_fingerprint,
-                        recommendation_policy_version,
-                        improvement_plan_json,
                         semantic_cache_policy, cache_status,
                         attempt_count, version, idempotency_key_hash,
                         created_by, created_at, started_at, completed_at
@@ -512,15 +510,6 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
                         'push-semantic-initial-prompts-v1',
                         'push-semantic-rubrics-v1',
                         'gpt-oss-20b-local-v1', repeat('d', 64),
-                        'push-remediation-v1',
-                        '{
-                          "status": "NOT_APPLICABLE",
-                          "reasonCode": "NO_ACTION_REQUIRED",
-                          "summary": null,
-                          "orderedFindingIds": [],
-                          "generatedRewriteAvailable": false,
-                          "definitionVersion": "push-remediation-v1"
-                        }',
                         'ALLOW_REUSE', 'MISS', 1, 0, repeat('e', 64),
                         'test-owner',
                         '2026-07-28T08:00:30Z',
@@ -543,14 +532,7 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
                         row_evaluation_id, rule_code, severity,
                         verification_status,
                         evidence, details_json, source, rule_version,
-                        remediation_status, remediation_reason_code,
-                        remediation_action_code,
-                        remediation_target_fields,
-                        remediation_guidance,
-                        remediation_constraints_json,
-                        requires_external_fact, remediation_source,
-                        remediation_validation_status,
-                        remediation_definition_version, created_at
+                        created_at
                     ) VALUES (
                         '49100000-0000-0000-0000-000000000009',
                         '49100000-0000-0000-0000-000000000001',
@@ -561,12 +543,6 @@ class PostgresPushAgentOpsPublicationRepositoryPostgresTest {
                         'NOT_REQUIRED',
                         '[]', '{}', 'DETERMINISTIC',
                         'push-deterministic-rules-v1',
-                        'NEEDS_CONTEXT', 'REFERENCE_SOURCE_MISSING',
-                        'REPLACE_PLACEHOLDER', '["title"]',
-                        'Replace the placeholder with confirmed content.',
-                        '["PRESERVE_VERIFIED_FACTS","DO_NOT_AUTO_APPLY"]',
-                        true, 'RULE_TEMPLATE', 'VALIDATED',
-                        'push-remediation-v1',
                         '2026-07-28T08:01:30Z'
                     )
                     """);

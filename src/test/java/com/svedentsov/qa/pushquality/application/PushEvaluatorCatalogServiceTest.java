@@ -179,7 +179,6 @@ class PushEvaluatorCatalogServiceTest {
         assertThat(detail.versionHistory())
             .extracting(version -> version.evaluatorVersionId())
             .containsExactly(CUSTOM_VERSION_ID);
-        assertThat(detail.implementation().rulePromptCard()).isNull();
         assertThat(detail.securityDisclosure().rawPromptIncluded()).isFalse();
 
         var historical = service.historicalDetail(

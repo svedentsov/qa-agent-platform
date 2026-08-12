@@ -9,7 +9,14 @@ import java.util.Set;
 @Component
 public class CostPerformanceQueryValidator {
 
-    private static final Set<String> SUPPORTED_GRANULARITIES = Set.of("hour", "day", "week");
+    private static final Set<String> SUPPORTED_GRANULARITIES = Set.of(
+            "5m",
+            "15m",
+            "hour",
+            "day",
+            "week"
+    );
+    private static final Set<String> SUPPORTED_SCOPES = Set.of("push-quality");
 
     public void validate(CostPerformanceQuery query) {
         if (query.start() == null || query.end() == null) {
@@ -19,7 +26,14 @@ public class CostPerformanceQueryValidator {
             throw new IllegalArgumentException("start must be before end");
         }
         if (!SUPPORTED_GRANULARITIES.contains(query.granularity())) {
-            throw new IllegalArgumentException("granularity must be one of: hour, day, week");
+            throw new IllegalArgumentException(
+                    "granularity must be one of: 5m, 15m, hour, day, week"
+            );
+        }
+        if (query.scope() != null
+                && !query.scope().isBlank()
+                && !SUPPORTED_SCOPES.contains(query.scope())) {
+            throw new IllegalArgumentException("scope must be push-quality when provided");
         }
         if ((query.compareStart() == null) != (query.compareEnd() == null)) {
             throw new IllegalArgumentException("compareStart and compareEnd must be provided together");

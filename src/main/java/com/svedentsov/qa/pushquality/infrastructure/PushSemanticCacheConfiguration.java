@@ -17,28 +17,28 @@ public class PushSemanticCacheConfiguration {
 
     @Bean(destroyMethod = "close")
     BoundedInMemoryPushSemanticCache pushSemanticCache(
-            @Value("${app.pushquality.semantic-cache."
-                    + "maximum-entries-per-project}") int entriesPerProject,
-            @Value("${app.pushquality.semantic-cache."
-                    + "maximum-projects}") int projects,
-            @Value("${app.pushquality.semantic-cache."
-                    + "cleanup-interval}") Duration cleanupInterval
+        @Value("${app.pushquality.semantic-cache."
+            + "maximum-entries-per-project}") int entriesPerProject,
+        @Value("${app.pushquality.semantic-cache."
+            + "maximum-projects}") int projects,
+        @Value("${app.pushquality.semantic-cache."
+            + "cleanup-interval}") Duration cleanupInterval
     ) {
         return new BoundedInMemoryPushSemanticCache(
-                entriesPerProject,
-                projects,
-                cleanupInterval,
-                Clock.systemUTC()
+            entriesPerProject,
+            projects,
+            cleanupInterval,
+            Clock.systemUTC()
         );
     }
 
     @Bean
     PushSemanticCacheService pushSemanticCacheService(
-            PushSemanticCachePort cache
+        PushSemanticCachePort cache
     ) {
         return new PushSemanticCacheService(
-                cache,
-                Clock.systemUTC()
+            cache,
+            Clock.systemUTC()
         );
     }
 }

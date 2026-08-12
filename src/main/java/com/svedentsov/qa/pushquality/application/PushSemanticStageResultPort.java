@@ -10,13 +10,13 @@ import reactor.core.publisher.Mono;
 public interface PushSemanticStageResultPort {
 
     Mono<StageResultWriteResult> putIfAbsent(
-            ValidatedSemanticStageResultWrite write
+        ValidatedSemanticStageResultWrite write
     );
 
     record StageResultWriteResult(
-            java.util.UUID stageResultId,
-            String outputFingerprint,
-            boolean replay
+        java.util.UUID stageResultId,
+        String outputFingerprint,
+        boolean replay
     ) {
     }
 }

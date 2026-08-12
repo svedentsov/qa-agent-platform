@@ -38,71 +38,71 @@ public final class PushSemanticBatchAccess {
     private final List<ExpectedReference> expectedReferences;
 
     PushSemanticBatchAccess(
-            UUID projectId,
-            UUID runId,
-            EvaluationSubjectType evaluationSubjectType,
-            UUID evaluationSubjectId,
-            UUID semanticBatchId,
-            UUID artifactId,
-            SemanticTaskType taskType,
-            String configFingerprint,
-            String taskInputFingerprint,
-            PushSemanticBatchVersions versions,
-            Instant retentionDeadline,
-            List<ExpectedReference> expectedReferences
+        UUID projectId,
+        UUID runId,
+        EvaluationSubjectType evaluationSubjectType,
+        UUID evaluationSubjectId,
+        UUID semanticBatchId,
+        UUID artifactId,
+        SemanticTaskType taskType,
+        String configFingerprint,
+        String taskInputFingerprint,
+        PushSemanticBatchVersions versions,
+        Instant retentionDeadline,
+        List<ExpectedReference> expectedReferences
     ) {
         this.projectId = Objects.requireNonNull(projectId, "projectId");
         this.runId = Objects.requireNonNull(runId, "runId");
         this.evaluationSubjectType = Objects.requireNonNull(
-                evaluationSubjectType,
-                "evaluationSubjectType"
+            evaluationSubjectType,
+            "evaluationSubjectType"
         );
         this.evaluationSubjectId = Objects.requireNonNull(
-                evaluationSubjectId,
-                "evaluationSubjectId"
+            evaluationSubjectId,
+            "evaluationSubjectId"
         );
         if (evaluationSubjectType == EvaluationSubjectType.BATCH_RUN
-                && !runId.equals(evaluationSubjectId)) {
+            && !runId.equals(evaluationSubjectId)) {
             throw new IllegalArgumentException(
-                    "batch-run subject must equal run"
+                "batch-run subject must equal run"
             );
         }
         this.semanticBatchId = Objects.requireNonNull(
-                semanticBatchId,
-                "semanticBatchId"
+            semanticBatchId,
+            "semanticBatchId"
         );
         this.artifactId = Objects.requireNonNull(artifactId, "artifactId");
         this.taskType = Objects.requireNonNull(taskType, "taskType");
         this.configFingerprint = hash(
-                configFingerprint,
-                "configFingerprint"
+            configFingerprint,
+            "configFingerprint"
         );
         this.taskInputFingerprint = hash(
-                taskInputFingerprint,
-                "taskInputFingerprint"
+            taskInputFingerprint,
+            "taskInputFingerprint"
         );
         this.versions = Objects.requireNonNull(versions, "versions");
         this.retentionDeadline = Objects.requireNonNull(
-                retentionDeadline,
-                "retentionDeadline"
+            retentionDeadline,
+            "retentionDeadline"
         );
         this.expectedReferences = references(
-                taskType,
-                expectedReferences
+            taskType,
+            expectedReferences
         );
         this.batchFingerprint = PushSemanticBatchFingerprint.digest(
-                this.projectId,
-                this.runId,
-                this.evaluationSubjectType,
-                this.evaluationSubjectId,
-                this.semanticBatchId,
-                this.artifactId,
-                this.taskType,
-                this.configFingerprint,
-                this.taskInputFingerprint,
-                this.versions,
-                this.retentionDeadline,
-                this.expectedReferences
+            this.projectId,
+            this.runId,
+            this.evaluationSubjectType,
+            this.evaluationSubjectId,
+            this.semanticBatchId,
+            this.artifactId,
+            this.taskType,
+            this.configFingerprint,
+            this.taskInputFingerprint,
+            this.versions,
+            this.retentionDeadline,
+            this.expectedReferences
         );
     }
 
@@ -161,72 +161,71 @@ public final class PushSemanticBatchAccess {
     @Override
     public String toString() {
         return "PushSemanticBatchAccess[projectId=" + projectId
-                + ", runId=" + runId
-                + ", subjectType=" + evaluationSubjectType
-                + ", subjectId=" + evaluationSubjectId
-                + ", semanticBatchId=" + semanticBatchId
-                + ", artifactId=" + artifactId
-                + ", taskType=" + taskType
-                + ", bindings=[REDACTED_HASHES]"
-                + ", itemCount=" + expectedReferences.size()
-                + "]";
+            + ", runId=" + runId
+            + ", subjectType=" + evaluationSubjectType
+            + ", subjectId=" + evaluationSubjectId
+            + ", semanticBatchId=" + semanticBatchId
+            + ", artifactId=" + artifactId
+            + ", taskType=" + taskType
+            + ", bindings=[REDACTED_HASHES]"
+            + ", itemCount=" + expectedReferences.size()
+            + "]";
     }
 
     public record ExpectedReference(
-            String itemRef,
-            String contentHash,
-            String candidateRef
+        String itemRef,
+        String contentHash,
+        String candidateRef
     ) {
 
         public ExpectedReference {
             itemRef = reference(itemRef, "itemRef");
             contentHash = hash(contentHash, "contentHash");
             candidateRef = candidateRef == null
-                    ? null
-                    : reference(candidateRef, "candidateRef");
+                ? null
+                : reference(candidateRef, "candidateRef");
         }
     }
 
     private static List<ExpectedReference> references(
-            SemanticTaskType taskType,
-            List<ExpectedReference> values
+        SemanticTaskType taskType,
+        List<ExpectedReference> values
     ) {
         List<ExpectedReference> references = List.copyOf(values);
         int maximum = switch (taskType) {
             case CLAIM_EXTRACT, LANGUAGE_RELATION_EVALUATE,
-                    TONE_SAFETY_CLASSIFY,
-                    CONFIGURABLE_EVALUATOR_EXECUTE -> 8;
-            case FINDING_VERIFY, REMEDIATION_PLAN -> 1;
+                 TONE_SAFETY_CLASSIFY,
+                 CONFIGURABLE_EVALUATOR_EXECUTE -> 8;
+            case FINDING_VERIFY -> 1;
         };
         if (references.isEmpty()
-                || references.size() > maximum
-                || references.stream().anyMatch(Objects::isNull)) {
+            || references.size() > maximum
+            || references.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException(
-                    "expected semantic references exceed task bounds"
+                "expected semantic references exceed task bounds"
             );
         }
         boolean candidatesRequired = taskType
-                == SemanticTaskType.FINDING_VERIFY
-                || taskType == SemanticTaskType.REMEDIATION_PLAN;
+            == SemanticTaskType.FINDING_VERIFY;
         if (references.stream().anyMatch(reference ->
-                candidatesRequired != (reference.candidateRef() != null))) {
+            candidatesRequired != (reference.candidateRef() != null))) {
             throw new IllegalArgumentException(
-                    "expected semantic candidate binding is invalid"
+                "expected semantic candidate binding is invalid"
             );
         }
         Set<String> itemRefs = new HashSet<>();
         Set<String> hashes = new HashSet<>();
         Set<String> candidateRefs = new HashSet<>();
         boolean sharedContentHashAllowed = taskType
-                == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
+            == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
         for (ExpectedReference reference : references) {
             if (!itemRefs.add(reference.itemRef())
-                    || (!sharedContentHashAllowed
-                    && !hashes.add(reference.contentHash()))
-                    || reference.candidateRef() != null
-                    && !candidateRefs.add(reference.candidateRef())) {
+                || (!sharedContentHashAllowed
+                && !hashes.add(reference.contentHash()))
+                || reference.candidateRef() != null
+                && !candidateRefs.add(reference.candidateRef())) {
                 throw new IllegalArgumentException(
-                        "expected semantic references must be unique"
+                    "expected semantic references must be unique"
                 );
             }
         }
@@ -235,9 +234,9 @@ public final class PushSemanticBatchAccess {
 
     private static String reference(String value, String field) {
         if (value == null
-                || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
+            || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
             throw new IllegalArgumentException(
-                    field + " must be a bounded server reference"
+                field + " must be a bounded server reference"
             );
         }
         return value;
@@ -246,7 +245,7 @@ public final class PushSemanticBatchAccess {
     private static String hash(String value, String field) {
         if (value == null || !value.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    field + " must be a lowercase SHA-256 hash"
+                field + " must be a lowercase SHA-256 hash"
             );
         }
         return value;

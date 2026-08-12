@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType.CORRECTED_CSV;
-import static com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType.STRUCTURED_JSON;
+import static com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportType.SUMMARY_TEXT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PushReportFingerprintTest {
@@ -144,8 +144,8 @@ class PushReportFingerprintTest {
                 .matches("[0-9a-f]{64}")
                 .isEqualTo(reversed)
                 .isEqualTo(
-                        "8280ae067550097e32b8e0f41f2590bc"
-                                + "b4d112449241e4d64aa97e19d8d06141"
+                        "8be2bdc4562233fd30dda3dd5e44b134"
+                                + "46005ec6fc8a5cf24486bcdef8eb730c"
                 );
     }
 
@@ -257,7 +257,7 @@ class PushReportFingerprintTest {
         );
 
         String baselineFingerprint = PushReportFingerprint.reportFingerprint(
-                STRUCTURED_JSON,
+                SUMMARY_TEXT,
                 context(1, 1),
                 List.of(baseline),
                 List.of(),
@@ -265,7 +265,7 @@ class PushReportFingerprintTest {
         );
         String evaluatorResultsFingerprint =
                 PushReportFingerprint.reportFingerprint(
-                        STRUCTURED_JSON,
+                        SUMMARY_TEXT,
                         context(1, 1),
                         List.of(withEvaluatorResults),
                         List.of(),
@@ -307,14 +307,14 @@ class PushReportFingerprintTest {
         String selection = selectionFingerprint(List.of(corrected));
 
         String firstFingerprint = PushReportFingerprint.reportFingerprint(
-                STRUCTURED_JSON,
+                SUMMARY_TEXT,
                 context(1, 1),
                 List.of(firstResult),
                 List.of(corrected),
                 selection
         );
         String changedFingerprint = PushReportFingerprint.reportFingerprint(
-                STRUCTURED_JSON,
+                SUMMARY_TEXT,
                 context(1, 1),
                 List.of(changedResult),
                 List.of(corrected),
@@ -362,12 +362,6 @@ class PushReportFingerprintTest {
                 "MEDIUM",
                 List.of("PUSH_B", "PUSH_A"),
                 "[{\"code\":\"PUSH_A\"}]",
-                List.of(
-                        "FIX_LANGUAGE_OR_GRAMMAR",
-                        "ALIGN_TITLE_AND_BODY"
-                ),
-                "Recommendation",
-                "[]",
                 List.of("PROMO"),
                 null,
                 !"PASS".equals(verdict),
@@ -375,7 +369,7 @@ class PushReportFingerprintTest {
                 "rules-v1",
                 "capability-v1",
                 "2".repeat(64),
-                "recommendations-v1"
+                null
         );
     }
 
@@ -396,9 +390,6 @@ class PushReportFingerprintTest {
                 source.maximumSeverity(),
                 source.issueCodes(),
                 source.evidenceJson(),
-                source.recommendationCodes(),
-                source.recommendationSummary(),
-                source.remediationsJson(),
                 source.claimTypes(),
                 source.clusterId(),
                 source.requiresHumanReview(),
@@ -406,7 +397,6 @@ class PushReportFingerprintTest {
                 source.ruleVersion(),
                 source.modelCapabilityProfileVersion(),
                 source.modelFingerprint(),
-                source.recommendationPolicyVersion(),
                 evaluatorResults
         );
     }
@@ -435,12 +425,10 @@ class PushReportFingerprintTest {
                 score,
                 "LOW",
                 List.of("PUSH_C"),
-                List.of("VERIFY_OR_REMOVE_CLAIM"),
                 7,
                 "rules-v2",
                 "capability-v2",
-                "3".repeat(64),
-                "recommendations-v2"
+                "3".repeat(64)
         );
     }
 

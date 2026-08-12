@@ -9,16 +9,16 @@ import java.util.UUID;
 public interface PushSemanticCachePort {
 
     Optional<PushSemanticCacheEntry> find(
-            UUID projectId,
-            String evaluationFingerprint
+        UUID projectId,
+        String evaluationFingerprint
     );
 
     CacheWriteResult putIfAbsent(PushSemanticCacheEntry entry);
 
     boolean evictIfSame(
-            UUID projectId,
-            String evaluationFingerprint,
-            PushSemanticCacheEntry expectedEntry
+        UUID projectId,
+        String evaluationFingerprint,
+        PushSemanticCacheEntry expectedEntry
     );
 
     enum CacheWriteResult {

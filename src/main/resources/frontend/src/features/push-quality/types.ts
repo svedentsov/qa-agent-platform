@@ -115,6 +115,8 @@ export type PushEvaluationResponse = {
 
 export type PushEvaluationHistoryItem = ContractPushEvaluationHistoryItem & {
   apiVersion?: 'v1';
+  projectId?: string;
+  projectName?: string;
 };
 
 export type PushEvaluationHistoryDegradedSource = {
@@ -130,8 +132,10 @@ export type PushEvaluationHistoryDegradedSource = {
 };
 
 export type PushEvaluationHistoryResponse =
-  ContractPushEvaluationHistoryResponse & {
+  Omit<ContractPushEvaluationHistoryResponse, 'items'> & {
+    items: PushEvaluationHistoryItem[];
     degradedSources?: PushEvaluationHistoryDegradedSource[];
+    failedProjectIds?: string[];
   };
 
 export type PushRunCommandResponse = {
@@ -347,19 +351,6 @@ export type PushCorrectedRunCreated = {
   statusUrl: string;
 };
 
-export type PushRemediationDetail = {
-  status: string;
-  reasonCode: string | null;
-  actionCode: string | null;
-  targetFields: string[];
-  guidance: string | null;
-  constraints: unknown;
-  requiresExternalFact: boolean;
-  source: string | null;
-  validationStatus: string | null;
-  definitionVersion: string | null;
-};
-
 export type PushFindingDetail = {
   id: string;
   ruleCode: string;
@@ -371,7 +362,6 @@ export type PushFindingDetail = {
   rationaleCode: string | null;
   verificationStatus: string;
   resolution: string;
-  remediation: PushRemediationDetail;
 };
 
 export type PushSemanticStageDetail = {
@@ -396,15 +386,6 @@ export type PushSemanticStageDetail = {
   latencyMillis: number;
   startedAt: string;
   completedAt: string | null;
-};
-
-export type PushImprovementPlan = {
-  status: 'AVAILABLE' | 'PARTIAL' | 'NOT_AVAILABLE' | 'NOT_APPLICABLE';
-  reasonCode: string | null;
-  summary: string | null;
-  orderedFindingIds: string[];
-  generatedRewriteAvailable: boolean;
-  definitionVersion: string;
 };
 
 export type PushRevisionSummary = {
@@ -462,7 +443,6 @@ export type PushRowDetail = {
   displayMetrics: Record<string, unknown>;
   dimensions: unknown;
   findings: PushFindingDetail[];
-  improvementPlan: PushImprovementPlan;
   corpus: {
     status: string;
     basisRunId: string | null;
@@ -481,7 +461,6 @@ export type PushRowDetail = {
     rubricVersion: string | null;
     modelCapabilityProfileVersion: string | null;
     modelFingerprint: string | null;
-    recommendationPolicyVersion: string | null;
     sourceSha256: string | null;
     configFingerprint: string | null;
     evaluatedAt: string | null;

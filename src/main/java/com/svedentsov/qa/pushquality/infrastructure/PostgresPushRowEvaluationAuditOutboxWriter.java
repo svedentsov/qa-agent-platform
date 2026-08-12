@@ -1,15 +1,10 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort;
-import com.svedentsov.qa.pushquality.application.port.audit.PushRowEvaluationAuditPort;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditReceiptBoundary;
+import com.svedentsov.qa.pushquality.application.port.audit.PushRowEvaluationAuditPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowEvaluationStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ClaimedJob;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.CommandType;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Completion;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.CreateCommand;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluationMode;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.RetryCommand;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import reactor.core.publisher.Mono;
 

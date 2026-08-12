@@ -14,16 +14,16 @@ import java.util.Map;
 
 @Service
 public final class PushBatchAggregationService
-        implements PushEvaluationStageHandler {
+    implements PushEvaluationStageHandler {
 
     private final PushEvaluationProjectionReader repository;
     private final PushEvaluationAggregator aggregator;
     private final PushSemanticClusteringService semanticClustering;
 
     public PushBatchAggregationService(
-            PushEvaluationProjectionReader repository,
-            PushEvaluationAggregator aggregator,
-            PushSemanticClusteringService semanticClustering
+        PushEvaluationProjectionReader repository,
+        PushEvaluationAggregator aggregator,
+        PushSemanticClusteringService semanticClustering
     ) {
         this.repository = repository;
         this.aggregator = aggregator;
@@ -41,95 +41,95 @@ public final class PushBatchAggregationService
             return Mono.error(new StageFailure("AGGREGATION_STAGE_MISMATCH", false));
         }
         return semanticClustering.ensureCompleted(job)
-                .flatMap(clustering -> repository.loadBatchFacts(
-                                job.projectId(),
-                                job.runId()
-                        )
-                        .map(facts -> Map.entry(clustering, facts)))
-                .switchIfEmpty(Mono.error(new StageFailure(
-                        "AGGREGATION_FACTS_NOT_FOUND",
-                        false
-                )))
-                .map(entry -> {
-                    var clustering = entry.getKey();
-                    var facts = entry.getValue();
-                    int partialFailures = Math.min(
-                            facts.rows().size(),
-                            facts.partialFailureCount()
-                                    + clustering.receipt()
-                                    .batchPartialFailureCount()
-                    );
-                    var decision = aggregator.aggregateBatch(
-                            new BatchInput(
-                                    facts.rows(),
-                                    partialFailures
-                            ),
-                            facts.batchThreshold()
-                    );
-                    return new StageOutcome(
-                            decision.totalRows(),
-                            decision.totalRows(),
-                            decision.totalRows(),
-                            decision.partialFailureCount(),
-                            decision.totalScore().doubleValue(),
-                            decision.verdict().name(),
-                            "BATCH_AGGREGATED",
-                            Map.ofEntries(
-                                    Map.entry(
-                                            "thresholdVersion",
-                                            decision.thresholdVersion()
-                                    ),
-                                    Map.entry(
-                                            "hardGatePolicyVersion",
-                                            decision
-                                                    .hardGatePolicyVersion()
-                                    ),
-                                    Map.entry(
-                                            "blockedRows",
-                                            decision.blockedRows()
-                                    ),
-                                    Map.entry(
-                                            "reviewRows",
-                                            decision.reviewRows()
-                                    ),
-                                    Map.entry(
-                                            "warningRows",
-                                            decision.warningRows()
-                                    ),
-                                    Map.entry(
-                                            "passedRows",
-                                            decision.passedRows()
-                                    ),
-                                    Map.entry(
-                                            "semanticClusteringStatus",
-                                            clustering.receipt()
-                                                    .status()
-                                                    .name()
-                                    ),
-                                    Map.entry(
-                                            "semanticClusteringProfile",
-                                            clustering.receipt()
-                                                    .profileVersion()
-                                                    == null
-                                                    ? "NONE"
-                                                    : clustering.receipt()
-                                                    .profileVersion()
-                                    ),
-                                    Map.entry(
-                                            "semanticClusteringReason",
-                                            clustering.receipt()
-                                                    .reasonCode()
-                                                    == null
-                                                    ? "NONE"
-                                                    : clustering.receipt()
-                                                    .reasonCode()
-                                    )
-                            )
-                    );
-                })
-                .onErrorMap(
-                        error -> !(error instanceof StageFailure),
-                        error -> new StageFailure("BATCH_AGGREGATION_FAILED", true)
+            .flatMap(clustering -> repository.loadBatchFacts(
+                    job.projectId(),
+                    job.runId()
+                )
+                .map(facts -> Map.entry(clustering, facts)))
+            .switchIfEmpty(Mono.error(new StageFailure(
+                "AGGREGATION_FACTS_NOT_FOUND",
+                false
+            )))
+            .map(entry -> {
+                var clustering = entry.getKey();
+                var facts = entry.getValue();
+                int partialFailures = Math.min(
+                    facts.rows().size(),
+                    facts.partialFailureCount()
+                        + clustering.receipt()
+                        .batchPartialFailureCount()
                 );
+                var decision = aggregator.aggregateBatch(
+                    new BatchInput(
+                        facts.rows(),
+                        partialFailures
+                    ),
+                    facts.batchThreshold()
+                );
+                return new StageOutcome(
+                    decision.totalRows(),
+                    decision.totalRows(),
+                    decision.totalRows(),
+                    decision.partialFailureCount(),
+                    decision.totalScore().doubleValue(),
+                    decision.verdict().name(),
+                    "BATCH_AGGREGATED",
+                    Map.ofEntries(
+                        Map.entry(
+                            "thresholdVersion",
+                            decision.thresholdVersion()
+                        ),
+                        Map.entry(
+                            "hardGatePolicyVersion",
+                            decision
+                                .hardGatePolicyVersion()
+                        ),
+                        Map.entry(
+                            "blockedRows",
+                            decision.blockedRows()
+                        ),
+                        Map.entry(
+                            "reviewRows",
+                            decision.reviewRows()
+                        ),
+                        Map.entry(
+                            "warningRows",
+                            decision.warningRows()
+                        ),
+                        Map.entry(
+                            "passedRows",
+                            decision.passedRows()
+                        ),
+                        Map.entry(
+                            "semanticClusteringStatus",
+                            clustering.receipt()
+                                .status()
+                                .name()
+                        ),
+                        Map.entry(
+                            "semanticClusteringProfile",
+                            clustering.receipt()
+                                .profileVersion()
+                                == null
+                                ? "NONE"
+                                : clustering.receipt()
+                                .profileVersion()
+                        ),
+                        Map.entry(
+                            "semanticClusteringReason",
+                            clustering.receipt()
+                                .reasonCode()
+                                == null
+                                ? "NONE"
+                                : clustering.receipt()
+                                .reasonCode()
+                        )
+                    )
+                );
+            })
+            .onErrorMap(
+                error -> !(error instanceof StageFailure),
+                error -> new StageFailure("BATCH_AGGREGATION_FAILED", true)
+            );
     }
 }

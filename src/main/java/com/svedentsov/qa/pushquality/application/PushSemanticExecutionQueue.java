@@ -25,18 +25,18 @@ public final class PushSemanticExecutionQueue {
 
     public synchronized QueueAdmission submit(List<PlannedCall> calls) {
         List<PlannedCall> requested = List.copyOf(
-                Objects.requireNonNull(calls, "calls")
+            Objects.requireNonNull(calls, "calls")
         );
         if (requested.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException(
-                    "semantic queue calls must not contain null"
+                "semantic queue calls must not contain null"
             );
         }
         if (paused) {
             return new QueueAdmission(
-                    0,
-                    requested,
-                    snapshot()
+                0,
+                requested,
+                snapshot()
             );
         }
         int capacity = HIGH_WATERMARK - pending.size();
@@ -45,16 +45,16 @@ public final class PushSemanticExecutionQueue {
             pending.addLast(requested.get(index));
         }
         List<PlannedCall> deferred = new ArrayList<>(
-                requested.subList(accepted, requested.size())
+            requested.subList(accepted, requested.size())
         );
         if (pending.size() >= HIGH_WATERMARK
-                || !deferred.isEmpty()) {
+            || !deferred.isEmpty()) {
             paused = true;
         }
         return new QueueAdmission(
-                accepted,
-                List.copyOf(deferred),
-                snapshot()
+            accepted,
+            List.copyOf(deferred),
+            snapshot()
         );
     }
 
@@ -70,9 +70,9 @@ public final class PushSemanticExecutionQueue {
     public synchronized void complete(UUID plannedCallId) {
         Objects.requireNonNull(plannedCallId, "plannedCallId");
         if (active == null
-                || !active.plannedCallId().equals(plannedCallId)) {
+            || !active.plannedCallId().equals(plannedCallId)) {
             throw new IllegalArgumentException(
-                    "semantic queue completion does not match active call"
+                "semantic queue completion does not match active call"
             );
         }
         active = null;
@@ -81,9 +81,9 @@ public final class PushSemanticExecutionQueue {
 
     public synchronized QueueSnapshot snapshot() {
         return new QueueSnapshot(
-                pending.size(),
-                active == null ? 0 : 1,
-                paused
+            pending.size(),
+            active == null ? 0 : 1,
+            paused
         );
     }
 
@@ -94,15 +94,15 @@ public final class PushSemanticExecutionQueue {
     }
 
     public record QueueAdmission(
-            int acceptedCalls,
-            List<PlannedCall> deferredCalls,
-            QueueSnapshot snapshot
+        int acceptedCalls,
+        List<PlannedCall> deferredCalls,
+        QueueSnapshot snapshot
     ) {
 
         public QueueAdmission {
             if (acceptedCalls < 0) {
                 throw new IllegalArgumentException(
-                        "acceptedCalls must be non-negative"
+                    "acceptedCalls must be non-negative"
                 );
             }
             deferredCalls = List.copyOf(deferredCalls);
@@ -111,17 +111,17 @@ public final class PushSemanticExecutionQueue {
     }
 
     public record QueueSnapshot(
-            int pendingCalls,
-            int activeCalls,
-            boolean admissionPaused
+        int pendingCalls,
+        int activeCalls,
+        boolean admissionPaused
     ) {
 
         public QueueSnapshot {
             if (pendingCalls < 0
-                    || activeCalls < 0
-                    || activeCalls > MAX_CONCURRENCY) {
+                || activeCalls < 0
+                || activeCalls > MAX_CONCURRENCY) {
                 throw new IllegalArgumentException(
-                        "semantic queue counters are invalid"
+                    "semantic queue counters are invalid"
                 );
             }
         }

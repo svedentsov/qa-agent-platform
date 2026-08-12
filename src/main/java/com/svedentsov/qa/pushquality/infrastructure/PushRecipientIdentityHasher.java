@@ -18,7 +18,7 @@ import java.util.UUID;
 public final class PushRecipientIdentityHasher implements PushRecipientHasher {
 
     private static final byte[] DERIVATION_DOMAIN =
-            "pushquality-recipient-project-key-v1".getBytes(StandardCharsets.US_ASCII);
+        "pushquality-recipient-project-key-v1".getBytes(StandardCharsets.US_ASCII);
 
     private final PushQualityStorageProperties properties;
 
@@ -34,8 +34,8 @@ public final class PushRecipientIdentityHasher implements PushRecipientHasher {
         try {
             Mac derivation = Mac.getInstance("HmacSHA256");
             derivation.init(new SecretKeySpec(
-                    properties.requireEncryptionKey(),
-                    "HmacSHA256"
+                properties.requireEncryptionKey(),
+                "HmacSHA256"
             ));
             derivation.update(DERIVATION_DOMAIN);
             byte[] projectKey = derivation.doFinal(uuidBytes(projectId));
@@ -43,7 +43,7 @@ public final class PushRecipientIdentityHasher implements PushRecipientHasher {
             Mac recipient = Mac.getInstance("HmacSHA256");
             recipient.init(new SecretKeySpec(projectKey, "HmacSHA256"));
             byte[] canonicalId = Normalizer.normalize(rawUserId, Normalizer.Form.NFC)
-                    .getBytes(StandardCharsets.UTF_8);
+                .getBytes(StandardCharsets.UTF_8);
             return HexFormat.of().formatHex(recipient.doFinal(canonicalId));
         } catch (Exception exception) {
             throw new IllegalStateException("Could not pseudonymize Push Quality recipient", exception);
@@ -52,8 +52,8 @@ public final class PushRecipientIdentityHasher implements PushRecipientHasher {
 
     private static byte[] uuidBytes(UUID value) {
         return ByteBuffer.allocate(16)
-                .putLong(value.getMostSignificantBits())
-                .putLong(value.getLeastSignificantBits())
-                .array();
+            .putLong(value.getMostSignificantBits())
+            .putLong(value.getLeastSignificantBits())
+            .array();
     }
 }

@@ -10,13 +10,15 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
-/** Persistence boundary dedicated to exact V1 profile draft payloads. */
+/**
+ * Persistence boundary dedicated to exact V1 profile draft payloads.
+ */
 public interface PushProfileDraftPort {
 
     Mono<ProfileDraft> createDraft(CreateDraftCommand command);
 
     Mono<ProfileDraft> createVersionDraft(
-            CreateVersionDraftCommand command
+        CreateVersionDraftCommand command
     );
 
     Mono<ProfileDraft> findDraft(UUID projectId, UUID draftId);

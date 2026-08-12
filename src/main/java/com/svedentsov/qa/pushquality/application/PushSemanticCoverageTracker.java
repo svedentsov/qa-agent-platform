@@ -18,66 +18,66 @@ public final class PushSemanticCoverageTracker {
 
     public static final int CHECKPOINT_ROWS = 500;
     public static final Duration CHECKPOINT_INTERVAL =
-            Duration.ofSeconds(30);
+        Duration.ofSeconds(30);
 
     private final Set<String> expectedItemRefs;
     private final Map<String, ItemCoverage> outcomes =
-            new LinkedHashMap<>();
+        new LinkedHashMap<>();
     private int processedSinceCheckpoint;
     private Instant lastCheckpointAt;
 
     private PushSemanticCoverageTracker(
-            Set<String> expectedItemRefs,
-            Instant startedAt
+        Set<String> expectedItemRefs,
+        Instant startedAt
     ) {
         this.expectedItemRefs = expectedItemRefs;
         this.lastCheckpointAt = startedAt;
     }
 
     public static PushSemanticCoverageTracker start(
-            List<String> expectedItemRefs,
-            Instant startedAt
+        List<String> expectedItemRefs,
+        Instant startedAt
     ) {
         List<String> requested = List.copyOf(
-                Objects.requireNonNull(
-                        expectedItemRefs,
-                        "expectedItemRefs"
-                )
+            Objects.requireNonNull(
+                expectedItemRefs,
+                "expectedItemRefs"
+            )
         );
         LinkedHashSet<String> unique = new LinkedHashSet<>(requested);
         if (requested.isEmpty()
-                || unique.size() != requested.size()
-                || unique.stream().anyMatch(value ->
-                value == null
-                        || !value.matches(
-                        "[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}"
-                ))) {
+            || unique.size() != requested.size()
+            || unique.stream().anyMatch(value ->
+            value == null
+                || !value.matches(
+                "[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}"
+            ))) {
             throw new IllegalArgumentException(
-                    "semantic coverage requires unique bounded item refs"
+                "semantic coverage requires unique bounded item refs"
             );
         }
         return new PushSemanticCoverageTracker(
-                Collections.unmodifiableSet(
-                        new LinkedHashSet<>(unique)
-                ),
-                Objects.requireNonNull(startedAt, "startedAt")
+            Collections.unmodifiableSet(
+                new LinkedHashSet<>(unique)
+            ),
+            Objects.requireNonNull(startedAt, "startedAt")
         );
     }
 
     public synchronized void record(
-            String itemRef,
-            ItemSemanticState state,
-            PushSemanticStageAttempt.FailureReason reason
+        String itemRef,
+        ItemSemanticState state,
+        PushSemanticStageAttempt.FailureReason reason
     ) {
         if (!expectedItemRefs.contains(itemRef)
-                || outcomes.containsKey(itemRef)) {
+            || outcomes.containsKey(itemRef)) {
             throw new IllegalArgumentException(
-                    "semantic coverage item is unknown or already terminal"
+                "semantic coverage item is unknown or already terminal"
             );
         }
         outcomes.put(
-                itemRef,
-                new ItemCoverage(itemRef, state, reason)
+            itemRef,
+            new ItemCoverage(itemRef, state, reason)
         );
         processedSinceCheckpoint++;
     }
@@ -85,8 +85,8 @@ public final class PushSemanticCoverageTracker {
     public synchronized boolean checkpointRequired(Instant now) {
         Instant current = Objects.requireNonNull(now, "now");
         return processedSinceCheckpoint >= CHECKPOINT_ROWS
-                || !current.isBefore(
-                lastCheckpointAt.plus(CHECKPOINT_INTERVAL)
+            || !current.isBefore(
+            lastCheckpointAt.plus(CHECKPOINT_INTERVAL)
         );
     }
 
@@ -94,13 +94,13 @@ public final class PushSemanticCoverageTracker {
         Instant current = Objects.requireNonNull(now, "now");
         if (current.isBefore(lastCheckpointAt)) {
             throw new IllegalArgumentException(
-                    "semantic checkpoint time cannot move backwards"
+                "semantic checkpoint time cannot move backwards"
             );
         }
         CoverageCheckpoint checkpoint = new CoverageCheckpoint(
-                outcomes.size(),
-                expectedItemRefs.size() - outcomes.size(),
-                current
+            outcomes.size(),
+            expectedItemRefs.size() - outcomes.size(),
+            current
         );
         processedSinceCheckpoint = 0;
         lastCheckpointAt = current;
@@ -108,46 +108,46 @@ public final class PushSemanticCoverageTracker {
     }
 
     public synchronized CoverageResult finishFailClosed(
-            PushSemanticStageAttempt.FailureReason missingReason
+        PushSemanticStageAttempt.FailureReason missingReason
     ) {
         Objects.requireNonNull(missingReason, "missingReason");
         for (String itemRef : expectedItemRefs) {
             outcomes.computeIfAbsent(
+                itemRef,
+                ignored -> new ItemCoverage(
                     itemRef,
-                    ignored -> new ItemCoverage(
-                            itemRef,
-                            missingReason
-                                    == PushSemanticStageAttempt.FailureReason
-                                    .BUDGET_EXHAUSTED
-                                    ? ItemSemanticState.BUDGET_EXHAUSTED
-                                    : ItemSemanticState.UNAVAILABLE,
-                            missingReason
-                    )
+                    missingReason
+                        == PushSemanticStageAttempt.FailureReason
+                        .BUDGET_EXHAUSTED
+                        ? ItemSemanticState.BUDGET_EXHAUSTED
+                        : ItemSemanticState.UNAVAILABLE,
+                    missingReason
+                )
             );
         }
         List<ItemCoverage> ordered = new ArrayList<>(
-                expectedItemRefs.size()
+            expectedItemRefs.size()
         );
         for (String itemRef : expectedItemRefs) {
             ordered.add(outcomes.get(itemRef));
         }
         boolean partial = ordered.stream().anyMatch(
-                item -> !item.state().successful()
+            item -> !item.state().successful()
         );
         return new CoverageResult(
-                partial ? CoverageState.PARTIAL : CoverageState.COMPLETE,
-                partial
-                        ? ReleaseDisposition.REVIEW_REQUIRED
-                        : ReleaseDisposition.NO_ADDITIONAL_RESTRICTION,
-                ordered,
-                partial
+            partial ? CoverageState.PARTIAL : CoverageState.COMPLETE,
+            partial
+                ? ReleaseDisposition.REVIEW_REQUIRED
+                : ReleaseDisposition.NO_ADDITIONAL_RESTRICTION,
+            ordered,
+            partial
         );
     }
 
     public record ItemCoverage(
-            String itemRef,
-            ItemSemanticState state,
-            PushSemanticStageAttempt.FailureReason reason
+        String itemRef,
+        ItemSemanticState state,
+        PushSemanticStageAttempt.FailureReason reason
     ) {
 
         public ItemCoverage {
@@ -155,31 +155,31 @@ public final class PushSemanticCoverageTracker {
             state = Objects.requireNonNull(state, "state");
             if (state.successful() == (reason != null)) {
                 throw new IllegalArgumentException(
-                        "semantic coverage reason/state is inconsistent"
+                    "semantic coverage reason/state is inconsistent"
                 );
             }
         }
     }
 
     public record CoverageCheckpoint(
-            int terminalItems,
-            int remainingItems,
-            Instant checkpointedAt
+        int terminalItems,
+        int remainingItems,
+        Instant checkpointedAt
     ) {
     }
 
     public record CoverageResult(
-            CoverageState coverageState,
-            ReleaseDisposition releaseDisposition,
-            List<ItemCoverage> items,
-            boolean partialFailure
+        CoverageState coverageState,
+        ReleaseDisposition releaseDisposition,
+        List<ItemCoverage> items,
+        boolean partialFailure
     ) {
 
         public CoverageResult {
             Objects.requireNonNull(coverageState, "coverageState");
             Objects.requireNonNull(
-                    releaseDisposition,
-                    "releaseDisposition"
+                releaseDisposition,
+                "releaseDisposition"
             );
             items = List.copyOf(items);
         }

@@ -36,116 +36,116 @@ import java.util.UUID;
 public interface PushPersonalizationPort {
 
     Mono<UserContextSnapshot> publishContext(
-            PublishUserContextCommand command
+        PublishUserContextCommand command
     );
 
     Mono<UserContextSnapshot> findContext(
-            UUID projectId,
-            UUID contextId
+        UUID projectId,
+        UUID contextId
     );
 
     Flux<UserContextSummary> listContexts(
-            UUID projectId,
-            int limit
+        UUID projectId,
+        int limit
     );
 
     Mono<PersonalizationAction> registerAction(
-            RegisterActionCommand command
+        RegisterActionCommand command
     );
 
     Mono<PersonalizationAction> findAction(
-            UUID projectId,
-            UUID actionId
+        UUID projectId,
+        UUID actionId
     );
 
     Mono<Map<UUID, PersonalizationAction>> findActions(
-            UUID projectId,
-            Collection<UUID> actionIds
+        UUID projectId,
+        Collection<UUID> actionIds
     );
 
     Flux<PersonalizationActionSummary> listActions(
-            UUID projectId,
-            int limit
+        UUID projectId,
+        int limit
     );
 
     Mono<Experiment> publishExperiment(
-            PublishExperimentCommand command
+        PublishExperimentCommand command
     );
 
     Mono<Experiment> findExperiment(
-            UUID projectId,
-            UUID experimentId
+        UUID projectId,
+        UUID experimentId
     );
 
     Flux<ExperimentSummary> listExperiments(
-            UUID projectId,
-            int limit
+        UUID projectId,
+        int limit
     );
 
     Mono<PersonalizationDecision> saveDecision(
-            PersonalizationDecision decision
+        PersonalizationDecision decision
     );
 
     default Mono<PersonalizationDecision> saveDecision(
-            PersonalizationDecision decision,
-            long operationGeneration,
-            String requestFingerprint
+        PersonalizationDecision decision,
+        long operationGeneration,
+        String requestFingerprint
     ) {
         if (operationGeneration != 0L) {
             return Mono.error(new UnsupportedOperationException(
-                    "Versioned personalization decision is unsupported"
+                "Versioned personalization decision is unsupported"
             ));
         }
         return saveDecision(decision);
     }
 
     Mono<PersonalizationDecision> findDecision(
-            UUID projectId,
-            UUID decisionId
+        UUID projectId,
+        UUID decisionId
     );
 
     Mono<SendEvent> recordSendEvent(
-            RecordSendEventCommand command
+        RecordSendEventCommand command
     );
 
     Mono<OutcomeEvent> recordOutcome(
-            RecordOutcomeCommand command
+        RecordOutcomeCommand command
     );
 
     Flux<ArmOutcomeAggregate> aggregateOutcomes(
-            UUID projectId,
-            UUID experimentId,
-            OutcomeType outcomeType,
-            Instant decidedBefore
+        UUID projectId,
+        UUID experimentId,
+        OutcomeType outcomeType,
+        Instant decidedBefore
     );
 
     Flux<OutcomeSample> outcomeSamples(
-            UUID projectId,
-            UUID experimentId,
-            OutcomeType outcomeType,
-            Instant decidedBefore,
-            int limit
+        UUID projectId,
+        UUID experimentId,
+        OutcomeType outcomeType,
+        Instant decidedBefore,
+        int limit
     );
 
     Flux<RelevanceObservation> relevanceObservations(
-            UUID projectId,
-            UUID experimentId,
-            int limit
+        UUID projectId,
+        UUID experimentId,
+        int limit
     );
 
     Mono<BanditReadinessFacts> banditReadinessFacts(
-            UUID projectId,
-            UUID experimentId,
-            OutcomeType outcomeType,
-            Instant decidedBefore
+        UUID projectId,
+        UUID experimentId,
+        OutcomeType outcomeType,
+        Instant decidedBefore
     );
 
     Mono<BanditPolicy> publishBanditPolicy(
-            PublishBanditPolicyCommand command
+        PublishBanditPolicyCommand command
     );
 
     Mono<BanditPolicy> findActiveBanditPolicy(
-            UUID projectId,
-            UUID experimentId
+        UUID projectId,
+        UUID experimentId
     );
 }

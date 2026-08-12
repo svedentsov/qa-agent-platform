@@ -8,13 +8,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PushProfileSemanticTaskTypeTest {
 
     @Test
-    void transportEnumRemainsTheFrozenFiveTaskV1Contract() {
+    void transportEnumContainsOnlyRetainedTaskSlots() {
         assertThat(PushProfileSemanticTaskType.values()).containsExactly(
                 PushProfileSemanticTaskType.CLAIM_EXTRACT,
                 PushProfileSemanticTaskType.LANGUAGE_RELATION_EVALUATE,
                 PushProfileSemanticTaskType.TONE_SAFETY_CLASSIFY,
-                PushProfileSemanticTaskType.FINDING_VERIFY,
-                PushProfileSemanticTaskType.REMEDIATION_PLAN
+                PushProfileSemanticTaskType.FINDING_VERIFY
         );
         assertThatThrownBy(() -> PushProfileSemanticTaskType.valueOf(
                 "CONFIGURABLE_EVALUATOR_EXECUTE"

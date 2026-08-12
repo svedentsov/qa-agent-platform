@@ -10,7 +10,7 @@ public class PushSemanticClusteringConfiguration {
 
     @Bean
     PushSemanticDuplicateAnalyzer pushSemanticDuplicateAnalyzer(
-            PushSemanticNeighbourPort neighbours
+        PushSemanticNeighbourPort neighbours
     ) {
         return new PushSemanticDuplicateAnalyzer(neighbours);
     }

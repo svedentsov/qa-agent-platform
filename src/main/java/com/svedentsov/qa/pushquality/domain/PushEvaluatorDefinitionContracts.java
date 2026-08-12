@@ -7,11 +7,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Public contracts for project-scoped Push evaluator definition lifecycle. */
+/**
+ * Public contracts for project-scoped Push evaluator definition lifecycle.
+ */
 public final class PushEvaluatorDefinitionContracts {
 
-    public static final String CONTRACT_VERSION =
-            "push-evaluator-definition-lifecycle-v1";
+    public static final String CONTRACT_VERSION = "push-evaluator-definition-lifecycle-v1";
 
     private PushEvaluatorDefinitionContracts() {
     }
@@ -36,9 +37,9 @@ public final class PushEvaluatorDefinitionContracts {
     }
 
     public record DefinitionAction(
-            DefinitionActionCode code,
-            boolean allowed,
-            String reasonCode
+        DefinitionActionCode code,
+        boolean allowed,
+        String reasonCode
     ) {
 
         public DefinitionAction {
@@ -48,88 +49,88 @@ public final class PushEvaluatorDefinitionContracts {
     }
 
     public record DeletionBlockers(
-            boolean packaged,
-            boolean notDraft,
-            boolean hasPromptDefinition,
-            boolean everBound,
-            boolean everExecuted,
-            boolean usageProjectionUnavailable,
-            int activeDraftCount,
-            int publishedProfileCount,
-            int historicalPublishedProfileCount
+        boolean packaged,
+        boolean notDraft,
+        boolean hasPromptDefinition,
+        boolean everBound,
+        boolean everExecuted,
+        boolean usageProjectionUnavailable,
+        int activeDraftCount,
+        int publishedProfileCount,
+        int historicalPublishedProfileCount
     ) {
 
         public DeletionBlockers {
             if (activeDraftCount < 0 || publishedProfileCount < 0
-                    || historicalPublishedProfileCount < 0) {
+                || historicalPublishedProfileCount < 0) {
                 throw new IllegalArgumentException(
-                        "Evaluator deletion blocker counts cannot be negative"
+                    "Evaluator deletion blocker counts cannot be negative"
                 );
             }
         }
 
         public boolean blocked() {
             return packaged || notDraft || hasPromptDefinition
-                    || everBound || everExecuted
-                    || usageProjectionUnavailable
-                    || activeDraftCount > 0
-                    || publishedProfileCount > 0
-                    || historicalPublishedProfileCount > 0;
+                || everBound || everExecuted
+                || usageProjectionUnavailable
+                || activeDraftCount > 0
+                || publishedProfileCount > 0
+                || historicalPublishedProfileCount > 0;
         }
     }
 
     public record EvaluatorDefinitionView(
-            String contractVersion,
-            UUID projectId,
-            String evaluatorCode,
-            String familyCode,
-            OwnershipKind ownership,
-            LifecycleState lifecycleState,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            LifecycleState restoreState,
-            String label,
-            String description,
-            long definitionRevision,
-            String etag,
-            DeletionBlockers deletionBlockers,
-            List<DefinitionAction> actions,
-            String createdBy,
-            Instant createdAt,
-            String updatedBy,
-            Instant updatedAt,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String archivedBy,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            Instant archivedAt,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String archiveReason
+        String contractVersion,
+        UUID projectId,
+        String evaluatorCode,
+        String familyCode,
+        OwnershipKind ownership,
+        LifecycleState lifecycleState,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        LifecycleState restoreState,
+        String label,
+        String description,
+        long definitionRevision,
+        String etag,
+        DeletionBlockers deletionBlockers,
+        List<DefinitionAction> actions,
+        String createdBy,
+        Instant createdAt,
+        String updatedBy,
+        Instant updatedAt,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String archivedBy,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Instant archivedAt,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String archiveReason
     ) {
 
         public EvaluatorDefinitionView {
             contractVersion = required(contractVersion, "contractVersion", 100);
             Objects.requireNonNull(projectId, "projectId");
             evaluatorCode = PushEvaluatorDefinitionContracts.evaluatorCode(
-                    evaluatorCode
+                evaluatorCode
             );
             familyCode = PushEvaluatorDefinitionContracts.evaluatorCode(
-                    familyCode
+                familyCode
             );
             ownership = Objects.requireNonNull(ownership, "ownership");
             lifecycleState = Objects.requireNonNull(
-                    lifecycleState,
-                    "lifecycleState"
+                lifecycleState,
+                "lifecycleState"
             );
             label = required(label, "label", 200);
             description = required(description, "description", 2000);
             if (definitionRevision < 1) {
                 throw new IllegalArgumentException(
-                        "definitionRevision must be positive"
+                    "definitionRevision must be positive"
                 );
             }
             etag = required(etag, "etag", 200);
             deletionBlockers = Objects.requireNonNull(
-                    deletionBlockers,
-                    "deletionBlockers"
+                deletionBlockers,
+                "deletionBlockers"
             );
             actions = List.copyOf(Objects.requireNonNull(actions, "actions"));
             createdBy = required(createdBy, "createdBy", 255);
@@ -141,37 +142,37 @@ public final class PushEvaluatorDefinitionContracts {
                 archivedBy = required(archivedBy, "archivedBy", 255);
                 Objects.requireNonNull(archivedAt, "archivedAt");
                 archiveReason = required(
-                        archiveReason,
-                        "archiveReason",
-                        500
+                    archiveReason,
+                    "archiveReason",
+                    500
                 );
             } else if (restoreState != null || archivedBy != null
-                    || archivedAt != null || archiveReason != null) {
+                || archivedAt != null || archiveReason != null) {
                 throw new IllegalArgumentException(
-                        "Non-archived definition cannot expose archive metadata"
+                    "Non-archived definition cannot expose archive metadata"
                 );
             }
         }
     }
 
     public record EvaluatorDefinitionDeletion(
-            String contractVersion,
-            UUID projectId,
-            String evaluatorCode,
-            boolean deleted,
-            UUID eventId,
-            Instant occurredAt
+        String contractVersion,
+        UUID projectId,
+        String evaluatorCode,
+        boolean deleted,
+        UUID eventId,
+        Instant occurredAt
     ) {
 
         public EvaluatorDefinitionDeletion {
             contractVersion = required(contractVersion, "contractVersion", 100);
             Objects.requireNonNull(projectId, "projectId");
             evaluatorCode = PushEvaluatorDefinitionContracts.evaluatorCode(
-                    evaluatorCode
+                evaluatorCode
             );
             if (!deleted) {
                 throw new IllegalArgumentException(
-                        "Deletion receipt must describe a completed deletion"
+                    "Deletion receipt must describe a completed deletion"
                 );
             }
             Objects.requireNonNull(eventId, "eventId");
@@ -188,9 +189,9 @@ public final class PushEvaluatorDefinitionContracts {
     }
 
     public static String required(
-            String value,
-            String field,
-            int maxLength
+        String value,
+        String field,
+        int maxLength
     ) {
         String normalized = Objects.requireNonNull(value, field).trim();
         if (normalized.isEmpty() || normalized.length() > maxLength) {

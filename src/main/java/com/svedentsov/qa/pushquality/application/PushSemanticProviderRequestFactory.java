@@ -24,58 +24,58 @@ public final class PushSemanticProviderRequestFactory {
     private final PushSemanticLlmRequestSecurityGuard security;
 
     public PushSemanticProviderRequestFactory(
-            PushSemanticPromptEnvelopeFactory prompts,
-            PushSemanticLlmRequestSecurityGuard security
+        PushSemanticPromptEnvelopeFactory prompts,
+        PushSemanticLlmRequestSecurityGuard security
     ) {
         this.prompts = Objects.requireNonNull(prompts, "prompts");
         this.security = Objects.requireNonNull(security, "security");
     }
 
     public SecuredRequest create(
-            UUID stageAttemptId,
-            SemanticTaskInput taskInput,
-            ProfileTaskInstruction profileInstruction
+        UUID stageAttemptId,
+        SemanticTaskInput taskInput,
+        ProfileTaskInstruction profileInstruction
     ) {
         PromptEnvelope prompt = prompts.create(
-                Objects.requireNonNull(stageAttemptId, "stageAttemptId"),
-                Objects.requireNonNull(taskInput, "taskInput"),
-                profileInstruction
+            Objects.requireNonNull(stageAttemptId, "stageAttemptId"),
+            Objects.requireNonNull(taskInput, "taskInput"),
+            profileInstruction
         );
         SemanticTaskType taskType = taskInput.taskType();
         var modelConfiguration = Objects.requireNonNull(
-                profileInstruction,
-                "profileInstruction"
+            profileInstruction,
+            "profileInstruction"
         ).modelConfiguration();
         LlmRequestOptions proposed = new LlmRequestOptions(
-                LlmProvider.OLLAMA,
-                PushSemanticTaskRuntimePolicy.PINNED_MODEL,
-                true,
-                false,
-                PushSemanticTaskRuntimePolicy.outputTokens(
-                        taskType, modelConfiguration
-                ),
-                prompt.responseFormat(),
-                List.of(),
-                null,
-                List.of(),
-                null,
-                false,
-                PushSemanticTaskRuntimePolicy.runtimeOptions(
-                        taskType, modelConfiguration
-                )
+            LlmProvider.OLLAMA,
+            PushSemanticTaskRuntimePolicy.PINNED_MODEL,
+            true,
+            false,
+            PushSemanticTaskRuntimePolicy.outputTokens(
+                taskType, modelConfiguration
+            ),
+            prompt.responseFormat(),
+            List.of(),
+            null,
+            List.of(),
+            null,
+            false,
+            PushSemanticTaskRuntimePolicy.runtimeOptions(
+                taskType, modelConfiguration
+            )
         );
         return security.validate(prompt, proposed);
     }
 
     boolean canReconstructExactRequest(
-            PushSemanticBatchVersions versions,
-            SemanticTaskType taskType,
-            ProfileTaskInstruction profileInstruction
+        PushSemanticBatchVersions versions,
+        SemanticTaskType taskType,
+        ProfileTaskInstruction profileInstruction
     ) {
         return prompts.matchesHistoricalVersions(
-                versions,
-                taskType,
-                profileInstruction
+            versions,
+            taskType,
+            profileInstruction
         );
     }
 

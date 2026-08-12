@@ -13,7 +13,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 
 import static com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.EXACT_COSINE_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.MAX_CANDIDATE_PAGE_SIZE;
 
 /**
  * Project/run/config-scoped pgvector HNSW candidate adapter.

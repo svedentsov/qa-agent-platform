@@ -33,7 +33,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -141,5 +144,81 @@ class ObservabilityDashboardServiceFallbackTest {
         assertFalse(response.agentGroupCost().isEmpty());
         assertFalse(response.agentGroupCostTrend().isEmpty());
         assertFalse(response.modelComparison().isEmpty());
+    }
+
+    @Test
+    void shouldEstimateLocalModelCostFromConfiguredInputAndOutputRates() {
+        double cost = ObservabilityDashboardService.estimatedLlmCostUsd(
+                21_092,
+                2_520,
+                0.001,
+                0.003
+        );
+
+        assertEquals(0.028652, cost, 0.000000001);
+    }
+
+    @Test
+    void shouldNotReuseSystemCostAsProjectCostBase() {
+        CostMetricsDto systemCost = CostMetricsDto.builder()
+                .totalCostUsd(42.0)
+                .totalTokens(99_000)
+                .build();
+
+        assertSame(
+                systemCost,
+                ObservabilityDashboardService.projectCostBase(systemCost, null)
+        );
+
+        CostMetricsDto projectCost = ObservabilityDashboardService.projectCostBase(
+                systemCost,
+                UUID.randomUUID()
+        );
+        assertEquals(0.0, projectCost.getTotalCostUsd());
+        assertEquals(0L, projectCost.getTotalTokens());
+    }
+
+    @Test
+    void shouldNotReuseGenericSystemCostForPushQualityScope() {
+        CostMetricsDto systemCost = CostMetricsDto.builder()
+                .totalCostUsd(42.0)
+                .totalTokens(99_000)
+                .build();
+
+        CostMetricsDto pushQualityCost = ObservabilityDashboardService.projectCostBase(
+                systemCost,
+                null,
+                "push-quality"
+        );
+
+        assertEquals(0.0, pushQualityCost.getTotalCostUsd());
+        assertEquals(0L, pushQualityCost.getTotalTokens());
+    }
+
+    @Test
+    void shouldBuildSafeSubHourSqlBuckets() {
+        assertEquals(
+                "date_bin(INTERVAL '5 minutes', started_at, "
+                        + "TIMESTAMPTZ '2001-01-01 00:00:00+00')",
+                ObservabilityDashboardService.sqlBucketExpression(
+                        "started_at",
+                        "5m"
+                )
+        );
+        assertEquals(
+                "date_bin(INTERVAL '15 minutes', created_at, "
+                        + "TIMESTAMPTZ '2001-01-01 00:00:00+00')",
+                ObservabilityDashboardService.sqlBucketExpression(
+                        "created_at",
+                        "15m"
+                )
+        );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ObservabilityDashboardService.sqlBucketExpression(
+                        "unsafe_column",
+                        "5m"
+                )
+        );
     }
 }

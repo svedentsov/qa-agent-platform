@@ -51,35 +51,31 @@ export type PushEvaluationProfile = {
 
 export type PushProfilePresetCode = "RECOMMENDED" | "PROMO" | "SERVICE" | "WINBACK";
 
-export type PushProfileCheckType = "CLAIMS" | "LANGUAGE" | "TONE" | "VERIFICATION" | "REMEDIATION";
-
-export type PushProfileStrictness = "CAREFUL" | "BALANCED" | "STRICT";
-
-export type PushProfileReaction = "SHOW" | "REVIEW" | "TIGHTEN";
-
-export type PushProfileAiMode = "ADVISORY" | "DECISION";
-
 export type PushProfileDraftStatus = "DRAFT" | "PUBLISHED" | "ABANDONED";
 
 export type PushProfileValidationState = "DIRTY" | "VALID" | "INVALID";
 
-export type PushProfileFamilyStatus = "PUBLISHED" | "DRAFT" | "ADVISORY" | "ATTENTION";
+export type PushProfileFamilyStatus = "DRAFT" | "PUBLISHED" | "RETIRED" | "ABANDONED";
 
 export type PushProfileIssueSeverity = "ERROR" | "WARNING";
 
-export type PushSemanticTaskType = "CLAIM_EXTRACT" | "LANGUAGE_RELATION_EVALUATE" | "TONE_SAFETY_CLASSIFY" | "FINDING_VERIFY" | "REMEDIATION_PLAN";
-
-export type PushProfilePromptSource = "BUILT_IN" | "DRAFT_VERSION";
-
-export type PushProfilePromptQualityState = "NEEDS_CHECK" | "DEVELOPMENT_PASSED" | "CALIBRATED";
+export type PushSemanticTaskType = "CLAIM_EXTRACT" | "LANGUAGE_RELATION_EVALUATE" | "TONE_SAFETY_CLASSIFY" | "FINDING_VERIFY" | "CONFIGURABLE_EVALUATOR_EXECUTE";
 
 export type PushProfileAvailabilityStatus = "PUBLISHED" | "RETIRED";
 
+export type PushProfileCampaignType = "PROMO" | "SERVICE" | "WINBACK";
+
+export type PushProfileLocale = "ru-RU";
+
+export type PushProfilePlatform = "ANDROID" | "IOS" | "WEB";
+
+export type PushProfileProvider = "FCM" | "APNS" | "HUAWEI";
+
 export type PushProfileScope = {
-  campaignTypes: Array<string>;
-  locales: Array<string>;
-  platforms: Array<string>;
-  providers: Array<string>;
+  campaignTypes: Array<PushProfileCampaignType>;
+  locales: Array<PushProfileLocale>;
+  platforms: Array<PushProfilePlatform>;
+  providers: Array<PushProfileProvider>;
 };
 
 export type PushProfileContentAllowances = {
@@ -89,39 +85,19 @@ export type PushProfileContentAllowances = {
   limitedUrgencyAllowed: boolean;
 };
 
-export type PushProfileCheckStrictness = {
-  CLAIMS: PushProfileStrictness;
-  LANGUAGE: PushProfileStrictness;
-  TONE: PushProfileStrictness;
-  VERIFICATION: PushProfileStrictness;
-  REMEDIATION: PushProfileStrictness;
-};
-
-export type PushProfileWeights = {
-  CLAIMS: number;
-  LANGUAGE: number;
-  TONE: number;
-  VERIFICATION: number;
-  REMEDIATION: number;
-};
-
-export type PushProfileDecisionPolicy = {
-  weights: PushProfileWeights;
-  rowThreshold: number;
-  batchThreshold: number;
-  reaction: PushProfileReaction;
-  aiMode: PushProfileAiMode;
+export type PushProfileEvaluatorBinding = {
+  evaluatorCode: string;
+  evaluatorVersionId: string;
 };
 
 export type PushProfileForm = {
-  schemaVersion: "push-profile-builder-form-v1";
+  schemaVersion: "push-evaluation-profile-v1";
   name: string;
-  description: string;
-  presetCode: PushProfilePresetCode;
+  description: string | null;
+  preset: PushProfilePresetCode;
   scope: PushProfileScope;
   allowances: PushProfileContentAllowances;
-  checkStrictness: PushProfileCheckStrictness;
-  decision: PushProfileDecisionPolicy;
+  evaluatorBindings: Array<PushProfileEvaluatorBinding>;
 };
 
 export type PushProfileValidationIssue = {
@@ -136,7 +112,6 @@ export type PushProfileDraft = {
   id: string;
   projectId: string;
   profileFamilyId: string;
-  baseProfileId: string | null;
   status: PushProfileDraftStatus;
   revision: number;
   form: PushProfileForm;
@@ -150,114 +125,93 @@ export type PushProfileDraft = {
 };
 
 export type PushProfileFamilySummary = {
-  familyId: string;
+  profileFamilyId: string;
   name: string;
-  description: string;
+  description: string | null;
   status: PushProfileFamilyStatus;
-  publishedVersion: number | null;
-  publishedProfileId: string | null;
   draftId: string | null;
   draftRevision: number | null;
+  latestProfileId: string | null;
+  latestVersion: number | null;
   defaultProfile: boolean;
   updatedAt: string;
   updatedBy: string;
-  auditCount: number;
 };
 
-export type PushProfileCatalogOption = {
-  code: string;
-  label: string;
-  description: string;
+export type PushProfileCatalog = {
+  contractVersion: "push-quality-profile-api-v1";
+  catalogVersion: "push-profile-catalog-ru-v1";
+  formSchemaVersion: "push-profile-builder-form-v1";
+  profileSchemaVersion: "push-evaluation-profile-v1";
+  locale: "ru-RU";
+  readOnly: true;
+  arbitraryJsonAccepted: false;
 };
 
-export type PushProfilePresetDefinition = {
-  code: PushProfilePresetCode;
-  label: string;
-  description: string;
-  effect: string;
-  reviewBias: string;
+export type PushProfileOperationCode = "READ_CATALOG" | "EDIT_PROFILE" | "PUBLISH_PROFILE" | "EDIT_PROJECT_DICTIONARIES";
+
+export type PushProfileOperationCapability = {
+  code: PushProfileOperationCode;
+  implemented: boolean;
+  permissionRegistered: boolean;
+  authorized: boolean;
+  allowed: boolean;
+  requiredPermission: string;
+  reasonCode: string;
 };
 
-export type PushProfileCheckDefinition = {
-  code: PushProfileCheckType;
-  taskType: string;
-  label: string;
-  description: string;
-  example: string;
-  recommended: string;
-  protectedSetting: boolean;
-};
-
-export type PushProfileNumberRange = {
-  minimum: number;
-  maximum: number;
-  step: number;
-};
-
-export type PushProfileScopeCatalog = {
-  campaignTypes: Array<PushProfileCatalogOption>;
-  locales: Array<PushProfileCatalogOption>;
-  platforms: Array<PushProfileCatalogOption>;
-  providers: Array<PushProfileCatalogOption>;
-};
-
-export type PushProfileBuilderCatalog = {
-  contractVersion: string;
-  catalogVersion: string;
-  formSchemaVersion: string;
-  profileSchemaVersion: string;
-  safetyEnvelopeVersion: string;
-  presets: Array<PushProfilePresetDefinition>;
-  scope: PushProfileScopeCatalog;
-  checks: Array<PushProfileCheckDefinition>;
-  weightRange: PushProfileNumberRange;
-  thresholdRange: PushProfileNumberRange;
-  strictnessOptions: Array<PushProfileCatalogOption>;
-  reactionOptions: Array<PushProfileCatalogOption>;
-  aiModeOptions: Array<PushProfileCatalogOption>;
-  promptVariables: Array<string>;
+export type PushProfileCapabilities = {
+  projectId: string;
+  contractVersion: "push-quality-profile-api-v1";
+  profileSchemaVersion: "push-evaluation-profile-v1";
+  readOnly: false;
+  operations: Array<PushProfileOperationCapability>;
 };
 
 export type CreatePushProfileDraftRequest = {
   presetCode: PushProfilePresetCode;
-  baseProfileId?: string | null;
 };
 
 export type UpdatePushProfileDraftRequest = {
   form: PushProfileForm;
 };
 
-export type PushProfilePromptLintIssue = {
-  severity: PushProfileIssueSeverity;
-  code: string;
-  line: number;
-  column: number;
-  message: string;
-  correction: string;
+export type PushProfileReferenceVersions = {
+  editorialLexiconVersion: string;
+  painWordListVersion: string;
+  brandDictionaryVersion: string;
+  emojiPolicyVersion: string;
+  holidayPolicyVersion: string;
+  countryPolicyVersion: string;
+  legalReferenceVersion: string;
+  productCatalogSnapshotId: string;
 };
 
-export type PushProfilePromptProtection = {
-  safetyEnvelopeVersion: string;
-  rubricVersion: string;
-  rubricDigest: string;
-  outputSchemaVersion: string;
-  outputSchemaDigest: string;
-  modelBindingVersion: string;
-  allowedVariables: Array<string>;
-  maximumCharacters: number;
-  tokenBudget: number;
-  immutableRules: Array<string>;
+export type PushProfilePolicyBinding = {
+  policyId: string;
+  policyVersion: string;
+  locale: string;
+  policyStatus: string;
+  sourceDigest: string;
+  sourceCoverageDigest: string;
+  policyDigest: string;
+  ruleCatalogDigest: string;
+  referenceVersions: PushProfileReferenceVersions;
 };
 
-export type PushProfilePromptSnapshot = {
-  checkType: PushProfileCheckType;
-  source: PushProfilePromptSource;
-  promptVersionId: string | null;
-  promptVersion: number | null;
-  builtInVersion: string | null;
-  promptDigest: string;
-  qualityState: PushProfilePromptQualityState;
-  protection: PushProfilePromptProtection;
+export type PushProfileScoreBinding = {
+  definitionVersion: string;
+  definitionDigest: string;
+  reducerVersion: string;
+  formulaCode: string;
+  scorePolicyVersion: string;
+  scorePolicyDigest: string;
+  weights: {
+  [key: string]: number;
+};
+  rowThreshold: number;
+  batchThreshold: number;
+  reaction: "SHOW";
 };
 
 export type PushProfileVersion = {
@@ -265,14 +219,12 @@ export type PushProfileVersion = {
   profileId: string;
   version: number;
   name: string;
-  description: string;
+  description: string | null;
   availabilityStatus: PushProfileAvailabilityStatus;
-  profileSchemaVersion: string;
-  configFingerprint: string;
-  aiMode: PushProfileAiMode;
   defaultProfile: boolean;
-  exactPromptLineage: boolean;
-  prompts: Array<PushProfilePromptSnapshot>;
+  configFingerprint: string;
+  policy: PushProfilePolicyBinding;
+  score: PushProfileScoreBinding;
   publishedBy: string;
   publishedAt: string;
   retiredBy: string | null;
@@ -280,17 +232,10 @@ export type PushProfileVersion = {
   retirementReasonCode: string | null;
 };
 
-export type PushProfilePromptContent = {
-  metadata: PushProfilePromptSnapshot;
-  promptText: string;
-};
-
 export type PushProfileVersionDetail = {
   version: PushProfileVersion;
-  contentAvailable: boolean;
-  unavailableReasonCode: string | null;
-  form: PushProfileForm | null;
-  prompts: Array<PushProfilePromptContent>;
+  form: PushProfileForm;
+  formFingerprint: string;
 };
 
 export type RetirePushProfileRequest = {
@@ -688,18 +633,20 @@ export const PUSH_QUALITY_OPERATIONS = {
   listPushEvaluationHistory: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluations", requestMediaType: null, responseMediaType: "application/json" },
   uploadPushEvaluation: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluations", requestMediaType: "multipart/form-data", responseMediaType: "application/json" },
   listPushEvaluationProfiles: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profiles", requestMediaType: null, responseMediaType: "application/json" },
-  getPushEvaluationProfileBuilderCatalog: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profile-catalog", requestMediaType: null, responseMediaType: "application/json" },
-  listPushEvaluationProfileFamilies: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profile-families", requestMediaType: null, responseMediaType: "application/json" },
-  createPushEvaluationProfileDraft: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts", requestMediaType: "application/json", responseMediaType: "application/json" },
-  getPushEvaluationProfileDraft: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}", requestMediaType: null, responseMediaType: "application/json" },
-  updatePushEvaluationProfileDraft: { method: "PATCH", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}", requestMediaType: "application/json", responseMediaType: "application/json" },
-  validatePushEvaluationProfileDraft: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/validate", requestMediaType: null, responseMediaType: "application/json" },
-  abandonPushEvaluationProfileDraft: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/abandon", requestMediaType: null, responseMediaType: "application/json" },
-  listPushEvaluationProfileVersions: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions", requestMediaType: null, responseMediaType: "application/json" },
-  getPushEvaluationProfileVersion: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}", requestMediaType: null, responseMediaType: "application/json" },
-  publishPushEvaluationProfileDraft: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/publish", requestMediaType: null, responseMediaType: "application/json" },
-  makeDefaultPushEvaluationProfileVersion: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}/make-default", requestMediaType: null, responseMediaType: "application/json" },
-  retirePushEvaluationProfileVersion: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}/retire", requestMediaType: "application/json", responseMediaType: "application/json" },
+  getPushEvaluationProfileV1Catalog: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profile-catalog", requestMediaType: null, responseMediaType: "application/json" },
+  getPushEvaluationProfileV1Capabilities: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profile-capabilities", requestMediaType: null, responseMediaType: "application/json" },
+  listPushProfileV1Families: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profile-families", requestMediaType: null, responseMediaType: "application/json" },
+  createRecommendedPushProfileV1Draft: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts", requestMediaType: "application/json", responseMediaType: "application/json" },
+  createPushProfileV1VersionDraft: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}/drafts", requestMediaType: null, responseMediaType: "application/json" },
+  getPushProfileV1Draft: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}", requestMediaType: null, responseMediaType: "application/json" },
+  updatePushProfileV1Draft: { method: "PATCH", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}", requestMediaType: "application/json", responseMediaType: "application/json" },
+  validatePushProfileV1Draft: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/validate", requestMediaType: null, responseMediaType: "application/json" },
+  abandonPushProfileV1Draft: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/abandon", requestMediaType: null, responseMediaType: "application/json" },
+  listPushProfileV1Versions: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions", requestMediaType: null, responseMediaType: "application/json" },
+  getPushProfileV1Version: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}", requestMediaType: null, responseMediaType: "application/json" },
+  publishPushProfileV1Draft: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/publish", requestMediaType: null, responseMediaType: "application/json" },
+  makeDefaultPushProfileV1Version: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}/make-default", requestMediaType: null, responseMediaType: "application/json" },
+  retirePushProfileV1Version: { method: "POST", path: "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}/retire", requestMediaType: "application/json", responseMediaType: "application/json" },
   startPushEvaluation: { method: "POST", path: "/api/v1/push-evaluations/{runId}/start", requestMediaType: "application/json", responseMediaType: "application/json" },
   getPushEvaluation: { method: "GET", path: "/api/v1/push-evaluations/{runId}", requestMediaType: null, responseMediaType: "application/json" },
   deletePushEvaluation: { method: "DELETE", path: "/api/v1/push-evaluations/{runId}", requestMediaType: null, responseMediaType: null },
@@ -721,7 +668,6 @@ export const PUSH_QUALITY_OPERATIONS = {
   getPushEvaluationTrends: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluations/trends", requestMediaType: null, responseMediaType: "application/json" },
   comparePushEvaluations: { method: "GET", path: "/api/v1/projects/{projectId}/push-evaluations/compare", requestMediaType: null, responseMediaType: "application/json" },
   downloadPushAnnotatedExport: { method: "GET", path: "/api/v1/push-evaluations/{runId}/export", requestMediaType: null, responseMediaType: "text/csv" },
-  downloadPushStructuredRemediations: { method: "GET", path: "/api/v1/push-evaluations/{runId}/export/structured-remediations", requestMediaType: null, responseMediaType: "application/json" },
   downloadPushHumanSummary: { method: "GET", path: "/api/v1/push-evaluations/{runId}/export/summary", requestMediaType: null, responseMediaType: "text/plain" },
   createPushCorrectedExport: { method: "POST", path: "/api/v1/push-evaluations/{runId}/exports", requestMediaType: "application/json", responseMediaType: "application/json" },
   getPushExportStatus: { method: "GET", path: "/api/v1/push-evaluations/{runId}/exports/{exportId}", requestMediaType: null, responseMediaType: "application/json" },
@@ -754,12 +700,17 @@ export type PushQualityRequestByOperation = {
     projectId: string;
   };
 };
-  getPushEvaluationProfileBuilderCatalog: {
+  getPushEvaluationProfileV1Catalog: {
   path: {
     projectId: string;
   };
 };
-  listPushEvaluationProfileFamilies: {
+  getPushEvaluationProfileV1Capabilities: {
+  path: {
+    projectId: string;
+  };
+};
+  listPushProfileV1Families: {
   path: {
     projectId: string;
   };
@@ -768,7 +719,7 @@ export type PushQualityRequestByOperation = {
     offset?: number;
   };
 };
-  createPushEvaluationProfileDraft: {
+  createRecommendedPushProfileV1Draft: {
   path: {
     projectId: string;
   };
@@ -777,13 +728,23 @@ export type PushQualityRequestByOperation = {
   };
   body: CreatePushProfileDraftRequest;
 };
-  getPushEvaluationProfileDraft: {
+  createPushProfileV1VersionDraft: {
+  path: {
+    projectId: string;
+    familyId: string;
+    version: number;
+  };
+  headers: {
+    "Idempotency-Key": string;
+  };
+};
+  getPushProfileV1Draft: {
   path: {
     projectId: string;
     draftId: string;
   };
 };
-  updatePushEvaluationProfileDraft: {
+  updatePushProfileV1Draft: {
   path: {
     projectId: string;
     draftId: string;
@@ -793,7 +754,7 @@ export type PushQualityRequestByOperation = {
   };
   body: UpdatePushProfileDraftRequest;
 };
-  validatePushEvaluationProfileDraft: {
+  validatePushProfileV1Draft: {
   path: {
     projectId: string;
     draftId: string;
@@ -803,7 +764,7 @@ export type PushQualityRequestByOperation = {
     "Idempotency-Key": string;
   };
 };
-  abandonPushEvaluationProfileDraft: {
+  abandonPushProfileV1Draft: {
   path: {
     projectId: string;
     draftId: string;
@@ -813,7 +774,7 @@ export type PushQualityRequestByOperation = {
     "Idempotency-Key": string;
   };
 };
-  listPushEvaluationProfileVersions: {
+  listPushProfileV1Versions: {
   path: {
     projectId: string;
     familyId: string;
@@ -823,14 +784,14 @@ export type PushQualityRequestByOperation = {
     offset?: number;
   };
 };
-  getPushEvaluationProfileVersion: {
+  getPushProfileV1Version: {
   path: {
     projectId: string;
     familyId: string;
     version: number;
   };
 };
-  publishPushEvaluationProfileDraft: {
+  publishPushProfileV1Draft: {
   path: {
     projectId: string;
     draftId: string;
@@ -840,7 +801,7 @@ export type PushQualityRequestByOperation = {
     "Idempotency-Key": string;
   };
 };
-  makeDefaultPushEvaluationProfileVersion: {
+  makeDefaultPushProfileV1Version: {
   path: {
     projectId: string;
     familyId: string;
@@ -850,7 +811,7 @@ export type PushQualityRequestByOperation = {
     "Idempotency-Key": string;
   };
 };
-  retirePushEvaluationProfileVersion: {
+  retirePushProfileV1Version: {
   path: {
     projectId: string;
     familyId: string;
@@ -1080,31 +1041,6 @@ export type PushQualityRequestByOperation = {
     "X-Push-Snapshot-Token"?: string;
   };
 };
-  downloadPushStructuredRemediations: {
-  path: {
-    runId: string;
-  };
-  query?: {
-    systemVerdict?: string;
-    effectiveVerdict?: string;
-    severity?: string;
-    ruleCode?: string;
-    claimType?: string;
-    clusterId?: string;
-    reviewState?: string;
-    minimumScore?: string;
-    maximumScore?: string;
-    language?: string;
-    duplicate?: string;
-    outlier?: string;
-    semanticState?: string;
-    platform?: string;
-    provider?: string;
-  };
-  headers?: {
-    "X-Push-Snapshot-Token"?: string;
-  };
-};
   downloadPushHumanSummary: {
   path: {
     runId: string;
@@ -1161,18 +1097,20 @@ export type PushQualityResponseByOperation = {
   listPushEvaluationHistory: PushEvaluationHistoryResponse;
   uploadPushEvaluation: PushEvaluationResponse;
   listPushEvaluationProfiles: Array<PushEvaluationProfile>;
-  getPushEvaluationProfileBuilderCatalog: PushProfileBuilderCatalog;
-  listPushEvaluationProfileFamilies: Array<PushProfileFamilySummary>;
-  createPushEvaluationProfileDraft: PushProfileDraft;
-  getPushEvaluationProfileDraft: PushProfileDraft;
-  updatePushEvaluationProfileDraft: PushProfileDraft;
-  validatePushEvaluationProfileDraft: PushProfileDraft;
-  abandonPushEvaluationProfileDraft: PushProfileDraft;
-  listPushEvaluationProfileVersions: Array<PushProfileVersion>;
-  getPushEvaluationProfileVersion: PushProfileVersionDetail;
-  publishPushEvaluationProfileDraft: PushProfileVersion;
-  makeDefaultPushEvaluationProfileVersion: PushProfileVersion;
-  retirePushEvaluationProfileVersion: PushProfileVersion;
+  getPushEvaluationProfileV1Catalog: PushProfileCatalog;
+  getPushEvaluationProfileV1Capabilities: PushProfileCapabilities;
+  listPushProfileV1Families: Array<PushProfileFamilySummary>;
+  createRecommendedPushProfileV1Draft: PushProfileDraft;
+  createPushProfileV1VersionDraft: PushProfileDraft;
+  getPushProfileV1Draft: PushProfileDraft;
+  updatePushProfileV1Draft: PushProfileDraft;
+  validatePushProfileV1Draft: PushProfileDraft;
+  abandonPushProfileV1Draft: PushProfileDraft;
+  listPushProfileV1Versions: Array<PushProfileVersion>;
+  getPushProfileV1Version: PushProfileVersionDetail;
+  publishPushProfileV1Draft: PushProfileVersion;
+  makeDefaultPushProfileV1Version: PushProfileVersion;
+  retirePushProfileV1Version: PushProfileVersion;
   startPushEvaluation: PushEvaluationResponse;
   getPushEvaluation: PushEvaluationResponse;
   deletePushEvaluation: unknown;
@@ -1194,9 +1132,6 @@ export type PushQualityResponseByOperation = {
   getPushEvaluationTrends: PushTrendResponse;
   comparePushEvaluations: PushCompareResponse;
   downloadPushAnnotatedExport: Blob;
-  downloadPushStructuredRemediations: {
-  [key: string]: unknown;
-};
   downloadPushHumanSummary: string;
   createPushCorrectedExport: PushCorrectedExportCreated;
   getPushExportStatus: PushExportStatus;

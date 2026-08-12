@@ -14,6 +14,7 @@ public record CostPerformanceQuery(
         String granularity,
         UUID projectId,
         String agentGroup,
-        String model
+        String model,
+        String scope
 ) {
 }

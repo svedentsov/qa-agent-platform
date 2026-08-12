@@ -186,7 +186,9 @@ public class ObservabilityResponseMapper {
                         )
                 ));
 
-        List<Instant> buckets = buildTimeBuckets(start, end, granularity);
+        List<Instant> buckets = subHourMinutes(granularity) > 0
+                ? new ArrayList<>(grouped.keySet())
+                : buildTimeBuckets(start, end, granularity);
         return buckets.stream()
                 .map(bucket -> {
                     Map<String, Double> bucketValues = new LinkedHashMap<>();
@@ -386,6 +388,16 @@ public class ObservabilityResponseMapper {
 
     private Instant truncateByGranularity(Instant timestamp, String granularity) {
         var zoned = timestamp.atZone(ZoneOffset.UTC);
+        int subHourMinutes = subHourMinutes(granularity);
+        if (subHourMinutes > 0) {
+            return zoned
+                    .truncatedTo(ChronoUnit.MINUTES)
+                    .withMinute(
+                            (zoned.getMinute() / subHourMinutes)
+                                    * subHourMinutes
+                    )
+                    .toInstant();
+        }
         if ("hour".equalsIgnoreCase(granularity)) {
             return zoned.truncatedTo(ChronoUnit.HOURS).toInstant();
         }
@@ -406,7 +418,10 @@ public class ObservabilityResponseMapper {
 
         while (!cursor.isAfter(bucketEnd)) {
             buckets.add(cursor);
-            if ("hour".equalsIgnoreCase(granularity)) {
+            int subHourMinutes = subHourMinutes(granularity);
+            if (subHourMinutes > 0) {
+                cursor = cursor.plus(subHourMinutes, ChronoUnit.MINUTES);
+            } else if ("hour".equalsIgnoreCase(granularity)) {
                 cursor = cursor.plus(1, ChronoUnit.HOURS);
             } else if ("week".equalsIgnoreCase(granularity)) {
                 cursor = cursor.plus(7, ChronoUnit.DAYS);
@@ -416,6 +431,16 @@ public class ObservabilityResponseMapper {
         }
 
         return buckets;
+    }
+
+    private int subHourMinutes(String granularity) {
+        if ("5m".equalsIgnoreCase(granularity)) {
+            return 5;
+        }
+        if ("15m".equalsIgnoreCase(granularity)) {
+            return 15;
+        }
+        return 0;
     }
 
     public CostPerformanceDashboardResponse.EfficiencyIndexDto buildEfficiencyIndex(

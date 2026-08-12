@@ -20,11 +20,13 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -662,6 +664,10 @@ public class MetricRiskDashboardService {
 
     private OffsetDateTime bucketStart(OffsetDateTime timestamp, Granularity granularity) {
         OffsetDateTime utc = timestamp.withOffsetSameInstant(ZoneOffset.UTC);
+        if ("1w".equals(granularity.code())) {
+            return utc.truncatedTo(ChronoUnit.DAYS)
+                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        }
         if ("1d".equals(granularity.code())) {
             return utc.truncatedTo(ChronoUnit.DAYS);
         }
@@ -2535,6 +2541,9 @@ public class MetricRiskDashboardService {
         }
         if ("1d".equals(normalized) || "day".equals(normalized) || "1day".equals(normalized) || "daily".equals(normalized)) {
             return new Granularity("1d", 1_440);
+        }
+        if ("1w".equals(normalized) || "week".equals(normalized) || "1week".equals(normalized) || "weekly".equals(normalized)) {
+            return new Granularity("1w", 10_080);
         }
         Duration duration = Duration.between(periods.start(), periods.end());
         if (duration.compareTo(Duration.ofHours(48)) <= 0) {

@@ -16,16 +16,16 @@ public final class PushEvaluationWorkContracts {
     }
 
     public record ClaimedJob(
-            UUID runId,
-            UUID projectId,
-            RunStatus runStatus,
-            int checkpointRowNumber,
-            int attemptCount,
-            String leaseOwner,
-            UUID leaseToken,
-            Instant leaseExpiresAt,
-            int profileVersion,
-            Instant startedAt
+        UUID runId,
+        UUID projectId,
+        RunStatus runStatus,
+        int checkpointRowNumber,
+        int attemptCount,
+        String leaseOwner,
+        UUID leaseToken,
+        Instant leaseExpiresAt,
+        int profileVersion,
+        Instant startedAt
     ) {
 
         public ClaimedJob {
@@ -40,54 +40,54 @@ public final class PushEvaluationWorkContracts {
             Objects.requireNonNull(leaseExpiresAt, "leaseExpiresAt");
             if (profileVersion < 0) {
                 throw new IllegalArgumentException(
-                        "profileVersion cannot be negative"
+                    "profileVersion cannot be negative"
                 );
             }
         }
 
         public ClaimedJob(
-                UUID runId,
-                UUID projectId,
-                RunStatus runStatus,
-                int checkpointRowNumber,
-                int attemptCount,
-                String leaseOwner,
-                UUID leaseToken,
-                Instant leaseExpiresAt
+            UUID runId,
+            UUID projectId,
+            RunStatus runStatus,
+            int checkpointRowNumber,
+            int attemptCount,
+            String leaseOwner,
+            UUID leaseToken,
+            Instant leaseExpiresAt
         ) {
             this(
-                    runId,
-                    projectId,
-                    runStatus,
-                    checkpointRowNumber,
-                    attemptCount,
-                    leaseOwner,
-                    leaseToken,
-                    leaseExpiresAt,
-                    0,
-                    null
+                runId,
+                projectId,
+                runStatus,
+                checkpointRowNumber,
+                attemptCount,
+                leaseOwner,
+                leaseToken,
+                leaseExpiresAt,
+                0,
+                null
             );
         }
     }
 
     public record StageOutcome(
-            int checkpointRowNumber,
-            int totalRows,
-            int processedRows,
-            int partialFailureCount,
-            Double totalScore,
-            String verdict,
-            String reasonCode,
-            Map<String, Object> metadata
+        int checkpointRowNumber,
+        int totalRows,
+        int processedRows,
+        int partialFailureCount,
+        Double totalScore,
+        String verdict,
+        String reasonCode,
+        Map<String, Object> metadata
     ) {
 
         public StageOutcome {
             if (checkpointRowNumber < 0
-                    || totalRows < 0
-                    || processedRows < 0
-                    || processedRows > totalRows
-                    || partialFailureCount < 0
-                    || partialFailureCount > processedRows) {
+                || totalRows < 0
+                || processedRows < 0
+                || processedRows > totalRows
+                || partialFailureCount < 0
+                || partialFailureCount > processedRows) {
                 throw new IllegalArgumentException("invalid stage counters");
             }
             if (totalScore != null && (totalScore < 0 || totalScore > 100)) {
@@ -95,8 +95,8 @@ public final class PushEvaluationWorkContracts {
             }
             verdict = normalizedCode(verdict);
             if (verdict != null
-                    && !java.util.Set.of("PASS", "WARN", "REVIEW", "BLOCK")
-                    .contains(verdict)) {
+                && !java.util.Set.of("PASS", "WARN", "REVIEW", "BLOCK")
+                .contains(verdict)) {
                 throw new IllegalArgumentException("unsupported verdict");
             }
             reasonCode = requiredCode(reasonCode, "reasonCode", 80);
@@ -104,21 +104,21 @@ public final class PushEvaluationWorkContracts {
         }
 
         public static StageOutcome progressed(
-                int checkpointRowNumber,
-                int totalRows,
-                int processedRows,
-                int partialFailureCount,
-                String reasonCode
+            int checkpointRowNumber,
+            int totalRows,
+            int processedRows,
+            int partialFailureCount,
+            String reasonCode
         ) {
             return new StageOutcome(
-                    checkpointRowNumber,
-                    totalRows,
-                    processedRows,
-                    partialFailureCount,
-                    null,
-                    null,
-                    reasonCode,
-                    Map.of()
+                checkpointRowNumber,
+                totalRows,
+                processedRows,
+                partialFailureCount,
+                null,
+                null,
+                reasonCode,
+                Map.of()
             );
         }
     }

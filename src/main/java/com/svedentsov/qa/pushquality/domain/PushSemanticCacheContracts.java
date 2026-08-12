@@ -23,10 +23,8 @@ import java.util.UUID;
  */
 public final class PushSemanticCacheContracts {
 
-    public static final String FINGERPRINT_VERSION =
-            "push-semantic-evaluation-fingerprint-v2";
-    public static final String OUTPUT_FINGERPRINT_VERSION =
-            "push-semantic-output-fingerprint-v1";
+    public static final String FINGERPRINT_VERSION = "push-semantic-evaluation-fingerprint-v2";
+    public static final String OUTPUT_FINGERPRINT_VERSION = "push-semantic-output-fingerprint-v1";
 
     private PushSemanticCacheContracts() {
     }
@@ -99,9 +97,6 @@ public final class PushSemanticCacheContracts {
         MAX_ITEMS_PER_CALL(FingerprintValueKind.UNSIGNED_INTEGER),
         MAX_CANDIDATES_PER_ITEM(FingerprintValueKind.UNSIGNED_INTEGER),
         MAX_VERIFIER_CALLS_PER_ITEM(FingerprintValueKind.UNSIGNED_INTEGER),
-        MAX_REMEDIATION_CALLS_PER_ITEM(
-                FingerprintValueKind.UNSIGNED_INTEGER
-        ),
         MAX_ATTEMPTS(FingerprintValueKind.UNSIGNED_INTEGER),
         ROW_CALL_BUDGET(FingerprintValueKind.UNSIGNED_INTEGER),
         RUN_CALL_BUDGET(FingerprintValueKind.UNSIGNED_INTEGER),
@@ -118,13 +113,10 @@ public final class PushSemanticCacheContracts {
         EVIDENCE_VALIDATOR_VERSION(FingerprintValueKind.VERSION),
         REFERENCE_VALIDATOR_VERSION(FingerprintValueKind.VERSION),
         TAXONOMY_VALIDATOR_VERSION(FingerprintValueKind.VERSION),
-        REDUCER_VERSION(FingerprintValueKind.VERSION),
         RETRY_POLICY_VERSION(FingerprintValueKind.VERSION),
         CIRCUIT_BREAKER_POLICY_VERSION(FingerprintValueKind.VERSION),
         FALLBACK_POLICY_VERSION(FingerprintValueKind.VERSION),
         FAIL_CLOSED_POLICY_VERSION(FingerprintValueKind.VERSION),
-        REMEDIATION_POLICY_VERSION(FingerprintValueKind.VERSION),
-        REMEDIATION_TEMPLATE_VERSION(FingerprintValueKind.VERSION),
         SANITIZER_VERSION(FingerprintValueKind.VERSION),
         REFERENCE_SNAPSHOT_VERSION(FingerprintValueKind.VERSION);
 
@@ -145,8 +137,8 @@ public final class PushSemanticCacheContracts {
                 case VERSION -> canonicalVersion(value);
                 case SHA256 -> canonicalHash(value, name());
                 case UNSIGNED_INTEGER -> canonicalUnsignedInteger(
-                        value,
-                        name()
+                    value,
+                    name()
                 );
                 case SIGNED_INTEGER -> canonicalSignedInteger(value, name());
                 case DECIMAL -> canonicalDecimal(value, name());
@@ -156,10 +148,10 @@ public final class PushSemanticCacheContracts {
     }
 
     public record FullEvaluationFingerprint(
-            UUID projectId,
-            String contentHash,
-            SemanticTaskType taskType,
-            Map<FingerprintComponent, String> components
+        UUID projectId,
+        String contentHash,
+        SemanticTaskType taskType,
+        Map<FingerprintComponent, String> components
     ) {
 
         public FullEvaluationFingerprint {
@@ -192,10 +184,10 @@ public final class PushSemanticCacheContracts {
         @Override
         public String toString() {
             return "FullEvaluationFingerprint[projectId=" + projectId
-                    + ", taskType=" + taskType
-                    + ", digest=" + digest()
-                    + ", content=[HASH_REDACTED]"
-                    + ", components=[VERSIONED_MANIFEST_REDACTED]]";
+                + ", taskType=" + taskType
+                + ", digest=" + digest()
+                + ", content=[HASH_REDACTED]"
+                + ", components=[VERSIONED_MANIFEST_REDACTED]]";
         }
     }
 
@@ -214,27 +206,27 @@ public final class PushSemanticCacheContracts {
     }
 
     private static Map<FingerprintComponent, String> canonicalComponents(
-            Map<FingerprintComponent, String> source
+        Map<FingerprintComponent, String> source
     ) {
         if (source == null) {
             throw new IllegalArgumentException(
-                    "fingerprint components are required"
+                "fingerprint components are required"
             );
         }
         EnumMap<FingerprintComponent, String> canonical =
-                new EnumMap<>(FingerprintComponent.class);
+            new EnumMap<>(FingerprintComponent.class);
         for (FingerprintComponent component : FingerprintComponent.values()) {
             if (!source.containsKey(component)) {
                 throw new IllegalArgumentException(
-                        "missing fingerprint component " + component
+                    "missing fingerprint component " + component
                 );
             }
             canonical.put(component, component.normalize(source.get(component)));
         }
         if (source.size() != FingerprintComponent.values().length
-                || source.keySet().stream().anyMatch(Objects::isNull)) {
+            || source.keySet().stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException(
-                    "fingerprint component registry must be exact"
+                "fingerprint component registry must be exact"
             );
         }
         return Collections.unmodifiableMap(canonical);
@@ -244,24 +236,24 @@ public final class PushSemanticCacheContracts {
         String token = requiredToken(value, "locale", 35);
         if (token.contains("_")) {
             throw new IllegalArgumentException(
-                    "locale must use a BCP 47 language tag"
+                "locale must use a BCP 47 language tag"
             );
         }
         try {
             Locale locale = new Locale.Builder()
-                    .setLanguageTag(token)
-                    .build();
+                .setLanguageTag(token)
+                .build();
             String canonical = locale.toLanguageTag();
             if (canonical.equals("und") || locale.getLanguage().isEmpty()) {
                 throw new IllegalArgumentException(
-                        "locale must use a supported BCP 47 language tag"
+                    "locale must use a supported BCP 47 language tag"
                 );
             }
             return canonical;
         } catch (java.util.IllformedLocaleException exception) {
             throw new IllegalArgumentException(
-                    "locale must use a strict BCP 47 language tag",
-                    exception
+                "locale must use a strict BCP 47 language tag",
+                exception
             );
         }
     }
@@ -270,13 +262,13 @@ public final class PushSemanticCacheContracts {
         String source = requiredToken(value, "code", 80);
         if (!source.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}")) {
             throw new IllegalArgumentException(
-                    "fingerprint code is invalid"
+                "fingerprint code is invalid"
             );
         }
         String token = source.toUpperCase(Locale.ROOT);
         if (!token.matches("[A-Z0-9][A-Z0-9_.:-]{0,79}")) {
             throw new IllegalArgumentException(
-                    "fingerprint code is invalid"
+                "fingerprint code is invalid"
             );
         }
         return token;
@@ -286,7 +278,7 @@ public final class PushSemanticCacheContracts {
         String token = requiredToken(value, "version", 160);
         if (!token.matches("[A-Za-z0-9][A-Za-z0-9._:+/@-]{0,159}")) {
             throw new IllegalArgumentException(
-                    "fingerprint version is invalid"
+                "fingerprint version is invalid"
             );
         }
         return token;
@@ -294,51 +286,51 @@ public final class PushSemanticCacheContracts {
 
     private static String canonicalHash(String value, String field) {
         String token = requiredToken(value, field, 71).toLowerCase(
-                Locale.ROOT
+            Locale.ROOT
         );
         if (token.startsWith("sha256:")) {
             token = token.substring("sha256:".length());
         }
         if (!token.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    field + " must be a lowercase SHA-256 digest"
+                field + " must be a lowercase SHA-256 digest"
             );
         }
         return token;
     }
 
     private static String canonicalUnsignedInteger(
-            String value,
-            String field
+        String value,
+        String field
     ) {
         try {
             long parsed = Long.parseLong(requiredToken(value, field, 20));
             if (parsed < 0) {
                 throw new IllegalArgumentException(
-                        field + " must be unsigned"
+                    field + " must be unsigned"
                 );
             }
             return Long.toString(parsed);
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException(
-                    field + " must be an integer",
-                    exception
+                field + " must be an integer",
+                exception
             );
         }
     }
 
     private static String canonicalSignedInteger(
-            String value,
-            String field
+        String value,
+        String field
     ) {
         try {
             return Long.toString(Long.parseLong(
-                    requiredToken(value, field, 20)
+                requiredToken(value, field, 20)
             ));
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException(
-                    field + " must be an integer",
-                    exception
+                field + " must be an integer",
+                exception
             );
         }
     }
@@ -346,47 +338,47 @@ public final class PushSemanticCacheContracts {
     private static String canonicalDecimal(String value, String field) {
         try {
             java.math.BigDecimal parsed = new java.math.BigDecimal(
-                    requiredToken(value, field, 40)
+                requiredToken(value, field, 40)
             ).stripTrailingZeros();
             if (parsed.precision() > 24
-                    || Math.abs((long) parsed.scale()) > 18) {
+                || Math.abs((long) parsed.scale()) > 18) {
                 throw new IllegalArgumentException(
-                        field + " exceeds the bounded decimal contract"
+                    field + " exceeds the bounded decimal contract"
                 );
             }
             return parsed.signum() == 0 ? "0" : parsed.toPlainString();
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException(
-                    field + " must be a decimal",
-                    exception
+                field + " must be a decimal",
+                exception
             );
         }
     }
 
     private static String canonicalBoolean(String value, String field) {
         String token = requiredToken(value, field, 5).toLowerCase(
-                Locale.ROOT
+            Locale.ROOT
         );
         if (!token.equals("true") && !token.equals("false")) {
             throw new IllegalArgumentException(
-                    field + " must be a boolean"
+                field + " must be a boolean"
             );
         }
         return token;
     }
 
     private static String requiredToken(
-            String value,
-            String field,
-            int maximum
+        String value,
+        String field,
+        int maximum
     ) {
         if (value == null
-                || value.isBlank()
-                || !value.equals(value.trim())
-                || value.length() > maximum
-                || value.codePoints().anyMatch(Character::isISOControl)) {
+            || value.isBlank()
+            || !value.equals(value.trim())
+            || value.length() > maximum
+            || value.codePoints().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException(
-                    field + " is required and bounded"
+                field + " is required and bounded"
             );
         }
         return value;
@@ -395,9 +387,9 @@ public final class PushSemanticCacheContracts {
     private static void update(MessageDigest digest, String value) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         digest.update(
-                ByteBuffer.allocate(Integer.BYTES)
-                        .putInt(bytes.length)
-                        .array()
+            ByteBuffer.allocate(Integer.BYTES)
+                .putInt(bytes.length)
+                .array()
         );
         digest.update(bytes);
     }
@@ -407,8 +399,8 @@ public final class PushSemanticCacheContracts {
             return MessageDigest.getInstance("SHA-256");
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "SHA-256 is unavailable",
-                    exception
+                "SHA-256 is unavailable",
+                exception
             );
         }
     }

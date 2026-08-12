@@ -25,6 +25,7 @@ interface AppDetailsDrawerProps {
   headerActions?: ReactNode;
   headerClassName?: string;
   footerClassName?: string;
+  drawerClassName?: string;
   expanded?: boolean;
   variant?: 'default' | 'peek';
   restoreFocusTarget?: () => HTMLElement | null;
@@ -45,6 +46,7 @@ export const AppDetailsDrawer = ({
   headerActions,
   headerClassName,
   footerClassName,
+  drawerClassName,
   expanded = false,
   variant = 'default',
   restoreFocusTarget,
@@ -145,6 +147,7 @@ export const AppDetailsDrawer = ({
           styles.nonModalDrawer,
           variant === 'peek' ? styles.peekDrawer : '',
           variant === 'peek' && expanded ? styles.peekDrawerExpanded : '',
+          drawerClassName,
         ].filter(Boolean).join(' ')}
       >
         {content}
@@ -161,6 +164,7 @@ export const AppDetailsDrawer = ({
       modalType={modalType}
       aria-label={ariaLabel ?? (typeof title === 'string' ? title : undefined)}
       onOpenChange={(_, data) => onOpenChange(data.open)}
+      className={drawerClassName}
     >
       {content}
     </OverlayDrawer>

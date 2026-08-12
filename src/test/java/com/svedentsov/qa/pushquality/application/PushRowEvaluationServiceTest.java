@@ -309,8 +309,7 @@ class PushRowEvaluationServiceTest {
                 "push-semantic-initial-prompts-v1",
                 "push-semantic-rubrics-v1",
                 "gpt-oss-20b-local-v1",
-                "e".repeat(64),
-                "push-remediation-v1"
+                "e".repeat(64)
         );
     }
 

@@ -1,6 +1,11 @@
 import React from 'react';
 import { Button, Select } from '@fluentui/react-components';
-import { AgentGroupCostDto, AgentGroupCostTrendPointDto, ModelComparisonRowDto } from '../../types';
+import {
+  AgentGroupCostDto,
+  AgentGroupCostTrendPointDto,
+  ModelComparisonRowDto,
+  ObservabilityGranularity,
+} from '../../types';
 import { Panel } from '../molecules/Panel';
 import { AgentGroupCostChart } from '../charts/AgentGroupCostChart';
 import { ModelComparisonTable } from '../tables/ModelComparisonTable';
@@ -10,8 +15,8 @@ interface AgentGroupsAndModelsSectionProps {
   agentGroupCost: AgentGroupCostDto[];
   agentGroupCostTrend: AgentGroupCostTrendPointDto[];
   modelComparison: ModelComparisonRowDto[];
-  granularity: 'hour' | 'day' | 'week';
-  onGranularityChange: (value: 'hour' | 'day' | 'week') => void;
+  granularity: ObservabilityGranularity;
+  onGranularityChange: (value: ObservabilityGranularity) => void;
   isLoading?: boolean;
   errorMessage?: string | null;
   onRetry?: () => void;
@@ -33,7 +38,7 @@ export const AgentGroupsAndModelsSection: React.FC<AgentGroupsAndModelsSectionPr
   const groupAction = (
     <Select
       value={granularity}
-      onChange={(_, data) => onGranularityChange(data.value as 'hour' | 'day' | 'week')}
+      onChange={(_, data) => onGranularityChange(data.value as ObservabilityGranularity)}
       aria-label="Группировка стоимости по группам"
     >
       <option value="hour">По часам</option>

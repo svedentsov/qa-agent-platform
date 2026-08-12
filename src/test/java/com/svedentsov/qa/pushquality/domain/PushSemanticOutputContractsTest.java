@@ -1,9 +1,6 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.RemediationAction;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.RemediationConstraint;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.RemediationStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimExtractOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimItemResult;
@@ -14,7 +11,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ItemResu
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.LanguageDimension;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.LanguageDimensionSignal;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.LanguageRelationOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.RemediationSelection;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorOutcome;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
@@ -138,37 +134,6 @@ class PushSemanticOutputContractsTest {
                 VerificationDecision.ACCEPT,
                 VerificationReason.EVIDENCE_DOES_NOT_SUPPORT_RULE
         )).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void remediationSelectionCannotCarryFreeTextOrIncompleteAction() {
-        assertThat(RemediationSelection.class.getRecordComponents())
-                .extracting(component -> component.getName())
-                .containsExactly(
-                        "status",
-                        "reasonCode",
-                        "actionCode",
-                        "targetFields",
-                        "constraintCodes"
-                )
-                .doesNotContain("guidance", "rewrite", "source", "verdict");
-        assertThatThrownBy(() -> new RemediationSelection(
-                RemediationStatus.AVAILABLE,
-                null,
-                RemediationAction.FIX_LANGUAGE_OR_GRAMMAR,
-                List.of(SemanticContentField.TITLE),
-                List.of()
-        )).isInstanceOf(IllegalArgumentException.class);
-
-        var valid = new RemediationSelection(
-                RemediationStatus.AVAILABLE,
-                null,
-                RemediationAction.FIX_LANGUAGE_OR_GRAMMAR,
-                List.of(SemanticContentField.TITLE),
-                List.of(RemediationConstraint.DO_NOT_AUTO_APPLY)
-        );
-        assertThat(valid.actionCode())
-                .isEqualTo(RemediationAction.FIX_LANGUAGE_OR_GRAMMAR);
     }
 
     @Test

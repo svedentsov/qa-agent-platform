@@ -34,7 +34,6 @@ class PushUnicodeAndProviderRulesTest {
         assertThat(finding.severity()).isEqualTo(Severity.CRITICAL);
         assertThat(finding.hardGate()).isTrue();
         assertThat(finding.ruleCode()).isEqualTo("PROVIDER_HARD_LIMIT_EXCEEDED");
-        assertThat(finding.remediationActionCode()).isEqualTo("SHORTEN_TO_PROVIDER_LIMIT");
         assertThat(finding.details().get("violations").toString())
                 .contains("TITLE_GRAPHEMES")
                 .contains("PAYLOAD_UTF8_BYTES");

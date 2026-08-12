@@ -32,16 +32,16 @@ public final class PushEvaluationBatchPorts {
     }
 
     public record EvaluationBatchStageCommand(
-            UUID batchId,
-            UUID projectId,
-            UUID runId,
-            String leaseOwner,
-            UUID leaseToken,
-            int previousCheckpoint,
-            int nextCheckpoint,
-            int rowCount,
-            String payloadHash,
-            String canonicalPayload
+        UUID batchId,
+        UUID projectId,
+        UUID runId,
+        String leaseOwner,
+        UUID leaseToken,
+        int previousCheckpoint,
+        int nextCheckpoint,
+        int rowCount,
+        String payloadHash,
+        String canonicalPayload
     ) {
 
         public EvaluationBatchStageCommand {
@@ -51,38 +51,38 @@ public final class PushEvaluationBatchPorts {
             leaseOwner = required(leaseOwner, "leaseOwner", 160);
             Objects.requireNonNull(leaseToken, "leaseToken");
             if (previousCheckpoint < 0
-                    || nextCheckpoint <= previousCheckpoint
-                    || rowCount != nextCheckpoint - previousCheckpoint
-                    || rowCount > 500) {
+                || nextCheckpoint <= previousCheckpoint
+                || rowCount != nextCheckpoint - previousCheckpoint
+                || rowCount > 500) {
                 throw new IllegalArgumentException(
-                        "invalid evaluation batch checkpoint range"
+                    "invalid evaluation batch checkpoint range"
                 );
             }
             if (payloadHash == null
-                    || !payloadHash.matches("[0-9a-f]{64}")) {
+                || !payloadHash.matches("[0-9a-f]{64}")) {
                 throw new IllegalArgumentException(
-                        "payloadHash must be SHA-256"
+                    "payloadHash must be SHA-256"
                 );
             }
             if (canonicalPayload == null || canonicalPayload.isBlank()) {
                 throw new IllegalArgumentException(
-                        "canonicalPayload is required"
+                    "canonicalPayload is required"
                 );
             }
         }
     }
 
     public record StagedEvaluationBatch(
-            UUID batchId,
-            UUID projectId,
-            UUID runId,
-            int previousCheckpoint,
-            int nextCheckpoint,
-            int rowCount,
-            String payloadHash,
-            boolean replay,
-            Instant createdAt,
-            Instant expiresAt
+        UUID batchId,
+        UUID projectId,
+        UUID runId,
+        int previousCheckpoint,
+        int nextCheckpoint,
+        int rowCount,
+        String payloadHash,
+        boolean replay,
+        Instant createdAt,
+        Instant expiresAt
     ) {
 
         public StagedEvaluationBatch {
@@ -90,41 +90,41 @@ public final class PushEvaluationBatchPorts {
             Objects.requireNonNull(projectId, "projectId");
             Objects.requireNonNull(runId, "runId");
             if (previousCheckpoint < 0
-                    || nextCheckpoint <= previousCheckpoint
-                    || rowCount != nextCheckpoint - previousCheckpoint
-                    || rowCount > 500) {
+                || nextCheckpoint <= previousCheckpoint
+                || rowCount != nextCheckpoint - previousCheckpoint
+                || rowCount > 500) {
                 throw new IllegalArgumentException(
-                        "invalid staged evaluation batch range"
+                    "invalid staged evaluation batch range"
                 );
             }
             if (payloadHash == null
-                    || !payloadHash.matches("[0-9a-f]{64}")) {
+                || !payloadHash.matches("[0-9a-f]{64}")) {
                 throw new IllegalArgumentException(
-                        "payloadHash must be SHA-256"
+                    "payloadHash must be SHA-256"
                 );
             }
             Objects.requireNonNull(createdAt, "createdAt");
             Objects.requireNonNull(expiresAt, "expiresAt");
             if (expiresAt.isBefore(createdAt)) {
                 throw new IllegalArgumentException(
-                        "staged evaluation batch expiry is invalid"
+                    "staged evaluation batch expiry is invalid"
                 );
             }
         }
     }
 
     public record BatchCommitReceipt(
-            UUID batchId,
-            UUID projectId,
-            UUID runId,
-            int previousCheckpoint,
-            int nextCheckpoint,
-            int promotedRows,
-            boolean replay,
-            Duration lockWait,
-            Duration transactionDuration,
-            Duration leaseRemaining,
-            Instant promotedAt
+        UUID batchId,
+        UUID projectId,
+        UUID runId,
+        int previousCheckpoint,
+        int nextCheckpoint,
+        int promotedRows,
+        boolean replay,
+        Duration lockWait,
+        Duration transactionDuration,
+        Duration leaseRemaining,
+        Instant promotedAt
     ) {
 
         public BatchCommitReceipt {
@@ -132,21 +132,21 @@ public final class PushEvaluationBatchPorts {
             Objects.requireNonNull(projectId, "projectId");
             Objects.requireNonNull(runId, "runId");
             if (previousCheckpoint < 0
-                    || nextCheckpoint <= previousCheckpoint
-                    || promotedRows != nextCheckpoint - previousCheckpoint
-                    || promotedRows > 500) {
+                || nextCheckpoint <= previousCheckpoint
+                || promotedRows != nextCheckpoint - previousCheckpoint
+                || promotedRows > 500) {
                 throw new IllegalArgumentException(
-                        "invalid evaluation batch commit receipt"
+                    "invalid evaluation batch commit receipt"
                 );
             }
             lockWait = nonNegative(lockWait, "lockWait");
             transactionDuration = nonNegative(
-                    transactionDuration,
-                    "transactionDuration"
+                transactionDuration,
+                "transactionDuration"
             );
             leaseRemaining = nonNegative(
-                    leaseRemaining,
-                    "leaseRemaining"
+                leaseRemaining,
+                "leaseRemaining"
             );
             Objects.requireNonNull(promotedAt, "promotedAt");
         }
@@ -161,13 +161,13 @@ public final class PushEvaluationBatchPorts {
     }
 
     private static String required(
-            String value,
-            String name,
-            int maximumLength
+        String value,
+        String name,
+        int maximumLength
     ) {
         if (value == null
-                || value.isBlank()
-                || value.trim().length() > maximumLength) {
+            || value.isBlank()
+            || value.trim().length() > maximumLength) {
             throw new IllegalArgumentException(name + " is required and bounded");
         }
         return value.trim();

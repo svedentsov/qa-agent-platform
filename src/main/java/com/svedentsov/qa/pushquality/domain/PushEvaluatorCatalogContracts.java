@@ -22,10 +22,8 @@ import java.util.UUID;
  */
 public final class PushEvaluatorCatalogContracts {
 
-    public static final String CONTRACT_VERSION =
-        "push-evaluator-catalog-api-v1";
-    public static final String CATALOG_VERSION =
-        "push-evaluator-catalog-ru-v1";
+    public static final String CONTRACT_VERSION = "push-evaluator-catalog-api-v1";
+    public static final String CATALOG_VERSION = "push-evaluator-catalog-ru-v1";
 
     private PushEvaluatorCatalogContracts() {
     }
@@ -86,6 +84,7 @@ public final class PushEvaluatorCatalogContracts {
         String policyDigest,
         String evaluatorCode,
         UUID evaluatorVersionId,
+        UUID sourceTemplateVersionId,
         String definitionDigest
     ) {
 
@@ -434,11 +433,7 @@ public final class PushEvaluatorCatalogContracts {
         String deterministicImplementationVersion,
         String semanticTaskType,
         String promptView,
-        boolean executableCodeExposed,
-        @com.fasterxml.jackson.annotation.JsonInclude(
-            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL
-        )
-        RulePromptCardSummary rulePromptCard
+        boolean executableCodeExposed
     ) {
 
         public EvaluatorImplementation {
@@ -455,68 +450,6 @@ public final class PushEvaluatorCatalogContracts {
             if (executableCodeExposed) {
                 throw new IllegalArgumentException(
                     "Evaluator implementation code must remain server-owned"
-                );
-            }
-        }
-    }
-
-    /**
-     * Safe, non-executable view of one server-owned semantic rule card.
-     */
-    public record RulePromptCardSummary(
-        String cardVersion,
-        String cardDigest,
-        String promptCompilerVersion,
-        String developmentExampleSetDigest,
-        String objective,
-        List<String> applicability,
-        List<String> violationCriteria,
-        List<String> compliantCriteria,
-        List<String> exclusions,
-        List<String> exceptions,
-        List<String> requiredContext,
-        MissingContextOutcome missingContextOutcome,
-        int developmentExampleCount
-    ) {
-
-        public RulePromptCardSummary {
-            cardVersion = required(cardVersion, "cardVersion");
-            cardDigest = digest(cardDigest, "cardDigest");
-            promptCompilerVersion = required(
-                promptCompilerVersion,
-                "promptCompilerVersion"
-            );
-            developmentExampleSetDigest = digest(
-                developmentExampleSetDigest,
-                "developmentExampleSetDigest"
-            );
-            objective = required(objective, "objective");
-            applicability = immutableRequired(
-                applicability,
-                "applicability"
-            );
-            violationCriteria = immutableRequired(
-                violationCriteria,
-                "violationCriteria"
-            );
-            compliantCriteria = immutableRequired(
-                compliantCriteria,
-                "compliantCriteria"
-            );
-            exclusions = immutableRequired(exclusions, "exclusions");
-            exceptions = immutableRequired(exceptions, "exceptions");
-            requiredContext = immutableRequired(
-                requiredContext,
-                "requiredContext"
-            );
-            missingContextOutcome = Objects.requireNonNull(
-                missingContextOutcome,
-                "missingContextOutcome"
-            );
-            if (developmentExampleCount < 0
-                || developmentExampleCount > 5) {
-                throw new IllegalArgumentException(
-                    "Development example count is invalid"
                 );
             }
         }

@@ -11,6 +11,7 @@ public record CostPerformanceDashboardResponse(
         List<KpiCardDto> kpis,
         List<TrendPointDto> costTrend,
         List<TrendPointDto> latencyTrend,
+        List<SemanticUsageTrendPointDto> semanticUsageTrend,
         List<AgentGroupCostDto> agentGroupCost,
         List<AgentGroupCostTrendDto> agentGroupCostTrend,
         List<ModelComparisonRowDto> modelComparison,
@@ -50,6 +51,14 @@ public record CostPerformanceDashboardResponse(
             Double value,
             Double secondaryValue,
             Double compareValue
+    ) {
+    }
+
+    @Builder
+    public record SemanticUsageTrendPointDto(
+            Instant timestamp,
+            long calls,
+            long tokens
     ) {
     }
 

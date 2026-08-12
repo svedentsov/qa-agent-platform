@@ -1,4 +1,7 @@
 .workspace {
+  --density-gap: 8px;
+  --page-side-padding: 16px;
+
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -14,9 +17,45 @@
   margin-inline: var(--page-side-padding);
 }
 
+@media (min-width: 960px) {
+  .workspace[data-drawer-visible='true'] :global(.data-table-frame) {
+    margin-inline-end: calc(
+      var(--page-side-padding)
+      + clamp(520px, 50vw, 880px)
+      + var(--density-gap)
+    );
+  }
+}
+
 .workspace :global([data-suppress-restored-focus-ring='true']:focus-visible) {
   outline: none !important;
   box-shadow: none !important;
+}
+
+.evaluatorWorkspaceDrawer {
+  --evaluator-workspace-gap: 8px;
+  --evaluator-workspace-side-padding: 16px;
+
+  top: var(--evaluator-workspace-gap) !important;
+  right: var(--evaluator-workspace-side-padding) !important;
+  bottom: var(--evaluator-workspace-gap) !important;
+  height: auto !important;
+  max-height: calc(100vh - (2 * var(--evaluator-workspace-gap)));
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 12px;
+  box-shadow: -12px 0 32px -16px rgb(2 8 23 / 30%);
+}
+
+@media (max-width: 767px) {
+  .evaluatorWorkspaceDrawer {
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    height: 100vh !important;
+    max-height: 100vh;
+    border-radius: 0;
+    box-shadow: none;
+  }
 }
 
 .nameCell,
@@ -72,7 +111,7 @@
 .badges {
   display: flex;
   min-width: 0;
-  justify-content: center !important;
+  justify-content: flex-start !important;
   flex-wrap: wrap;
   gap: 5px;
 }
@@ -80,8 +119,8 @@
 .drawerContent {
   display: grid;
   min-width: 0;
-  gap: 20px;
-  padding: 14px 16px 28px;
+  gap: 16px;
+  padding: 16px 16px 24px;
 }
 
 .drawerSectionNavigationRow {
@@ -94,7 +133,6 @@
   height: 48px;
   min-height: 48px;
   align-items: stretch;
-  border-bottom: 1px solid hsl(var(--border-subtle));
   background: hsl(var(--background));
 }
 
@@ -196,6 +234,7 @@
   flex: 0 1 auto;
   grid-auto-flow: column;
   grid-template-rows: auto auto;
+  column-gap: 16px;
   margin: 0;
   overflow: hidden;
 }
@@ -203,8 +242,7 @@
 .evaluatorHeaderParameters dt,
 .evaluatorHeaderParameters dd {
   min-width: 0;
-  padding-inline: 10px;
-  border-left: 1px solid hsl(var(--border-subtle));
+  padding-inline: 0;
 }
 
 .evaluatorHeaderParameters dt {
@@ -229,7 +267,8 @@
   min-height: var(--app-page-header-height) !important;
   justify-content: center !important;
   padding-block: 0 !important;
-  padding-inline: var(--app-page-header-padding-inline) !important;
+  padding-inline: 16px !important;
+  border-bottom: 0 !important;
 }
 
 .evaluatorDrawerFooter {
@@ -237,7 +276,7 @@
   height: var(--app-page-header-height);
   min-height: var(--app-page-header-height);
   padding-block: 0;
-  padding-inline: var(--app-page-header-padding-inline);
+  padding-inline: 16px;
 }
 
 .peekCard {
@@ -739,8 +778,8 @@
   }
 
   .drawerContent {
-    padding-right: 12px;
-    padding-left: 12px;
+    padding-right: 16px;
+    padding-left: 16px;
   }
 
   .definitionGrid {

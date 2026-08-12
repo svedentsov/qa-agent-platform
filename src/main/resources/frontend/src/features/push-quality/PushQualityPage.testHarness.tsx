@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { RouterProvider } from '../../hooks/useRouter';
 import { createQueryClient } from '../../queryClient';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
+import * as testCaseApi from '../tms/api/testCaseApi';
 import * as pushApi from './api';
 import { PushQualityPage } from './PushQualityPage';
 import type {
@@ -25,6 +26,11 @@ const confirmActionMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/components/confirmation/confirmAction', () => ({
   confirmAction: confirmActionMock,
+}));
+
+vi.mock('../tms/api/testCaseApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../tms/api/testCaseApi')>()),
+  getProjects: vi.fn(),
 }));
 
 vi.mock('./api', () => ({
@@ -51,14 +57,6 @@ vi.mock('./api', () => ({
     const query = new URLSearchParams(filters);
     return `/api/v1/push-evaluations/${runId}/dashboard?${query}`;
   },
-  getPushStructuredExportUrl: (
-    runId: string,
-    filters: Record<string, string> = {},
-  ) => {
-    const query = new URLSearchParams(filters);
-    return `/api/v1/push-evaluations/${runId}`
-      + `/export/structured-remediations?${query}`;
-  },
   getPushHumanSummaryUrl: (
     runId: string,
     filters: Record<string, string> = {},
@@ -76,6 +74,7 @@ vi.mock('./api', () => ({
   getPushRowDetail: vi.fn(),
   getTokenCosts: vi.fn(),
   listPushEvaluationHistory: vi.fn(),
+  listPushEvaluationHistoryAcrossProjects: vi.fn(),
   listPushEvaluationProjects: vi.fn(),
   listPushEvaluationProfiles: vi.fn(),
   rescorePushEvaluation: vi.fn(),
@@ -341,14 +340,6 @@ const sourceRowDetail: PushRowDetail = {
   displayMetrics: {},
   dimensions: {},
   findings: [],
-  improvementPlan: {
-    status: 'NOT_APPLICABLE',
-    reasonCode: null,
-    summary: null,
-    orderedFindingIds: [],
-    generatedRewriteAvailable: false,
-    definitionVersion: 'push-remediation-v1',
-  },
   corpus: {
     status: 'AVAILABLE',
     basisRunId: null,
@@ -367,7 +358,6 @@ const sourceRowDetail: PushRowDetail = {
     rubricVersion: null,
     modelCapabilityProfileVersion: null,
     modelFingerprint: null,
-    recommendationPolicyVersion: null,
     sourceSha256: 'a'.repeat(64),
     configFingerprint: 'b'.repeat(64),
     evaluatedAt: '2026-07-28T00:05:00Z',
@@ -448,7 +438,7 @@ const openRunTab = async (
     | 'Строки файла'
     | 'Сравнение',
 ) => {
-  fireEvent.click(await screen.findByRole('tab', { name }));
+  fireEvent.click(await screen.findByRole('link', { name }));
 };
 
 const waitForUploadReady = async () => {
@@ -466,9 +456,12 @@ beforeEach(() => {
   localStorage.removeItem('table-settings-push-quality-history');
   localStorage.removeItem('table-settings-push-quality-source-rows');
   localStorage.removeItem('table-settings-push-quality-source-rows-v2');
-  window.history.replaceState({}, '', '/ai-agent-testing/push-quality');
+  window.history.replaceState({}, '', '/ai-agent-testing/push-quality/audits');
   useTestCasesStore.getState().setSelectedProjectId(null);
   vi.mocked(pushApi.listPushEvaluationProjects).mockResolvedValue([project]);
+  vi.mocked(testCaseApi.getProjects).mockImplementation(async () => (
+    await pushApi.listPushEvaluationProjects()
+  ) as Awaited<ReturnType<typeof testCaseApi.getProjects>>);
   vi.mocked(pushApi.getTokenCosts).mockResolvedValue({
     inputCostPer1k: 0.001,
     outputCostPer1k: 0.003,
@@ -480,6 +473,19 @@ beforeEach(() => {
     totalItems: 1,
     totalPages: 1,
     items: [historyItem],
+  });
+  vi.mocked(pushApi.listPushEvaluationHistoryAcrossProjects).mockResolvedValue({
+    projectId: 'all',
+    page: 0,
+    size: 50,
+    totalItems: 1,
+    totalPages: 1,
+    failedProjectIds: [],
+    items: [{
+      ...historyItem,
+      projectId: project.id,
+      projectName: project.name,
+    }],
   });
   vi.mocked(pushApi.getPushScoreExplanation).mockResolvedValue({
     contractVersion: 'push-score-explanation-v1',

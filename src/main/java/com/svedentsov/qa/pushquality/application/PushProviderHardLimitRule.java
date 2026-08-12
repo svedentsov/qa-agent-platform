@@ -97,7 +97,6 @@ public final class PushProviderHardLimitRule implements PushDeterministicRule {
             affected.stream()
                 .map(field -> evidence(context, field))
                 .toList(),
-            "SHORTEN_TO_PROVIDER_LIMIT",
             Map.of(
                 "providerFamily", limits.providerFamily(),
                 "providerProfileVersion", limits.profileVersion(),

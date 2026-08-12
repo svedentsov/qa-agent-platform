@@ -433,6 +433,58 @@ class PushSemanticStageRuntimePolicyTest {
     }
 
     @Test
+    void coordinatorTerminalizesInterruptedAttemptWithoutLostPermit() {
+        InMemoryAttemptPort port = new InMemoryAttemptPort();
+        PushSemanticStageRuntimeCoordinator coordinator = coordinator(
+                port,
+                new PushSemanticCircuitBreaker()
+        );
+        PushSemanticStageAttempt running = attempt(1).start(
+                NOW.plusMillis(10)
+        );
+        port.value.set(running);
+
+        PushSemanticStageAttempt recovered = coordinator.recoverInterrupted(
+                running,
+                NOW.plusMillis(60)
+        ).block();
+
+        assertThat(recovered).isNotNull();
+        assertThat(recovered.status())
+                .isEqualTo(AttemptStatus.RETRYABLE_FAILURE);
+        assertThat(recovered.failureReason())
+                .isEqualTo(FailureReason.UNKNOWN_RUNTIME_FAILURE);
+        assertThat(recovered.completedAt()).isEqualTo(NOW.plusMillis(60));
+        assertThat(port.value.get()).isEqualTo(recovered);
+    }
+
+    @Test
+    void coordinatorRepairsCompletedAttemptFromDurableReplay() {
+        InMemoryAttemptPort port = new InMemoryAttemptPort();
+        PushSemanticStageRuntimeCoordinator coordinator = coordinator(
+                port,
+                new PushSemanticCircuitBreaker()
+        );
+        PushSemanticStageAttempt running = attempt(1).start(
+                NOW.plusMillis(10)
+        );
+        port.value.set(running);
+
+        PushSemanticStageAttempt recovered = coordinator.recoverCompleted(
+                running,
+                hash(9),
+                NOW.plusMillis(60)
+        ).block();
+
+        assertThat(recovered).isNotNull();
+        assertThat(recovered.status()).isEqualTo(AttemptStatus.COMPLETED);
+        assertThat(recovered.outputFingerprint()).isEqualTo(hash(9));
+        assertThat(recovered.failureReason()).isNull();
+        assertThat(recovered.completedAt()).isEqualTo(NOW.plusMillis(60));
+        assertThat(port.value.get()).isEqualTo(recovered);
+    }
+
+    @Test
     void coordinatorTerminalizesRejectedDurableReservation() {
         InMemoryAttemptPort port = new InMemoryAttemptPort();
         PushSemanticStageRuntimeCoordinator coordinator =
@@ -610,7 +662,6 @@ class PushSemanticStageRuntimePolicyTest {
                 hash(3),
                 "gpt-oss-20b-local-v1",
                 hash(4),
-                "push-remediation-v1",
                 PushSemanticBatchSanitizer.VERSION,
                 "content-only-v1"
         );
@@ -673,6 +724,7 @@ class PushSemanticStageRuntimePolicyTest {
                 return new BudgetSnapshot(
                         NOW,
                         1,
+                        0,
                         120,
                         0,
                         0,
@@ -727,6 +779,7 @@ class PushSemanticStageRuntimePolicyTest {
                 return new BudgetSnapshot(
                         NOW,
                         19,
+                        0,
                         32_000,
                         0,
                         0,

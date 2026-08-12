@@ -7,28 +7,30 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 
-/** Fail-closed public projection of persisted evaluator result envelopes. */
+/**
+ * Fail-closed public projection of persisted evaluator result envelopes.
+ */
 final class PushEvaluatorResultExportProjection {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int MAX_RESULTS = 1_000;
     private static final List<String> TEXT_FIELDS = List.of(
-            "evaluatorCode",
-            "evaluatorVersionId",
-            "definitionDigest",
-            "familyCode",
-            "taskType",
-            "status",
-            "resultSchemaVersion",
-            "outcomeCode",
-            "safeSummaryCode",
-            "decisionAuthority"
+        "evaluatorCode",
+        "evaluatorVersionId",
+        "definitionDigest",
+        "familyCode",
+        "taskType",
+        "status",
+        "resultSchemaVersion",
+        "outcomeCode",
+        "safeSummaryCode",
+        "decisionAuthority"
     );
     private static final List<String> NUMBER_FIELDS = List.of(
-            "evaluatorVersion",
-            "score",
-            "scoreContribution",
-            "penaltyContribution"
+        "evaluatorVersion",
+        "score",
+        "scoreContribution",
+        "penaltyContribution"
     );
 
     private PushEvaluatorResultExportProjection() {
@@ -41,9 +43,9 @@ final class PushEvaluatorResultExportProjection {
         try {
             JsonNode source = JSON.readTree(rawResults);
             if (source == null || !source.isArray()
-                    || source.size() > MAX_RESULTS) {
+                || source.size() > MAX_RESULTS) {
                 throw new IllegalArgumentException(
-                        "Evaluator export results must be a bounded array"
+                    "Evaluator export results must be a bounded array"
                 );
             }
             ArrayNode projection = JSON.createArrayNode();
@@ -55,8 +57,8 @@ final class PushEvaluatorResultExportProjection {
             throw exception;
         } catch (Exception exception) {
             throw new IllegalArgumentException(
-                    "Evaluator export results are invalid",
-                    exception
+                "Evaluator export results are invalid",
+                exception
             );
         }
     }
@@ -64,7 +66,7 @@ final class PushEvaluatorResultExportProjection {
     private static ObjectNode project(JsonNode source) {
         if (!source.isObject()) {
             throw new IllegalArgumentException(
-                    "Evaluator export result must be an object"
+                "Evaluator export result must be an object"
             );
         }
         ObjectNode target = JSON.createObjectNode();
@@ -75,10 +77,10 @@ final class PushEvaluatorResultExportProjection {
     }
 
     private static void copy(
-            JsonNode source,
-            ObjectNode target,
-            List<String> names,
-            ScalarType expectedType
+        JsonNode source,
+        ObjectNode target,
+        List<String> names,
+        ScalarType expectedType
     ) {
         for (String name : names) {
             JsonNode value = source.get(name);
@@ -87,7 +89,7 @@ final class PushEvaluatorResultExportProjection {
             }
             if (!value.isNull() && !expectedType.matches(value)) {
                 throw new IllegalArgumentException(
-                        "Evaluator export field has invalid type: " + name
+                    "Evaluator export field has invalid type: " + name
                 );
             }
             target.set(name, value.deepCopy());

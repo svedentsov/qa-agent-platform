@@ -1,11 +1,7 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.PushCorrectedRunPort;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.AdmissionCommand;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.CorrectionSource;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.CreatedRun;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.ReplayQuery;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
+import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import org.springframework.http.HttpStatus;

@@ -692,22 +692,6 @@ const FindingCard: React.FC<{
         <summary>Доказательства</summary>
         <pre>{jsonText(finding.evidence)}</pre>
       </details>
-      <div className={styles.remediation}>
-        <h3>Как улучшить?</h3>
-        <p>
-          {finding.remediation.guidance
-            ?? (finding.remediation.reasonCode
-              ? reasonText(finding.remediation.reasonCode)
-              : null)
-            ?? 'Рекомендация недоступна'}
-        </p>
-        {finding.remediation.actionCode && (
-          <code>{finding.remediation.actionCode}</code>
-        )}
-        {finding.remediation.requiresExternalFact && (
-          <span>Нужен внешний подтверждённый факт</span>
-        )}
-      </div>
       <div className={styles.inlineActions}>
         <Button
           appearance="secondary"
@@ -1037,138 +1021,6 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
       )}
     </div>
   </article>
-  );
-};
-
-const ImprovementPlanSection: React.FC<{ detail: PushRowDetail }> = ({
-  detail,
-}) => {
-  const plan = detail.improvementPlan;
-  const byId = new Map(detail.findings.map((finding) => [
-    finding.id,
-    finding,
-  ]));
-  return (
-    <article className={styles.panel}>
-      <div className={styles.panelHeading}>
-        <div>
-          <span>Только ручное исправление</span>
-          <h2>Как улучшить</h2>
-        </div>
-        <strong data-plan-status={plan.status}>
-          {pushMachineValueLabel(plan.status)}
-        </strong>
-      </div>
-      {plan.summary && <p className={styles.planSummary}>{plan.summary}</p>}
-      {plan.reasonCode && (
-        <p className={styles.planReason}>
-          Причина: {reasonText(plan.reasonCode)}
-        </p>
-      )}
-      <MessageBar intent="warning">
-        <MessageBarBody>
-          Готовый переписанный текст не генерируется и не применяется
-          автоматически. Текст меняет человек, после чего нужна новая
-          неизменяемая оценка.
-        </MessageBarBody>
-      </MessageBar>
-      {plan.orderedFindingIds.length === 0 ? (
-        <p className={styles.empty}>
-          {plan.status === 'NOT_APPLICABLE'
-            ? 'Изменения для этой версии не требуются.'
-            : 'Безопасные шаги недоступны; используйте код причины и ручную проверку.'}
-        </p>
-      ) : (
-        <ol className={styles.planList}>
-          {plan.orderedFindingIds.map((findingId) => {
-            const finding = byId.get(findingId);
-            if (!finding) {
-              return (
-                <li key={findingId}>
-                  <strong>Замечание недоступно в текущей проекции</strong>
-                  <code>{findingId}</code>
-                </li>
-              );
-            }
-            const remediation = finding.remediation;
-            return (
-              <li key={findingId}>
-                <div className={styles.planItemHeading}>
-                  <div>
-                    <strong>{finding.ruleCode}</strong>
-                    <span>
-                      {pushMachineValueLabel(finding.severity)}
-                      {' · '}{pushMachineValueLabel(remediation.status)}
-                    </span>
-                  </div>
-                  <code>{remediation.actionCode ?? 'NO_SAFE_ACTION'}</code>
-                </div>
-                <p>
-                  {remediation.guidance
-                    ?? (remediation.reasonCode
-                      ? reasonText(remediation.reasonCode)
-                      : null)
-                    ?? 'Рекомендация недоступна'}
-                </p>
-                {remediation.reasonCode && (
-                  <p className={styles.planReason}>
-                    Причина: {reasonText(remediation.reasonCode)}
-                  </p>
-                )}
-                <dl className={styles.definitionList}>
-                  <div>
-                    <dt>Поля</dt>
-                    <dd>
-                      {remediation.targetFields.length > 0
-                        ? remediation.targetFields.join(', ')
-                        : 'не указаны'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Внешний факт</dt>
-                    <dd>
-                      {remediation.requiresExternalFact
-                        ? 'требуется подтверждение'
-                        : 'не требуется'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Источник / проверка</dt>
-                    <dd>
-                      {remediation.source
-                        ? pushMachineValueLabel(remediation.source)
-                        : 'Нет данных'}
-                      {' / '}
-                      {remediation.validationStatus
-                        ? pushMachineValueLabel(
-                          remediation.validationStatus,
-                        )
-                        : 'Нет данных'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Версия определения</dt>
-                    <dd>
-                      {remediation.definitionVersion ?? 'Нет данных'}
-                    </dd>
-                  </div>
-                </dl>
-                <details>
-                  <summary>Ограничения действия</summary>
-                  <pre>{jsonText(remediation.constraints)}</pre>
-                </details>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      <span className={styles.contractVersion}>
-        Контракт {plan.definitionVersion}
-        {' · готовый текст: '}{plan.generatedRewriteAvailable
-          ? 'доступен'
-          : 'запрещён'}
-      </span>
-    </article>
   );
 };
 
@@ -1700,7 +1552,7 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
       }
       breadcrumbFileHref={`/ai-agent-testing/push-quality/${encodeURIComponent(runId)}?view=overview`}
       onProjectChange={(nextProjectId) => navigate(
-        `/ai-agent-testing/push-quality${
+        `/ai-agent-testing/push-quality/audits${
           nextProjectId
             ? `?projectId=${encodeURIComponent(nextProjectId)}`
             : ''
@@ -2049,7 +1901,6 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
 
             <section className={styles.contentRichColumns}>
               <SemanticProvenance detail={detail} />
-              <ImprovementPlanSection detail={detail} />
             </section>
 
             {parentEvaluationId && (
@@ -2615,7 +2466,7 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
             />
           </label>
           {!editedContentChanged && (
-            <p className={styles.planReason}>
+            <p className={styles.editHint}>
               Измените заголовок или описание: оценка того же текста
               запускается отдельным действием.
             </p>
@@ -2643,7 +2494,6 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
               onRecover={recoverCommand}
             />
           )}
-          {detail && <ImprovementPlanSection detail={detail} />}
         </form>
       </AppDetailsDrawer>
       </div>

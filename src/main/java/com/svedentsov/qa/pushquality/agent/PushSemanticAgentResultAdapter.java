@@ -21,68 +21,67 @@ import java.util.UUID;
 @Component
 public final class PushSemanticAgentResultAdapter {
 
-    public static final String INVALID_RESULT =
-            "SEMANTIC_AGENT_RESULT_INVALID";
+    public static final String INVALID_RESULT = "SEMANTIC_AGENT_RESULT_INVALID";
 
     private static final Set<String> LEGACY_SUCCESS_KEYS = Set.of(
-            "semanticExecutionId",
-            "semanticBatchId",
-            "semanticTaskType",
-            "stageResultId",
-            "outputFingerprint",
-            "resultCount",
-            "replay",
-            "securedRequestDigest",
-            "sourceSecuredRequestDigest",
-            "providerOutputDigest",
-            "providerReasoningDiscarded",
-            "inputTokens",
-            "outputTokens",
-            "cacheStatus",
-            "evaluationFingerprint",
-            "cacheSourceExecutionId",
-            "cacheSourceStageAttemptId"
+        "semanticExecutionId",
+        "semanticBatchId",
+        "semanticTaskType",
+        "stageResultId",
+        "outputFingerprint",
+        "resultCount",
+        "replay",
+        "securedRequestDigest",
+        "sourceSecuredRequestDigest",
+        "providerOutputDigest",
+        "providerReasoningDiscarded",
+        "inputTokens",
+        "outputTokens",
+        "cacheStatus",
+        "evaluationFingerprint",
+        "cacheSourceExecutionId",
+        "cacheSourceStageAttemptId"
     );
     private static final Set<String> SUCCESS_KEYS = withUsageStatus(
-            LEGACY_SUCCESS_KEYS
+        LEGACY_SUCCESS_KEYS
     );
     private static final Set<String> LEGACY_FAILURE_KEYS = Set.of(
-            "failureCode",
-            "retryable"
+        "failureCode",
+        "retryable"
     );
     private static final Set<String> LEGACY_FAILURE_USAGE_KEYS = Set.of(
-            "failureCode",
-            "retryable",
-            "inputTokens",
-            "outputTokens"
+        "failureCode",
+        "retryable",
+        "inputTokens",
+        "outputTokens"
     );
     private static final Set<String> FAILURE_KEYS = Set.of(
-            "failureCode",
-            "retryable",
-            "usageConfirmed",
-            "inputTokens",
-            "outputTokens"
+        "failureCode",
+        "retryable",
+        "usageConfirmed",
+        "inputTokens",
+        "outputTokens"
     );
 
     public Result adapt(AgentResult result) {
         if (result == null
-                || !PushMessageSemanticEvaluatorAgent.AGENT_NAME.equals(
-                result.agentName()
+            || !PushMessageSemanticEvaluatorAgent.AGENT_NAME.equals(
+            result.agentName()
         )) {
             throw new IllegalArgumentException(
-                    "semantic agent returned an invalid result envelope"
+                "semantic agent returned an invalid result envelope"
             );
         }
         Map<String, Object> details = result.details() == null
-                ? Map.of()
-                : result.details();
+            ? Map.of()
+            : result.details();
         try {
             return switch (result.status()) {
                 case SUCCESS -> success(details);
                 case FAILURE -> failure(details);
                 case PENDING -> details.isEmpty()
-                        ? Result.pending()
-                        : invalid();
+                    ? Result.pending()
+                    : invalid();
             };
         } catch (RuntimeException ignored) {
             return invalid();
@@ -98,46 +97,46 @@ public final class PushSemanticAgentResultAdapter {
         int inputTokens = integer(details, "inputTokens");
         int outputTokens = integer(details, "outputTokens");
         CacheStatus cacheStatus = enumValue(
-                details,
-                "cacheStatus",
-                CacheStatus.class
+            details,
+            "cacheStatus",
+            CacheStatus.class
         );
         boolean usageConfirmed = current
-                ? bool(details, "usageConfirmed")
-                : cacheStatus != CacheStatus.REUSED
-                && (inputTokens > 0 || outputTokens > 0);
+            ? bool(details, "usageConfirmed")
+            : cacheStatus != CacheStatus.REUSED
+              && (inputTokens > 0 || outputTokens > 0);
         return Result.succeeded(new SuccessDetails(
-                uuid(details, "semanticExecutionId", false),
-                uuid(details, "semanticBatchId", false),
-                enumValue(
-                        details,
-                        "semanticTaskType",
-                        SemanticTaskType.class
-                ),
-                uuid(details, "stageResultId", false),
-                hash(details, "outputFingerprint"),
-                integer(details, "resultCount"),
-                bool(details, "replay"),
-                hash(details, "securedRequestDigest"),
-                hash(details, "sourceSecuredRequestDigest"),
-                hash(details, "providerOutputDigest"),
-                bool(details, "providerReasoningDiscarded"),
-                new TokenUsage(
-                        inputTokens,
-                        outputTokens,
-                        usageConfirmed
-                ),
-                cacheStatus,
-                hash(details, "evaluationFingerprint"),
-                uuid(details, "cacheSourceExecutionId", true),
-                uuid(details, "cacheSourceStageAttemptId", true)
+            uuid(details, "semanticExecutionId", false),
+            uuid(details, "semanticBatchId", false),
+            enumValue(
+                details,
+                "semanticTaskType",
+                SemanticTaskType.class
+            ),
+            uuid(details, "stageResultId", false),
+            hash(details, "outputFingerprint"),
+            integer(details, "resultCount"),
+            bool(details, "replay"),
+            hash(details, "securedRequestDigest"),
+            hash(details, "sourceSecuredRequestDigest"),
+            hash(details, "providerOutputDigest"),
+            bool(details, "providerReasoningDiscarded"),
+            new TokenUsage(
+                inputTokens,
+                outputTokens,
+                usageConfirmed
+            ),
+            cacheStatus,
+            hash(details, "evaluationFingerprint"),
+            uuid(details, "cacheSourceExecutionId", true),
+            uuid(details, "cacheSourceStageAttemptId", true)
         ));
     }
 
     private static Result failure(Map<String, Object> details) {
         boolean current = details.keySet().equals(FAILURE_KEYS);
         boolean legacyUsage = details.keySet().equals(
-                LEGACY_FAILURE_USAGE_KEYS
+            LEGACY_FAILURE_USAGE_KEYS
         );
         boolean legacy = details.keySet().equals(LEGACY_FAILURE_KEYS);
         if (!current && !legacyUsage && !legacy) {
@@ -146,24 +145,24 @@ public final class PushSemanticAgentResultAdapter {
         int inputTokens = legacy ? 0 : integer(details, "inputTokens");
         int outputTokens = legacy ? 0 : integer(details, "outputTokens");
         boolean usageConfirmed = current
-                ? bool(details, "usageConfirmed")
-                : legacyUsage;
+            ? bool(details, "usageConfirmed")
+            : legacyUsage;
         return Result.failed(new FailureDetails(
-                text(details, "failureCode"),
-                bool(details, "retryable"),
-                new TokenUsage(
-                        inputTokens,
-                        outputTokens,
-                        usageConfirmed
-                )
+            text(details, "failureCode"),
+            bool(details, "retryable"),
+            new TokenUsage(
+                inputTokens,
+                outputTokens,
+                usageConfirmed
+            )
         ));
     }
 
     private static Result invalid() {
         return Result.failed(new FailureDetails(
-                INVALID_RESULT,
-                false,
-                TokenUsage.unavailable()
+            INVALID_RESULT,
+            false,
+            TokenUsage.unavailable()
         ));
     }
 
@@ -174,8 +173,8 @@ public final class PushSemanticAgentResultAdapter {
     }
 
     private static String text(
-            Map<String, Object> details,
-            String key
+        Map<String, Object> details,
+        String key
     ) {
         Object value = details.get(key);
         if (!(value instanceof String text) || text.isBlank()) {
@@ -185,8 +184,8 @@ public final class PushSemanticAgentResultAdapter {
     }
 
     private static String hash(
-            Map<String, Object> details,
-            String key
+        Map<String, Object> details,
+        String key
     ) {
         String value = text(details, key);
         if (!value.matches("[0-9a-f]{64}")) {
@@ -196,8 +195,8 @@ public final class PushSemanticAgentResultAdapter {
     }
 
     private static int integer(
-            Map<String, Object> details,
-            String key
+        Map<String, Object> details,
+        String key
     ) {
         Object value = details.get(key);
         if (!(value instanceof Integer integer) || integer < 0) {
@@ -207,8 +206,8 @@ public final class PushSemanticAgentResultAdapter {
     }
 
     private static boolean bool(
-            Map<String, Object> details,
-            String key
+        Map<String, Object> details,
+        String key
     ) {
         Object value = details.get(key);
         if (!(value instanceof Boolean bool)) {
@@ -218,9 +217,9 @@ public final class PushSemanticAgentResultAdapter {
     }
 
     private static UUID uuid(
-            Map<String, Object> details,
-            String key,
-            boolean nullable
+        Map<String, Object> details,
+        String key,
+        boolean nullable
     ) {
         Object raw = details.get(key);
         if (raw == null && nullable) {
@@ -235,16 +234,16 @@ public final class PushSemanticAgentResultAdapter {
     }
 
     private static <E extends Enum<E>> E enumValue(
-            Map<String, Object> details,
-            String key,
-            Class<E> type
+        Map<String, Object> details,
+        String key,
+        Class<E> type
     ) {
         return Enum.valueOf(type, text(details, key));
     }
 
     private static IllegalArgumentException invalidField(String key) {
         return new IllegalArgumentException(
-                "semantic agent result field is invalid: " + key
+            "semantic agent result field is invalid: " + key
         );
     }
 }

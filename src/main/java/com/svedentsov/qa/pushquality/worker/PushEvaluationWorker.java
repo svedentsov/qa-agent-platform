@@ -1,11 +1,15 @@
 package com.svedentsov.qa.pushquality.worker;
 
-import com.svedentsov.qa.pushquality.application.port.worker.PushEvaluationStageProcessor;
-import com.svedentsov.qa.pushquality.application.port.worker.PushEvaluationWorkPort;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceOutcome;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceStatus;
+import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.*;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.DiagnosticContext;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Operation;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Stage;
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.WorkerKind;
+import com.svedentsov.qa.pushquality.application.port.worker.PushEvaluationStageProcessor;
+import com.svedentsov.qa.pushquality.application.port.worker.PushEvaluationWorkPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationStateMachine;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationStateMachine.Event;
@@ -13,16 +17,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJ
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageFailure;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageOutcome;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualityOperationalMetrics;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.BatchVerdict;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.EvaluationStage;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.FindingSeverity;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.OperationStatus;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.RuleFamily;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.RunMetricStatus;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualitySafeTelemetry;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.DiagnosticContext;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Operation;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Stage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

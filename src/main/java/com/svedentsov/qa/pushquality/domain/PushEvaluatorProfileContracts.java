@@ -22,12 +22,9 @@ import java.util.UUID;
  */
 public final class PushEvaluatorProfileContracts {
 
-    public static final String PROFILE_SCHEMA_VERSION =
-        "push-evaluation-profile-configurable-v1";
-    public static final String PUBLICATION_VERSION =
-        "push-evaluator-profile-v1-publication-v1";
-    public static final String RUNTIME_CONFIGURATION_VERSION =
-        "push-evaluator-profile-runtime-v1";
+    public static final String PROFILE_SCHEMA_VERSION = "push-evaluation-profile-configurable-v1";
+    public static final String PUBLICATION_VERSION = "push-evaluator-profile-v1-publication-v1";
+    public static final String RUNTIME_CONFIGURATION_VERSION = "push-evaluator-profile-runtime-v1";
 
     private PushEvaluatorProfileContracts() {
     }
@@ -169,8 +166,7 @@ public final class PushEvaluatorProfileContracts {
         boolean semanticMaterialRequired
     ) {
 
-        public static final String LINEAGE_VERSION =
-            "push-evaluator-composite-prompt-v1";
+        public static final String LINEAGE_VERSION = "push-evaluator-composite-prompt-v1";
         private static final String VERSION_PREFIX = "evaluator-set:";
 
         public EvaluatorPromptLineage {

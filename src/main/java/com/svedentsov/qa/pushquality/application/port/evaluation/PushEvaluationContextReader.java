@@ -7,27 +7,29 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.UUID;
 
-/** Reads immutable input context required by an evaluation stage. */
+/**
+ * Reads immutable input context required by an evaluation stage.
+ */
 public interface PushEvaluationContextReader {
 
     Mono<EvaluationContext> loadEvaluationContext(UUID projectId, UUID runId);
 
     default Mono<Boolean> verifyPersistedCorrection(
-            EvaluationContext context
+        EvaluationContext context
     ) {
         return Mono.just(false);
     }
 
     default Mono<EvaluationContext> loadCompletedEvaluationContext(
-            UUID projectId,
-            UUID runId
+        UUID projectId,
+        UUID runId
     ) {
         return Mono.empty();
     }
 
     default Mono<EvaluationContext> loadAggregationContext(
-            UUID projectId,
-            UUID runId
+        UUID projectId,
+        UUID runId
     ) {
         return Mono.empty();
     }

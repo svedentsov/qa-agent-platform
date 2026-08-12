@@ -24,16 +24,14 @@ import java.util.UUID;
 @Component
 public final class PushSemanticExecutionApprovalGuard {
 
-    public static final String WORKLOAD_IDENTITY =
-            "pushquality-semantic-workload";
+    public static final String WORKLOAD_IDENTITY = "pushquality-semantic-workload";
     public static final String APPROVAL_ID_KEY = "approvalId";
-    public static final String SEMANTIC_CACHE_POLICY_KEY =
-            "semanticCachePolicy";
+    public static final String SEMANTIC_CACHE_POLICY_KEY = "semanticCachePolicy";
 
     private final PushSemanticExecutionApprovalPort approvals;
 
     public PushSemanticExecutionApprovalGuard(
-            PushSemanticExecutionApprovalPort approvals
+        PushSemanticExecutionApprovalPort approvals
     ) {
         this.approvals = Objects.requireNonNull(approvals, "approvals");
     }
@@ -41,14 +39,14 @@ public final class PushSemanticExecutionApprovalGuard {
     public Mono<ApprovedInvocation> authorize(Command command) {
         Objects.requireNonNull(command, "command");
         return approvals.requireActive(
-                        command.approvalId(),
-                        command.batchAccess()
-                )
-                .thenReturn(new ApprovedInvocation(
-                        command.approvalId(),
-                        command.semanticExecutionId(),
-                        securedContext(command)
-                ));
+                command.approvalId(),
+                command.batchAccess()
+            )
+            .thenReturn(new ApprovedInvocation(
+                command.approvalId(),
+                command.semanticExecutionId(),
+                securedContext(command)
+            ));
     }
 
     /**
@@ -60,8 +58,8 @@ public final class PushSemanticExecutionApprovalGuard {
      * authority field between the outer invocation and the private read.</p>
      */
     public Mono<ExecutionAuthority> reauthorize(
-            AgentContext context,
-            PushSemanticBatchAccess batchAccess
+        AgentContext context,
+        PushSemanticBatchAccess batchAccess
     ) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(batchAccess, "batchAccess");
@@ -69,62 +67,62 @@ public final class PushSemanticExecutionApprovalGuard {
         AgentContext normalized;
         try {
             normalized = withoutVerifiedPipelineEnvelope(
-                    context,
-                    command
+                context,
+                command
             );
         } catch (IllegalArgumentException exception) {
             return Mono.error(exception);
         }
         if (!securedContext(command).equals(normalized)) {
             return Mono.error(new IllegalArgumentException(
-                    "semantic execution context binding is invalid"
+                "semantic execution context binding is invalid"
             ));
         }
         return approvals.requireActive(
-                        command.approvalId(),
-                        batchAccess
-                )
-                .thenReturn(new ExecutionAuthority(
-                        command.approvalId(),
-                        command.semanticExecutionId(),
-                        batchAccess,
-                        command.semanticCachePolicy()
-                ));
+                command.approvalId(),
+                batchAccess
+            )
+            .thenReturn(new ExecutionAuthority(
+                command.approvalId(),
+                command.semanticExecutionId(),
+                batchAccess,
+                command.semanticCachePolicy()
+            ));
     }
 
     private static AgentContext withoutVerifiedPipelineEnvelope(
-            AgentContext context,
-            Command command
+        AgentContext context,
+        Command command
     ) {
         Map<String, Object> payload = new LinkedHashMap<>(
-                context.payload()
+            context.payload()
         );
         Object idempotencyKey = payload.remove(
-                StepIdempotencyGuard.IDEMPOTENCY_KEY
+            StepIdempotencyGuard.IDEMPOTENCY_KEY
         );
         Object workflowKey = payload.remove(
-                StepIdempotencyGuard.WORKFLOW_STEP_IDEMPOTENCY_KEY
+            StepIdempotencyGuard.WORKFLOW_STEP_IDEMPOTENCY_KEY
         );
         Object workflowStepId = payload.remove("workflowStepId");
         if (idempotencyKey == null
-                && workflowKey == null
-                && workflowStepId == null) {
+            && workflowKey == null
+            && workflowStepId == null) {
             return context;
         }
         String agent = PushMessageSemanticEvaluatorAgent.AGENT_NAME;
         String expectedKey = command.semanticExecutionId()
-                + ":" + agent + ":" + agent;
+            + ":" + agent + ":" + agent;
         if (!expectedKey.equals(idempotencyKey)
-                || !expectedKey.equals(workflowKey)
-                || !agent.equals(workflowStepId)) {
+            || !expectedKey.equals(workflowKey)
+            || !agent.equals(workflowStepId)) {
             throw new IllegalArgumentException(
-                    "semantic execution pipeline envelope is invalid"
+                "semantic execution pipeline envelope is invalid"
             );
         }
         return new AgentContext(
-                context.sessionId(),
-                context.traceId(),
-                payload
+            context.sessionId(),
+            context.traceId(),
+            payload
         );
     }
 
@@ -134,84 +132,84 @@ public final class PushSemanticExecutionApprovalGuard {
         business.put("runId", access.runId().toString());
         business.put("projectId", access.projectId().toString());
         business.put(
-                "semanticBatchId",
-                access.semanticBatchId().toString()
+            "semanticBatchId",
+            access.semanticBatchId().toString()
         );
         business.put("semanticTaskType", access.taskType().name());
         business.put(
-                "evaluationSubjectType",
-                access.evaluationSubjectType().name()
+            "evaluationSubjectType",
+            access.evaluationSubjectType().name()
         );
         business.put(
-                "evaluationSubjectId",
-                access.evaluationSubjectId().toString()
+            "evaluationSubjectId",
+            access.evaluationSubjectId().toString()
         );
         business.put(
-                "evaluationProfileVersion",
-                access.versions().evaluationProfileVersion()
+            "evaluationProfileVersion",
+            access.versions().evaluationProfileVersion()
         );
         business.put(
-                "configFingerprint",
-                access.configFingerprint()
+            "configFingerprint",
+            access.configFingerprint()
         );
         business.put(
-                SEMANTIC_CACHE_POLICY_KEY,
-                command.semanticCachePolicy().name()
+            SEMANTIC_CACHE_POLICY_KEY,
+            command.semanticCachePolicy().name()
         );
 
         RequestIdentity identity = RequestIdentity.serverFixed(
-                WORKLOAD_IDENTITY,
-                WORKLOAD_IDENTITY,
-                List.of(),
-                List.of(
-                        PushMessageSemanticEvaluatorAgent
-                                .EXECUTE_PERMISSION
-                ),
-                List.of(access.projectId().toString()),
-                List.of()
+            WORKLOAD_IDENTITY,
+            WORKLOAD_IDENTITY,
+            List.of(),
+            List.of(
+                PushMessageSemanticEvaluatorAgent
+                    .EXECUTE_PERMISSION
+            ),
+            List.of(access.projectId().toString()),
+            List.of()
         );
         WorkflowAclGrant grant = new WorkflowAclGrant(
-                List.of(
-                        PushMessageSemanticEvaluatorAgent
-                                .EXECUTE_PERMISSION
-                ),
-                List.of(
-                        PushMessageSemanticEvaluatorAgent
-                                .BATCH_READ_SCOPE
-                ),
-                List.of(
-                        PushMessageSemanticEvaluatorAgent
-                                .STAGE_WRITE_SCOPE
-                ),
-                List.of("push-semantic-execution-approval-v1")
+            List.of(
+                PushMessageSemanticEvaluatorAgent
+                    .EXECUTE_PERMISSION
+            ),
+            List.of(
+                PushMessageSemanticEvaluatorAgent
+                    .BATCH_READ_SCOPE
+            ),
+            List.of(
+                PushMessageSemanticEvaluatorAgent
+                    .STAGE_WRITE_SCOPE
+            ),
+            List.of("push-semantic-execution-approval-v1")
         );
         Map<String, Object> secured =
-                WorkflowSecurityContext.applyAuthoritativeIdentity(
-                        business,
-                        identity,
-                        grant
-                );
+            WorkflowSecurityContext.applyAuthoritativeIdentity(
+                business,
+                identity,
+                grant
+            );
         secured.put("mode", "AGENT");
         secured.put(
-                APPROVAL_ID_KEY,
-                command.approvalId().toString()
+            APPROVAL_ID_KEY,
+            command.approvalId().toString()
         );
         return new AgentContext(
-                command.semanticExecutionId(),
-                "push-semantic:" + command.semanticExecutionId(),
-                secured
+            command.semanticExecutionId(),
+            "push-semantic:" + command.semanticExecutionId(),
+            secured
         );
     }
 
     private static Command commandFrom(
-            AgentContext context,
-            PushSemanticBatchAccess batchAccess
+        AgentContext context,
+        PushSemanticBatchAccess batchAccess
     ) {
         UUID executionId = context.sessionId();
         Object approvalValue = context.payload().get(APPROVAL_ID_KEY);
         if (executionId == null || !(approvalValue instanceof String text)) {
             throw new IllegalArgumentException(
-                    "semantic execution approval context is invalid"
+                "semantic execution approval context is invalid"
             );
         }
         try {
@@ -220,31 +218,31 @@ public final class PushSemanticExecutionApprovalGuard {
                 throw new IllegalArgumentException();
             }
             return new Command(
-                    approvalId,
-                    executionId,
-                    batchAccess,
-                    SemanticCachePolicy.valueOf(requiredString(
-                            context,
-                            SEMANTIC_CACHE_POLICY_KEY
-                    ))
+                approvalId,
+                executionId,
+                batchAccess,
+                SemanticCachePolicy.valueOf(requiredString(
+                    context,
+                    SEMANTIC_CACHE_POLICY_KEY
+                ))
             );
         } catch (IllegalArgumentException exception) {
             throw new IllegalArgumentException(
-                    "semantic execution approval context is invalid"
+                "semantic execution approval context is invalid"
             );
         }
     }
 
     private static String requiredString(
-            AgentContext context,
-            String key
+        AgentContext context,
+        String key
     ) {
         Object value = context.payload().get(key);
         if (!(value instanceof String text)
-                || text.isBlank()
-                || !text.equals(text.trim())) {
+            || text.isBlank()
+            || !text.equals(text.trim())) {
             throw new IllegalArgumentException(
-                    "semantic execution context field is invalid"
+                "semantic execution context field is invalid"
             );
         }
         return text;
@@ -260,9 +258,9 @@ public final class PushSemanticExecutionApprovalGuard {
         private final AgentContext context;
 
         private ApprovedInvocation(
-                UUID approvalId,
-                UUID semanticExecutionId,
-                AgentContext context
+            UUID approvalId,
+            UUID semanticExecutionId,
+            AgentContext context
         ) {
             this.approvalId = approvalId;
             this.semanticExecutionId = semanticExecutionId;
@@ -284,9 +282,9 @@ public final class PushSemanticExecutionApprovalGuard {
         @Override
         public String toString() {
             return "ApprovedInvocation[approvalId="
-                    + approvalId
-                    + ", semanticExecutionId=" + semanticExecutionId
-                    + ", context=[REFERENCE_ONLY]]";
+                + approvalId
+                + ", semanticExecutionId=" + semanticExecutionId
+                + ", context=[REFERENCE_ONLY]]";
         }
     }
 
@@ -301,10 +299,10 @@ public final class PushSemanticExecutionApprovalGuard {
         private final SemanticCachePolicy semanticCachePolicy;
 
         private ExecutionAuthority(
-                UUID approvalId,
-                UUID semanticExecutionId,
-                PushSemanticBatchAccess batchAccess,
-                SemanticCachePolicy semanticCachePolicy
+            UUID approvalId,
+            UUID semanticExecutionId,
+            PushSemanticBatchAccess batchAccess,
+            SemanticCachePolicy semanticCachePolicy
         ) {
             this.approvalId = approvalId;
             this.semanticExecutionId = semanticExecutionId;
@@ -331,8 +329,8 @@ public final class PushSemanticExecutionApprovalGuard {
         @Override
         public String toString() {
             return "ExecutionAuthority[approvalId=" + approvalId
-                    + ", semanticExecutionId=" + semanticExecutionId
-                    + ", batchAccess=[REFERENCE_ONLY]]";
+                + ", semanticExecutionId=" + semanticExecutionId
+                + ", batchAccess=[REFERENCE_ONLY]]";
         }
     }
 }

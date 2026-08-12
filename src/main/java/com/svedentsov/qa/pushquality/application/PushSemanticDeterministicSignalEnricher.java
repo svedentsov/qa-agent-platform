@@ -9,7 +9,7 @@ import static com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.S
 /**
  * Adds bounded, server-authored pre-signals for machine-verifiable semantic
  * slices. The signals are prompt input only: they cannot create a finding,
- * severity, verdict or remediation without the normal model and verifier
+ * severity or verdict without the normal model and verifier
  * stages.
  */
 public final class PushSemanticDeterministicSignalEnricher {

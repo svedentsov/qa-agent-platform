@@ -17,15 +17,15 @@ public final class PushConfirmedPiiRule implements PushDeterministicRule {
     public static final String CODE = "PII_CONFIRMED";
     public static final String VERSION = "confirmed-pii-rule-v1";
     private static final Pattern EMAIL = Pattern.compile(
-            "(?iu)(?<![\\p{L}\\p{N}._%+-])"
-                    + "[\\p{L}\\p{N}._%+-]{1,64}@[\\p{L}\\p{N}.-]{1,190}"
-                    + "\\.[\\p{L}]{2,24}(?![\\p{L}\\p{N}._%+-])"
+        "(?iu)(?<![\\p{L}\\p{N}._%+-])"
+            + "[\\p{L}\\p{N}._%+-]{1,64}@[\\p{L}\\p{N}.-]{1,190}"
+            + "\\.[\\p{L}]{2,24}(?![\\p{L}\\p{N}._%+-])"
     );
     private static final Pattern E164 = Pattern.compile(
-            "(?<!\\d)\\+[1-9]\\d{9,14}(?!\\d)"
+        "(?<!\\d)\\+[1-9]\\d{9,14}(?!\\d)"
     );
     private static final Pattern CARD = Pattern.compile(
-            "(?<!\\d)(?:\\d[ -]?){12,18}\\d(?!\\d)"
+        "(?<!\\d)(?:\\d[ -]?){12,18}\\d(?!\\d)"
     );
 
     @Override
@@ -56,37 +56,36 @@ public final class PushConfirmedPiiRule implements PushDeterministicRule {
             return List.of();
         }
         return List.of(new RuleFinding(
-                CODE,
-                VERSION,
-                Severity.CRITICAL,
-                true,
-                false,
-                PushSensitiveSpanSupport.evidence(detected),
-                "REMOVE_OR_MASK_PII",
-                Map.of(
-                        "types", PushSensitiveSpanSupport.kinds(detected),
-                        "occurrenceCount", detected.size()
-                )
+            CODE,
+            VERSION,
+            Severity.CRITICAL,
+            true,
+            false,
+            PushSensitiveSpanSupport.evidence(detected),
+            Map.of(
+                "types", PushSensitiveSpanSupport.kinds(detected),
+                "occurrenceCount", detected.size()
+            )
         ));
     }
 
     private static void collect(
-            Pattern pattern,
-            String kind,
-            com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ContentField field,
-            String text,
-            List<PushSensitiveSpanSupport.DetectedSpan> target,
-            boolean requireLuhn
+        Pattern pattern,
+        String kind,
+        com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ContentField field,
+        String text,
+        List<PushSensitiveSpanSupport.DetectedSpan> target,
+        boolean requireLuhn
     ) {
         Matcher matcher = pattern.matcher(text);
         while (matcher.find()) {
             if (!requireLuhn || luhn(matcher.group())) {
                 target.add(PushSensitiveSpanSupport.span(
-                        field,
-                        text,
-                        matcher.start(),
-                        matcher.end(),
-                        kind
+                    field,
+                    text,
+                    matcher.start(),
+                    matcher.end(),
+                    kind
                 ));
             }
         }

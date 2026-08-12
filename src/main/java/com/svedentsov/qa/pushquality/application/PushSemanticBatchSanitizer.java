@@ -78,7 +78,6 @@ public final class PushSemanticBatchSanitizer {
                 .distinct()
                 .toList();
             case FindingVerifyTaskInput verification -> List.of(verification.item());
-            case RemediationTaskInput remediation -> List.of(remediation.item());
         };
     }
 

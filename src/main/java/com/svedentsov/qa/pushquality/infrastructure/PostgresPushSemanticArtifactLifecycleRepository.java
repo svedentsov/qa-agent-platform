@@ -6,12 +6,7 @@ import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.B
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.PersistedSemanticBatch;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.PersistedSemanticStageResult;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.StageMetadataWriteResult;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactCoordinate;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactKind;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactOrphanCandidate;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactOrphanCursor;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactPathCoordinate;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.StoredSemanticArtifact;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.*;
 import com.svedentsov.qa.pushquality.domain.PushRetentionContracts.ClaimedWork;
 import com.svedentsov.qa.pushquality.domain.PushRetentionContracts.WorkPhase;
 import com.svedentsov.qa.pushquality.domain.PushRetentionContracts.WorkType;

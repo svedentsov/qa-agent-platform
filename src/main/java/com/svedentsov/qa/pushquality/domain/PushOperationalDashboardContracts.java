@@ -16,20 +16,17 @@ import java.util.regex.Pattern;
  */
 public final class PushOperationalDashboardContracts {
 
-    public static final String SCHEMA_VERSION =
-            "push-project-operational-dashboard-v2";
-    public static final String READ_MODEL_VERSION =
-            "push-project-operational-snapshot-v2";
-    public static final String ROLLUP_VERSION =
-            "push-project-operational-rollup-v2";
+    public static final String SCHEMA_VERSION = "push-project-operational-dashboard-v2";
+    public static final String READ_MODEL_VERSION = "push-project-operational-snapshot-v2";
+    public static final String ROLLUP_VERSION = "push-project-operational-rollup-v2";
     public static final int MAX_OBSERVATIONS = 5_000;
 
     private static final Pattern KEY =
-            Pattern.compile("^[a-z][a-z0-9_]{0,79}$");
+        Pattern.compile("^[a-z][a-z0-9_]{0,79}$");
     private static final Pattern CATEGORY =
-            Pattern.compile("^[A-Z0-9][A-Z0-9_./:+-]{0,79}$");
+        Pattern.compile("^[A-Z0-9][A-Z0-9_./:+-]{0,79}$");
     private static final Pattern UNIT =
-            Pattern.compile("^[a-zA-Z0-9_/%.-]{1,40}$");
+        Pattern.compile("^[a-zA-Z0-9_/%.-]{1,40}$");
 
     private PushOperationalDashboardContracts() {
     }
@@ -73,18 +70,18 @@ public final class PushOperationalDashboardContracts {
     }
 
     public record OperationalObservation(
-            GroupKey groupKey,
-            String metricKey,
-            String label,
-            PointKind kind,
-            MetricStatus status,
-            String unit,
-            BigDecimal value,
-            Long numerator,
-            Long denominator,
-            Instant bucketStart,
-            String category,
-            String reasonCode
+        GroupKey groupKey,
+        String metricKey,
+        String label,
+        PointKind kind,
+        MetricStatus status,
+        String unit,
+        BigDecimal value,
+        Long numerator,
+        Long denominator,
+        Instant bucketStart,
+        String category,
+        String reasonCode
     ) {
 
         public OperationalObservation {
@@ -96,47 +93,47 @@ public final class PushOperationalDashboardContracts {
             unit = normalizeUnit(unit);
             if (value != null && value.scale() > 9) {
                 value = value.setScale(
-                        9,
-                        java.math.RoundingMode.HALF_UP
+                    9,
+                    java.math.RoundingMode.HALF_UP
                 );
             }
             if (numerator != null || denominator != null) {
                 if (numerator == null
-                        || denominator == null
-                        || numerator < 0
-                        || denominator < 0
-                        || numerator > denominator) {
+                    || denominator == null
+                    || numerator < 0
+                    || denominator < 0
+                    || numerator > denominator) {
                     throw new IllegalArgumentException(
-                            "numerator/denominator are invalid"
+                        "numerator/denominator are invalid"
                     );
                 }
             }
             if (kind == PointKind.TIME_SERIES) {
                 Objects.requireNonNull(
-                        bucketStart,
-                        "bucketStart is required for TIME_SERIES"
+                    bucketStart,
+                    "bucketStart is required for TIME_SERIES"
                 );
             } else if (bucketStart != null) {
                 throw new IllegalArgumentException(
-                        "bucketStart is allowed only for TIME_SERIES"
+                    "bucketStart is allowed only for TIME_SERIES"
                 );
             }
             if (kind == PointKind.CATEGORY
-                    || kind == PointKind.PERCENTILE) {
+                || kind == PointKind.PERCENTILE) {
                 category = normalizeCategory(category);
             } else if (category != null) {
                 throw new IllegalArgumentException(
-                        "category is allowed only for CATEGORY/PERCENTILE"
+                    "category is allowed only for CATEGORY/PERCENTILE"
                 );
             }
             if (status == MetricStatus.AVAILABLE && value == null) {
                 throw new IllegalArgumentException(
-                        "AVAILABLE observation requires value"
+                    "AVAILABLE observation requires value"
                 );
             }
             if (status != MetricStatus.AVAILABLE && value != null) {
                 throw new IllegalArgumentException(
-                        "Unavailable observation cannot contain value"
+                    "Unavailable observation cannot contain value"
                 );
             }
             if (status == MetricStatus.NOT_AVAILABLE) {
@@ -148,10 +145,10 @@ public final class PushOperationalDashboardContracts {
     }
 
     public record OperationalGroup(
-            GroupKey groupKey,
-            String label,
-            MetricStatus status,
-            List<OperationalObservation> observations
+        GroupKey groupKey,
+        String label,
+        MetricStatus status,
+        List<OperationalObservation> observations
     ) {
 
         public OperationalGroup {
@@ -159,56 +156,56 @@ public final class PushOperationalDashboardContracts {
             label = required(label, "label", 160);
             Objects.requireNonNull(status, "status");
             observations = List.copyOf(
-                    observations == null ? List.of() : observations
+                observations == null ? List.of() : observations
             );
             if (observations.stream().anyMatch(observation ->
-                    observation.groupKey() != groupKey)) {
+                observation.groupKey() != groupKey)) {
                 throw new IllegalArgumentException(
-                        "Operational group contains a foreign observation"
+                    "Operational group contains a foreign observation"
                 );
             }
         }
     }
 
     public record OperationalDashboardResponse(
-            String schemaVersion,
-            String operationalCatalogVersion,
-            String rollupVersion,
-            String readModelVersion,
-            UUID projectId,
-            Instant from,
-            Instant to,
-            Instant asOf,
-            Instant generatedAt,
-            int registeredGroupCount,
-            int presentedGroupCount,
-            List<OperationalGroup> groups
+        String schemaVersion,
+        String operationalCatalogVersion,
+        String rollupVersion,
+        String readModelVersion,
+        UUID projectId,
+        Instant from,
+        Instant to,
+        Instant asOf,
+        Instant generatedAt,
+        int registeredGroupCount,
+        int presentedGroupCount,
+        List<OperationalGroup> groups
     ) {
 
         public OperationalDashboardResponse {
             schemaVersion = required(
-                    schemaVersion,
-                    "schemaVersion",
-                    80
+                schemaVersion,
+                "schemaVersion",
+                80
             );
             operationalCatalogVersion = required(
-                    operationalCatalogVersion,
-                    "operationalCatalogVersion",
-                    80
+                operationalCatalogVersion,
+                "operationalCatalogVersion",
+                80
             );
             rollupVersion = required(
-                    rollupVersion,
-                    "rollupVersion",
-                    80
+                rollupVersion,
+                "rollupVersion",
+                80
             );
             readModelVersion = required(
-                    readModelVersion,
-                    "readModelVersion",
-                    80
+                readModelVersion,
+                "readModelVersion",
+                80
             );
             if (!READ_MODEL_VERSION.equals(readModelVersion)) {
                 throw new IllegalArgumentException(
-                        "Operational dashboard read model is unsupported"
+                    "Operational dashboard read model is unsupported"
                 );
             }
             Objects.requireNonNull(projectId, "projectId");
@@ -217,24 +214,24 @@ public final class PushOperationalDashboardContracts {
             Objects.requireNonNull(asOf, "asOf");
             Objects.requireNonNull(generatedAt, "generatedAt");
             if (!from.isBefore(to)
-                    || asOf.isBefore(from)
-                    || !generatedAt.equals(asOf)) {
+                || asOf.isBefore(from)
+                || !generatedAt.equals(asOf)) {
                 throw new IllegalArgumentException(
-                        "Operational dashboard window is invalid"
+                    "Operational dashboard window is invalid"
                 );
             }
             groups = List.copyOf(groups == null ? List.of() : groups);
             if (registeredGroupCount != GroupKey.values().length
-                    || presentedGroupCount != groups.size()
-                    || groups.size() != GroupKey.values().length) {
+                || presentedGroupCount != groups.size()
+                || groups.size() != GroupKey.values().length) {
                 throw new IllegalArgumentException(
-                        "Operational dashboard group coverage is incomplete"
+                    "Operational dashboard group coverage is incomplete"
                 );
             }
             if (groups.stream().map(OperationalGroup::groupKey)
-                    .distinct().count() != GroupKey.values().length) {
+                .distinct().count() != GroupKey.values().length) {
                 throw new IllegalArgumentException(
-                        "Operational dashboard groups are duplicated"
+                    "Operational dashboard groups are duplicated"
                 );
             }
         }
@@ -273,14 +270,14 @@ public final class PushOperationalDashboardContracts {
     }
 
     private static String required(
-            String value,
-            String field,
-            int maxLength
+        String value,
+        String field,
+        int maxLength
     ) {
         if (value == null
-                || value.isBlank()
-                || value.length() > maxLength
-                || value.chars().anyMatch(Character::isISOControl)) {
+            || value.isBlank()
+            || value.length() > maxLength
+            || value.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException(field + " is invalid");
         }
         return value.trim();

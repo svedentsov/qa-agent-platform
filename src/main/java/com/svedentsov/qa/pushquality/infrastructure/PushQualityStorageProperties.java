@@ -15,14 +15,14 @@ public final class PushQualityStorageProperties {
     private final byte[] encryptionKey;
 
     public PushQualityStorageProperties(
-            @Value("${app.pushquality.storage.root:./data/pushquality}") String root,
-            @Value("${app.pushquality.storage.encryption-key:}") String encryptionKey
+        @Value("${app.pushquality.storage.root:./data/pushquality}") String root,
+        @Value("${app.pushquality.storage.encryption-key:}") String encryptionKey
     ) {
         this.root = Path.of(root).toAbsolutePath().normalize();
         this.encryptionKey = decode(encryptionKey);
         if (this.encryptionKey.length != 0 && this.encryptionKey.length != 32) {
             throw new IllegalStateException(
-                    "Push Quality storage encryption key must be a base64-encoded 256-bit key"
+                "Push Quality storage encryption key must be a base64-encoded 256-bit key"
             );
         }
     }
@@ -34,7 +34,7 @@ public final class PushQualityStorageProperties {
     public byte[] requireEncryptionKey() {
         if (encryptionKey.length != 32) {
             throw new IllegalStateException(
-                    "PUSHQUALITY_STORAGE_ENCRYPTION_KEY must be configured before using Push Quality"
+                "PUSHQUALITY_STORAGE_ENCRYPTION_KEY must be configured before using Push Quality"
             );
         }
         return encryptionKey.clone();
@@ -48,8 +48,8 @@ public final class PushQualityStorageProperties {
             return Base64.getDecoder().decode(value.trim());
         } catch (IllegalArgumentException exception) {
             throw new IllegalStateException(
-                    "Push Quality storage encryption key is not valid base64",
-                    exception
+                "Push Quality storage encryption key is not valid base64",
+                exception
             );
         }
     }

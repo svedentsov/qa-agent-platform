@@ -114,27 +114,7 @@ const detail: PushRowDetail = {
     rationaleCode: 'CONFIRMED_PERSONAL_IDENTIFIER',
     verificationStatus: 'DETERMINISTIC',
     resolution: 'OPEN',
-    remediation: {
-      status: 'AVAILABLE',
-      reasonCode: null,
-      actionCode: 'REMOVE_OR_MASK_PII',
-      targetFields: ['DESCRIPTION'],
-      guidance: 'Удалите персональный идентификатор из текста.',
-      constraints: [],
-      requiresExternalFact: false,
-      source: 'RULE_TEMPLATE',
-      validationStatus: 'VALIDATED',
-      definitionVersion: 'push-remediation-v1',
-    },
   }],
-  improvementPlan: {
-    status: 'AVAILABLE',
-    reasonCode: null,
-    summary: 'Удалите или замаскируйте персональный идентификатор.',
-    orderedFindingIds: ['60000000-0000-0000-0000-000000000001'],
-    generatedRewriteAvailable: false,
-    definitionVersion: 'push-remediation-v1',
-  },
   corpus: {
     status: 'BATCH_COMPUTED',
     basisRunId: '20000000-0000-0000-0000-000000000001',
@@ -153,7 +133,6 @@ const detail: PushRowDetail = {
     rubricVersion: 'rubric-v1',
     modelCapabilityProfileVersion: 'model-cap-v1',
     modelFingerprint: 'model-fingerprint-1',
-    recommendationPolicyVersion: 'recommendation-v1',
     sourceSha256: 'b'.repeat(64),
     configFingerprint: 'c'.repeat(64),
     evaluatedAt: '2026-07-28T00:05:00Z',
@@ -457,8 +436,8 @@ describe('PushQualityRowPage', () => {
       name: 'Предпросмотр на устройстве',
     }))
       .toBeNull();
-    expect(screen.getByRole('heading', { name: 'Как улучшить' }))
-      .toBeTruthy();
+    expect(screen.queryByRole('heading', { name: /Как улучшить/ }))
+      .toBeNull();
     expect(screen.getByRole('heading', {
       name: 'Какие промпты и ответы использовались',
     }))
@@ -469,16 +448,15 @@ describe('PushQualityRowPage', () => {
     expect(screen.queryByText('INSUFFICIENT_CONTEXT')).toBeNull();
     expect(screen.getByText(/не считаются независимыми экспертами/))
       .toBeTruthy();
-    expect(screen.getByText(/Готовый переписанный текст не генерируется/))
-      .toBeTruthy();
+    expect(screen.queryByText(/Готовый переписанный текст не генерируется/))
+      .toBeNull();
     expect(screen.getByRole('link', { name: 'К общей оценке' })
       .getAttribute('href')).toBe(
       `/ai-agent-testing/push-quality/${detail.runId}?projectId=${
         projectId
       }#push-quality-section-score`,
     );
-    expect(screen.getAllByText('REMOVE_OR_MASK_PII').length)
-      .toBeGreaterThan(0);
+    expect(screen.queryByText('REMOVE_OR_MASK_PII')).toBeNull();
     expect(screen.getAllByText(/DETERMINISTIC_BLOCK_IMMUTABLE/).length)
       .toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Отклонить замечание' }))
@@ -843,9 +821,8 @@ describe('PushQualityRowPage', () => {
     ) as HTMLTextAreaElement;
     expect(title.value).toBe(detail.content?.title);
     expect(description.value).toBe(detail.content?.description);
-    expect(screen.getAllByText(
-      'Удалите персональный идентификатор из текста.',
-    ).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Удалите персональный идентификатор из текста.'))
+      .toBeNull();
 
     fireEvent.change(title, {
       target: { value: 'Безопасный заголовок' },

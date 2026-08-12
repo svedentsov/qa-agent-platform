@@ -1,20 +1,16 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.PushSemanticEmbeddingPort;
+import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts;
 import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.EmbeddedContent;
 import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.EmbeddingInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.RuntimeProfile;
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Local Ollama embedding adapter with fail-closed capability pinning.

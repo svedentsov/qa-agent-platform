@@ -10,22 +10,22 @@ import java.util.UUID;
 public interface PushSemanticStageAttemptPort {
 
     Mono<AttemptWriteResult> putQueuedIfAbsent(
-            PushSemanticStageAttempt attempt
+        PushSemanticStageAttempt attempt
     );
 
     Mono<PushSemanticStageAttempt> markRunning(
-            PushSemanticStageAttempt running
+        PushSemanticStageAttempt running
     );
 
     Mono<PushSemanticStageAttempt> finish(
-            PushSemanticStageAttempt terminal
+        PushSemanticStageAttempt terminal
     );
 
     Mono<PushSemanticStageAttempt> find(UUID attemptId);
 
     record AttemptWriteResult(
-            PushSemanticStageAttempt attempt,
-            boolean replay
+        PushSemanticStageAttempt attempt,
+        boolean replay
     ) {
     }
 }

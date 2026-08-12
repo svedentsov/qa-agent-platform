@@ -1,14 +1,9 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort;
+import com.svedentsov.qa.pushquality.application.*;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.PersistedSemanticStageResult;
-import com.svedentsov.qa.pushquality.application.PushSemanticOutputFingerprint;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactCoordinate;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactKind;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivatePayloadCodec;
-import com.svedentsov.qa.pushquality.application.PushSemanticStageResultReadPort;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -27,7 +22,8 @@ import java.util.UUID;
  */
 @Component
 public final class AuthorizedPushSemanticStageResultReadAdapter
-    implements PushSemanticStageResultReadPort {
+    implements PushSemanticStageResultReadPort,
+    PushSemanticStageResultReplayPort {
 
     private static final String HASH_PATTERN = "[0-9a-f]{64}";
 
@@ -105,6 +101,81 @@ public final class AuthorizedPushSemanticStageResultReadAdapter
                 requiredFingerprint,
                 result
             ));
+    }
+
+    @Override
+    public Mono<ReplayReference> find(
+        PushSemanticBatchAccess access,
+        UUID semanticExecutionId,
+        UUID stageAttemptId
+    ) {
+        PushSemanticBatchAccess requiredAccess =
+            Objects.requireNonNull(access, "access");
+        UUID requiredExecutionId = Objects.requireNonNull(
+            semanticExecutionId,
+            "semanticExecutionId"
+        );
+        UUID requiredAttemptId = Objects.requireNonNull(
+            stageAttemptId,
+            "stageAttemptId"
+        );
+        return metadata.findBatch(
+                requiredAccess.projectId(),
+                requiredAccess.semanticBatchId()
+            )
+            .switchIfEmpty(unavailable())
+            .flatMap(batch -> {
+                PushSemanticAccessBinding.requireExact(
+                    requiredAccess,
+                    batch,
+                    clock.instant()
+                );
+                return metadata.findStageResultByAttempt(
+                    requiredAccess.projectId(),
+                    requiredAccess.semanticBatchId(),
+                    requiredExecutionId,
+                    requiredAttemptId
+                );
+            })
+            .flatMap(result -> replayReference(
+                requiredAccess,
+                requiredExecutionId,
+                requiredAttemptId,
+                result
+            ));
+    }
+
+    private static Mono<ReplayReference> replayReference(
+        PushSemanticBatchAccess access,
+        UUID semanticExecutionId,
+        UUID stageAttemptId,
+        PersistedSemanticStageResult result
+    ) {
+        if (!result.projectId().equals(access.projectId())
+            || !result.runId().equals(access.runId())
+            || !result.semanticBatchId().equals(
+            access.semanticBatchId()
+        )
+            || !result.semanticExecutionId().equals(
+            semanticExecutionId
+        )
+            || !result.stageAttemptId().equals(stageAttemptId)
+            || result.taskType() != access.taskType()
+            || !result.configFingerprint().equals(
+            access.configFingerprint()
+        )
+            || !result.outputSchemaVersion().equals(
+            access.versions().outputSchemaVersion()
+        )
+            || result.resultCount()
+            != access.expectedReferences().size()) {
+            return Mono.error(mismatch());
+        }
+        return Mono.just(new ReplayReference(
+            result.stageResultId(),
+            result.outputFingerprint(),
+            result.resultCount()
+        ));
     }
 
     private Mono<PushSemanticTaskOutput> readExact(

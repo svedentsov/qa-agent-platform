@@ -168,9 +168,6 @@ class PushSemanticDeterministicVerificationProjectorTest {
         assertThat(PushSemanticOutputValidator.fingerprintVersion(
                 SemanticTaskType.TONE_SAFETY_CLASSIFY
         )).isEqualTo(PushSemanticOutputValidator.VERSION);
-        assertThat(PushSemanticOutputValidator.fingerprintVersion(
-                SemanticTaskType.REMEDIATION_PLAN
-        )).isEqualTo(PushSemanticOutputValidator.VERSION);
     }
 
     private static void assertAccepted(Object output) {

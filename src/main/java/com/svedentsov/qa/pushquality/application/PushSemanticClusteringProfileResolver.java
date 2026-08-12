@@ -18,42 +18,42 @@ public final class PushSemanticClusteringProfileResolver {
     public Optional<RuntimeProfile> resolve(ProfileDocument document) {
         JsonNode configuration = document.thresholds().path(CONFIG_KEY);
         if (configuration.isMissingNode()
-                || configuration.isNull()
-                || !configuration.path("enabled").asBoolean(false)) {
+            || configuration.isNull()
+            || !configuration.path("enabled").asBoolean(false)) {
             return Optional.empty();
         }
         if (!configuration.isObject()) {
             throw new IllegalArgumentException(
-                    "semantic clustering profile must be an object"
+                "semantic clustering profile must be an object"
             );
         }
         return Optional.of(new RuntimeProfile(
-                text(configuration, "profileVersion"),
-                new ClusteringProfile(
-                        text(configuration, "algorithmVersion"),
-                        text(configuration, "candidateIndexVersion"),
-                        text(configuration, "embeddingVersion"),
-                        text(configuration, "thresholdVersion"),
-                        decimal(configuration, "cosineThreshold"),
-                        integer(
-                                configuration,
-                                "maxCandidatesPerContent"
-                        )
-                ),
-                hash(configuration, "embeddingModelDigest"),
-                text(configuration, "normalizationVersion"),
-                integer(configuration, "dimensions"),
-                integer(configuration, "embeddingBatchSize"),
-                integer(configuration, "candidatePageSize")
+            text(configuration, "profileVersion"),
+            new ClusteringProfile(
+                text(configuration, "algorithmVersion"),
+                text(configuration, "candidateIndexVersion"),
+                text(configuration, "embeddingVersion"),
+                text(configuration, "thresholdVersion"),
+                decimal(configuration, "cosineThreshold"),
+                integer(
+                    configuration,
+                    "maxCandidatesPerContent"
+                )
+            ),
+            hash(configuration, "embeddingModelDigest"),
+            text(configuration, "normalizationVersion"),
+            integer(configuration, "dimensions"),
+            integer(configuration, "embeddingBatchSize"),
+            integer(configuration, "candidatePageSize")
         ));
     }
 
     public void validateCanonicalAlgorithm(RuntimeProfile profile) {
         if (!ANALYSIS_VERSION.equals(
-                profile.analyzerProfile().algorithmVersion()
+            profile.analyzerProfile().algorithmVersion()
         )) {
             throw new IllegalArgumentException(
-                    "semantic clustering algorithm is not canonical"
+                "semantic clustering algorithm is not canonical"
             );
         }
     }
@@ -62,7 +62,7 @@ public final class PushSemanticClusteringProfileResolver {
         JsonNode value = source.get(field);
         if (value == null || !value.isTextual()) {
             throw new IllegalArgumentException(
-                    "semantic clustering " + field + " is required"
+                "semantic clustering " + field + " is required"
             );
         }
         return value.textValue();
@@ -72,9 +72,9 @@ public final class PushSemanticClusteringProfileResolver {
         String value = text(source, field);
         if (!value.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    "semantic clustering "
-                            + field
-                            + " must be a lowercase SHA-256 hash"
+                "semantic clustering "
+                    + field
+                    + " must be a lowercase SHA-256 hash"
             );
         }
         return value;
@@ -84,7 +84,7 @@ public final class PushSemanticClusteringProfileResolver {
         JsonNode value = source.get(field);
         if (value == null || !value.canConvertToInt()) {
             throw new IllegalArgumentException(
-                    "semantic clustering " + field + " is required"
+                "semantic clustering " + field + " is required"
             );
         }
         return value.intValue();
@@ -94,7 +94,7 @@ public final class PushSemanticClusteringProfileResolver {
         JsonNode value = source.get(field);
         if (value == null || !value.isNumber()) {
             throw new IllegalArgumentException(
-                    "semantic clustering " + field + " is required"
+                "semantic clustering " + field + " is required"
             );
         }
         return value.doubleValue();

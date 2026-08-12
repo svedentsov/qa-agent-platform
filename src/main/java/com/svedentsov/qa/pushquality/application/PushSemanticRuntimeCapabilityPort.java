@@ -13,14 +13,14 @@ public interface PushSemanticRuntimeCapabilityPort {
     Mono<RuntimeFacts> inspect(String modelName);
 
     record RuntimeFacts(
-            String runtimeVersion,
-            String modelName,
-            String manifestDigest,
-            String modelFamily,
-            String parameterSize,
-            String quantization,
-            int nativeContextTokens,
-            Set<String> capabilities
+        String runtimeVersion,
+        String modelName,
+        String manifestDigest,
+        String modelFamily,
+        String parameterSize,
+        String quantization,
+        int nativeContextTokens,
+        Set<String> capabilities
     ) {
 
         public RuntimeFacts {
@@ -32,18 +32,18 @@ public interface PushSemanticRuntimeCapabilityPort {
             quantization = required(quantization, "quantization");
             if (nativeContextTokens <= 0) {
                 throw new IllegalArgumentException(
-                        "nativeContextTokens must be positive"
+                    "nativeContextTokens must be positive"
                 );
             }
             capabilities = Set.copyOf(
-                    Objects.requireNonNull(capabilities, "capabilities")
+                Objects.requireNonNull(capabilities, "capabilities")
             );
         }
 
         private static String required(String value, String field) {
             if (value == null || value.isBlank()) {
                 throw new IllegalArgumentException(
-                        field + " must not be blank"
+                    field + " must not be blank"
                 );
             }
             return value.trim();

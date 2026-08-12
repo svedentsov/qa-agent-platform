@@ -27,60 +27,60 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping(
-        "/api/v1/projects/{projectId}/push-quality/reference-snapshots"
+    "/api/v1/projects/{projectId}/push-quality/reference-snapshots"
 )
 public final class PushReferenceSnapshotController {
 
     private final PushReferenceSnapshotService service;
 
     public PushReferenceSnapshotController(
-            PushReferenceSnapshotService service
+        PushReferenceSnapshotService service
     ) {
         this.service = service;
     }
 
     @PostMapping
     public Mono<ResponseEntity<ReferenceSnapshot>> publish(
-            @PathVariable UUID projectId,
-            @Valid @RequestBody PublishReferenceSnapshotRequest request
+        @PathVariable UUID projectId,
+        @Valid @RequestBody PublishReferenceSnapshotRequest request
     ) {
         return service.publish(
-                        projectId,
-                        request.name(),
-                        request.effectiveFrom(),
-                        request.effectiveTo(),
-                        request.payload()
-                )
-                .map(snapshot -> ResponseEntity
-                        .status(HttpStatus.CREATED)
-                        .cacheControl(CacheControl.noStore())
-                        .body(snapshot));
+                projectId,
+                request.name(),
+                request.effectiveFrom(),
+                request.effectiveTo(),
+                request.payload()
+            )
+            .map(snapshot -> ResponseEntity
+                .status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .body(snapshot));
     }
 
     @GetMapping
     public Flux<ReferenceSnapshotSummary> list(
-            @PathVariable UUID projectId
+        @PathVariable UUID projectId
     ) {
         return service.list(projectId);
     }
 
     @GetMapping("/{snapshotId}")
     public Mono<ResponseEntity<ReferenceSnapshot>> get(
-            @PathVariable UUID projectId,
-            @PathVariable UUID snapshotId
+        @PathVariable UUID projectId,
+        @PathVariable UUID snapshotId
     ) {
         return service.get(projectId, snapshotId)
-                .map(snapshot -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .eTag(snapshot.payloadHash())
-                        .body(snapshot));
+            .map(snapshot -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .eTag(snapshot.payloadHash())
+                .body(snapshot));
     }
 
     public record PublishReferenceSnapshotRequest(
-            @NotBlank String name,
-            @NotNull Instant effectiveFrom,
-            @NotNull Instant effectiveTo,
-            @Valid @NotNull ReferenceSnapshotPayload payload
+        @NotBlank String name,
+        @NotNull Instant effectiveFrom,
+        @NotNull Instant effectiveTo,
+        @Valid @NotNull ReferenceSnapshotPayload payload
     ) {
     }
 }

@@ -140,7 +140,7 @@ describe('PushQualityPage results and exports', () => {
       filteredPopulation: 76,
       metrics: [
         scalar('batch_quality_score', 38.4),
-        scalar('review_rows', 62),
+        scalar('review_rows', 2),
         scalar('blocked_rows', 4),
         { ...scalar('exact_duplicate_rate', 0.08), valueType: 'RATE' },
         { ...scalar('near_duplicate_rate', 0.64), valueType: 'RATE' },
@@ -157,7 +157,7 @@ describe('PushQualityPage results and exports', () => {
     expect(summary).toBeTruthy();
     expect(summary?.textContent).toContain('средняя оценка 38,4 из 100');
     expect(summary?.textContent).toContain(
-      'редакторская проверка нужна для 62 из 76 строк',
+      'редакторская проверка нужна для 2 из 76 строк',
     );
     expect(summary?.textContent).toContain('заблокировано 4 строк');
     expect(summary?.textContent).toContain('точные повторы: 8%');
@@ -167,6 +167,21 @@ describe('PushQualityPage results and exports', () => {
     expect(summary?.textContent).toContain(
       'эффективно различных вариантов: 17,5',
     );
+    const reviewRowsAction = within(summary as HTMLElement).getByRole(
+      'button',
+      { name: 'Показать 2 строки, требующие проверки' },
+    );
+
+    fireEvent.click(reviewRowsAction);
+
+    await waitFor(() => expect(pushApi.getPushDashboard).toHaveBeenLastCalledWith(
+      completed.runId,
+      { effectiveVerdict: 'REVIEW' },
+      'opaque-token',
+    ));
+    expect(window.location.hash).toBe('#push-quality-section-sourceRows');
+    expect(new URLSearchParams(window.location.search).get('effectiveVerdict'))
+      .toBe('REVIEW');
   });
 
   it('renders every distribution metric as one compact table row', async () => {

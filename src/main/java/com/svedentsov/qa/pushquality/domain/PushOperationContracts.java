@@ -19,12 +19,14 @@ import java.util.regex.Pattern;
  */
 public final class PushOperationContracts {
 
-    /** Canonical prefix emitted by current Push Quality clients. */
+    /**
+     * Canonical prefix emitted by current Push Quality clients.
+     */
     public static final String KEY_PREFIX = "push-op-v1:";
     private static final Pattern VERSIONED_KEY = Pattern.compile(
-            "^push-op-v1:([a-z][a-z0-9-]{1,39}):g([1-9][0-9]{0,8}):"
-                    + "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"
-                    + "[0-9a-f]{4}-[0-9a-f]{12})$"
+        "^push-op-v1:([a-z][a-z0-9-]{1,39}):g([1-9][0-9]{0,8}):"
+            + "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"
+            + "[0-9a-f]{4}-[0-9a-f]{12})$"
     );
     private static final Pattern SHA_256 = Pattern.compile("^[0-9a-f]{64}$");
 
@@ -56,19 +58,19 @@ public final class PushOperationContracts {
     }
 
     public sealed interface OperationScope permits
-            RunScope,
-            RowCreateScope,
-            RowEvaluationScope,
-            CorrectedRunScope,
-            ExportScope,
-            PersonalizationDecisionScope,
-            DecisionScope {
+        RunScope,
+        RowCreateScope,
+        RowEvaluationScope,
+        CorrectedRunScope,
+        ExportScope,
+        PersonalizationDecisionScope,
+        DecisionScope {
 
         UUID projectId();
     }
 
     public record RunScope(UUID projectId, UUID runId)
-            implements OperationScope {
+        implements OperationScope {
 
         public RunScope {
             Objects.requireNonNull(projectId, "projectId");
@@ -77,9 +79,9 @@ public final class PushOperationContracts {
     }
 
     public record RowCreateScope(
-            UUID projectId,
-            UUID runId,
-            UUID rowId
+        UUID projectId,
+        UUID runId,
+        UUID rowId
     ) implements OperationScope {
 
         public RowCreateScope {
@@ -90,10 +92,10 @@ public final class PushOperationContracts {
     }
 
     public record RowEvaluationScope(
-            UUID projectId,
-            UUID runId,
-            UUID rowId,
-            UUID rowEvaluationId
+        UUID projectId,
+        UUID runId,
+        UUID rowId,
+        UUID rowEvaluationId
     ) implements OperationScope {
 
         public RowEvaluationScope {
@@ -105,10 +107,10 @@ public final class PushOperationContracts {
     }
 
     public record CorrectedRunScope(
-            UUID projectId,
-            UUID parentRunId,
-            UUID rowId,
-            UUID rowEvaluationId
+        UUID projectId,
+        UUID parentRunId,
+        UUID rowId,
+        UUID rowEvaluationId
     ) implements OperationScope {
 
         public CorrectedRunScope {
@@ -120,9 +122,9 @@ public final class PushOperationContracts {
     }
 
     public record ExportScope(
-            UUID projectId,
-            UUID runId,
-            String requester
+        UUID projectId,
+        UUID runId,
+        String requester
     ) implements OperationScope {
 
         public ExportScope {
@@ -134,13 +136,13 @@ public final class PushOperationContracts {
         @Override
         public String toString() {
             return "ExportScope[projectId=" + projectId
-                    + ", runId=" + runId + ", requester=[REDACTED]]";
+                + ", runId=" + runId + ", requester=[REDACTED]]";
         }
     }
 
     public record DecisionScope(
-            UUID projectId,
-            UUID decisionId
+        UUID projectId,
+        UUID decisionId
     ) implements OperationScope {
 
         public DecisionScope {
@@ -150,9 +152,9 @@ public final class PushOperationContracts {
     }
 
     public record PersonalizationDecisionScope(
-            UUID projectId,
-            UUID contextSnapshotId,
-            UUID experimentId
+        UUID projectId,
+        UUID contextSnapshotId,
+        UUID experimentId
     ) implements OperationScope {
 
         public PersonalizationDecisionScope {
@@ -163,11 +165,11 @@ public final class PushOperationContracts {
     }
 
     public record OperationIdentity(
-            OperationKind kind,
-            OperationScope scope,
-            long generation,
-            String idempotencyKeyHash,
-            String requestFingerprint
+        OperationKind kind,
+        OperationScope scope,
+        long generation,
+        String idempotencyKeyHash,
+        String requestFingerprint
     ) {
 
         public OperationIdentity {
@@ -175,42 +177,42 @@ public final class PushOperationContracts {
             Objects.requireNonNull(scope, "scope");
             if (generation < 0 || generation > 999_999_999L) {
                 throw new IllegalArgumentException(
-                        "operation generation must be within [0, 999999999]"
+                    "operation generation must be within [0, 999999999]"
                 );
             }
             idempotencyKeyHash = hash(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             requestFingerprint = hash(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
         }
 
         @Override
         public String toString() {
             return "OperationIdentity[kind=" + kind
-                    + ", scope=" + scope
-                    + ", generation=" + generation
-                    + ", idempotencyKeyHash=[SHA256]"
-                    + ", requestFingerprint=[SHA256]]";
+                + ", scope=" + scope
+                + ", generation=" + generation
+                + ", idempotencyKeyHash=[SHA256]"
+                + ", requestFingerprint=[SHA256]]";
         }
     }
 
     public static OperationIdentity identity(
-            OperationKind kind,
-            OperationScope scope,
-            String rawIdempotencyKey,
-            String idempotencyKeyHash,
-            String requestFingerprint
+        OperationKind kind,
+        OperationScope scope,
+        String rawIdempotencyKey,
+        String idempotencyKeyHash,
+        String requestFingerprint
     ) {
         return new OperationIdentity(
-                kind,
-                scope,
-                generation(kind, rawIdempotencyKey),
-                idempotencyKeyHash,
-                requestFingerprint
+            kind,
+            scope,
+            generation(kind, rawIdempotencyKey),
+            idempotencyKeyHash,
+            requestFingerprint
         );
     }
 
@@ -219,13 +221,13 @@ public final class PushOperationContracts {
      * its embedded operation kind must match the server endpoint.
      */
     public static long generation(
-            OperationKind expectedKind,
-            String rawIdempotencyKey
+        OperationKind expectedKind,
+        String rawIdempotencyKey
     ) {
         Objects.requireNonNull(expectedKind, "expectedKind");
         String value = Objects.requireNonNull(
-                rawIdempotencyKey,
-                "rawIdempotencyKey"
+            rawIdempotencyKey,
+            "rawIdempotencyKey"
         ).trim();
         if (!value.startsWith(KEY_PREFIX)) {
             return 0L;
@@ -233,12 +235,12 @@ public final class PushOperationContracts {
         Matcher matcher = VERSIONED_KEY.matcher(value);
         if (!matcher.matches()) {
             throw new IllegalArgumentException(
-                    "Versioned Push operation key is malformed"
+                "Versioned Push operation key is malformed"
             );
         }
         if (!expectedKind.wireName().equals(matcher.group(1))) {
             throw new IllegalArgumentException(
-                    "Push operation key kind does not match endpoint"
+                "Push operation key kind does not match endpoint"
             );
         }
         UUID.fromString(matcher.group(3));
@@ -246,8 +248,8 @@ public final class PushOperationContracts {
     }
 
     public static String framedFingerprint(
-            String contractVersion,
-            String... values
+        String contractVersion,
+        String... values
     ) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -260,8 +262,8 @@ public final class PushOperationContracts {
             throw error;
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "Could not fingerprint Push operation",
-                    error
+                "Could not fingerprint Push operation",
+                error
             );
         }
     }
@@ -269,8 +271,8 @@ public final class PushOperationContracts {
     private static void update(MessageDigest digest, String value) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         digest.update(ByteBuffer.allocate(Integer.BYTES)
-                .putInt(bytes.length)
-                .array());
+            .putInt(bytes.length)
+            .array());
         digest.update(bytes);
     }
 
@@ -278,7 +280,7 @@ public final class PushOperationContracts {
         String normalized = value == null ? null : value.trim();
         if (normalized == null || !SHA_256.matcher(normalized).matches()) {
             throw new IllegalArgumentException(
-                    field + " must be a lowercase SHA-256 hash"
+                field + " must be a lowercase SHA-256 hash"
             );
         }
         return normalized;
@@ -287,11 +289,11 @@ public final class PushOperationContracts {
     private static String bounded(String value, String field, int maximum) {
         String normalized = value == null ? null : value.trim();
         if (normalized == null
-                || normalized.isEmpty()
-                || normalized.length() > maximum
-                || normalized.codePoints().anyMatch(Character::isISOControl)) {
+            || normalized.isEmpty()
+            || normalized.length() > maximum
+            || normalized.codePoints().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException(
-                    field + " must be bounded and printable"
+                field + " must be bounded and printable"
             );
         }
         return normalized;

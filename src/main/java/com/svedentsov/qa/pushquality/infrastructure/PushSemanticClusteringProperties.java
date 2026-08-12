@@ -11,7 +11,7 @@ public class PushSemanticClusteringProperties {
     private String embeddingVersion = "mxbai-embed-large:1.0.0";
     private String embeddingModelDigest = "";
     private String normalizationVersion =
-            "push-title-body-nfc-l2-v1";
+        "push-title-body-nfc-l2-v1";
     private int dimensions = 1_024;
 
     public String getEmbeddingModelName() {

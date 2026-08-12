@@ -4,8 +4,6 @@ import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.pushquality.agent.PushSemanticExecutionApprovalGuard.ApprovedInvocation;
 import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker;
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.Command;
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.Result;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -15,8 +13,7 @@ import java.util.Objects;
  * The only push-quality entry point into the platform agent runtime.
  */
 @Component
-public final class SecuredPushSemanticAgentInvoker
-        implements PushSemanticAgentInvoker {
+public final class SecuredPushSemanticAgentInvoker implements PushSemanticAgentInvoker {
 
     private final PushSemanticExecutionApprovalGuard approvalGuard;
     private final AgentPipelineExecutionService pipelines;
@@ -24,14 +21,14 @@ public final class SecuredPushSemanticAgentInvoker
     private final PushSemanticAgentResultAdapter results;
 
     public SecuredPushSemanticAgentInvoker(
-            PushSemanticExecutionApprovalGuard approvalGuard,
-            AgentPipelineExecutionService pipelines,
-            PushMessageSemanticEvaluatorAgent agent,
-            PushSemanticAgentResultAdapter results
+        PushSemanticExecutionApprovalGuard approvalGuard,
+        AgentPipelineExecutionService pipelines,
+        PushMessageSemanticEvaluatorAgent agent,
+        PushSemanticAgentResultAdapter results
     ) {
         this.approvalGuard = Objects.requireNonNull(
-                approvalGuard,
-                "approvalGuard"
+            approvalGuard,
+            "approvalGuard"
         );
         this.pipelines = Objects.requireNonNull(pipelines, "pipelines");
         this.agent = Objects.requireNonNull(agent, "agent");
@@ -42,22 +39,39 @@ public final class SecuredPushSemanticAgentInvoker
     public Mono<Result> invoke(Command command) {
         Objects.requireNonNull(command, "command");
         return approvalGuard.authorize(command)
-                .flatMap(this::invokeApproved)
-                .map(results::adapt);
+            .onErrorResume(
+                IllegalArgumentException.class,
+                ignored -> Mono.empty()
+            )
+            .flatMap(this::invokeApproved)
+            .map(results::adapt)
+            .switchIfEmpty(Mono.fromSupplier(
+                SecuredPushSemanticAgentInvoker::rejected
+            ));
+    }
+
+    private static Result rejected() {
+        return Result.failed(
+            new PushSemanticAgentInvoker.FailureDetails(
+                "SEMANTIC_EXECUTION_REJECTED",
+                false,
+                PushSemanticAgentInvoker.TokenUsage.unavailable()
+            )
+        );
     }
 
     private Mono<AgentResult> invokeApproved(
-            ApprovedInvocation approved
+        ApprovedInvocation approved
     ) {
         if (!agent.canHandle(approved.context())) {
             return Mono.error(new IllegalArgumentException(
-                    "approved semantic agent context is invalid"
+                "approved semantic agent context is invalid"
             ));
         }
         return pipelines.runSingleAgentApproved(
-                PushMessageSemanticEvaluatorAgent.AGENT_NAME,
-                approved.context(),
-                approved.approvalId().toString()
+            PushMessageSemanticEvaluatorAgent.AGENT_NAME,
+            approved.context(),
+            approved.approvalId().toString()
         );
     }
 

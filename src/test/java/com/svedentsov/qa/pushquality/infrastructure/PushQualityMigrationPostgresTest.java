@@ -273,6 +273,56 @@ class PushQualityMigrationPostgresTest {
     }
 
     @Test
+    void headPhysicallyRetiresImprovementAndRemediationStorage() throws SQLException {
+        try (Connection connection = postgres.createConnection("");
+             Statement statement = connection.createStatement()) {
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM information_schema.columns
+                     WHERE table_schema = 'public'
+                       AND table_name IN (
+                           'push_row_evaluations',
+                           'push_evaluation_findings'
+                       )
+                       AND (
+                           column_name IN (
+                               'recommendation_policy_version',
+                               'improvement_plan_json',
+                               'requires_external_fact'
+                           )
+                           OR column_name LIKE 'remediation%'
+                       )
+                    """)).isZero();
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM pg_class
+                     WHERE oid = to_regclass(
+                         'public.push_semantic_finding_lineage'
+                     )
+                    """)).isZero();
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM pg_constraint
+                     WHERE pg_get_constraintdef(oid) LIKE '%REMEDIATION_PLAN%'
+                    """)).isZero();
+            assertThat(scalar(statement, """
+                    SELECT count(*)
+                      FROM pg_proc
+                     WHERE pronamespace = 'public'::regnamespace
+                       AND proname IN (
+                           'guard_terminal_push_row_evaluation',
+                           'promote_push_evaluation_batch',
+                           'push_quality_product_row_snapshots_v1',
+                           'reserve_push_semantic_budget_attempt',
+                           'reserve_push_semantic_budget_attempt_schema_aware'
+                       )
+                       AND lower(pg_get_functiondef(oid)) ~
+                           '(remediation|improvement_plan|recommendation_policy)'
+                    """)).isZero();
+        }
+    }
+
+    @Test
     void headAllowsShippedPackagedEvaluatorsToRemainDraft() throws SQLException {
         try (Connection connection = postgres.createConnection("")) {
             connection.setAutoCommit(false);
@@ -719,7 +769,6 @@ class PushQualityMigrationPostgresTest {
                         revision_number, trigger, status,
                         contributes_to_batch_verdict, semantic_state,
                         profile_version, rule_version,
-                        recommendation_policy_version, improvement_plan_json,
                         semantic_cache_policy,
                         cache_status, idempotency_key_hash,
                         request_fingerprint, command_reason,
@@ -730,15 +779,6 @@ class PushQualityMigrationPostgresTest {
                         2, 'SAME_CONTENT', 'QUEUED',
                         false, 'NOT_REQUESTED',
                         1, 'rules-v1',
-                        'push-remediation-v1',
-                        '{
-                          "status":"NOT_APPLICABLE",
-                          "reasonCode":"NO_ACTION_REQUIRED",
-                          "summary":null,
-                          "orderedFindingIds":[],
-                          "generatedRewriteAvailable":false,
-                          "definitionVersion":"push-remediation-v1"
-                        }'::jsonb,
                         'ALLOW_REUSE',
                         'MISS', '%s',
                         '%s', 'Second individual request',
@@ -1270,7 +1310,6 @@ class PushQualityMigrationPostgresTest {
                 null,
                 null,
                 null,
-                "push-remediation-v1",
                 UUID.randomUUID(),
                 "transactional",
                 "ru-RU",
@@ -1365,8 +1404,7 @@ class PushQualityMigrationPostgresTest {
                     revision_number, trigger, status,
                     contributes_to_batch_verdict, semantic_state,
                     profile_version, rule_version,
-                    recommendation_policy_version, semantic_cache_policy,
-                    improvement_plan_json, cache_status,
+                    semantic_cache_policy, cache_status,
                     attempt_count, version,
                     idempotency_key_hash, request_fingerprint,
                     command_reason, failure_code, created_by,
@@ -1377,15 +1415,7 @@ class PushQualityMigrationPostgresTest {
                     1, 'SAME_CONTENT', '%s',
                     false, '%s',
                     1, 'rules-v1',
-                    'push-remediation-v1', 'ALLOW_REUSE',
-                    '{
-                      "status":"NOT_APPLICABLE",
-                      "reasonCode":"NO_ACTION_REQUIRED",
-                      "summary":null,
-                      "orderedFindingIds":[],
-                      "generatedRewriteAvailable":false,
-                      "definitionVersion":"push-remediation-v1"
-                    }'::jsonb, 'MISS', %d, 0,
+                    'ALLOW_REUSE', 'MISS', %d, 0,
                     '%s', '%s',
                     'Manual QA re-evaluation', %s, 'migration-test',
                     now() - interval '2 minutes', %s, %s

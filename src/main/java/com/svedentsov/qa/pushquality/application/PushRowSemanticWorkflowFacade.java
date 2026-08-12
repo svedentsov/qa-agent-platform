@@ -45,28 +45,27 @@ import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.S
  * evaluator is sent to the model in its own call; the execution service uses
  * {@code concatMap}, therefore calls are strictly sequential. The retired
  * fixed semantic bundle, hidden profile context,
- * verification and remediation stages are not part of this workflow.</p>
+ * retired fixed-stage post-processing is not part of this workflow.</p>
  */
 @Component
 public final class PushRowSemanticWorkflowFacade {
 
-    /** Admission metadata retained until row snapshot columns are renamed. */
-    public static final String INITIAL_PROMPT_SET_VERSION =
-            "push-semantic-initial-prompts-v1";
-    public static final String REFERENCE_SNAPSHOT_VERSION =
-            "content-only-v1";
-    public static final String RUNTIME_UNAVAILABLE =
-            "SEMANTIC_RUNTIME_UNAVAILABLE";
-    public static final String CAPABILITY_MISMATCH =
-            "SEMANTIC_CAPABILITY_MISMATCH";
-    public static final String PINNED_CONFIG_UNAVAILABLE =
-            "PINNED_EVALUATOR_PUBLICATION_UNAVAILABLE";
+    /**
+     * Admission metadata retained until row snapshot columns are renamed.
+     */
+    public static final String INITIAL_PROMPT_SET_VERSION = "push-semantic-initial-prompts-v1";
+    public static final String REFERENCE_SNAPSHOT_VERSION = "content-only-v1";
+    public static final String RUNTIME_UNAVAILABLE = "SEMANTIC_RUNTIME_UNAVAILABLE";
+    public static final String CAPABILITY_MISMATCH = "SEMANTIC_CAPABILITY_MISMATCH";
+    public static final String PINNED_CONFIG_UNAVAILABLE = "PINNED_EVALUATOR_PUBLICATION_UNAVAILABLE";
+    public static final String EVALUATOR_EXECUTION_INCOMPLETE =
+        "EVALUATOR_EXECUTION_INCOMPLETE";
 
     private static final String HASH_PATTERN = "[0-9a-f]{64}";
     private static final String UNAVAILABLE_PROMPT_VERSION =
-            "evaluator-publication-prompt-unavailable-v1";
+        "evaluator-publication-prompt-unavailable-v1";
     private static final String UNAVAILABLE_RUBRIC_VERSION =
-            "configurable-evaluator-rubric-unavailable-v1";
+        "configurable-evaluator-rubric-unavailable-v1";
 
     private final PushSemanticOllamaCapabilityProbe capabilities;
     private final PushSemanticTaskContractRegistry contracts;
@@ -76,503 +75,503 @@ public final class PushRowSemanticWorkflowFacade {
 
     @Autowired
     public PushRowSemanticWorkflowFacade(
-            PushSemanticOllamaCapabilityProbe capabilities,
-            PushSemanticTaskContractRegistry contracts,
-            PushConfigurableEvaluatorSelector evaluatorSelector,
-            PushEvaluatorProjectReferenceResolver referenceResolver,
-            PushConfigurableEvaluatorExecutionService evaluatorExecution
+        PushSemanticOllamaCapabilityProbe capabilities,
+        PushSemanticTaskContractRegistry contracts,
+        PushConfigurableEvaluatorSelector evaluatorSelector,
+        PushEvaluatorProjectReferenceResolver referenceResolver,
+        PushConfigurableEvaluatorExecutionService evaluatorExecution
     ) {
         this.capabilities = Objects.requireNonNull(
-                capabilities,
-                "capabilities"
+            capabilities,
+            "capabilities"
         );
         this.contracts = Objects.requireNonNull(contracts, "contracts");
         this.evaluatorSelector = Objects.requireNonNull(
-                evaluatorSelector,
-                "evaluatorSelector"
+            evaluatorSelector,
+            "evaluatorSelector"
         );
         this.referenceResolver = Objects.requireNonNull(
-                referenceResolver,
-                "referenceResolver"
+            referenceResolver,
+            "referenceResolver"
         );
         this.evaluatorExecution = Objects.requireNonNull(
-                evaluatorExecution,
-                "evaluatorExecution"
+            evaluatorExecution,
+            "evaluatorExecution"
         );
     }
 
     public Mono<SemanticCompletion> evaluate(
-            ClaimedJob job,
-            NormalizedContent content,
-            List<RuleFinding> deterministicFindings
+        ClaimedJob job,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings
     ) {
         return evaluate(
-                PushSemanticEvaluationRequest.forRowRevision(job),
-                content,
-                deterministicFindings
+            PushSemanticEvaluationRequest.forRowRevision(job),
+            content,
+            deterministicFindings
         );
     }
 
     public Mono<SemanticCompletion> evaluate(
-            ClaimedJob job,
-            NormalizedContent content,
-            List<RuleFinding> deterministicFindings,
-            List<ReferenceEvidence> referenceEvidence
+        ClaimedJob job,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings,
+        List<ReferenceEvidence> referenceEvidence
     ) {
         return evaluate(
-                PushSemanticEvaluationRequest.forRowRevision(job),
-                content,
-                deterministicFindings,
-                referenceEvidence
+            PushSemanticEvaluationRequest.forRowRevision(job),
+            content,
+            deterministicFindings,
+            referenceEvidence
         );
     }
 
     public Mono<SemanticCompletion> evaluate(
-            PushSemanticEvaluationRequest request,
-            NormalizedContent content,
-            List<RuleFinding> deterministicFindings
+        PushSemanticEvaluationRequest request,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings
     ) {
         return evaluate(request, content, deterministicFindings, List.of());
     }
 
     public Mono<SemanticCompletion> evaluate(
-            PushSemanticEvaluationRequest request,
-            NormalizedContent content,
-            List<RuleFinding> deterministicFindings,
-            List<ReferenceEvidence> referenceEvidence
+        PushSemanticEvaluationRequest request,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings,
+        List<ReferenceEvidence> referenceEvidence
     ) {
         return evaluate(
-                request,
-                content,
-                deterministicFindings,
-                referenceEvidence,
-                PushSemanticPlanningBudget.startAt(Instant.now())
+            request,
+            content,
+            deterministicFindings,
+            referenceEvidence,
+            PushSemanticPlanningBudget.startAt(Instant.now())
         );
     }
 
     public Mono<SemanticCompletion> evaluate(
-            PushSemanticEvaluationRequest request,
-            NormalizedContent content,
-            List<RuleFinding> deterministicFindings,
-            List<ReferenceEvidence> referenceEvidence,
-            PushSemanticPlanningBudget budget
+        PushSemanticEvaluationRequest request,
+        NormalizedContent content,
+        List<RuleFinding> deterministicFindings,
+        List<ReferenceEvidence> referenceEvidence,
+        PushSemanticPlanningBudget budget
     ) {
         PushSemanticEvaluationRequest job = Objects.requireNonNull(
-                request,
-                "request"
+            request,
+            "request"
         );
         NormalizedContent requiredContent = Objects.requireNonNull(
-                content,
-                "content"
+            content,
+            "content"
         );
         List<RuleFinding> findings = List.copyOf(Objects.requireNonNull(
-                deterministicFindings,
-                "deterministicFindings"
+            deterministicFindings,
+            "deterministicFindings"
         ));
         List<ReferenceEvidence> references = List.copyOf(
-                Objects.requireNonNull(referenceEvidence, "referenceEvidence")
+            Objects.requireNonNull(referenceEvidence, "referenceEvidence")
         );
         PushSemanticPlanningBudget requiredBudget = Objects.requireNonNull(
-                budget,
-                "budget"
+            budget,
+            "budget"
         );
         ProfileRuntimeSnapshot profile = job.profileRuntime();
         if (!supportedPublication(job, profile)) {
             return Mono.just(unavailable(
-                    job,
-                    profile,
-                    null,
-                    PINNED_CONFIG_UNAVAILABLE
+                job,
+                profile,
+                null,
+                PINNED_CONFIG_UNAVAILABLE
             ));
         }
 
         return Mono.defer(() -> {
             EvaluationCommand command = command(
-                    job,
-                    requiredContent,
-                    profile,
-                    findings,
-                    references
+                job,
+                requiredContent,
+                profile,
+                findings,
+                references
             );
             SemanticAuthority authority = profile.automaticGateEligible()
-                    ? SemanticAuthority.DECISION_ELIGIBLE
-                    : SemanticAuthority.ADVISORY;
+                ? SemanticAuthority.DECISION_ELIGIBLE
+                : SemanticAuthority.ADVISORY;
             return referenceResolver.resolve(
-                            job.projectId(),
-                            profile.evaluatorPublication(),
-                            command.item()
-                    )
-                    .flatMap(resolvedReferences -> {
-                        Selection selection = evaluatorSelector.select(
-                                profile.evaluatorPublication(),
-                                command.item(),
-                                resolvedReferences
-                        );
-                        return Mono.defer(capabilities::probe)
-                                .flatMap(decision -> evaluate(
-                                        job,
-                                        profile,
-                                        command,
-                                        selection,
-                                        requiredBudget,
-                                        authority,
-                                        decision
-                                ));
-                    });
+                    job.projectId(),
+                    profile.evaluatorPublication(),
+                    command.item()
+                )
+                .flatMap(resolvedReferences -> {
+                    Selection selection = evaluatorSelector.select(
+                        profile.evaluatorPublication(),
+                        command.item(),
+                        resolvedReferences
+                    );
+                    return Mono.defer(capabilities::probe)
+                        .flatMap(decision -> evaluate(
+                            job,
+                            profile,
+                            command,
+                            selection,
+                            requiredBudget,
+                            authority,
+                            decision
+                        ));
+                });
         }).onErrorResume(error -> Mono.just(unavailable(
-                job,
-                profile,
-                null,
-                RUNTIME_UNAVAILABLE
+            job,
+            profile,
+            null,
+            RUNTIME_UNAVAILABLE
         )));
     }
 
     private Mono<SemanticCompletion> evaluate(
-            PushSemanticEvaluationRequest job,
-            ProfileRuntimeSnapshot profile,
-            EvaluationCommand command,
-            Selection selection,
-            PushSemanticPlanningBudget budget,
-            SemanticAuthority authority,
-            CapabilityDecision decision
+        PushSemanticEvaluationRequest job,
+        ProfileRuntimeSnapshot profile,
+        EvaluationCommand command,
+        Selection selection,
+        PushSemanticPlanningBudget budget,
+        SemanticAuthority authority,
+        CapabilityDecision decision
     ) {
         if (!compatible(job, decision)) {
             String failure = decision != null
-                    && decision.mismatches().contains(
-                    ProbeMismatch.PROBE_UNAVAILABLE
+                && decision.mismatches().contains(
+                ProbeMismatch.PROBE_UNAVAILABLE
             ) ? RUNTIME_UNAVAILABLE : CAPABILITY_MISMATCH;
             return Mono.just(unavailable(
-                    job,
-                    profile,
-                    selection,
-                    failure
+                job,
+                profile,
+                selection,
+                failure
             ));
         }
         return evaluatorExecution.evaluate(
-                        command,
-                        selection,
-                        budget,
-                        authority
-                )
-                .map(execution -> completed(
-                        job,
-                        profile,
-                        selection,
-                        execution
-                ));
+                command,
+                selection,
+                budget,
+                authority
+            )
+            .map(execution -> completed(
+                job,
+                profile,
+                selection,
+                execution
+            ));
     }
 
     private EvaluationCommand command(
-            PushSemanticEvaluationRequest job,
-            NormalizedContent content,
-            ProfileRuntimeSnapshot profile,
-            List<RuleFinding> deterministicFindings,
-            List<ReferenceEvidence> referenceEvidence
+        PushSemanticEvaluationRequest job,
+        NormalizedContent content,
+        ProfileRuntimeSnapshot profile,
+        List<RuleFinding> deterministicFindings,
+        List<ReferenceEvidence> referenceEvidence
     ) {
         Publication publication = profile.evaluatorPublication();
         PushEvaluatorExecutionPlan plan =
-                configurableEvaluatorExecutionPlan(publication);
+            configurableEvaluatorExecutionPlan(publication);
         SemanticContentItem item = new SemanticContentItem(
-                job.rowEvaluationId().toString(),
-                job.contentHash(),
+            job.rowEvaluationId().toString(),
+            job.contentHash(),
+            job.locale(),
+            job.campaignType(),
+            job.platformProfileVersion(),
+            content.title(),
+            content.description(),
+            PushSemanticDeterministicSignalEnricher.enrich(
+                deterministicSignals(deterministicFindings),
                 job.locale(),
-                job.campaignType(),
-                job.platformProfileVersion(),
                 content.title(),
-                content.description(),
-                PushSemanticDeterministicSignalEnricher.enrich(
-                        deterministicSignals(deterministicFindings),
-                        job.locale(),
-                        content.title(),
-                        content.description()
-                ),
-                referenceEvidence
+                content.description()
+            ),
+            referenceEvidence
         );
         return new EvaluationCommand(
-                job.projectId(),
-                job.sourceRunId(),
-                job.rowEvaluationId(),
-                job.approvalId(),
-                job.configFingerprint(),
-                item,
-                versions(job, profile),
-                job.retentionDeadline(),
-                job.semanticCachePolicy(),
-                job.evaluationSubjectType(),
-                job.evaluationSubjectId(),
-                plan
+            job.projectId(),
+            job.sourceRunId(),
+            job.rowEvaluationId(),
+            job.approvalId(),
+            job.configFingerprint(),
+            item,
+            versions(job, profile),
+            job.retentionDeadline(),
+            job.semanticCachePolicy(),
+            job.evaluationSubjectType(),
+            job.evaluationSubjectId(),
+            plan
         );
     }
 
     private static List<String> deterministicSignals(
-            List<RuleFinding> findings
+        List<RuleFinding> findings
     ) {
         return findings.stream()
-                .map(RuleFinding::ruleCode)
-                .distinct()
-                .sorted()
-                .limit(32)
-                .toList();
+            .map(RuleFinding::ruleCode)
+            .distinct()
+            .sorted()
+            .limit(32)
+            .toList();
     }
 
     static PushEvaluatorExecutionPlan configurableEvaluatorExecutionPlan(
-            Publication publication
+        Publication publication
     ) {
         Publication exact = Objects.requireNonNull(
-                publication,
-                "evaluatorPublication"
+            publication,
+            "evaluatorPublication"
         );
         if (exact.bindings().stream().anyMatch(binding ->
-                binding.taskType() != CONFIGURABLE_EVALUATOR_EXECUTE)) {
+            binding.taskType() != CONFIGURABLE_EVALUATOR_EXECUTE)) {
             throw new IllegalArgumentException(
-                    "Published profile contains a retired semantic evaluator"
+                "Published profile contains a retired semantic evaluator"
             );
         }
         return PushEvaluatorExecutionPlan.compileBindings(exact.bindings());
     }
 
     Map<SemanticTaskType, PushSemanticBatchVersions> versions(
-            PushSemanticEvaluationRequest job,
-            ProfileRuntimeSnapshot profile
+        PushSemanticEvaluationRequest job,
+        ProfileRuntimeSnapshot profile
     ) {
         if (profile.profileVersion() != job.profileVersion()) {
             throw new IllegalStateException(
-                    "Profile runtime lineage does not match semantic job"
+                "Profile runtime lineage does not match semantic job"
             );
         }
         Publication publication = profile.evaluatorPublication();
         EvaluatorPromptLineage lineage = evaluatorPrompt(publication);
         var contract = contracts.require(CONFIGURABLE_EVALUATOR_EXECUTE);
         EnumMap<SemanticTaskType, PushSemanticBatchVersions> versions =
-                new EnumMap<>(SemanticTaskType.class);
+            new EnumMap<>(SemanticTaskType.class);
         versions.put(
-                CONFIGURABLE_EVALUATOR_EXECUTE,
-                new PushSemanticBatchVersions(
-                        "profile:" + profile.profileId()
-                                + ":v" + profile.profileVersion(),
-                        lineage.promptVersion(),
-                        lineage.promptDigest(),
-                        contract.rubric().rubricVersion(),
-                        contract.rubric().rubricDigest(),
-                        contract.outputSchema().outputContractVersion(),
-                        contract.outputSchema().schemaDigest(),
-                        job.modelCapabilityProfileVersion(),
-                        job.modelFingerprint(),
-                        job.recommendationPolicyVersion(),
-                        PushSemanticBatchSanitizer.VERSION,
-                        REFERENCE_SNAPSHOT_VERSION
-                )
+            CONFIGURABLE_EVALUATOR_EXECUTE,
+            new PushSemanticBatchVersions(
+                "profile:" + profile.profileId()
+                    + ":v" + profile.profileVersion(),
+                lineage.promptVersion(),
+                lineage.promptDigest(),
+                contract.rubric().rubricVersion(),
+                contract.rubric().rubricDigest(),
+                contract.outputSchema().outputContractVersion(),
+                contract.outputSchema().schemaDigest(),
+                job.modelCapabilityProfileVersion(),
+                job.modelFingerprint(),
+                PushSemanticBatchSanitizer.VERSION,
+                REFERENCE_SNAPSHOT_VERSION
+            )
         );
         return Map.copyOf(versions);
     }
 
     private static EvaluatorPromptLineage evaluatorPrompt(
-            Publication publication
+        Publication publication
     ) {
         EvaluatorPromptLineage lineage = publication.runtimeConfiguration()
-                .evaluatorPromptLineage();
+            .evaluatorPromptLineage();
         if (lineage == null || !lineage.matchesBindings(
-                publication.bindings()
+            publication.bindings()
         )) {
             throw new IllegalStateException(
-                    "Evaluator-owned prompt lineage is unavailable"
+                "Evaluator-owned prompt lineage is unavailable"
             );
         }
         return lineage;
     }
 
-    private static SemanticCompletion completed(
-            PushSemanticEvaluationRequest job,
-            ProfileRuntimeSnapshot profile,
-            Selection selection,
-            EvaluationResult execution
+    static SemanticCompletion completed(
+        PushSemanticEvaluationRequest job,
+        ProfileRuntimeSnapshot profile,
+        Selection selection,
+        EvaluationResult execution
     ) {
         List<EvaluatorResultEnvelope> results =
-                PushEvaluatorResultEnvelopeProjector.project(
-                        profile,
-                        selection,
-                        execution
-                );
-        boolean reviewRequired = results.stream().anyMatch(result ->
-                result.status() == EvaluatorResultStatus.FAILED
-                        || result.status() == EvaluatorResultStatus.UNAVAILABLE
-                        || result.status() == EvaluatorResultStatus.ABSTAINED
-                        || "REVIEW".equals(result.outcomeCode()));
+            PushEvaluatorResultEnvelopeProjector.project(
+                profile,
+                selection,
+                execution
+            );
+        boolean incomplete = results.stream().anyMatch(result ->
+            result.status() == EvaluatorResultStatus.FAILED
+                || result.status() == EvaluatorResultStatus.UNAVAILABLE
+                || result.status() == EvaluatorResultStatus.ABSTAINED);
+        boolean reviewRequired = incomplete || results.stream().anyMatch(
+            result -> "REVIEW".equals(result.outcomeCode())
+        );
         UUID latestExecutionId = execution.receipts().stream()
-                .reduce((first, second) -> second)
-                .map(PushSemanticStageReceipt::semanticExecutionId)
-                .orElse(null);
+            .reduce((first, second) -> second)
+            .map(PushSemanticStageReceipt::semanticExecutionId)
+            .orElse(null);
         EvaluatorPromptLineage lineage = evaluatorPrompt(
-                profile.evaluatorPublication()
+            profile.evaluatorPublication()
         );
         String rubricVersion = executionRubricVersion();
         return new SemanticCompletion(
-                SemanticState.COMPLETED,
-                defaultCacheStatus(job),
-                latestExecutionId,
-                lineage.promptVersion(),
-                rubricVersion,
-                job.modelCapabilityProfileVersion(),
-                job.modelFingerprint(),
-                null,
-                0,
-                false,
-                reviewRequired,
-                results
+            incomplete ? SemanticState.PARTIAL : SemanticState.COMPLETED,
+            defaultCacheStatus(job),
+            latestExecutionId,
+            lineage.promptVersion(),
+            rubricVersion,
+            job.modelCapabilityProfileVersion(),
+            job.modelFingerprint(),
+            incomplete ? EVALUATOR_EXECUTION_INCOMPLETE : null,
+            0,
+            incomplete,
+            reviewRequired,
+            results
         );
     }
 
     private static SemanticCompletion unavailable(
-            PushSemanticEvaluationRequest job,
-            ProfileRuntimeSnapshot profile,
-            Selection selection,
-            String failureCode
+        PushSemanticEvaluationRequest job,
+        ProfileRuntimeSnapshot profile,
+        Selection selection,
+        String failureCode
     ) {
         EvaluationResult notCalled = selection == null
-                ? null
-                : new EvaluationResult(
-                incompleteSemantic(selection, SemanticFamilyStatus.NOT_CALLED,
-                        authority(profile)),
-                null,
-                List.of()
+            ? null
+            : new EvaluationResult(
+            incompleteSemantic(selection, SemanticFamilyStatus.NOT_CALLED,
+                authority(profile)),
+            null,
+            List.of()
         );
         List<EvaluatorResultEnvelope> results =
-                PushEvaluatorResultEnvelopeProjector.project(
-                        profile,
-                        selection,
-                        notCalled
-                );
+            PushEvaluatorResultEnvelopeProjector.project(
+                profile,
+                selection,
+                notCalled
+            );
         EvaluatorPromptLineage lineage = safeLineage(profile);
         String fingerprint = job.modelFingerprint() != null
-                && job.modelFingerprint().matches(HASH_PATTERN)
-                ? job.modelFingerprint()
-                : null;
+            && job.modelFingerprint().matches(HASH_PATTERN)
+            ? job.modelFingerprint()
+            : null;
         return new SemanticCompletion(
-                SemanticState.PARTIAL,
-                defaultCacheStatus(job),
-                null,
-                lineage == null
-                        ? UNAVAILABLE_PROMPT_VERSION
-                        : lineage.promptVersion(),
-                executionRubricVersion(),
-                supportedCapabilityProfile(job),
-                fingerprint,
-                failureCode,
-                0,
-                true,
-                true,
-                results
+            SemanticState.PARTIAL,
+            defaultCacheStatus(job),
+            null,
+            lineage == null
+                ? UNAVAILABLE_PROMPT_VERSION
+                : lineage.promptVersion(),
+            executionRubricVersion(),
+            supportedCapabilityProfile(job),
+            fingerprint,
+            failureCode,
+            0,
+            true,
+            true,
+            results
         );
     }
 
     private static SemanticEvaluation incompleteSemantic(
-            Selection selection,
-            SemanticFamilyStatus status,
-            SemanticAuthority authority
+        Selection selection,
+        SemanticFamilyStatus status,
+        SemanticAuthority authority
     ) {
         if (selection.expectations().isEmpty()) {
             return SemanticEvaluation.notRequested();
         }
         return new SemanticEvaluation(
-                authority,
-                selection.expectations().stream()
-                        .map(expectation -> new SemanticFamilyObservation(
-                                expectation.family(),
-                                expectation.ruleCodes(),
-                                status,
-                                null
-                        ))
-                        .toList()
+            authority,
+            selection.expectations().stream()
+                .map(expectation -> new SemanticFamilyObservation(
+                    expectation.family(),
+                    expectation.ruleCodes(),
+                    status,
+                    null
+                ))
+                .toList()
         );
     }
 
     static boolean supportedPublication(
-            PushSemanticEvaluationRequest job,
-            ProfileRuntimeSnapshot profile
+        PushSemanticEvaluationRequest job,
+        ProfileRuntimeSnapshot profile
     ) {
         if (profile == null || profile.evaluatorPublication() == null
-                || profile.profileVersion() != job.profileVersion()) {
+            || profile.profileVersion() != job.profileVersion()) {
             return false;
         }
         Publication publication = profile.evaluatorPublication();
         var runtime = publication.runtimeConfiguration();
         return publication.projectId().equals(job.projectId())
-                && publication.profileId().equals(profile.profileId())
-                && publication.profileVersion() == profile.profileVersion()
-                && runtime.profileFamilyId().equals(profile.profileFamilyId())
-                && runtime.profileSchemaVersion().equals(
-                profile.profileSchemaVersion()
+            && publication.profileId().equals(profile.profileId())
+            && publication.profileVersion() == profile.profileVersion()
+            && runtime.profileFamilyId().equals(profile.profileFamilyId())
+            && runtime.profileSchemaVersion().equals(
+            profile.profileSchemaVersion()
         )
-                && runtime.profileConfigFingerprint().equals(
-                profile.profileConfigFingerprint()
+            && runtime.profileConfigFingerprint().equals(
+            profile.profileConfigFingerprint()
         )
-                && runtime.requestedAiMode().equals(
-                profile.requestedAiMode()
+            && runtime.requestedAiMode().equals(
+            profile.requestedAiMode()
         )
-                && publication.hasStandaloneRuntimeConfiguration()
-                && publication.bindings().stream().allMatch(binding ->
-                binding.taskType() == CONFIGURABLE_EVALUATOR_EXECUTE)
-                && PushSemanticOllamaCapabilityProbe.PROFILE_VERSION.equals(
-                job.modelCapabilityProfileVersion()
+            && publication.hasStandaloneRuntimeConfiguration()
+            && publication.bindings().stream().allMatch(binding ->
+            binding.taskType() == CONFIGURABLE_EVALUATOR_EXECUTE)
+            && PushSemanticOllamaCapabilityProbe.PROFILE_VERSION.equals(
+            job.modelCapabilityProfileVersion()
         )
-                && job.modelFingerprint() != null
-                && job.modelFingerprint().matches(HASH_PATTERN)
-                && job.recommendationPolicyVersion() != null;
+            && job.modelFingerprint() != null
+            && job.modelFingerprint().matches(HASH_PATTERN);
     }
 
     private static boolean compatible(
-            PushSemanticEvaluationRequest job,
-            CapabilityDecision decision
+        PushSemanticEvaluationRequest job,
+        CapabilityDecision decision
     ) {
         return decision != null
-                && decision.compatible()
-                && decision.runtimeFingerprint() != null
-                && decision.runtimeFingerprint().matches(HASH_PATTERN)
-                && job.modelCapabilityProfileVersion().equals(
-                decision.profileVersion()
+            && decision.compatible()
+            && decision.runtimeFingerprint() != null
+            && decision.runtimeFingerprint().matches(HASH_PATTERN)
+            && job.modelCapabilityProfileVersion().equals(
+            decision.profileVersion()
         )
-                && job.modelFingerprint().equals(
-                decision.runtimeFingerprint()
+            && job.modelFingerprint().equals(
+            decision.runtimeFingerprint()
         );
     }
 
     private static SemanticAuthority authority(ProfileRuntimeSnapshot profile) {
         return profile != null && profile.automaticGateEligible()
-                ? SemanticAuthority.DECISION_ELIGIBLE
-                : SemanticAuthority.ADVISORY;
+            ? SemanticAuthority.DECISION_ELIGIBLE
+            : SemanticAuthority.ADVISORY;
     }
 
     private static EvaluatorPromptLineage safeLineage(
-            ProfileRuntimeSnapshot profile
+        ProfileRuntimeSnapshot profile
     ) {
         try {
             return profile == null || profile.evaluatorPublication() == null
-                    ? null
-                    : evaluatorPrompt(profile.evaluatorPublication());
+                ? null
+                : evaluatorPrompt(profile.evaluatorPublication());
         } catch (RuntimeException ignored) {
             return null;
         }
     }
 
     private static String supportedCapabilityProfile(
-            PushSemanticEvaluationRequest job
+        PushSemanticEvaluationRequest job
     ) {
         return job.modelCapabilityProfileVersion() == null
-                ? PushSemanticOllamaCapabilityProbe.PROFILE_VERSION
-                : job.modelCapabilityProfileVersion();
+            ? PushSemanticOllamaCapabilityProbe.PROFILE_VERSION
+            : job.modelCapabilityProfileVersion();
     }
 
     private static String executionRubricVersion() {
         return PushSemanticRubricContracts.REGISTRY_VERSION == null
-                ? UNAVAILABLE_RUBRIC_VERSION
-                : PushSemanticRubricContracts.REGISTRY_VERSION;
+            ? UNAVAILABLE_RUBRIC_VERSION
+            : PushSemanticRubricContracts.REGISTRY_VERSION;
     }
 
     private static CacheStatus defaultCacheStatus(
-            PushSemanticEvaluationRequest job
+        PushSemanticEvaluationRequest job
     ) {
         return job.semanticCachePolicy() == SemanticCachePolicy.BYPASS
-                ? CacheStatus.BYPASSED
-                : CacheStatus.MISS;
+            ? CacheStatus.BYPASSED
+            : CacheStatus.MISS;
     }
 }

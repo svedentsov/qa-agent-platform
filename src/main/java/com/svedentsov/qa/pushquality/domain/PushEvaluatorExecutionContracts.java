@@ -8,11 +8,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Safe per-evaluator projection of immutable Push audit lineage. */
+/**
+ * Safe per-evaluator projection of immutable Push audit lineage.
+ */
 public final class PushEvaluatorExecutionContracts {
 
-    public static final String CONTRACT_VERSION =
-            "push-evaluator-execution-history-v1";
+    public static final String CONTRACT_VERSION = "push-evaluator-execution-history-v1";
 
     private PushEvaluatorExecutionContracts() {
     }
@@ -26,37 +27,37 @@ public final class PushEvaluatorExecutionContracts {
     }
 
     public record ExecutionSummary(
-            UUID projectId,
-            String evaluatorCode,
-            UUID evaluatorVersionId,
-            int evaluatorVersion,
-            UUID runId,
-            UUID profileId,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            UUID profileFamilyId,
-            String profileName,
-            int profileVersion,
-            String familyCode,
-            List<String> mechanisms,
-            String runStatus,
-            String sourceState,
-            OutcomeState outcomeState,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String runVerdict,
-            int totalRows,
-            int processedRows,
-            int findingCount,
-            int semanticAttemptCount,
-            int inputTokens,
-            int outputTokens,
-            long latencyMillis,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            UUID latestSemanticAttemptId,
-            boolean sharedSemanticTrace,
-            Instant startedAt,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            Instant completedAt,
-            String runHref
+        UUID projectId,
+        String evaluatorCode,
+        UUID evaluatorVersionId,
+        int evaluatorVersion,
+        UUID runId,
+        UUID profileId,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        UUID profileFamilyId,
+        String profileName,
+        int profileVersion,
+        String familyCode,
+        List<String> mechanisms,
+        String runStatus,
+        String sourceState,
+        OutcomeState outcomeState,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String runVerdict,
+        int totalRows,
+        int processedRows,
+        int findingCount,
+        int semanticAttemptCount,
+        int inputTokens,
+        int outputTokens,
+        long latencyMillis,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        UUID latestSemanticAttemptId,
+        boolean sharedSemanticTrace,
+        Instant startedAt,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Instant completedAt,
+        String runHref
     ) {
 
         public ExecutionSummary {
@@ -65,7 +66,7 @@ public final class PushEvaluatorExecutionContracts {
             Objects.requireNonNull(evaluatorVersionId, "evaluatorVersionId");
             if (evaluatorVersion < 1 || profileVersion < 1) {
                 throw new IllegalArgumentException(
-                        "Evaluator and profile versions must be positive"
+                    "Evaluator and profile versions must be positive"
                 );
             }
             Objects.requireNonNull(runId, "runId");
@@ -75,17 +76,17 @@ public final class PushEvaluatorExecutionContracts {
             mechanisms = List.copyOf(mechanisms);
             if (mechanisms.isEmpty()) {
                 throw new IllegalArgumentException(
-                        "Execution mechanisms cannot be empty"
+                    "Execution mechanisms cannot be empty"
                 );
             }
             runStatus = required(runStatus, "runStatus");
             sourceState = required(sourceState, "sourceState");
             Objects.requireNonNull(outcomeState, "outcomeState");
             if (totalRows < 0 || processedRows < 0 || findingCount < 0
-                    || semanticAttemptCount < 0 || inputTokens < 0
-                    || outputTokens < 0 || latencyMillis < 0) {
+                || semanticAttemptCount < 0 || inputTokens < 0
+                || outputTokens < 0 || latencyMillis < 0) {
                 throw new IllegalArgumentException(
-                        "Execution counters cannot be negative"
+                    "Execution counters cannot be negative"
                 );
             }
             Objects.requireNonNull(startedAt, "startedAt");
@@ -94,19 +95,19 @@ public final class PushEvaluatorExecutionContracts {
     }
 
     public record ExecutionPage(
-            String contractVersion,
-            UUID projectId,
-            String evaluatorCode,
-            List<ExecutionSummary> items,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String nextCursor,
-            int limit
+        String contractVersion,
+        UUID projectId,
+        String evaluatorCode,
+        List<ExecutionSummary> items,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String nextCursor,
+        int limit
     ) {
 
         public ExecutionPage {
             if (!CONTRACT_VERSION.equals(contractVersion)) {
                 throw new IllegalArgumentException(
-                        "Execution history contract version is invalid"
+                    "Execution history contract version is invalid"
                 );
             }
             Objects.requireNonNull(projectId, "projectId");
@@ -114,59 +115,61 @@ public final class PushEvaluatorExecutionContracts {
             items = List.copyOf(items);
             if (limit < 1 || limit > 100 || items.size() > limit) {
                 throw new IllegalArgumentException(
-                        "Execution history page is invalid"
+                    "Execution history page is invalid"
                 );
             }
         }
     }
 
     public record ExecutionDetail(
-            String contractVersion,
-            ExecutionSummary execution,
-            List<ExecutionRow> rows,
-            List<LlmExchange> llmExchanges,
-            boolean immutableSourceProjection,
-            boolean rawPushIncluded,
-            boolean providerPayloadIncluded,
-            boolean chainOfThoughtIncluded
+        String contractVersion,
+        ExecutionSummary execution,
+        List<ExecutionRow> rows,
+        List<LlmExchange> llmExchanges,
+        boolean immutableSourceProjection,
+        boolean rawPushIncluded,
+        boolean providerPayloadIncluded,
+        boolean chainOfThoughtIncluded
     ) {
 
         public ExecutionDetail {
             if (!CONTRACT_VERSION.equals(contractVersion)) {
                 throw new IllegalArgumentException(
-                        "Execution detail contract version is invalid"
+                    "Execution detail contract version is invalid"
                 );
             }
             Objects.requireNonNull(execution, "execution");
             rows = List.copyOf(rows);
             llmExchanges = List.copyOf(llmExchanges);
             if (!immutableSourceProjection || rawPushIncluded
-                    || providerPayloadIncluded || chainOfThoughtIncluded) {
+                || providerPayloadIncluded || chainOfThoughtIncluded) {
                 throw new IllegalArgumentException(
-                        "Execution detail disclosure is unsafe"
+                    "Execution detail disclosure is unsafe"
                 );
             }
         }
     }
 
-    /** Exact visible messages and final answer; hidden reasoning is excluded. */
+    /**
+     * Exact visible messages and final answer; hidden reasoning is excluded.
+     */
     public record LlmExchange(
-            UUID attemptId,
-            String status,
-            String taskType,
-            String model,
-            String promptVersion,
-            String llmRequestText,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String llmResponseText,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String unavailableReason,
-            int inputTokens,
-            int outputTokens,
-            long latencyMillis,
-            Instant startedAt,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            Instant completedAt
+        UUID attemptId,
+        String status,
+        String taskType,
+        String model,
+        String promptVersion,
+        String llmRequestText,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String llmResponseText,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String unavailableReason,
+        int inputTokens,
+        int outputTokens,
+        long latencyMillis,
+        Instant startedAt,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Instant completedAt
     ) {
         public LlmExchange {
             Objects.requireNonNull(attemptId, "attemptId");
@@ -177,38 +180,40 @@ public final class PushEvaluatorExecutionContracts {
             llmRequestText = required(llmRequestText, "llmRequestText");
             if ((llmResponseText == null) == (unavailableReason == null)) {
                 throw new IllegalArgumentException(
-                        "LLM exchange availability is inconsistent"
+                    "LLM exchange availability is inconsistent"
                 );
             }
             if (llmResponseText != null) {
                 llmResponseText = required(
-                        llmResponseText,
-                        "llmResponseText"
+                    llmResponseText,
+                    "llmResponseText"
                 );
             }
             if (unavailableReason != null) {
                 unavailableReason = required(
-                        unavailableReason,
-                        "unavailableReason"
+                    unavailableReason,
+                    "unavailableReason"
                 );
             }
             if (inputTokens < 0 || outputTokens < 0 || latencyMillis < 0) {
                 throw new IllegalArgumentException(
-                        "LLM exchange counters cannot be negative"
+                    "LLM exchange counters cannot be negative"
                 );
             }
             Objects.requireNonNull(startedAt, "startedAt");
         }
     }
 
-    /** Safe row-level input and normalized evaluator output for one run. */
+    /**
+     * Safe row-level input and normalized evaluator output for one run.
+     */
     public record ExecutionRow(
-            UUID rowId,
-            int rowNumber,
-            String sourceState,
-            JsonNode inputValues,
-            JsonNode result,
-            List<ExecutionFinding> findings
+        UUID rowId,
+        int rowNumber,
+        String sourceState,
+        JsonNode inputValues,
+        JsonNode result,
+        List<ExecutionFinding> findings
     ) {
 
         public ExecutionRow {
@@ -223,21 +228,23 @@ public final class PushEvaluatorExecutionContracts {
         }
     }
 
-    /** Stored evaluator finding without provider payload or hidden reasoning. */
+    /**
+     * Stored evaluator finding without provider payload or hidden reasoning.
+     */
     public record ExecutionFinding(
-            UUID findingId,
-            String severity,
-            String verificationStatus,
-            JsonNode evidence,
-            JsonNode details
+        UUID findingId,
+        String severity,
+        String verificationStatus,
+        JsonNode evidence,
+        JsonNode details
     ) {
 
         public ExecutionFinding {
             Objects.requireNonNull(findingId, "findingId");
             severity = required(severity, "severity");
             verificationStatus = required(
-                    verificationStatus,
-                    "verificationStatus"
+                verificationStatus,
+                "verificationStatus"
             );
             evidence = json(evidence);
             details = object(details, "details");

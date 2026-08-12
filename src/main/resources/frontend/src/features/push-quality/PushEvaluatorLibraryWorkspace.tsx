@@ -42,6 +42,7 @@ import { confirmAction } from '../../components/confirmation';
 import {
   CHECKBOX_COLUMN_WIDTH,
   type ColumnDef,
+  type SortState,
 } from '../../components/table';
 import {
   FilterButton,
@@ -51,6 +52,7 @@ import {
   SearchInput,
 } from '../../components/table-toolbar';
 import { useRouter } from '../../hooks/useRouter';
+import { naturalSortCompare } from '../../utils/formatters';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import { listPushEvaluationProjects } from './api';
 import {
@@ -66,6 +68,8 @@ import {
   getPushEvaluatorVersion,
   getPushEvaluatorCapabilities,
   getPushEvaluatorUsages,
+  importPushEvaluatorTemplateVersion,
+  listPushEvaluatorPromptVersions,
   listPushEvaluators,
   restorePushEvaluatorDefinition,
   updatePushEvaluatorDefinition,
@@ -73,8 +77,13 @@ import {
   type PushEvaluatorExecutionFilters,
   type PushEvaluatorSummaryV1,
 } from './pushEvaluatorApi';
+import {
+  listPushEvaluatorTemplates,
+  type PushEvaluatorTemplateDefinitionSummaryV1,
+} from './pushEvaluatorTemplateApi';
 import { PushDataTable } from './PushDataTable';
 import { PushEvaluatorPromptEditor } from './PushEvaluatorPromptEditor';
+import { PushEvaluatorTemplateEditor } from './PushEvaluatorTemplatesPage';
 import { ToggleGroup } from '../../components/toggle-group';
 import { pushErrorText } from './pushQualityLabels';
 import {
@@ -83,6 +92,7 @@ import {
   resolvePushQualityProjectId,
 } from './pushQualityQueryKeys';
 import { PushQualitySectionShell } from './PushQualitySectionShell';
+import { pushEvaluatorWorkspaceHref } from './PushEvaluatorWorkspaceModeNav';
 import styles from './PushEvaluatorLibraryWorkspace.module.css';
 
 const machineLabel = (value: string): string => ({
@@ -301,7 +311,63 @@ const operationAllowed = (
 
 type DefinitionDialogMode = 'create' | 'archive' | 'delete' | null;
 
-export const PushEvaluatorLibraryWorkspace: React.FC = () => {
+type UnifiedEvaluatorRow = {
+  evaluatorCode: string;
+  label: string;
+  description: string;
+  familyCode: string;
+  project: PushEvaluatorSummaryV1 | null;
+  template: PushEvaluatorTemplateDefinitionSummaryV1 | null;
+};
+
+const evaluatorSortValue = (
+  item: UnifiedEvaluatorRow,
+  field: string,
+): string => {
+  switch (field) {
+    case 'label':
+      return item.label;
+    case 'evaluatorCode':
+      return item.evaluatorCode;
+    case 'familyCode':
+      return item.familyCode;
+    case 'templateRelation':
+      if (!item.template?.productionVersionId) return 'Нет production-шаблона';
+      return item.project?.versionRef.sourceTemplateVersionId
+        === item.template.productionVersionId
+        ? 'Актуальна'
+        : 'Доступно обновление';
+    case 'mechanisms':
+      return item.project?.mechanisms.map(machineLabel).join(', ') ?? '';
+    case 'authority':
+      return item.project ? machineLabel(item.project.authority) : '';
+    case 'projectLifecycleState':
+      return item.project ? machineLabel(item.project.lifecycleState) : '';
+    case 'templateLifecycleState':
+      return item.template ? machineLabel(item.template.lifecycleState) : '';
+    default:
+      return '';
+  }
+};
+
+const compareEvaluatorRows = (
+  left: UnifiedEvaluatorRow,
+  right: UnifiedEvaluatorRow,
+  sortState: SortState,
+): number => {
+  const leftValue = evaluatorSortValue(left, sortState.field);
+  const rightValue = evaluatorSortValue(right, sortState.field);
+  if (!leftValue && rightValue) return 1;
+  if (leftValue && !rightValue) return -1;
+
+  const comparison = naturalSortCompare(leftValue, rightValue);
+  if (comparison !== 0) return sortState.desc ? -comparison : comparison;
+  return naturalSortCompare(left.evaluatorCode, right.evaluatorCode);
+};
+
+export const PushEvaluatorLibraryWorkspace: React.FC<{
+  showTemplateMode?: boolean;
+}> = ({ showTemplateMode = false }) => {
   const { navigate, replace, search } = useRouter();
   const queryClient = useQueryClient();
   const storedProjectId = useTestCasesStore(state => state.selectedProjectId);
@@ -310,12 +376,19 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
   const requestedProjectId = searchParams.get('projectId') ?? '';
   const requestedEvaluator = searchParams.get('peek') ?? '';
   const requestedPolicyVersion = searchParams.get('policyVersion') ?? '';
+  const requestedTemplateVersion = searchParams.get('templateVersionId') ?? '';
+  const templateScope = showTemplateMode
+    && searchParams.get('scope') === 'templates';
   const [projectId, setProjectId] = useState(
     requestedProjectId || storedProjectId || '',
   );
   const [selectedCode, setSelectedCode] = useState(requestedEvaluator);
   const lastSelectedCodeRef = useRef(requestedEvaluator);
   const [query, setQuery] = useState('');
+  const [sortState, setSortState] = useState<SortState>({
+    field: 'label',
+    desc: false,
+  });
   const [filters, setFilters] = useState<PushEvaluatorFilters>({
     lifecycle: 'CURRENT',
     sort: 'POLICY_ORDER',
@@ -324,6 +397,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [peekExpanded, setPeekExpanded] = useState(false);
   const [promptDirty, setPromptDirty] = useState(false);
+  const [templateDirty, setTemplateDirty] = useState(false);
   const [definitionEditing, setDefinitionEditing] = useState(true);
   const [definitionDialog, setDefinitionDialog] =
     useState<DefinitionDialogMode>(null);
@@ -331,13 +405,18 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
   const [definitionFamilyCode, setDefinitionFamilyCode] = useState('GENERAL');
   const [definitionLabel, setDefinitionLabel] = useState('');
   const [definitionDescription, setDefinitionDescription] = useState('');
+  const [definitionFormKey, setDefinitionFormKey] = useState('');
   const [definitionReason, setDefinitionReason] = useState('');
   const [definitionBusy, setDefinitionBusy] = useState(false);
+  const [templateImportBusy, setTemplateImportBusy] = useState(false);
   const [definitionError, setDefinitionError] = useState('');
-  const [drawerTab, setDrawerTab] = useState<'definition' | 'executions'>(
-    'definition',
+  const [drawerTab, setDrawerTab] = useState<
+    'definition' | 'template' | 'executions'
+  >(
+    templateScope ? 'template' : 'definition',
   );
   const definitionSectionRef = useRef<HTMLElement>(null);
+  const templateSectionRef = useRef<HTMLElement>(null);
   const executionsSectionRef = useRef<HTMLElement>(null);
   const [executionStatus, setExecutionStatus] = useState<
     PushEvaluatorExecutionFilters['status'] | ''
@@ -365,6 +444,65 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
     enabled: Boolean(projectId),
     ...pushIdentityQuery,
   });
+  const templateCatalog = useQuery({
+    queryKey: ['push-evaluator-template-catalog'],
+    queryFn: listPushEvaluatorTemplates,
+    enabled: showTemplateMode,
+    ...pushIdentityQuery,
+  });
+  const unifiedCatalogItems = useMemo<UnifiedEvaluatorRow[]>(() => {
+    const byCode = new Map<string, UnifiedEvaluatorRow>();
+    for (const item of catalog.data?.items ?? []) {
+      byCode.set(item.evaluatorCode, {
+        evaluatorCode: item.evaluatorCode,
+        label: item.label,
+        description: item.description,
+        familyCode: item.familyCode,
+        project: item,
+        template: null,
+      });
+    }
+    const normalizedQuery = query.trim().toLocaleLowerCase('ru-RU');
+    for (const template of templateCatalog.data?.templates ?? []) {
+      const existing = byCode.get(template.evaluatorCode);
+      if (existing) {
+        byCode.set(template.evaluatorCode, { ...existing, template });
+        continue;
+      }
+      const matchesQuery = !normalizedQuery || [
+        template.evaluatorCode,
+        template.label,
+        template.description,
+      ].some(value => value.toLocaleLowerCase('ru-RU').includes(normalizedQuery));
+      const matchesFamily = !filters.familyCode
+        || template.familyCode === filters.familyCode;
+      const matchesMechanism = !filters.mechanism;
+      const matchesLifecycle = !filters.lifecycle
+        || filters.lifecycle === 'CURRENT'
+        || filters.lifecycle === 'ALL'
+        || template.lifecycleState === filters.lifecycle;
+      if (!matchesQuery || !matchesFamily || !matchesMechanism
+        || !matchesLifecycle) continue;
+      byCode.set(template.evaluatorCode, {
+        evaluatorCode: template.evaluatorCode,
+        label: template.label,
+        description: template.description,
+        familyCode: template.familyCode,
+        project: null,
+        template,
+      });
+    }
+    return Array.from(byCode.values()).sort((left, right) => (
+      left.label.localeCompare(right.label, 'ru-RU')
+      || left.evaluatorCode.localeCompare(right.evaluatorCode, 'en-US')
+    ));
+  }, [catalog.data?.items, filters.familyCode, filters.lifecycle,
+    filters.mechanism, query, templateCatalog.data?.templates]);
+  const selectedCatalogItem = unifiedCatalogItems.find(
+    item => item.evaluatorCode === selectedCode,
+  );
+  const selectedProjectEvaluator = selectedCatalogItem?.project ?? null;
+  const selectedTemplate = selectedCatalogItem?.template ?? null;
   const capabilities = useQuery({
     queryKey: pushQualityKeys.evaluatorCapabilities(projectId),
     queryFn: () => getPushEvaluatorCapabilities(projectId),
@@ -384,25 +522,44 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
         requestedPolicyVersion,
       )
       : getPushEvaluator(projectId, selectedCode),
-    enabled: Boolean(projectId && selectedCode),
+    enabled: Boolean(projectId && selectedCode && selectedProjectEvaluator),
     ...pushIdentityQuery,
   });
   const usage = useQuery({
     queryKey: pushQualityKeys.evaluatorUsage(projectId, selectedCode),
     queryFn: () => getPushEvaluatorUsages(projectId, selectedCode),
-    enabled: Boolean(projectId && selectedCode),
+    enabled: Boolean(projectId && selectedCode && selectedProjectEvaluator),
     ...pushIdentityQuery,
   });
   const definition = useQuery({
     queryKey: pushQualityKeys.evaluatorDefinition(projectId, selectedCode),
     queryFn: () => getPushEvaluatorDefinition(projectId, selectedCode),
-    enabled: Boolean(projectId && selectedCode),
+    enabled: Boolean(projectId && selectedCode && selectedProjectEvaluator),
     ...pushIdentityQuery,
   });
+  const promptHistory = useQuery({
+    queryKey: pushQualityKeys.evaluatorPromptVersions(projectId, selectedCode),
+    queryFn: () => listPushEvaluatorPromptVersions(projectId, selectedCode),
+    enabled: Boolean(projectId && selectedCode && selectedProjectEvaluator
+      && showTemplateMode),
+    ...pushIdentityQuery,
+  });
+  const selectedDefinition = definition.data?.resource;
+  const selectedDefinitionFormKey = selectedDefinition
+    ? `${selectedDefinition.evaluatorCode}:${selectedDefinition.definitionRevision}`
+    : '';
+  const definitionDirty = Boolean(selectedDefinition)
+    && definitionFormKey === selectedDefinitionFormKey && (
+    definitionLabel !== selectedDefinition?.label
+    || definitionDescription !== selectedDefinition?.description
+  );
   useEffect(() => {
     if (!definition.data) return;
     setDefinitionLabel(definition.data.resource.label);
     setDefinitionDescription(definition.data.resource.description);
+    setDefinitionFormKey(
+      `${definition.data.resource.evaluatorCode}:${definition.data.resource.definitionRevision}`,
+    );
     setDefinitionError('');
     setDefinitionEditing(true);
   }, [definition.data]);
@@ -432,7 +589,8 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
     ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: page => page.nextCursor ?? undefined,
-    enabled: Boolean(projectId && selectedCode && drawerTab === 'executions'),
+    enabled: Boolean(projectId && selectedCode && selectedProjectEvaluator
+      && drawerTab === 'executions'),
     ...pushIdentityQuery,
   });
   const executionDetail = useQuery({
@@ -447,7 +605,8 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
       selectedExecutionRunId,
     ),
     enabled: Boolean(
-      projectId && selectedCode && selectedExecutionRunId
+      projectId && selectedCode && selectedProjectEvaluator
+        && selectedExecutionRunId
         && drawerTab === 'executions',
     ),
     ...pushIdentityQuery,
@@ -458,11 +617,14 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
   }, [selectedCode]);
 
   const scrollToDrawerSection = useCallback((section: string) => {
-    if (section !== 'definition' && section !== 'executions') return;
+    if (section !== 'definition' && section !== 'template'
+      && section !== 'executions') return;
     setDrawerTab(section);
     const target = section === 'definition'
       ? definitionSectionRef.current
-      : executionsSectionRef.current;
+      : section === 'template'
+        ? templateSectionRef.current
+        : executionsSectionRef.current;
     target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }, []);
 
@@ -480,7 +642,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
     }
     if (next !== storedProjectId) setStoredProjectId(next);
     if (next !== requestedProjectId) {
-      const nextSearch = new URLSearchParams();
+      const nextSearch = new URLSearchParams(search);
       nextSearch.set('projectId', next);
       if (requestedEvaluator) nextSearch.set('peek', requestedEvaluator);
       if (requestedEvaluator && requestedPolicyVersion) {
@@ -495,6 +657,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
     requestedEvaluator,
     requestedPolicyVersion,
     requestedProjectId,
+    search,
     setStoredProjectId,
     storedProjectId,
   ]);
@@ -510,39 +673,56 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
     setExecutionTo('');
   }, [requestedEvaluator]);
 
-  const canLeavePrompt = useCallback(async () => (
-    !promptDirty || confirmAction({
+  useEffect(() => {
+    if (!selectedCode) return;
+    setDrawerTab(current => {
+      if (!selectedProjectEvaluator && selectedTemplate) return 'template';
+      if (templateScope && selectedTemplate) return 'template';
+      if (current === 'template' && !selectedTemplate) return 'definition';
+      if (current === 'definition' && !selectedProjectEvaluator
+        && selectedTemplate) return 'template';
+      return current;
+    });
+  }, [selectedCode, selectedProjectEvaluator, selectedTemplate, templateScope]);
+
+  const canLeaveWorkspace = useCallback(async () => (
+    (!promptDirty && !templateDirty && !definitionDirty) || confirmAction({
       title: 'Закрыть без сохранения?',
-      message: 'Есть несохранённые изменения prompt. Закрыть их без сохранения?',
+      message: 'Есть несохранённые изменения проверки. Закрыть их без сохранения?',
       confirmLabel: 'Закрыть без сохранения',
       cancelLabel: 'Продолжить редактирование',
       tone: 'warning',
     })
-  ), [promptDirty]);
+  ), [definitionDirty, promptDirty, templateDirty]);
 
   const changeProject = useCallback(async (next: string) => {
-    if (!await canLeavePrompt()) return;
+    if (!await canLeaveWorkspace()) return;
     setProjectId(next);
     setSelectedCode('');
     setPromptDirty(false);
+    setTemplateDirty(false);
     setStoredProjectId(next || null);
-    navigate(`/ai-agent-testing/push-quality/evaluators${
-      next ? `?projectId=${encodeURIComponent(next)}` : ''
-    }`);
-  }, [canLeavePrompt, navigate, setStoredProjectId]);
+    navigate(pushEvaluatorWorkspaceHref(
+      templateScope ? 'templates' : 'project',
+      next,
+    ));
+  }, [canLeaveWorkspace, navigate, setStoredProjectId, templateScope]);
 
-  const selectEvaluator = useCallback(async (item: PushEvaluatorSummaryV1) => {
-    if (item.evaluatorCode === selectedCode || !await canLeavePrompt()) return;
+  const selectEvaluator = useCallback(async (item: UnifiedEvaluatorRow) => {
+    if (item.evaluatorCode === selectedCode || !await canLeaveWorkspace()) return;
     lastSelectedCodeRef.current = item.evaluatorCode;
     setSelectedCode(item.evaluatorCode);
     setDefinitionEditing(true);
     setPromptDirty(false);
+    setTemplateDirty(false);
     const nextSearch = new URLSearchParams(search);
     nextSearch.set('projectId', projectId);
     nextSearch.set('peek', item.evaluatorCode);
+    if (!item.project && item.template) nextSearch.set('scope', 'templates');
     nextSearch.delete('policyVersion');
+    nextSearch.delete('templateVersionId');
     replace(`/ai-agent-testing/push-quality/evaluators?${nextSearch}`);
-  }, [canLeavePrompt, projectId, replace, search, selectedCode]);
+  }, [canLeaveWorkspace, projectId, replace, search, selectedCode]);
 
   const restoreSelectedRowFocus = useCallback(() => {
     const selectedRow = Array.from(
@@ -554,19 +734,35 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
   }, []);
 
   const closeDetail = useCallback(async () => {
-    if (!await canLeavePrompt()) return;
+    if (!await canLeaveWorkspace()) return;
     setSelectedCode('');
     setDefinitionEditing(true);
-    setDrawerTab('definition');
+    setDrawerTab(templateScope ? 'template' : 'definition');
     setPromptDirty(false);
+    setTemplateDirty(false);
     setPeekExpanded(false);
     const nextSearch = new URLSearchParams(search);
     nextSearch.delete('peek');
     nextSearch.delete('policyVersion');
+    nextSearch.delete('templateVersionId');
     if (projectId) nextSearch.set('projectId', projectId);
     const suffix = nextSearch.toString();
     replace(`/ai-agent-testing/push-quality/evaluators${suffix ? `?${suffix}` : ''}`);
-  }, [canLeavePrompt, projectId, replace, search]);
+  }, [canLeaveWorkspace, projectId, replace, search, templateScope]);
+
+  const changeTemplateVersion = useCallback((versionId: string) => {
+    if (versionId === requestedTemplateVersion) return;
+    const nextSearch = new URLSearchParams(search);
+    nextSearch.set('projectId', projectId);
+    nextSearch.set('peek', selectedCode);
+    if (versionId) nextSearch.set('templateVersionId', versionId);
+    else nextSearch.delete('templateVersionId');
+    replace(`/ai-agent-testing/push-quality/evaluators?${nextSearch}`);
+  }, [projectId, replace, requestedTemplateVersion, search, selectedCode]);
+
+  const templateChanged = useCallback(() => {
+    void templateCatalog.refetch();
+  }, [templateCatalog.refetch]);
 
   const definitionCapability = useCallback((code: string) => (
     operationAllowed(capabilities.data?.operations, code)
@@ -774,7 +970,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
   ]);
 
   const restoreDefinition = useCallback(async () => {
-    if (!definition.data || !projectId || !await canLeavePrompt()) return;
+    if (!definition.data || !projectId || !await canLeaveWorkspace()) return;
     const accepted = await confirmAction({
       title: 'Восстановить проверку?',
       message: 'Проверка снова появится среди доступных для новых настроек.',
@@ -800,7 +996,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
       setDefinitionBusy(false);
     }
   }, [
-    canLeavePrompt,
+    canLeaveWorkspace,
     definition.data,
     invalidateDefinitionViews,
     projectId,
@@ -829,7 +1025,73 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
     }
   }, [definition.data, invalidateDefinitionViews, projectId, promptDirty]);
 
-  const catalogItems = catalog.data?.items ?? [];
+  const currentPromptVersion = promptHistory.data?.resource.versions.find(
+    version => version.current,
+  );
+  const importProductionTemplate = useCallback(async () => {
+    const templateVersionId = selectedTemplate?.productionVersionId;
+    if (!projectId || !selectedCode || !templateVersionId
+      || !definition.data) return;
+    const accepted = await confirmAction({
+      title: 'Создать проектную версию из шаблона?',
+      message: currentPromptVersion
+        ? `Шаблон ${templateVersionId} будет сохранён как новая immutable-версия после project v${currentPromptVersion.version}. Текущий профиль не изменится.`
+        : `Шаблон ${templateVersionId} станет первой immutable-версией проверки. Профиль нужно будет обновить отдельно.`,
+      confirmLabel: 'Создать версию',
+      cancelLabel: 'Отмена',
+      tone: 'warning',
+    });
+    if (!accepted) return;
+    setTemplateImportBusy(true);
+    setDefinitionError('');
+    try {
+      await importPushEvaluatorTemplateVersion(
+        projectId,
+        selectedCode,
+        currentPromptVersion ? promptHistory.data!.etag : definition.data.etag,
+        createPushEvaluatorIdempotencyKey('import-template-version'),
+        {
+          templateVersionId,
+          baseEvaluatorVersionId: currentPromptVersion?.evaluatorVersionId ?? null,
+        },
+      );
+      await Promise.all([
+        invalidateDefinitionViews(selectedCode),
+        queryClient.invalidateQueries({
+          queryKey: pushQualityKeys.evaluatorPromptVersions(projectId, selectedCode),
+        }),
+      ]);
+    } catch (error) {
+      setDefinitionError(pushErrorText(
+        error,
+        'Не удалось создать проектную версию из шаблона',
+      ));
+    } finally {
+      setTemplateImportBusy(false);
+    }
+  }, [
+    currentPromptVersion,
+    definition.data,
+    invalidateDefinitionViews,
+    projectId,
+    promptHistory.data,
+    queryClient,
+    selectedCode,
+    selectedTemplate?.productionVersionId,
+  ]);
+
+  const catalogItems = useMemo(
+    () => [...unifiedCatalogItems].sort(
+      (left, right) => compareEvaluatorRows(left, right, sortState),
+    ),
+    [sortState, unifiedCatalogItems],
+  );
+  const sortCatalog = useCallback((field: string) => {
+    setSortState(current => ({
+      field,
+      desc: current.field === field ? !current.desc : false,
+    }));
+  }, []);
   const selectedIndex = catalogItems.findIndex(
     item => item.evaluatorCode === selectedCode,
   );
@@ -861,7 +1123,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
     return () => document.removeEventListener('keydown', navigatePeek);
   }, [catalogItems.length, selectByIndex, selectedCode, selectedIndex]);
 
-  const columns = useMemo<ColumnDef<PushEvaluatorSummaryV1>[]>(() => [
+  const columns = useMemo<ColumnDef<UnifiedEvaluatorRow>[]>(() => [
     {
       key: 'checkbox',
       label: '',
@@ -880,9 +1142,13 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
       render: item => (
         <a
           className={styles.evaluatorLink}
-          href={`/ai-agent-testing/push-quality/evaluators/${encodeURIComponent(
-            item.evaluatorCode,
-          )}?projectId=${encodeURIComponent(projectId)}`}
+          href={item.project
+            ? `/ai-agent-testing/push-quality/evaluators/${encodeURIComponent(
+              item.evaluatorCode,
+            )}?projectId=${encodeURIComponent(projectId)}`
+            : `/ai-agent-testing/push-quality/evaluators?projectId=${encodeURIComponent(
+              projectId,
+            )}&scope=templates&peek=${encodeURIComponent(item.evaluatorCode)}`}
           title={item.label}
           onClick={event => event.stopPropagation()}
         >
@@ -908,22 +1174,42 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
       order: 3,
       render: item => <code>{item.familyCode}</code>,
     },
+    ...(showTemplateMode ? [{
+      key: 'templateRelation',
+      label: 'Шаблон',
+      width: 'minmax(180px, 1fr)',
+      sortable: true,
+      visible: true,
+      order: 4,
+      render: item => {
+        const template = item.template;
+        if (!template?.productionVersionId) return 'Нет production-шаблона';
+        const current = item.project?.versionRef.sourceTemplateVersionId
+          === template.productionVersionId;
+        return (
+          <AppStatusBadge tone={current ? 'success' : 'warning'}>
+            {current ? 'Актуальна' : 'Доступно обновление'}
+          </AppStatusBadge>
+        );
+      },
+    } satisfies ColumnDef<UnifiedEvaluatorRow>] : []),
     {
       key: 'mechanisms',
       label: 'Механизм',
-      width: 'minmax(210px, 1.3fr)',
+      width: 'minmax(152px, .8fr)',
       sortable: true,
       visible: true,
       order: 5,
       render: item => (
         <div className={styles.badges}>
-          {item.mechanisms.map(value => (
+          {(item.project?.mechanisms ?? []).map(value => (
             <span key={value} title={machineLabel(value)}>
               <AppStatusBadge tone="neutral">
                 {mechanismShortLabel(value)}
               </AppStatusBadge>
             </span>
           ))}
+          {!item.project && <Text size={200}>—</Text>}
         </div>
       ),
     },
@@ -934,26 +1220,39 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
       sortable: true,
       visible: true,
       order: 6,
-      render: item => (
-        <AppStatusBadge tone={authorityTone(item.authority)}>
-          {machineLabel(item.authority)}
+      render: item => item.project ? (
+        <AppStatusBadge tone={authorityTone(item.project.authority)}>
+          {machineLabel(item.project.authority)}
         </AppStatusBadge>
-      ),
+      ) : <Text size={200}>—</Text>,
     },
     {
-      key: 'lifecycleState',
-      label: 'Состояние',
-      width: 'minmax(140px, .8fr)',
+      key: 'projectLifecycleState',
+      label: 'Статус проекта',
+      width: 'minmax(144px, .78fr)',
       sortable: true,
       visible: true,
       order: 7,
-      render: item => (
-        <AppStatusBadge tone={lifecycleTone(item.lifecycleState)}>
-          {machineLabel(item.lifecycleState)}
+      render: item => item.project ? (
+        <AppStatusBadge tone={lifecycleTone(item.project.lifecycleState)}>
+          {machineLabel(item.project.lifecycleState)}
         </AppStatusBadge>
-      ),
+      ) : <Text size={200}>—</Text>,
     },
-  ], [projectId]);
+    ...(showTemplateMode ? [{
+      key: 'templateLifecycleState',
+      label: 'Статус шаблона',
+      width: 'minmax(152px, .8fr)',
+      sortable: true,
+      visible: true,
+      order: 8,
+      render: item => item.template ? (
+        <AppStatusBadge tone={lifecycleTone(item.template.lifecycleState)}>
+          {machineLabel(item.template.lifecycleState)}
+        </AppStatusBadge>
+      ) : <Text size={200}>—</Text>,
+    } satisfies ColumnDef<UnifiedEvaluatorRow>] : []),
+  ], [projectId, showTemplateMode]);
 
   const activeFilterValues: Record<string, string | null> = {
     familyCode: filters.familyCode ?? null,
@@ -973,11 +1272,6 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
       offset: 0,
     }));
   };
-  const selectedDefinition = definition.data?.resource;
-  const definitionDirty = Boolean(selectedDefinition) && (
-    definitionLabel !== selectedDefinition?.label
-    || definitionDescription !== selectedDefinition?.description
-  );
   const canEditSelectedDefinition = (
     definitionAction('EDIT_METADATA') && definitionCapability('EDIT_EVALUATOR')
   ) || operationAllowed(
@@ -994,6 +1288,43 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
     archive: 'Архивировать',
     delete: 'Удалить',
   } as const)[definitionDialog ?? 'create'];
+  const drawerSectionOptions = [
+    ...(selectedProjectEvaluator ? [{
+      id: 'definition',
+      label: 'В проекте',
+      elementId: 'push-evaluator-section-tab-definition',
+      ariaControls: 'push-evaluator-section-definition',
+    }] : []),
+    ...(showTemplateMode && selectedTemplate ? [{
+      id: 'template',
+      label: 'Шаблон для новых проектов',
+      elementId: 'push-evaluator-section-tab-template',
+      ariaControls: 'push-evaluator-section-template',
+    }] : []),
+    ...(selectedProjectEvaluator ? [{
+      id: 'executions',
+      label: 'Запуски',
+      elementId: 'push-evaluator-section-tab-executions',
+      ariaControls: 'push-evaluator-section-executions',
+    }] : []),
+  ];
+  const templateEditorSection = showTemplateMode && selectedTemplate ? (
+    <section
+      id="push-evaluator-section-template"
+      ref={templateSectionRef}
+      className={styles.drawerScrollSection}
+      aria-labelledby="push-evaluator-section-tab-template"
+    >
+      <PushEvaluatorTemplateEditor
+        key={selectedCode}
+        evaluatorCode={selectedCode}
+        templateVersionId={requestedTemplateVersion}
+        onTemplateVersionChange={changeTemplateVersion}
+        onDirtyChange={setTemplateDirty}
+        onTemplateChanged={templateChanged}
+      />
+    </section>
+  ) : null;
 
   return (
     <PushQualitySectionShell
@@ -1009,8 +1340,12 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
           Создать проверку
         </Button>
       )}
-    >
-      <div className={styles.workspace} data-push-evaluator-library="true">
+      >
+      <div
+        className={styles.workspace}
+        data-push-evaluator-library="true"
+        data-drawer-visible={Boolean(selectedCode && !peekExpanded)}
+      >
         {!projectId || (projects.isLoading && !projects.data) ? (
           <AppPageState kind="loading" title="Загружаем проекты…" />
         ) : catalog.isError && !catalog.data ? (
@@ -1024,14 +1359,16 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
         ) : catalog.isLoading && !catalog.data ? (
           <AppPageState kind="loading" title="Загружаем проверки…" />
         ) : (
-          <PushDataTable<PushEvaluatorSummaryV1>
+          <PushDataTable<UnifiedEvaluatorRow>
             ariaLabel="Проверки"
             tableId="push-evaluator-library-v1"
-            data={catalog.data?.items ?? []}
+            data={catalogItems}
             defaultColumns={columns}
             configurable
             pagination={{ initialPageSize: 20, pageSizeOptions: [20, 50, 100] }}
             getItemId={item => item.evaluatorCode}
+            sortState={sortState}
+            onSort={sortCatalog}
             onRowClick={selectEvaluator}
             detailingIds={selectedCode ? new Set([selectedCode]) : undefined}
             emptyMessage="По заданным условиям проверок не найдено."
@@ -1109,10 +1446,12 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
           <div className={styles.evaluatorDrawerTitle}>
             <Text
               className={styles.peekTitle}
-              title={detail.data?.summary.label ?? selectedCode}
+              title={detail.data?.summary.label
+                ?? selectedCatalogItem?.label ?? selectedCode}
               weight="semibold"
             >
-              {detail.data?.summary.label ?? selectedCode}
+              {detail.data?.summary.label
+                ?? selectedCatalogItem?.label ?? selectedCode}
             </Text>
             {detail.data && (
               <dl
@@ -1131,9 +1470,21 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
                 <dd>{machineLabel(detail.data.summary.lifecycleState)}</dd>
               </dl>
             )}
+            {!detail.data && selectedTemplate && (
+              <dl
+                className={styles.evaluatorHeaderParameters}
+                aria-label="Параметры шаблона проверки"
+              >
+                <dt>Область</dt>
+                <dd>Шаблон для новых проектов</dd>
+                <dt>Состояние</dt>
+                <dd>{machineLabel(selectedTemplate.lifecycleState)}</dd>
+              </dl>
+            )}
           </div>
         )}
-        ariaLabel={detail.data?.summary.label ?? 'Описание проверки'}
+        ariaLabel={detail.data?.summary.label
+          ?? selectedCatalogItem?.label ?? 'Описание проверки'}
         size="large"
         modalType="non-modal"
         restoreFocusTarget={restoreSelectedRowFocus}
@@ -1141,6 +1492,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
         variant="peek"
         headerClassName={styles.evaluatorDrawerHeader}
         footerClassName={styles.evaluatorDrawerFooter}
+        drawerClassName={styles.evaluatorWorkspaceDrawer}
         expanded={peekExpanded}
         headerActions={(
           <>
@@ -1149,12 +1501,14 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
               icon={<Open20Regular />}
               aria-label="Открыть слой в новой вкладке"
               title="Открыть слой в новой вкладке"
-              onClick={() => window.open(
-                `/ai-agent-testing/push-quality/evaluators/${encodeURIComponent(selectedCode)}`
-                  + `?projectId=${encodeURIComponent(projectId)}`,
-                '_blank',
-                'noopener,noreferrer',
-              )}
+              onClick={() => {
+                const target = selectedProjectEvaluator
+                  ? `/ai-agent-testing/push-quality/evaluators/${encodeURIComponent(selectedCode)}`
+                    + `?projectId=${encodeURIComponent(projectId)}`
+                  : `/ai-agent-testing/push-quality/evaluators?projectId=${encodeURIComponent(projectId)}`
+                    + `&scope=templates&peek=${encodeURIComponent(selectedCode)}`;
+                window.open(target, '_blank', 'noopener,noreferrer');
+              }}
             />
             <Button
               appearance="subtle"
@@ -1258,7 +1612,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
             actionLabel="Повторить"
             onAction={() => { void detail.refetch(); }}
           />
-        ) : detail.data && (
+        ) : detail.data ? (
           <div className={styles.drawerContent}>
             <section className={styles.drawerLead}>
               {definitionEditing && canEditSelectedDefinition
@@ -1301,20 +1655,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
                 aria-label="Разделы проверки"
               >
                 <ToggleGroup
-                  options={[
-                    {
-                      id: 'definition',
-                      label: 'Определение и версии',
-                      elementId: 'push-evaluator-section-tab-definition',
-                      ariaControls: 'push-evaluator-section-definition',
-                    },
-                    {
-                      id: 'executions',
-                      label: 'Запуски',
-                      elementId: 'push-evaluator-section-tab-executions',
-                      ariaControls: 'push-evaluator-section-executions',
-                    },
-                  ]}
+                  options={drawerSectionOptions}
                   activeOption={drawerTab}
                   onChange={scrollToDrawerSection}
                   persistState={false}
@@ -1330,6 +1671,56 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
               className={styles.drawerScrollSection}
               aria-labelledby="push-evaluator-section-tab-definition"
             >
+                {showTemplateMode && selectedTemplate && (
+                  <section className={styles.peekCard} aria-label="Связь с глобальным шаблоном">
+                    <Text as="h3" size={500} weight="semibold">
+                      Шаблон для новых проектов
+                    </Text>
+                    <Text as="p">
+                      {currentPromptVersion?.sourceTemplateVersionId
+                        ? `Проектная версия создана из шаблона ${currentPromptVersion.sourceTemplateVersionId}.`
+                        : 'Текущая проектная версия создана без глобального шаблона.'}
+                      {' '}
+                      {selectedTemplate.productionVersionId
+                        ? `Production-шаблон: ${selectedTemplate.productionVersionId}.`
+                        : 'Production-шаблон ещё не назначен.'}
+                    </Text>
+                    <div className={styles.badges}>
+                      <Button
+                        appearance="secondary"
+                        onClick={() => {
+                          const params = new URLSearchParams({
+                            projectId,
+                            scope: 'templates',
+                            peek: selectedCode,
+                          });
+                          if (selectedTemplate.productionVersionId) {
+                            params.set(
+                              'templateVersionId',
+                              selectedTemplate.productionVersionId,
+                            );
+                          }
+                          navigate(`/ai-agent-testing/push-quality/evaluators?${params}`);
+                        }}
+                      >
+                        Посмотреть шаблон и diff
+                      </Button>
+                      {selectedTemplate.productionVersionId
+                        && currentPromptVersion?.sourceTemplateVersionId
+                          !== selectedTemplate.productionVersionId && (
+                        <Button
+                          appearance="primary"
+                          disabled={templateImportBusy || promptDirty}
+                          onClick={() => { void importProductionTemplate(); }}
+                        >
+                          {templateImportBusy
+                            ? 'Создаём версию…'
+                            : 'Создать проектную версию из production-шаблона'}
+                        </Button>
+                      )}
+                    </div>
+                  </section>
+                )}
                 <PushEvaluatorPromptEditor
                   projectId={projectId}
                   detail={detail.data}
@@ -1376,36 +1767,6 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
               title="Версионированные источники"
               values={detail.data.referenceRequirements}
             />
-            {detail.data.implementation.rulePromptCard && (
-              <>
-                <section className={styles.detailSection}>
-                  <Text as="h3" weight="semibold">Карта semantic-проверки</Text>
-                  <Text as="p">
-                    {detail.data.implementation.rulePromptCard.objective}
-                  </Text>
-                  <Text size={200}>
-                    Версия {detail.data.implementation.rulePromptCard.cardVersion}.
-                    {' '}Настройки выполнения и полный prompt доступны в версии проверки выше.
-                  </Text>
-                </section>
-                <DetailList
-                  title="Что считается нарушением"
-                  values={detail.data.implementation.rulePromptCard.violationCriteria}
-                />
-                <DetailList
-                  title="Что считается соответствием"
-                  values={detail.data.implementation.rulePromptCard.compliantCriteria}
-                />
-                <DetailList
-                  title="Исключения"
-                  values={detail.data.implementation.rulePromptCard.exceptions}
-                />
-                <DetailList
-                  title="Контекст для честной оценки"
-                  values={detail.data.implementation.rulePromptCard.requiredContext}
-                />
-              </>
-            )}
             <section className={styles.detailSection}>
               <Text as="h3" weight="semibold">Контракт результата</Text>
               <Text as="p">
@@ -1455,6 +1816,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
               <Text size={200}>Доступ только для чтения.</Text>
             )}
             </section>
+            {templateEditorSection}
             <section
               id="push-evaluator-section-executions"
               ref={executionsSectionRef}
@@ -1725,6 +2087,40 @@ export const PushEvaluatorLibraryWorkspace: React.FC = () => {
                 )}
             </section>
           </div>
+        ) : selectedTemplate ? (
+          <div className={styles.drawerContent}>
+            <section className={styles.drawerLead}>
+              <Text as="p">{selectedTemplate.description}</Text>
+            </section>
+            <div
+              className={styles.drawerSectionNavigationRow}
+              data-push-evaluator-navigation-row="true"
+            >
+              <nav
+                className={styles.drawerSectionNavigation}
+                aria-label="Разделы проверки"
+              >
+                <ToggleGroup
+                  options={drawerSectionOptions}
+                  activeOption={drawerTab}
+                  onChange={scrollToDrawerSection}
+                  persistState={false}
+                  semanticRole="tablist"
+                  ariaLabel="Разделы проверки"
+                  className={styles.drawerSectionToggleGroup}
+                />
+              </nav>
+            </div>
+            {templateEditorSection}
+          </div>
+        ) : templateCatalog.isLoading ? (
+          <AppPageState kind="loading" title="Загружаем шаблон проверки…" />
+        ) : (
+          <AppPageState
+            kind="error"
+            title="Проверка недоступна"
+            description="Код отсутствует и в проекте, и в глобальном каталоге шаблонов."
+          />
         )}
       </AppDetailsDrawer>
 

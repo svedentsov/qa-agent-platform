@@ -11,8 +11,7 @@ import java.util.Objects;
 @Service
 public final class PushAgentOpsPublicationProcessor {
 
-    public static final String PUBLICATION_FAILED =
-        "AGENTOPS_PUBLICATION_FAILED";
+    public static final String PUBLICATION_FAILED = "AGENTOPS_PUBLICATION_FAILED";
 
     private final PushAgentOpsPublicationPort publications;
     private final PushAgentOpsScorecardAdapter adapter;

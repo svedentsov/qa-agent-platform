@@ -4,8 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.EvaluationBatchStagingStore;
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.FencedBatchCommitter;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushEvaluationRepositoryPort;
-import com.svedentsov.qa.pushquality.application.PushImprovementPlanAssembler;
-import com.svedentsov.qa.pushquality.application.PushRemediationDefinitionRegistry;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.BatchFacts;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.EvaluationContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
@@ -24,9 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationPersistenceStores.CompletionFactWriter;
-import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationPersistenceStores.ContextReadStore;
-import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationPersistenceStores.ProjectionReadStore;
+import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationPersistenceStores.*;
 
 /**
  * Canonical facade and single transaction boundary for evaluation facts.
@@ -40,6 +36,7 @@ public class PostgresPushEvaluationRepository
     private final CompletionFactWriter completionFacts;
     private final ProjectionReadStore projections;
 
+    @Autowired
     public PostgresPushEvaluationRepository(
         DatabaseClient database,
         ReactiveTransactionManager transactionManager,
@@ -49,24 +46,6 @@ public class PostgresPushEvaluationRepository
             database,
             transactionManager,
             objectMapper,
-            new PushImprovementPlanAssembler(
-                new PushRemediationDefinitionRegistry()
-            )
-        );
-    }
-
-    @Autowired
-    public PostgresPushEvaluationRepository(
-        DatabaseClient database,
-        ReactiveTransactionManager transactionManager,
-        ObjectMapper objectMapper,
-        PushImprovementPlanAssembler improvementPlans
-    ) {
-        this(
-            database,
-            transactionManager,
-            objectMapper,
-            improvementPlans,
             new PostgresPushEvaluationBatchStagingStore(database),
             new PostgresPushFencedEvaluationBatchCommitter(database)
         );
@@ -76,7 +55,6 @@ public class PostgresPushEvaluationRepository
         DatabaseClient database,
         ReactiveTransactionManager transactionManager,
         ObjectMapper objectMapper,
-        PushImprovementPlanAssembler improvementPlans,
         EvaluationBatchStagingStore batchStaging,
         FencedBatchCommitter batchCommitter
     ) {
@@ -85,7 +63,6 @@ public class PostgresPushEvaluationRepository
             new PostgresPushEvaluationPersistence(
                 database,
                 objectMapper,
-                improvementPlans,
                 batchStaging,
                 batchCommitter
             )

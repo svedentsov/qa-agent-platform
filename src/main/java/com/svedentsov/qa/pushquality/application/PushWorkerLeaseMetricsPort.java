@@ -4,21 +4,26 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 
-/** Bounded-cardinality operational signals for fenced worker queues. */
+/**
+ * Bounded-cardinality operational signals for fenced worker queues.
+ */
 public interface PushWorkerLeaseMetricsPort {
 
     default void observeQueue(
-            WorkerKind worker,
-            QueueSnapshot snapshot
-    ) { }
+        WorkerKind worker,
+        QueueSnapshot snapshot
+    ) {
+    }
 
     default void recordLeaseEvent(
-            WorkerKind worker,
-            LeaseEvent event
-    ) { }
+        WorkerKind worker,
+        LeaseEvent event
+    ) {
+    }
 
     static PushWorkerLeaseMetricsPort noop() {
-        return new PushWorkerLeaseMetricsPort() { };
+        return new PushWorkerLeaseMetricsPort() {
+        };
     }
 
     enum WorkerKind {
@@ -38,21 +43,21 @@ public interface PushWorkerLeaseMetricsPort {
     }
 
     record QueueSnapshot(
-            long depth,
-            Duration oldestReadyAge,
-            Instant observedAt
+        long depth,
+        Duration oldestReadyAge,
+        Instant observedAt
     ) {
 
         public QueueSnapshot {
             if (depth < 0) {
                 throw new IllegalArgumentException(
-                        "queue depth cannot be negative"
+                    "queue depth cannot be negative"
                 );
             }
             Objects.requireNonNull(oldestReadyAge, "oldestReadyAge");
             if (oldestReadyAge.isNegative()) {
                 throw new IllegalArgumentException(
-                        "oldest queue age cannot be negative"
+                    "oldest queue age cannot be negative"
                 );
             }
             Objects.requireNonNull(observedAt, "observedAt");

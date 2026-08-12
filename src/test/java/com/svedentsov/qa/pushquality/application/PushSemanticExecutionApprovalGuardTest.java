@@ -45,6 +45,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PushSemanticExecutionApprovalGuardTest {
@@ -341,6 +342,86 @@ class PushSemanticExecutionApprovalGuardTest {
         verify(agent, never()).execute(any());
     }
 
+    @Test
+    void invokerTreatsRejectedApprovalAsANonRuntimeFailure() {
+        PushMessageSemanticEvaluatorAgent agent = spy(
+                new PushMessageSemanticEvaluatorAgent()
+        );
+        AgentPipelineExecutionService pipelines =
+                mock(AgentPipelineExecutionService.class);
+        PushSemanticExecutionApprovalGuard guard =
+                new PushSemanticExecutionApprovalGuard(
+                        (ignoredApproval, ignoredBatch) ->
+                                Mono.error(new IllegalArgumentException(
+                                        "semantic execution approval "
+                                                + "binding is invalid"
+                                ))
+                );
+        PushSemanticAgentInvoker invoker =
+                new SecuredPushSemanticAgentInvoker(
+                        guard,
+                        pipelines,
+                        agent,
+                        new PushSemanticAgentResultAdapter()
+                );
+
+        StepVerifier.create(invoker.invoke(
+                        new Command(APPROVAL_ID, EXECUTION_ID, access())
+                ))
+                .expectNext(Result.failed(
+                        new PushSemanticAgentInvoker.FailureDetails(
+                                "SEMANTIC_EXECUTION_REJECTED",
+                                false,
+                                PushSemanticAgentInvoker.TokenUsage
+                                        .unavailable()
+                        )
+                ))
+                .verifyComplete();
+
+        verifyNoInteractions(pipelines);
+        verify(agent, never()).execute(any());
+    }
+
+    @Test
+    void invokerDoesNotMaskAnApprovedPipelineFailureAsARejection() {
+        PushMessageSemanticEvaluatorAgent agent = spy(
+                new PushMessageSemanticEvaluatorAgent()
+        );
+        AgentPipelineExecutionService pipelines =
+                mock(AgentPipelineExecutionService.class);
+        PushSemanticExecutionApprovalGuard guard =
+                new PushSemanticExecutionApprovalGuard(
+                        (ignoredApproval, ignoredBatch) -> Mono.empty()
+                );
+        when(pipelines.runSingleAgentApproved(
+                eq(PushMessageSemanticEvaluatorAgent.AGENT_NAME),
+                any(AgentContext.class),
+                eq(APPROVAL_ID.toString())
+        )).thenReturn(Mono.error(new IllegalArgumentException(
+                "approved pipeline failed"
+        )));
+        PushSemanticAgentInvoker invoker =
+                new SecuredPushSemanticAgentInvoker(
+                        guard,
+                        pipelines,
+                        agent,
+                        new PushSemanticAgentResultAdapter()
+                );
+
+        StepVerifier.create(invoker.invoke(
+                        new Command(APPROVAL_ID, EXECUTION_ID, access())
+                ))
+                .expectErrorMessage("approved pipeline failed")
+                .verify();
+
+        verify(pipelines).runSingleAgentApproved(
+                eq(PushMessageSemanticEvaluatorAgent.AGENT_NAME),
+                any(AgentContext.class),
+                eq(APPROVAL_ID.toString())
+        );
+        verify(agent, never()).execute(any());
+    }
+
     private static Map<String, Object> identity(
             Map<String, Object> payload
     ) {
@@ -385,7 +466,6 @@ class PushSemanticExecutionApprovalGuardTest {
                 "3".repeat(64),
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
-                "push-remediation-v1",
                 PushSemanticBatchSanitizer.VERSION,
                 "content-only-v1"
         );

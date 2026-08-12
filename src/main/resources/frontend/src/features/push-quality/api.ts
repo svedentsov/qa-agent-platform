@@ -77,13 +77,6 @@ import type {
   StartPushEvaluationRequest,
 } from './types';
 import type {
-  PushProfileBuilderCatalog,
-  PushProfileDraft as PushProfileDraftResource,
-  PushProfileFamilySummary,
-  PushProfileForm,
-  PushProfilePresetCode,
-  PushProfileVersion,
-  PushProfileVersionDetail,
   PushScoreExplanation,
   PushSemanticExchange,
 } from './pushQualityApiContract.generated';
@@ -130,223 +123,6 @@ export const listPushEvaluationProfiles = async (
     pushQualityOperationEndpoint('listPushEvaluationProfiles', { projectId }),
   );
   return response.data.map(profile => ({ ...profile, apiVersion: 'v1' }));
-};
-
-export type PushProfileDraftEnvelope = {
-  draft: PushProfileDraftResource;
-  etag: string;
-};
-
-const profileDraftEnvelope = (
-  data: PushProfileDraftResource,
-): PushProfileDraftEnvelope => ({
-  draft: data,
-  etag: `"push-profile-draft-${data.revision}"`,
-});
-
-export const getPushProfileBuilderCatalog = async (
-  projectId: string,
-): Promise<PushProfileBuilderCatalog> => {
-  const response = await api.get<PushProfileBuilderCatalog>(
-    pushQualityOperationEndpoint(
-      'getPushEvaluationProfileBuilderCatalog',
-      { projectId },
-    ),
-  );
-  return response.data;
-};
-
-export const listPushProfileFamilies = async (
-  projectId: string,
-  limit = PUSH_QUALITY_PAGE_LIMITS.profileFamilies.serverDefault,
-  offset = 0,
-): Promise<PushProfileFamilySummary[]> => {
-  const response = await api.get<PushProfileFamilySummary[]>(
-    pushQualityOperationEndpoint(
-      'listPushEvaluationProfileFamilies',
-      { projectId },
-    ),
-    { params: { limit, offset } },
-  );
-  return response.data;
-};
-
-export const createPushProfileDraft = async (
-  projectId: string,
-  presetCode: PushProfilePresetCode,
-  idempotencyKey: string,
-  baseProfileId?: string,
-): Promise<PushProfileDraftEnvelope> => {
-  const response = await api.post<PushProfileDraftResource>(
-    pushQualityOperationEndpoint(
-      'createPushEvaluationProfileDraft',
-      { projectId },
-    ),
-    baseProfileId ? { presetCode, baseProfileId } : { presetCode },
-    { headers: { 'Idempotency-Key': idempotencyKey } },
-  );
-  return profileDraftEnvelope(response.data);
-};
-
-export const abandonPushProfileDraft = async (
-  projectId: string,
-  draftId: string,
-  etag: string,
-  idempotencyKey: string,
-): Promise<PushProfileDraftEnvelope> => {
-  const response = await api.post<PushProfileDraftResource>(
-    pushQualityOperationEndpoint(
-      'abandonPushEvaluationProfileDraft',
-      { projectId, draftId },
-    ),
-    undefined,
-    {
-      headers: {
-        'If-Match': etag,
-        'Idempotency-Key': idempotencyKey,
-      },
-    },
-  );
-  return profileDraftEnvelope(response.data);
-};
-
-export const getPushProfileDraft = async (
-  projectId: string,
-  draftId: string,
-): Promise<PushProfileDraftEnvelope> => {
-  const response = await api.get<PushProfileDraftResource>(
-    pushQualityOperationEndpoint(
-      'getPushEvaluationProfileDraft',
-      { projectId, draftId },
-    ),
-  );
-  return profileDraftEnvelope(response.data);
-};
-
-export const updatePushProfileDraft = async (
-  projectId: string,
-  draftId: string,
-  etag: string,
-  form: PushProfileForm,
-): Promise<PushProfileDraftEnvelope> => {
-  const response = await api.patch<PushProfileDraftResource>(
-    pushQualityOperationEndpoint(
-      'updatePushEvaluationProfileDraft',
-      { projectId, draftId },
-    ),
-    { form },
-    { headers: { 'If-Match': etag } },
-  );
-  return profileDraftEnvelope(response.data);
-};
-
-export const validatePushProfileDraft = async (
-  projectId: string,
-  draftId: string,
-  etag: string,
-  idempotencyKey: string,
-): Promise<PushProfileDraftEnvelope> => {
-  const response = await api.post<PushProfileDraftResource>(
-    pushQualityOperationEndpoint(
-      'validatePushEvaluationProfileDraft',
-      { projectId, draftId },
-    ),
-    undefined,
-    {
-      headers: {
-        'If-Match': etag,
-        'Idempotency-Key': idempotencyKey,
-      },
-    },
-  );
-  return profileDraftEnvelope(response.data);
-};
-
-export const listPushProfileVersions = async (
-  projectId: string,
-  familyId: string,
-  limit = PUSH_QUALITY_PAGE_LIMITS.profileVersions.serverDefault,
-  offset = 0,
-): Promise<PushProfileVersion[]> => {
-  const response = await api.get<PushProfileVersion[]>(
-    pushQualityOperationEndpoint(
-      'listPushEvaluationProfileVersions',
-      { projectId, familyId },
-    ),
-    { params: { limit, offset } },
-  );
-  return response.data;
-};
-
-export const getPushProfileVersion = async (
-  projectId: string,
-  familyId: string,
-  version: number,
-): Promise<PushProfileVersionDetail> => {
-  const response = await api.get<PushProfileVersionDetail>(
-    pushQualityOperationEndpoint(
-      'getPushEvaluationProfileVersion',
-      { projectId, familyId, version },
-    ),
-  );
-  return response.data;
-};
-
-export const publishPushProfileDraft = async (
-  projectId: string,
-  draftId: string,
-  etag: string,
-  idempotencyKey: string,
-): Promise<PushProfileVersion> => {
-  const response = await api.post<PushProfileVersion>(
-    pushQualityOperationEndpoint(
-      'publishPushEvaluationProfileDraft',
-      { projectId, draftId },
-    ),
-    undefined,
-    {
-      headers: {
-        'If-Match': etag,
-        'Idempotency-Key': idempotencyKey,
-      },
-    },
-  );
-  return response.data;
-};
-
-export const makeDefaultPushProfileVersion = async (
-  projectId: string,
-  familyId: string,
-  version: number,
-  idempotencyKey: string,
-): Promise<PushProfileVersion> => {
-  const response = await api.post<PushProfileVersion>(
-    pushQualityOperationEndpoint(
-      'makeDefaultPushEvaluationProfileVersion',
-      { projectId, familyId, version },
-    ),
-    undefined,
-    { headers: { 'Idempotency-Key': idempotencyKey } },
-  );
-  return response.data;
-};
-
-export const retirePushProfileVersion = async (
-  projectId: string,
-  familyId: string,
-  version: number,
-  reasonCode: string,
-  idempotencyKey: string,
-): Promise<PushProfileVersion> => {
-  const response = await api.post<PushProfileVersion>(
-    pushQualityOperationEndpoint(
-      'retirePushEvaluationProfileVersion',
-      { projectId, familyId, version },
-    ),
-    { reasonCode },
-    { headers: { 'Idempotency-Key': idempotencyKey } },
-  );
-  return response.data;
 };
 
 export const listPushReferenceSnapshots = async (
@@ -685,7 +461,11 @@ export const listPushEvaluationHistory = async (
     return response.data;
   });
   const items = v1.items
-    .map(item => ({ ...item, apiVersion: 'v1' as const }))
+    .map(item => ({
+      ...item,
+      apiVersion: 'v1' as const,
+      projectId,
+    }))
     .slice(page * size, targetCount);
   return {
     projectId,
@@ -694,6 +474,79 @@ export const listPushEvaluationHistory = async (
     totalItems: v1.totalItems,
     totalPages: Math.ceil(v1.totalItems / size),
     items,
+  };
+};
+
+export const listPushEvaluationHistoryAcrossProjects = async (
+  projects: readonly PushProjectOption[],
+  page: number = 0,
+  size: number = PUSH_QUALITY_PAGE_LIMITS.history.serverDefault,
+): Promise<PushEvaluationHistoryResponse> => {
+  if (projects.length === 0) {
+    return {
+      projectId: 'all',
+      page,
+      size,
+      totalItems: 0,
+      totalPages: 0,
+      items: [],
+      failedProjectIds: [],
+    };
+  }
+
+  const targetCount = (page + 1) * size;
+  const loaded: PushEvaluationHistoryResponse[] = [];
+  const failedProjectIds: string[] = [];
+  const concurrency = 6;
+
+  for (let offset = 0; offset < projects.length; offset += concurrency) {
+    const batch = projects.slice(offset, offset + concurrency);
+    const results = await Promise.allSettled(batch.map(async (project) => {
+      const history = await listPushEvaluationHistory(
+        project.id,
+        0,
+        targetCount,
+      );
+      return {
+        ...history,
+        items: history.items.map(item => ({
+          ...item,
+          projectId: project.id,
+          projectName: project.name,
+        })),
+      };
+    }));
+
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled') loaded.push(result.value);
+      else failedProjectIds.push(batch[index].id);
+    });
+  }
+
+  if (loaded.length === 0) {
+    throw new Error('Не удалось загрузить историю ни одного проекта.');
+  }
+
+  const totalItems = loaded.reduce(
+    (sum, history) => sum + history.totalItems,
+    0,
+  );
+  const items = loaded
+    .flatMap(history => history.items)
+    .sort((left, right) => {
+      const byCreatedAt = Date.parse(right.createdAt) - Date.parse(left.createdAt);
+      return byCreatedAt || right.runId.localeCompare(left.runId);
+    })
+    .slice(page * size, targetCount);
+
+  return {
+    projectId: 'all',
+    page,
+    size,
+    totalItems,
+    totalPages: Math.ceil(totalItems / size),
+    items,
+    failedProjectIds,
   };
 };
 
@@ -808,7 +661,7 @@ export const getPushDashboardJsonUrl = (
 
 const getPushDocumentExportUrl = (
   runId: string,
-  document: 'structured-remediations' | 'summary',
+  document: 'summary',
   filters: PushRowFilters = {},
 ): string => {
   const query = new URLSearchParams();
@@ -819,15 +672,6 @@ const getPushDocumentExportUrl = (
   return `/api/v1/push-evaluations/${encodeURIComponent(runId)}`
     + `/export/${document}${suffix}`;
 };
-
-export const getPushStructuredExportUrl = (
-  runId: string,
-  filters: PushRowFilters = {},
-): string => getPushDocumentExportUrl(
-  runId,
-  'structured-remediations',
-  filters,
-);
 
 export const getPushHumanSummaryUrl = (
   runId: string,

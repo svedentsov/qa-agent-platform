@@ -50,6 +50,8 @@ public class ObservabilityController {
             @RequestParam(required = false) String agentGroup,
             @Parameter(description = "Фильтр модели")
             @RequestParam(required = false) String model,
+            @Parameter(description = "Предметная область данных")
+            @RequestParam(required = false) String scope,
             ServerWebExchange exchange
     ) {
         String requestId = exchange.getRequest().getId();
@@ -63,6 +65,7 @@ public class ObservabilityController {
                 .projectId(projectId)
                 .agentGroup(agentGroup)
                 .model(model)
+                .scope(scope)
                 .build();
 
         log.info("Запрос стоимости и производительности AgentOps: requestId={}, start={}, end={}, projectId={}, granularity={}",

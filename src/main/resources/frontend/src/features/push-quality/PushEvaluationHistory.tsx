@@ -50,9 +50,13 @@ import {
   downloadPushSourceCsv,
   getTokenCosts,
   listPushEvaluationHistory,
+  listPushEvaluationHistoryAcrossProjects,
   rescorePushEvaluation,
 } from './api';
-import type { PushEvaluationHistoryItem } from './types';
+import type {
+  PushEvaluationHistoryItem,
+  PushProjectOption,
+} from './types';
 import {
   pushErrorText,
   pushMachineValueLabel,
@@ -71,9 +75,10 @@ import {
 import styles from './PushQualityPage.module.css';
 
 const MAX_PAGE_SIZE = PUSH_QUALITY_PAGE_LIMITS.history.max;
-const DEFAULT_PAGE_SIZE = PUSH_QUALITY_PAGE_LIMITS.history.uiDefault;
+const DEFAULT_PAGE_SIZE = MAX_PAGE_SIZE;
 const PAGE_SIZE_OPTIONS = [...PUSH_QUALITY_PAGE_LIMITS.history.options];
 const HISTORY_TABLE_ID = 'push-quality-history';
+const HISTORY_COLUMN_ORDER_REVISION = 1;
 const SOURCE_FILE_TYPE = 'CSV';
 const RESCORE_ELIGIBLE_STATUSES = new Set([
   'FAILED',
@@ -176,7 +181,7 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
     width: '120px',
     sortable: true,
     visible: true,
-    order: 3,
+    order: 11,
   },
   {
     key: 'createdAt',
@@ -184,7 +189,7 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
     width: '132px',
     sortable: true,
     visible: true,
-    order: 4,
+    order: 9,
     renderHeader: historyHeaderTooltip('Дата и время создания аудита.'),
   },
   {
@@ -193,7 +198,7 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
     width: '132px',
     sortable: true,
     visible: true,
-    order: 5,
+    order: 10,
     renderHeader: historyHeaderTooltip(
       'Дата и время последнего обновления аудита.',
     ),
@@ -204,7 +209,7 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
     width: '160px',
     sortable: true,
     visible: true,
-    order: 6,
+    order: 3,
     renderHeader: historyHeaderTooltip('Текущий этап выполнения аудита.'),
   },
   {
@@ -213,7 +218,7 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
     width: '160px',
     sortable: true,
     visible: true,
-    order: 7,
+    order: 4,
     renderHeader: historyHeaderTooltip(
       'Итоговое решение по результатам проверки.',
     ),
@@ -233,7 +238,7 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
     width: '72px',
     sortable: true,
     visible: true,
-    order: 9,
+    order: 6,
     align: 'right',
   },
   {
@@ -242,7 +247,7 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
     width: '88px',
     sortable: true,
     visible: true,
-    order: 10,
+    order: 7,
     align: 'right',
   },
   {
@@ -251,7 +256,7 @@ const HISTORY_DEFAULT_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
     width: '88px',
     sortable: true,
     visible: true,
-    order: 11,
+    order: 5,
     align: 'right',
   },
 ];
@@ -264,6 +269,27 @@ const HISTORY_CHECKBOX_COLUMN: ColumnDef<PushEvaluationHistoryItem> = {
   visible: true,
   order: -1,
 };
+
+const HISTORY_PROJECT_COLUMN: ColumnDef<PushEvaluationHistoryItem> = {
+  key: 'projectName',
+  label: 'Проект',
+  width: 'minmax(176px, 1fr)',
+  sortable: true,
+  visible: true,
+  order: 1,
+  renderHeader: historyHeaderTooltip(
+    'Проект, в котором был загружен и обработан файл.',
+  ),
+};
+
+const HISTORY_ALL_PROJECTS_COLUMNS: ColumnDef<PushEvaluationHistoryItem>[] = [
+  HISTORY_DEFAULT_COLUMNS[0],
+  HISTORY_PROJECT_COLUMN,
+  ...HISTORY_DEFAULT_COLUMNS.slice(1).map(column => ({
+    ...column,
+    order: column.order + 1,
+  })),
+];
 
 const statusLabel = (status: string): string => ({
   UPLOADED: 'Ожидает запуска',
@@ -297,12 +323,18 @@ const shortRunId = (runId: string): string => (
 
 type Props = {
   projectId: string;
-  onOpen: (runId: string) => void;
-  onOpenScore: (runId: string) => void;
+  allProjects?: boolean;
+  projects?: readonly PushProjectOption[];
+  projectsLoading?: boolean;
+  onOpen: (runId: string, projectId?: string) => void;
+  onOpenScore: (runId: string, projectId?: string) => void;
 };
 
 export const PushEvaluationHistory: React.FC<Props> = ({
   projectId,
+  allProjects = false,
+  projects = [],
+  projectsLoading = false,
   onOpen,
   onOpenScore,
 }) => {
@@ -330,8 +362,9 @@ export const PushEvaluationHistory: React.FC<Props> = ({
     moveColumn,
     resetSettings,
   } = useTableSettings<PushEvaluationHistoryItem>(
-    HISTORY_TABLE_ID,
-    HISTORY_DEFAULT_COLUMNS,
+    allProjects ? `${HISTORY_TABLE_ID}-all-projects` : HISTORY_TABLE_ID,
+    allProjects ? HISTORY_ALL_PROJECTS_COLUMNS : HISTORY_DEFAULT_COLUMNS,
+    { columnOrderRevision: HISTORY_COLUMN_ORDER_REVISION },
   );
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -342,18 +375,33 @@ export const PushEvaluationHistory: React.FC<Props> = ({
     setDeleteError(null);
     setRescoreError(null);
     setSortState({ field: '', desc: true });
-  }, [projectId]);
+  }, [allProjects, projectId]);
+
+  const projectSignature = useMemo(
+    () => [...projects]
+      .sort((left, right) => left.id.localeCompare(right.id))
+      .map(project => `${project.id}:${project.name}`)
+      .join('|'),
+    [projects],
+  );
+  const historyEnabled = allProjects
+    ? !projectsLoading
+    : Boolean(projectId);
 
   const historyQuery = useQuery({
-    queryKey: pushQualityKeys.history(projectId, page, pageSize),
-    queryFn: () => listPushEvaluationHistory(projectId, page, pageSize),
-    enabled: Boolean(projectId),
+    queryKey: allProjects
+      ? pushQualityKeys.systemHistory(projectSignature, page, pageSize)
+      : pushQualityKeys.history(projectId, page, pageSize),
+    queryFn: () => allProjects
+      ? listPushEvaluationHistoryAcrossProjects(projects, page, pageSize)
+      : listPushEvaluationHistory(projectId, page, pageSize),
+    enabled: historyEnabled,
     ...pushIdentityQuery,
   });
   const tokenCostsQuery = useQuery({
     queryKey: ['token-costs'],
     queryFn: getTokenCosts,
-    enabled: Boolean(projectId),
+    enabled: historyEnabled,
     staleTime: 5 * 60 * 1000,
   });
   const history = historyQuery.data;
@@ -373,6 +421,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
         verdictLabel(item.verdict),
         pushMachineValueLabel(item.runType),
         item.sourceFilename ?? '',
+        item.projectName ?? '',
       ].some((value) => value.toLocaleLowerCase('ru-RU').includes(query));
     });
   }, [history?.items, searchQuery, statusFilter, verdictFilter]);
@@ -421,6 +470,18 @@ export const PushEvaluationHistory: React.FC<Props> = ({
                   {SOURCE_FILE_TYPE.toLowerCase()}
                 </span>
               </HistoryHintTooltip>
+            ),
+          };
+        case 'projectName':
+          return {
+            ...column,
+            render: (item: PushEvaluationHistoryItem) => (
+              <span
+                className={styles.historyCellText}
+                title={item.projectName ?? 'Проект не определён'}
+              >
+                {item.projectName ?? '—'}
+              </span>
             ),
           };
         case 'runType':
@@ -560,7 +621,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
                   title="Посмотреть, как рассчитана оценка"
                   onClick={(event) => {
                     event.stopPropagation();
-                    onOpenScore(item.runId);
+                    onOpenScore(item.runId, item.projectId ?? projectId);
                   }}
                 >
                   {score}
@@ -677,6 +738,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
   ], [
     configurableColumns,
     onOpenScore,
+    projectId,
     tokenCostsQuery.data?.inputCostPer1k,
     tokenCostsQuery.data?.outputCostPer1k,
   ]);
@@ -727,7 +789,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
       }
       await invalidatePushQualityMutation(queryClient, {
         type: 'HISTORY_CHANGED',
-        projectId,
+        projectId: item.projectId ?? projectId,
       });
     } catch (error) {
       setDeleteError(pushErrorText(
@@ -777,7 +839,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
         projectId: response.projectId,
         runId: response.runId,
       });
-      onOpen(response.runId);
+      onOpen(response.runId, response.projectId);
     } catch (error) {
       setRescoreError(pushErrorText(
         error,
@@ -805,7 +867,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
       key: 'audit',
       label: 'Аудит',
       icon: <Open20Regular />,
-      onClick: () => onOpen(item.runId),
+      onClick: () => onOpen(item.runId, item.projectId ?? projectId),
       disabled: deleteRunId !== null || rescoreRunId !== null,
     },
     ...(item.startedAt != null ? [{
@@ -839,6 +901,7 @@ export const PushEvaluationHistory: React.FC<Props> = ({
     handleDownload,
     handleRescore,
     onOpen,
+    projectId,
     rescoreRunId,
   ]);
 
@@ -883,6 +946,16 @@ export const PushEvaluationHistory: React.FC<Props> = ({
         )}
         right={(
           <>
+            <TableToolbarButton
+              type="button"
+              icon={historyQuery.isFetching
+                ? <Spinner size="tiny" />
+                : <ArrowClockwise20Regular />}
+              tooltip="Обновить"
+              aria-label="Обновить"
+              disabled={!historyEnabled || historyQuery.isFetching}
+              onClick={() => historyQuery.refetch()}
+            />
             {history && history.items.length > 0
               && areColumnSettingsLoaded && (
               <TableColumnSettings
@@ -907,16 +980,6 @@ export const PushEvaluationHistory: React.FC<Props> = ({
                 )}
               />
             )}
-            <TableToolbarButton
-              type="button"
-              icon={historyQuery.isFetching
-                ? <Spinner size="tiny" />
-                : <ArrowClockwise20Regular />}
-              tooltip="Обновить"
-              aria-label="Обновить"
-              disabled={!projectId || historyQuery.isFetching}
-              onClick={() => historyQuery.refetch()}
-            />
           </>
         )}
       />
@@ -963,15 +1026,42 @@ export const PushEvaluationHistory: React.FC<Props> = ({
         </FilterControlsPanel>
       )}
 
-      {!projectId && (
+      {!projectId && !allProjects && (
         <div className={styles.historyEmpty} data-history-state>
           <History20Regular />
           <span>Выберите проект, чтобы увидеть его проверки.</span>
         </div>
       )}
-      {projectId && historyQuery.isLoading && (
+      {allProjects && projectsLoading && (
         <div className={styles.historyEmpty} data-history-state>
-          <Spinner label="Загружаем историю проверок…" />
+          <Spinner label="Загружаем проекты…" />
+        </div>
+      )}
+      {historyEnabled && historyQuery.isLoading && (
+        <div className={styles.historyEmpty} data-history-state>
+          <Spinner label={allProjects
+            ? 'Собираем проверки по всем проектам…'
+            : 'Загружаем историю проверок…'} />
+        </div>
+      )}
+      {allProjects && history?.failedProjectIds
+        && history.failedProjectIds.length > 0 && (
+        <div className={styles.historyMessage} aria-live="polite">
+          <MessageBar intent="warning">
+            <MessageBarBody>
+              Не удалось получить данные по {history.failedProjectIds.length}
+              {' '}из {projects.length} проектов. Остальные файлы показаны.
+              {' '}
+              <Button
+                appearance="transparent"
+                size="small"
+                disabled={historyQuery.isFetching}
+                onClick={() => void historyQuery.refetch()}
+              >
+                Повторить загрузку
+              </Button>
+            </MessageBarBody>
+          </MessageBar>
         </div>
       )}
       {history?.degradedSources && history.degradedSources.length > 0 && (
@@ -1055,7 +1145,9 @@ export const PushEvaluationHistory: React.FC<Props> = ({
         <div className={styles.historyEmpty} data-history-state>
           <History20Regular />
           <strong>Проверок пока нет</strong>
-          <span>Первая завершённая проверка появится здесь автоматически.</span>
+          <span>{allProjects
+            ? 'В доступных проектах пока нет загруженных файлов.'
+            : 'Первая завершённая проверка появится здесь автоматически.'}</span>
         </div>
       )}
       {history && history.items.length > 0 && (
@@ -1065,8 +1157,13 @@ export const PushEvaluationHistory: React.FC<Props> = ({
               data={filteredItems}
               columns={tableColumns}
               getItemId={item => item.runId}
-              ariaLabel="История проверок push-контента"
-              onRowClick={item => onOpen(item.runId)}
+              ariaLabel={allProjects
+                ? 'История проверок push-контента по всем проектам'
+                : 'История проверок push-контента'}
+              onRowClick={item => onOpen(
+                item.runId,
+                item.projectId ?? projectId,
+              )}
               selectedIds={selectedIds}
               onSelectRow={selectRow}
               onSelectAll={selectAll}

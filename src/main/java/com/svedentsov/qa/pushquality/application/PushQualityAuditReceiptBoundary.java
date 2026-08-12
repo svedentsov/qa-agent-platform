@@ -34,114 +34,114 @@ public final class PushQualityAuditReceiptBoundary {
 
     @Autowired
     public PushQualityAuditReceiptBoundary(
-            AuditRuntimeSourceReceiptWriter writer,
-            ReactiveTransactionManager transactionManager
+        AuditRuntimeSourceReceiptWriter writer,
+        ReactiveTransactionManager transactionManager
     ) {
         this(
-                writer,
-                TransactionalOperator.create(transactionManager)
+            writer,
+            TransactionalOperator.create(transactionManager)
         );
     }
 
     PushQualityAuditReceiptBoundary(
-            AuditRuntimeSourceReceiptWriter writer,
-            TransactionalOperator transactions
+        AuditRuntimeSourceReceiptWriter writer,
+        TransactionalOperator transactions
     ) {
         this.writer = Objects.requireNonNull(writer, "writer");
         this.transactions = Objects.requireNonNull(
-                transactions,
-                "transactions"
+            transactions,
+            "transactions"
         );
     }
 
     public Mono<Void> registerInCurrentTransaction(
-            Event event,
-            UUID sourceId,
-            Instant occurredAt
+        Event event,
+        UUID sourceId,
+        Instant occurredAt
     ) {
         return writer.registerInCurrentTransaction(
-                receipt(event, sourceId, occurredAt)
+            receipt(event, sourceId, occurredAt)
         );
     }
 
     public <T> Mono<T> transactional(
-            Event event,
-            UUID sourceId,
-            Instant occurredAt,
-            Mono<T> canonicalProjection
+        Event event,
+        UUID sourceId,
+        Instant occurredAt,
+        Mono<T> canonicalProjection
     ) {
         Objects.requireNonNull(
-                canonicalProjection,
-                "canonicalProjection"
+            canonicalProjection,
+            "canonicalProjection"
         );
         return transactions.transactional(
-                registerInCurrentTransaction(event, sourceId, occurredAt)
-                        .then(canonicalProjection)
+            registerInCurrentTransaction(event, sourceId, occurredAt)
+                .then(canonicalProjection)
         );
     }
 
     public static AuditRuntimeSourceReceipt receipt(
-            Event event,
-            UUID sourceId,
-            Instant occurredAt
+        Event event,
+        UUID sourceId,
+        Instant occurredAt
     ) {
         Event requiredEvent = Objects.requireNonNull(event, "event");
         UUID requiredSourceId = Objects.requireNonNull(sourceId, "sourceId");
         return new AuditRuntimeSourceReceipt(
-                PRODUCER_ID,
-                requiredEvent.eventType,
-                Objects.requireNonNull(occurredAt, "occurredAt"),
-                SOURCE_SYSTEM,
-                requiredEvent.recordType,
-                requiredSourceId + ":" + requiredEvent.sourceLabel,
-                SOURCE_SEQUENCE
+            PRODUCER_ID,
+            requiredEvent.eventType,
+            Objects.requireNonNull(occurredAt, "occurredAt"),
+            SOURCE_SYSTEM,
+            requiredEvent.recordType,
+            requiredSourceId + ":" + requiredEvent.sourceLabel,
+            SOURCE_SEQUENCE
         );
     }
 
     public enum Event {
         UPLOAD_COMPLETED(
-                "pushquality.upload.completed",
-                "push_evaluation_lifecycle_event"
+            "pushquality.upload.completed",
+            "push_evaluation_lifecycle_event"
         ),
         PREFLIGHT_COMPLETED(
-                "pushquality.preflight.completed",
-                "push_evaluation_lifecycle_event"
+            "pushquality.preflight.completed",
+            "push_evaluation_lifecycle_event"
         ),
         PREFLIGHT_FAILED(
-                "pushquality.preflight.failed",
-                "push_evaluation_lifecycle_event"
+            "pushquality.preflight.failed",
+            "push_evaluation_lifecycle_event"
         ),
         EVALUATION_STARTED(
-                "pushquality.evaluation.started",
-                "push_evaluation_lifecycle_event"
+            "pushquality.evaluation.started",
+            "push_evaluation_lifecycle_event"
         ),
         CORRECTED_RUN_ADMITTED(
-                "pushquality.corrected_run.admitted",
-                "push_corrected_run_input"
+            "pushquality.corrected_run.admitted",
+            "push_corrected_run_input"
         ),
         ROW_EVALUATION_STARTED(
-                "pushquality.row_evaluation.started",
-                "push_row_evaluation_command"
+            "pushquality.row_evaluation.started",
+            "push_row_evaluation_command"
         ),
         ROW_EVALUATION_RETRY_REQUESTED(
-                "pushquality.row_evaluation.retry_requested",
-                "push_row_evaluation_command"
+            "pushquality.row_evaluation.retry_requested",
+            "push_row_evaluation_command"
         ),
         ROW_EVALUATION_COMPLETED(
-                "pushquality.row_evaluation.completed",
-                "push_row_evaluation_attempt"
+            "pushquality.row_evaluation.completed",
+            "push_row_evaluation_attempt"
         ),
         ROW_EVALUATION_FAILED(
-                "pushquality.row_evaluation.failed",
-                "push_row_evaluation_attempt"
+            "pushquality.row_evaluation.failed",
+            "push_row_evaluation_attempt"
         ),
         EXPORT_REQUESTED(
-                "pushquality.export.requested",
-                "push_export_lifecycle_event"
+            "pushquality.export.requested",
+            "push_export_lifecycle_event"
         ),
         EXPORT_COMPLETED(
-                "pushquality.export.completed",
-                "push_export_lifecycle_event"
+            "pushquality.export.completed",
+            "push_export_lifecycle_event"
         );
 
         private final String eventType;

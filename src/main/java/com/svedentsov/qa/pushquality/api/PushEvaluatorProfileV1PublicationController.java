@@ -33,7 +33,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** API v1 for immutable configurable evaluator-plan publications. */
+/**
+ * API v1 for immutable configurable evaluator-plan publications.
+ */
 @RestController
 @RequestMapping("/api/v1/projects/{projectId}")
 @Tag(name = "Push Quality Configurable Evaluators")
@@ -44,8 +46,8 @@ public class PushEvaluatorProfileV1PublicationController {
     private final PushEvaluatorProfileDefaultService defaults;
 
     public PushEvaluatorProfileV1PublicationController(
-            PushEvaluatorProfilePublicationService service,
-            PushEvaluatorProfileDefaultService defaults
+        PushEvaluatorProfilePublicationService service,
+        PushEvaluatorProfileDefaultService defaults
     ) {
         this.service = Objects.requireNonNull(service, "service");
         this.defaults = Objects.requireNonNull(defaults, "defaults");
@@ -53,186 +55,190 @@ public class PushEvaluatorProfileV1PublicationController {
 
     @Operation(operationId = "publishPushEvaluatorProfileV1")
     @PostMapping(
-            value = "/push-evaluation-profiles/{profileId}/versions/"
-                    + "{profileVersion}/evaluator-publication",
-            consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluation-profiles/{profileId}/versions/"
+            + "{profileVersion}/evaluator-publication",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<StoredPublicationResponse>> publish(
-            @PathVariable UUID projectId,
-            @PathVariable UUID profileId,
-            @PathVariable @Min(1) long profileVersion,
-            @Valid @RequestBody PublishRequest request
+        @PathVariable UUID projectId,
+        @PathVariable UUID profileId,
+        @PathVariable @Min(1) long profileVersion,
+        @Valid @RequestBody PublishRequest request
     ) {
         List<PushEvaluatorProfileBindingResolver.RequestedBinding> bindings =
-                request.bindings().stream()
-                        .map(binding -> new PushEvaluatorProfileBindingResolver
-                                .RequestedBinding(
-                                binding.evaluatorCode(),
-                                binding.evaluatorVersionId()
-                        ))
-                        .toList();
+            request.bindings().stream()
+                .map(binding -> new PushEvaluatorProfileBindingResolver
+                    .RequestedBinding(
+                    binding.evaluatorCode(),
+                    binding.evaluatorVersionId()
+                ))
+                .toList();
         return service.publishBindings(
-                        projectId,
-                        profileId,
-                        profileVersion,
-                        bindings
-                )
-                .map(StoredPublicationResponse::from)
-                .map(PushEvaluatorProfileV1PublicationController::noStore)
-                .switchIfEmpty(Mono.error(new PushQualityFailure(
-                        PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
-                        "PROFILE_V1_PUBLICATION_RESPONSE_NOT_CREATED"
-                )));
+                projectId,
+                profileId,
+                profileVersion,
+                bindings
+            )
+            .map(StoredPublicationResponse::from)
+            .map(PushEvaluatorProfileV1PublicationController::noStore)
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                PushQualityFailure.FailureKind.UNPROCESSABLE_ENTITY,
+                "PROFILE_V1_PUBLICATION_RESPONSE_NOT_CREATED"
+            )));
     }
 
     @Operation(operationId = "getPushEvaluatorProfileV1Publication")
     @GetMapping(
-            value = "/push-evaluation-profiles/{profileId}/versions/"
-                    + "{profileVersion}/evaluator-publication",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluation-profiles/{profileId}/versions/"
+            + "{profileVersion}/evaluator-publication",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<StoredPublicationResponse>> find(
-            @PathVariable UUID projectId,
-            @PathVariable UUID profileId,
-            @PathVariable @Min(1) long profileVersion
+        @PathVariable UUID projectId,
+        @PathVariable UUID profileId,
+        @PathVariable @Min(1) long profileVersion
     ) {
         return service.find(projectId, profileId, profileVersion)
-                .map(StoredPublicationResponse::from)
-                .map(PushEvaluatorProfileV1PublicationController::noStore)
-                .switchIfEmpty(Mono.just(notFound()));
+            .map(StoredPublicationResponse::from)
+            .map(PushEvaluatorProfileV1PublicationController::noStore)
+            .switchIfEmpty(Mono.just(notFound()));
     }
 
     @Operation(operationId = "getPushEvaluatorProfileV1Default")
     @GetMapping(
-            value = "/push-evaluation-profiles/evaluator-default",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluation-profiles/evaluator-default",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<DefaultSelectionResponse>> currentDefault(
-            @PathVariable UUID projectId
+        @PathVariable UUID projectId
     ) {
         return defaults.current(projectId)
-                .map(DefaultSelectionResponse::from)
-                .map(PushEvaluatorProfileV1PublicationController::noStore)
-                .switchIfEmpty(Mono.just(notFound()));
+            .map(DefaultSelectionResponse::from)
+            .map(PushEvaluatorProfileV1PublicationController::noStore)
+            .switchIfEmpty(Mono.just(notFound()));
     }
 
     @Operation(operationId = "selectPushEvaluatorProfileV1Default")
     @PostMapping(
-            value = "/push-evaluation-profiles/evaluator-default",
-            consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/push-evaluation-profiles/evaluator-default",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<DefaultSelectionResponse>> selectDefault(
-            @PathVariable UUID projectId,
-            @Valid @RequestBody DefaultRequest request
+        @PathVariable UUID projectId,
+        @Valid @RequestBody DefaultRequest request
     ) {
         return defaults.select(
-                        projectId,
-                        request.profileId(),
-                        request.profileVersion()
-                )
-                .map(DefaultSelectionResponse::from)
-                .map(PushEvaluatorProfileV1PublicationController::noStore);
+                projectId,
+                request.profileId(),
+                request.profileVersion()
+            )
+            .map(DefaultSelectionResponse::from)
+            .map(PushEvaluatorProfileV1PublicationController::noStore);
     }
 
     private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(body);
+            .cacheControl(CacheControl.noStore())
+            .body(body);
     }
 
     private static <T> ResponseEntity<T> notFound() {
         return ResponseEntity.notFound()
-                .cacheControl(CacheControl.noStore())
-                .build();
+            .cacheControl(CacheControl.noStore())
+            .build();
     }
 
     public record PublishRequest(
-            @NotEmpty List<@Valid EvaluatorBindingRequest> bindings
+        @NotEmpty List<@Valid EvaluatorBindingRequest> bindings
     ) implements StrictJsonInput {
     }
 
-    /** A profile selects only an exact evaluator version. */
+    /**
+     * A profile selects only an exact evaluator version.
+     */
     public record EvaluatorBindingRequest(
-            @NotBlank String evaluatorCode,
-            @NotNull UUID evaluatorVersionId
+        @NotBlank String evaluatorCode,
+        @NotNull UUID evaluatorVersionId
     ) implements StrictJsonInput {
     }
 
     public record DefaultRequest(
-            @NotNull UUID profileId,
-            @Min(1) long profileVersion
+        @NotNull UUID profileId,
+        @Min(1) long profileVersion
     ) implements StrictJsonInput {
     }
 
-    /** Public V1 projection; storage implementation details never leak. */
+    /**
+     * Public V1 projection; storage implementation details never leak.
+     */
     public record PublicationResponse(
-            String publicationVersion,
-            UUID projectId,
-            UUID profileId,
-            long profileVersion,
-            List<PushEvaluatorProfileContracts.EvaluatorBinding> bindings,
-            String executionPlanDigest,
-            Instant publishedAt
+        String publicationVersion,
+        UUID projectId,
+        UUID profileId,
+        long profileVersion,
+        List<PushEvaluatorProfileContracts.EvaluatorBinding> bindings,
+        String executionPlanDigest,
+        Instant publishedAt
     ) {
         static PublicationResponse from(
-                PushEvaluatorProfileContracts.Publication value
+            PushEvaluatorProfileContracts.Publication value
         ) {
             return new PublicationResponse(
-                    PushEvaluatorProfileContracts.PUBLICATION_VERSION,
-                    value.projectId(),
-                    value.profileId(),
-                    value.profileVersion(),
-                    value.bindings(),
-                    value.executionPlanDigest(),
-                    value.publishedAt()
+                PushEvaluatorProfileContracts.PUBLICATION_VERSION,
+                value.projectId(),
+                value.profileId(),
+                value.profileVersion(),
+                value.bindings(),
+                value.executionPlanDigest(),
+                value.publishedAt()
             );
         }
     }
 
     public record StoredPublicationResponse(
-            UUID id,
-            PublicationResponse publication,
-            String publishedBy,
-            Instant persistedAt
+        UUID id,
+        PublicationResponse publication,
+        String publishedBy,
+        Instant persistedAt
     ) {
         static StoredPublicationResponse from(StoredPublication value) {
             return new StoredPublicationResponse(
-                    value.id(),
-                    PublicationResponse.from(value.publication()),
-                    value.publishedBy(),
-                    value.persistedAt()
+                value.id(),
+                PublicationResponse.from(value.publication()),
+                value.publishedBy(),
+                value.persistedAt()
             );
         }
     }
 
     public record DefaultEventResponse(
-            UUID id,
-            UUID projectId,
-            UUID publicationId,
-            String selectedBy,
-            Instant selectedAt
+        UUID id,
+        UUID projectId,
+        UUID publicationId,
+        String selectedBy,
+        Instant selectedAt
     ) {
         static DefaultEventResponse from(DefaultEvent value) {
             return new DefaultEventResponse(
-                    value.id(),
-                    value.projectId(),
-                    value.publicationId(),
-                    value.selectedBy(),
-                    value.selectedAt()
+                value.id(),
+                value.projectId(),
+                value.publicationId(),
+                value.selectedBy(),
+                value.selectedAt()
             );
         }
     }
 
     public record DefaultSelectionResponse(
-            DefaultEventResponse event,
-            StoredPublicationResponse publication
+        DefaultEventResponse event,
+        StoredPublicationResponse publication
     ) {
         static DefaultSelectionResponse from(DefaultSelection value) {
             return new DefaultSelectionResponse(
-                    DefaultEventResponse.from(value.event()),
-                    StoredPublicationResponse.from(value.publication())
+                DefaultEventResponse.from(value.event()),
+                StoredPublicationResponse.from(value.publication())
             );
         }
     }

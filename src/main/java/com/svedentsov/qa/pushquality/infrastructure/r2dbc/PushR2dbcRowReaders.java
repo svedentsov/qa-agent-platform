@@ -4,7 +4,9 @@ import io.r2dbc.spi.Row;
 
 import java.util.Objects;
 
-/** Factory that binds the shared JSON codec to individual R2DBC rows. */
+/**
+ * Factory that binds the shared JSON codec to individual R2DBC rows.
+ */
 public final class PushR2dbcRowReaders {
 
     private final PushR2dbcJsonCodec json;

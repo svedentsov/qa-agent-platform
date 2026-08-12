@@ -6,24 +6,26 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Append-only current-default selection history for evaluator publications. */
+/**
+ * Append-only current-default selection history for evaluator publications.
+ */
 public interface PushEvaluatorProfileDefaultPort {
 
     Mono<DefaultEvent> append(
-            UUID projectId,
-            UUID publicationId,
-            String selectedBy,
-            Instant selectedAt
+        UUID projectId,
+        UUID publicationId,
+        String selectedBy,
+        Instant selectedAt
     );
 
     Mono<DefaultEvent> findLatest(UUID projectId);
 
     record DefaultEvent(
-            UUID id,
-            UUID projectId,
-            UUID publicationId,
-            String selectedBy,
-            Instant selectedAt
+        UUID id,
+        UUID projectId,
+        UUID publicationId,
+        String selectedBy,
+        Instant selectedAt
     ) {
 
         public DefaultEvent {
@@ -31,7 +33,7 @@ public interface PushEvaluatorProfileDefaultPort {
             Objects.requireNonNull(projectId, "projectId");
             Objects.requireNonNull(publicationId, "publicationId");
             if (selectedBy == null || selectedBy.isBlank()
-                    || selectedBy.trim().length() > 255) {
+                || selectedBy.trim().length() > 255) {
                 throw new IllegalArgumentException("selectedBy is invalid");
             }
             selectedBy = selectedBy.trim();

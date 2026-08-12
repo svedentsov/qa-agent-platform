@@ -1,7 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import {
   useCallback,
-  useMemo,
   useState,
   type ReactNode,
 } from 'react';
@@ -11,33 +14,26 @@ import {
   SidebarToggleButton,
 } from '../../components/containers';
 import {
-  NavigationList,
-  type NavigationListEntry,
-} from '../../components/navigation-list';
-import { ProjectSidebarHeader } from '../../components/project-sidebar/molecules/ProjectSidebarHeader';
-import {
   ToggleGroup,
   type ToggleOption,
 } from '../../components/toggle-group';
 import { useRouter } from '../../hooks/useRouter';
-import { useUserStore } from '../../state/useUserStore';
-import {
-  canUseAdminControlPlane,
-  PERMISSIONS,
-} from '../iam/permissions/permissionSelectors';
-import { listPushEvaluationProjects } from './api';
-import { pushIdentityQuery, pushQualityKeys } from './pushQualityQueryKeys';
+import * as testCaseApi from '../tms/api/testCaseApi';
+import { ProjectListSidebar } from '../tms/components/ProjectListSidebar';
+import { ProjectPanel } from '../tms/components/ProjectPanel';
+import type { TestCaseProject } from '../tms/types';
+import { pushQualityKeys } from './pushQualityQueryKeys';
 import styles from './PushQualitySectionShell.module.css';
 
 export type PushQualitySection =
   | 'audits'
   | 'profiles'
   | 'evaluators'
-  | 'templates'
   | 'references'
   | 'dictionaries'
   | 'personalization'
-  | 'operations';
+  | 'operations'
+  | 'overview';
 
 export interface PushQualitySectionShellProps {
   activeSection: PushQualitySection;
@@ -47,6 +43,7 @@ export interface PushQualitySectionShellProps {
   actions?: ReactNode;
   navigationActions?: ReactNode;
   contextNavigation?: {
+    kind?: 'tabs' | 'anchors';
     ariaLabel: string;
     selectedValue: string;
     items: Array<{
@@ -66,45 +63,74 @@ const SECTION_OPTIONS: Array<{
   id: PushQualitySection;
   label: string;
 }> = [
+  { id: 'overview', label: 'Обзор' },
   { id: 'audits', label: 'Аудиты' },
   { id: 'profiles', label: 'Профили проверки' },
   { id: 'evaluators', label: 'Проверки' },
-  { id: 'templates', label: 'Шаблоны проверок' },
   { id: 'references', label: 'Источники истины' },
   { id: 'dictionaries', label: 'Справочники' },
   { id: 'personalization', label: 'Персонализация' },
-  { id: 'operations', label: 'Метрики' },
 ];
 
+const LEGACY_OPERATIONS_OPTION: ToggleOption = {
+  id: 'operations',
+  label: 'Метрики',
+};
+
+const ROOT_BREADCRUMB_LABEL = 'Аудит push-контента';
+
 const SECTION_ROUTES: Record<PushQualitySection, string> = {
-  audits: '/ai-agent-testing/push-quality',
+  audits: '/ai-agent-testing/push-quality/audits',
   profiles: '/ai-agent-testing/push-quality/profiles',
   evaluators: '/ai-agent-testing/push-quality/evaluators',
-  templates: '/ai-agent-testing/push-quality/templates',
   references: '/ai-agent-testing/push-quality/references',
   dictionaries: '/ai-agent-testing/push-quality/dictionaries',
   personalization: '/ai-agent-testing/push-quality/personalization',
   operations: '/ai-agent-testing/push-quality/operations',
+  overview: '/ai-agent-testing/push-quality',
 };
 
 const isPushQualitySection = (
   value: string,
 ): value is PushQualitySection => value in SECTION_ROUTES;
 
+const ALL_PROJECTS_SECTIONS = new Set<PushQualitySection>([
+  'audits',
+  'overview',
+]);
+
+const supportsAllProjects = (section: PushQualitySection): boolean => (
+  ALL_PROJECTS_SECTIONS.has(section)
+);
+
 const sectionHref = (
   section: PushQualitySection,
   projectId: string,
+  currentSearch = '',
+  allProjects = false,
 ): string => {
   const route = SECTION_ROUTES[section];
-  if (!projectId) return route;
+  const nextSearch = new URLSearchParams();
+  if (allProjects && supportsAllProjects(section)) {
+    nextSearch.set('scope', 'all');
+  } else if (projectId) {
+    nextSearch.set('projectId', projectId);
+  }
+  if (section === 'operations' || section === 'overview') {
+    const currentParameters = new URLSearchParams(currentSearch);
+    ['windowDays', 'compare', 'granularity', 'model'].forEach((key) => {
+      const value = currentParameters.get(key);
+      if (value) nextSearch.set(key, value);
+    });
+  }
 
-  const search = new URLSearchParams({ projectId });
-  return `${route}?${search.toString()}`;
+  const query = nextSearch.toString();
+  return query ? `${route}?${query}` : route;
 };
 
 export const PushQualitySectionShell = ({
   activeSection,
-  title = 'Аудит push-контента',
+  title = ROOT_BREADCRUMB_LABEL,
   projectId,
   onProjectChange,
   actions,
@@ -115,28 +141,11 @@ export const PushQualitySectionShell = ({
   breadcrumbFileName,
   breadcrumbFileHref,
 }: PushQualitySectionShellProps) => {
-  const { navigate, pathname } = useRouter();
-  const user = useUserStore(state => state.user);
-  const canManageEvaluatorTemplates = canUseAdminControlPlane(
-    user,
-    PERMISSIONS.PUSH_QUALITY_PROMPT_EDIT,
-  );
-  const [projectSearch, setProjectSearch] = useState('');
-  const projectsQuery = useQuery({
-    queryKey: pushQualityKeys.projects(),
-    queryFn: listPushEvaluationProjects,
-    ...pushIdentityQuery,
-  });
-
-  const projectItems = useMemo<NavigationListEntry[]>(
-    () => (projectsQuery.data ?? []).map((project) => ({
-      id: project.id,
-      title: project.name,
-      href: sectionHref(activeSection, project.id),
-      searchText: project.name,
-    })),
-    [activeSection, projectsQuery.data],
-  );
+  const { navigate, pathname, search } = useRouter();
+  const queryClient = useQueryClient();
+  const [editingProject, setEditingProject] = useState<TestCaseProject | null>(null);
+  const allProjectsScope = supportsAllProjects(activeSection)
+    && new URLSearchParams(search).get('scope') === 'all';
 
   const handleSectionChange = useCallback((sectionId: string) => {
     if (!isPushQualitySection(sectionId)) {
@@ -146,8 +155,13 @@ export const PushQualitySectionShell = ({
       sectionId === activeSection
       && pathname === SECTION_ROUTES[sectionId]
     ) return;
-    navigate(sectionHref(sectionId, projectId));
-  }, [activeSection, navigate, pathname, projectId]);
+    navigate(sectionHref(
+      sectionId,
+      projectId,
+      search,
+      allProjectsScope && supportsAllProjects(sectionId),
+    ));
+  }, [activeSection, allProjectsScope, navigate, pathname, projectId, search]);
 
   const handleProjectChange = useCallback((nextProjectId: string) => {
     if (nextProjectId !== projectId) {
@@ -155,45 +169,68 @@ export const PushQualitySectionShell = ({
     }
   }, [onProjectChange, projectId]);
 
+  const projectHrefBuilder = useCallback(
+    (nextProjectId: string) => sectionHref(activeSection, nextProjectId, search),
+    [activeSection, search],
+  );
+  const allProjectsHref = sectionHref(activeSection, '', search, true);
+  const handleAllProjectsChange = useCallback(() => {
+    if (!allProjectsScope || projectId) onProjectChange('');
+    navigate(allProjectsHref);
+  }, [allProjectsHref, allProjectsScope, navigate, onProjectChange, projectId]);
+
+  const invalidatePushProjects = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: pushQualityKeys.projects() });
+  }, [queryClient]);
+
+  const archiveProjectMutation = useMutation({
+    mutationFn: testCaseApi.archiveProject,
+    onSuccess: () => {
+      toast.success('Проект архивирован');
+      void queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+      invalidatePushProjects();
+    },
+    onError: (error: Error) => {
+      toast.error(`Не удалось архивировать проект: ${error.message}`);
+    },
+  });
+
+  const unarchiveProjectMutation = useMutation({
+    mutationFn: testCaseApi.unarchiveProject,
+    onSuccess: () => {
+      toast.success('Проект восстановлен');
+      void queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+      invalidatePushProjects();
+    },
+    onError: (error: Error) => {
+      toast.error(`Не удалось восстановить проект: ${error.message}`);
+    },
+  });
+
+  const closeProjectPanel = useCallback(() => {
+    setEditingProject(null);
+    invalidatePushProjects();
+  }, [invalidatePushProjects]);
+
   const contentClasses = [
     styles.content,
     contentClassName,
   ].filter(Boolean).join(' ');
-  const sidebarTitleId = 'push-quality-projects-title';
-  const emptyLabel = projectsQuery.isError
-    ? 'Не удалось загрузить проекты.'
-    : 'Нет доступных проектов.';
 
   const sidebar = (
-    <aside className={styles.sidebar} aria-labelledby={sidebarTitleId}>
-      <ProjectSidebarHeader
-        title="Проекты"
-        titleId={sidebarTitleId}
-        layout="searchAction"
-        searchValue={projectSearch}
-        onSearchChange={setProjectSearch}
-        searchPlaceholder="Поиск проектов..."
-        searchAriaLabel="Поиск проектов для аудита push-контента"
-      />
-      <div className={styles.sidebarList}>
-        <NavigationList
-          items={projectItems}
-          isLoading={projectsQuery.isLoading}
-          activeItemId={projectId || null}
-          searchTerm={projectSearch}
-          density="compact"
-          titleTypography="compact"
-          showItemActions={false}
-          showItemContextMenu={false}
-          emptyLabel={emptyLabel}
-          emptySearchLabel="Проекты не найдены."
-          loadingLabel="Загрузка проектов"
-          highlightCacheKey="push-quality-project-list"
-          getItemUrl={(item) => item.href}
-          onNavigate={handleProjectChange}
-        />
-      </div>
-    </aside>
+    <ProjectListSidebar
+      currentProjectId={projectId || null}
+      projectHrefBuilder={projectHrefBuilder}
+      showAllProjects={supportsAllProjects(activeSection)}
+      allProjectsActive={allProjectsScope}
+      allProjectsHref={allProjectsHref}
+      onSelectAllProjects={handleAllProjectsChange}
+      onSelectProject={handleProjectChange}
+      onEditProject={setEditingProject}
+      onArchiveProject={(nextProjectId) => archiveProjectMutation.mutate(nextProjectId)}
+      onUnarchiveProject={(nextProjectId) => unarchiveProjectMutation.mutate(nextProjectId)}
+      onProjectsChanged={invalidatePushProjects}
+    />
   );
 
   const navigationLabel = contextNavigation?.ariaLabel
@@ -205,11 +242,16 @@ export const PushQualitySectionShell = ({
       elementId: `push-quality-context-tab-${item.id}`,
       ariaControls: item.panelId,
     }))
-    : SECTION_OPTIONS.filter(option => (
-      option.id !== 'templates' || canManageEvaluatorTemplates
-    ));
+    : activeSection === 'operations'
+      ? [
+        SECTION_OPTIONS[0],
+        LEGACY_OPERATIONS_OPTION,
+        ...SECTION_OPTIONS.slice(1),
+      ]
+      : SECTION_OPTIONS;
   const selectedNavigationOption = contextNavigation?.selectedValue
     ?? activeSection;
+  const contextNavigationKind = contextNavigation?.kind ?? 'tabs';
   const handleNavigationChange = contextNavigation?.onSelect
     ?? handleSectionChange;
 
@@ -237,15 +279,48 @@ export const PushQualitySectionShell = ({
         aria-label={navigationLabel}
         data-toggle-group-nav="true"
       >
-        <ToggleGroup
-          options={navigationOptions}
-          activeOption={selectedNavigationOption}
-          onChange={handleNavigationChange}
-          persistState={false}
-          semanticRole="tablist"
-          ariaLabel={navigationLabel}
-          className={styles.sectionToggleGroup}
-        />
+        {contextNavigationKind === 'anchors' ? (
+          <div
+            className={`${styles.sectionToggleGroup} ${styles.sectionAnchorGroup}`}
+          >
+            {navigationOptions.map((option) => {
+              const isCurrent = selectedNavigationOption === option.id;
+              return (
+                <a
+                  key={option.id}
+                  id={option.elementId}
+                  href={`#${option.ariaControls}`}
+                  aria-controls={option.ariaControls}
+                  aria-current={isCurrent ? 'location' : undefined}
+                  data-state={isCurrent ? 'active' : 'inactive'}
+                  onClick={(event) => {
+                    if (
+                      event.button !== 0
+                      || event.metaKey
+                      || event.ctrlKey
+                      || event.shiftKey
+                      || event.altKey
+                    ) return;
+                    event.preventDefault();
+                    handleNavigationChange(option.id);
+                  }}
+                >
+                  <span>{option.label}</span>
+                </a>
+              );
+            })}
+          </div>
+        ) : (
+          <ToggleGroup
+            options={navigationOptions}
+            activeOption={selectedNavigationOption}
+            onChange={handleNavigationChange}
+            persistState={false}
+            semanticRole="tablist"
+            ariaLabel={navigationLabel}
+            className={styles.sectionToggleGroup}
+          />
+        )}
       </nav>
       {(navigationActions || actions) && (
         <div className={styles.sectionNavigationActions}>
@@ -257,30 +332,67 @@ export const PushQualitySectionShell = ({
   );
 
   const titleText = typeof title === 'string' ? title : null;
-  const pushAuditHref = sectionHref('audits', projectId);
+  const overviewHref = sectionHref(
+    'overview',
+    projectId,
+    search,
+    allProjectsScope,
+  );
+  const activeSectionHref = sectionHref(
+    activeSection,
+    projectId,
+    search,
+    allProjectsScope,
+  );
   const currentHref = `${window.location.pathname}${window.location.search}`;
-  const auditOverviewTitle = activeSection === 'audits'
-    && titleText === 'Аудит push-контента';
+  const sectionBreadcrumbLabel = activeSection === 'operations'
+    ? LEGACY_OPERATIONS_OPTION.label
+    : SECTION_OPTIONS.find(option => option.id === activeSection)?.label
+      ?? titleText;
+  const overviewRootTitle = activeSection === 'overview' && !breadcrumbFileName;
+  const auditRunTitle = activeSection === 'audits'
+    && titleText === ROOT_BREADCRUMB_LABEL
+    && Boolean(breadcrumbFileName);
+  const distinctPageTitle = Boolean(
+    titleText
+    && titleText !== ROOT_BREADCRUMB_LABEL
+    && titleText !== sectionBreadcrumbLabel
+    && titleText !== breadcrumbFileName,
+  );
+  const sectionHasDescendant = Boolean(
+    breadcrumbFileName || distinctPageTitle,
+  );
+  const distinctIntermediateBreadcrumb = breadcrumbFileName
+    && breadcrumbFileName !== sectionBreadcrumbLabel;
   const breadcrumbTitle = titleText ? (
     <nav className={styles.breadcrumbs} aria-label="Хлебные крошки">
       <ol>
         <li>
-          {!breadcrumbFileName && auditOverviewTitle ? (
-            <h1><button type="button" aria-current="page" onClick={() => navigate(currentHref)}>Аудит push-контента</button></h1>
+          {overviewRootTitle ? (
+            <h1><button type="button" aria-current="page" onClick={() => navigate(currentHref)}>{ROOT_BREADCRUMB_LABEL}</button></h1>
           ) : (
-            <button type="button" onClick={() => navigate(pushAuditHref)}>Аудит push-контента</button>
+            <button type="button" onClick={() => navigate(overviewHref)}>{ROOT_BREADCRUMB_LABEL}</button>
           )}
         </li>
-        {breadcrumbFileName && (
+        {!overviewRootTitle && sectionBreadcrumbLabel && (
           <li>
-            {auditOverviewTitle ? (
-              <h1><button type="button" aria-current="page" onClick={() => navigate(currentHref)}>{breadcrumbFileName}</button></h1>
+            {!sectionHasDescendant ? (
+              <h1><button type="button" aria-current="page" onClick={() => navigate(currentHref)}>{sectionBreadcrumbLabel}</button></h1>
             ) : (
-              <button type="button" onClick={() => navigate(breadcrumbFileHref ?? pushAuditHref)}>{breadcrumbFileName}</button>
+              <button type="button" onClick={() => navigate(activeSectionHref)}>{sectionBreadcrumbLabel}</button>
             )}
           </li>
         )}
-        {!auditOverviewTitle && (
+        {distinctIntermediateBreadcrumb && (
+          <li>
+            {auditRunTitle ? (
+              <h1><button type="button" aria-current="page" onClick={() => navigate(currentHref)}>{breadcrumbFileName}</button></h1>
+            ) : (
+              <button type="button" onClick={() => navigate(breadcrumbFileHref ?? activeSectionHref)}>{breadcrumbFileName}</button>
+            )}
+          </li>
+        )}
+        {distinctPageTitle && (
           <li><h1><button type="button" aria-current="page" onClick={() => navigate(currentHref)}>{titleText}</button></h1></li>
         )}
       </ol>
@@ -288,28 +400,36 @@ export const PushQualitySectionShell = ({
   ) : title;
 
   return (
-    <SidebarLayoutShell
-      data-push-quality-section-shell="true"
-      data-push-quality-content-gutter="24px"
-      className={styles.shell}
-      workspaceClassName={styles.workspace}
-      contentClassName={contentClasses}
-      persistenceKey="push-quality-project-list"
-      header={(
-        <SectionHeader
-          isPageHeader
-          className={styles.header}
-          icon={<SidebarToggleButton sidebarLabel="список проектов" />}
-          title={breadcrumbTitle}
-        />
-      )}
-      sidebar={sidebar}
-    >
-      {sectionNavigation}
-      <div className={styles.sectionBody}>
-        {children}
-      </div>
-    </SidebarLayoutShell>
+    <>
+      <SidebarLayoutShell
+        data-push-quality-section-shell="true"
+        data-push-quality-content-gutter="16px"
+        className={styles.shell}
+        workspaceClassName={styles.workspace}
+        contentClassName={contentClasses}
+        persistenceKey="push-quality-project-list"
+        header={(
+          <SectionHeader
+            isPageHeader
+            className={styles.header}
+            icon={<SidebarToggleButton sidebarLabel="список проектов" />}
+            title={breadcrumbTitle}
+          />
+        )}
+        sidebar={sidebar}
+      >
+        {sectionNavigation}
+        <div className={styles.sectionBody}>
+          {children}
+        </div>
+      </SidebarLayoutShell>
+      <ProjectPanel
+        isOpen={editingProject !== null}
+        mode="edit"
+        project={editingProject}
+        onClose={closeProjectPanel}
+      />
+    </>
   );
 };
 

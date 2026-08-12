@@ -26,9 +26,9 @@ public interface PushEvaluationCommandPort {
     Mono<CommandResult> retryTechnicalFailure(RetryTechnicalFailure command);
 
     record DeleteTarget(
-            UUID runId,
-            UUID projectId,
-            Integer profileVersion
+        UUID runId,
+        UUID projectId,
+        Integer profileVersion
     ) {
 
         public DeleteTarget {
@@ -36,7 +36,7 @@ public interface PushEvaluationCommandPort {
             Objects.requireNonNull(projectId, "projectId");
             if (profileVersion != null && profileVersion < 1) {
                 throw new IllegalArgumentException(
-                        "profileVersion must be positive"
+                    "profileVersion must be positive"
                 );
             }
         }

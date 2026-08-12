@@ -2,15 +2,6 @@ package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort.ActivateDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort.ArchiveDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort.CreateDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort.DeleteDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort.DeletedEvaluatorDefinition;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort.MutationMetadata;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort.RestoreDefinitionCommand;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort.StoredEvaluatorDefinition;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorDefinitionPort.UpdateDefinitionCommand;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.OwnershipKind;

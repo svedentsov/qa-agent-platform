@@ -7,16 +7,18 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Canonical validation policy shared by immutable audit commands. */
+/**
+ * Canonical validation policy shared by immutable audit commands.
+ */
 public final class PushAuditContractPolicy {
 
     private PushAuditContractPolicy() {
     }
 
     public static void requireCoordinates(
-            UUID projectId,
-            UUID runId,
-            Instant occurredAt
+        UUID projectId,
+        UUID runId,
+        Instant occurredAt
     ) {
         Objects.requireNonNull(projectId, "projectId");
         Objects.requireNonNull(runId, "runId");
@@ -24,21 +26,21 @@ public final class PushAuditContractPolicy {
     }
 
     public static void requireExportCoordinates(
-            UUID projectId,
-            UUID runId,
-            UUID exportId,
-            Instant occurredAt
+        UUID projectId,
+        UUID runId,
+        UUID exportId,
+        Instant occurredAt
     ) {
         requireCoordinates(projectId, runId, occurredAt);
         Objects.requireNonNull(exportId, "exportId");
     }
 
     public static void requireRowCoordinates(
-            UUID projectId,
-            UUID runId,
-            UUID rowEvaluationId,
-            UUID sourceId,
-            Instant occurredAt
+        UUID projectId,
+        UUID runId,
+        UUID rowEvaluationId,
+        UUID sourceId,
+        Instant occurredAt
     ) {
         requireCoordinates(projectId, runId, occurredAt);
         Objects.requireNonNull(rowEvaluationId, "rowEvaluationId");
@@ -46,21 +48,21 @@ public final class PushAuditContractPolicy {
     }
 
     public static void requireTransition(
-            RowEvaluationStatus previousStatus,
-            RowEvaluationStatus requiredPreviousStatus,
-            RowEvaluationStatus newStatus,
-            RowEvaluationStatus requiredNewStatus,
-            boolean contributesToBatchVerdict
+        RowEvaluationStatus previousStatus,
+        RowEvaluationStatus requiredPreviousStatus,
+        RowEvaluationStatus newStatus,
+        RowEvaluationStatus requiredNewStatus,
+        boolean contributesToBatchVerdict
     ) {
         if (previousStatus != requiredPreviousStatus
-                || newStatus != requiredNewStatus) {
+            || newStatus != requiredNewStatus) {
             throw new IllegalArgumentException(
-                    "row evaluation audit transition is invalid"
+                "row evaluation audit transition is invalid"
             );
         }
         if (contributesToBatchVerdict) {
             throw new IllegalArgumentException(
-                    "individual evaluation cannot affect batch verdict"
+                "individual evaluation cannot affect batch verdict"
             );
         }
     }
@@ -68,19 +70,19 @@ public final class PushAuditContractPolicy {
     public static void positive(int value, String field) {
         if (value < 1) {
             throw new IllegalArgumentException(
-                    field + " must be positive"
+                field + " must be positive"
             );
         }
     }
 
     public static void positiveBounded(
-            int value,
-            int maximum,
-            String field
+        int value,
+        int maximum,
+        String field
     ) {
         if (value < 1 || value > maximum) {
             throw new IllegalArgumentException(
-                    field + " must be between 1 and " + maximum
+                field + " must be between 1 and " + maximum
             );
         }
     }
@@ -89,7 +91,7 @@ public final class PushAuditContractPolicy {
         String normalized = normalized(value);
         if (normalized == null || !normalized.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    field + " must be a lowercase SHA-256 hash"
+                field + " must be a lowercase SHA-256 hash"
             );
         }
         return normalized;
@@ -98,9 +100,9 @@ public final class PushAuditContractPolicy {
     public static String machineCode(String value, String field) {
         String normalized = normalized(value);
         if (normalized == null
-                || !normalized.matches("[A-Z][A-Z0-9_.:-]{0,159}")) {
+            || !normalized.matches("[A-Z][A-Z0-9_.:-]{0,159}")) {
             throw new IllegalArgumentException(
-                    field + " must be a bounded uppercase machine code"
+                field + " must be a bounded uppercase machine code"
             );
         }
         return normalized;
@@ -109,11 +111,11 @@ public final class PushAuditContractPolicy {
     public static String versionId(String value, String field) {
         String normalized = normalized(value);
         if (normalized == null
-                || !normalized.matches(
-                        "[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}"
-                )) {
+            || !normalized.matches(
+            "[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}"
+        )) {
             throw new IllegalArgumentException(
-                    field + " must be a bounded version identifier"
+                field + " must be a bounded version identifier"
             );
         }
         return normalized;
@@ -122,11 +124,11 @@ public final class PushAuditContractPolicy {
     public static String stableIdentity(String value, String field) {
         String normalized = normalized(value);
         if (normalized == null
-                || normalized.length() > 200
-                || normalized.chars().anyMatch(character ->
-                character <= 0x1F || character == 0x7F)) {
+            || normalized.length() > 200
+            || normalized.chars().anyMatch(character ->
+            character <= 0x1F || character == 0x7F)) {
             throw new IllegalArgumentException(
-                    field + " must be a stable bounded identity"
+                field + " must be a stable bounded identity"
             );
         }
         return normalized;
@@ -135,11 +137,11 @@ public final class PushAuditContractPolicy {
     public static String validateReasonReference(String value) {
         String normalized = normalized(value);
         if (normalized == null
-                || !normalized.matches(
-                        "USER_REASON_SHA256:[0-9a-f]{64}"
-                )) {
+            || !normalized.matches(
+            "USER_REASON_SHA256:[0-9a-f]{64}"
+        )) {
             throw new IllegalArgumentException(
-                    "reasonReference must be a redacted SHA-256 reference"
+                "reasonReference must be a redacted SHA-256 reference"
             );
         }
         return normalized;
@@ -148,9 +150,9 @@ public final class PushAuditContractPolicy {
     public static BigDecimal score(BigDecimal value, String field) {
         BigDecimal required = Objects.requireNonNull(value, field);
         if (required.compareTo(BigDecimal.ZERO) < 0
-                || required.compareTo(BigDecimal.valueOf(100)) > 0) {
+            || required.compareTo(BigDecimal.valueOf(100)) > 0) {
             throw new IllegalArgumentException(
-                    field + " must be between 0 and 100"
+                field + " must be between 0 and 100"
             );
         }
         return required;

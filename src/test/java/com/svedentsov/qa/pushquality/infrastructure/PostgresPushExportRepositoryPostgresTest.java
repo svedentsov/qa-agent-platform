@@ -78,7 +78,6 @@ class PostgresPushExportRepositoryPostgresTest {
                    r.max_severity, r.cluster_id, r.requires_human_review,
                    e.profile_version, e.rule_version,
                    e.model_capability_profile_version, e.model_fingerprint,
-                   e.recommendation_policy_version,
                    r.display_metrics_json -> 'evaluatorResults'
                        AS evaluator_results,
                    COALESCE((
@@ -93,44 +92,7 @@ class PostgresPushExportRepositoryPostgresTest {
                        SELECT jsonb_agg(f.evidence ORDER BY f.rule_code, f.id)
                          FROM push_evaluation_findings f
                         WHERE f.row_evaluation_id = e.id
-                   ), '[]'::jsonb) AS evidence,
-                   COALESCE((
-                       SELECT jsonb_agg(x.action_code ORDER BY x.action_code)
-                         FROM (
-                             SELECT DISTINCT
-                                    f.remediation_action_code AS action_code
-                               FROM push_evaluation_findings f
-                              WHERE f.row_evaluation_id = e.id
-                                AND f.remediation_action_code IS NOT NULL
-                         ) x
-                   ), '[]'::jsonb) AS recommendation_codes,
-                   e.improvement_plan_json ->> 'summary'
-                       AS recommendation_summary,
-                   COALESCE((
-                       SELECT jsonb_agg(
-                           jsonb_strip_nulls(jsonb_build_object(
-                               'findingId', f.id,
-                               'ruleCode', f.rule_code,
-                               'status', f.remediation_status,
-                               'reasonCode', f.remediation_reason_code,
-                               'actionCode', f.remediation_action_code,
-                               'targetFields', f.remediation_target_fields,
-                               'guidance', f.remediation_guidance,
-                               'constraints',
-                                   f.remediation_constraints_json,
-                               'requiresExternalFact',
-                                   f.requires_external_fact,
-                               'source', f.remediation_source,
-                               'validationStatus',
-                                   f.remediation_validation_status,
-                               'definitionVersion',
-                                   f.remediation_definition_version
-                           ))
-                           ORDER BY f.rule_code, f.id
-                       )
-                         FROM push_evaluation_findings f
-                        WHERE f.row_evaluation_id = e.id
-                   ), '[]'::jsonb) AS remediations
+                   ), '[]'::jsonb) AS evidence
               FROM push_evaluation_rows r
               JOIN push_evaluation_runs run
                 ON run.id = r.run_id
@@ -268,13 +230,6 @@ class PostgresPushExportRepositoryPostgresTest {
                                 .PushExportContracts.ExportRow::rowId
                 )
                 .isEqualTo(seed.rowId());
-        assertThat(exportRows.getFirst().recommendationCodes())
-                .containsExactly("FIX_LANGUAGE_OR_GRAMMAR");
-        assertThat(exportRows.getFirst().recommendationSummary())
-                .isEqualTo(
-                        "Сначала: Исправьте локальную языковую "
-                                + "или грамматическую проблему."
-                );
         assertThat(repository.loadRowPage(
                 PROJECT_ID,
                 seed.runId(),
@@ -1117,7 +1072,6 @@ class PostgresPushExportRepositoryPostgresTest {
                     1,
                     "BATCH_INITIAL",
                     true,
-                    findingId,
                     stableTestHash(initialEvaluationId),
                     startedAt,
                     startedAt.plusSeconds(3)
@@ -1132,7 +1086,6 @@ class PostgresPushExportRepositoryPostgresTest {
                     2,
                     "EDITED_CONTENT",
                     false,
-                    null,
                     stableTestHash(editedEvaluationId),
                     startedAt.plusSeconds(2),
                     startedAt.plusSeconds(4)
@@ -1143,22 +1096,12 @@ class PostgresPushExportRepositoryPostgresTest {
                         row_evaluation_id, rule_code, severity,
                         verification_status,
                         evidence, details_json, source, rule_version,
-                        remediation_status, remediation_action_code,
-                        remediation_target_fields, remediation_guidance,
-                        remediation_constraints_json,
-                        requires_external_fact, remediation_source,
-                        remediation_validation_status,
-                        remediation_definition_version, created_at
+                        created_at
                     ) VALUES (
                         '%s', '%s', '%s', '%s', '%s',
                         'GRAMMAR', 'LOW', 'NOT_REQUIRED',
                         '[]', '{}', 'DETERMINISTIC',
-                        'grammar-v1', 'AVAILABLE',
-                        'FIX_LANGUAGE_OR_GRAMMAR', '["title"]',
-                        'Исправьте локальную языковую или грамматическую проблему.',
-                        '["DO_NOT_AUTO_APPLY"]', FALSE,
-                        'RULE_TEMPLATE', 'VALIDATED',
-                        'push-remediation-v1', '%s'
+                        'grammar-v1', '%s'
                     )
                     """.formatted(
                     findingId,
@@ -1199,7 +1142,6 @@ class PostgresPushExportRepositoryPostgresTest {
             int revisionNumber,
             String trigger,
             boolean contributes,
-            UUID findingId,
             String idempotencyHash,
             Instant createdAt,
             Instant completedAt
@@ -1207,28 +1149,6 @@ class PostgresPushExportRepositoryPostgresTest {
         String parent = parentEvaluationId == null
                 ? "NULL"
                 : "'" + parentEvaluationId + "'";
-        String improvementPlan = findingId == null
-                ? """
-                jsonb_build_object(
-                    'status', 'NOT_APPLICABLE',
-                    'reasonCode', 'NO_ACTION_REQUIRED',
-                    'summary', NULL,
-                    'orderedFindingIds', '[]'::jsonb,
-                    'generatedRewriteAvailable', FALSE,
-                    'definitionVersion', 'push-remediation-v1'
-                )
-                """
-                : """
-                jsonb_build_object(
-                    'status', 'AVAILABLE',
-                    'reasonCode', NULL,
-                    'summary',
-                    'Сначала: Исправьте локальную языковую или грамматическую проблему.',
-                    'orderedFindingIds', jsonb_build_array('%s'),
-                    'generatedRewriteAvailable', FALSE,
-                    'definitionVersion', 'push-remediation-v1'
-                )
-                """.formatted(findingId);
         return """
                 INSERT INTO push_row_evaluations (
                     id, project_id, source_run_id, root_run_id,
@@ -1238,7 +1158,6 @@ class PostgresPushExportRepositoryPostgresTest {
                     quality_score, max_severity, semantic_state,
                     profile_version, rule_version,
                     model_capability_profile_version, model_fingerprint,
-                    recommendation_policy_version, improvement_plan_json,
                     evaluation_fingerprint, semantic_cache_policy,
                     cache_status, attempt_count, version,
                     idempotency_key_hash, command_reason,
@@ -1249,7 +1168,7 @@ class PostgresPushExportRepositoryPostgresTest {
                     %d, '%s', 'COMPLETED', %s, 'PASS', 91, 'LOW',
                     'NOT_REQUESTED', 1, 'push-rules-v1',
                     'push-model-capability-v1', repeat('c', 64),
-                    'push-remediation-v1', %s, repeat('d', 64),
+                    repeat('d', 64),
                     'ALLOW_REUSE', 'MISS', 1, 1, '%s',
                     'EXPORT_TEST_FIXTURE', 'owner-1', '%s', '%s', '%s'
                 )
@@ -1265,7 +1184,6 @@ class PostgresPushExportRepositoryPostgresTest {
                 revisionNumber,
                 trigger,
                 contributes,
-                improvementPlan,
                 idempotencyHash,
                 createdAt,
                 createdAt,

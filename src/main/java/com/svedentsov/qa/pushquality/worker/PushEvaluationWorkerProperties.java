@@ -6,12 +6,12 @@ import java.time.Duration;
 
 @ConfigurationProperties("app.pushquality.worker")
 public record PushEvaluationWorkerProperties(
-        boolean enabled,
-        Duration leaseDuration,
-        int maxAttempts,
-        Duration retryBaseDelay,
-        Duration retryMaxDelay,
-        int concurrency
+    boolean enabled,
+    Duration leaseDuration,
+    int maxAttempts,
+    Duration retryBaseDelay,
+    Duration retryMaxDelay,
+    int concurrency
 ) {
 
     public PushEvaluationWorkerProperties {
@@ -21,7 +21,7 @@ public record PushEvaluationWorkerProperties(
         retryMaxDelay = retryMaxDelay == null ? Duration.ofMinutes(5) : retryMaxDelay;
         concurrency = concurrency == 0 ? 2 : concurrency;
         if (leaseDuration.compareTo(Duration.ofSeconds(5)) < 0
-                || leaseDuration.compareTo(Duration.ofMinutes(5)) > 0) {
+            || leaseDuration.compareTo(Duration.ofMinutes(5)) > 0) {
             throw new IllegalArgumentException("worker leaseDuration must be between 5s and 5m");
         }
         if (maxAttempts < 1 || maxAttempts > 20) {
@@ -29,13 +29,13 @@ public record PushEvaluationWorkerProperties(
         }
         if (concurrency < 1 || concurrency > 8) {
             throw new IllegalArgumentException(
-                    "worker concurrency must be between 1 and 8"
+                "worker concurrency must be between 1 and 8"
             );
         }
         if (retryBaseDelay.isNegative()
-                || retryBaseDelay.isZero()
-                || retryMaxDelay.compareTo(retryBaseDelay) < 0
-                || retryMaxDelay.compareTo(Duration.ofMinutes(5)) > 0) {
+            || retryBaseDelay.isZero()
+            || retryMaxDelay.compareTo(retryBaseDelay) < 0
+            || retryMaxDelay.compareTo(Duration.ofMinutes(5)) > 0) {
             throw new IllegalArgumentException("invalid worker retry delays");
         }
     }

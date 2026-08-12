@@ -28,11 +28,11 @@ public final class PushContentFingerprints {
     }
 
     public static String evaluationCacheKey(
-            UUID projectId,
-            String contentHash,
-            String configFingerprint,
-            String semanticTaskType,
-            Map<String, String> versionedComponents
+        UUID projectId,
+        String contentHash,
+        String configFingerprint,
+        String semanticTaskType,
+        Map<String, String> versionedComponents
     ) {
         if (projectId == null) {
             throw new IllegalArgumentException("projectId is required");
@@ -48,8 +48,8 @@ public final class PushContentFingerprints {
                     throw new IllegalArgumentException("cache component key is invalid");
                 }
                 String previous = canonical.put(
-                        canonicalKey,
-                        bounded(value, "component value", 320)
+                    canonicalKey,
+                    bounded(value, "component value", 320)
                 );
                 if (previous != null) {
                     throw new IllegalArgumentException("duplicate cache component key");

@@ -26,27 +26,27 @@ import java.util.Objects;
 public final class PushSemanticLlmRequestSecurityGuard {
 
     private static final LlmProvider PINNED_PROVIDER =
-            LlmProvider.OLLAMA;
+        LlmProvider.OLLAMA;
     private final PushSemanticTaskContractRegistry taskContracts;
     private final PushSemanticPromptEnvelopeFactory promptEnvelopes;
 
     public PushSemanticLlmRequestSecurityGuard(
-            PushSemanticTaskContractRegistry taskContracts,
-            PushSemanticPromptEnvelopeFactory promptEnvelopes
+        PushSemanticTaskContractRegistry taskContracts,
+        PushSemanticPromptEnvelopeFactory promptEnvelopes
     ) {
         this.taskContracts = Objects.requireNonNull(
-                taskContracts,
-                "taskContracts"
+            taskContracts,
+            "taskContracts"
         );
         this.promptEnvelopes = Objects.requireNonNull(
-                promptEnvelopes,
-                "promptEnvelopes"
+            promptEnvelopes,
+            "promptEnvelopes"
         );
     }
 
     public SecuredRequest validate(
-            PromptEnvelope promptEnvelope,
-            LlmRequestOptions proposed
+        PromptEnvelope promptEnvelope,
+        LlmRequestOptions proposed
     ) {
         if (!promptEnvelopes.isCanonical(promptEnvelope)) {
             throw rejected(RequestViolation.PROMPT_ENVELOPE_INVALID);
@@ -56,36 +56,36 @@ public final class PushSemanticLlmRequestSecurityGuard {
         }
         SemanticTaskType taskType = promptEnvelope.taskType();
         var modelConfiguration = promptEnvelope.profileInstruction() == null
-                ? null
-                : promptEnvelope.profileInstruction().modelConfiguration();
+            ? null
+            : promptEnvelope.profileInstruction().modelConfiguration();
         SemanticTaskContract contract = taskContracts.require(taskType);
         if (proposed.provider() != PINNED_PROVIDER) {
             throw rejected(RequestViolation.PROVIDER_MISMATCH);
         }
         if (!PushSemanticTaskRuntimePolicy.PINNED_MODEL.equals(
-                proposed.modelName()
+            proposed.modelName()
         )) {
             throw rejected(RequestViolation.MODEL_MISMATCH);
         }
         if (!Objects.equals(
-                proposed.maxOutputTokens(),
-                PushSemanticTaskRuntimePolicy.outputTokens(
-                        taskType, modelConfiguration
-                )
+            proposed.maxOutputTokens(),
+            PushSemanticTaskRuntimePolicy.outputTokens(
+                taskType, modelConfiguration
+            )
         )) {
             throw rejected(
-                    RequestViolation.OUTPUT_TOKEN_LIMIT_MISMATCH
+                RequestViolation.OUTPUT_TOKEN_LIMIT_MISMATCH
             );
         }
         OllamaRuntimeOptions requiredRuntimeOptions =
-                PushSemanticTaskRuntimePolicy.runtimeOptions(
-                        taskType, modelConfiguration
-                );
+            PushSemanticTaskRuntimePolicy.runtimeOptions(
+                taskType, modelConfiguration
+            );
         if (!requiredRuntimeOptions.equals(
-                proposed.ollamaRuntimeOptions()
+            proposed.ollamaRuntimeOptions()
         )) {
             throw rejected(
-                    RequestViolation.RUNTIME_OPTIONS_MISMATCH
+                RequestViolation.RUNTIME_OPTIONS_MISMATCH
             );
         }
         if (!proposed.json()) {
@@ -93,12 +93,12 @@ public final class PushSemanticLlmRequestSecurityGuard {
         }
         if (proposed.applySystemPrompt()) {
             throw rejected(
-                    RequestViolation.SYSTEM_PROMPT_OVERRIDE_ENABLED
+                RequestViolation.SYSTEM_PROMPT_OVERRIDE_ENABLED
             );
         }
         validateResponseFormat(
-                promptEnvelope,
-                proposed.structuredOutputSchema()
+            promptEnvelope,
+            proposed.structuredOutputSchema()
         );
         if (proposed.hasTools()) {
             throw rejected(RequestViolation.TOOLS_PRESENT);
@@ -114,37 +114,37 @@ public final class PushSemanticLlmRequestSecurityGuard {
         }
         if (!Boolean.FALSE.equals(proposed.store())) {
             throw rejected(
-                    RequestViolation.PROVIDER_STORAGE_NOT_DISABLED
+                RequestViolation.PROVIDER_STORAGE_NOT_DISABLED
             );
         }
         LlmRequestOptions securedOptions = new LlmRequestOptions(
-                proposed.provider(),
-                proposed.modelName(),
-                true,
-                false,
-                proposed.maxOutputTokens(),
-                promptEnvelope.responseFormat(),
-                List.of(),
-                null,
-                List.of(),
-                null,
-                false,
-                requiredRuntimeOptions
+            proposed.provider(),
+            proposed.modelName(),
+            true,
+            false,
+            proposed.maxOutputTokens(),
+            promptEnvelope.responseFormat(),
+            List.of(),
+            null,
+            List.of(),
+            null,
+            false,
+            requiredRuntimeOptions
         );
         return new SecuredRequest(
+            promptEnvelope,
+            securedOptions,
+            securedRequestDigest(
                 promptEnvelope,
                 securedOptions,
-                securedRequestDigest(
-                        promptEnvelope,
-                        securedOptions,
-                        contract
-                )
+                contract
+            )
         );
     }
 
     private static void validateResponseFormat(
-            PromptEnvelope promptEnvelope,
-            JsonSchemaResponseFormat proposed
+        PromptEnvelope promptEnvelope,
+        JsonSchemaResponseFormat proposed
     ) {
         if (proposed == null || !proposed.isUsable()) {
             throw rejected(RequestViolation.STRUCTURED_OUTPUT_REQUIRED);
@@ -153,23 +153,23 @@ public final class PushSemanticLlmRequestSecurityGuard {
             throw rejected(RequestViolation.NON_STRICT_SCHEMA);
         }
         JsonSchemaResponseFormat required =
-                promptEnvelope.responseFormat();
+            promptEnvelope.responseFormat();
         if (!required.name().equals(proposed.name())
-                || !required.schema().equals(proposed.schema())) {
+            || !required.schema().equals(proposed.schema())) {
             throw rejected(RequestViolation.TASK_SCHEMA_MISMATCH);
         }
     }
 
     private static RequestRejectedException rejected(
-            RequestViolation violation
+        RequestViolation violation
     ) {
         return new RequestRejectedException(violation);
     }
 
     private static String securedRequestDigest(
-            PromptEnvelope envelope,
-            LlmRequestOptions options,
-            SemanticTaskContract contract
+        PromptEnvelope envelope,
+        LlmRequestOptions options,
+        SemanticTaskContract contract
     ) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -178,32 +178,32 @@ public final class PushSemanticLlmRequestSecurityGuard {
             update(digest, options.provider().name());
             update(digest, options.modelName());
             update(
-                    digest,
-                    Integer.toString(options.maxOutputTokens())
+                digest,
+                Integer.toString(options.maxOutputTokens())
             );
             update(
-                    digest,
-                    options.ollamaRuntimeOptions()
-                            .canonicalFingerprintInput()
+                digest,
+                options.ollamaRuntimeOptions()
+                    .canonicalFingerprintInput()
             );
             update(digest, envelope.responseSchemaDigest());
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not fingerprint secured semantic request",
-                    exception
+                "Could not fingerprint secured semantic request",
+                exception
             );
         }
     }
 
     private static void update(
-            MessageDigest digest,
-            String value
+        MessageDigest digest,
+        String value
     ) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         digest.update(ByteBuffer.allocate(Integer.BYTES)
-                .putInt(bytes.length)
-                .array());
+            .putInt(bytes.length)
+            .array());
         digest.update(bytes);
     }
 
@@ -226,15 +226,15 @@ public final class PushSemanticLlmRequestSecurityGuard {
     }
 
     public static final class RequestRejectedException
-            extends IllegalArgumentException {
+        extends IllegalArgumentException {
 
         private final RequestViolation violation;
 
         private RequestRejectedException(RequestViolation violation) {
             super("semantic LLM request rejected: " + violation.name());
             this.violation = Objects.requireNonNull(
-                    violation,
-                    "violation"
+                violation,
+                "violation"
             );
         }
 
@@ -250,21 +250,21 @@ public final class PushSemanticLlmRequestSecurityGuard {
         private final String securedRequestDigest;
 
         private SecuredRequest(
-                PromptEnvelope promptEnvelope,
-                LlmRequestOptions requestOptions,
-                String securedRequestDigest
+            PromptEnvelope promptEnvelope,
+            LlmRequestOptions requestOptions,
+            String securedRequestDigest
         ) {
             this.promptEnvelope = Objects.requireNonNull(
-                    promptEnvelope,
-                    "promptEnvelope"
+                promptEnvelope,
+                "promptEnvelope"
             );
             this.requestOptions = Objects.requireNonNull(
-                    requestOptions,
-                    "requestOptions"
+                requestOptions,
+                "requestOptions"
             );
             this.securedRequestDigest = Objects.requireNonNull(
-                    securedRequestDigest,
-                    "securedRequestDigest"
+                securedRequestDigest,
+                "securedRequestDigest"
             );
         }
 
@@ -307,14 +307,14 @@ public final class PushSemanticLlmRequestSecurityGuard {
         @Override
         public String toString() {
             return "SecuredRequest[taskType="
-                    + taskType()
-                    + ", policyVersion="
-                    + securityPolicy().policyVersion()
-                    + ", securedRequestDigest="
-                    + securedRequestDigest
-                    + ", schemaDigest="
-                    + promptEnvelope.responseSchemaDigest()
-                    + "]";
+                + taskType()
+                + ", policyVersion="
+                + securityPolicy().policyVersion()
+                + ", securedRequestDigest="
+                + securedRequestDigest
+                + ", schemaDigest="
+                + promptEnvelope.responseSchemaDigest()
+                + "]";
         }
     }
 }

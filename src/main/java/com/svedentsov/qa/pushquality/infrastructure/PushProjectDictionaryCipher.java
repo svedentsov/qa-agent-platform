@@ -13,7 +13,9 @@ import java.util.HexFormat;
 import java.util.Objects;
 import java.util.UUID;
 
-/** AES-256-GCM envelope for private project-owned dictionary payloads. */
+/**
+ * AES-256-GCM envelope for private project-owned dictionary payloads.
+ */
 @Component
 public final class PushProjectDictionaryCipher {
 
@@ -25,14 +27,14 @@ public final class PushProjectDictionaryCipher {
     private final SecureRandom random = new SecureRandom();
 
     public PushProjectDictionaryCipher(
-            PushQualityStorageProperties properties
+        PushQualityStorageProperties properties
     ) {
         this.properties = Objects.requireNonNull(properties, "properties");
     }
 
     EncryptedDictionaryPayload encrypt(
-            DictionaryArtifactCoordinate coordinate,
-            byte[] plaintext
+        DictionaryArtifactCoordinate coordinate,
+        byte[] plaintext
     ) {
         Objects.requireNonNull(coordinate, "coordinate");
         byte[] privateCopy = plaintext(plaintext);
@@ -41,24 +43,24 @@ public final class PushProjectDictionaryCipher {
         byte[] ciphertext = null;
         try {
             ciphertext = crypt(
-                    Cipher.ENCRYPT_MODE,
-                    coordinate,
-                    privateCopy,
-                    iv
+                Cipher.ENCRYPT_MODE,
+                coordinate,
+                privateCopy,
+                iv
             );
             ByteBuffer envelope = ByteBuffer.allocate(
-                    MAGIC.length + IV_BYTES + ciphertext.length
+                MAGIC.length + IV_BYTES + ciphertext.length
             );
             envelope.put(MAGIC).put(iv).put(ciphertext);
             return new EncryptedDictionaryPayload(
-                    envelope.array(),
-                    sha256(privateCopy),
-                    privateCopy.length
+                envelope.array(),
+                sha256(privateCopy),
+                privateCopy.length
             );
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "Could not encrypt project dictionary",
-                    error
+                "Could not encrypt project dictionary",
+                error
             );
         } finally {
             Arrays.fill(privateCopy, (byte) 0);
@@ -70,16 +72,16 @@ public final class PushProjectDictionaryCipher {
     }
 
     byte[] decrypt(
-            DictionaryArtifactCoordinate coordinate,
-            byte[] envelope,
-            String expectedSha256,
-            int expectedBytes
+        DictionaryArtifactCoordinate coordinate,
+        byte[] envelope,
+        String expectedSha256,
+        int expectedBytes
     ) {
         Objects.requireNonNull(coordinate, "coordinate");
         requireDigest(expectedSha256);
         if (expectedBytes < 2 || expectedBytes > MAX_PLAINTEXT_BYTES) {
             throw new IllegalArgumentException(
-                    "Dictionary plaintext size is invalid"
+                "Dictionary plaintext size is invalid"
             );
         }
         byte[] privateEnvelope = envelope(envelope);
@@ -91,7 +93,7 @@ public final class PushProjectDictionaryCipher {
             buffer.get(magic);
             if (!Arrays.equals(magic, MAGIC)) {
                 throw new IllegalStateException(
-                        "Dictionary encryption envelope is invalid"
+                    "Dictionary encryption envelope is invalid"
                 );
             }
             iv = new byte[IV_BYTES];
@@ -99,16 +101,16 @@ public final class PushProjectDictionaryCipher {
             ciphertext = new byte[buffer.remaining()];
             buffer.get(ciphertext);
             byte[] plaintext = crypt(
-                    Cipher.DECRYPT_MODE,
-                    coordinate,
-                    ciphertext,
-                    iv
+                Cipher.DECRYPT_MODE,
+                coordinate,
+                ciphertext,
+                iv
             );
             if (plaintext.length != expectedBytes
-                    || !expectedSha256.equals(sha256(plaintext))) {
+                || !expectedSha256.equals(sha256(plaintext))) {
                 Arrays.fill(plaintext, (byte) 0);
                 throw new IllegalStateException(
-                        "Dictionary plaintext integrity mismatch"
+                    "Dictionary plaintext integrity mismatch"
                 );
             }
             return plaintext;
@@ -116,8 +118,8 @@ public final class PushProjectDictionaryCipher {
             throw error;
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "Could not decrypt project dictionary",
-                    error
+                "Could not decrypt project dictionary",
+                error
             );
         } finally {
             Arrays.fill(privateEnvelope, (byte) 0);
@@ -131,18 +133,18 @@ public final class PushProjectDictionaryCipher {
     }
 
     private byte[] crypt(
-            int mode,
-            DictionaryArtifactCoordinate coordinate,
-            byte[] input,
-            byte[] iv
+        int mode,
+        DictionaryArtifactCoordinate coordinate,
+        byte[] input,
+        byte[] iv
     ) throws Exception {
         byte[] key = properties.requireEncryptionKey();
         try {
             Cipher cipher = PushQualityAesGcmCipher.create(
-                    mode,
-                    key,
-                    iv,
-                    coordinate.aad()
+                mode,
+                key,
+                iv,
+                coordinate.aad()
             );
             return cipher.doFinal(input);
         } finally {
@@ -152,9 +154,9 @@ public final class PushProjectDictionaryCipher {
 
     private static byte[] plaintext(byte[] value) {
         if (value == null || value.length < 2
-                || value.length > MAX_PLAINTEXT_BYTES) {
+            || value.length > MAX_PLAINTEXT_BYTES) {
             throw new IllegalArgumentException(
-                    "Dictionary plaintext size is invalid"
+                "Dictionary plaintext size is invalid"
             );
         }
         return value.clone();
@@ -162,11 +164,11 @@ public final class PushProjectDictionaryCipher {
 
     private static byte[] envelope(byte[] value) {
         if (value == null
-                || value.length < MAGIC.length + IV_BYTES + 16
-                || value.length > MAX_PLAINTEXT_BYTES
-                + MAGIC.length + IV_BYTES + 16) {
+            || value.length < MAGIC.length + IV_BYTES + 16
+            || value.length > MAX_PLAINTEXT_BYTES
+            + MAGIC.length + IV_BYTES + 16) {
             throw new IllegalArgumentException(
-                    "Dictionary encryption envelope size is invalid"
+                "Dictionary encryption envelope size is invalid"
             );
         }
         return value.clone();
@@ -174,40 +176,40 @@ public final class PushProjectDictionaryCipher {
 
     private static String sha256(byte[] value) throws Exception {
         return HexFormat.of().formatHex(
-                MessageDigest.getInstance("SHA-256").digest(value)
+            MessageDigest.getInstance("SHA-256").digest(value)
         );
     }
 
     private static void requireDigest(String value) {
         if (value == null || !value.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    "Dictionary plaintext digest is invalid"
+                "Dictionary plaintext digest is invalid"
             );
         }
     }
 
     record DictionaryArtifactCoordinate(
-            UUID projectId,
-            ReferenceType dictionaryType,
-            String subjectKind,
-            UUID subjectId,
-            long revision,
-            String contentDigest
+        UUID projectId,
+        ReferenceType dictionaryType,
+        String subjectKind,
+        UUID subjectId,
+        long revision,
+        String contentDigest
     ) {
 
         DictionaryArtifactCoordinate {
             Objects.requireNonNull(projectId, "projectId");
             Objects.requireNonNull(dictionaryType, "dictionaryType");
             if (!"DRAFT".equals(subjectKind)
-                    && !"VERSION".equals(subjectKind)) {
+                && !"VERSION".equals(subjectKind)) {
                 throw new IllegalArgumentException(
-                        "Dictionary artifact subject kind is invalid"
+                    "Dictionary artifact subject kind is invalid"
                 );
             }
             Objects.requireNonNull(subjectId, "subjectId");
             if (revision < 1) {
                 throw new IllegalArgumentException(
-                        "Dictionary artifact revision must be positive"
+                    "Dictionary artifact revision must be positive"
                 );
             }
             requireDigest(contentDigest);
@@ -215,29 +217,29 @@ public final class PushProjectDictionaryCipher {
 
         byte[] aad() {
             String value = "push-project-dictionary-artifact-v1"
-                    + '|' + projectId
-                    + '|' + dictionaryType
-                    + '|' + subjectKind
-                    + '|' + subjectId
-                    + '|' + revision
-                    + '|' + contentDigest;
+                + '|' + projectId
+                + '|' + dictionaryType
+                + '|' + subjectKind
+                + '|' + subjectId
+                + '|' + revision
+                + '|' + contentDigest;
             return value.getBytes(StandardCharsets.UTF_8);
         }
     }
 
     record EncryptedDictionaryPayload(
-            byte[] ciphertext,
-            String plaintextSha256,
-            int plaintextBytes
+        byte[] ciphertext,
+        String plaintextSha256,
+        int plaintextBytes
     ) {
 
         EncryptedDictionaryPayload {
             ciphertext = envelope(ciphertext);
             requireDigest(plaintextSha256);
             if (plaintextBytes < 2
-                    || plaintextBytes > MAX_PLAINTEXT_BYTES) {
+                || plaintextBytes > MAX_PLAINTEXT_BYTES) {
                 throw new IllegalArgumentException(
-                        "Dictionary plaintext size is invalid"
+                    "Dictionary plaintext size is invalid"
                 );
             }
         }

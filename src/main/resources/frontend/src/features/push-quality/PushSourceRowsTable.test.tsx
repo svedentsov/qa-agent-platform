@@ -155,7 +155,7 @@ describe('PushSourceRowsTable request budget', () => {
     })).toBeTruthy();
 
     const pageSizeButton = await screen.findByRole('button', {
-      name: 'Изменить количество отображаемых строк: 0-200 из 200 строк показано',
+      name: 'Изменить количество отображаемых строк: 1–200 из 200 строк показано',
     });
     fireEvent.click(pageSizeButton);
     expect(screen.getByRole('menuitem', { name: 'Все строки' })).toBeTruthy();
@@ -217,13 +217,15 @@ describe('PushSourceRowsTable request budget', () => {
     const actionNames = [
       'Скачать CSV строк файла',
       'Скачать JSON оценки',
-      'Скачать план исправлений',
       'Скачать текстовый отчёт',
     ];
     actionNames.forEach((name) => {
       expect(screen.getByRole('button', { name }).querySelector('svg'))
         .toBeTruthy();
     });
+    expect(screen.queryByRole('button', {
+      name: 'Скачать план исправлений',
+    })).toBeNull();
 
     const columnSettings = await screen.findByRole('button', {
       name: /Настройка колонок:/,

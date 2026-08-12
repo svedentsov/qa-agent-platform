@@ -15,7 +15,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Durable global evaluator-template definitions and immutable versions. */
+/**
+ * Durable global evaluator-template definitions and immutable versions.
+ */
 public interface PushEvaluatorTemplatePort {
 
     Flux<StoredTemplateDefinition> listDefinitions();
@@ -25,54 +27,54 @@ public interface PushEvaluatorTemplatePort {
     Flux<StoredTemplateVersion> findHistory(String evaluatorCode);
 
     Mono<StoredTemplateVersion> findVersion(
-            String evaluatorCode,
-            UUID versionId
+        String evaluatorCode,
+        UUID versionId
     );
 
     Mono<StoredTemplateVersion> findProduction(String evaluatorCode);
 
     Mono<StoredTemplateDefinition> createDefinition(
-            CreateTemplateDefinitionCommand command
+        CreateTemplateDefinitionCommand command
     );
 
     Mono<StoredTemplateVersion> appendVersion(
-            AppendTemplateVersionCommand command
+        AppendTemplateVersionCommand command
     );
 
     Mono<StoredTemplateDefinition> moveLabel(
-            MoveTemplateLabelCommand command
+        MoveTemplateLabelCommand command
     );
 
     Mono<StoredTemplateDefinition> activate(
-            ActivateTemplateDefinitionCommand command
+        ActivateTemplateDefinitionCommand command
     );
 
     record StoredTemplateDefinition(
-            String evaluatorCode,
-            String familyCode,
-            String label,
-            String description,
-            LifecycleState lifecycleState,
-            long definitionRevision,
-            UUID currentVersionId,
-            UUID productionVersionId,
-            String createdBy,
-            Instant createdAt,
-            String updatedBy,
-            Instant updatedAt
+        String evaluatorCode,
+        String familyCode,
+        String label,
+        String description,
+        LifecycleState lifecycleState,
+        long definitionRevision,
+        UUID currentVersionId,
+        UUID productionVersionId,
+        String createdBy,
+        Instant createdAt,
+        String updatedBy,
+        Instant updatedAt
     ) {
         public StoredTemplateDefinition {
             evaluatorCode = com.svedentsov.qa.pushquality.domain
-                    .PushEvaluatorTemplateContracts.evaluatorCode(
-                            evaluatorCode
-                    );
+                .PushEvaluatorTemplateContracts.evaluatorCode(
+                    evaluatorCode
+                );
             familyCode = com.svedentsov.qa.pushquality.domain
-                    .PushEvaluatorTemplateContracts.familyCode(familyCode);
+                .PushEvaluatorTemplateContracts.familyCode(familyCode);
             required(label, "label", 200);
             required(description, "description", 2_000);
             lifecycleState = Objects.requireNonNull(
-                    lifecycleState,
-                    "lifecycleState"
+                lifecycleState,
+                "lifecycleState"
             );
             positive(definitionRevision, "definitionRevision");
             required(createdBy, "createdBy", 255);
@@ -83,21 +85,21 @@ public interface PushEvaluatorTemplatePort {
     }
 
     record StoredTemplateVersion(
-            StoredTemplateDefinition definition,
-            UUID versionId,
-            int version,
-            UUID baseVersionId,
-            TemplateContent content,
-            String compiledPrompt,
-            String contentDigest,
-            String promptDigest,
-            ModelConfiguration modelConfiguration,
-            RuntimeConfiguration runtimeConfiguration,
-            List<EvaluatorPromptSlotLintIssue> lintIssues,
-            boolean current,
-            boolean production,
-            String createdBy,
-            Instant createdAt
+        StoredTemplateDefinition definition,
+        UUID versionId,
+        int version,
+        UUID baseVersionId,
+        TemplateContent content,
+        String compiledPrompt,
+        String contentDigest,
+        String promptDigest,
+        ModelConfiguration modelConfiguration,
+        RuntimeConfiguration runtimeConfiguration,
+        List<EvaluatorPromptSlotLintIssue> lintIssues,
+        boolean current,
+        boolean production,
+        String createdBy,
+        Instant createdAt
     ) {
         public StoredTemplateVersion {
             definition = Objects.requireNonNull(definition, "definition");
@@ -105,7 +107,7 @@ public interface PushEvaluatorTemplatePort {
             positive(version, "version");
             if ((version == 1) != (baseVersionId == null)) {
                 throw new IllegalArgumentException(
-                        "Only template version 1 may omit its base"
+                    "Only template version 1 may omit its base"
                 );
             }
             content = Objects.requireNonNull(content, "content");
@@ -113,16 +115,16 @@ public interface PushEvaluatorTemplatePort {
             hash(contentDigest, "contentDigest");
             hash(promptDigest, "promptDigest");
             modelConfiguration = Objects.requireNonNull(
-                    modelConfiguration,
-                    "modelConfiguration"
+                modelConfiguration,
+                "modelConfiguration"
             );
             runtimeConfiguration = Objects.requireNonNull(
-                    runtimeConfiguration,
-                    "runtimeConfiguration"
+                runtimeConfiguration,
+                "runtimeConfiguration"
             );
             lintIssues = List.copyOf(Objects.requireNonNull(
-                    lintIssues,
-                    "lintIssues"
+                lintIssues,
+                "lintIssues"
             ));
             required(createdBy, "createdBy", 255);
             createdAt = Objects.requireNonNull(createdAt, "createdAt");
@@ -130,32 +132,32 @@ public interface PushEvaluatorTemplatePort {
     }
 
     record CreateTemplateDefinitionCommand(
-            String evaluatorCode,
-            String familyCode,
-            String label,
-            String description,
-            LifecycleState lifecycleState,
-            String actorId,
-            Instant occurredAt,
-            String idempotencyKeyHash,
-            String requestFingerprint
+        String evaluatorCode,
+        String familyCode,
+        String label,
+        String description,
+        LifecycleState lifecycleState,
+        String actorId,
+        Instant occurredAt,
+        String idempotencyKeyHash,
+        String requestFingerprint
     ) {
         public CreateTemplateDefinitionCommand {
             evaluatorCode = com.svedentsov.qa.pushquality.domain
-                    .PushEvaluatorTemplateContracts.evaluatorCode(
-                            evaluatorCode
-                    );
+                .PushEvaluatorTemplateContracts.evaluatorCode(
+                    evaluatorCode
+                );
             familyCode = com.svedentsov.qa.pushquality.domain
-                    .PushEvaluatorTemplateContracts.familyCode(familyCode);
+                .PushEvaluatorTemplateContracts.familyCode(familyCode);
             required(label, "label", 200);
             required(description, "description", 2_000);
             lifecycleState = Objects.requireNonNull(
-                    lifecycleState,
-                    "lifecycleState"
+                lifecycleState,
+                "lifecycleState"
             );
             if (lifecycleState != LifecycleState.DRAFT) {
                 throw new IllegalArgumentException(
-                        "New evaluator template definition must be DRAFT"
+                    "New evaluator template definition must be DRAFT"
                 );
             }
             required(actorId, "actorId", 255);
@@ -166,27 +168,27 @@ public interface PushEvaluatorTemplatePort {
     }
 
     record AppendTemplateVersionCommand(
-            String evaluatorCode,
-            long expectedDefinitionRevision,
-            UUID baseVersionId,
-            UUID versionId,
-            TemplateContent content,
-            String compiledPrompt,
-            String contentDigest,
-            String promptDigest,
-            ModelConfiguration modelConfiguration,
-            RuntimeConfiguration runtimeConfiguration,
-            List<EvaluatorPromptSlotLintIssue> lintIssues,
-            String actorId,
-            Instant occurredAt,
-            String idempotencyKeyHash,
-            String requestFingerprint
+        String evaluatorCode,
+        long expectedDefinitionRevision,
+        UUID baseVersionId,
+        UUID versionId,
+        TemplateContent content,
+        String compiledPrompt,
+        String contentDigest,
+        String promptDigest,
+        ModelConfiguration modelConfiguration,
+        RuntimeConfiguration runtimeConfiguration,
+        List<EvaluatorPromptSlotLintIssue> lintIssues,
+        String actorId,
+        Instant occurredAt,
+        String idempotencyKeyHash,
+        String requestFingerprint
     ) {
         public AppendTemplateVersionCommand {
             evaluatorCode = com.svedentsov.qa.pushquality.domain
-                    .PushEvaluatorTemplateContracts.evaluatorCode(
-                            evaluatorCode
-                    );
+                .PushEvaluatorTemplateContracts.evaluatorCode(
+                    evaluatorCode
+                );
             positive(expectedDefinitionRevision, "expectedDefinitionRevision");
             versionId = Objects.requireNonNull(versionId, "versionId");
             content = Objects.requireNonNull(content, "content");
@@ -194,16 +196,16 @@ public interface PushEvaluatorTemplatePort {
             hash(contentDigest, "contentDigest");
             hash(promptDigest, "promptDigest");
             modelConfiguration = Objects.requireNonNull(
-                    modelConfiguration,
-                    "modelConfiguration"
+                modelConfiguration,
+                "modelConfiguration"
             );
             runtimeConfiguration = Objects.requireNonNull(
-                    runtimeConfiguration,
-                    "runtimeConfiguration"
+                runtimeConfiguration,
+                "runtimeConfiguration"
             );
             lintIssues = List.copyOf(Objects.requireNonNull(
-                    lintIssues,
-                    "lintIssues"
+                lintIssues,
+                "lintIssues"
             ));
             required(actorId, "actorId", 255);
             occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
@@ -213,18 +215,18 @@ public interface PushEvaluatorTemplatePort {
     }
 
     record MoveTemplateLabelCommand(
-            String evaluatorCode,
-            long expectedDefinitionRevision,
-            PromptVersionLabel label,
-            UUID versionId,
-            String actorId,
-            Instant occurredAt
+        String evaluatorCode,
+        long expectedDefinitionRevision,
+        PromptVersionLabel label,
+        UUID versionId,
+        String actorId,
+        Instant occurredAt
     ) {
         public MoveTemplateLabelCommand {
             evaluatorCode = com.svedentsov.qa.pushquality.domain
-                    .PushEvaluatorTemplateContracts.evaluatorCode(
-                            evaluatorCode
-                    );
+                .PushEvaluatorTemplateContracts.evaluatorCode(
+                    evaluatorCode
+                );
             positive(expectedDefinitionRevision, "expectedDefinitionRevision");
             label = Objects.requireNonNull(label, "label");
             versionId = Objects.requireNonNull(versionId, "versionId");
@@ -234,17 +236,17 @@ public interface PushEvaluatorTemplatePort {
     }
 
     record ActivateTemplateDefinitionCommand(
-            String evaluatorCode,
-            long expectedDefinitionRevision,
-            UUID versionId,
-            String actorId,
-            Instant occurredAt
+        String evaluatorCode,
+        long expectedDefinitionRevision,
+        UUID versionId,
+        String actorId,
+        Instant occurredAt
     ) {
         public ActivateTemplateDefinitionCommand {
             evaluatorCode = com.svedentsov.qa.pushquality.domain
-                    .PushEvaluatorTemplateContracts.evaluatorCode(
-                            evaluatorCode
-                    );
+                .PushEvaluatorTemplateContracts.evaluatorCode(
+                    evaluatorCode
+                );
             positive(expectedDefinitionRevision, "expectedDefinitionRevision");
             versionId = Objects.requireNonNull(versionId, "versionId");
             required(actorId, "actorId", 255);
@@ -261,9 +263,9 @@ public interface PushEvaluatorTemplatePort {
     }
 
     private static String required(
-            String value,
-            String field,
-            int maximum
+        String value,
+        String field,
+        int maximum
     ) {
         if (value == null || value.isBlank() || value.length() > maximum) {
             throw new IllegalArgumentException(field + " is invalid");

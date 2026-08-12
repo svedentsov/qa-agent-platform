@@ -47,7 +47,7 @@ public final class PushEvaluationExportService {
     private final PushExportSnapshotService snapshots;
     private final PushExportReportService reports;
     private final PushExportCsvWriter csvWriter;
-    private final PushExportStructuredWriter structuredWriter;
+    private final PushExportSummaryWriter summaryWriter;
     private final PushArtifactStorePort artifacts;
     private final ExportTokenCodec tokens;
     private final PushProjectScopeAuthorizer authorizer;
@@ -61,7 +61,7 @@ public final class PushEvaluationExportService {
         PushExportSnapshotService snapshots,
         PushExportReportService reports,
         PushExportCsvWriter csvWriter,
-        PushExportStructuredWriter structuredWriter,
+        PushExportSummaryWriter summaryWriter,
         PushArtifactStorePort artifacts,
         ExportTokenCodec tokens,
         PushProjectScopeAuthorizer authorizer,
@@ -73,7 +73,7 @@ public final class PushEvaluationExportService {
             snapshots,
             reports,
             csvWriter,
-            structuredWriter,
+            summaryWriter,
             artifacts,
             tokens,
             authorizer,
@@ -88,7 +88,7 @@ public final class PushEvaluationExportService {
         PushExportSnapshotService snapshots,
         PushExportReportService reports,
         PushExportCsvWriter csvWriter,
-        PushExportStructuredWriter structuredWriter,
+        PushExportSummaryWriter summaryWriter,
         PushArtifactStorePort artifacts,
         ExportTokenCodec tokens,
         PushProjectScopeAuthorizer authorizer,
@@ -100,7 +100,7 @@ public final class PushEvaluationExportService {
         this.snapshots = snapshots;
         this.reports = reports;
         this.csvWriter = csvWriter;
-        this.structuredWriter = structuredWriter;
+        this.summaryWriter = summaryWriter;
         this.artifacts = artifacts;
         this.tokens = tokens;
         this.authorizer = authorizer;
@@ -150,19 +150,6 @@ public final class PushEvaluationExportService {
                     error
                 )
             );
-    }
-
-    public Mono<GeneratedExport> structuredJson(
-        UUID runId,
-        SnapshotSelection rowSelection,
-        DataBufferFactory buffers
-    ) {
-        return generated(
-            runId,
-            rowSelection,
-            buffers,
-            ExportType.STRUCTURED_JSON
-        );
     }
 
     public Mono<GeneratedExport> humanSummary(
@@ -457,13 +444,7 @@ public final class PushEvaluationExportService {
                         snapshot,
                         output
                     );
-                    case STRUCTURED_JSON -> structuredWriter
-                        .writeStructuredJson(
-                            snapshot,
-                            fingerprint,
-                            output
-                        );
-                    case SUMMARY_TEXT -> structuredWriter.writeHumanSummary(
+                    case SUMMARY_TEXT -> summaryWriter.writeHumanSummary(
                         snapshot,
                         fingerprint,
                         output
@@ -570,9 +551,6 @@ public final class PushEvaluationExportService {
     private static String schemaVersion(ExportType type) {
         return switch (type) {
             case ANNOTATED_CSV -> ANNOTATED_CSV_SCHEMA_VERSION;
-            case STRUCTURED_JSON -> com.svedentsov.qa.pushquality.domain
-                .PushExportContracts
-                .STRUCTURED_JSON_SCHEMA_VERSION;
             case SUMMARY_TEXT -> com.svedentsov.qa.pushquality.domain
                 .PushExportContracts
                 .SUMMARY_TEXT_SCHEMA_VERSION;
@@ -594,7 +572,6 @@ public final class PushEvaluationExportService {
     private static String filename(UUID runId, ExportType type) {
         return switch (type) {
             case ANNOTATED_CSV -> "push-quality-" + runId + "-annotated.csv";
-            case STRUCTURED_JSON -> "push-quality-" + runId + "-remediations.json";
             case SUMMARY_TEXT -> "push-quality-" + runId + "-summary.txt";
             case CORRECTED_CSV -> "push-quality-" + runId + "-corrected.csv";
         };

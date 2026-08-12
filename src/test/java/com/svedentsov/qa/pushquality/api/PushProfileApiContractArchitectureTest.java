@@ -154,8 +154,7 @@ class PushProfileApiContractArchitectureTest {
                         "LANGUAGE_RELATION_EVALUATE",
                         "TONE_SAFETY_CLASSIFY",
                         "CONFIGURABLE_EVALUATOR_EXECUTE",
-                        "FINDING_VERIFY",
-                        "REMEDIATION_PLAN"
+                        "FINDING_VERIFY"
                 );
     }
 
@@ -187,7 +186,6 @@ class PushProfileApiContractArchitectureTest {
                         "LANGUAGE_RELATION_EVALUATE",
                         "TONE_SAFETY_CLASSIFY",
                         "FINDING_VERIFY",
-                        "REMEDIATION_PLAN",
                         "CONFIGURABLE_EVALUATOR_EXECUTE"
                 );
         assertThat(definition.getProperties().get("familyCode"))
@@ -217,8 +215,37 @@ class PushProfileApiContractArchitectureTest {
                 "/api/v1/projects/{projectId}/push-evaluators/"
                         + "{evaluatorCode}/prompt",
                 "/api/v1/projects/{projectId}/push-evaluators/"
-                        + "{evaluatorCode}/activate"
+                        + "{evaluatorCode}/activate",
+                "/api/v1/projects/{projectId}/push-evaluators/"
+                        + "{evaluatorCode}/template-imports"
         );
+    }
+
+    @Test
+    void evaluatorTemplateImportPinsExactImmutableVersionsAndProvenance() {
+        OpenAPI openApi = parsedV1();
+        Schema<?> request = openApi.getComponents().getSchemas()
+                .get("ImportPushEvaluatorTemplateVersionRequestV1");
+        Schema<?> promptVersion = openApi.getComponents().getSchemas()
+                .get("PushEvaluatorPromptVersionV1");
+        Schema<?> versionRef = openApi.getComponents().getSchemas()
+                .get("PushEvaluatorVersionRefV1");
+        String path = "/api/v1/projects/{projectId}/push-evaluators/"
+                + "{evaluatorCode}/template-imports";
+
+        assertThat(request.getAdditionalProperties()).isEqualTo(false);
+        assertThat(request.getRequired()).containsExactly("templateVersionId");
+        assertThat(request.getProperties())
+                .containsKeys("templateVersionId", "baseEvaluatorVersionId");
+        assertThat(promptVersion.getRequired())
+                .contains("sourceTemplateVersionId");
+        assertThat(versionRef.getRequired())
+                .contains("sourceTemplateVersionId");
+        assertThat(openApi.getPaths().get(path).getPost().getOperationId())
+                .isEqualTo("importPushEvaluatorTemplateVersion");
+        assertThat(openApi.getPaths().get(path).getPost().getParameters())
+                .extracting(parameter -> parameter.getName())
+                .contains("If-Match", "Idempotency-Key");
     }
 
     @Test

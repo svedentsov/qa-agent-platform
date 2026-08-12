@@ -97,17 +97,13 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         PushMessageSemanticEvaluatorAgent.class
     );
 
-    public static final String AGENT_NAME =
-        "push-message-semantic-evaluator";
+    public static final String AGENT_NAME = "push-message-semantic-evaluator";
     public static final String DESCRIPTION =
         "Executes one server-selected narrow push semantic task "
             + "and returns only untrusted bounded candidates.";
-    public static final String EXECUTE_PERMISSION =
-        "PUSHQUALITY_SEMANTIC_EVALUATE";
-    public static final String BATCH_READ_SCOPE =
-        "PUSHQUALITY_SEMANTIC_BATCH_READ";
-    public static final String STAGE_WRITE_SCOPE =
-        "PUSHQUALITY_SEMANTIC_STAGE_RESULTS_WRITE";
+    public static final String EXECUTE_PERMISSION = "PUSHQUALITY_SEMANTIC_EVALUATE";
+    public static final String BATCH_READ_SCOPE = "PUSHQUALITY_SEMANTIC_BATCH_READ";
+    public static final String STAGE_WRITE_SCOPE = "PUSHQUALITY_SEMANTIC_STAGE_RESULTS_WRITE";
     public static final String LLM_INTEGRATION = "LLM_JUDGE";
     public static final String INPUT_CONTRACT_ID =
         AGENT_NAME + "@context-v1";
@@ -1209,8 +1205,7 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                     .name(),
                 SemanticTaskType.TONE_SAFETY_CLASSIFY.name(),
                 SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE.name(),
-                SemanticTaskType.FINDING_VERIFY.name(),
-                SemanticTaskType.REMEDIATION_PLAN.name()
+                SemanticTaskType.FINDING_VERIFY.name()
             )
         ));
         properties.put("evaluationSubjectType", Map.of(

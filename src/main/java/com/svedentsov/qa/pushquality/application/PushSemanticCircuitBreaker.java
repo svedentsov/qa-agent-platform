@@ -29,31 +29,31 @@ public final class PushSemanticCircuitBreaker {
 
     public static final int FAILURE_THRESHOLD = 5;
     public static final Duration FAILURE_WINDOW =
-            Duration.ofSeconds(60);
+        Duration.ofSeconds(60);
     public static final Duration OPEN_DURATION =
-            Duration.ofMinutes(2);
+        Duration.ofMinutes(2);
     public static final Duration PERMIT_TTL = Duration.ofMinutes(35);
     public static final Duration TERMINAL_RECEIPT_RETENTION =
-            Duration.ofHours(2);
+        Duration.ofHours(2);
     public static final int MAX_SWEEP_BATCH = 256;
     private static final int ACQUIRE_SWEEP_BATCH = 64;
     private static final int MAX_TERMINAL_RECEIPTS = 10_000;
 
     private final Map<CircuitKey, MutableCircuit> circuits =
-            new HashMap<>();
+        new HashMap<>();
     private final Map<UUID, CircuitPermit> activePermits =
-            new HashMap<>();
+        new HashMap<>();
     private final NavigableSet<CircuitPermit> permitsByExpiry =
-            new TreeSet<>(Comparator
-                    .comparing(CircuitPermit::expiresAt)
-                    .thenComparing(CircuitPermit::attemptId));
+        new TreeSet<>(Comparator
+            .comparing(CircuitPermit::expiresAt)
+            .thenComparing(CircuitPermit::attemptId));
     private final LinkedHashMap<UUID, StoredCompletion>
-            terminalReceipts = new LinkedHashMap<>();
+        terminalReceipts = new LinkedHashMap<>();
 
     public synchronized PermitDecision acquire(
-            CircuitKey key,
-            UUID attemptId,
-            Instant now
+        CircuitKey key,
+        UUID attemptId,
+        Instant now
     ) {
         Objects.requireNonNull(key, "key");
         Objects.requireNonNull(attemptId, "attemptId");
@@ -66,20 +66,20 @@ public final class PushSemanticCircuitBreaker {
         if (terminal != null) {
             requireKey(key, terminal.permit());
             return PermitDecision.replay(
-                    snapshot(requiredCircuit(key))
+                snapshot(requiredCircuit(key))
             );
         }
         CircuitPermit active = activePermits.get(attemptId);
         if (active != null) {
             requireKey(key, active);
             return PermitDecision.replay(
-                    snapshot(requiredCircuit(key))
+                snapshot(requiredCircuit(key))
             );
         }
 
         MutableCircuit circuit = circuits.computeIfAbsent(
-                key,
-                ignored -> new MutableCircuit()
+            key,
+            ignored -> new MutableCircuit()
         );
         trimFailures(circuit, now);
         if (circuit.state == CircuitState.OPEN) {
@@ -96,17 +96,17 @@ public final class PushSemanticCircuitBreaker {
             }
         }
         CircuitPermit permit = new CircuitPermit(
-                attemptId,
-                key,
-                circuit.state,
-                now,
-                now.plus(PERMIT_TTL)
+            attemptId,
+            key,
+            circuit.state,
+            now,
+            now.plus(PERMIT_TTL)
         );
         activePermits.put(attemptId, permit);
         if (!permitsByExpiry.add(permit)) {
             activePermits.remove(attemptId);
             throw new IllegalStateException(
-                    "semantic circuit expiry index collision"
+                "semantic circuit expiry index collision"
             );
         }
         circuit.activePermits++;
@@ -114,22 +114,22 @@ public final class PushSemanticCircuitBreaker {
             circuit.halfOpenProbeAttemptId = attemptId;
         }
         return PermitDecision.permitted(
-                permit,
-                snapshot(circuit)
+            permit,
+            snapshot(circuit)
         );
     }
 
     public synchronized PermitCompletion complete(
-            CircuitPermit permit,
-            PermitOutcome outcome,
-            Instant now
+        CircuitPermit permit,
+        PermitOutcome outcome,
+        Instant now
     ) {
         Objects.requireNonNull(permit, "permit");
         Objects.requireNonNull(outcome, "outcome");
         Objects.requireNonNull(now, "now");
         pruneTerminalReceipts(now);
         StoredCompletion terminal = terminalReceipts.get(
-                permit.attemptId()
+            permit.attemptId()
         );
         if (terminal != null) {
             requireSamePermit(permit, terminal.permit());
@@ -141,22 +141,22 @@ public final class PushSemanticCircuitBreaker {
         MutableCircuit circuit = requiredCircuit(permit.key());
         requireOutcomeBinding(circuit, permit);
         if (circuit.activePermits < 1
-                || !permitsByExpiry.remove(active)) {
+            || !permitsByExpiry.remove(active)) {
             throw new IllegalStateException(
-                    "semantic circuit permit indexes diverged"
+                "semantic circuit permit indexes diverged"
             );
         }
         activePermits.remove(permit.attemptId());
         circuit.activePermits--;
         Instant completedAt = now.isBefore(permit.acquiredAt())
-                ? permit.acquiredAt()
-                : now;
+            ? permit.acquiredAt()
+            : now;
         applyOutcome(circuit, permit, outcome, completedAt);
         StoredCompletion stored = new StoredCompletion(
-                permit,
-                outcome,
-                completedAt,
-                snapshot(circuit)
+            permit,
+            outcome,
+            completedAt,
+            snapshot(circuit)
         );
         ensureTerminalCapacity();
         terminalReceipts.put(permit.attemptId(), stored);
@@ -164,41 +164,41 @@ public final class PushSemanticCircuitBreaker {
     }
 
     public PermitCompletion recordSuccess(
-            CircuitPermit permit,
-            Instant now
+        CircuitPermit permit,
+        Instant now
     ) {
         return complete(permit, PermitOutcome.SUCCESS, now);
     }
 
     public PermitCompletion recordRuntimeFailure(
-            CircuitPermit permit,
-            Instant now
+        CircuitPermit permit,
+        Instant now
     ) {
         return complete(permit, PermitOutcome.FAILURE, now);
     }
 
     public PermitCompletion abandon(
-            CircuitPermit permit,
-            Instant now
+        CircuitPermit permit,
+        Instant now
     ) {
         return complete(permit, PermitOutcome.ABANDONED, now);
     }
 
     public synchronized SweepResult abandonExpired(
-            Instant now,
-            int limit
+        Instant now,
+        int limit
     ) {
         Objects.requireNonNull(now, "now");
         if (limit < 1 || limit > MAX_SWEEP_BATCH) {
             throw new IllegalArgumentException(
-                    "semantic circuit sweep limit is invalid"
+                "semantic circuit sweep limit is invalid"
             );
         }
         int abandoned = abandonExpiredInternal(now, limit);
         return new SweepResult(
-                abandoned,
-                abandoned,
-                activePermits.size()
+            abandoned,
+            abandoned,
+            activePermits.size()
         );
     }
 
@@ -206,14 +206,14 @@ public final class PushSemanticCircuitBreaker {
         Objects.requireNonNull(key, "key");
         MutableCircuit circuit = circuits.get(key);
         return circuit == null
-                ? new CircuitSnapshot(
-                CircuitState.CLOSED,
-                0,
-                null,
-                false,
-                0
+            ? new CircuitSnapshot(
+            CircuitState.CLOSED,
+            0,
+            null,
+            false,
+            0
         )
-                : snapshot(circuit);
+            : snapshot(circuit);
     }
 
     public synchronized int activePermitCount() {
@@ -244,21 +244,21 @@ public final class PushSemanticCircuitBreaker {
     }
 
     private void abandonExpiredHalfOpenProbe(
-            CircuitKey key,
-            Instant now
+        CircuitKey key,
+        Instant now
     ) {
         MutableCircuit circuit = circuits.get(key);
         if (circuit == null
-                || circuit.state != CircuitState.HALF_OPEN
-                || circuit.halfOpenProbeAttemptId == null) {
+            || circuit.state != CircuitState.HALF_OPEN
+            || circuit.halfOpenProbeAttemptId == null) {
             return;
         }
         CircuitPermit probe = activePermits.get(
-                circuit.halfOpenProbeAttemptId
+            circuit.halfOpenProbeAttemptId
         );
         if (probe == null || probe.acquiredState() != CircuitState.HALF_OPEN) {
             throw new IllegalStateException(
-                    "semantic half-open probe indexes diverged"
+                "semantic half-open probe indexes diverged"
             );
         }
         if (!probe.expiresAt().isAfter(now)) {
@@ -267,10 +267,10 @@ public final class PushSemanticCircuitBreaker {
     }
 
     private static void applyOutcome(
-            MutableCircuit circuit,
-            CircuitPermit permit,
-            PermitOutcome outcome,
-            Instant now
+        MutableCircuit circuit,
+        CircuitPermit permit,
+        PermitOutcome outcome,
+        Instant now
     ) {
         switch (outcome) {
             case SUCCESS -> applySuccess(circuit, permit);
@@ -280,22 +280,22 @@ public final class PushSemanticCircuitBreaker {
     }
 
     private static void requireOutcomeBinding(
-            MutableCircuit circuit,
-            CircuitPermit permit
+        MutableCircuit circuit,
+        CircuitPermit permit
     ) {
         if (permit.acquiredState() == CircuitState.HALF_OPEN
-                && !permit.attemptId().equals(
-                circuit.halfOpenProbeAttemptId
+            && !permit.attemptId().equals(
+            circuit.halfOpenProbeAttemptId
         )) {
             throw new IllegalStateException(
-                    "semantic half-open probe identity diverged"
+                "semantic half-open probe identity diverged"
             );
         }
     }
 
     private static void applySuccess(
-            MutableCircuit circuit,
-            CircuitPermit permit
+        MutableCircuit circuit,
+        CircuitPermit permit
     ) {
         if (permit.acquiredState() == CircuitState.HALF_OPEN) {
             circuit.failures.clear();
@@ -310,9 +310,9 @@ public final class PushSemanticCircuitBreaker {
     }
 
     private static void applyFailure(
-            MutableCircuit circuit,
-            CircuitPermit permit,
-            Instant now
+        MutableCircuit circuit,
+        CircuitPermit permit,
+        Instant now
     ) {
         if (permit.acquiredState() == CircuitState.HALF_OPEN) {
             open(circuit, now);
@@ -329,8 +329,8 @@ public final class PushSemanticCircuitBreaker {
     }
 
     private static void applyAbandoned(
-            MutableCircuit circuit,
-            CircuitPermit permit
+        MutableCircuit circuit,
+        CircuitPermit permit
     ) {
         if (permit.acquiredState() == CircuitState.HALF_OPEN) {
             circuit.halfOpenProbeAttemptId = null;
@@ -340,7 +340,7 @@ public final class PushSemanticCircuitBreaker {
     private void pruneTerminalReceipts(Instant now) {
         Instant cutoff = now.minus(TERMINAL_RECEIPT_RETENTION);
         Iterator<Map.Entry<UUID, StoredCompletion>> iterator =
-                terminalReceipts.entrySet().iterator();
+            terminalReceipts.entrySet().iterator();
         while (iterator.hasNext()) {
             StoredCompletion stored = iterator.next().getValue();
             if (stored.completedAt().isBefore(cutoff)) {
@@ -370,48 +370,48 @@ public final class PushSemanticCircuitBreaker {
         MutableCircuit circuit = circuits.get(key);
         if (circuit == null) {
             throw new IllegalArgumentException(
-                    "semantic circuit permit has no circuit"
+                "semantic circuit permit has no circuit"
             );
         }
         return circuit;
     }
 
     private static void requireKey(
-            CircuitKey key,
-            CircuitPermit permit
+        CircuitKey key,
+        CircuitPermit permit
     ) {
         if (!key.equals(permit.key())) {
             throw new IllegalArgumentException(
-                    "semantic circuit attempt binding is invalid"
+                "semantic circuit attempt binding is invalid"
             );
         }
     }
 
     private static void requireSamePermit(
-            CircuitPermit expected,
-            CircuitPermit actual
+        CircuitPermit expected,
+        CircuitPermit actual
     ) {
         if (!expected.equals(actual)) {
             throw new IllegalArgumentException(
-                    "semantic circuit permit identity is invalid"
+                "semantic circuit permit identity is invalid"
             );
         }
     }
 
     private static void trimFailures(
-            MutableCircuit circuit,
-            Instant now
+        MutableCircuit circuit,
+        Instant now
     ) {
         Instant cutoff = now.minus(FAILURE_WINDOW);
         while (!circuit.failures.isEmpty()
-                && circuit.failures.peekFirst().isBefore(cutoff)) {
+            && circuit.failures.peekFirst().isBefore(cutoff)) {
             circuit.failures.removeFirst();
         }
     }
 
     private static void open(
-            MutableCircuit circuit,
-            Instant now
+        MutableCircuit circuit,
+        Instant now
     ) {
         circuit.state = CircuitState.OPEN;
         circuit.openUntil = now.plus(OPEN_DURATION);
@@ -420,24 +420,24 @@ public final class PushSemanticCircuitBreaker {
 
     private static CircuitSnapshot snapshot(MutableCircuit circuit) {
         return new CircuitSnapshot(
-                circuit.state,
-                circuit.failures.size(),
-                circuit.openUntil,
-                circuit.halfOpenProbeAttemptId != null,
-                circuit.activePermits
+            circuit.state,
+            circuit.failures.size(),
+            circuit.openUntil,
+            circuit.halfOpenProbeAttemptId != null,
+            circuit.activePermits
         );
     }
 
     private static PermitCompletion completion(
-            StoredCompletion stored,
-            boolean replay
+        StoredCompletion stored,
+        boolean replay
     ) {
         return new PermitCompletion(
-                stored.permit(),
-                stored.outcome(),
-                replay,
-                stored.completedAt(),
-                stored.snapshot()
+            stored.permit(),
+            stored.outcome(),
+            replay,
+            stored.completedAt(),
+            stored.snapshot()
         );
     }
 
@@ -451,16 +451,16 @@ public final class PushSemanticCircuitBreaker {
     }
 
     private record StoredCompletion(
-            CircuitPermit permit,
-            PermitOutcome outcome,
-            Instant completedAt,
-            CircuitSnapshot snapshot
+        CircuitPermit permit,
+        PermitOutcome outcome,
+        Instant completedAt,
+        CircuitSnapshot snapshot
     ) {
     }
 
     public record CircuitKey(
-            String runtimeFingerprint,
-            String modelFingerprint
+        String runtimeFingerprint,
+        String modelFingerprint
     ) {
 
         public CircuitKey {
@@ -471,18 +471,18 @@ public final class PushSemanticCircuitBreaker {
         private static void hash(String value, String field) {
             if (value == null || !value.matches("[0-9a-f]{64}")) {
                 throw new IllegalArgumentException(
-                        field + " must be lowercase SHA-256"
+                    field + " must be lowercase SHA-256"
                 );
             }
         }
     }
 
     public record CircuitPermit(
-            UUID attemptId,
-            CircuitKey key,
-            CircuitState acquiredState,
-            Instant acquiredAt,
-            Instant expiresAt
+        UUID attemptId,
+        CircuitKey key,
+        CircuitState acquiredState,
+        Instant acquiredAt,
+        Instant expiresAt
     ) {
 
         public CircuitPermit {
@@ -492,46 +492,46 @@ public final class PushSemanticCircuitBreaker {
             Objects.requireNonNull(acquiredAt, "acquiredAt");
             Objects.requireNonNull(expiresAt, "expiresAt");
             if (acquiredState == CircuitState.OPEN
-                    || !expiresAt.equals(acquiredAt.plus(PERMIT_TTL))) {
+                || !expiresAt.equals(acquiredAt.plus(PERMIT_TTL))) {
                 throw new IllegalArgumentException(
-                        "semantic circuit permit is invalid"
+                    "semantic circuit permit is invalid"
                 );
             }
         }
     }
 
     public record PermitDecision(
-            boolean permitted,
-            boolean replay,
-            CircuitPermit permit,
-            CircuitSnapshot snapshot
+        boolean permitted,
+        boolean replay,
+        CircuitPermit permit,
+        CircuitSnapshot snapshot
     ) {
 
         public PermitDecision {
             Objects.requireNonNull(snapshot, "snapshot");
             if (permitted != (permit != null)
-                    || permitted && replay) {
+                || permitted && replay) {
                 throw new IllegalArgumentException(
-                        "semantic circuit permit decision is invalid"
+                    "semantic circuit permit decision is invalid"
                 );
             }
         }
 
         private static PermitDecision permitted(
-                CircuitPermit permit,
-                CircuitSnapshot snapshot
+            CircuitPermit permit,
+            CircuitSnapshot snapshot
         ) {
             return new PermitDecision(true, false, permit, snapshot);
         }
 
         private static PermitDecision rejected(
-                CircuitSnapshot snapshot
+            CircuitSnapshot snapshot
         ) {
             return new PermitDecision(false, false, null, snapshot);
         }
 
         private static PermitDecision replay(
-                CircuitSnapshot snapshot
+            CircuitSnapshot snapshot
         ) {
             return new PermitDecision(false, true, null, snapshot);
         }
@@ -542,11 +542,11 @@ public final class PushSemanticCircuitBreaker {
     }
 
     public record PermitCompletion(
-            CircuitPermit permit,
-            PermitOutcome outcome,
-            boolean replay,
-            Instant completedAt,
-            CircuitSnapshot snapshot
+        CircuitPermit permit,
+        PermitOutcome outcome,
+        boolean replay,
+        Instant completedAt,
+        CircuitSnapshot snapshot
     ) {
 
         public PermitCompletion {
@@ -556,51 +556,51 @@ public final class PushSemanticCircuitBreaker {
             Objects.requireNonNull(snapshot, "snapshot");
             if (completedAt.isBefore(permit.acquiredAt())) {
                 throw new IllegalArgumentException(
-                        "semantic circuit completion is invalid"
+                    "semantic circuit completion is invalid"
                 );
             }
         }
     }
 
     public record CircuitSnapshot(
-            CircuitState state,
-            int consecutiveFailuresInWindow,
-            Instant openUntil,
-            boolean halfOpenProbeInFlight,
-            int activePermits
+        CircuitState state,
+        int consecutiveFailuresInWindow,
+        Instant openUntil,
+        boolean halfOpenProbeInFlight,
+        int activePermits
     ) {
 
         public CircuitSnapshot {
             Objects.requireNonNull(state, "state");
             boolean invalidOpenDeadline = (state == CircuitState.OPEN)
-                    != (openUntil != null);
+                != (openUntil != null);
             boolean invalidHalfOpenProbe = halfOpenProbeInFlight
-                    && (state != CircuitState.HALF_OPEN
-                    || activePermits < 1);
+                && (state != CircuitState.HALF_OPEN
+                || activePermits < 1);
             if (consecutiveFailuresInWindow < 0
-                    || activePermits < 0
-                    || invalidOpenDeadline
-                    || invalidHalfOpenProbe) {
+                || activePermits < 0
+                || invalidOpenDeadline
+                || invalidHalfOpenProbe) {
                 throw new IllegalArgumentException(
-                        "semantic circuit snapshot is invalid"
+                    "semantic circuit snapshot is invalid"
                 );
             }
         }
     }
 
     public record SweepResult(
-            int inspected,
-            int abandoned,
-            int remainingActive
+        int inspected,
+        int abandoned,
+        int remainingActive
     ) {
 
         public SweepResult {
             if (inspected < 0
-                    || abandoned < 0
-                    || abandoned > inspected
-                    || remainingActive < 0) {
+                || abandoned < 0
+                || abandoned > inspected
+                || remainingActive < 0) {
                 throw new IllegalArgumentException(
-                        "semantic circuit sweep result is invalid"
+                    "semantic circuit sweep result is invalid"
                 );
             }
         }

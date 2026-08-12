@@ -29,15 +29,15 @@ public final class PushDeterministicRuleContracts {
     }
 
     public record RuleContext(
-            UUID projectId,
-            UUID runId,
-            UUID rowId,
-            UUID originRowId,
-            int rowNumber,
-            String userIdHmac,
-            NormalizedContent content,
-            ProviderLimitProfile providerLimits,
-            RecipientLeakProbe recipientLeakProbe
+        UUID projectId,
+        UUID runId,
+        UUID rowId,
+        UUID originRowId,
+        int rowNumber,
+        String userIdHmac,
+        NormalizedContent content,
+        ProviderLimitProfile providerLimits,
+        RecipientLeakProbe recipientLeakProbe
     ) {
 
         public RuleContext {
@@ -53,67 +53,67 @@ public final class PushDeterministicRuleContracts {
             }
             Objects.requireNonNull(content, "content");
             providerLimits = providerLimits == null
-                    ? ProviderLimitProfile.unbounded()
-                    : providerLimits;
+                ? ProviderLimitProfile.unbounded()
+                : providerLimits;
         }
 
         public RuleContext(
-                UUID projectId,
-                UUID runId,
-                UUID rowId,
-                UUID originRowId,
-                int rowNumber,
-                String userIdHmac,
-                NormalizedContent content
+            UUID projectId,
+            UUID runId,
+            UUID rowId,
+            UUID originRowId,
+            int rowNumber,
+            String userIdHmac,
+            NormalizedContent content
         ) {
             this(
-                    projectId,
-                    runId,
-                    rowId,
-                    originRowId,
-                    rowNumber,
-                    userIdHmac,
-                    content,
-                    ProviderLimitProfile.unbounded(),
-                    null
+                projectId,
+                runId,
+                rowId,
+                originRowId,
+                rowNumber,
+                userIdHmac,
+                content,
+                ProviderLimitProfile.unbounded(),
+                null
             );
         }
 
         public RuleContext(
-                UUID projectId,
-                UUID runId,
-                UUID rowId,
-                UUID originRowId,
-                int rowNumber,
-                String userIdHmac,
-                NormalizedContent content,
-                ProviderLimitProfile providerLimits
+            UUID projectId,
+            UUID runId,
+            UUID rowId,
+            UUID originRowId,
+            int rowNumber,
+            String userIdHmac,
+            NormalizedContent content,
+            ProviderLimitProfile providerLimits
         ) {
             this(
-                    projectId,
-                    runId,
-                    rowId,
-                    originRowId,
-                    rowNumber,
-                    userIdHmac,
-                    content,
-                    providerLimits,
-                    null
+                projectId,
+                runId,
+                rowId,
+                originRowId,
+                rowNumber,
+                userIdHmac,
+                content,
+                providerLimits,
+                null
             );
         }
 
         @Override
         public String toString() {
             return "RuleContext[projectId=" + projectId
-                    + ", runId=" + runId
-                    + ", rowId=" + rowId
-                    + ", originRowId=" + originRowId
-                    + ", rowNumber=" + rowNumber
-                    + ", userIdHmac=[REDACTED]"
-                    + ", content=[REDACTED_PUSH_CONTENT]"
-                    + ", providerLimits=" + providerLimits
-                    + ", recipientLeakProbe=" + recipientLeakProbe
-                    + "]";
+                + ", runId=" + runId
+                + ", rowId=" + rowId
+                + ", originRowId=" + originRowId
+                + ", rowNumber=" + rowNumber
+                + ", userIdHmac=[REDACTED]"
+                + ", content=[REDACTED_PUSH_CONTENT]"
+                + ", providerLimits=" + providerLimits
+                + ", recipientLeakProbe=" + recipientLeakProbe
+                + "]";
         }
     }
 
@@ -129,8 +129,8 @@ public final class PushDeterministicRuleContracts {
                 throw new IllegalArgumentException("recipient identity is required");
             }
             this.canonicalRecipientId = Normalizer.normalize(
-                    rawRecipientId,
-                    Normalizer.Form.NFC
+                rawRecipientId,
+                Normalizer.Form.NFC
             );
         }
 
@@ -145,8 +145,8 @@ public final class PushDeterministicRuleContracts {
                 }
                 int end = start + canonicalRecipientId.length();
                 occurrences.add(new Occurrence(
-                        content.codePointCount(0, start),
-                        content.codePointCount(0, end)
+                    content.codePointCount(0, start),
+                    content.codePointCount(0, end)
                 ));
                 fromIndex = start + Math.max(1, canonicalRecipientId.length());
             }
@@ -169,16 +169,16 @@ public final class PushDeterministicRuleContracts {
     }
 
     public record ProviderLimitProfile(
-            String providerFamily,
-            String profileVersion,
-            Integer titleGraphemeHardMax,
-            Integer descriptionGraphemeHardMax,
-            Integer titleUtf8ByteHardMax,
-            Integer descriptionUtf8ByteHardMax,
-            Integer payloadUtf8ByteHardMax,
-            Integer titleGraphemeSafeMax,
-            Integer descriptionGraphemeSafeMax,
-            int payloadFixedUtf8Bytes
+        String providerFamily,
+        String profileVersion,
+        Integer titleGraphemeHardMax,
+        Integer descriptionGraphemeHardMax,
+        Integer titleUtf8ByteHardMax,
+        Integer descriptionUtf8ByteHardMax,
+        Integer payloadUtf8ByteHardMax,
+        Integer titleGraphemeSafeMax,
+        Integer descriptionGraphemeSafeMax,
+        int payloadFixedUtf8Bytes
     ) {
 
         public ProviderLimitProfile {
@@ -198,25 +198,25 @@ public final class PushDeterministicRuleContracts {
 
         public static ProviderLimitProfile unbounded() {
             return new ProviderLimitProfile(
-                    "UNSPECIFIED",
-                    "provider-limits-unbounded-v1",
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    0
+                "UNSPECIFIED",
+                "provider-limits-unbounded-v1",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0
             );
         }
     }
 
     public record RuleEvidence(
-            ContentField field,
-            int startCodePoint,
-            int endCodePoint,
-            String excerptHash
+        ContentField field,
+        int startCodePoint,
+        int endCodePoint,
+        String excerptHash
     ) {
 
         public RuleEvidence {
@@ -231,14 +231,13 @@ public final class PushDeterministicRuleContracts {
     }
 
     public record RuleFinding(
-            String ruleCode,
-            String ruleVersion,
-            Severity severity,
-            boolean hardGate,
-            boolean requiresHumanReview,
-            List<RuleEvidence> evidence,
-            String remediationActionCode,
-            Map<String, Object> details
+        String ruleCode,
+        String ruleVersion,
+        Severity severity,
+        boolean hardGate,
+        boolean requiresHumanReview,
+        List<RuleEvidence> evidence,
+        Map<String, Object> details
     ) {
 
         public RuleFinding {
@@ -246,9 +245,6 @@ public final class PushDeterministicRuleContracts {
             ruleVersion = version(ruleVersion, "ruleVersion");
             Objects.requireNonNull(severity, "severity");
             evidence = List.copyOf(evidence == null ? List.of() : evidence);
-            remediationActionCode = remediationActionCode == null
-                    ? null
-                    : code(remediationActionCode, "remediationActionCode");
             details = Map.copyOf(details == null ? Map.of() : details);
         }
     }

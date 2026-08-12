@@ -3,21 +3,11 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.svedentsov.qa.pushquality.domain.PushOperationalMetricCatalog;
 import com.svedentsov.qa.pushquality.domain.PushOperationalMetricCatalog.InstrumentDefinition;
 import com.svedentsov.qa.pushquality.domain.PushOperationalMetricCatalog.InstrumentType;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.Meter;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.Tag;
-import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.*;
 import io.micrometer.core.instrument.config.MeterFilter;
 import io.micrometer.core.instrument.config.MeterFilterReply;
 
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Normalizes documented taxonomies and enforces both per-instrument and global
@@ -26,15 +16,15 @@ import java.util.Set;
 public final class PushMetricCardinalityGuard implements MeterFilter {
 
     private static final Set<String> COMMON_INFRASTRUCTURE_TAG_KEYS = Set.of(
-            "application", "service", "instance", "region", "environment",
-            "cluster", "namespace", "pod", "job"
+        "application", "service", "instance", "region", "environment",
+        "cluster", "namespace", "pod", "job"
     );
 
     private final Map<String, Set<String>> instrumentSeries =
-            new java.util.LinkedHashMap<>();
+        new java.util.LinkedHashMap<>();
     private final Set<String> globalSeries = new LinkedHashSet<>();
     private final Map<RejectionReason, Counter> diagnostics =
-            new EnumMap<>(RejectionReason.class);
+        new EnumMap<>(RejectionReason.class);
 
     public synchronized void bindTo(MeterRegistry registry) {
         if (registry == null || !diagnostics.isEmpty()) {
@@ -42,18 +32,18 @@ public final class PushMetricCardinalityGuard implements MeterFilter {
         }
         for (RejectionReason reason : RejectionReason.values()) {
             diagnostics.put(
-                    reason,
-                    Counter.builder(
-                                    PushOperationalMetricCatalog
-                                            .SERIES_REJECTIONS_TOTAL
-                            )
-                            .tag("reason", reason.name())
-                            .description(
-                                    "Rejected or normalized Push Quality "
-                                            + "operational metric series "
-                                            + "(unit: rejections)"
-                            )
-                            .register(registry)
+                reason,
+                Counter.builder(
+                        PushOperationalMetricCatalog
+                            .SERIES_REJECTIONS_TOTAL
+                    )
+                    .tag("reason", reason.name())
+                    .description(
+                        "Rejected or normalized Push Quality "
+                            + "operational metric series "
+                            + "(unit: rejections)"
+                    )
+                    .register(registry)
             );
         }
     }
@@ -64,7 +54,7 @@ public final class PushMetricCardinalityGuard implements MeterFilter {
             return id;
         }
         InstrumentDefinition definition =
-                PushOperationalMetricCatalog.definitions().get(id.getName());
+            PushOperationalMetricCatalog.definitions().get(id.getName());
         if (definition == null) {
             return id;
         }
@@ -91,7 +81,7 @@ public final class PushMetricCardinalityGuard implements MeterFilter {
             return MeterFilterReply.NEUTRAL;
         }
         InstrumentDefinition definition =
-                PushOperationalMetricCatalog.definitions().get(id.getName());
+            PushOperationalMetricCatalog.definitions().get(id.getName());
         if (definition == null) {
             diagnostic(RejectionReason.UNKNOWN_INSTRUMENT);
             return MeterFilterReply.DENY;
@@ -118,8 +108,8 @@ public final class PushMetricCardinalityGuard implements MeterFilter {
 
         String signature = signature(id);
         Set<String> perInstrument = instrumentSeries.computeIfAbsent(
-                id.getName(),
-                ignored -> new LinkedHashSet<>()
+            id.getName(),
+            ignored -> new LinkedHashSet<>()
         );
         if (perInstrument.contains(signature)) {
             return MeterFilterReply.NEUTRAL;
@@ -129,7 +119,7 @@ public final class PushMetricCardinalityGuard implements MeterFilter {
             return MeterFilterReply.DENY;
         }
         if (globalSeries.size()
-                >= PushOperationalMetricCatalog.GLOBAL_SERIES_BUDGET) {
+            >= PushOperationalMetricCatalog.GLOBAL_SERIES_BUDGET) {
             diagnostic(RejectionReason.GLOBAL_BUDGET);
             return MeterFilterReply.DENY;
         }
@@ -154,8 +144,8 @@ public final class PushMetricCardinalityGuard implements MeterFilter {
     }
 
     private static boolean matchesType(
-            InstrumentType expected,
-            Meter.Type actual
+        InstrumentType expected,
+        Meter.Type actual
     ) {
         return switch (expected) {
             case COUNTER -> actual == Meter.Type.COUNTER;
@@ -173,9 +163,9 @@ public final class PushMetricCardinalityGuard implements MeterFilter {
             return "UNKNOWN";
         }
         return value.trim()
-                .toUpperCase(Locale.ROOT)
-                .replace('-', '_')
-                .replace(' ', '_');
+            .toUpperCase(Locale.ROOT)
+            .replace('-', '_')
+            .replace(' ', '_');
     }
 
     enum RejectionReason {

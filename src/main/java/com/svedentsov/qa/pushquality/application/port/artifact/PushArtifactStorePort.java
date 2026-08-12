@@ -33,165 +33,165 @@ import java.util.UUID;
 public interface PushArtifactStorePort {
 
     Mono<StoredArtifact> storeSource(
-            UUID projectId,
-            UUID runId,
-            Publisher<DataBuffer> content
+        UUID projectId,
+        UUID runId,
+        Publisher<DataBuffer> content
     );
 
     <T> Mono<T> readSource(
-            UUID projectId,
-            UUID runId,
-            ArtifactReader<T> reader
+        UUID projectId,
+        UUID runId,
+        ArtifactReader<T> reader
     );
 
     Flux<DataBuffer> streamSource(
-            UUID projectId,
-            UUID runId,
-            DataBufferFactory buffers
+        UUID projectId,
+        UUID runId,
+        DataBufferFactory buffers
     );
 
     Mono<Void> deleteSource(UUID projectId, UUID runId);
 
     default Mono<StoredArtifact> cloneSource(
-            UUID projectId,
-            UUID sourceRunId,
-            UUID targetRunId
+        UUID projectId,
+        UUID sourceRunId,
+        UUID targetRunId
     ) {
         return Mono.error(new UnsupportedOperationException(
-                "Source artifact cloning is not supported"
+            "Source artifact cloning is not supported"
         ));
     }
 
     Mono<StoredArtifact> storeNormalizedRow(
-            UUID projectId,
-            UUID runId,
-            UUID rowId,
-            NormalizedContent content
+        UUID projectId,
+        UUID runId,
+        UUID rowId,
+        NormalizedContent content
     );
 
     Mono<StoredArtifact> stageNormalizedRow(
-            UUID projectId,
-            UUID runId,
-            UUID leaseToken,
-            UUID rowId,
-            NormalizedContent content
+        UUID projectId,
+        UUID runId,
+        UUID leaseToken,
+        UUID rowId,
+        NormalizedContent content
     );
 
     Mono<Set<UUID>> promoteStagedNormalizedRows(
-            UUID projectId,
-            UUID runId,
-            UUID leaseToken,
-            List<UUID> rowIds
+        UUID projectId,
+        UUID runId,
+        UUID leaseToken,
+        List<UUID> rowIds
     );
 
     Mono<Void> deleteNormalizedRows(
-            UUID projectId,
-            UUID runId,
-            List<UUID> rowIds
+        UUID projectId,
+        UUID runId,
+        List<UUID> rowIds
     );
 
     Mono<Void> deleteStagedNormalizedRows(
-            UUID projectId,
-            UUID runId,
-            UUID leaseToken,
-            List<UUID> rowIds
+        UUID projectId,
+        UUID runId,
+        UUID leaseToken,
+        List<UUID> rowIds
     );
 
     Mono<ArtifactCleanupPage> deleteNormalizedArtifactPage(
-            ArtifactRunCoordinate run,
-            int limit,
-            DatabaseCleanupConfirmation confirmation
+        ArtifactRunCoordinate run,
+        int limit,
+        DatabaseCleanupConfirmation confirmation
     );
 
     Mono<ArtifactCleanupPage> deleteRunStaging(
-            StagedLeaseCoordinate lease,
-            int limit,
-            DatabaseCleanupConfirmation confirmation
+        StagedLeaseCoordinate lease,
+        int limit,
+        DatabaseCleanupConfirmation confirmation
     );
 
     Mono<Void> deleteSourceArtifact(
-            ArtifactRunCoordinate run,
-            SourceArtifactKind kind,
-            DatabaseCleanupConfirmation confirmation
+        ArtifactRunCoordinate run,
+        SourceArtifactKind kind,
+        DatabaseCleanupConfirmation confirmation
     );
 
     Mono<List<ArtifactOrphanCandidate>> findOrphanCandidates(
-            ArtifactOrphanCutoff cutoff
+        ArtifactOrphanCutoff cutoff
     );
 
     Mono<Boolean> deleteEmptyRunDirectories(
-            ArtifactRunCoordinate run,
-            DatabaseCleanupConfirmation confirmation
+        ArtifactRunCoordinate run,
+        DatabaseCleanupConfirmation confirmation
     );
 
     Mono<NormalizedContent> readNormalizedRow(
-            UUID projectId,
-            UUID runId,
-            UUID rowId
+        UUID projectId,
+        UUID runId,
+        UUID rowId
     );
 
     default Mono<NormalizedContent> readContentRevision(
-            UUID projectId,
-            UUID runId,
-            String encryptedArtifactLocator
+        UUID projectId,
+        UUID runId,
+        String encryptedArtifactLocator
     ) {
         return Mono.error(new UnsupportedOperationException(
-                "Content revision reads are not supported"
+            "Content revision reads are not supported"
         ));
     }
 
     Mono<StoredArtifact> writeExport(
-            UUID projectId,
-            UUID runId,
-            UUID exportId,
-            ArtifactWriter writer
+        UUID projectId,
+        UUID runId,
+        UUID exportId,
+        ArtifactWriter writer
     );
 
     Mono<StoredArtifact> writeExportReactive(
-            UUID projectId,
-            UUID runId,
-            UUID exportId,
-            ReactiveArtifactWriter writer
+        UUID projectId,
+        UUID runId,
+        UUID exportId,
+        ReactiveArtifactWriter writer
     );
 
     Flux<DataBuffer> streamExport(
-            UUID projectId,
-            UUID runId,
-            UUID exportId,
-            DataBufferFactory buffers
+        UUID projectId,
+        UUID runId,
+        UUID exportId,
+        DataBufferFactory buffers
     );
 
     Mono<Void> deleteExport(UUID projectId, UUID runId, UUID exportId);
 
     Mono<StoredArtifact> writeEphemeralExport(
-            UUID projectId,
-            UUID runId,
-            UUID spoolId,
-            ArtifactWriter writer
+        UUID projectId,
+        UUID runId,
+        UUID spoolId,
+        ArtifactWriter writer
     );
 
     Mono<StoredArtifact> writeEphemeralExportReactive(
-            UUID projectId,
-            UUID runId,
-            UUID spoolId,
-            ReactiveArtifactWriter writer
+        UUID projectId,
+        UUID runId,
+        UUID spoolId,
+        ReactiveArtifactWriter writer
     );
 
     Flux<DataBuffer> streamEphemeralExport(
-            UUID projectId,
-            UUID runId,
-            UUID spoolId,
-            DataBufferFactory buffers
+        UUID projectId,
+        UUID runId,
+        UUID spoolId,
+        DataBufferFactory buffers
     );
 
     Mono<Void> deleteEphemeralExport(
-            UUID projectId,
-            UUID runId,
-            UUID spoolId
+        UUID projectId,
+        UUID runId,
+        UUID spoolId
     );
 
     Mono<Integer> deleteExpiredEphemeralExports(
-            Instant createdBefore,
-            int limit
+        Instant createdBefore,
+        int limit
     );
 }

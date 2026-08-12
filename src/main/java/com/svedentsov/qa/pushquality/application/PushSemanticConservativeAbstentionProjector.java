@@ -59,7 +59,6 @@ public final class PushSemanticConservativeAbstentionProjector {
             case ContentTaskInput content -> projectContent(content, requiredOutput);
             case ConfigurableEvaluatorTaskInput evaluator -> projectEvaluator(evaluator, requiredOutput);
             case FindingVerifyTaskInput verification -> projectVerification(verification, requiredOutput);
-            case RemediationTaskInput ignored -> requiredOutput;
         };
     }
 

@@ -21,12 +21,12 @@ public final class PushStableIds {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             digest.update(type.getBytes(StandardCharsets.US_ASCII));
             digest.update(ByteBuffer.allocate(16)
-                    .putLong(runId.getMostSignificantBits())
-                    .putLong(runId.getLeastSignificantBits())
-                    .array());
+                .putLong(runId.getMostSignificantBits())
+                .putLong(runId.getLeastSignificantBits())
+                .array());
             return uuid(digest.digest(ByteBuffer.allocate(Long.BYTES)
-                    .putLong(rowNumber)
-                    .array()));
+                .putLong(rowNumber)
+                .array()));
         } catch (Exception exception) {
             throw new IllegalStateException("Could not derive Push Quality row identity", exception);
         }
@@ -34,10 +34,10 @@ public final class PushStableIds {
 
     public static UUID forFact(UUID namespace, String type, String discriminator) {
         if (namespace == null
-                || type == null
-                || type.isBlank()
-                || discriminator == null
-                || discriminator.isBlank()) {
+            || type == null
+            || type.isBlank()
+            || discriminator == null
+            || discriminator.isBlank()) {
             throw new IllegalArgumentException("fact identity inputs are required");
         }
         try {

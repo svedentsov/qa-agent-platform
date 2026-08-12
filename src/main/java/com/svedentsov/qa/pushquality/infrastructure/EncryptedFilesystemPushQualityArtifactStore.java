@@ -1,26 +1,14 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.ArtifactCleanupPage;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.ArtifactOrphanCandidate;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.ArtifactOrphanCutoff;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.ArtifactReader;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.ArtifactRunCoordinate;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.ArtifactWriter;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.DatabaseCleanupConfirmation;
+import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.*;
 import com.svedentsov.qa.pushquality.application.port.artifact.PushArtifactStorePort;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.ReactiveArtifactWriter;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.SourceArtifactCandidate;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.SourceArtifactKind;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.StagedLeaseArtifactCandidate;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.StagedLeaseCoordinate;
-import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.StoredArtifact;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.shared.exception.PayloadTooLargeException;
 import org.reactivestreams.Publisher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.buffer.DataBufferFactory;
+import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -30,32 +18,14 @@ import reactor.core.scheduler.Schedulers;
 import javax.crypto.Cipher;
 import javax.crypto.CipherInputStream;
 import javax.crypto.CipherOutputStream;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.*;
 import java.nio.ByteBuffer;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.DirectoryNotEmptyException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HexFormat;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.PriorityQueue;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Stream;
 
 /**
@@ -78,372 +48,372 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
 
     @Autowired
     public EncryptedFilesystemPushQualityArtifactStore(
-            PushQualityStorageProperties properties
+        PushQualityStorageProperties properties
     ) {
         this(properties, Files::deleteIfExists);
     }
 
     EncryptedFilesystemPushQualityArtifactStore(
-            PushQualityStorageProperties properties,
-            ArtifactFileDeleter artifactFileDeleter
+        PushQualityStorageProperties properties,
+        ArtifactFileDeleter artifactFileDeleter
     ) {
         this.properties = Objects.requireNonNull(properties, "properties");
         this.artifactFileDeleter = Objects.requireNonNull(
-                artifactFileDeleter,
-                "artifactFileDeleter"
+            artifactFileDeleter,
+            "artifactFileDeleter"
         );
     }
 
     @Override
     public Mono<StoredArtifact> storeSource(
-            UUID projectId,
-            UUID runId,
-            Publisher<DataBuffer> content
+        UUID projectId,
+        UUID runId,
+        Publisher<DataBuffer> content
     ) {
         Objects.requireNonNull(content, "content");
         return Mono.usingWhen(
-                Mono.fromCallable(() -> openSink(projectId, runId))
-                        .subscribeOn(Schedulers.boundedElastic()),
-                sink -> Flux.from(content)
-                        .concatMap(buffer -> Mono.fromRunnable(() -> sink.write(buffer))
-                                .subscribeOn(Schedulers.boundedElastic()), 1)
-                        .then(Mono.fromCallable(sink::finish)
-                                .subscribeOn(Schedulers.boundedElastic())),
-                sink -> Mono.fromRunnable(sink::closeQuietly)
-                        .subscribeOn(Schedulers.boundedElastic()),
-                (sink, ignored) -> Mono.fromRunnable(sink::abort)
-                        .subscribeOn(Schedulers.boundedElastic()),
-                sink -> Mono.fromRunnable(sink::abort)
-                        .subscribeOn(Schedulers.boundedElastic())
+            Mono.fromCallable(() -> openSink(projectId, runId))
+                .subscribeOn(Schedulers.boundedElastic()),
+            sink -> Flux.from(content)
+                .concatMap(buffer -> Mono.fromRunnable(() -> sink.write(buffer))
+                    .subscribeOn(Schedulers.boundedElastic()), 1)
+                .then(Mono.fromCallable(sink::finish)
+                    .subscribeOn(Schedulers.boundedElastic())),
+            sink -> Mono.fromRunnable(sink::closeQuietly)
+                .subscribeOn(Schedulers.boundedElastic()),
+            (sink, ignored) -> Mono.fromRunnable(sink::abort)
+                .subscribeOn(Schedulers.boundedElastic()),
+            sink -> Mono.fromRunnable(sink::abort)
+                .subscribeOn(Schedulers.boundedElastic())
         );
     }
 
     @Override
     public <T> Mono<T> readSource(
-            UUID projectId,
-            UUID runId,
-            ArtifactReader<T> reader
+        UUID projectId,
+        UUID runId,
+        ArtifactReader<T> reader
     ) {
         Objects.requireNonNull(reader, "reader");
         return Mono.fromCallable(() -> readBlocking(projectId, runId, reader))
-                .subscribeOn(Schedulers.boundedElastic());
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Flux<DataBuffer> streamSource(
-            UUID projectId,
-            UUID runId,
-            DataBufferFactory buffers
+        UUID projectId,
+        UUID runId,
+        DataBufferFactory buffers
     ) {
         Objects.requireNonNull(buffers, "buffers");
         return DataBufferUtils.readInputStream(
-                        () -> openSourcePlaintext(projectId, runId),
-                        buffers,
-                        COPY_BUFFER_BYTES
-                )
-                .subscribeOn(Schedulers.boundedElastic());
+                () -> openSourcePlaintext(projectId, runId),
+                buffers,
+                COPY_BUFFER_BYTES
+            )
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<Void> deleteSource(UUID projectId, UUID runId) {
         return Mono.fromRunnable(() -> {
-                    try {
-                        Files.deleteIfExists(resolveSource(projectId, runId));
-                    } catch (Exception exception) {
-                        throw new IllegalStateException("Push Quality artifact cleanup failed", exception);
-                    }
-                })
-                .subscribeOn(Schedulers.boundedElastic())
-                .then();
+                try {
+                    Files.deleteIfExists(resolveSource(projectId, runId));
+                } catch (Exception exception) {
+                    throw new IllegalStateException("Push Quality artifact cleanup failed", exception);
+                }
+            })
+            .subscribeOn(Schedulers.boundedElastic())
+            .then();
     }
 
     @Override
     public Mono<StoredArtifact> cloneSource(
-            UUID projectId,
-            UUID sourceRunId,
-            UUID targetRunId
+        UUID projectId,
+        UUID sourceRunId,
+        UUID targetRunId
     ) {
         if (Objects.equals(sourceRunId, targetRunId)) {
             return Mono.error(new IllegalArgumentException(
-                    "Source and target Push Quality runs must differ"
+                "Source and target Push Quality runs must differ"
             ));
         }
         return Mono.fromCallable(() -> {
-                    byte[] plaintext = readBlocking(
-                            projectId,
-                            sourceRunId,
-                            InputStream::readAllBytes
+                byte[] plaintext = readBlocking(
+                    projectId,
+                    sourceRunId,
+                    InputStream::readAllBytes
+                );
+                EncryptedSink sink = openSink(projectId, targetRunId);
+                try {
+                    sink.write(
+                        new DefaultDataBufferFactory()
+                            .wrap(plaintext)
                     );
-                    EncryptedSink sink = openSink(projectId, targetRunId);
-                    try {
-                        sink.write(
-                                new DefaultDataBufferFactory()
-                                        .wrap(plaintext)
-                        );
-                        return sink.finish();
-                    } catch (Exception error) {
-                        sink.abort();
-                        throw error;
-                    }
-                })
-                .subscribeOn(Schedulers.boundedElastic());
+                    return sink.finish();
+                } catch (Exception error) {
+                    sink.abort();
+                    throw error;
+                }
+            })
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<StoredArtifact> storeNormalizedRow(
-            UUID projectId,
-            UUID runId,
-            UUID rowId,
-            NormalizedContent content
+        UUID projectId,
+        UUID runId,
+        UUID rowId,
+        NormalizedContent content
     ) {
         Objects.requireNonNull(content, "content");
         return Mono.fromCallable(() -> storeNormalizedBlocking(
-                        projectId,
-                        runId,
-                        rowId,
-                        content
-                ))
-                .subscribeOn(Schedulers.boundedElastic());
+                projectId,
+                runId,
+                rowId,
+                content
+            ))
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<StoredArtifact> stageNormalizedRow(
-            UUID projectId,
-            UUID runId,
-            UUID leaseToken,
-            UUID rowId,
-            NormalizedContent content
+        UUID projectId,
+        UUID runId,
+        UUID leaseToken,
+        UUID rowId,
+        NormalizedContent content
     ) {
         Objects.requireNonNull(content, "content");
         return Mono.fromCallable(() -> storeNormalizedBlockingAt(
-                        projectId,
-                        runId,
-                        rowId,
-                        content,
-                        resolveNormalizedStaging(
-                                projectId,
-                                runId,
-                                leaseToken,
-                                rowId
-                        )
-                ))
-                .subscribeOn(Schedulers.boundedElastic());
+                projectId,
+                runId,
+                rowId,
+                content,
+                resolveNormalizedStaging(
+                    projectId,
+                    runId,
+                    leaseToken,
+                    rowId
+                )
+            ))
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<Set<UUID>> promoteStagedNormalizedRows(
-            UUID projectId,
-            UUID runId,
-            UUID leaseToken,
-            List<UUID> rowIds
+        UUID projectId,
+        UUID runId,
+        UUID leaseToken,
+        List<UUID> rowIds
     ) {
         return Mono.fromCallable(() -> promoteStagedNormalizedRowsBlocking(
-                        projectId,
-                        runId,
-                        leaseToken,
-                        boundedRowIds(rowIds)
-                ))
-                .subscribeOn(Schedulers.boundedElastic());
+                projectId,
+                runId,
+                leaseToken,
+                boundedRowIds(rowIds)
+            ))
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<Void> deleteNormalizedRows(
-            UUID projectId,
-            UUID runId,
-            List<UUID> rowIds
+        UUID projectId,
+        UUID runId,
+        List<UUID> rowIds
     ) {
         return Mono.fromRunnable(() -> {
-                    try {
-                        for (UUID rowId : boundedRowIds(rowIds)) {
-                            Files.deleteIfExists(resolveNormalized(
-                                    projectId,
-                                    runId,
-                                    rowId
-                            ));
-                        }
-                    } catch (Exception exception) {
-                        throw new IllegalStateException(
-                                "Push Quality normalized artifact cleanup failed",
-                                exception
-                        );
+                try {
+                    for (UUID rowId : boundedRowIds(rowIds)) {
+                        Files.deleteIfExists(resolveNormalized(
+                            projectId,
+                            runId,
+                            rowId
+                        ));
                     }
-                })
-                .subscribeOn(Schedulers.boundedElastic())
-                .then();
+                } catch (Exception exception) {
+                    throw new IllegalStateException(
+                        "Push Quality normalized artifact cleanup failed",
+                        exception
+                    );
+                }
+            })
+            .subscribeOn(Schedulers.boundedElastic())
+            .then();
     }
 
     @Override
     public Mono<Void> deleteStagedNormalizedRows(
-            UUID projectId,
-            UUID runId,
-            UUID leaseToken,
-            List<UUID> rowIds
+        UUID projectId,
+        UUID runId,
+        UUID leaseToken,
+        List<UUID> rowIds
     ) {
         return Mono.fromRunnable(() -> {
-                    try {
-                        for (UUID rowId : boundedRowIds(rowIds)) {
-                            Files.deleteIfExists(resolveNormalizedStaging(
-                                    projectId,
-                                    runId,
-                                    leaseToken,
-                                    rowId
-                            ));
-                        }
-                        deleteEmptyStagingDirectories(
-                                projectId,
-                                runId,
-                                leaseToken
-                        );
-                    } catch (Exception exception) {
-                        throw new IllegalStateException(
-                                "Push Quality staged artifact cleanup failed",
-                                exception
-                        );
+                try {
+                    for (UUID rowId : boundedRowIds(rowIds)) {
+                        Files.deleteIfExists(resolveNormalizedStaging(
+                            projectId,
+                            runId,
+                            leaseToken,
+                            rowId
+                        ));
                     }
-                })
-                .subscribeOn(Schedulers.boundedElastic())
-                .then();
+                    deleteEmptyStagingDirectories(
+                        projectId,
+                        runId,
+                        leaseToken
+                    );
+                } catch (Exception exception) {
+                    throw new IllegalStateException(
+                        "Push Quality staged artifact cleanup failed",
+                        exception
+                    );
+                }
+            })
+            .subscribeOn(Schedulers.boundedElastic())
+            .then();
     }
 
     @Override
     public Mono<ArtifactCleanupPage> deleteNormalizedArtifactPage(
-            ArtifactRunCoordinate run,
-            int limit,
-            DatabaseCleanupConfirmation confirmation
+        ArtifactRunCoordinate run,
+        int limit,
+        DatabaseCleanupConfirmation confirmation
     ) {
         return Mono.fromCallable(() -> {
-                    requireConfirmation(confirmation);
-                    return deleteNormalizedArtifactPageBlocking(
-                            Objects.requireNonNull(run, "run"),
-                            cleanupLimit(limit)
-                    );
-                })
-                .subscribeOn(Schedulers.boundedElastic());
+                requireConfirmation(confirmation);
+                return deleteNormalizedArtifactPageBlocking(
+                    Objects.requireNonNull(run, "run"),
+                    cleanupLimit(limit)
+                );
+            })
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<ArtifactCleanupPage> deleteRunStaging(
-            StagedLeaseCoordinate lease,
-            int limit,
-            DatabaseCleanupConfirmation confirmation
+        StagedLeaseCoordinate lease,
+        int limit,
+        DatabaseCleanupConfirmation confirmation
     ) {
         return Mono.fromCallable(() -> {
-                    requireConfirmation(confirmation);
-                    return deleteRunStagingBlocking(
-                            Objects.requireNonNull(lease, "lease"),
-                            cleanupLimit(limit)
-                    );
-                })
-                .subscribeOn(Schedulers.boundedElastic());
+                requireConfirmation(confirmation);
+                return deleteRunStagingBlocking(
+                    Objects.requireNonNull(lease, "lease"),
+                    cleanupLimit(limit)
+                );
+            })
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<Void> deleteSourceArtifact(
-            ArtifactRunCoordinate run,
-            SourceArtifactKind kind,
-            DatabaseCleanupConfirmation confirmation
+        ArtifactRunCoordinate run,
+        SourceArtifactKind kind,
+        DatabaseCleanupConfirmation confirmation
     ) {
         return Mono.fromRunnable(() -> {
-                    requireConfirmation(confirmation);
-                    try {
-                        deleteSourceArtifactBlocking(
-                                Objects.requireNonNull(run, "run"),
-                                Objects.requireNonNull(kind, "kind")
-                        );
-                    } catch (Exception exception) {
-                        throw new IllegalStateException(
-                                "Push Quality source artifact cleanup failed",
-                                exception
-                        );
-                    }
-                })
-                .subscribeOn(Schedulers.boundedElastic())
-                .then();
+                requireConfirmation(confirmation);
+                try {
+                    deleteSourceArtifactBlocking(
+                        Objects.requireNonNull(run, "run"),
+                        Objects.requireNonNull(kind, "kind")
+                    );
+                } catch (Exception exception) {
+                    throw new IllegalStateException(
+                        "Push Quality source artifact cleanup failed",
+                        exception
+                    );
+                }
+            })
+            .subscribeOn(Schedulers.boundedElastic())
+            .then();
     }
 
     @Override
     public Mono<List<ArtifactOrphanCandidate>> findOrphanCandidates(
-            ArtifactOrphanCutoff cutoff
+        ArtifactOrphanCutoff cutoff
     ) {
         return Mono.fromCallable(() -> findOrphanCandidatesBlocking(
-                        Objects.requireNonNull(cutoff, "cutoff")
-                ))
-                .subscribeOn(Schedulers.boundedElastic());
+                Objects.requireNonNull(cutoff, "cutoff")
+            ))
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<Boolean> deleteEmptyRunDirectories(
-            ArtifactRunCoordinate run,
-            DatabaseCleanupConfirmation confirmation
+        ArtifactRunCoordinate run,
+        DatabaseCleanupConfirmation confirmation
     ) {
         return Mono.fromCallable(() -> {
-                    requireConfirmation(confirmation);
-                    return deleteEmptyRunDirectoriesBlocking(
-                            Objects.requireNonNull(run, "run")
-                    );
-                })
-                .subscribeOn(Schedulers.boundedElastic());
+                requireConfirmation(confirmation);
+                return deleteEmptyRunDirectoriesBlocking(
+                    Objects.requireNonNull(run, "run")
+                );
+            })
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<NormalizedContent> readNormalizedRow(
-            UUID projectId,
-            UUID runId,
-            UUID rowId
+        UUID projectId,
+        UUID runId,
+        UUID rowId
     ) {
         return Mono.fromCallable(() -> readNormalizedBlocking(projectId, runId, rowId))
-                .subscribeOn(Schedulers.boundedElastic());
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<NormalizedContent> readContentRevision(
-            UUID projectId,
-            UUID runId,
-            String encryptedArtifactLocator
+        UUID projectId,
+        UUID runId,
+        String encryptedArtifactLocator
     ) {
         UUID artifactId = normalizedArtifactId(
-                projectId,
-                runId,
-                encryptedArtifactLocator
+            projectId,
+            runId,
+            encryptedArtifactLocator
         );
         return readNormalizedRow(projectId, runId, artifactId);
     }
 
     @Override
     public Mono<StoredArtifact> writeExport(
-            UUID projectId,
-            UUID runId,
-            UUID exportId,
-            ArtifactWriter writer
+        UUID projectId,
+        UUID runId,
+        UUID exportId,
+        ArtifactWriter writer
     ) {
         Objects.requireNonNull(writer, "writer");
         return Mono.fromCallable(() -> writeExportBlocking(
-                        projectId,
-                        runId,
-                        exportId,
-                        writer
-                ))
-                .subscribeOn(Schedulers.boundedElastic());
+                projectId,
+                runId,
+                exportId,
+                writer
+            ))
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<StoredArtifact> writeExportReactive(
-            UUID projectId,
-            UUID runId,
-            UUID exportId,
-            ReactiveArtifactWriter writer
+        UUID projectId,
+        UUID runId,
+        UUID exportId,
+        ReactiveArtifactWriter writer
     ) {
         Objects.requireNonNull(writer, "writer");
         return Mono.defer(() -> {
             try {
                 return writeGeneratedArtifactReactive(
-                        projectId,
-                        runId,
-                        exportId,
-                        writer,
-                        resolveExport(projectId, runId, exportId),
-                        "pushquality://projects/" + projectId + "/runs/"
-                                + runId + "/exports/" + exportId
+                    projectId,
+                    runId,
+                    exportId,
+                    writer,
+                    resolveExport(projectId, runId, exportId),
+                    "pushquality://projects/" + projectId + "/runs/"
+                        + runId + "/exports/" + exportId
                 );
             } catch (Exception error) {
                 return Mono.error(error);
@@ -453,73 +423,73 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
 
     @Override
     public Flux<DataBuffer> streamExport(
-            UUID projectId,
-            UUID runId,
-            UUID exportId,
-            DataBufferFactory buffers
+        UUID projectId,
+        UUID runId,
+        UUID exportId,
+        DataBufferFactory buffers
     ) {
         Objects.requireNonNull(buffers, "buffers");
         return DataBufferUtils.readInputStream(
-                        () -> openExportPlaintext(projectId, runId, exportId),
-                        buffers,
-                        COPY_BUFFER_BYTES
-                )
-                .subscribeOn(Schedulers.boundedElastic());
+                () -> openExportPlaintext(projectId, runId, exportId),
+                buffers,
+                COPY_BUFFER_BYTES
+            )
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<Void> deleteExport(UUID projectId, UUID runId, UUID exportId) {
         return Mono.fromRunnable(() -> {
-                    try {
-                        Path export = resolveExport(projectId, runId, exportId);
-                        Files.deleteIfExists(export);
-                        deleteExportPartials(export);
-                    } catch (Exception exception) {
-                        throw new IllegalStateException(
-                                "Push Quality export cleanup failed",
-                                exception
-                        );
-                    }
-                })
-                .subscribeOn(Schedulers.boundedElastic())
-                .then();
+                try {
+                    Path export = resolveExport(projectId, runId, exportId);
+                    Files.deleteIfExists(export);
+                    deleteExportPartials(export);
+                } catch (Exception exception) {
+                    throw new IllegalStateException(
+                        "Push Quality export cleanup failed",
+                        exception
+                    );
+                }
+            })
+            .subscribeOn(Schedulers.boundedElastic())
+            .then();
     }
 
     @Override
     public Mono<StoredArtifact> writeEphemeralExport(
-            UUID projectId,
-            UUID runId,
-            UUID spoolId,
-            ArtifactWriter writer
+        UUID projectId,
+        UUID runId,
+        UUID spoolId,
+        ArtifactWriter writer
     ) {
         Objects.requireNonNull(writer, "writer");
         return Mono.fromCallable(() -> writeEphemeralExportBlocking(
-                        projectId,
-                        runId,
-                        spoolId,
-                        writer
-                ))
-                .subscribeOn(Schedulers.boundedElastic());
+                projectId,
+                runId,
+                spoolId,
+                writer
+            ))
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<StoredArtifact> writeEphemeralExportReactive(
-            UUID projectId,
-            UUID runId,
-            UUID spoolId,
-            ReactiveArtifactWriter writer
+        UUID projectId,
+        UUID runId,
+        UUID spoolId,
+        ReactiveArtifactWriter writer
     ) {
         Objects.requireNonNull(writer, "writer");
         return Mono.defer(() -> {
             try {
                 return writeGeneratedArtifactReactive(
-                        projectId,
-                        runId,
-                        spoolId,
-                        writer,
-                        resolveEphemeralExport(projectId, runId, spoolId),
-                        "pushquality://projects/" + projectId + "/runs/"
-                                + runId + "/ephemeral-exports/" + spoolId
+                    projectId,
+                    runId,
+                    spoolId,
+                    writer,
+                    resolveEphemeralExport(projectId, runId, spoolId),
+                    "pushquality://projects/" + projectId + "/runs/"
+                        + runId + "/ephemeral-exports/" + spoolId
                 );
             } catch (Exception error) {
                 return Mono.error(error);
@@ -529,60 +499,60 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
 
     @Override
     public Flux<DataBuffer> streamEphemeralExport(
-            UUID projectId,
-            UUID runId,
-            UUID spoolId,
-            DataBufferFactory buffers
+        UUID projectId,
+        UUID runId,
+        UUID spoolId,
+        DataBufferFactory buffers
     ) {
         Objects.requireNonNull(buffers, "buffers");
         return DataBufferUtils.readInputStream(
-                        () -> openEphemeralExportPlaintext(
-                                projectId,
-                                runId,
-                                spoolId
-                        ),
-                        buffers,
-                        COPY_BUFFER_BYTES
-                )
-                .subscribeOn(Schedulers.boundedElastic());
+                () -> openEphemeralExportPlaintext(
+                    projectId,
+                    runId,
+                    spoolId
+                ),
+                buffers,
+                COPY_BUFFER_BYTES
+            )
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<Void> deleteEphemeralExport(
-            UUID projectId,
-            UUID runId,
-            UUID spoolId
+        UUID projectId,
+        UUID runId,
+        UUID spoolId
     ) {
         return Mono.fromRunnable(() -> {
-                    try {
-                        Path export = resolveEphemeralExport(
-                                projectId,
-                                runId,
-                                spoolId
-                        );
-                        Files.deleteIfExists(export);
-                        deleteExportPartials(export);
-                    } catch (Exception exception) {
-                        throw new IllegalStateException(
-                                "Push Quality ephemeral export cleanup failed",
-                                exception
-                        );
-                    }
-                })
-                .subscribeOn(Schedulers.boundedElastic())
-                .then();
+                try {
+                    Path export = resolveEphemeralExport(
+                        projectId,
+                        runId,
+                        spoolId
+                    );
+                    Files.deleteIfExists(export);
+                    deleteExportPartials(export);
+                } catch (Exception exception) {
+                    throw new IllegalStateException(
+                        "Push Quality ephemeral export cleanup failed",
+                        exception
+                    );
+                }
+            })
+            .subscribeOn(Schedulers.boundedElastic())
+            .then();
     }
 
     @Override
     public Mono<Integer> deleteExpiredEphemeralExports(
-            Instant createdBefore,
-            int limit
+        Instant createdBefore,
+        int limit
     ) {
         return Mono.fromCallable(() -> deleteExpiredEphemeralExportsBlocking(
-                        createdBefore,
-                        limit
-                ))
-                .subscribeOn(Schedulers.boundedElastic());
+                createdBefore,
+                limit
+            ))
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     private EncryptedSink openSink(UUID projectId, UUID runId) throws Exception {
@@ -596,9 +566,9 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private <T> T readBlocking(
-            UUID projectId,
-            UUID runId,
-            ArtifactReader<T> reader
+        UUID projectId,
+        UUID runId,
+        ArtifactReader<T> reader
     ) throws Exception {
         try (InputStream plaintext = openSourcePlaintext(projectId, runId)) {
             return reader.read(plaintext);
@@ -606,8 +576,8 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private InputStream openSourcePlaintext(
-            UUID projectId,
-            UUID runId
+        UUID projectId,
+        UUID runId
     ) throws Exception {
         byte[] key = properties.requireEncryptionKey();
         Path path = resolveSource(projectId, runId);
@@ -622,16 +592,16 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
                 throw new IllegalStateException("Push Quality artifact IV is missing");
             }
             return new CipherInputStream(
-                    file,
-                    cipher(
-                            Cipher.DECRYPT_MODE,
-                            key,
-                            iv,
-                            projectId,
-                            runId,
-                            SOURCE_CLASS,
-                            null
-                    )
+                file,
+                cipher(
+                    Cipher.DECRYPT_MODE,
+                    key,
+                    iv,
+                    projectId,
+                    runId,
+                    SOURCE_CLASS,
+                    null
+                )
             );
         } catch (Exception error) {
             file.close();
@@ -640,35 +610,35 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private StoredArtifact storeNormalizedBlocking(
-            UUID projectId,
-            UUID runId,
-            UUID rowId,
-            NormalizedContent content
+        UUID projectId,
+        UUID runId,
+        UUID rowId,
+        NormalizedContent content
     ) throws Exception {
         return storeNormalizedBlockingAt(
-                projectId,
-                runId,
-                rowId,
-                content,
-                resolveNormalized(projectId, runId, rowId)
+            projectId,
+            runId,
+            rowId,
+            content,
+            resolveNormalized(projectId, runId, rowId)
         );
     }
 
     private StoredArtifact storeNormalizedBlockingAt(
-            UUID projectId,
-            UUID runId,
-            UUID rowId,
-            NormalizedContent content,
-            Path completed
+        UUID projectId,
+        UUID runId,
+        UUID rowId,
+        NormalizedContent content,
+        Path completed
     ) throws Exception {
         byte[] plaintext = encode(content);
         byte[] key = properties.requireEncryptionKey();
         if (Files.exists(completed, LinkOption.NOFOLLOW_LINKS)) {
             NormalizedContent existing = readNormalizedPath(
-                    projectId,
-                    runId,
-                    rowId,
-                    completed
+                projectId,
+                runId,
+                rowId,
+                completed
             );
             if (!existing.equals(content)) {
                 throw new IllegalStateException("Normalized row artifact is immutable");
@@ -676,9 +646,9 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
             return normalizedArtifact(projectId, runId, rowId, plaintext);
         }
         Path partial = Files.createTempFile(
-                completed.getParent(),
-                rowId + "-",
-                ".part"
+            completed.getParent(),
+            rowId + "-",
+            ".part"
         );
         byte[] iv = new byte[IV_BYTES];
         random.nextBytes(iv);
@@ -686,16 +656,16 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
             file.write(MAGIC);
             file.write(iv);
             try (OutputStream encrypted = new CipherOutputStream(
-                    file,
-                    cipher(
-                            Cipher.ENCRYPT_MODE,
-                            key,
-                            iv,
-                            projectId,
-                            runId,
-                            NORMALIZED_CLASS,
-                            rowId
-                    )
+                file,
+                cipher(
+                    Cipher.ENCRYPT_MODE,
+                    key,
+                    iv,
+                    projectId,
+                    runId,
+                    NORMALIZED_CLASS,
+                    rowId
+                )
             )) {
                 encrypted.write(plaintext);
             }
@@ -703,12 +673,12 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         } catch (Exception exception) {
             Files.deleteIfExists(partial);
             if (Files.exists(completed, LinkOption.NOFOLLOW_LINKS)
-                    && readNormalizedPath(
-                            projectId,
-                            runId,
-                            rowId,
-                            completed
-                    ).equals(content)) {
+                && readNormalizedPath(
+                projectId,
+                runId,
+                rowId,
+                completed
+            ).equals(content)) {
                 return normalizedArtifact(projectId, runId, rowId, plaintext);
             }
             throw exception;
@@ -717,68 +687,68 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private static StoredArtifact normalizedArtifact(
-            UUID projectId,
-            UUID runId,
-            UUID rowId,
-            byte[] plaintext
+        UUID projectId,
+        UUID runId,
+        UUID rowId,
+        byte[] plaintext
     ) throws Exception {
         return new StoredArtifact(
-                "pushquality://projects/" + projectId + "/runs/" + runId
-                        + "/normalized/" + rowId,
-                sha256(plaintext),
-                plaintext.length
+            "pushquality://projects/" + projectId + "/runs/" + runId
+                + "/normalized/" + rowId,
+            sha256(plaintext),
+            plaintext.length
         );
     }
 
     private static UUID normalizedArtifactId(
-            UUID projectId,
-            UUID runId,
-            String locator
+        UUID projectId,
+        UUID runId,
+        String locator
     ) {
         Objects.requireNonNull(projectId, "projectId");
         Objects.requireNonNull(runId, "runId");
         String prefix = "pushquality://projects/" + projectId
-                + "/runs/" + runId + "/normalized/";
+            + "/runs/" + runId + "/normalized/";
         if (locator == null
-                || !locator.startsWith(prefix)
-                || locator.length() <= prefix.length()) {
+            || !locator.startsWith(prefix)
+            || locator.length() <= prefix.length()) {
             throw new IllegalArgumentException(
-                    "Content revision locator does not match its project/run"
+                "Content revision locator does not match its project/run"
             );
         }
         String coordinate = locator.substring(prefix.length());
         if (coordinate.contains("/") || coordinate.contains("\\")) {
             throw new IllegalArgumentException(
-                    "Content revision locator is invalid"
+                "Content revision locator is invalid"
             );
         }
         try {
             return UUID.fromString(coordinate);
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException(
-                    "Content revision locator is invalid"
+                "Content revision locator is invalid"
             );
         }
     }
 
     private NormalizedContent readNormalizedBlocking(
-            UUID projectId,
-            UUID runId,
-            UUID rowId
+        UUID projectId,
+        UUID runId,
+        UUID rowId
     ) throws Exception {
         return readNormalizedPath(
-                projectId,
-                runId,
-                rowId,
-                resolveNormalized(projectId, runId, rowId)
+            projectId,
+            runId,
+            rowId,
+            resolveNormalized(projectId, runId, rowId)
         );
     }
 
     private NormalizedContent readNormalizedPath(
-            UUID projectId,
-            UUID runId,
-            UUID rowId,
-            Path path
+        UUID projectId,
+        UUID runId,
+        UUID rowId,
+        Path path
     ) throws Exception {
         byte[] key = properties.requireEncryptionKey();
         try (InputStream file = Files.newInputStream(path)) {
@@ -791,16 +761,16 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
                 throw new IllegalStateException("Push Quality artifact IV is missing");
             }
             try (DataInputStream plaintext = new DataInputStream(new CipherInputStream(
-                    file,
-                    cipher(
-                            Cipher.DECRYPT_MODE,
-                            key,
-                            iv,
-                            projectId,
-                            runId,
-                            NORMALIZED_CLASS,
-                            rowId
-                    )
+                file,
+                cipher(
+                    Cipher.DECRYPT_MODE,
+                    key,
+                    iv,
+                    projectId,
+                    runId,
+                    NORMALIZED_CLASS,
+                    rowId
+                )
             ))) {
                 String title = readString(plaintext);
                 String description = readString(plaintext);
@@ -813,42 +783,42 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private Set<UUID> promoteStagedNormalizedRowsBlocking(
-            UUID projectId,
-            UUID runId,
-            UUID leaseToken,
-            List<UUID> rowIds
+        UUID projectId,
+        UUID runId,
+        UUID leaseToken,
+        List<UUID> rowIds
     ) throws Exception {
         Set<UUID> promoted = new LinkedHashSet<>();
         try {
             for (UUID rowId : rowIds) {
                 Path staged = resolveNormalizedStaging(
-                        projectId,
-                        runId,
-                        leaseToken,
-                        rowId
+                    projectId,
+                    runId,
+                    leaseToken,
+                    rowId
                 );
                 Path completed = resolveNormalized(projectId, runId, rowId);
                 if (!Files.exists(staged, LinkOption.NOFOLLOW_LINKS)) {
                     throw new IllegalStateException(
-                            "Staged normalized row artifact is missing"
+                        "Staged normalized row artifact is missing"
                     );
                 }
                 if (Files.exists(completed, LinkOption.NOFOLLOW_LINKS)) {
                     NormalizedContent stagedContent = readNormalizedPath(
-                            projectId,
-                            runId,
-                            rowId,
-                            staged
+                        projectId,
+                        runId,
+                        rowId,
+                        staged
                     );
                     NormalizedContent completedContent = readNormalizedPath(
-                            projectId,
-                            runId,
-                            rowId,
-                            completed
+                        projectId,
+                        runId,
+                        rowId,
+                        completed
                     );
                     if (!completedContent.equals(stagedContent)) {
                         throw new IllegalStateException(
-                                "Normalized row artifact is immutable"
+                            "Normalized row artifact is immutable"
                         );
                     }
                     Files.deleteIfExists(staged);
@@ -863,9 +833,9 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
             for (UUID rowId : promoted) {
                 try {
                     Files.deleteIfExists(resolveNormalized(
-                            projectId,
-                            runId,
-                            rowId
+                        projectId,
+                        runId,
+                        rowId
                     ));
                 } catch (Exception cleanupFailure) {
                     exception.addSuppressed(cleanupFailure);
@@ -878,7 +848,7 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     private static List<UUID> boundedRowIds(List<UUID> rowIds) {
         if (rowIds == null || rowIds.size() > 500) {
             throw new IllegalArgumentException(
-                    "Normalized row artifact batch must contain at most 500 rows"
+                "Normalized row artifact batch must contain at most 500 rows"
             );
         }
         List<UUID> copy = new ArrayList<>(rowIds.size());
@@ -886,7 +856,7 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         for (UUID rowId : rowIds) {
             if (rowId == null || !unique.add(rowId)) {
                 throw new IllegalArgumentException(
-                        "Normalized row artifact ids must be non-null and unique"
+                    "Normalized row artifact ids must be non-null and unique"
                 );
             }
             copy.add(rowId);
@@ -895,57 +865,57 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private ArtifactCleanupPage deleteNormalizedArtifactPageBlocking(
-            ArtifactRunCoordinate run,
-            int limit
+        ArtifactRunCoordinate run,
+        int limit
     ) throws Exception {
         Path runDirectory = resolveExistingRunDirectory(run);
         if (runDirectory == null) {
             return new ArtifactCleanupPage(0, true);
         }
         Path rows = resolveExistingChildDirectory(
-                runDirectory,
-                "rows",
-                "Push Quality row storage"
+            runDirectory,
+            "rows",
+            "Push Quality row storage"
         );
         if (rows == null) {
             return new ArtifactCleanupPage(0, true);
         }
         return deleteArtifactDirectoryPage(
-                rows,
-                limit,
-                "Push Quality normalized artifact cleanup"
+            rows,
+            limit,
+            "Push Quality normalized artifact cleanup"
         );
     }
 
     private ArtifactCleanupPage deleteRunStagingBlocking(
-            StagedLeaseCoordinate lease,
-            int limit
+        StagedLeaseCoordinate lease,
+        int limit
     ) throws Exception {
         Path runDirectory = resolveExistingRunDirectory(lease.run());
         if (runDirectory == null) {
             return new ArtifactCleanupPage(0, true);
         }
         Path stagingRoot = resolveExistingChildDirectory(
-                runDirectory,
-                "rows-staging",
-                "Push Quality row staging"
+            runDirectory,
+            "rows-staging",
+            "Push Quality row staging"
         );
         if (stagingRoot == null) {
             return new ArtifactCleanupPage(0, true);
         }
         Path leaseDirectory = resolveExistingUuidDirectory(
-                stagingRoot,
-                lease.leaseToken(),
-                "Push Quality lease staging"
+            stagingRoot,
+            lease.leaseToken(),
+            "Push Quality lease staging"
         );
         if (leaseDirectory == null) {
             deleteDirectoryWhenEmpty(stagingRoot);
             return new ArtifactCleanupPage(0, true);
         }
         ArtifactCleanupPage page = deleteArtifactDirectoryPage(
-                leaseDirectory,
-                limit,
-                "Push Quality staged artifact cleanup"
+            leaseDirectory,
+            limit,
+            "Push Quality staged artifact cleanup"
         );
         if (page.complete()) {
             deleteDirectoryWhenEmpty(stagingRoot);
@@ -954,8 +924,8 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private void deleteSourceArtifactBlocking(
-            ArtifactRunCoordinate run,
-            SourceArtifactKind kind
+        ArtifactRunCoordinate run,
+        SourceArtifactKind kind
     ) throws Exception {
         Path runDirectory = resolveExistingRunDirectory(run);
         if (runDirectory == null) {
@@ -971,18 +941,18 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
             return;
         }
         if (Files.isSymbolicLink(candidate)
-                || !Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)) {
+            || !Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)) {
             throw new IllegalArgumentException(
-                    "Push Quality source artifact must be a regular file"
+                "Push Quality source artifact must be a regular file"
             );
         }
         artifactFileDeleter.delete(candidate);
     }
 
     private ArtifactCleanupPage deleteArtifactDirectoryPage(
-            Path directory,
-            int limit,
-            String operation
+        Path directory,
+        int limit,
+        String operation
     ) throws Exception {
         int attempted = 0;
         int deleted = 0;
@@ -998,19 +968,19 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
                 try {
                     requireDirectChild(entry.normalize(), directory, "artifact");
                     if (!isNormalizedArtifactFilename(
-                            entry.getFileName().toString()
+                        entry.getFileName().toString()
                     )) {
                         throw new IllegalStateException(
-                                "Unexpected entry in normalized artifact namespace"
+                            "Unexpected entry in normalized artifact namespace"
                         );
                     }
                     if (Files.isSymbolicLink(entry)
-                            || !Files.isRegularFile(
-                            entry,
-                            LinkOption.NOFOLLOW_LINKS
+                        || !Files.isRegularFile(
+                        entry,
+                        LinkOption.NOFOLLOW_LINKS
                     )) {
                         throw new IllegalStateException(
-                                "Normalized artifact must be a regular file"
+                            "Normalized artifact must be a regular file"
                         );
                     }
                     if (artifactFileDeleter.delete(entry)) {
@@ -1029,9 +999,9 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         }
         if (firstFailure != null) {
             throw new IllegalStateException(
-                    operation + " failed for one or more artifacts; "
-                            + "remaining page entries were still processed",
-                    firstFailure
+                operation + " failed for one or more artifacts; "
+                    + "remaining page entries were still processed",
+                firstFailure
             );
         }
         if (!more) {
@@ -1041,128 +1011,128 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private List<ArtifactOrphanCandidate> findOrphanCandidatesBlocking(
-            ArtifactOrphanCutoff cutoff
+        ArtifactOrphanCutoff cutoff
     ) throws Exception {
         Path root = resolveExistingStorageRoot();
         if (root == null) {
             return List.of();
         }
         Comparator<ArtifactOrphanCandidate> order = Comparator.comparing(
-                ArtifactOrphanCandidate::cursor
+            ArtifactOrphanCandidate::cursor
         );
         PriorityQueue<ArtifactOrphanCandidate> candidates =
-                new PriorityQueue<>(
-                        cutoff.limit(),
-                        order.reversed()
-        );
+            new PriorityQueue<>(
+                cutoff.limit(),
+                order.reversed()
+            );
         try (var projects = Files.newDirectoryStream(root)) {
             for (Path projectEntry : projects) {
                 UUID projectId = exactUuid(projectEntry.getFileName().toString());
                 Path projectDirectory = discoveryDirectory(
-                        root,
-                        projectEntry,
-                        projectId
+                    root,
+                    projectEntry,
+                    projectId
                 );
                 if (projectDirectory == null) {
                     continue;
                 }
                 discoverRunCandidates(
-                        projectId,
-                        projectDirectory,
-                        cutoff,
-                        candidates
+                    projectId,
+                    projectDirectory,
+                    cutoff,
+                    candidates
                 );
             }
         }
         return candidates.stream()
-                .sorted(order)
-                .toList();
+            .sorted(order)
+            .toList();
     }
 
     private void discoverRunCandidates(
-            UUID projectId,
-            Path projectDirectory,
-            ArtifactOrphanCutoff cutoff,
-            PriorityQueue<ArtifactOrphanCandidate> candidates
+        UUID projectId,
+        Path projectDirectory,
+        ArtifactOrphanCutoff cutoff,
+        PriorityQueue<ArtifactOrphanCandidate> candidates
     ) throws Exception {
         try (var runs = Files.newDirectoryStream(projectDirectory)) {
             for (Path runEntry : runs) {
                 UUID runId = exactUuid(runEntry.getFileName().toString());
                 Path runDirectory = discoveryDirectory(
-                        projectDirectory,
-                        runEntry,
-                        runId
+                    projectDirectory,
+                    runEntry,
+                    runId
                 );
                 if (runDirectory == null) {
                     continue;
                 }
                 ArtifactRunCoordinate run = new ArtifactRunCoordinate(
-                        projectId,
-                        runId
+                    projectId,
+                    runId
                 );
                 discoverSourceCandidate(
-                        run,
-                        runDirectory.resolve("source.pqga"),
-                        SourceArtifactKind.COMMITTED_SOURCE,
-                        cutoff,
-                        candidates
+                    run,
+                    runDirectory.resolve("source.pqga"),
+                    SourceArtifactKind.COMMITTED_SOURCE,
+                    cutoff,
+                    candidates
                 );
                 discoverSourceCandidate(
-                        run,
-                        runDirectory.resolve("source.pqga.part"),
-                        SourceArtifactKind.UPLOAD_PARTIAL,
-                        cutoff,
-                        candidates
+                    run,
+                    runDirectory.resolve("source.pqga.part"),
+                    SourceArtifactKind.UPLOAD_PARTIAL,
+                    cutoff,
+                    candidates
                 );
                 discoverStagingCandidates(
-                        run,
-                        runDirectory,
-                        cutoff,
-                        candidates
+                    run,
+                    runDirectory,
+                    cutoff,
+                    candidates
                 );
             }
         }
     }
 
     private static void discoverSourceCandidate(
-            ArtifactRunCoordinate run,
-            Path candidate,
-            SourceArtifactKind kind,
-            ArtifactOrphanCutoff cutoff,
-            PriorityQueue<ArtifactOrphanCandidate> candidates
+        ArtifactRunCoordinate run,
+        Path candidate,
+        SourceArtifactKind kind,
+        ArtifactOrphanCutoff cutoff,
+        PriorityQueue<ArtifactOrphanCandidate> candidates
     ) throws Exception {
         if (Files.isSymbolicLink(candidate)
-                || !Files.isRegularFile(
-                candidate,
-                LinkOption.NOFOLLOW_LINKS
+            || !Files.isRegularFile(
+            candidate,
+            LinkOption.NOFOLLOW_LINKS
         )) {
             return;
         }
         Instant lastModifiedAt = Files.getLastModifiedTime(
-                candidate,
-                LinkOption.NOFOLLOW_LINKS
+            candidate,
+            LinkOption.NOFOLLOW_LINKS
         ).toInstant();
         if (!lastModifiedAt.isAfter(cutoff.lastModifiedAtOrBefore())) {
             considerOrphanCandidate(
-                    new SourceArtifactCandidate(
-                            run,
-                            kind,
-                            lastModifiedAt
-                    ),
-                    cutoff,
-                    candidates
+                new SourceArtifactCandidate(
+                    run,
+                    kind,
+                    lastModifiedAt
+                ),
+                cutoff,
+                candidates
             );
         }
     }
 
     private static void considerOrphanCandidate(
-            ArtifactOrphanCandidate candidate,
-            ArtifactOrphanCutoff cutoff,
-            PriorityQueue<ArtifactOrphanCandidate> candidates
+        ArtifactOrphanCandidate candidate,
+        ArtifactOrphanCutoff cutoff,
+        PriorityQueue<ArtifactOrphanCandidate> candidates
     ) {
         if (cutoff.afterExclusive() != null
-                && candidate.cursor().compareTo(
-                cutoff.afterExclusive()
+            && candidate.cursor().compareTo(
+            cutoff.afterExclusive()
         ) <= 0) {
             return;
         }
@@ -1172,23 +1142,23 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         }
         ArtifactOrphanCandidate greatest = candidates.peek();
         if (greatest != null
-                && candidate.cursor().compareTo(greatest.cursor()) < 0) {
+            && candidate.cursor().compareTo(greatest.cursor()) < 0) {
             candidates.remove();
             candidates.add(candidate);
         }
     }
 
     private static void discoverStagingCandidates(
-            ArtifactRunCoordinate run,
-            Path runDirectory,
-            ArtifactOrphanCutoff cutoff,
-            PriorityQueue<ArtifactOrphanCandidate> candidates
+        ArtifactRunCoordinate run,
+        Path runDirectory,
+        ArtifactOrphanCutoff cutoff,
+        PriorityQueue<ArtifactOrphanCandidate> candidates
     ) throws Exception {
         Path stagingEntry = runDirectory.resolve("rows-staging").normalize();
         Path stagingRoot = discoveryDirectory(
-                runDirectory,
-                stagingEntry,
-                "rows-staging"
+            runDirectory,
+            stagingEntry,
+            "rows-staging"
         );
         if (stagingRoot == null) {
             return;
@@ -1196,33 +1166,33 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         try (var leases = Files.newDirectoryStream(stagingRoot)) {
             for (Path leaseEntry : leases) {
                 UUID leaseToken = exactUuid(
-                        leaseEntry.getFileName().toString()
+                    leaseEntry.getFileName().toString()
                 );
                 Path leaseDirectory = discoveryDirectory(
-                        stagingRoot,
-                        leaseEntry,
-                        leaseToken
+                    stagingRoot,
+                    leaseEntry,
+                    leaseToken
                 );
                 if (leaseDirectory == null) {
                     continue;
                 }
                 Instant lastModifiedAt = Files.getLastModifiedTime(
-                        leaseDirectory,
-                        LinkOption.NOFOLLOW_LINKS
+                    leaseDirectory,
+                    LinkOption.NOFOLLOW_LINKS
                 ).toInstant();
                 if (!lastModifiedAt.isAfter(
-                        cutoff.lastModifiedAtOrBefore()
+                    cutoff.lastModifiedAtOrBefore()
                 )) {
                     considerOrphanCandidate(
-                            new StagedLeaseArtifactCandidate(
-                                    new StagedLeaseCoordinate(
-                                            run,
-                                            leaseToken
-                                    ),
-                                    lastModifiedAt
+                        new StagedLeaseArtifactCandidate(
+                            new StagedLeaseCoordinate(
+                                run,
+                                leaseToken
                             ),
-                            cutoff,
-                            candidates
+                            lastModifiedAt
+                        ),
+                        cutoff,
+                        candidates
                     );
                 }
             }
@@ -1230,7 +1200,7 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private boolean deleteEmptyRunDirectoriesBlocking(
-            ArtifactRunCoordinate run
+        ArtifactRunCoordinate run
     ) throws Exception {
         Path runDirectory = resolveExistingRunDirectory(run);
         if (runDirectory == null) {
@@ -1239,9 +1209,9 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         Path projectDirectory = runDirectory.getParent();
         for (String namespace : List.of("rows", "rows-staging", "exports")) {
             Path child = resolveExistingChildDirectory(
-                    runDirectory,
-                    namespace,
-                    "Push Quality " + namespace + " storage"
+                runDirectory,
+                namespace,
+                "Push Quality " + namespace + " storage"
             );
             if (child != null) {
                 deleteDirectoryWhenEmpty(child);
@@ -1260,39 +1230,39 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
             return null;
         }
         if (Files.isSymbolicLink(root)
-                || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
+            || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
             throw new IllegalArgumentException(
-                    "Push Quality storage root must be a real directory"
+                "Push Quality storage root must be a real directory"
             );
         }
         return root.toRealPath();
     }
 
     private Path resolveExistingRunDirectory(ArtifactRunCoordinate run)
-            throws Exception {
+        throws Exception {
         Path root = resolveExistingStorageRoot();
         if (root == null) {
             return null;
         }
         Path projectDirectory = resolveExistingUuidDirectory(
-                root,
-                run.projectId(),
-                "Push Quality project storage"
+            root,
+            run.projectId(),
+            "Push Quality project storage"
         );
         if (projectDirectory == null) {
             return null;
         }
         return resolveExistingUuidDirectory(
-                projectDirectory,
-                run.runId(),
-                "Push Quality run storage"
+            projectDirectory,
+            run.runId(),
+            "Push Quality run storage"
         );
     }
 
     private static Path resolveExistingChildDirectory(
-            Path parent,
-            String childName,
-            String label
+        Path parent,
+        String childName,
+        String label
     ) throws Exception {
         Path child = parent.resolve(childName).normalize();
         requireDirectChild(child, parent, label);
@@ -1300,7 +1270,7 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
             return null;
         }
         if (Files.isSymbolicLink(child)
-                || !Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS)) {
+            || !Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS)) {
             throw new IllegalArgumentException(label + " must be a real directory");
         }
         Path realChild = child.toRealPath();
@@ -1311,37 +1281,37 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private static Path resolveExistingUuidDirectory(
-            Path parent,
-            UUID id,
-            String label
+        Path parent,
+        UUID id,
+        String label
     ) throws Exception {
         Objects.requireNonNull(id, "id");
         return resolveExistingChildDirectory(parent, id.toString(), label);
     }
 
     private static Path discoveryDirectory(
-            Path parent,
-            Path candidate,
-            Object expectedName
+        Path parent,
+        Path candidate,
+        Object expectedName
     ) throws Exception {
         if (expectedName == null
-                || !candidate.getFileName().toString()
-                .equals(expectedName.toString())) {
+            || !candidate.getFileName().toString()
+            .equals(expectedName.toString())) {
             return null;
         }
         Path normalized = candidate.normalize();
         if (!normalized.getParent().equals(parent)
-                || Files.isSymbolicLink(normalized)
-                || !Files.isDirectory(
-                normalized,
-                LinkOption.NOFOLLOW_LINKS
+            || Files.isSymbolicLink(normalized)
+            || !Files.isDirectory(
+            normalized,
+            LinkOption.NOFOLLOW_LINKS
         )) {
             return null;
         }
         Path realCandidate = normalized.toRealPath();
         return realCandidate.getParent().equals(parent)
-                ? realCandidate
-                : null;
+            ? realCandidate
+            : null;
     }
 
     private static UUID exactUuid(String value) {
@@ -1354,18 +1324,18 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     private static boolean isNormalizedArtifactFilename(String filename) {
         if (filename.endsWith(".pqga")) {
             return isUuid(filename.substring(
-                    0,
-                    filename.length() - ".pqga".length()
+                0,
+                filename.length() - ".pqga".length()
             ));
         }
         return filename.endsWith(".part")
-                && filename.length() > 42
-                && isUuid(filename.substring(0, 36))
-                && filename.charAt(36) == '-';
+            && filename.length() > 42
+            && isUuid(filename.substring(0, 36))
+            && filename.charAt(36) == '-';
     }
 
     private static boolean deleteDirectoryWhenEmpty(Path directory)
-            throws Exception {
+        throws Exception {
         try {
             Files.deleteIfExists(directory);
             return true;
@@ -1375,93 +1345,93 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private static void requireDirectChild(
-            Path candidate,
-            Path parent,
-            String label
+        Path candidate,
+        Path parent,
+        String label
     ) {
         PushQualityFilesystemPath.requireDirectChild(
-                candidate,
-                parent,
-                "Push Quality " + label
+            candidate,
+            parent,
+            "Push Quality " + label
         );
     }
 
     private static int cleanupLimit(int limit) {
         if (limit < 1 || limit > 500) {
             throw new IllegalArgumentException(
-                    "Artifact cleanup limit must be within [1, 500]"
+                "Artifact cleanup limit must be within [1, 500]"
             );
         }
         return limit;
     }
 
     private static void requireConfirmation(
-            DatabaseCleanupConfirmation confirmation
+        DatabaseCleanupConfirmation confirmation
     ) {
         Objects.requireNonNull(confirmation, "confirmation");
         if (!confirmation.databaseConfirmed()) {
             throw new IllegalArgumentException(
-                    "Artifact cleanup requires database confirmation"
+                "Artifact cleanup requires database confirmation"
             );
         }
         Objects.requireNonNull(
-                confirmation.databaseObservedAt(),
-                "databaseObservedAt"
+            confirmation.databaseObservedAt(),
+            "databaseObservedAt"
         );
     }
 
     private StoredArtifact writeExportBlocking(
-            UUID projectId,
-            UUID runId,
-            UUID exportId,
-            ArtifactWriter writer
+        UUID projectId,
+        UUID runId,
+        UUID exportId,
+        ArtifactWriter writer
     ) throws Exception {
         byte[] key = properties.requireEncryptionKey();
         return writeGeneratedArtifactBlocking(
-                projectId,
-                runId,
-                exportId,
-                writer,
-                key,
-                resolveExport(projectId, runId, exportId),
-                "pushquality://projects/" + projectId + "/runs/" + runId
-                        + "/exports/" + exportId
+            projectId,
+            runId,
+            exportId,
+            writer,
+            key,
+            resolveExport(projectId, runId, exportId),
+            "pushquality://projects/" + projectId + "/runs/" + runId
+                + "/exports/" + exportId
         );
     }
 
     private StoredArtifact writeEphemeralExportBlocking(
-            UUID projectId,
-            UUID runId,
-            UUID spoolId,
-            ArtifactWriter writer
+        UUID projectId,
+        UUID runId,
+        UUID spoolId,
+        ArtifactWriter writer
     ) throws Exception {
         byte[] key = properties.requireEncryptionKey();
         return writeGeneratedArtifactBlocking(
-                projectId,
-                runId,
-                spoolId,
-                writer,
-                key,
-                resolveEphemeralExport(projectId, runId, spoolId),
-                "pushquality://projects/" + projectId + "/runs/" + runId
-                        + "/ephemeral-exports/" + spoolId
+            projectId,
+            runId,
+            spoolId,
+            writer,
+            key,
+            resolveEphemeralExport(projectId, runId, spoolId),
+            "pushquality://projects/" + projectId + "/runs/" + runId
+                + "/ephemeral-exports/" + spoolId
         );
     }
 
     private StoredArtifact writeGeneratedArtifactBlocking(
-            UUID projectId,
-            UUID runId,
-            UUID artifactId,
-            ArtifactWriter writer,
-            byte[] key,
-            Path completed,
-            String locator
+        UUID projectId,
+        UUID runId,
+        UUID artifactId,
+        ArtifactWriter writer,
+        byte[] key,
+        Path completed,
+        String locator
     ) throws Exception {
         deleteExportPartials(completed);
         Path partial = Files.createTempFile(
-                completed.getParent(),
-                artifactId + "-",
-                ".part"
+            completed.getParent(),
+            artifactId + "-",
+            ".part"
         );
         byte[] iv = new byte[IV_BYTES];
         random.nextBytes(iv);
@@ -1472,26 +1442,26 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
             file.write(MAGIC);
             file.write(iv);
             OutputStream encrypted = new CipherOutputStream(
-                    file,
-                    cipher(
-                            Cipher.ENCRYPT_MODE,
-                            key,
-                            iv,
-                            projectId,
-                            runId,
-                            EXPORT_CLASS,
-                            artifactId
-                    )
+                file,
+                cipher(
+                    Cipher.ENCRYPT_MODE,
+                    key,
+                    iv,
+                    projectId,
+                    runId,
+                    EXPORT_CLASS,
+                    artifactId
+                )
             );
             plaintext = new DigestCountingOutputStream(
-                    encrypted,
-                    digest
+                encrypted,
+                digest
             );
             writer.write(plaintext);
             plaintext.flush();
             if (plaintext.byteCount() == 0) {
                 throw new IllegalArgumentException(
-                        "Push Quality export must not be empty"
+                    "Push Quality export must not be empty"
                 );
             }
             long byteCount = plaintext.byteCount();
@@ -1499,9 +1469,9 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
             plaintext = null;
             moveAtomically(partial, completed);
             return new StoredArtifact(
-                    locator,
-                    HexFormat.of().formatHex(digest.digest()),
-                    byteCount
+                locator,
+                HexFormat.of().formatHex(digest.digest()),
+                byteCount
             );
         } catch (Exception exception) {
             if (plaintext != null) {
@@ -1517,40 +1487,40 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private Mono<StoredArtifact> writeGeneratedArtifactReactive(
-            UUID projectId,
-            UUID runId,
-            UUID artifactId,
-            ReactiveArtifactWriter writer,
-            Path completed,
-            String locator
+        UUID projectId,
+        UUID runId,
+        UUID artifactId,
+        ReactiveArtifactWriter writer,
+        Path completed,
+        String locator
     ) {
         return Mono.usingWhen(
-                Mono.fromCallable(() -> new ReactiveGeneratedArtifact(
-                                projectId,
-                                runId,
-                                artifactId,
-                                properties.requireEncryptionKey(),
-                                completed,
-                                locator
-                        ))
-                        .subscribeOn(Schedulers.boundedElastic()),
-                artifact -> Mono.defer(() -> {
-                            Mono<Void> write = writer.write(
-                                    artifact.plaintext()
-                            );
-                            return Objects.requireNonNull(
-                                    write,
-                                    "Reactive artifact writer returned null"
-                            );
-                        })
-                        .then(Mono.fromCallable(artifact::finish)
-                                .subscribeOn(Schedulers.boundedElastic())),
-                artifact -> Mono.fromRunnable(artifact::closeQuietly)
-                        .subscribeOn(Schedulers.boundedElastic()),
-                (artifact, ignored) -> Mono.fromRunnable(artifact::abort)
-                        .subscribeOn(Schedulers.boundedElastic()),
-                artifact -> Mono.fromRunnable(artifact::abort)
-                        .subscribeOn(Schedulers.boundedElastic())
+            Mono.fromCallable(() -> new ReactiveGeneratedArtifact(
+                    projectId,
+                    runId,
+                    artifactId,
+                    properties.requireEncryptionKey(),
+                    completed,
+                    locator
+                ))
+                .subscribeOn(Schedulers.boundedElastic()),
+            artifact -> Mono.defer(() -> {
+                    Mono<Void> write = writer.write(
+                        artifact.plaintext()
+                    );
+                    return Objects.requireNonNull(
+                        write,
+                        "Reactive artifact writer returned null"
+                    );
+                })
+                .then(Mono.fromCallable(artifact::finish)
+                    .subscribeOn(Schedulers.boundedElastic())),
+            artifact -> Mono.fromRunnable(artifact::closeQuietly)
+                .subscribeOn(Schedulers.boundedElastic()),
+            (artifact, ignored) -> Mono.fromRunnable(artifact::abort)
+                .subscribeOn(Schedulers.boundedElastic()),
+            artifact -> Mono.fromRunnable(artifact::abort)
+                .subscribeOn(Schedulers.boundedElastic())
         );
     }
 
@@ -1564,19 +1534,19 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         private boolean terminal;
 
         private ReactiveGeneratedArtifact(
-                UUID projectId,
-                UUID runId,
-                UUID artifactId,
-                byte[] key,
-                Path completed,
-                String locator
+            UUID projectId,
+            UUID runId,
+            UUID artifactId,
+            byte[] key,
+            Path completed,
+            String locator
         ) throws Exception {
             deleteExportPartials(completed);
             Files.createDirectories(completed.getParent());
             this.partial = Files.createTempFile(
-                    completed.getParent(),
-                    artifactId + "-",
-                    ".part"
+                completed.getParent(),
+                artifactId + "-",
+                ".part"
             );
             this.completed = completed;
             this.locator = locator;
@@ -1586,24 +1556,24 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
                 byte[] iv = new byte[IV_BYTES];
                 random.nextBytes(iv);
                 var exportCipher = cipher(
-                        Cipher.ENCRYPT_MODE,
-                        key,
-                        iv,
-                        projectId,
-                        runId,
-                        EXPORT_CLASS,
-                        artifactId
+                    Cipher.ENCRYPT_MODE,
+                    key,
+                    iv,
+                    projectId,
+                    runId,
+                    EXPORT_CLASS,
+                    artifactId
                 );
                 file = Files.newOutputStream(partial);
                 file.write(MAGIC);
                 file.write(iv);
                 OutputStream encrypted = new CipherOutputStream(
-                        file,
-                        exportCipher
+                    file,
+                    exportCipher
                 );
                 this.plaintext = new DigestCountingOutputStream(
-                        encrypted,
-                        digest
+                    encrypted,
+                    digest
                 );
                 file = null;
             } catch (Exception error) {
@@ -1622,7 +1592,7 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         private OutputStream plaintext() {
             if (terminal || plaintext == null) {
                 throw new IllegalStateException(
-                        "Reactive export artifact is already closed"
+                    "Reactive export artifact is already closed"
                 );
             }
             return plaintext;
@@ -1631,13 +1601,13 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         private synchronized StoredArtifact finish() throws Exception {
             if (terminal || plaintext == null) {
                 throw new IllegalStateException(
-                        "Reactive export artifact is already closed"
+                    "Reactive export artifact is already closed"
                 );
             }
             plaintext.flush();
             if (plaintext.byteCount() == 0) {
                 throw new IllegalArgumentException(
-                        "Push Quality export must not be empty"
+                    "Push Quality export must not be empty"
                 );
             }
             long byteCount = plaintext.byteCount();
@@ -1646,9 +1616,9 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
             moveAtomically(partial, completed);
             terminal = true;
             return new StoredArtifact(
-                    locator,
-                    HexFormat.of().formatHex(digest.digest()),
-                    byteCount
+                locator,
+                HexFormat.of().formatHex(digest.digest()),
+                byteCount
             );
         }
 
@@ -1682,18 +1652,18 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     private static void deleteExportPartials(Path completed) throws Exception {
         Path parent = completed.getParent();
         String prefix = completed.getFileName().toString()
-                .replaceFirst("\\.pqga$", "") + "-";
+            .replaceFirst("\\.pqga$", "") + "-";
         try (java.nio.file.DirectoryStream<Path> candidates =
-                     Files.newDirectoryStream(parent, prefix + "*.part")) {
+                 Files.newDirectoryStream(parent, prefix + "*.part")) {
             for (Path candidate : candidates) {
                 Path normalized = candidate.normalize();
                 if (!normalized.getParent().equals(parent)
-                        || !normalized.getFileName().toString()
-                        .startsWith(prefix)
-                        || !normalized.getFileName().toString()
-                        .endsWith(".part")) {
+                    || !normalized.getFileName().toString()
+                    .startsWith(prefix)
+                    || !normalized.getFileName().toString()
+                    .endsWith(".part")) {
                     throw new IllegalStateException(
-                            "Push Quality export partial escaped its boundary"
+                        "Push Quality export partial escaped its boundary"
                     );
                 }
                 Files.deleteIfExists(normalized);
@@ -1702,48 +1672,48 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private InputStream openExportPlaintext(
-            UUID projectId,
-            UUID runId,
-            UUID exportId
+        UUID projectId,
+        UUID runId,
+        UUID exportId
     ) throws Exception {
         byte[] key = properties.requireEncryptionKey();
         return openGeneratedArtifactPlaintext(
-                projectId,
-                runId,
-                exportId,
-                key,
-                resolveExport(projectId, runId, exportId)
+            projectId,
+            runId,
+            exportId,
+            key,
+            resolveExport(projectId, runId, exportId)
         );
     }
 
     private InputStream openEphemeralExportPlaintext(
-            UUID projectId,
-            UUID runId,
-            UUID spoolId
+        UUID projectId,
+        UUID runId,
+        UUID spoolId
     ) throws Exception {
         byte[] key = properties.requireEncryptionKey();
         return openGeneratedArtifactPlaintext(
-                projectId,
-                runId,
-                spoolId,
-                key,
-                resolveEphemeralExport(projectId, runId, spoolId)
+            projectId,
+            runId,
+            spoolId,
+            key,
+            resolveEphemeralExport(projectId, runId, spoolId)
         );
     }
 
     private InputStream openGeneratedArtifactPlaintext(
-            UUID projectId,
-            UUID runId,
-            UUID artifactId,
-            byte[] key,
-            Path path
+        UUID projectId,
+        UUID runId,
+        UUID artifactId,
+        byte[] key,
+        Path path
     ) throws Exception {
         InputStream file = Files.newInputStream(path);
         try {
             byte[] magic = file.readNBytes(MAGIC.length);
             if (!MessageDigest.isEqual(MAGIC, magic)) {
                 throw new IllegalStateException(
-                        "Push Quality export header is invalid"
+                    "Push Quality export header is invalid"
                 );
             }
             byte[] iv = file.readNBytes(IV_BYTES);
@@ -1751,16 +1721,16 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
                 throw new IllegalStateException("Push Quality export IV is missing");
             }
             return new CipherInputStream(
-                    file,
-                    cipher(
-                            Cipher.DECRYPT_MODE,
-                            key,
-                            iv,
-                            projectId,
-                            runId,
-                            EXPORT_CLASS,
-                            artifactId
-                    )
+                file,
+                cipher(
+                    Cipher.DECRYPT_MODE,
+                    key,
+                    iv,
+                    projectId,
+                    runId,
+                    EXPORT_CLASS,
+                    artifactId
+                )
             );
         } catch (Exception exception) {
             file.close();
@@ -1769,13 +1739,13 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private int deleteExpiredEphemeralExportsBlocking(
-            Instant createdBefore,
-            int limit
+        Instant createdBefore,
+        int limit
     ) throws Exception {
         Objects.requireNonNull(createdBefore, "createdBefore");
         if (limit < 1 || limit > MAX_EPHEMERAL_SCAVENGE) {
             throw new IllegalArgumentException(
-                    "Ephemeral export cleanup limit must be within [1, 500]"
+                "Ephemeral export cleanup limit must be within [1, 500]"
             );
         }
         Path root = properties.root();
@@ -1784,18 +1754,18 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         }
         if (Files.isSymbolicLink(root)) {
             throw new IllegalArgumentException(
-                    "Push Quality storage root cannot be a symbolic link"
+                "Push Quality storage root cannot be a symbolic link"
             );
         }
         Path spoolRoot = root.toRealPath()
-                .resolve("ephemeral-exports")
-                .normalize();
+            .resolve("ephemeral-exports")
+            .normalize();
         if (!Files.exists(spoolRoot, LinkOption.NOFOLLOW_LINKS)) {
             return 0;
         }
         if (Files.isSymbolicLink(spoolRoot)) {
             throw new IllegalArgumentException(
-                    "Push Quality ephemeral export storage cannot be a symbolic link"
+                "Push Quality ephemeral export storage cannot be a symbolic link"
             );
         }
         Path realSpoolRoot = spoolRoot.toRealPath();
@@ -1809,9 +1779,9 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
                 boolean counted = false;
                 try {
                     if (!isExpiredEphemeralCandidate(
-                            realSpoolRoot,
-                            candidate,
-                            createdBefore
+                        realSpoolRoot,
+                        candidate,
+                        createdBefore
                     )) {
                         continue;
                     }
@@ -1834,36 +1804,36 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         }
         if (firstFailure != null) {
             throw new IllegalStateException(
-                    "One or more Push Quality ephemeral exports could not be "
-                            + "deleted; remaining candidates were still processed",
-                    firstFailure
+                "One or more Push Quality ephemeral exports could not be "
+                    + "deleted; remaining candidates were still processed",
+                firstFailure
             );
         }
         return deleted;
     }
 
     private static boolean isExpiredEphemeralCandidate(
-            Path spoolRoot,
-            Path candidate,
-            Instant createdBefore
+        Path spoolRoot,
+        Path candidate,
+        Instant createdBefore
     ) throws java.io.IOException {
         if (Files.isSymbolicLink(candidate)
-                || !Files.isRegularFile(
-                candidate,
-                LinkOption.NOFOLLOW_LINKS
+            || !Files.isRegularFile(
+            candidate,
+            LinkOption.NOFOLLOW_LINKS
         )) {
             return false;
         }
         Path relative = spoolRoot.relativize(candidate);
         if (relative.getNameCount() != 3
-                || !isUuid(relative.getName(0).toString())
-                || !isUuid(relative.getName(1).toString())
-                || !isEphemeralFilename(relative.getName(2).toString())) {
+            || !isUuid(relative.getName(0).toString())
+            || !isUuid(relative.getName(1).toString())
+            || !isEphemeralFilename(relative.getName(2).toString())) {
             return false;
         }
         Instant modifiedAt = Files.getLastModifiedTime(
-                candidate,
-                LinkOption.NOFOLLOW_LINKS
+            candidate,
+            LinkOption.NOFOLLOW_LINKS
         ).toInstant();
         return !modifiedAt.isAfter(createdBefore);
     }
@@ -1871,15 +1841,15 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     private static boolean isEphemeralFilename(String filename) {
         if (filename.endsWith(".pqga")) {
             return isUuid(filename.substring(
-                    0,
-                    filename.length() - ".pqga".length()
+                0,
+                filename.length() - ".pqga".length()
             ));
         }
         if (!filename.endsWith(".part") || filename.length() < 42) {
             return false;
         }
         return isUuid(filename.substring(0, 36))
-                && filename.charAt(36) == '-';
+            && filename.charAt(36) == '-';
     }
 
     private static boolean isUuid(String value) {
@@ -1927,68 +1897,68 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private Path resolveNormalizedStaging(
-            UUID projectId,
-            UUID runId,
-            UUID leaseToken,
-            UUID rowId
+        UUID projectId,
+        UUID runId,
+        UUID leaseToken,
+        UUID rowId
     ) throws Exception {
         Objects.requireNonNull(leaseToken, "leaseToken");
         Objects.requireNonNull(rowId, "rowId");
         Path runDirectory = resolveRunDirectory(projectId, runId);
         Path stagingRoot = runDirectory.resolve("rows-staging").normalize();
         if (Files.exists(stagingRoot, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(stagingRoot)) {
+            && Files.isSymbolicLink(stagingRoot)) {
             throw new IllegalArgumentException(
-                    "Push Quality row staging cannot be a symbolic link"
+                "Push Quality row staging cannot be a symbolic link"
             );
         }
         Files.createDirectories(stagingRoot);
         Path realStagingRoot = stagingRoot.toRealPath();
         if (!realStagingRoot.getParent().equals(runDirectory)) {
             throw new IllegalArgumentException(
-                    "Push Quality row staging escaped its run boundary"
+                "Push Quality row staging escaped its run boundary"
             );
         }
         Path leaseDirectory = realStagingRoot.resolve(leaseToken.toString())
-                .normalize();
+            .normalize();
         if (Files.exists(leaseDirectory, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(leaseDirectory)) {
+            && Files.isSymbolicLink(leaseDirectory)) {
             throw new IllegalArgumentException(
-                    "Push Quality lease staging cannot be a symbolic link"
+                "Push Quality lease staging cannot be a symbolic link"
             );
         }
         Files.createDirectories(leaseDirectory);
         Path realLeaseDirectory = leaseDirectory.toRealPath();
         if (!realLeaseDirectory.getParent().equals(realStagingRoot)) {
             throw new IllegalArgumentException(
-                    "Push Quality lease staging escaped its boundary"
+                "Push Quality lease staging escaped its boundary"
             );
         }
         Path resolved = realLeaseDirectory.resolve(rowId + ".pqga").normalize();
         if (!resolved.getParent().equals(realLeaseDirectory)) {
             throw new IllegalArgumentException(
-                    "Push Quality staged row escaped its lease boundary"
+                "Push Quality staged row escaped its lease boundary"
             );
         }
         if (Files.exists(resolved, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(resolved)) {
+            && Files.isSymbolicLink(resolved)) {
             throw new IllegalArgumentException(
-                    "Push Quality staged row cannot be a symbolic link"
+                "Push Quality staged row cannot be a symbolic link"
             );
         }
         return resolved;
     }
 
     private void deleteEmptyStagingDirectories(
-            UUID projectId,
-            UUID runId,
-            UUID leaseToken
+        UUID projectId,
+        UUID runId,
+        UUID leaseToken
     ) throws Exception {
         Path sample = resolveNormalizedStaging(
-                projectId,
-                runId,
-                leaseToken,
-                UUID.fromString("00000000-0000-0000-0000-000000000000")
+            projectId,
+            runId,
+            leaseToken,
+            UUID.fromString("00000000-0000-0000-0000-000000000000")
         );
         Path leaseDirectory = sample.getParent();
         Path stagingRoot = leaseDirectory.getParent();
@@ -2005,15 +1975,15 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private Path resolveExport(UUID projectId, UUID runId, UUID exportId)
-            throws Exception {
+        throws Exception {
         Objects.requireNonNull(exportId, "exportId");
         Path exports = resolveRunDirectory(projectId, runId)
-                .resolve("exports")
-                .normalize();
+            .resolve("exports")
+            .normalize();
         if (Files.exists(exports, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(exports)) {
+            && Files.isSymbolicLink(exports)) {
             throw new IllegalArgumentException(
-                    "Push Quality export storage cannot be a symbolic link"
+                "Push Quality export storage cannot be a symbolic link"
             );
         }
         Files.createDirectories(exports);
@@ -2021,99 +1991,99 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         Path expectedParent = resolveRunDirectory(projectId, runId);
         if (!realExports.getParent().equals(expectedParent)) {
             throw new IllegalArgumentException(
-                    "Push Quality export escaped its run boundary"
+                "Push Quality export escaped its run boundary"
             );
         }
         Path resolved = realExports.resolve(exportId + ".pqga").normalize();
         if (!resolved.getParent().equals(realExports)) {
             throw new IllegalArgumentException(
-                    "Push Quality export escaped its storage boundary"
+                "Push Quality export escaped its storage boundary"
             );
         }
         if (Files.exists(resolved, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(resolved)) {
+            && Files.isSymbolicLink(resolved)) {
             throw new IllegalArgumentException(
-                    "Push Quality export cannot be a symbolic link"
+                "Push Quality export cannot be a symbolic link"
             );
         }
         return resolved;
     }
 
     private Path resolveEphemeralExport(
-            UUID projectId,
-            UUID runId,
-            UUID spoolId
+        UUID projectId,
+        UUID runId,
+        UUID spoolId
     ) throws Exception {
         Objects.requireNonNull(projectId, "projectId");
         Objects.requireNonNull(runId, "runId");
         Objects.requireNonNull(spoolId, "spoolId");
         Path root = properties.root();
         if (Files.exists(root, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(root)) {
+            && Files.isSymbolicLink(root)) {
             throw new IllegalArgumentException(
-                    "Push Quality storage root cannot be a symbolic link"
+                "Push Quality storage root cannot be a symbolic link"
             );
         }
         Files.createDirectories(root);
         Path realRoot = root.toRealPath();
         Path spoolRoot = realRoot.resolve("ephemeral-exports").normalize();
         if (Files.exists(spoolRoot, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(spoolRoot)) {
+            && Files.isSymbolicLink(spoolRoot)) {
             throw new IllegalArgumentException(
-                    "Push Quality ephemeral export storage cannot be a symbolic link"
+                "Push Quality ephemeral export storage cannot be a symbolic link"
             );
         }
         Files.createDirectories(spoolRoot);
         Path realSpoolRoot = spoolRoot.toRealPath();
         if (!realSpoolRoot.getParent().equals(realRoot)) {
             throw new IllegalArgumentException(
-                    "Push Quality ephemeral export escaped its storage boundary"
+                "Push Quality ephemeral export escaped its storage boundary"
             );
         }
         Path projectDirectory = realSpoolRoot.resolve(
-                projectId.toString()
+            projectId.toString()
         ).normalize();
         if (Files.exists(projectDirectory, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(projectDirectory)) {
+            && Files.isSymbolicLink(projectDirectory)) {
             throw new IllegalArgumentException(
-                    "Push Quality ephemeral project storage cannot be a symbolic link"
+                "Push Quality ephemeral project storage cannot be a symbolic link"
             );
         }
         Files.createDirectories(projectDirectory);
         Path realProjectDirectory = projectDirectory.toRealPath();
         if (!realProjectDirectory.getParent().equals(realSpoolRoot)) {
             throw new IllegalArgumentException(
-                    "Push Quality ephemeral export escaped its project boundary"
+                "Push Quality ephemeral export escaped its project boundary"
             );
         }
         Path runDirectory = realProjectDirectory.resolve(
-                runId.toString()
+            runId.toString()
         ).normalize();
         if (Files.exists(runDirectory, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(runDirectory)) {
+            && Files.isSymbolicLink(runDirectory)) {
             throw new IllegalArgumentException(
-                    "Push Quality ephemeral run storage cannot be a symbolic link"
+                "Push Quality ephemeral run storage cannot be a symbolic link"
             );
         }
         Files.createDirectories(runDirectory);
         Path realRunDirectory = runDirectory.toRealPath();
         if (!realRunDirectory.getParent().equals(realProjectDirectory)) {
             throw new IllegalArgumentException(
-                    "Push Quality ephemeral export escaped its run boundary"
+                "Push Quality ephemeral export escaped its run boundary"
             );
         }
         Path resolved = realRunDirectory.resolve(
-                spoolId + ".pqga"
+            spoolId + ".pqga"
         ).normalize();
         if (!resolved.getParent().equals(realRunDirectory)) {
             throw new IllegalArgumentException(
-                    "Push Quality ephemeral export escaped its storage boundary"
+                "Push Quality ephemeral export escaped its storage boundary"
             );
         }
         if (Files.exists(resolved, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(resolved)) {
+            && Files.isSymbolicLink(resolved)) {
             throw new IllegalArgumentException(
-                    "Push Quality ephemeral export cannot be a symbolic link"
+                "Push Quality ephemeral export cannot be a symbolic link"
             );
         }
         return resolved;
@@ -2124,21 +2094,21 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         Objects.requireNonNull(runId, "runId");
         Path root = properties.root();
         if (Files.exists(root, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(root)) {
+            && Files.isSymbolicLink(root)) {
             throw new IllegalArgumentException(
-                    "Push Quality storage root cannot be a symbolic link"
+                "Push Quality storage root cannot be a symbolic link"
             );
         }
         Files.createDirectories(root);
         if (Files.isSymbolicLink(root)) {
             throw new IllegalArgumentException(
-                    "Push Quality storage root cannot be a symbolic link"
+                "Push Quality storage root cannot be a symbolic link"
             );
         }
         Path realRoot = root.toRealPath();
         Path projectDirectory = realRoot.resolve(projectId.toString()).normalize();
         if (Files.exists(projectDirectory, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(projectDirectory)) {
+            && Files.isSymbolicLink(projectDirectory)) {
             throw new IllegalArgumentException("Push Quality project storage cannot be a symbolic link");
         }
         Files.createDirectories(projectDirectory);
@@ -2148,7 +2118,7 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         }
         Path runDirectory = realProjectDirectory.resolve(runId.toString()).normalize();
         if (Files.exists(runDirectory, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(runDirectory)) {
+            && Files.isSymbolicLink(runDirectory)) {
             throw new IllegalArgumentException("Push Quality run storage cannot be a symbolic link");
         }
         Files.createDirectories(runDirectory);
@@ -2160,22 +2130,22 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
     }
 
     private static Cipher cipher(
-            int mode,
-            byte[] key,
-            byte[] iv,
-            UUID projectId,
-            UUID runId,
-            String artifactClass,
-            UUID rowId
+        int mode,
+        byte[] key,
+        byte[] iv,
+        UUID projectId,
+        UUID runId,
+        String artifactClass,
+        UUID rowId
     ) throws Exception {
         Cipher cipher = PushQualityAesGcmCipher.create(
-                mode,
-                key,
-                iv,
-                MAGIC,
-                uuidBytes(projectId),
-                uuidBytes(runId),
-                artifactClass.getBytes(StandardCharsets.US_ASCII)
+            mode,
+            key,
+            iv,
+            MAGIC,
+            uuidBytes(projectId),
+            uuidBytes(runId),
+            artifactClass.getBytes(StandardCharsets.US_ASCII)
         );
         if (rowId != null) {
             cipher.updateAAD(uuidBytes(rowId));
@@ -2185,9 +2155,9 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
 
     private static byte[] uuidBytes(UUID value) {
         return ByteBuffer.allocate(16)
-                .putLong(value.getMostSignificantBits())
-                .putLong(value.getLeastSignificantBits())
-                .array();
+            .putLong(value.getMostSignificantBits())
+            .putLong(value.getLeastSignificantBits())
+            .array();
     }
 
     private final class EncryptedSink {
@@ -2202,11 +2172,11 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         private boolean finished;
 
         private EncryptedSink(
-                UUID projectId,
-                UUID runId,
-                byte[] key,
-                Path partial,
-                Path completed
+            UUID projectId,
+            UUID runId,
+            byte[] key,
+            Path partial,
+            Path completed
         ) throws Exception {
             this.projectId = projectId;
             this.runId = runId;
@@ -2220,16 +2190,16 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
                 file.write(MAGIC);
                 file.write(iv);
                 this.encrypted = new CipherOutputStream(
-                        file,
-                        cipher(
-                                Cipher.ENCRYPT_MODE,
-                                key,
-                                iv,
-                                projectId,
-                                runId,
-                                SOURCE_CLASS,
-                                null
-                        )
+                    file,
+                    cipher(
+                        Cipher.ENCRYPT_MODE,
+                        key,
+                        iv,
+                        projectId,
+                        runId,
+                        SOURCE_CLASS,
+                        null
+                    )
                 );
             } catch (Exception exception) {
                 file.close();
@@ -2266,9 +2236,9 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
             moveAtomically(partial, completed);
             finished = true;
             return new StoredArtifact(
-                    "pushquality://projects/" + projectId + "/runs/" + runId + "/source",
-                    HexFormat.of().formatHex(digest.digest()),
-                    byteCount
+                "pushquality://projects/" + projectId + "/runs/" + runId + "/source",
+                HexFormat.of().formatHex(digest.digest()),
+                byteCount
             );
         }
 
@@ -2352,8 +2322,8 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
         private long byteCount;
 
         private DigestCountingOutputStream(
-                OutputStream delegate,
-                MessageDigest digest
+            OutputStream delegate,
+            MessageDigest digest
         ) {
             this.delegate = delegate;
             this.digest = digest;
@@ -2368,7 +2338,7 @@ public final class EncryptedFilesystemPushQualityArtifactStore implements PushAr
 
         @Override
         public void write(byte[] bytes, int offset, int length)
-                throws java.io.IOException {
+            throws java.io.IOException {
             Objects.checkFromIndexSize(offset, length, bytes.length);
             delegate.write(bytes, offset, length);
             digest.update(bytes, offset, length);

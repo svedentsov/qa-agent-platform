@@ -14,9 +14,13 @@ import {
 describe('generated Push Quality API contract', () => {
   it('publishes every split-controller operation and canonical limits', () => {
     expect(PUSH_QUALITY_API_VERSION).toBe('1.11.0');
-    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(42);
+    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(43);
     expect(new Set(Object.values(PUSH_QUALITY_OPERATIONS)
-      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(42);
+      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(43);
+    expect(PUSH_QUALITY_OPERATIONS.getPushEvaluationProfileV1Capabilities)
+      .toMatchObject({ method: 'GET' });
+    expect(PUSH_QUALITY_OPERATIONS.createPushProfileV1VersionDraft)
+      .toMatchObject({ method: 'POST' });
     expect(PUSH_QUALITY_OPERATIONS.getPushScoreExplanation)
       .toMatchObject({ method: 'GET' });
     expect(PUSH_QUALITY_OPERATIONS.getPushSemanticExchange)

@@ -25,8 +25,8 @@ public interface PushMetricQueryPort {
     Mono<SnapshotSource> loadSource(UUID projectId, UUID runId);
 
     Mono<AggregateFacts> aggregate(
-            SnapshotSource source,
-            PushEvaluationFilter filter
+        SnapshotSource source,
+        PushEvaluationFilter filter
     );
 
     Mono<StoredSnapshot> findByIdentity(SnapshotIdentity identity);
@@ -36,30 +36,30 @@ public interface PushMetricQueryPort {
     Mono<StoredSnapshot> createOrLoad(SnapshotDraft draft);
 
     Mono<RowsPage> findRows(
-            SnapshotSelection selection,
-            int page,
-            int size
+        SnapshotSelection selection,
+        int page,
+        int size
     );
 
     Mono<List<UUID>> findRowIds(
-            SnapshotSelection selection,
-            int afterRowNumber,
-            int limit
+        SnapshotSelection selection,
+        int afterRowNumber,
+        int limit
     );
 
     Mono<List<SnapshotSource>> loadTrendSources(
-            UUID projectId,
-            String profileReference,
-            Instant from,
-            Instant to
+        UUID projectId,
+        String profileReference,
+        Instant from,
+        Instant to
     );
 
     default Mono<List<SnapshotSource>> loadTrendSources(
-            UUID projectId,
-            String profileReference,
-            Instant from,
-            Instant to,
-            String auditApiVersion
+        UUID projectId,
+        String profileReference,
+        Instant from,
+        Instant to,
+        String auditApiVersion
     ) {
         return loadTrendSources(projectId, profileReference, from, to);
     }

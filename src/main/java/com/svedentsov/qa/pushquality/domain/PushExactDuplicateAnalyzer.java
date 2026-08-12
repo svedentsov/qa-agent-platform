@@ -20,40 +20,40 @@ public final class PushExactDuplicateAnalyzer {
 
     public CorpusAnalysis analyze(List<CorpusRow> rows) {
         List<CorpusRow> ordered = rows == null
-                ? List.of()
-                : rows.stream().sorted(Comparator.comparingInt(CorpusRow::rowNumber)).toList();
+            ? List.of()
+            : rows.stream().sorted(Comparator.comparingInt(CorpusRow::rowNumber)).toList();
         validateUnique(ordered);
         Map<String, List<CorpusRow>> contentGroups = group(ordered, CorpusRow::contentHash);
         Map<String, List<CorpusRow>> recipientGroups = group(
-                ordered,
-                CorpusRow::userIdHmac
+            ordered,
+            CorpusRow::userIdHmac
         );
         Map<UUID, RowDuplicateSignal> signals = new LinkedHashMap<>();
         for (CorpusRow row : ordered) {
             List<CorpusRow> exact = contentGroups.get(row.contentHash());
             List<CorpusRow> recipients = recipientGroups.get(row.userIdHmac());
             signals.put(row.rowId(), new RowDuplicateSignal(
-                    row.rowId(),
-                    exact.size() > 1 ? groupFingerprint("CONTENT", row.contentHash()) : null,
-                    exact.size(),
-                    recipients.size() > 1
-                            ? groupFingerprint("RECIPIENT", row.userIdHmac())
-                            : null,
-                    recipients.size()
+                row.rowId(),
+                exact.size() > 1 ? groupFingerprint("CONTENT", row.contentHash()) : null,
+                exact.size(),
+                recipients.size() > 1
+                    ? groupFingerprint("RECIPIENT", row.userIdHmac())
+                    : null,
+                recipients.size()
             ));
         }
         return new CorpusAnalysis(
-                VERSION,
-                ordered.size(),
-                groupCount(contentGroups),
-                groupCount(recipientGroups),
-                List.copyOf(signals.values())
+            VERSION,
+            ordered.size(),
+            groupCount(contentGroups),
+            groupCount(recipientGroups),
+            List.copyOf(signals.values())
         );
     }
 
     private static Map<String, List<CorpusRow>> group(
-            List<CorpusRow> rows,
-            java.util.function.Function<CorpusRow, String> key
+        List<CorpusRow> rows,
+        java.util.function.Function<CorpusRow, String> key
     ) {
         Map<String, List<CorpusRow>> groups = new HashMap<>();
         for (CorpusRow row : rows) {
@@ -64,8 +64,8 @@ public final class PushExactDuplicateAnalyzer {
 
     private static int groupCount(Map<String, List<CorpusRow>> groups) {
         return Math.toIntExact(groups.values().stream()
-                .filter(group -> group.size() > 1)
-                .count());
+            .filter(group -> group.size() > 1)
+            .count());
     }
 
     private static void validateUnique(List<CorpusRow> rows) {
@@ -93,10 +93,10 @@ public final class PushExactDuplicateAnalyzer {
     }
 
     public record CorpusRow(
-            UUID rowId,
-            int rowNumber,
-            String userIdHmac,
-            String contentHash
+        UUID rowId,
+        int rowNumber,
+        String userIdHmac,
+        String contentHash
     ) {
 
         public CorpusRow {
@@ -109,11 +109,11 @@ public final class PushExactDuplicateAnalyzer {
     }
 
     public record RowDuplicateSignal(
-            UUID rowId,
-            String exactContentGroupFingerprint,
-            int exactContentGroupSize,
-            String recipientGroupFingerprint,
-            int recipientGroupSize
+        UUID rowId,
+        String exactContentGroupFingerprint,
+        int exactContentGroupSize,
+        String recipientGroupFingerprint,
+        int recipientGroupSize
     ) {
 
         public RowDuplicateSignal {
@@ -123,7 +123,7 @@ public final class PushExactDuplicateAnalyzer {
             optionalHash(exactContentGroupFingerprint, "exactContentGroupFingerprint");
             optionalHash(recipientGroupFingerprint, "recipientGroupFingerprint");
             if ((exactContentGroupSize == 1) != (exactContentGroupFingerprint == null)
-                    || (recipientGroupSize == 1) != (recipientGroupFingerprint == null)) {
+                || (recipientGroupSize == 1) != (recipientGroupFingerprint == null)) {
                 throw new IllegalArgumentException("duplicate group fingerprint mismatch");
             }
         }
@@ -138,18 +138,18 @@ public final class PushExactDuplicateAnalyzer {
     }
 
     public record CorpusAnalysis(
-            String analysisVersion,
-            int totalRows,
-            int exactDuplicateGroupCount,
-            int duplicateRecipientGroupCount,
-            List<RowDuplicateSignal> rowSignals
+        String analysisVersion,
+        int totalRows,
+        int exactDuplicateGroupCount,
+        int duplicateRecipientGroupCount,
+        List<RowDuplicateSignal> rowSignals
     ) {
 
         public CorpusAnalysis {
             if (!VERSION.equals(analysisVersion)
-                    || totalRows < 0
-                    || exactDuplicateGroupCount < 0
-                    || duplicateRecipientGroupCount < 0) {
+                || totalRows < 0
+                || exactDuplicateGroupCount < 0
+                || duplicateRecipientGroupCount < 0) {
                 throw new IllegalArgumentException("invalid corpus analysis");
             }
             rowSignals = List.copyOf(rowSignals);

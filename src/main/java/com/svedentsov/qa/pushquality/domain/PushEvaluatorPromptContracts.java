@@ -9,7 +9,6 @@ import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PromptQua
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -34,11 +33,6 @@ public final class PushEvaluatorPromptContracts {
     public enum ModelBindingMode {
         PROJECT_DEFAULT,
         PINNED
-    }
-
-    public enum EvaluatorPromptSource {
-        PACKAGED_BUILT_IN,
-        STORED_VERSION
     }
 
     /**
@@ -415,8 +409,6 @@ public final class PushEvaluatorPromptContracts {
         int version,
         UUID baseVersionId,
         UUID sourceTemplateVersionId,
-        EvaluatorPromptSource source,
-        String builtInVersion,
         String promptTemplate,
         String promptDigest,
         PromptQualityState qualityState,
@@ -460,23 +452,6 @@ public final class PushEvaluatorPromptContracts {
                 "evaluatorVersionId"
             );
             positive(version, "version");
-            source = Objects.requireNonNull(source, "source");
-            if (source == EvaluatorPromptSource.PACKAGED_BUILT_IN) {
-                builtInVersion = bounded(
-                    builtInVersion,
-                    "builtInVersion",
-                    80
-                );
-                if (baseVersionId != null || version != 1) {
-                    throw new IllegalArgumentException(
-                        "Built-in evaluator prompt must be version one"
-                    );
-                }
-            } else if (builtInVersion != null) {
-                throw new IllegalArgumentException(
-                    "Stored evaluator prompt cannot declare built-in version"
-                );
-            }
             promptTemplate = bounded(
                 promptTemplate,
                 "promptTemplate",
@@ -512,112 +487,6 @@ public final class PushEvaluatorPromptContracts {
             }
             createdBy = bounded(createdBy, "createdBy", 255);
             createdAt = Objects.requireNonNull(createdAt, "createdAt");
-        }
-
-        public EvaluatorPromptVersionView(
-            String contractVersion,
-            UUID projectId,
-            String evaluatorCode,
-            String familyCode,
-            SemanticTaskType taskType,
-            long definitionRevision,
-            UUID evaluatorVersionId,
-            int version,
-            UUID baseVersionId,
-            EvaluatorPromptSource source,
-            String builtInVersion,
-            String promptTemplate,
-            String promptDigest,
-            PromptQualityState qualityState,
-            List<EvaluatorPromptSlotLintIssue> lintIssues,
-            PromptProtection protection,
-            ModelBinding modelBinding,
-            ModelConfiguration modelConfiguration,
-            RuntimeConfiguration runtimeConfiguration,
-            Set<PromptVersionLabel> labels,
-            boolean current,
-            String createdBy,
-            Instant createdAt
-        ) {
-            this(
-                contractVersion, projectId, evaluatorCode, familyCode,
-                taskType, definitionRevision, evaluatorVersionId, version,
-                baseVersionId, null, source, builtInVersion,
-                promptTemplate, promptDigest, qualityState, lintIssues,
-                protection, modelBinding, modelConfiguration,
-                runtimeConfiguration, labels, current, createdBy, createdAt
-            );
-        }
-
-        public EvaluatorPromptVersionView(
-            String contractVersion,
-            UUID projectId,
-            String evaluatorCode,
-            String familyCode,
-            SemanticTaskType taskType,
-            long definitionRevision,
-            UUID evaluatorVersionId,
-            int version,
-            UUID baseVersionId,
-            EvaluatorPromptSource source,
-            String builtInVersion,
-            String promptTemplate,
-            String promptDigest,
-            PromptQualityState qualityState,
-            List<EvaluatorPromptSlotLintIssue> lintIssues,
-            PromptProtection protection,
-            ModelBinding modelBinding,
-            ModelConfiguration modelConfiguration,
-            Set<PromptVersionLabel> labels,
-            boolean current,
-            String createdBy,
-            Instant createdAt
-        ) {
-            this(
-                contractVersion, projectId, evaluatorCode, familyCode,
-                taskType, definitionRevision, evaluatorVersionId, version,
-                baseVersionId, null, source, builtInVersion, promptTemplate,
-                promptDigest, qualityState, lintIssues, protection,
-                modelBinding, modelConfiguration,
-                RuntimeConfiguration.DEFAULT_LLM, labels, current,
-                createdBy, createdAt
-            );
-        }
-
-        public EvaluatorPromptVersionView(
-            String contractVersion,
-            UUID projectId,
-            String evaluatorCode,
-            String familyCode,
-            SemanticTaskType taskType,
-            long definitionRevision,
-            UUID evaluatorVersionId,
-            int version,
-            UUID baseVersionId,
-            EvaluatorPromptSource source,
-            String builtInVersion,
-            String promptTemplate,
-            String promptDigest,
-            PromptQualityState qualityState,
-            List<EvaluatorPromptSlotLintIssue> lintIssues,
-            PromptProtection protection,
-            ModelBinding modelBinding,
-            boolean current,
-            String createdBy,
-            Instant createdAt
-        ) {
-            this(
-                contractVersion, projectId, evaluatorCode, familyCode,
-                taskType, definitionRevision, evaluatorVersionId, version,
-                baseVersionId, null, source, builtInVersion, promptTemplate,
-                promptDigest, qualityState, lintIssues, protection,
-                modelBinding, ModelConfiguration.DEFAULT,
-                RuntimeConfiguration.DEFAULT_LLM,
-                current ? Set.of(
-                    PromptVersionLabel.LATEST,
-                    PromptVersionLabel.PRODUCTION
-                ) : Set.of(), current, createdBy, createdAt
-            );
         }
 
         @JsonIgnore
@@ -678,21 +547,6 @@ public final class PushEvaluatorPromptContracts {
             throw new IllegalArgumentException("evaluatorCode is invalid");
         }
         return normalized;
-    }
-
-    public static UUID builtInVersionId(
-        String evaluatorCode,
-        String builtInVersion
-    ) {
-        String code = evaluatorCode(evaluatorCode);
-        String version = bounded(
-            builtInVersion,
-            "builtInVersion",
-            80
-        );
-        return UUID.nameUUIDFromBytes((
-            "push-evaluator-prompt|" + code + "|" + version
-        ).getBytes(StandardCharsets.UTF_8));
     }
 
     private static void positive(long value, String field) {

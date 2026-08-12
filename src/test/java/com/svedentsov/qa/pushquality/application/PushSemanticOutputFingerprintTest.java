@@ -3,14 +3,6 @@ package com.svedentsov.qa.pushquality.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .RemediationAction;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .RemediationConstraint;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .RemediationReason;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .RemediationStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .AbstainReason;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -41,12 +33,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .PushSemanticTaskOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .RationaleCode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationItemResult;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationPlanOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationSelection;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .SemanticContentField;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -544,178 +530,6 @@ class PushSemanticOutputFingerprintTest {
         );
     }
 
-    @Test
-    void remediationFingerprintCoversReferenceStateAndSelectionFields() {
-        RemediationPlanOutput baseline = remediation(
-                "candidate-1",
-                new RemediationSelection(
-                        RemediationStatus.NOT_APPLICABLE,
-                        RemediationReason.NO_ACTION_REQUIRED,
-                        null,
-                        List.of(),
-                        List.of()
-                )
-        );
-
-        assertAllDifferent(baseline, List.of(
-                remediation(
-                        "candidate-2",
-                        baseline.results().getFirst().selection()
-                ),
-                remediation(
-                        "candidate-1",
-                        new RemediationSelection(
-                                RemediationStatus.NOT_AVAILABLE,
-                                RemediationReason.SAFE_TEMPLATE_UNAVAILABLE,
-                                null,
-                                List.of(),
-                                List.of()
-                        )
-                ),
-                remediation(
-                        "candidate-1",
-                        new RemediationSelection(
-                                RemediationStatus.AVAILABLE,
-                                null,
-                                RemediationAction.SHORTEN_TO_PROVIDER_LIMIT,
-                                List.of(SemanticContentField.TITLE),
-                                List.of(
-                                        RemediationConstraint
-                                                .RESPECT_PROVIDER_LIMIT,
-                                        RemediationConstraint
-                                                .DO_NOT_AUTO_APPLY
-                                )
-                        )
-                ),
-                remediation(
-                        "candidate-1",
-                        new RemediationSelection(
-                                RemediationStatus.NOT_AVAILABLE,
-                                RemediationReason
-                                        .SEMANTIC_EVALUATION_INCOMPLETE,
-                                null,
-                                List.of(),
-                                List.of()
-                        )
-                ),
-                new RemediationPlanOutput(
-                        "remediation-plan-v1",
-                        List.of(new RemediationItemResult(
-                                "candidate-1",
-                                ItemResultStatus.ABSTAIN,
-                                null,
-                                AbstainReason.INSUFFICIENT_CONTEXT
-                        ))
-                ),
-                new RemediationPlanOutput(
-                        "remediation-plan-v1",
-                        List.of(new RemediationItemResult(
-                                "candidate-1",
-                                ItemResultStatus.ABSTAIN,
-                                null,
-                                AbstainReason.AMBIGUOUS_INPUT
-                        ))
-                )
-        ));
-
-        RemediationPlanOutput available = remediation(
-                "candidate-1",
-                availableSelection()
-        );
-        assertFieldsAffectDigest(
-                available,
-                root -> replaceText(
-                        root,
-                        "schemaVersion",
-                        "remediation-plan-v2"
-                ),
-                root -> replaceText(
-                        firstResult(root),
-                        "candidateRef",
-                        "candidate-2"
-                ),
-                root -> replaceText(
-                        firstResult(root),
-                        "status",
-                        "ABSTAIN"
-                ),
-                root -> replaceText(
-                        firstResult(root),
-                        "abstainReason",
-                        "AMBIGUOUS_INPUT"
-                ),
-                root -> replaceText(
-                        firstSelection(root),
-                        "status",
-                        "NEEDS_CONTEXT"
-                ),
-                root -> replaceText(
-                        firstSelection(root),
-                        "reasonCode",
-                        "REFERENCE_SOURCE_MISSING"
-                ),
-                root -> replaceText(
-                        firstSelection(root),
-                        "actionCode",
-                        "CLARIFY_BENEFIT_AND_ACTION"
-                ),
-                root -> replaceArrayText(
-                        firstSelection(root),
-                        "targetFields",
-                        0,
-                        "description"
-                ),
-                root -> replaceArrayText(
-                        firstSelection(root),
-                        "constraintCodes",
-                        0,
-                        "PRESERVE_VERIFIED_FACTS"
-                ),
-                root -> addCopy(root, "results")
-        );
-
-        assertAllDifferent(available, List.of(
-                remediation(
-                        "candidate-1",
-                        new RemediationSelection(
-                                RemediationStatus.AVAILABLE,
-                                null,
-                                RemediationAction
-                                        .CLARIFY_BENEFIT_AND_ACTION,
-                                List.of(SemanticContentField.TITLE),
-                                availableSelection().constraintCodes()
-                        )
-                ),
-                remediation(
-                        "candidate-1",
-                        new RemediationSelection(
-                                RemediationStatus.AVAILABLE,
-                                null,
-                                availableSelection().actionCode(),
-                                List.of(
-                                        SemanticContentField.DESCRIPTION
-                                ),
-                                availableSelection().constraintCodes()
-                        )
-                ),
-                remediation(
-                        "candidate-1",
-                        new RemediationSelection(
-                                RemediationStatus.AVAILABLE,
-                                null,
-                                availableSelection().actionCode(),
-                                availableSelection().targetFields(),
-                                List.of(
-                                        RemediationConstraint
-                                                .PRESERVE_VERIFIED_FACTS,
-                                        RemediationConstraint
-                                                .DO_NOT_AUTO_APPLY
-                                )
-                        )
-                )
-        ));
-    }
-
     private void assertFieldsAffectDigest(
             PushSemanticTaskOutput baseline,
             TreeMutation... mutations
@@ -766,10 +580,6 @@ class PushSemanticOutputFingerprintTest {
 
     private ObjectNode firstToneCandidate(ObjectNode root) {
         return firstArrayObject(firstResult(root), "candidates");
-    }
-
-    private ObjectNode firstSelection(ObjectNode root) {
-        return requireObject(firstResult(root), "selection");
     }
 
     private ObjectNode firstEvidence(ObjectNode candidate) {
@@ -1121,34 +931,6 @@ class PushSemanticOutputFingerprintTest {
                         ),
                         null
                 ))
-        );
-    }
-
-    private RemediationPlanOutput remediation(
-            String reference,
-            RemediationSelection selection
-    ) {
-        return new RemediationPlanOutput(
-                "remediation-plan-v1",
-                List.of(new RemediationItemResult(
-                        reference,
-                        ItemResultStatus.COMPLETED,
-                        selection,
-                        null
-                ))
-        );
-    }
-
-    private RemediationSelection availableSelection() {
-        return new RemediationSelection(
-                RemediationStatus.AVAILABLE,
-                null,
-                RemediationAction.SHORTEN_TO_PROVIDER_LIMIT,
-                List.of(SemanticContentField.TITLE),
-                List.of(
-                        RemediationConstraint.RESPECT_PROVIDER_LIMIT,
-                        RemediationConstraint.DO_NOT_AUTO_APPLY
-                )
         );
     }
 

@@ -29,8 +29,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .FindingVerifyTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .RemediationTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
@@ -38,8 +36,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ConfigurableEvaluatorItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ConfigurableEvaluatorTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ValidatedFindingInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvaluatorRuleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -647,27 +643,8 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 new FindingVerifyTaskInput(item, candidate),
                 storedInstruction(SemanticTaskType.FINDING_VERIFY)
         );
-        PromptEnvelope remediation = factory.create(
-                ATTEMPT_REF,
-                new RemediationTaskInput(
-                        item,
-                        new ValidatedFindingInput(
-                                "finding-1",
-                                candidate.candidateRef(),
-                                item.itemRef(),
-                                item.contentHash(),
-                                "DISCOUNT_CLAIM",
-                                evidence,
-                                false
-                        )
-                ),
-                storedInstruction(SemanticTaskType.REMEDIATION_PLAN)
-        );
         JsonNode verificationJson = MAPPER.readTree(
                 verification.userMessage()
-        );
-        JsonNode remediationJson = MAPPER.readTree(
-                remediation.userMessage()
         );
 
         assertThat(verificationJson.path("untrustedData")
@@ -679,14 +656,7 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 .path("evidence")
                 .path("excerpt").asText())
                 .isEqualTo(attack);
-        assertThat(remediationJson.path("untrustedData")
-                .path("validatedFinding")
-                .path("evidence")
-                .path("excerpt").asText())
-                .isEqualTo(attack);
         assertThat(verification.systemMessage())
-                .doesNotContain(attack);
-        assertThat(remediation.systemMessage())
                 .doesNotContain(attack);
     }
 
@@ -847,16 +817,6 @@ class PushSemanticPromptEnvelopeFactoryTest {
                                 RationaleCode.EXPLICIT_LITERAL
                         )
                 );
-        ValidatedFindingInput finding =
-                new ValidatedFindingInput(
-                        "finding-1",
-                        candidate.candidateRef(),
-                        item.itemRef(),
-                        item.contentHash(),
-                        "DISCOUNT_CLAIM",
-                        evidence,
-                        false
-                );
         return List.of(
                 new ContentTaskInput(
                         SemanticTaskType.CLAIM_EXTRACT,
@@ -870,8 +830,7 @@ class PushSemanticPromptEnvelopeFactoryTest {
                         SemanticTaskType.TONE_SAFETY_CLASSIFY,
                         List.of(item)
                 ),
-                new FindingVerifyTaskInput(item, candidate),
-                new RemediationTaskInput(item, finding)
+                new FindingVerifyTaskInput(item, candidate)
         );
     }
 
@@ -929,7 +888,6 @@ class PushSemanticPromptEnvelopeFactoryTest {
                 outputSchemaDigest,
                 "model-cap-v1",
                 "c".repeat(64),
-                "recommendation-v1",
                 "sanitizer-v1",
                 "reference-v1"
         );

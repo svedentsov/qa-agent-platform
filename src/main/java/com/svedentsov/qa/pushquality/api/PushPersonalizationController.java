@@ -50,339 +50,339 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping(
-        "/api/v1/projects/{projectId}/push-quality/personalization"
+    "/api/v1/projects/{projectId}/push-quality/personalization"
 )
 public final class PushPersonalizationController {
 
     private final PushPersonalizationService service;
 
     public PushPersonalizationController(
-            PushPersonalizationService service
+        PushPersonalizationService service
     ) {
         this.service = service;
     }
 
     @PostMapping("/contexts")
     public Mono<ResponseEntity<UserContextSnapshot>> publishContext(
-            @PathVariable UUID projectId,
-            @Valid @RequestBody PublishContextRequest request
+        @PathVariable UUID projectId,
+        @Valid @RequestBody PublishContextRequest request
     ) {
         return service.publishContext(
-                        projectId,
-                        request.subjectKeyHash(),
-                        request.payload(),
-                        request.expiresAt()
-                )
-                .map(context -> ResponseEntity
-                        .created(location(
-                                projectId,
-                                "contexts",
-                                context.id()
-                        ))
-                        .cacheControl(CacheControl.noStore())
-                        .body(context));
+                projectId,
+                request.subjectKeyHash(),
+                request.payload(),
+                request.expiresAt()
+            )
+            .map(context -> ResponseEntity
+                .created(location(
+                    projectId,
+                    "contexts",
+                    context.id()
+                ))
+                .cacheControl(CacheControl.noStore())
+                .body(context));
     }
 
     @GetMapping("/contexts")
     public Flux<UserContextSummary> listContexts(
-            @PathVariable UUID projectId,
-            @RequestParam(defaultValue = "100") int limit
+        @PathVariable UUID projectId,
+        @RequestParam(defaultValue = "100") int limit
     ) {
         return service.listContexts(projectId, limit);
     }
 
     @GetMapping("/contexts/{contextId}")
     public Mono<ResponseEntity<UserContextSnapshot>> getContext(
-            @PathVariable UUID projectId,
-            @PathVariable UUID contextId
+        @PathVariable UUID projectId,
+        @PathVariable UUID contextId
     ) {
         return service.getContext(projectId, contextId)
-                .map(value -> immutable(value, value.payloadHash()));
+            .map(value -> immutable(value, value.payloadHash()));
     }
 
     @PostMapping("/actions")
     public Mono<ResponseEntity<PersonalizationAction>> registerAction(
-            @PathVariable UUID projectId,
-            @Valid @RequestBody RegisterActionRequest request
+        @PathVariable UUID projectId,
+        @Valid @RequestBody RegisterActionRequest request
     ) {
         return service.registerAction(
-                        projectId,
-                        request.actionRef(),
-                        request.rowEvaluationId(),
-                        request.metadata()
-                )
-                .map(action -> ResponseEntity
-                        .created(location(
-                                projectId,
-                                "actions",
-                                action.id()
-                        ))
-                        .cacheControl(CacheControl.noStore())
-                        .body(action));
+                projectId,
+                request.actionRef(),
+                request.rowEvaluationId(),
+                request.metadata()
+            )
+            .map(action -> ResponseEntity
+                .created(location(
+                    projectId,
+                    "actions",
+                    action.id()
+                ))
+                .cacheControl(CacheControl.noStore())
+                .body(action));
     }
 
     @GetMapping("/actions")
     public Flux<PersonalizationActionSummary> listActions(
-            @PathVariable UUID projectId,
-            @RequestParam(defaultValue = "100") int limit
+        @PathVariable UUID projectId,
+        @RequestParam(defaultValue = "100") int limit
     ) {
         return service.listActions(projectId, limit);
     }
 
     @GetMapping("/actions/{actionId}")
     public Mono<ResponseEntity<PersonalizationAction>> getAction(
-            @PathVariable UUID projectId,
-            @PathVariable UUID actionId
+        @PathVariable UUID projectId,
+        @PathVariable UUID actionId
     ) {
         return service.getAction(projectId, actionId)
-                .map(value -> immutable(value, value.metadataHash()));
+            .map(value -> immutable(value, value.metadataHash()));
     }
 
     @PostMapping("/experiments")
     public Mono<ResponseEntity<Experiment>> publishExperiment(
-            @PathVariable UUID projectId,
-            @Valid @RequestBody PublishExperimentRequest request
+        @PathVariable UUID projectId,
+        @Valid @RequestBody PublishExperimentRequest request
     ) {
         return service.publishExperiment(projectId, request.payload())
-                .map(experiment -> ResponseEntity
-                        .created(location(
-                                projectId,
-                                "experiments",
-                                experiment.id()
-                        ))
-                        .cacheControl(CacheControl.noStore())
-                        .body(experiment));
+            .map(experiment -> ResponseEntity
+                .created(location(
+                    projectId,
+                    "experiments",
+                    experiment.id()
+                ))
+                .cacheControl(CacheControl.noStore())
+                .body(experiment));
     }
 
     @GetMapping("/experiments")
     public Flux<ExperimentSummary> listExperiments(
-            @PathVariable UUID projectId,
-            @RequestParam(defaultValue = "100") int limit
+        @PathVariable UUID projectId,
+        @RequestParam(defaultValue = "100") int limit
     ) {
         return service.listExperiments(projectId, limit);
     }
 
     @GetMapping("/experiments/{experimentId}")
     public Mono<ResponseEntity<Experiment>> getExperiment(
-            @PathVariable UUID projectId,
-            @PathVariable UUID experimentId
+        @PathVariable UUID projectId,
+        @PathVariable UUID experimentId
     ) {
         return service.getExperiment(projectId, experimentId)
-                .map(value -> immutable(value, value.payloadHash()));
+            .map(value -> immutable(value, value.payloadHash()));
     }
 
     @PostMapping("/decisions")
     public Mono<ResponseEntity<PersonalizationDecision>> decide(
-            @PathVariable UUID projectId,
-            @RequestHeader("Idempotency-Key") String idempotencyKey,
-            @Valid @RequestBody DecisionRequest request
+        @PathVariable UUID projectId,
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
+        @Valid @RequestBody DecisionRequest request
     ) {
         return service.decide(
-                        projectId,
-                        request.contextSnapshotId(),
-                        request.experimentId(),
-                        idempotencyKey
-                )
-                .map(decision -> ResponseEntity
-                        .created(location(
-                                projectId,
-                                "decisions",
-                                decision.id()
-                        ))
-                        .cacheControl(CacheControl.noStore())
-                        .body(decision));
+                projectId,
+                request.contextSnapshotId(),
+                request.experimentId(),
+                idempotencyKey
+            )
+            .map(decision -> ResponseEntity
+                .created(location(
+                    projectId,
+                    "decisions",
+                    decision.id()
+                ))
+                .cacheControl(CacheControl.noStore())
+                .body(decision));
     }
 
     @GetMapping("/decisions/{decisionId}")
     public Mono<ResponseEntity<PersonalizationDecision>> getDecision(
-            @PathVariable UUID projectId,
-            @PathVariable UUID decisionId
+        @PathVariable UUID projectId,
+        @PathVariable UUID decisionId
     ) {
         return service.getDecision(projectId, decisionId)
-                .map(value -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(value));
+            .map(value -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(value));
     }
 
     @PostMapping("/decisions/{decisionId}/send-events")
     public Mono<ResponseEntity<SendEvent>> recordSendEvent(
-            @PathVariable UUID projectId,
-            @PathVariable UUID decisionId,
-            @RequestHeader("Idempotency-Key") String idempotencyKey,
-            @Valid @RequestBody RecordSendEventRequest request
+        @PathVariable UUID projectId,
+        @PathVariable UUID decisionId,
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
+        @Valid @RequestBody RecordSendEventRequest request
     ) {
         return service.recordSendEvent(
-                        projectId,
-                        decisionId,
-                        request.eventType(),
-                        request.providerReferenceHash(),
-                        idempotencyKey,
-                        request.occurredAt()
-                )
-                .map(value -> ResponseEntity
-                        .status(HttpStatus.CREATED)
-                        .cacheControl(CacheControl.noStore())
-                        .body(value));
+                projectId,
+                decisionId,
+                request.eventType(),
+                request.providerReferenceHash(),
+                idempotencyKey,
+                request.occurredAt()
+            )
+            .map(value -> ResponseEntity
+                .status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .body(value));
     }
 
     @PostMapping("/decisions/{decisionId}/outcomes")
     public Mono<ResponseEntity<OutcomeEvent>> recordOutcome(
-            @PathVariable UUID projectId,
-            @PathVariable UUID decisionId,
-            @RequestHeader("Idempotency-Key") String idempotencyKey,
-            @Valid @RequestBody RecordOutcomeRequest request
+        @PathVariable UUID projectId,
+        @PathVariable UUID decisionId,
+        @RequestHeader("Idempotency-Key") String idempotencyKey,
+        @Valid @RequestBody RecordOutcomeRequest request
     ) {
         return service.recordOutcome(
-                        projectId,
-                        decisionId,
-                        request.sendEventId(),
-                        request.outcomeType(),
-                        request.value(),
-                        idempotencyKey,
-                        request.occurredAt()
-                )
-                .map(value -> ResponseEntity
-                        .status(HttpStatus.CREATED)
-                        .cacheControl(CacheControl.noStore())
-                        .body(value));
+                projectId,
+                decisionId,
+                request.sendEventId(),
+                request.outcomeType(),
+                request.value(),
+                idempotencyKey,
+                request.occurredAt()
+            )
+            .map(value -> ResponseEntity
+                .status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .body(value));
     }
 
     @GetMapping("/experiments/{experimentId}/shuffle-test")
     public Mono<ResponseEntity<ShuffleTestReport>> shuffleTest(
-            @PathVariable UUID projectId,
-            @PathVariable UUID experimentId,
-            @RequestParam(defaultValue = "1000") int permutations
+        @PathVariable UUID projectId,
+        @PathVariable UUID experimentId,
+        @RequestParam(defaultValue = "1000") int permutations
     ) {
         return service.shuffleTest(
-                        projectId,
-                        experimentId,
-                        permutations
-                )
-                .map(PushPersonalizationController::noStore);
+                projectId,
+                experimentId,
+                permutations
+            )
+            .map(PushPersonalizationController::noStore);
     }
 
     @GetMapping("/experiments/{experimentId}/lift")
     public Mono<ResponseEntity<IncrementalLiftReport>> lift(
-            @PathVariable UUID projectId,
-            @PathVariable UUID experimentId,
-            @RequestParam OutcomeType outcomeType
+        @PathVariable UUID projectId,
+        @PathVariable UUID experimentId,
+        @RequestParam OutcomeType outcomeType
     ) {
         return service.lift(projectId, experimentId, outcomeType)
-                .map(PushPersonalizationController::noStore);
+            .map(PushPersonalizationController::noStore);
     }
 
     @PostMapping("/offline-policy-evaluations")
     public Mono<ResponseEntity<OfflinePolicyEvaluationReport>>
     evaluatePolicy(
-            @PathVariable UUID projectId,
-            @Valid @RequestBody OfflinePolicyEvaluationRequest request
+        @PathVariable UUID projectId,
+        @Valid @RequestBody OfflinePolicyEvaluationRequest request
     ) {
         return service.evaluatePolicy(projectId, request)
-                .map(PushPersonalizationController::noStore);
+            .map(PushPersonalizationController::noStore);
     }
 
     @GetMapping("/experiments/{experimentId}/bandit-readiness")
     public Mono<ResponseEntity<BanditReadiness>> banditReadiness(
-            @PathVariable UUID projectId,
-            @PathVariable UUID experimentId
+        @PathVariable UUID projectId,
+        @PathVariable UUID experimentId
     ) {
         return service.banditReadiness(projectId, experimentId)
-                .map(PushPersonalizationController::noStore);
+            .map(PushPersonalizationController::noStore);
     }
 
     @PostMapping("/experiments/{experimentId}/bandit-policies")
     public Mono<ResponseEntity<BanditPolicy>> publishBanditPolicy(
-            @PathVariable UUID projectId,
-            @PathVariable UUID experimentId,
-            @Valid @RequestBody PublishBanditPolicyRequest request
+        @PathVariable UUID projectId,
+        @PathVariable UUID experimentId,
+        @Valid @RequestBody PublishBanditPolicyRequest request
     ) {
         return service.publishBanditPolicy(
-                        projectId,
-                        experimentId,
-                        request.payload()
-                )
-                .map(value -> ResponseEntity
-                        .status(HttpStatus.CREATED)
-                        .cacheControl(CacheControl.noStore())
-                        .body(value));
+                projectId,
+                experimentId,
+                request.payload()
+            )
+            .map(value -> ResponseEntity
+                .status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .body(value));
     }
 
     public record PublishContextRequest(
-            @NotBlank
-            @Pattern(regexp = "^[0-9a-f]{64}$")
-            String subjectKeyHash,
-            @Valid @NotNull UserContextPayload payload,
-            @NotNull Instant expiresAt
+        @NotBlank
+        @Pattern(regexp = "^[0-9a-f]{64}$")
+        String subjectKeyHash,
+        @Valid @NotNull UserContextPayload payload,
+        @NotNull Instant expiresAt
     ) {
     }
 
     public record RegisterActionRequest(
-            @NotBlank String actionRef,
-            @NotNull UUID rowEvaluationId,
-            @Valid @NotNull ActionMetadata metadata
+        @NotBlank String actionRef,
+        @NotNull UUID rowEvaluationId,
+        @Valid @NotNull ActionMetadata metadata
     ) {
     }
 
     public record PublishExperimentRequest(
-            @Valid @NotNull ExperimentPayload payload
+        @Valid @NotNull ExperimentPayload payload
     ) {
     }
 
     public record DecisionRequest(
-            @NotNull UUID contextSnapshotId,
-            @NotNull UUID experimentId
+        @NotNull UUID contextSnapshotId,
+        @NotNull UUID experimentId
     ) {
     }
 
     public record RecordSendEventRequest(
-            @NotNull SendEventType eventType,
-            @Pattern(
-                    regexp = "^[0-9a-f]{64}$",
-                    message = "must be a lowercase SHA-256"
-            )
-            String providerReferenceHash,
-            @NotNull Instant occurredAt
+        @NotNull SendEventType eventType,
+        @Pattern(
+            regexp = "^[0-9a-f]{64}$",
+            message = "must be a lowercase SHA-256"
+        )
+        String providerReferenceHash,
+        @NotNull Instant occurredAt
     ) {
     }
 
     public record RecordOutcomeRequest(
-            UUID sendEventId,
-            @NotNull OutcomeType outcomeType,
-            BigDecimal value,
-            @NotNull Instant occurredAt
+        UUID sendEventId,
+        @NotNull OutcomeType outcomeType,
+        BigDecimal value,
+        @NotNull Instant occurredAt
     ) {
     }
 
     public record PublishBanditPolicyRequest(
-            @Valid @NotNull BanditPolicyPayload payload
+        @Valid @NotNull BanditPolicyPayload payload
     ) {
     }
 
     private static URI location(
-            UUID projectId,
-            String collection,
-            UUID id
+        UUID projectId,
+        String collection,
+        UUID id
     ) {
         return URI.create(
-                "/api/v1/projects/" + projectId
-                        + "/push-quality/personalization/"
-                        + collection + '/' + id
+            "/api/v1/projects/" + projectId
+                + "/push-quality/personalization/"
+                + collection + '/' + id
         );
     }
 
     private static <T> ResponseEntity<T> immutable(
-            T body,
-            String etag
+        T body,
+        String etag
     ) {
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .eTag(etag)
-                .body(body);
+            .cacheControl(CacheControl.noStore())
+            .eTag(etag)
+            .body(body);
     }
 
     private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(body);
+            .cacheControl(CacheControl.noStore())
+            .body(body);
     }
 }

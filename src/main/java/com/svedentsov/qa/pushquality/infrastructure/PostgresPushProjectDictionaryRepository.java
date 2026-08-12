@@ -2,18 +2,11 @@ package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.pushquality.application.PushProjectDictionaryPort;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
-import com.svedentsov.qa.pushquality.application.PushProjectDictionaryPort;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.CreateDictionaryDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DraftStatus;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.ProjectDictionaryDraft;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishDictionaryDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishedProjectDictionaryVersion;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryEntry;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.UpdateDictionaryDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.VersionStatus;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.*;
 import io.r2dbc.spi.Row;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.r2dbc.core.DatabaseClient;
@@ -30,8 +23,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.infrastructure.PushProjectDictionaryCipher.EncryptedDictionaryPayload;
 import static com.svedentsov.qa.pushquality.infrastructure.PushProjectDictionaryCipher.DictionaryArtifactCoordinate;
+import static com.svedentsov.qa.pushquality.infrastructure.PushProjectDictionaryCipher.EncryptedDictionaryPayload;
 
 /**
  * PostgreSQL adapter for project-owned dictionaries.

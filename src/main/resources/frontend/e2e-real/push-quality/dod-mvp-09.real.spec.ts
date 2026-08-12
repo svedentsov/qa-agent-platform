@@ -54,7 +54,6 @@ type RowDetail = {
     profileVersion: string | null;
     modelCapabilityProfileVersion: string | null;
     modelFingerprint: string | null;
-    recommendationPolicyVersion: string | null;
   };
   revisionHistory: Array<{
     rowEvaluationId: string;
@@ -559,57 +558,6 @@ test(
         row => row.effective_verdict === 'BLOCK',
       )).toBe(true);
 
-      const structured = await captureExport(
-        page,
-        response => new URL(response.url()).pathname.endsWith(
-          `/api/v1/push-evaluations/${uploaded!.runId}`
-          + '/export/structured-remediations',
-        ),
-        () => page.getByRole('button', {
-          name: 'Полный план исправлений (JSON)',
-        }).click(),
-      );
-      expect(structured.schemaVersion)
-        .toBe('push-structured-remediation-json-v1');
-      const structuredJson = JSON.parse(
-        structured.body.toString('utf8'),
-      ) as {
-        schemaVersion: string;
-        manifestSchemaVersion: string;
-        reportFingerprint: string;
-        run: {
-          runId: string;
-          projectId: string;
-          sourceSha256: string;
-          evaluationProfileVersion: number;
-          selectedRowCount: number;
-        };
-        rows: Array<Record<string, unknown>>;
-        rowCount: number;
-        generatedRewriteAvailable: boolean;
-      };
-      expect(structuredJson).toMatchObject({
-        reportFingerprint: structured.reportFingerprint,
-        run: {
-          runId: uploaded.runId,
-          projectId,
-          sourceSha256: expectedSourceSha256,
-          evaluationProfileVersion,
-          selectedRowCount: 6,
-        },
-        rowCount: 6,
-        generatedRewriteAvailable: false,
-      });
-      expect(structuredJson.rows).toHaveLength(6);
-      expect(structuredJson.rows.every(
-        row => typeof row.modelFingerprint === 'string'
-          && /^[0-9a-f]{64}$/i.test(row.modelFingerprint),
-      )).toBe(true);
-      expect(structuredJson.rows.every(
-        row => Array.isArray(row.evaluatorResults)
-          && row.evaluatorResults.length === 1,
-      )).toBe(true);
-
       const summary = await captureExport(
         page,
         response => new URL(response.url()).pathname.endsWith(
@@ -626,7 +574,9 @@ test(
       );
       expect(summaryText).toContain(`runId: ${uploaded.runId}`);
       expect(summaryText).toContain('rows: 6');
-      expect(summaryText).toContain('generatedRewriteAvailable: false');
+      expect(summaryText).not.toMatch(
+        /generatedRewrite|improvementPlan|remediation|recommendationPolicy/i,
+      );
 
       expect(sha256(readFileSync(fixturePath))).toBe(expectedSourceSha256);
       expect(observedStatuses.at(-1)?.sourceSha256)
@@ -641,14 +591,12 @@ test(
         fingerprints: {
           annotated: annotated.reportFingerprint,
           blocked: blocked.reportFingerprint,
-          structured: structured.reportFingerprint,
           summary: summary.reportFingerprint,
           corrected: correctedDownload.reportFingerprint,
         },
         artifactSha256: {
           annotated: sha256(annotated.body),
           blocked: sha256(blocked.body),
-          structured: sha256(structured.body),
           summary: sha256(summary.body),
           corrected: sha256(correctedDownload.body),
           sourceBefore: sha256(sourceBefore),
@@ -657,7 +605,6 @@ test(
         rowCounts: {
           annotated: annotatedRows.length,
           blocked: blockedRows.length,
-          structured: structuredJson.rowCount,
           corrected: correctedRows.length,
         },
         diagnostics,
@@ -791,7 +738,6 @@ function expectVersionLineage(
     .toBe(String(evaluationProfileVersion));
   expect(row?.model_capability_profile_version).toMatch(/\S/);
   expect(row?.model_fingerprint).toMatch(/^[0-9a-f]{64}$/i);
-  expect(row?.recommendation_policy_version).toMatch(/\S/);
 }
 
 function latestDetail(details: RowDetail[]): RowDetail {

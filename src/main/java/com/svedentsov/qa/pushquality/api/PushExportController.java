@@ -125,50 +125,6 @@ public final class PushExportController {
                 .body(export.content()));
     }
 
-    @Operation(operationId = "downloadPushStructuredRemediations")
-    @GetMapping(
-        value = "/push-evaluations/{runId}"
-            + "/export/structured-remediations",
-        produces = MediaType.APPLICATION_JSON_VALUE
-    )
-    public Mono<ResponseEntity<Flux<DataBuffer>>> structuredExport(
-        @PathVariable UUID runId,
-        @RequestHeader(
-            value = "X-Push-Snapshot-Token",
-            required = false
-        )
-        String snapshotToken,
-        @RequestParam MultiValueMap<String, String> parameters
-    ) {
-        return versions.requireRun(runId, V1)
-            .then(metricQueries.selection(
-                runId,
-                snapshotToken,
-                filterParser.parse(parameters, Set.of())
-            ))
-            .flatMap(selection -> exports.structuredJson(
-                runId,
-                selection,
-                DefaultDataBufferFactory.sharedInstance
-            ))
-            .map(export -> ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_JSON)
-                .cacheControl(CacheControl.noStore())
-                .header(
-                    HttpHeaders.CONTENT_DISPOSITION,
-                    attachment(export.filename())
-                )
-                .header(
-                    "X-Push-Report-Fingerprint",
-                    export.reportFingerprint()
-                )
-                .header(
-                    "X-Export-Schema-Version",
-                    export.csvSchemaVersion()
-                )
-                .body(export.content()));
-    }
-
     @Operation(operationId = "downloadPushHumanSummary")
     @GetMapping(
         value = "/push-evaluations/{runId}/export/summary",

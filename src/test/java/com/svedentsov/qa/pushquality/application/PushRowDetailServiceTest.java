@@ -25,7 +25,6 @@ import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.DetailReviewS
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.EvaluationTrigger;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.FindingDetail;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.FindingResolution;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.RemediationDetail;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.ReviewAction;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.ReviewCommand;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.ReviewResult;
@@ -196,8 +195,7 @@ class PushRowDetailServiceTest {
                         EVALUATION_ID,
                         EvaluationTrigger.EDITED_CONTENT,
                         RowEvaluationStatus.COMPLETED,
-                        false,
-                        null
+                        false
                 )));
         when(artifacts.readContentRevision(
                 eq(PROJECT_ID),
@@ -272,15 +270,6 @@ class PushRowDetailServiceTest {
                 "/displayMetrics/toneOfVoiceReduction/"
                         + "ruleBreakdown/0/evidence/excerptRedacted"
         ).asBoolean()).isFalse();
-        assertThat(detail.findings().getFirst().remediation().status())
-                .isEqualTo("AVAILABLE");
-        assertThat(detail.findings().getFirst().remediation().guidance())
-                .contains("идентификатор получателя")
-                .doesNotContain("user-123");
-        assertThat(detail.improvementPlan().path("status").asText())
-                .isEqualTo("AVAILABLE");
-        assertThat(detail.improvementPlan()
-                .path("generatedRewriteAvailable").asBoolean()).isFalse();
         assertThat(detail.allowedActions())
                 .filteredOn(action -> action.code().equals("APPROVE_ROW"))
                 .allSatisfy(action -> {
@@ -421,33 +410,11 @@ class PushRowDetailServiceTest {
                 "/displayMetrics/toneOfVoiceReduction/"
                         + "ruleBreakdown/0/evidence/excerptRedacted"
         ).asBoolean()).isTrue();
-        assertThat(detail.findings().getFirst().remediation().status())
-                .isEqualTo("NOT_AVAILABLE");
-        assertThat(detail.findings().getFirst().remediation().reasonCode())
-                .isEqualTo("SOURCE_EXPIRED");
-        assertThat(detail.findings().getFirst().remediation().actionCode())
-                .isNull();
-        assertThat(detail.findings().getFirst().remediation().guidance())
-                .isNull();
-        assertThat(detail.improvementPlan().path("status").asText())
-                .isEqualTo("NOT_AVAILABLE");
-        assertThat(detail.improvementPlan().path("reasonCode").asText())
-                .isEqualTo("SOURCE_EXPIRED");
         verify(artifacts, never()).readContentRevision(any(), any(), any());
     }
 
     @Test
-    void failedIndividualRevisionRendersUnavailablePlanAndTechnicalRetry() {
-        var improvement = objectMapper.createObjectNode();
-        improvement.put("status", "NOT_AVAILABLE");
-        improvement.put(
-                "reasonCode",
-                "SEMANTIC_EVALUATION_INCOMPLETE"
-        );
-        improvement.putNull("summary");
-        improvement.putArray("orderedFindingIds");
-        improvement.put("generatedRewriteAvailable", false);
-        improvement.put("definitionVersion", "push-remediation-v1");
+    void failedIndividualRevisionRendersTechnicalRetry() {
         when(details.find(
                 PROJECT_ID,
                 RUN_ID,
@@ -461,8 +428,7 @@ class PushRowDetailServiceTest {
                 EVALUATION_ID,
                 EvaluationTrigger.SAME_CONTENT,
                 RowEvaluationStatus.FAILED,
-                false,
-                improvement
+                false
         )));
         when(artifacts.readContentRevision(
                 eq(PROJECT_ID),
@@ -483,10 +449,6 @@ class PushRowDetailServiceTest {
         assertThat(detail.evaluationStatus())
                 .isEqualTo(RowEvaluationStatus.FAILED);
         assertThat(detail.contributesToBatchVerdict()).isFalse();
-        assertThat(detail.improvementPlan().path("status").asText())
-                .isEqualTo("NOT_AVAILABLE");
-        assertThat(detail.improvementPlan().path("reasonCode").asText())
-                .isEqualTo("SEMANTIC_EVALUATION_INCOMPLETE");
         assertThat(detail.allowedActions())
                 .filteredOn(action -> action.code().equals(
                         "RETRY_TECHNICAL_FAILURE"
@@ -591,8 +553,7 @@ class PushRowDetailServiceTest {
                 latestEvaluationId,
                 EvaluationTrigger.BATCH_INITIAL,
                 RowEvaluationStatus.COMPLETED,
-                true,
-                null
+                true
         );
     }
 
@@ -604,8 +565,7 @@ class PushRowDetailServiceTest {
             UUID latestEvaluationId,
             EvaluationTrigger trigger,
             RowEvaluationStatus evaluationStatus,
-            boolean contributesToBatchVerdict,
-            com.fasterxml.jackson.databind.JsonNode storedImprovement
+            boolean contributesToBatchVerdict
     ) {
         var display = objectMapper.createObjectNode();
         display.set(
@@ -643,35 +603,6 @@ class PushRowDetailServiceTest {
         genericEvidence.put("endExclusive", 8);
         genericEvidence.put("excerpt", "user-123");
         genericEvidence.put("literal", "private source literal");
-        var improvement = storedImprovement != null
-                ? storedImprovement.deepCopy()
-                : findings.isEmpty()
-                ? objectMapper.valueToTree(Map.of(
-                        "status",
-                        "NOT_APPLICABLE",
-                        "reasonCode",
-                        "NO_ACTION_REQUIRED",
-                        "orderedFindingIds",
-                        List.of(),
-                        "generatedRewriteAvailable",
-                        false,
-                        "definitionVersion",
-                        "push-remediation-v1"
-                ))
-                : objectMapper.valueToTree(Map.of(
-                        "status",
-                        "AVAILABLE",
-                        "summary",
-                        "Сначала: удалите внутренний идентификатор.",
-                        "orderedFindingIds",
-                        findings.stream()
-                                .map(FindingDetail::id)
-                                .toList(),
-                        "generatedRewriteAvailable",
-                        false,
-                        "definitionVersion",
-                        "push-remediation-v1"
-                ));
         RevisionSummary history = new RevisionSummary(
                 EVALUATION_ID,
                 1,
@@ -782,14 +713,12 @@ class PushRowDetailServiceTest {
                         ? "UNREVIEWED"
                         : "PENDING",
                 display,
-                improvement,
                 "1",
                 "rules-v1",
                 null,
                 null,
                 null,
                 null,
-                "push-remediation-v1",
                 "d".repeat(64),
                 "e".repeat(64),
                 NOW.minusSeconds(5),
@@ -823,22 +752,7 @@ class PushRowDetailServiceTest {
                 ),
                 "RULE_RECIPIENT_ID_EXPOSED",
                 "NOT_REQUIRED",
-                FindingResolution.OPEN,
-                new RemediationDetail(
-                        "AVAILABLE",
-                        null,
-                        "REMOVE_RECIPIENT_IDENTIFIER",
-                        List.of("title"),
-                        "Удалите внутренний идентификатор получателя "
-                                + "из текста.",
-                        objectMapper.valueToTree(List.of(
-                                "DO_NOT_AUTO_APPLY"
-                        )),
-                        false,
-                        "RULE_TEMPLATE",
-                        "VALIDATED",
-                        "push-remediation-v1"
-                )
+                FindingResolution.OPEN
         );
     }
 

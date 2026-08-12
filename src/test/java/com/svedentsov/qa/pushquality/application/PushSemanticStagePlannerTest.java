@@ -276,7 +276,6 @@ class PushSemanticStagePlannerTest {
                 contract.outputSchema().schemaDigest(),
                 "gpt-oss-20b-local-v1",
                 "9".repeat(64),
-                "recommendation-policy-v1",
                 PushSemanticBatchSanitizer.VERSION,
                 "project-references-v1"
         );

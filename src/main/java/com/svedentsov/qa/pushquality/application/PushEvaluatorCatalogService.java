@@ -388,8 +388,7 @@ public final class PushEvaluatorCatalogService {
                     : "NOT_APPLICABLE",
                 semantic ? "EVALUATOR_OWNED_VERSION"
                     : "NOT_APPLICABLE",
-                false,
-                null
+                false
             ),
             history,
             new SecurityDisclosure(false, false, false, false)
@@ -564,6 +563,8 @@ public final class PushEvaluatorCatalogService {
             STORED_LIBRARY_DIGEST,
             definition.evaluatorCode(),
             version.map(StoredEvaluatorPromptVersion::evaluatorVersionId)
+                .orElse(null),
+            version.map(StoredEvaluatorPromptVersion::sourceTemplateVersionId)
                 .orElse(null),
             definitionDigest(definition, version)
         );

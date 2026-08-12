@@ -22,69 +22,69 @@ public final class PushExportReportService {
     }
 
     public Mono<String> fingerprint(
-            ExportType type,
-            ExportSnapshot snapshot
+        ExportType type,
+        ExportSnapshot snapshot
     ) {
         PushReportFingerprint.Accumulator accumulator =
-                PushReportFingerprint.accumulator(type, snapshot);
+            PushReportFingerprint.accumulator(type, snapshot);
         return appendPage(snapshot, accumulator, 0)
-                .flatMap(fingerprint -> repository.findCompletedRun(
-                                snapshot.context().runId()
-                        )
-                        .filter(current -> snapshot.rowSelection() == null
-                                ? PushExportSnapshotService.sameSnapshot(
-                                        snapshot.context(),
-                                        current
-                                )
-                                : PushExportSnapshotService
-                                        .sameSourceSnapshot(
-                                                snapshot.context(),
-                                                current
-                                        ))
-                        .switchIfEmpty(Mono.error(
-                                new PushExportSnapshotChangedException()
-                        ))
-                        .thenReturn(fingerprint));
+            .flatMap(fingerprint -> repository.findCompletedRun(
+                    snapshot.context().runId()
+                )
+                .filter(current -> snapshot.rowSelection() == null
+                    ? PushExportSnapshotService.sameSnapshot(
+                    snapshot.context(),
+                    current
+                )
+                    : PushExportSnapshotService
+                    .sameSourceSnapshot(
+                        snapshot.context(),
+                        current
+                    ))
+                .switchIfEmpty(Mono.error(
+                    new PushExportSnapshotChangedException()
+                ))
+                .thenReturn(fingerprint));
     }
 
     private Mono<String> appendPage(
-            ExportSnapshot snapshot,
-            PushReportFingerprint.Accumulator accumulator,
-            int afterRowNumber
+        ExportSnapshot snapshot,
+        PushReportFingerprint.Accumulator accumulator,
+        int afterRowNumber
     ) {
         Mono<List<ExportRow>> page = snapshot.rowSelection() == null
-                ? repository.loadRowPage(
-                        snapshot.context().projectId(),
-                        snapshot.context().runId(),
-                        afterRowNumber,
-                        ROW_PAGE_SIZE
-                )
-                : repository.loadRowPage(
-                        snapshot.rowSelection(),
-                        afterRowNumber,
-                        ROW_PAGE_SIZE
-                );
+            ? repository.loadRowPage(
+            snapshot.context().projectId(),
+            snapshot.context().runId(),
+            afterRowNumber,
+            ROW_PAGE_SIZE
+        )
+            : repository.loadRowPage(
+            snapshot.rowSelection(),
+            afterRowNumber,
+            ROW_PAGE_SIZE
+        );
         return page
-                .flatMap(rows -> {
-                    if (rows.isEmpty()) {
-                        return Mono.just(accumulator.finish());
-                    }
-                    requirePageProgress(rows, afterRowNumber);
-                    rows.forEach(accumulator::accept);
-                    int next = rows.getLast().rowNumber();
-                    return appendPage(snapshot, accumulator, next);
-                });
+            .flatMap(rows -> {
+                if (rows.isEmpty()) {
+                    return Mono.just(accumulator.finish());
+                }
+                requirePageProgress(rows, afterRowNumber);
+                rows.forEach(accumulator::accept);
+                int next = rows.getLast().rowNumber();
+                return appendPage(snapshot, accumulator, next);
+            });
     }
 
     private static void requirePageProgress(
-            List<ExportRow> rows,
-            int afterRowNumber
+        List<ExportRow> rows,
+        int afterRowNumber
     ) {
         int previous = afterRowNumber;
         for (ExportRow row : rows) {
             if (row.rowNumber() <= previous) {
                 throw new IllegalStateException(
-                        "Export repository returned an unstable row page"
+                    "Export repository returned an unstable row page"
                 );
             }
             previous = row.rowNumber();

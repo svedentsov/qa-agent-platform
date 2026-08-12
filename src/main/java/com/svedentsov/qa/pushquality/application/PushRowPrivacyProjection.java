@@ -13,15 +13,17 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/** Shared masking rules for detail and bulk source-row projections. */
+/**
+ * Shared masking rules for detail and bulk source-row projections.
+ */
 final class PushRowPrivacyProjection {
 
     private static final String REDACTED = "[REDACTED]";
     private static final Set<String> SENSITIVE_RULES = Set.of(
-            "RECIPIENT_ID_EXPOSED",
-            "PII_CONFIRMED",
-            "PII_CANDIDATE",
-            "SECRET_EXPOSED"
+        "RECIPIENT_ID_EXPOSED",
+        "PII_CONFIRMED",
+        "PII_CANDIDATE",
+        "SECRET_EXPOSED"
     );
 
     private PushRowPrivacyProjection() {
@@ -37,12 +39,12 @@ final class PushRowPrivacyProjection {
 
     static boolean hasSensitiveFinding(List<FindingDetail> findings) {
         return findings.stream()
-                .map(FindingDetail::ruleCode)
-                .anyMatch(SENSITIVE_RULES::contains);
+            .map(FindingDetail::ruleCode)
+            .anyMatch(SENSITIVE_RULES::contains);
     }
 
     static Set<ContentField> sensitiveFields(
-            List<FindingDetail> findings
+        List<FindingDetail> findings
     ) {
         EnumSet<ContentField> fields = EnumSet.noneOf(ContentField.class);
         for (FindingDetail finding : findings) {
@@ -54,19 +56,19 @@ final class PushRowPrivacyProjection {
                 continue;
             }
             evidence.forEach(item -> addField(
-                    fields,
-                    item.path("field").asText("")
+                fields,
+                item.path("field").asText("")
             ));
         }
         return effectiveSensitiveFields(
-                hasSensitiveFinding(findings),
-                fields
+            hasSensitiveFinding(findings),
+            fields
         );
     }
 
     static Set<ContentField> effectiveSensitiveFields(
-            boolean hasSensitiveFinding,
-            Set<ContentField> fields
+        boolean hasSensitiveFinding,
+        Set<ContentField> fields
     ) {
         if (!hasSensitiveFinding) {
             return Set.of();
@@ -78,40 +80,40 @@ final class PushRowPrivacyProjection {
     }
 
     static ContentProjection contentProjection(
-            NormalizedContent content,
-            DetailContentVisibility visibility,
-            Set<ContentField> sensitiveFields
+        NormalizedContent content,
+        DetailContentVisibility visibility,
+        Set<ContentField> sensitiveFields
     ) {
         if (visibility == DetailContentVisibility.EXPIRED
-                || content == null) {
+            || content == null) {
             return null;
         }
         if (visibility == DetailContentVisibility.FULL) {
             return new ContentProjection(
-                    content.title(),
-                    content.description()
+                content.title(),
+                content.description()
             );
         }
         Set<ContentField> fields = Set.copyOf(sensitiveFields);
         return new ContentProjection(
-                fields.contains(ContentField.TITLE)
-                        ? REDACTED
-                        : content.title(),
-                fields.contains(ContentField.DESCRIPTION)
-                        ? REDACTED
-                        : content.description()
+            fields.contains(ContentField.TITLE)
+                ? REDACTED
+                : content.title(),
+            fields.contains(ContentField.DESCRIPTION)
+                ? REDACTED
+                : content.description()
         );
     }
 
     static ContentProjection contentProjection(
-            NormalizedContent content,
-            DetailContentVisibility visibility,
-            List<FindingDetail> findings
+        NormalizedContent content,
+        DetailContentVisibility visibility,
+        List<FindingDetail> findings
     ) {
         var evidence = JsonNodeFactory.instance.arrayNode();
         for (FindingDetail finding : findings) {
             if (SENSITIVE_RULES.contains(finding.ruleCode())
-                    && finding.evidence().isArray()) {
+                && finding.evidence().isArray()) {
                 finding.evidence().forEach(evidence::add);
             }
         }
@@ -123,9 +125,9 @@ final class PushRowPrivacyProjection {
      * only the exact sensitive spans recorded by deterministic findings.
      */
     static ContentProjection contentProjection(
-            NormalizedContent content,
-            DetailContentVisibility visibility,
-            JsonNode sensitiveEvidence
+        NormalizedContent content,
+        DetailContentVisibility visibility,
+        JsonNode sensitiveEvidence
     ) {
         if (visibility == DetailContentVisibility.EXPIRED || content == null) {
             return null;
@@ -134,19 +136,19 @@ final class PushRowPrivacyProjection {
             return new ContentProjection(content.title(), content.description());
         }
         return new ContentProjection(
-                redactSpans(content.title(), ContentField.TITLE, sensitiveEvidence),
-                redactSpans(
-                        content.description(),
-                        ContentField.DESCRIPTION,
-                        sensitiveEvidence
-                )
+            redactSpans(content.title(), ContentField.TITLE, sensitiveEvidence),
+            redactSpans(
+                content.description(),
+                ContentField.DESCRIPTION,
+                sensitiveEvidence
+            )
         );
     }
 
     private static String redactSpans(
-            String value,
-            ContentField field,
-            JsonNode evidence
+        String value,
+        ContentField field,
+        JsonNode evidence
     ) {
         if (value == null || evidence == null || !evidence.isArray()) {
             return value;
@@ -184,14 +186,14 @@ final class PushRowPrivacyProjection {
 
     private static String substringByCodePoints(String value, int start, int end) {
         return value.substring(
-                value.offsetByCodePoints(0, start),
-                value.offsetByCodePoints(0, end)
+            value.offsetByCodePoints(0, start),
+            value.offsetByCodePoints(0, end)
         );
     }
 
     private static void addField(
-            Set<ContentField> fields,
-            String field
+        Set<ContentField> fields,
+        String field
     ) {
         if (ContentField.TITLE.name().equals(field)) {
             fields.add(ContentField.TITLE);

@@ -1,12 +1,6 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
-import com.svedentsov.qa.pushquality.application.PrivateSemanticBatch;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchReadPort;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchService;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivatePayloadCodec;
+import com.svedentsov.qa.pushquality.application.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;

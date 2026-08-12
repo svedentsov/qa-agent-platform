@@ -8,10 +8,12 @@ import reactor.core.publisher.Mono;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Append-only storage for the user-visible portion of a semantic LLM call. */
+/**
+ * Append-only storage for the user-visible portion of a semantic LLM call.
+ */
 @Repository
 public class PostgresPushSemanticLlmExchangeAdapter
-        implements PushSemanticLlmExchangePort {
+    implements PushSemanticLlmExchangePort {
 
     private final DatabaseClient database;
 
@@ -34,32 +36,32 @@ public class PostgresPushSemanticLlmExchangeAdapter
                 )
                 ON CONFLICT (attempt_id) DO NOTHING
                 """)
-                .bind("attemptId", exchange.attemptId())
-                .bind("projectId", exchange.projectId())
-                .bind("runId", exchange.runId())
-                .bind("semanticBatchId", exchange.semanticBatchId())
-                .bind("taskType", exchange.taskType())
-                .bind("modelName", exchange.modelName())
-                .bind("promptVersion", exchange.promptVersion())
-                .bind("requestText", exchange.requestText());
+            .bind("attemptId", exchange.attemptId())
+            .bind("projectId", exchange.projectId())
+            .bind("runId", exchange.runId())
+            .bind("semanticBatchId", exchange.semanticBatchId())
+            .bind("taskType", exchange.taskType())
+            .bind("modelName", exchange.modelName())
+            .bind("promptVersion", exchange.promptVersion())
+            .bind("requestText", exchange.requestText());
         statement = exchange.responseText() == null
-                ? statement.bindNull("responseText", String.class)
-                : statement.bind("responseText", exchange.responseText());
+            ? statement.bindNull("responseText", String.class)
+            : statement.bind("responseText", exchange.responseText());
         statement = exchange.unavailableReason() == null
-                ? statement.bindNull("unavailableReason", String.class)
-                : statement.bind(
-                        "unavailableReason",
-                        exchange.unavailableReason()
-                );
+            ? statement.bindNull("unavailableReason", String.class)
+            : statement.bind(
+            "unavailableReason",
+            exchange.unavailableReason()
+        );
         return statement.fetch().rowsUpdated().then();
     }
 
     @Override
     public Mono<Exchange> find(
-            UUID projectId,
-            UUID runId,
-            UUID semanticBatchId,
-            UUID attemptId
+        UUID projectId,
+        UUID runId,
+        UUID semanticBatchId,
+        UUID attemptId
     ) {
         return database.sql("""
                 SELECT attempt_id, project_id, run_id, semantic_batch_id,
@@ -71,25 +73,25 @@ public class PostgresPushSemanticLlmExchangeAdapter
                    AND semantic_batch_id = :semanticBatchId
                    AND attempt_id = :attemptId
                 """)
-                .bind("projectId", Objects.requireNonNull(
-                        projectId, "projectId"))
-                .bind("runId", Objects.requireNonNull(runId, "runId"))
-                .bind("semanticBatchId", Objects.requireNonNull(
-                        semanticBatchId, "semanticBatchId"))
-                .bind("attemptId", Objects.requireNonNull(
-                        attemptId, "attemptId"))
-                .map((row, ignored) -> new Exchange(
-                        row.get("attempt_id", UUID.class),
-                        row.get("project_id", UUID.class),
-                        row.get("run_id", UUID.class),
-                        row.get("semantic_batch_id", UUID.class),
-                        row.get("semantic_task_type", String.class),
-                        row.get("model_name", String.class),
-                        row.get("prompt_version", String.class),
-                        row.get("request_text", String.class),
-                        row.get("response_text", String.class),
-                        row.get("unavailable_reason", String.class)
-                ))
-                .one();
+            .bind("projectId", Objects.requireNonNull(
+                projectId, "projectId"))
+            .bind("runId", Objects.requireNonNull(runId, "runId"))
+            .bind("semanticBatchId", Objects.requireNonNull(
+                semanticBatchId, "semanticBatchId"))
+            .bind("attemptId", Objects.requireNonNull(
+                attemptId, "attemptId"))
+            .map((row, ignored) -> new Exchange(
+                row.get("attempt_id", UUID.class),
+                row.get("project_id", UUID.class),
+                row.get("run_id", UUID.class),
+                row.get("semantic_batch_id", UUID.class),
+                row.get("semantic_task_type", String.class),
+                row.get("model_name", String.class),
+                row.get("prompt_version", String.class),
+                row.get("request_text", String.class),
+                row.get("response_text", String.class),
+                row.get("unavailable_reason", String.class)
+            ))
+            .one();
     }
 }

@@ -576,6 +576,87 @@ class MetricRiskDashboardServiceTest {
     }
 
     @Test
+    void shouldGroupWeeklyTrendIntoUtcMondayBuckets() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        UUID groupId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = metric(groupId);
+
+        when(metricDefinitionRepository.findByCode("hallucination_risk")).thenReturn(Mono.just(metric));
+        when(metricDefinitionRepository.findByActiveTrueOrderByCodeAsc()).thenReturn(Flux.just(metric));
+        when(groupRepository.findAllByOrderBySortOrderAsc()).thenReturn(Flux.empty());
+        when(relationRepository.findActiveOrdered()).thenReturn(Flux.empty());
+        when(readRepository.findMetricResults(
+                eq("hallucination_risk"),
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-22T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                metricRow(projectId, modelVersionId, "QualityAgent", "L3", "push", "Push", "A", "PASS", 0.10, 0.25, 0.0, "2026-04-15T10:00:00Z"),
+                metricRow(projectId, modelVersionId, "QualityAgent", "L3", "push", "Push", "B", "WARN", 0.20, 0.25, 0.0, "2026-04-19T23:59:00Z"),
+                metricRow(projectId, modelVersionId, "QualityAgent", "L3", "push", "Push", "C", "FAIL", 0.30, 0.25, 0.0, "2026-04-20T00:01:00Z")
+        ));
+        when(readRepository.findMetricResults(
+                eq("hallucination_risk"),
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(OffsetDateTime.parse("2026-04-08T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.empty());
+        when(readRepository.findSourceSignals("hallucination_risk")).thenReturn(Flux.empty());
+        when(recommendationService.getMetricActions(projectId, metric.getId(), null, null, 20))
+                .thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        "hallucination_risk",
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "week",
+                        20
+                ))
+                .assertNext(response -> {
+                    assertEquals("1w", response.headerMeta().granularity());
+                    assertEquals(2, response.trend().size());
+                    assertEquals(
+                            OffsetDateTime.parse("2026-04-13T00:00:00Z"),
+                            response.trend().getFirst().timestamp()
+                    );
+                    assertEquals(2, response.trend().getFirst().sampleCount());
+                    assertEquals(
+                            OffsetDateTime.parse("2026-04-20T00:00:00Z"),
+                            response.trend().get(1).timestamp()
+                    );
+                    assertEquals(1, response.trend().get(1).sampleCount());
+                    assertEquals(
+                            "2026-04-20T00:00:00Z",
+                            response.trend().getFirst().drillDownParams().get("end")
+                    );
+                    assertEquals("1w", response.trend().getFirst().drillDownParams().get("granularity"));
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void shouldSeparateCalculationAttemptsFromMeasuredValues() {
         UUID groupId = UUID.randomUUID();
         UUID modelVersionId = UUID.randomUUID();

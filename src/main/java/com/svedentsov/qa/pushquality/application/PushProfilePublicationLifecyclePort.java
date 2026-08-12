@@ -10,29 +10,31 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
-/** Atomic persistence boundary for immutable V1 profile versions. */
+/**
+ * Atomic persistence boundary for immutable V1 profile versions.
+ */
 public interface PushProfilePublicationLifecyclePort {
 
     Flux<ProfileFamilySummary> listFamilies(
-            UUID projectId,
-            PushProfilePageWindow page
+        UUID projectId,
+        PushProfilePageWindow page
     );
 
     Flux<ProfileVersion> listVersions(
-            UUID projectId,
-            UUID profileFamilyId,
-            PushProfilePageWindow page
+        UUID projectId,
+        UUID profileFamilyId,
+        PushProfilePageWindow page
     );
 
     Mono<ProfileVersion> findVersion(
-            UUID projectId,
-            UUID profileFamilyId,
-            int version
+        UUID projectId,
+        UUID profileFamilyId,
+        int version
     );
 
     Mono<PublicationSnapshot> findSnapshot(
-            UUID projectId,
-            UUID profileId
+        UUID projectId,
+        UUID profileId
     );
 
     Mono<ProfileVersion> publish(PublishProfileCommand command);

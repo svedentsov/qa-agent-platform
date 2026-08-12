@@ -17,43 +17,43 @@ public interface PushSemanticAgentInvoker {
     Mono<Result> invoke(Command command);
 
     record Command(
-            UUID approvalId,
-            UUID semanticExecutionId,
-            PushSemanticBatchAccess batchAccess,
-            SemanticCachePolicy semanticCachePolicy
+        UUID approvalId,
+        UUID semanticExecutionId,
+        PushSemanticBatchAccess batchAccess,
+        SemanticCachePolicy semanticCachePolicy
     ) {
 
         public Command {
             Objects.requireNonNull(approvalId, "approvalId");
             Objects.requireNonNull(
-                    semanticExecutionId,
-                    "semanticExecutionId"
+                semanticExecutionId,
+                "semanticExecutionId"
             );
             Objects.requireNonNull(batchAccess, "batchAccess");
             Objects.requireNonNull(
-                    semanticCachePolicy,
-                    "semanticCachePolicy"
+                semanticCachePolicy,
+                "semanticCachePolicy"
             );
         }
 
         public Command(
-                UUID approvalId,
-                UUID semanticExecutionId,
-                PushSemanticBatchAccess batchAccess
+            UUID approvalId,
+            UUID semanticExecutionId,
+            PushSemanticBatchAccess batchAccess
         ) {
             this(
-                    approvalId,
-                    semanticExecutionId,
-                    batchAccess,
-                    SemanticCachePolicy.ALLOW_REUSE
+                approvalId,
+                semanticExecutionId,
+                batchAccess,
+                SemanticCachePolicy.ALLOW_REUSE
             );
         }
     }
 
     record Result(
-            Status status,
-            SuccessDetails success,
-            FailureDetails failure
+        Status status,
+        SuccessDetails success,
+        FailureDetails failure
     ) {
 
         public Result {
@@ -61,26 +61,26 @@ public interface PushSemanticAgentInvoker {
             boolean successful = status == Status.SUCCESS;
             boolean failed = status == Status.FAILURE;
             if (successful != (success != null)
-                    || failed != (failure != null)) {
+                || failed != (failure != null)) {
                 throw new IllegalArgumentException(
-                        "semantic agent result variants are inconsistent"
+                    "semantic agent result variants are inconsistent"
                 );
             }
         }
 
         public static Result succeeded(SuccessDetails details) {
             return new Result(
-                    Status.SUCCESS,
-                    Objects.requireNonNull(details, "details"),
-                    null
+                Status.SUCCESS,
+                Objects.requireNonNull(details, "details"),
+                null
             );
         }
 
         public static Result failed(FailureDetails details) {
             return new Result(
-                    Status.FAILURE,
-                    null,
-                    Objects.requireNonNull(details, "details")
+                Status.FAILURE,
+                null,
+                Objects.requireNonNull(details, "details")
             );
         }
 
@@ -90,28 +90,28 @@ public interface PushSemanticAgentInvoker {
     }
 
     record SuccessDetails(
-            UUID semanticExecutionId,
-            UUID semanticBatchId,
-            SemanticTaskType taskType,
-            UUID stageResultId,
-            String outputFingerprint,
-            int resultCount,
-            boolean replay,
-            String securedRequestDigest,
-            String sourceSecuredRequestDigest,
-            String providerOutputDigest,
-            boolean providerReasoningDiscarded,
-            TokenUsage usage,
-            CacheStatus cacheStatus,
-            String evaluationFingerprint,
-            UUID cacheSourceExecutionId,
-            UUID cacheSourceStageAttemptId
+        UUID semanticExecutionId,
+        UUID semanticBatchId,
+        SemanticTaskType taskType,
+        UUID stageResultId,
+        String outputFingerprint,
+        int resultCount,
+        boolean replay,
+        String securedRequestDigest,
+        String sourceSecuredRequestDigest,
+        String providerOutputDigest,
+        boolean providerReasoningDiscarded,
+        TokenUsage usage,
+        CacheStatus cacheStatus,
+        String evaluationFingerprint,
+        UUID cacheSourceExecutionId,
+        UUID cacheSourceStageAttemptId
     ) {
 
         public SuccessDetails {
             Objects.requireNonNull(
-                    semanticExecutionId,
-                    "semanticExecutionId"
+                semanticExecutionId,
+                "semanticExecutionId"
             );
             Objects.requireNonNull(semanticBatchId, "semanticBatchId");
             Objects.requireNonNull(taskType, "taskType");
@@ -119,36 +119,36 @@ public interface PushSemanticAgentInvoker {
             hash(outputFingerprint, "outputFingerprint");
             hash(securedRequestDigest, "securedRequestDigest");
             hash(
-                    sourceSecuredRequestDigest,
-                    "sourceSecuredRequestDigest"
+                sourceSecuredRequestDigest,
+                "sourceSecuredRequestDigest"
             );
             hash(providerOutputDigest, "providerOutputDigest");
             hash(evaluationFingerprint, "evaluationFingerprint");
             Objects.requireNonNull(usage, "usage");
             Objects.requireNonNull(cacheStatus, "cacheStatus");
             if (resultCount < 0
-                    || (cacheSourceExecutionId == null)
-                    != (cacheSourceStageAttemptId == null)
-                    || (cacheStatus == CacheStatus.REUSED)
-                    != (cacheSourceExecutionId != null)) {
+                || (cacheSourceExecutionId == null)
+                != (cacheSourceStageAttemptId == null)
+                || (cacheStatus == CacheStatus.REUSED)
+                != (cacheSourceExecutionId != null)) {
                 throw new IllegalArgumentException(
-                        "semantic agent success details are invalid"
+                    "semantic agent success details are invalid"
                 );
             }
         }
     }
 
     record FailureDetails(
-            String failureCode,
-            boolean retryable,
-            TokenUsage usage
+        String failureCode,
+        boolean retryable,
+        TokenUsage usage
     ) {
 
         public FailureDetails {
             if (failureCode == null
-                    || !failureCode.matches("[A-Z][A-Z0-9_]{0,79}")) {
+                || !failureCode.matches("[A-Z][A-Z0-9_]{0,79}")) {
                 throw new IllegalArgumentException(
-                        "semantic agent failure code is invalid"
+                    "semantic agent failure code is invalid"
                 );
             }
             Objects.requireNonNull(usage, "usage");
@@ -156,25 +156,25 @@ public interface PushSemanticAgentInvoker {
     }
 
     record TokenUsage(
-            int inputTokens,
-            int outputTokens,
-            boolean confirmed
+        int inputTokens,
+        int outputTokens,
+        boolean confirmed
     ) {
 
         public TokenUsage {
             if (inputTokens < 0
-                    || outputTokens < 0
-                    || !confirmed
-                    && (inputTokens != 0 || outputTokens != 0)) {
+                || outputTokens < 0
+                || !confirmed
+                && (inputTokens != 0 || outputTokens != 0)) {
                 throw new IllegalArgumentException(
-                        "semantic agent usage is invalid"
+                    "semantic agent usage is invalid"
                 );
             }
         }
 
         public static TokenUsage confirmed(
-                int inputTokens,
-                int outputTokens
+            int inputTokens,
+            int outputTokens
         ) {
             return new TokenUsage(inputTokens, outputTokens, true);
         }
@@ -193,7 +193,7 @@ public interface PushSemanticAgentInvoker {
     private static void hash(String value, String field) {
         if (value == null || !value.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    field + " must be lowercase SHA-256"
+                field + " must be lowercase SHA-256"
             );
         }
     }

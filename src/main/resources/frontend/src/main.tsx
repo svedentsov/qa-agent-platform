@@ -62,9 +62,9 @@ import {
     PushProfileBuilderPage,
     PushEvaluatorDetailPage,
     PushEvaluatorLibraryPage,
-    PushEvaluatorTemplatesPage,
     PushDictionariesPage,
     PushOperationalDashboardPage,
+    PushOperationsOverviewPage,
     PushPersonalizationLabPage,
     PushQualityPage,
     PushQualityRowPage,
@@ -146,12 +146,14 @@ const routes: AppRoute[] = [
     {path: '/ai-agent-testing', PageComponent: AIAgentTestingPage},
     {path: '/ai-agent-testing/push-quality/profiles', PageComponent: PushProfileBuilderPage},
     {path: '/ai-agent-testing/push-quality/evaluators', PageComponent: PushEvaluatorLibraryPage},
-    {path: '/ai-agent-testing/push-quality/templates', PageComponent: PushEvaluatorTemplatesPage},
+    {path: '/ai-agent-testing/push-quality/templates', PageComponent: PushEvaluatorLibraryPage},
     {path: '/ai-agent-testing/push-quality/operations', PageComponent: PushOperationalDashboardPage},
+    {path: '/ai-agent-testing/push-quality/overview', PageComponent: PushOperationsOverviewPage},
+    {path: '/ai-agent-testing/push-quality/audits', PageComponent: PushQualityPage},
     {path: '/ai-agent-testing/push-quality/personalization', PageComponent: PushPersonalizationLabPage},
     {path: '/ai-agent-testing/push-quality/references', PageComponent: PushReferenceSnapshotsPage},
     {path: '/ai-agent-testing/push-quality/dictionaries', PageComponent: PushDictionariesPage},
-    {path: '/ai-agent-testing/push-quality', PageComponent: PushQualityPage},
+    {path: '/ai-agent-testing/push-quality', PageComponent: PushOperationsOverviewPage},
     {path: '/agents/builder', PageComponent: AgentBuilderPage},
     {path: '/agents', PageComponent: AgentsPage},
     {path: '/agent-history', PageComponent: AgentHistoryPage},
@@ -373,7 +375,7 @@ const PageRouter = () => {
     }
 
     const pushRunMatch = pathname.match(
-        /^\/ai-agent-testing\/push-quality\/(?!(?:dictionaries|evaluators|operations|personalization|profiles|references|templates)$)([^/]+)$/,
+        /^\/ai-agent-testing\/push-quality\/(?!(?:audits|dictionaries|evaluators|operations|overview|personalization|profiles|references|templates)$)([^/]+)$/,
     );
     if (pushRunMatch) {
         return (

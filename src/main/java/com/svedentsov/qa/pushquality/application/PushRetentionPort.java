@@ -19,27 +19,27 @@ public interface PushRetentionPort {
     Mono<SyncResult> syncDueWork(Instant callerObservedAt, int limit);
 
     Mono<List<ClaimedWork>> claimBatch(
-            String leaseOwner,
-            Instant callerObservedAt,
-            Duration leaseDuration,
-            int limit
+        String leaseOwner,
+        Instant callerObservedAt,
+        Duration leaseDuration,
+        int limit
     );
 
     default Mono<ClaimedWork> claimNext(
-            String leaseOwner,
-            Instant callerObservedAt,
-            Duration leaseDuration
+        String leaseOwner,
+        Instant callerObservedAt,
+        Duration leaseDuration
     ) {
         return claimBatch(leaseOwner, callerObservedAt, leaseDuration, 1)
-                .flatMap(claimed -> claimed.isEmpty()
-                        ? Mono.empty()
-                        : Mono.just(claimed.getFirst()));
+            .flatMap(claimed -> claimed.isEmpty()
+                ? Mono.empty()
+                : Mono.just(claimed.getFirst()));
     }
 
     Mono<Boolean> renewLease(
-            ClaimedWork work,
-            Instant callerObservedAt,
-            Duration leaseDuration
+        ClaimedWork work,
+        Instant callerObservedAt,
+        Duration leaseDuration
     );
 
     Mono<PushWorkerLeaseMetricsPort.QueueSnapshot> queueSnapshot();
@@ -47,49 +47,49 @@ public interface PushRetentionPort {
     Mono<ResourceCoordinates> loadResourceCoordinates(ClaimedWork work);
 
     Mono<Boolean> expireClaimedRunSource(
-            ClaimedWork work,
-            Instant callerObservedAt
+        ClaimedWork work,
+        Instant callerObservedAt
     );
 
     Mono<Boolean> expireClaimedResource(
-            ClaimedWork work,
-            Instant callerObservedAt
+        ClaimedWork work,
+        Instant callerObservedAt
     );
 
     Mono<NormalizedRowPage> loadNormalizedRowIds(
-            ClaimedWork work,
-            long afterRowNumber,
-            int limit
+        ClaimedWork work,
+        long afterRowNumber,
+        int limit
     );
 
     Mono<Boolean> checkpoint(
-            ClaimedWork work,
-            WorkPhase phase,
-            long cursor,
-            Instant callerObservedAt,
-            Duration renewedLeaseDuration
+        ClaimedWork work,
+        WorkPhase phase,
+        long cursor,
+        Instant callerObservedAt,
+        Duration renewedLeaseDuration
     );
 
     Mono<Boolean> finalizeClaimedDeletion(
-            ClaimedWork work,
-            Instant callerObservedAt
+        ClaimedWork work,
+        Instant callerObservedAt
     );
 
     Mono<Boolean> complete(ClaimedWork work, Instant callerObservedAt);
 
     Mono<Boolean> retry(
-            ClaimedWork work,
-            String failureCode,
-            Duration delay,
-            Instant callerObservedAt
+        ClaimedWork work,
+        String failureCode,
+        Duration delay,
+        Instant callerObservedAt
     );
 
     Mono<Boolean> runExists(UUID projectId, UUID runId);
 
     Mono<Boolean> isStagingLeaseActive(
-            UUID projectId,
-            UUID runId,
-            UUID leaseToken
+        UUID projectId,
+        UUID runId,
+        UUID leaseToken
     );
 
     /**
@@ -97,8 +97,8 @@ public interface PushRetentionPort {
      * means another worker owns the unexpired scan lease.
      */
     Mono<OrphanScanClaim> claimOrphanScan(
-            String leaseOwner,
-            Duration leaseDuration
+        String leaseOwner,
+        Duration leaseDuration
     );
 
     /**
@@ -106,8 +106,8 @@ public interface PushRetentionPort {
      * A {@code null} continuation wraps the deterministic traversal.
      */
     Mono<Boolean> checkpointOrphanScan(
-            OrphanScanClaim claim,
-            ArtifactOrphanCursor nextExclusive
+        OrphanScanClaim claim,
+        ArtifactOrphanCursor nextExclusive
     );
 
     /**
@@ -118,30 +118,30 @@ public interface PushRetentionPort {
     Mono<Instant> databaseTime();
 
     record OrphanScanClaim(
-            String leaseOwner,
-            UUID leaseToken,
-            Instant leaseExpiresAt,
-            Instant databaseObservedAt,
-            ArtifactOrphanCursor afterExclusive
+        String leaseOwner,
+        UUID leaseToken,
+        Instant leaseExpiresAt,
+        Instant databaseObservedAt,
+        ArtifactOrphanCursor afterExclusive
     ) {
 
         public OrphanScanClaim {
             if (leaseOwner == null
-                    || leaseOwner.isBlank()
-                    || leaseOwner.length() > 160) {
+                || leaseOwner.isBlank()
+                || leaseOwner.length() > 160) {
                 throw new IllegalArgumentException(
-                        "Orphan scan leaseOwner is required and bounded"
+                    "Orphan scan leaseOwner is required and bounded"
                 );
             }
             Objects.requireNonNull(leaseToken, "leaseToken");
             Objects.requireNonNull(leaseExpiresAt, "leaseExpiresAt");
             Objects.requireNonNull(
-                    databaseObservedAt,
-                    "databaseObservedAt"
+                databaseObservedAt,
+                "databaseObservedAt"
             );
             if (!leaseExpiresAt.isAfter(databaseObservedAt)) {
                 throw new IllegalArgumentException(
-                        "Orphan scan lease must expire after database time"
+                    "Orphan scan lease must expire after database time"
                 );
             }
         }

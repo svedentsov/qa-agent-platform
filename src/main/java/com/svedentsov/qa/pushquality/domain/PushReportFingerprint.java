@@ -21,7 +21,6 @@ import static com.svedentsov.qa.pushquality.domain.PushExportContracts.ANNOTATED
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.CORRECTED_CSV_SCHEMA_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.FORMULA_ESCAPE_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.NO_FORMULA_ESCAPE_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushExportContracts.STRUCTURED_JSON_SCHEMA_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushExportContracts.SUMMARY_TEXT_SCHEMA_VERSION;
 
 /**
@@ -37,23 +36,23 @@ public final class PushReportFingerprint {
     }
 
     public static String selectionFingerprint(
-            UUID projectId,
-            UUID runId,
-            List<PushExportContracts.ExportSelection> selections
+        UUID projectId,
+        UUID runId,
+        List<PushExportContracts.ExportSelection> selections
     ) {
         MessageDigest digest = sha256();
         value(digest, "push-export-selection-v1");
         value(digest, projectId);
         value(digest, runId);
         List<PushExportContracts.ExportSelection> ordered =
-                (selections == null ? List.<PushExportContracts.ExportSelection>of() : selections)
-                        .stream()
-                        .sorted(Comparator
-                                .comparing(PushExportContracts.ExportSelection::rowId)
-                                .thenComparing(
-                                        PushExportContracts.ExportSelection::rowEvaluationId
-                                ))
-                        .toList();
+            (selections == null ? List.<PushExportContracts.ExportSelection>of() : selections)
+                .stream()
+                .sorted(Comparator
+                    .comparing(PushExportContracts.ExportSelection::rowId)
+                    .thenComparing(
+                        PushExportContracts.ExportSelection::rowEvaluationId
+                    ))
+                .toList();
         integer(digest, ordered.size());
         ordered.forEach(selection -> {
             value(digest, selection.rowId());
@@ -63,51 +62,51 @@ public final class PushReportFingerprint {
     }
 
     public static String reportFingerprint(
-            ExportType type,
-            ExportRunContext context,
-            List<ExportRow> rows,
-            List<CorrectedSelection> selections,
-            String selectionFingerprint
+        ExportType type,
+        ExportRunContext context,
+        List<ExportRow> rows,
+        List<CorrectedSelection> selections,
+        String selectionFingerprint
     ) {
         Accumulator accumulator = accumulator(
-                type,
-                context,
-                selections,
-                selectionFingerprint
+            type,
+            context,
+            selections,
+            selectionFingerprint
         );
         rows.stream()
-                .sorted(Comparator.comparingInt(ExportRow::rowNumber))
-                .forEach(accumulator::accept);
+            .sorted(Comparator.comparingInt(ExportRow::rowNumber))
+            .forEach(accumulator::accept);
         return accumulator.finish();
     }
 
     public static Accumulator accumulator(
-            ExportType type,
-            ExportRunContext context,
-            List<CorrectedSelection> selections,
-            String selectionFingerprint
+        ExportType type,
+        ExportRunContext context,
+        List<CorrectedSelection> selections,
+        String selectionFingerprint
     ) {
         return new Accumulator(
-                type,
-                context,
-                selections,
-                selectionFingerprint,
-                null,
-                context.totalRows()
+            type,
+            context,
+            selections,
+            selectionFingerprint,
+            null,
+            context.totalRows()
         );
     }
 
     public static Accumulator accumulator(
-            ExportType type,
-            PushExportContracts.ExportSnapshot snapshot
+        ExportType type,
+        PushExportContracts.ExportSnapshot snapshot
     ) {
         return new Accumulator(
-                type,
-                snapshot.context(),
-                snapshot.correctedSelections(),
-                snapshot.selectionFingerprint(),
-                snapshot.rowSelection(),
-                snapshot.selectedRowCount()
+            type,
+            snapshot.context(),
+            snapshot.correctedSelections(),
+            snapshot.selectionFingerprint(),
+            snapshot.rowSelection(),
+            snapshot.selectedRowCount()
         );
     }
 
@@ -122,37 +121,37 @@ public final class PushReportFingerprint {
         private boolean finished;
 
         private Accumulator(
-                ExportType type,
-                ExportRunContext context,
-                List<CorrectedSelection> selections,
-                String selectionFingerprint,
-                PushMetricContracts.SnapshotSelection rowSelection,
-                int expectedRows
+            ExportType type,
+            ExportRunContext context,
+            List<CorrectedSelection> selections,
+            String selectionFingerprint,
+            PushMetricContracts.SnapshotSelection rowSelection,
+            int expectedRows
         ) {
             this.context = java.util.Objects.requireNonNull(
-                    context,
-                    "context"
+                context,
+                "context"
             );
             if (expectedRows < 0 || expectedRows > context.totalRows()) {
                 throw new IllegalArgumentException(
-                        "expected export row count is invalid"
+                    "expected export row count is invalid"
                 );
             }
             this.expectedRows = expectedRows;
             java.util.Objects.requireNonNull(type, "type");
             if (selectionFingerprint == null
-                    || !selectionFingerprint.matches("[0-9a-f]{64}")) {
+                || !selectionFingerprint.matches("[0-9a-f]{64}")) {
                 throw new IllegalArgumentException(
-                        "selectionFingerprint must be lowercase SHA-256"
+                    "selectionFingerprint must be lowercase SHA-256"
                 );
             }
             for (CorrectedSelection selection :
-                    selections == null
-                            ? List.<CorrectedSelection>of()
-                            : selections) {
+                selections == null
+                    ? List.<CorrectedSelection>of()
+                    : selections) {
                 if (corrected.put(selection.rowId(), selection) != null) {
                     throw new IllegalArgumentException(
-                            "Corrected export selection contains duplicate rows"
+                        "Corrected export selection contains duplicate rows"
                     );
                 }
             }
@@ -161,15 +160,14 @@ public final class PushReportFingerprint {
             value(digest, switch (type) {
                 case ANNOTATED_CSV -> ANNOTATED_CSV_SCHEMA_VERSION;
                 case CORRECTED_CSV -> CORRECTED_CSV_SCHEMA_VERSION;
-                case STRUCTURED_JSON -> STRUCTURED_JSON_SCHEMA_VERSION;
                 case SUMMARY_TEXT -> SUMMARY_TEXT_SCHEMA_VERSION;
             });
             value(
-                    digest,
-                    type == ExportType.ANNOTATED_CSV
-                            || type == ExportType.CORRECTED_CSV
-                            ? FORMULA_ESCAPE_VERSION
-                            : NO_FORMULA_ESCAPE_VERSION
+                digest,
+                type == ExportType.ANNOTATED_CSV
+                    || type == ExportType.CORRECTED_CSV
+                    ? FORMULA_ESCAPE_VERSION
+                    : NO_FORMULA_ESCAPE_VERSION
             );
             value(digest, context.projectId());
             value(digest, context.runId());
@@ -194,13 +192,13 @@ public final class PushReportFingerprint {
         public void accept(ExportRow row) {
             if (finished) {
                 throw new IllegalStateException(
-                        "Report fingerprint is already complete"
+                    "Report fingerprint is already complete"
                 );
             }
             java.util.Objects.requireNonNull(row, "row");
             if (row.rowNumber() <= lastRowNumber) {
                 throw new IllegalArgumentException(
-                        "Export rows must have unique ascending row numbers"
+                    "Export rows must have unique ascending row numbers"
                 );
             }
             lastRowNumber = row.rowNumber();
@@ -210,89 +208,69 @@ public final class PushReportFingerprint {
             value(digest, row.originRowId());
             integer(digest, row.rowNumber());
             value(
-                    digest,
-                    selection == null ? row.rowEvaluationId() : selection.rowEvaluationId()
+                digest,
+                selection == null ? row.rowEvaluationId() : selection.rowEvaluationId()
             );
             value(
-                    digest,
-                    selection == null ? null : selection.contentRevisionId()
+                digest,
+                selection == null ? null : selection.contentRevisionId()
             );
             value(
-                    digest,
-                    selection == null ? row.contentHash() : selection.contentHash()
+                digest,
+                selection == null ? row.contentHash() : selection.contentHash()
             );
             value(
-                    digest,
-                    selection == null ? row.systemVerdict() : selection.systemVerdict()
+                digest,
+                selection == null ? row.systemVerdict() : selection.systemVerdict()
             );
             value(digest, selection == null ? row.effectiveVerdict() : null);
             decimal(
-                    digest,
-                    selection == null ? row.qualityScore() : selection.qualityScore()
+                digest,
+                selection == null ? row.qualityScore() : selection.qualityScore()
             );
             value(
-                    digest,
-                    selection == null ? row.maximumSeverity() : selection.maximumSeverity()
+                digest,
+                selection == null ? row.maximumSeverity() : selection.maximumSeverity()
             );
             values(
-                    digest,
-                    selection == null ? row.issueCodes() : selection.issueCodes()
+                digest,
+                selection == null ? row.issueCodes() : selection.issueCodes()
+            );
+            value(
+                digest,
+                selection == null ? row.evidenceJson() : null
             );
             values(
-                    digest,
-                    selection == null
-                            ? row.recommendationCodes()
-                            : selection.recommendationCodes()
+                digest,
+                selection == null ? row.claimTypes() : List.of()
             );
             value(
-                    digest,
-                    selection == null ? row.evidenceJson() : null
-            );
-            value(
-                    digest,
-                    selection == null ? row.recommendationSummary() : null
-            );
-            value(
-                    digest,
-                    selection == null ? row.remediationsJson() : null
-            );
-            values(
-                    digest,
-                    selection == null ? row.claimTypes() : List.of()
-            );
-            value(
-                    digest,
-                    selection == null ? row.clusterId() : null
+                digest,
+                selection == null ? row.clusterId() : null
             );
             integer(
-                    digest,
-                    selection == null && row.requiresHumanReview() ? 1 : 0
+                digest,
+                selection == null && row.requiresHumanReview() ? 1 : 0
             );
             integer(
-                    digest,
-                    selection == null ? row.profileVersion() : selection.profileVersion()
+                digest,
+                selection == null ? row.profileVersion() : selection.profileVersion()
             );
             value(
-                    digest,
-                    selection == null ? row.ruleVersion() : selection.ruleVersion()
+                digest,
+                selection == null ? row.ruleVersion() : selection.ruleVersion()
             );
             value(
-                    digest,
-                    selection == null
-                            ? row.modelCapabilityProfileVersion()
-                            : selection.modelCapabilityProfileVersion()
+                digest,
+                selection == null
+                    ? row.modelCapabilityProfileVersion()
+                    : selection.modelCapabilityProfileVersion()
             );
             value(
-                    digest,
-                    selection == null
-                            ? row.modelFingerprint()
-                            : selection.modelFingerprint()
-            );
-            value(
-                    digest,
-                    selection == null
-                            ? row.recommendationPolicyVersion()
-                            : selection.recommendationPolicyVersion()
+                digest,
+                selection == null
+                    ? row.modelFingerprint()
+                    : selection.modelFingerprint()
             );
             if (row.evaluatorResultsJson() != null) {
                 value(digest, "EVALUATOR_RESULTS_V1");
@@ -303,13 +281,13 @@ public final class PushReportFingerprint {
         public String finish() {
             if (finished) {
                 throw new IllegalStateException(
-                        "Report fingerprint is already complete"
+                    "Report fingerprint is already complete"
                 );
             }
             finished = true;
             if (rowCount != expectedRows || !corrected.isEmpty()) {
                 throw new IllegalStateException(
-                        "Export fingerprint row coverage is incomplete"
+                    "Export fingerprint row coverage is incomplete"
                 );
             }
             return hex(digest);

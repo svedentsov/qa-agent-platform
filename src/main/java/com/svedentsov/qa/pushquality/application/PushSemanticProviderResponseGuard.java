@@ -29,64 +29,64 @@ public final class PushSemanticProviderResponseGuard {
     private static final int MAX_PROVIDER_ENVELOPE_BYTES = 262_144;
     private static final int MAX_FINAL_OUTPUT_BYTES = 131_072;
     private static final Set<String> TOOL_CHANNEL_FIELDS = Set.of(
-            "toolcalls",
-            "toolcall",
-            "tools",
-            "functioncall",
-            "functioncalls",
-            "function",
-            "functions"
+        "toolcalls",
+        "toolcall",
+        "tools",
+        "functioncall",
+        "functioncalls",
+        "function",
+        "functions"
     );
     private static final Set<String> REASONING_CHANNEL_FIELDS = Set.of(
-            "thinking",
-            "reasoning",
-            "analysis"
+        "thinking",
+        "reasoning",
+        "analysis"
     );
     private static final Set<String> PARALLEL_FINAL_FIELDS = Set.of(
-            "response",
-            "output",
-            "outputtext",
-            "choices"
+        "response",
+        "output",
+        "outputtext",
+        "choices"
     );
     private static final Set<String> ALLOWED_ROOT_FIELDS = Set.of(
-            "model",
-            "created_at",
-            "message",
-            "done",
-            "done_reason",
-            "total_duration",
-            "load_duration",
-            "prompt_eval_count",
-            "prompt_eval_duration",
-            "eval_count",
-            "eval_duration",
-            "thinking",
-            "reasoning",
-            "analysis"
+        "model",
+        "created_at",
+        "message",
+        "done",
+        "done_reason",
+        "total_duration",
+        "load_duration",
+        "prompt_eval_count",
+        "prompt_eval_duration",
+        "eval_count",
+        "eval_duration",
+        "thinking",
+        "reasoning",
+        "analysis"
     );
     private static final Set<String> ALLOWED_MESSAGE_FIELDS = Set.of(
-            "role",
-            "content",
-            "thinking",
-            "reasoning",
-            "analysis"
+        "role",
+        "content",
+        "thinking",
+        "reasoning",
+        "analysis"
     );
     private static final Set<String> NUMERIC_TELEMETRY_FIELDS = Set.of(
-            "total_duration",
-            "load_duration",
-            "prompt_eval_count",
-            "prompt_eval_duration",
-            "eval_count",
-            "eval_duration"
+        "total_duration",
+        "load_duration",
+        "prompt_eval_count",
+        "prompt_eval_duration",
+        "eval_count",
+        "eval_duration"
     );
     private static final ObjectMapper STRICT_JSON =
-            JsonMapper.builder()
-                    .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-                    .enable(
-                            DeserializationFeature
-                                    .FAIL_ON_TRAILING_TOKENS
-                    )
-                    .build();
+        JsonMapper.builder()
+            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+            .enable(
+                DeserializationFeature
+                    .FAIL_ON_TRAILING_TOKENS
+            )
+            .build();
 
     /**
      * Captures only complete, strictly parsed token counters. Security and
@@ -94,7 +94,7 @@ public final class PushSemanticProviderResponseGuard {
      * rejected response cannot erase already trustworthy usage evidence.
      */
     public ProviderUsageTelemetry captureUsage(
-            String rawProviderEnvelope
+        String rawProviderEnvelope
     ) {
         try {
             JsonNode root = parse(rawProviderEnvelope);
@@ -104,12 +104,12 @@ public final class PushSemanticProviderResponseGuard {
             JsonNode input = root.get("prompt_eval_count");
             JsonNode output = root.get("eval_count");
             if (!validTokenCounter(input)
-                    || !validTokenCounter(output)) {
+                || !validTokenCounter(output)) {
                 return ProviderUsageTelemetry.unavailable();
             }
             return ProviderUsageTelemetry.confirmed(
-                    (int) input.asLong(),
-                    (int) output.asLong()
+                (int) input.asLong(),
+                (int) output.asLong()
             );
         } catch (ProviderResponseRejectedException ignored) {
             return ProviderUsageTelemetry.unavailable();
@@ -118,25 +118,25 @@ public final class PushSemanticProviderResponseGuard {
 
     private static boolean validTokenCounter(JsonNode value) {
         return value != null
-                && value.isIntegralNumber()
-                && value.canConvertToLong()
-                && value.asLong() >= 0
-                && value.asLong() <= Integer.MAX_VALUE;
+            && value.isIntegralNumber()
+            && value.canConvertToLong()
+            && value.asLong() >= 0
+            && value.asLong() <= Integer.MAX_VALUE;
     }
 
     public GuardedStructuredOutput inspectPinnedOllama(
-            SecuredRequest securedRequest,
-            String rawProviderEnvelope
+        SecuredRequest securedRequest,
+        String rawProviderEnvelope
     ) {
         if (securedRequest == null) {
             throw rejected(
-                    ResponseViolation.REQUEST_CAPABILITY_MISSING
+                ResponseViolation.REQUEST_CAPABILITY_MISSING
             );
         }
         JsonNode root = parse(rawProviderEnvelope);
         if (!root.isObject()) {
             throw rejected(
-                    ResponseViolation.PROVIDER_ENVELOPE_INVALID
+                ResponseViolation.PROVIDER_ENVELOPE_INVALID
             );
         }
         if (root.has("error")) {
@@ -146,83 +146,83 @@ public final class PushSemanticProviderResponseGuard {
             throw rejected(ResponseViolation.TOOL_CHANNEL_PRESENT);
         }
         boolean reasoningDiscarded = containsField(
-                root,
-                REASONING_CHANNEL_FIELDS
+            root,
+            REASONING_CHANNEL_FIELDS
         );
         if (containsRootField(root, PARALLEL_FINAL_FIELDS)) {
             throw rejected(
-                    ResponseViolation.NON_FINAL_CHANNEL_PRESENT
+                ResponseViolation.NON_FINAL_CHANNEL_PRESENT
             );
         }
         requireAllowedFields(root, ALLOWED_ROOT_FIELDS);
         JsonNode model = root.get("model");
         if (model == null
-                || !model.isTextual()
-                || !securedRequest.requestOptions()
-                .modelName()
-                .equals(model.asText())) {
+            || !model.isTextual()
+            || !securedRequest.requestOptions()
+            .modelName()
+            .equals(model.asText())) {
             throw rejected(ResponseViolation.MODEL_MISMATCH);
         }
         validateTelemetry(root);
         if (!root.path("done").isBoolean()
-                || !root.path("done").asBoolean()) {
+            || !root.path("done").asBoolean()) {
             throw rejected(
-                    ResponseViolation.CONTINUATION_PRESENT
+                ResponseViolation.CONTINUATION_PRESENT
             );
         }
         JsonNode doneReason = root.get("done_reason");
         if (doneReason != null
-                && doneReason.isTextual()
-                && "length".equals(doneReason.asText())) {
+            && doneReason.isTextual()
+            && "length".equals(doneReason.asText())) {
             throw rejected(
-                    ResponseViolation.GENERATION_LIMIT_REACHED
+                ResponseViolation.GENERATION_LIMIT_REACHED
             );
         }
         if (doneReason != null
-                && (!doneReason.isTextual()
-                || !"stop".equals(doneReason.asText()))) {
+            && (!doneReason.isTextual()
+            || !"stop".equals(doneReason.asText()))) {
             throw rejected(
-                    ResponseViolation.DONE_REASON_INVALID
+                ResponseViolation.DONE_REASON_INVALID
             );
         }
         JsonNode message = root.path("message");
         if (!message.isObject()
-                || !"assistant".equals(message.path("role").asText())) {
+            || !"assistant".equals(message.path("role").asText())) {
             throw rejected(
-                    ResponseViolation.FINAL_MESSAGE_INVALID
+                ResponseViolation.FINAL_MESSAGE_INVALID
             );
         }
         requireAllowedFields(message, ALLOWED_MESSAGE_FIELDS);
         JsonNode content = message.get("content");
         if (content == null || !content.isTextual()) {
             throw rejected(
-                    ResponseViolation.FINAL_CONTENT_INVALID
+                ResponseViolation.FINAL_CONTENT_INVALID
             );
         }
         String output = content.asText();
         if (output.isBlank()) {
             throw rejected(
-                    reasoningDiscarded
-                            ? ResponseViolation
-                            .FINAL_CONTENT_EMPTY_AFTER_REASONING
-                            : ResponseViolation.FINAL_CONTENT_EMPTY
+                reasoningDiscarded
+                    ? ResponseViolation
+                      .FINAL_CONTENT_EMPTY_AFTER_REASONING
+                    : ResponseViolation.FINAL_CONTENT_EMPTY
             );
         }
         if (output.getBytes(StandardCharsets.UTF_8).length
-                > MAX_FINAL_OUTPUT_BYTES) {
+            > MAX_FINAL_OUTPUT_BYTES) {
             throw rejected(
-                    ResponseViolation.FINAL_CONTENT_TOO_LARGE
+                ResponseViolation.FINAL_CONTENT_TOO_LARGE
             );
         }
         return new GuardedStructuredOutput(
-                securedRequest.taskType(),
-                securedRequest.securedRequestDigest(),
-                output,
-                digest(output),
-                reasoningDiscarded,
-                telemetryInt(root, "prompt_eval_count"),
-                telemetryInt(root, "eval_count"),
-                telemetryLong(root, "total_duration")
+            securedRequest.taskType(),
+            securedRequest.securedRequestDigest(),
+            output,
+            digest(output),
+            reasoningDiscarded,
+            telemetryInt(root, "prompt_eval_count"),
+            telemetryInt(root, "eval_count"),
+            telemetryLong(root, "total_duration")
         );
     }
 
@@ -234,7 +234,7 @@ public final class PushSemanticProviderResponseGuard {
         long parsed = value.asLong();
         if (parsed > Integer.MAX_VALUE) {
             throw rejected(
-                    ResponseViolation.PROVIDER_ENVELOPE_INVALID
+                ResponseViolation.PROVIDER_ENVELOPE_INVALID
             );
         }
         return (int) parsed;
@@ -247,26 +247,26 @@ public final class PushSemanticProviderResponseGuard {
 
     private static JsonNode parse(String rawProviderEnvelope) {
         if (rawProviderEnvelope == null
-                || rawProviderEnvelope.isBlank()
-                || rawProviderEnvelope
-                .getBytes(StandardCharsets.UTF_8).length
-                > MAX_PROVIDER_ENVELOPE_BYTES) {
+            || rawProviderEnvelope.isBlank()
+            || rawProviderEnvelope
+            .getBytes(StandardCharsets.UTF_8).length
+            > MAX_PROVIDER_ENVELOPE_BYTES) {
             throw rejected(
-                    ResponseViolation.PROVIDER_ENVELOPE_INVALID
+                ResponseViolation.PROVIDER_ENVELOPE_INVALID
             );
         }
         try {
             return STRICT_JSON.readTree(rawProviderEnvelope);
         } catch (JsonProcessingException exception) {
             throw rejected(
-                    ResponseViolation.PROVIDER_ENVELOPE_INVALID
+                ResponseViolation.PROVIDER_ENVELOPE_INVALID
             );
         }
     }
 
     private static boolean containsRootField(
-            JsonNode root,
-            Set<String> forbidden
+        JsonNode root,
+        Set<String> forbidden
     ) {
         var fields = root.fieldNames();
         while (fields.hasNext()) {
@@ -278,13 +278,13 @@ public final class PushSemanticProviderResponseGuard {
     }
 
     private static boolean containsField(
-            JsonNode node,
+        JsonNode node,
         Set<String> forbidden
     ) {
         if (node.isObject()) {
             for (var field : node.properties()) {
                 if (forbidden.contains(normalize(field.getKey()))
-                        || containsField(field.getValue(), forbidden)) {
+                    || containsField(field.getValue(), forbidden)) {
                     return true;
                 }
             }
@@ -301,14 +301,14 @@ public final class PushSemanticProviderResponseGuard {
     }
 
     private static void requireAllowedFields(
-            JsonNode object,
-            Set<String> allowed
+        JsonNode object,
+        Set<String> allowed
     ) {
         var fields = object.fieldNames();
         while (fields.hasNext()) {
             if (!allowed.contains(fields.next())) {
                 throw rejected(
-                        ResponseViolation.PROVIDER_ENVELOPE_INVALID
+                    ResponseViolation.PROVIDER_ENVELOPE_INVALID
                 );
             }
         }
@@ -318,17 +318,17 @@ public final class PushSemanticProviderResponseGuard {
         JsonNode createdAt = root.get("created_at");
         if (createdAt != null && !createdAt.isTextual()) {
             throw rejected(
-                    ResponseViolation.PROVIDER_ENVELOPE_INVALID
+                ResponseViolation.PROVIDER_ENVELOPE_INVALID
             );
         }
         for (String field : NUMERIC_TELEMETRY_FIELDS) {
             JsonNode value = root.get(field);
             if (value != null
-                    && (!value.isIntegralNumber()
-                    || !value.canConvertToLong()
-                    || value.asLong() < 0)) {
+                && (!value.isIntegralNumber()
+                || !value.canConvertToLong()
+                || value.asLong() < 0)) {
                 throw rejected(
-                        ResponseViolation.PROVIDER_ENVELOPE_INVALID
+                    ResponseViolation.PROVIDER_ENVELOPE_INVALID
                 );
             }
         }
@@ -336,12 +336,12 @@ public final class PushSemanticProviderResponseGuard {
 
     private static String normalize(String value) {
         return value.replace("-", "")
-                .replace("_", "")
-                .toLowerCase(Locale.ROOT);
+            .replace("_", "")
+            .toLowerCase(Locale.ROOT);
     }
 
     private static ProviderResponseRejectedException rejected(
-            ResponseViolation violation
+        ResponseViolation violation
     ) {
         return new ProviderResponseRejectedException(violation);
     }
@@ -351,14 +351,14 @@ public final class PushSemanticProviderResponseGuard {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
             digest.update(ByteBuffer.allocate(Integer.BYTES)
-                    .putInt(bytes.length)
-                    .array());
+                .putInt(bytes.length)
+                .array());
             digest.update(bytes);
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not fingerprint semantic provider output",
-                    exception
+                "Could not fingerprint semantic provider output",
+                exception
             );
         }
     }
@@ -381,20 +381,20 @@ public final class PushSemanticProviderResponseGuard {
     }
 
     public static final class ProviderResponseRejectedException
-            extends IllegalArgumentException {
+        extends IllegalArgumentException {
 
         private final ResponseViolation violation;
 
         private ProviderResponseRejectedException(
-                ResponseViolation violation
+            ResponseViolation violation
         ) {
             super(
-                    "semantic provider response rejected: "
-                            + violation.name()
+                "semantic provider response rejected: "
+                    + violation.name()
             );
             this.violation = Objects.requireNonNull(
-                    violation,
-                    "violation"
+                violation,
+                "violation"
             );
         }
 
@@ -415,33 +415,33 @@ public final class PushSemanticProviderResponseGuard {
         private final long totalDurationNanos;
 
         private GuardedStructuredOutput(
-                SemanticTaskType taskType,
-                String securedRequestDigest,
-                String structuredOutput,
-                String outputDigest,
-                boolean providerReasoningDiscarded,
-                int inputTokens,
-                int outputTokens,
-                long totalDurationNanos
+            SemanticTaskType taskType,
+            String securedRequestDigest,
+            String structuredOutput,
+            String outputDigest,
+            boolean providerReasoningDiscarded,
+            int inputTokens,
+            int outputTokens,
+            long totalDurationNanos
         ) {
             this.taskType = Objects.requireNonNull(
-                    taskType,
-                    "taskType"
+                taskType,
+                "taskType"
             );
             this.securedRequestDigest = Objects.requireNonNull(
-                    securedRequestDigest,
-                    "securedRequestDigest"
+                securedRequestDigest,
+                "securedRequestDigest"
             );
             this.structuredOutput = Objects.requireNonNull(
-                    structuredOutput,
-                    "structuredOutput"
+                structuredOutput,
+                "structuredOutput"
             );
             this.outputDigest = Objects.requireNonNull(
-                    outputDigest,
-                    "outputDigest"
+                outputDigest,
+                "outputDigest"
             );
             this.providerReasoningDiscarded =
-                    providerReasoningDiscarded;
+                providerReasoningDiscarded;
             this.inputTokens = inputTokens;
             this.outputTokens = outputTokens;
             this.totalDurationNanos = totalDurationNanos;
@@ -482,45 +482,45 @@ public final class PushSemanticProviderResponseGuard {
         @Override
         public String toString() {
             return "GuardedStructuredOutput[taskType="
-                    + taskType
-                    + ", securedRequestDigest="
-                    + securedRequestDigest
-                    + ", outputDigest="
-                    + outputDigest
-                    + ", providerReasoningDiscarded="
-                    + providerReasoningDiscarded
-                    + ", inputTokens=" + inputTokens
-                    + ", outputTokens=" + outputTokens
-                    + ", totalDurationNanos=" + totalDurationNanos
-                    + "]";
+                + taskType
+                + ", securedRequestDigest="
+                + securedRequestDigest
+                + ", outputDigest="
+                + outputDigest
+                + ", providerReasoningDiscarded="
+                + providerReasoningDiscarded
+                + ", inputTokens=" + inputTokens
+                + ", outputTokens=" + outputTokens
+                + ", totalDurationNanos=" + totalDurationNanos
+                + "]";
         }
     }
 
     public record ProviderUsageTelemetry(
-            int inputTokens,
-            int outputTokens,
-            boolean confirmed
+        int inputTokens,
+        int outputTokens,
+        boolean confirmed
     ) {
 
         public ProviderUsageTelemetry {
             if (inputTokens < 0
-                    || outputTokens < 0
-                    || !confirmed
-                    && (inputTokens != 0 || outputTokens != 0)) {
+                || outputTokens < 0
+                || !confirmed
+                && (inputTokens != 0 || outputTokens != 0)) {
                 throw new IllegalArgumentException(
-                        "semantic provider usage telemetry is invalid"
+                    "semantic provider usage telemetry is invalid"
                 );
             }
         }
 
         public static ProviderUsageTelemetry confirmed(
-                int inputTokens,
-                int outputTokens
+            int inputTokens,
+            int outputTokens
         ) {
             return new ProviderUsageTelemetry(
-                    inputTokens,
-                    outputTokens,
-                    true
+                inputTokens,
+                outputTokens,
+                true
             );
         }
 

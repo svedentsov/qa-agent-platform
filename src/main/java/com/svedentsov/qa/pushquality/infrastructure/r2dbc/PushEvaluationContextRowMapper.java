@@ -15,10 +15,8 @@ import io.r2dbc.spi.Row;
 
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REMEDIATION_VERSION;
 
 /**
  * Maps the complete immutable context required by an evaluation stage.
@@ -175,12 +173,7 @@ public final class PushEvaluationContextRowMapper {
                     versions,
                     "modelCapabilityProfileVersion"
                 ),
-                nullableJsonText(versions, "modelFingerprint"),
-                Optional.ofNullable(nullableJsonText(
-                        versions,
-                        "recommendationPolicyVersion"
-                    ))
-                    .orElse(REMEDIATION_VERSION)
+                nullableJsonText(versions, "modelFingerprint")
             ),
             profileRuntime(snapshot)
         );

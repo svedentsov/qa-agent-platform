@@ -18,10 +18,10 @@ import java.util.HexFormat;
  */
 @Component
 public final class PushDashboardTokenCodec
-        implements PushDashboardTokenPort {
+    implements PushDashboardTokenPort {
 
     private static final byte[] DOMAIN =
-            "push-dashboard-snapshot-v1\0".getBytes(StandardCharsets.US_ASCII);
+        "push-dashboard-snapshot-v1\0".getBytes(StandardCharsets.US_ASCII);
 
     private final PushQualityStorageProperties storage;
 
@@ -30,67 +30,67 @@ public final class PushDashboardTokenCodec
     }
 
     public String token(
-            SnapshotIdentity identity,
-            Instant expiresAt
+        SnapshotIdentity identity,
+        Instant expiresAt
     ) {
         if (expiresAt == null) {
             throw new IllegalArgumentException(
-                    "Push dashboard snapshot expiry is required"
+                "Push dashboard snapshot expiry is required"
             );
         }
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(
-                    storage.requireEncryptionKey(),
-                    "HmacSHA256"
+                storage.requireEncryptionKey(),
+                "HmacSHA256"
             ));
             mac.update(DOMAIN);
             byte[] expiry = ByteBuffer.allocate(Long.BYTES)
-                    .putLong(expiresAt.toEpochMilli())
-                    .array();
+                .putLong(expiresAt.toEpochMilli())
+                .array();
             mac.update(expiry);
             byte[] signed = mac.doFinal(identity.canonicalIdentity()
-                    .getBytes(StandardCharsets.UTF_8));
+                .getBytes(StandardCharsets.UTF_8));
             ByteBuffer token = ByteBuffer.allocate(
-                    expiry.length + signed.length
+                expiry.length + signed.length
             );
             token.put(expiry).put(signed);
             return Base64.getUrlEncoder()
-                    .withoutPadding()
-                    .encodeToString(token.array());
+                .withoutPadding()
+                .encodeToString(token.array());
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not create Push dashboard snapshot token",
-                    exception
+                "Could not create Push dashboard snapshot token",
+                exception
             );
         }
     }
 
     public String hash(String rawToken) {
         if (rawToken == null
-                || !rawToken.matches("[A-Za-z0-9_-]{54}")) {
+            || !rawToken.matches("[A-Za-z0-9_-]{54}")) {
             throw new IllegalArgumentException(
-                    "Push dashboard snapshot token is invalid"
+                "Push dashboard snapshot token is invalid"
             );
         }
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(digest.digest(
-                    rawToken.getBytes(StandardCharsets.US_ASCII)
+                rawToken.getBytes(StandardCharsets.US_ASCII)
             ));
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not hash Push dashboard snapshot token",
-                    exception
+                "Could not hash Push dashboard snapshot token",
+                exception
             );
         }
     }
 
     public Instant embeddedExpiry(String rawToken) {
         if (rawToken == null
-                || !rawToken.matches("[A-Za-z0-9_-]{54}")) {
+            || !rawToken.matches("[A-Za-z0-9_-]{54}")) {
             throw new IllegalArgumentException(
-                    "Push dashboard snapshot token is invalid"
+                "Push dashboard snapshot token is invalid"
             );
         }
         byte[] decoded;
@@ -98,17 +98,17 @@ public final class PushDashboardTokenCodec
             decoded = Base64.getUrlDecoder().decode(rawToken);
         } catch (IllegalArgumentException error) {
             throw new IllegalArgumentException(
-                    "Push dashboard snapshot token is invalid",
-                    error
+                "Push dashboard snapshot token is invalid",
+                error
             );
         }
         if (decoded.length != Long.BYTES + 32) {
             throw new IllegalArgumentException(
-                    "Push dashboard snapshot token is invalid"
+                "Push dashboard snapshot token is invalid"
             );
         }
         return Instant.ofEpochMilli(
-                ByteBuffer.wrap(decoded).getLong()
+            ByteBuffer.wrap(decoded).getLong()
         );
     }
 }

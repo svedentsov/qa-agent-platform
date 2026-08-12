@@ -1145,10 +1145,6 @@ public final class PushEvaluationApplicationService {
             required.modelCapabilityProfileVersion()
         );
         versions.put("modelFingerprint", required.modelFingerprint());
-        versions.put(
-            "recommendationPolicyVersion",
-            required.recommendationPolicyVersion()
-        );
         return java.util.Collections.unmodifiableMap(versions);
     }
 

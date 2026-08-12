@@ -5,13 +5,15 @@ import reactor.core.publisher.Mono;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Application boundary for redacted lifecycle telemetry. */
+/**
+ * Application boundary for redacted lifecycle telemetry.
+ */
 public interface PushQualityTelemetryPort {
 
     default <T> Mono<T> observe(
-            Operation operation,
-            DiagnosticContext diagnostic,
-            Mono<T> work
+        Operation operation,
+        DiagnosticContext diagnostic,
+        Mono<T> work
     ) {
         Objects.requireNonNull(operation, "operation");
         Objects.requireNonNull(diagnostic, "diagnostic");
@@ -19,7 +21,8 @@ public interface PushQualityTelemetryPort {
     }
 
     static PushQualityTelemetryPort noop() {
-        return new PushQualityTelemetryPort() { };
+        return new PushQualityTelemetryPort() {
+        };
     }
 
     enum Operation {
@@ -83,50 +86,50 @@ public interface PushQualityTelemetryPort {
     }
 
     record DiagnosticContext(
-            UUID correlationId,
-            UUID runId,
-            UUID projectId,
-            int profileVersion,
-            Stage stage
+        UUID correlationId,
+        UUID runId,
+        UUID projectId,
+        int profileVersion,
+        Stage stage
     ) {
 
         public DiagnosticContext {
             Objects.requireNonNull(correlationId, "correlationId");
             if (profileVersion < 0) {
                 throw new IllegalArgumentException(
-                        "profileVersion cannot be negative"
+                    "profileVersion cannot be negative"
                 );
             }
             stage = stage == null ? Stage.UNKNOWN : stage;
         }
 
         public static DiagnosticContext upload(
-                UUID correlationId,
-                UUID runId,
-                UUID projectId
+            UUID correlationId,
+            UUID runId,
+            UUID projectId
         ) {
             return new DiagnosticContext(
-                    correlationId,
-                    runId,
-                    projectId,
-                    0,
-                    Stage.PREFLIGHT
+                correlationId,
+                runId,
+                projectId,
+                0,
+                Stage.PREFLIGHT
             );
         }
 
         public static DiagnosticContext run(
-                UUID correlationId,
-                UUID runId,
-                UUID projectId,
-                int profileVersion,
-                Stage stage
+            UUID correlationId,
+            UUID runId,
+            UUID projectId,
+            int profileVersion,
+            Stage stage
         ) {
             return new DiagnosticContext(
-                    correlationId,
-                    runId,
-                    projectId,
-                    profileVersion,
-                    stage
+                correlationId,
+                runId,
+                projectId,
+                profileVersion,
+                stage
             );
         }
     }

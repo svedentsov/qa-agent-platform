@@ -231,7 +231,6 @@ class PushSemanticEvaluationFingerprintFactoryTest {
                         contract.outputSchema().schemaDigest(),
                         PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                         modelFingerprint,
-                        "push-remediation-v1",
                         PushSemanticBatchSanitizer.VERSION,
                         "content-only-v1"
                 ),

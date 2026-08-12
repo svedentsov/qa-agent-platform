@@ -87,8 +87,8 @@ class PushExportCsvWriterTest {
 
         assertThat(sha256(output.toByteArray()))
                 .isEqualTo(
-                        "f6a9dd52c857fd4b2d733f8147b79503"
-                                + "752b43e256873edff79d314d45325d30"
+                        "bfa3277e7288bcfcb337e1f339dfea13"
+                                + "ff317e5e4ebf47d9c5cb2d1696a750b5"
                 );
 
         try (CSVParser parsed = CSVFormat.DEFAULT.builder()
@@ -106,16 +106,13 @@ class PushExportCsvWriterTest {
                     "max_severity",
                     "issue_codes",
                     "evidence",
-                    "recommendation_codes",
-                    "recommendation_summary",
                     "claim_types",
                     "cluster_id",
                     "requires_human_review",
                     "initial_row_evaluation_id",
                     "evaluation_profile_version",
                     "model_capability_profile_version",
-                    "model_fingerprint",
-                    "recommendation_policy_version"
+                    "model_fingerprint"
             );
             var record = parsed.getRecords().getFirst();
             assertThat(record.get("user_id")).isEqualTo("'=recipient");
@@ -173,12 +170,10 @@ class PushExportCsvWriterTest {
                 BigDecimal.valueOf(91),
                 "LOW",
                 List.of(),
-                List.of(),
                 1,
                 "rules-v1",
                 null,
-                null,
-                "recommend-v1"
+                null
         );
         ExportRunContext context = context(projectId, runId);
         var requested = List.of(
@@ -209,8 +204,8 @@ class PushExportCsvWriterTest {
 
         assertThat(sha256(output.toByteArray()))
                 .isEqualTo(
-                        "6585ad92e8c8ef7cb3b73a17650ccb58"
-                                + "1505f9eefafc394d255d516cc79d584b"
+                        "0741195b748afa2060b3f4880395080b1"
+                                + "b2c2d639c4a727779d57055aac73adc"
                 );
 
         String result = output.toString(StandardCharsets.UTF_8);
@@ -220,7 +215,7 @@ class PushExportCsvWriterTest {
                 .contains(selection.contentRevisionId().toString())
                 .contains("evaluation_profile_version")
                 .contains("model_capability_profile_version")
-                .contains("recommendation_policy_version")
+                .doesNotContain("recommendation_policy_version")
                 .doesNotContain("calibration_profile_version")
                 .doesNotContain("original title");
         String restored = artifacts.readSource(
@@ -405,9 +400,6 @@ class PushExportCsvWriterTest {
                 "MEDIUM",
                 List.of("RULE_B", "RULE_A"),
                 "[{\"field\":\"title\"}]",
-                List.of("FIX_LANGUAGE_OR_GRAMMAR"),
-                "Improve the title",
-                "[]",
                 List.of("PROMO"),
                 null,
                 true,
@@ -415,7 +407,7 @@ class PushExportCsvWriterTest {
                 "rules-v1",
                 null,
                 null,
-                "push-remediation-v1"
+                null
         );
     }
 

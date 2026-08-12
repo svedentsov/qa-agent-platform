@@ -175,9 +175,6 @@ class PushRowSemanticWorkflowFacadeEvaluatorPlanTest {
                 PushSemanticOllamaCapabilityProbe.PROFILE_VERSION
         );
         when(request.modelFingerprint()).thenReturn("f".repeat(64));
-        when(request.recommendationPolicyVersion()).thenReturn(
-                "push-remediation-v1"
-        );
 
         assertThat(PushRowSemanticWorkflowFacade.supportedPublication(
                 request,
@@ -252,7 +249,6 @@ class PushRowSemanticWorkflowFacadeEvaluatorPlanTest {
                 "3".repeat(64),
                 "model-v1",
                 "4".repeat(64),
-                "recommendation-v1",
                 "sanitizer-v1",
                 "reference-v1"
         );

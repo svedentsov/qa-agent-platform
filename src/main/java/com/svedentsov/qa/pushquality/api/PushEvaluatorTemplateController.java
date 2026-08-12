@@ -36,7 +36,9 @@ import reactor.core.publisher.Mono;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Administrative API for global evaluator prompt templates. */
+/**
+ * Administrative API for global evaluator prompt templates.
+ */
 @RestController
 @RequestMapping("/api/v1/push-evaluator-templates")
 @Tag(name = "Push Evaluator Templates")
@@ -45,7 +47,7 @@ public final class PushEvaluatorTemplateController {
     private final PushEvaluatorTemplateService service;
 
     public PushEvaluatorTemplateController(
-            PushEvaluatorTemplateService service
+        PushEvaluatorTemplateService service
     ) {
         this.service = Objects.requireNonNull(service, "service");
     }
@@ -54,208 +56,208 @@ public final class PushEvaluatorTemplateController {
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public Mono<ResponseEntity<TemplateCatalog>> catalog() {
         return service.catalog().map(value -> ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(value));
+            .cacheControl(CacheControl.noStore())
+            .body(value));
     }
 
     @Operation(operationId = "createPushEvaluatorTemplate")
     @PostMapping(
-            consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<TemplateDetail>> create(
-            @RequestHeader(
-                    value = "Idempotency-Key",
-                    required = false
-            ) String idempotencyKey,
-            @Valid @RequestBody CreateTemplateRequest request
+        @RequestHeader(
+            value = "Idempotency-Key",
+            required = false
+        ) String idempotencyKey,
+        @Valid @RequestBody CreateTemplateRequest request
     ) {
         return service.createDefinition(
-                        request.evaluatorCode(),
-                        request.familyCode(),
-                        request.label(),
-                        request.description(),
-                        LifecycleState.DRAFT,
-                        idempotencyKey
-                )
-                .map(value -> detailResponse(HttpStatus.CREATED, value));
+                request.evaluatorCode(),
+                request.familyCode(),
+                request.label(),
+                request.description(),
+                LifecycleState.DRAFT,
+                idempotencyKey
+            )
+            .map(value -> detailResponse(HttpStatus.CREATED, value));
     }
 
     @Operation(operationId = "getPushEvaluatorTemplate")
     @GetMapping(
-            value = "/{evaluatorCode}",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/{evaluatorCode}",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<TemplateDetail>> detail(
-            @PathVariable String evaluatorCode
+        @PathVariable String evaluatorCode
     ) {
         return service.detail(evaluatorCode)
-                .map(value -> detailResponse(HttpStatus.OK, value));
+            .map(value -> detailResponse(HttpStatus.OK, value));
     }
 
     @Operation(operationId = "getPushEvaluatorTemplateVersion")
     @GetMapping(
-            value = "/{evaluatorCode}/versions/{versionId}",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/{evaluatorCode}/versions/{versionId}",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<TemplateVersionView>> version(
-            @PathVariable String evaluatorCode,
-            @PathVariable UUID versionId
+        @PathVariable String evaluatorCode,
+        @PathVariable UUID versionId
     ) {
         return service.version(evaluatorCode, versionId)
-                .map(PushEvaluatorTemplateController::versionResponse);
+            .map(PushEvaluatorTemplateController::versionResponse);
     }
 
     @Operation(operationId = "previewPushEvaluatorTemplate")
     @PostMapping(
-            value = "/{evaluatorCode}/preview",
-            consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/{evaluatorCode}/preview",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<TemplatePreview>> preview(
-            @PathVariable String evaluatorCode,
-            @Valid @RequestBody PreviewTemplateRequest request
+        @PathVariable String evaluatorCode,
+        @Valid @RequestBody PreviewTemplateRequest request
     ) {
         return service.preview(evaluatorCode, request.content())
-                .map(value -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(value));
+            .map(value -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(value));
     }
 
     @Operation(operationId = "createPushEvaluatorTemplateVersion")
     @PostMapping(
-            value = "/{evaluatorCode}/versions",
-            consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/{evaluatorCode}/versions",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<TemplateVersionView>> createVersion(
-            @PathVariable String evaluatorCode,
-            @RequestHeader(
-                    value = HttpHeaders.IF_MATCH,
-                    required = false
-            ) String ifMatch,
-            @RequestHeader(
-                    value = "Idempotency-Key",
-                    required = false
-            ) String idempotencyKey,
-            @Valid @RequestBody CreateTemplateVersionRequest request
+        @PathVariable String evaluatorCode,
+        @RequestHeader(
+            value = HttpHeaders.IF_MATCH,
+            required = false
+        ) String ifMatch,
+        @RequestHeader(
+            value = "Idempotency-Key",
+            required = false
+        ) String idempotencyKey,
+        @Valid @RequestBody CreateTemplateVersionRequest request
     ) {
         return service.createVersion(
-                        evaluatorCode,
-                        request.baseVersionId(),
-                        ifMatch,
-                        idempotencyKey,
-                        request.content(),
-                        request.modelConfiguration(),
-                        request.runtimeConfiguration()
-                )
-                .map(value -> ResponseEntity.status(HttpStatus.CREATED)
-                        .cacheControl(CacheControl.noStore())
-                        .eTag(value.etag())
-                        .body(value));
+                evaluatorCode,
+                request.baseVersionId(),
+                ifMatch,
+                idempotencyKey,
+                request.content(),
+                request.modelConfiguration(),
+                request.runtimeConfiguration()
+            )
+            .map(value -> ResponseEntity.status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .eTag(value.etag())
+                .body(value));
     }
 
     @Operation(operationId = "movePushEvaluatorTemplateLabel")
     @PutMapping(
-            value = "/{evaluatorCode}/labels/{label}",
-            consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/{evaluatorCode}/labels/{label}",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<TemplateDetail>> moveLabel(
-            @PathVariable String evaluatorCode,
-            @PathVariable PromptVersionLabel label,
-            @RequestHeader(
-                    value = HttpHeaders.IF_MATCH,
-                    required = false
-            ) String ifMatch,
-            @Valid @RequestBody MoveTemplateLabelRequest request
+        @PathVariable String evaluatorCode,
+        @PathVariable PromptVersionLabel label,
+        @RequestHeader(
+            value = HttpHeaders.IF_MATCH,
+            required = false
+        ) String ifMatch,
+        @Valid @RequestBody MoveTemplateLabelRequest request
     ) {
         return service.moveLabel(
-                        evaluatorCode,
-                        label,
-                        request.versionId(),
-                        ifMatch
-                )
-                .map(value -> detailResponse(HttpStatus.OK, value));
+                evaluatorCode,
+                label,
+                request.versionId(),
+                ifMatch
+            )
+            .map(value -> detailResponse(HttpStatus.OK, value));
     }
 
     @Operation(operationId = "activatePushEvaluatorTemplate")
     @PostMapping(
-            value = "/{evaluatorCode}/activate",
-            consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/{evaluatorCode}/activate",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<TemplateDetail>> activate(
-            @PathVariable String evaluatorCode,
-            @RequestHeader(
-                    value = HttpHeaders.IF_MATCH,
-                    required = false
-            ) String ifMatch,
-            @Valid @RequestBody ActivateTemplateRequest request
+        @PathVariable String evaluatorCode,
+        @RequestHeader(
+            value = HttpHeaders.IF_MATCH,
+            required = false
+        ) String ifMatch,
+        @Valid @RequestBody ActivateTemplateRequest request
     ) {
         return service.activate(
-                        evaluatorCode,
-                        request.versionId(),
-                        ifMatch
-                )
-                .map(value -> detailResponse(HttpStatus.OK, value));
+                evaluatorCode,
+                request.versionId(),
+                ifMatch
+            )
+            .map(value -> detailResponse(HttpStatus.OK, value));
     }
 
     private static ResponseEntity<TemplateDetail> detailResponse(
-            HttpStatus status,
-            TemplateDetail value
+        HttpStatus status,
+        TemplateDetail value
     ) {
         return ResponseEntity.status(status)
-                .cacheControl(CacheControl.noStore())
-                .eTag(value.etag())
-                .body(value);
+            .cacheControl(CacheControl.noStore())
+            .eTag(value.etag())
+            .body(value);
     }
 
     private static ResponseEntity<TemplateVersionView> versionResponse(
-            TemplateVersionView value
+        TemplateVersionView value
     ) {
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .eTag(value.etag())
-                .body(value);
+            .cacheControl(CacheControl.noStore())
+            .eTag(value.etag())
+            .body(value);
     }
 
     public record CreateTemplateRequest(
-            @NotBlank @Size(max = 120) String evaluatorCode,
-            @NotBlank @Size(max = 80) String familyCode,
-            @NotBlank @Size(max = 200) String label,
-            @NotBlank @Size(max = 2_000) String description
+        @NotBlank @Size(max = 120) String evaluatorCode,
+        @NotBlank @Size(max = 80) String familyCode,
+        @NotBlank @Size(max = 200) String label,
+        @NotBlank @Size(max = 2_000) String description
     ) implements StrictJsonInput {
     }
 
     public record PreviewTemplateRequest(
-            @NotNull @Valid TemplateContent content
+        @NotNull @Valid TemplateContent content
     ) implements StrictJsonInput {
     }
 
     public record CreateTemplateVersionRequest(
-            UUID baseVersionId,
-            @NotNull @Valid TemplateContent content,
-            @Valid ModelConfiguration modelConfiguration,
-            @Valid RuntimeConfiguration runtimeConfiguration
+        UUID baseVersionId,
+        @NotNull @Valid TemplateContent content,
+        @Valid ModelConfiguration modelConfiguration,
+        @Valid RuntimeConfiguration runtimeConfiguration
     ) implements StrictJsonInput {
         public CreateTemplateVersionRequest {
             modelConfiguration = modelConfiguration == null
-                    ? ModelConfiguration.DEFAULT
-                    : modelConfiguration;
+                ? ModelConfiguration.DEFAULT
+                : modelConfiguration;
             runtimeConfiguration = runtimeConfiguration == null
-                    ? RuntimeConfiguration.DEFAULT_LLM
-                    : runtimeConfiguration;
+                ? RuntimeConfiguration.DEFAULT_LLM
+                : runtimeConfiguration;
         }
     }
 
     public record MoveTemplateLabelRequest(
-            @NotNull UUID versionId
+        @NotNull UUID versionId
     ) implements StrictJsonInput {
     }
 
     public record ActivateTemplateRequest(
-            @NotNull UUID versionId
+        @NotNull UUID versionId
     ) implements StrictJsonInput {
     }
 }

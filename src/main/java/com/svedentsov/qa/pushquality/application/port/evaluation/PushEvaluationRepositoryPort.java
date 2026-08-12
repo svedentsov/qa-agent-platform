@@ -5,7 +5,7 @@ package com.svedentsov.qa.pushquality.application.port.evaluation;
  * persistence transaction. Narrow callers inject an individual role instead.
  */
 public interface PushEvaluationRepositoryPort extends
-        PushEvaluationContextReader,
-        PushEvaluationFactWriter,
-        PushEvaluationProjectionReader {
+    PushEvaluationContextReader,
+    PushEvaluationFactWriter,
+    PushEvaluationProjectionReader {
 }

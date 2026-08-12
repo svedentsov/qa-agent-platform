@@ -19,47 +19,47 @@ public final class PushSemanticRetryPolicy {
     public static final String VERSION = "semantic-retry-v1";
     public static final int MAX_ATTEMPTS = 2;
     private static final Duration BASE_BACKOFF =
-            Duration.ofMillis(250);
+        Duration.ofMillis(250);
     private static final Duration MAX_JITTER =
-            Duration.ofMillis(100);
+        Duration.ofMillis(100);
 
     public RetryDecision decide(
-            PushSemanticStageAttempt failedAttempt,
-            FailureReason reason,
-            boolean microBatchAlreadySplit
+        PushSemanticStageAttempt failedAttempt,
+        FailureReason reason,
+        boolean microBatchAlreadySplit
     ) {
         Objects.requireNonNull(failedAttempt, "failedAttempt");
         Objects.requireNonNull(reason, "reason");
         if (failedAttempt.status() != AttemptStatus.RUNNING) {
             throw new IllegalArgumentException(
-                    "retry policy requires a running attempt"
+                "retry policy requires a running attempt"
             );
         }
         AttemptStatus terminalStatus = terminalStatus(
-                reason,
-                failedAttempt.attemptNumber()
+            reason,
+            failedAttempt.attemptNumber()
         );
         boolean retry = retryable(reason)
-                && failedAttempt.attemptNumber() < MAX_ATTEMPTS;
+            && failedAttempt.attemptNumber() < MAX_ATTEMPTS;
         boolean split = retry
-                && !microBatchAlreadySplit
-                && (reason == FailureReason.OUT_OF_MEMORY
-                || reason == FailureReason.CONTEXT_OVERFLOW);
+            && !microBatchAlreadySplit
+            && (reason == FailureReason.OUT_OF_MEMORY
+            || reason == FailureReason.CONTEXT_OVERFLOW);
         Duration backoff = retry
-                ? deterministicBackoff(failedAttempt)
-                : Duration.ZERO;
+            ? deterministicBackoff(failedAttempt)
+            : Duration.ZERO;
         return new RetryDecision(
-                terminalStatus,
-                retry,
-                retry ? failedAttempt.attemptNumber() + 1 : null,
-                backoff,
-                split
+            terminalStatus,
+            retry,
+            retry ? failedAttempt.attemptNumber() + 1 : null,
+            backoff,
+            split
         );
     }
 
     public List<ContentTaskInput> splitOnce(
-            SemanticTaskInput input,
-            RetryDecision decision
+        SemanticTaskInput input,
+        RetryDecision decision
     ) {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(decision, "decision");
@@ -67,28 +67,28 @@ public final class PushSemanticRetryPolicy {
             return List.of();
         }
         if (!(input instanceof ContentTaskInput content)
-                || content.items().size() < 2) {
+            || content.items().size() < 2) {
             return List.of();
         }
         int midpoint = content.items().size() / 2;
         return List.of(
-                new ContentTaskInput(
-                        content.taskType(),
-                        content.items().subList(0, midpoint)
-                ),
-                new ContentTaskInput(
-                        content.taskType(),
-                        content.items().subList(
-                                midpoint,
-                                content.items().size()
-                        )
+            new ContentTaskInput(
+                content.taskType(),
+                content.items().subList(0, midpoint)
+            ),
+            new ContentTaskInput(
+                content.taskType(),
+                content.items().subList(
+                    midpoint,
+                    content.items().size()
                 )
+            )
         );
     }
 
     private static AttemptStatus terminalStatus(
-            FailureReason reason,
-            int attemptNumber
+        FailureReason reason,
+        int attemptNumber
     ) {
         if (validatorViolation(reason)) {
             return AttemptStatus.REJECTED_BY_VALIDATOR;
@@ -97,9 +97,9 @@ public final class PushSemanticRetryPolicy {
             return AttemptStatus.ABSTAINED;
         }
         if ((reason == FailureReason.SCHEMA_OUTPUT_INVALID
-                || reason == FailureReason.MISSING_RESULT
-                || reason == FailureReason.TRUNCATED_OUTPUT)
-                && attemptNumber >= MAX_ATTEMPTS) {
+            || reason == FailureReason.MISSING_RESULT
+            || reason == FailureReason.TRUNCATED_OUTPUT)
+            && attemptNumber >= MAX_ATTEMPTS) {
             return AttemptStatus.INVALID_OUTPUT;
         }
         if (retryable(reason)) {
@@ -134,50 +134,50 @@ public final class PushSemanticRetryPolicy {
 
     private static boolean validatorViolation(FailureReason reason) {
         return reason == FailureReason.SECURITY_VIOLATION
-                || reason
-                == FailureReason.REFERENCE_OWNERSHIP_VIOLATION
-                || reason
-                == FailureReason.INVENTED_EVIDENCE_OR_LITERAL
-                || reason == FailureReason.CROSS_TASK_SCHEMA;
+            || reason
+            == FailureReason.REFERENCE_OWNERSHIP_VIOLATION
+            || reason
+            == FailureReason.INVENTED_EVIDENCE_OR_LITERAL
+            || reason == FailureReason.CROSS_TASK_SCHEMA;
     }
 
     private static Duration deterministicBackoff(
-            PushSemanticStageAttempt attempt
+        PushSemanticStageAttempt attempt
     ) {
         long jitterBound = MAX_JITTER.toMillis() + 1;
         long jitter = Math.floorMod(
-                Objects.hash(
-                        attempt.inputFingerprint(),
-                        attempt.attemptNumber()
-                ),
-                jitterBound
+            Objects.hash(
+                attempt.inputFingerprint(),
+                attempt.attemptNumber()
+            ),
+            jitterBound
         );
         long exponential = BASE_BACKOFF.toMillis()
-                * (1L << (attempt.attemptNumber() - 1));
+            * (1L << (attempt.attemptNumber() - 1));
         return Duration.ofMillis(exponential + jitter);
     }
 
     public record RetryDecision(
-            AttemptStatus failedAttemptStatus,
-            boolean retry,
-            Integer nextAttemptNumber,
-            Duration backoff,
-            boolean splitMicroBatch
+        AttemptStatus failedAttemptStatus,
+        boolean retry,
+        Integer nextAttemptNumber,
+        Duration backoff,
+        boolean splitMicroBatch
     ) {
 
         public RetryDecision {
             failedAttemptStatus = Objects.requireNonNull(
-                    failedAttemptStatus,
-                    "failedAttemptStatus"
+                failedAttemptStatus,
+                "failedAttemptStatus"
             );
             backoff = Objects.requireNonNull(backoff, "backoff");
             if (retry != (nextAttemptNumber != null)
-                    || retry && (nextAttemptNumber < 2
-                    || nextAttemptNumber > MAX_ATTEMPTS)
-                    || !retry && (!backoff.isZero()
-                    || splitMicroBatch)) {
+                || retry && (nextAttemptNumber < 2
+                || nextAttemptNumber > MAX_ATTEMPTS)
+                || !retry && (!backoff.isZero()
+                || splitMicroBatch)) {
                 throw new IllegalArgumentException(
-                        "semantic retry decision is inconsistent"
+                    "semantic retry decision is inconsistent"
                 );
             }
         }

@@ -11,8 +11,6 @@ import com.svedentsov.qa.pushquality.application.PushSemanticRubricRegistry;
 import com.svedentsov.qa.pushquality.application
     .PushSemanticTaskContractRegistry;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-    .EvaluatorPromptSource;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
     .EvaluatorPromptVersionHistory;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
     .EvaluatorPromptVersionSummary;
@@ -24,6 +22,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
     .ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
     .ModelBindingMode;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+    .PromptVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
     .RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
@@ -39,6 +39,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
@@ -57,6 +58,9 @@ class PushEvaluatorPromptVersionControllerTest {
     );
     private static final UUID VERSION_ID = UUID.fromString(
         "20000000-0000-0000-0000-000000000001"
+    );
+    private static final UUID TEMPLATE_VERSION_ID = UUID.fromString(
+        "40000000-0000-0000-0000-000000000001"
     );
     private static final String EVALUATOR_CODE = "TOV_FRIENDLY_TONE";
 
@@ -182,6 +186,59 @@ class PushEvaluatorPromptVersionControllerTest {
         );
     }
 
+    @Test
+    void importsAnExactTemplateAsANewProjectVersionWithoutRebindingProfiles() {
+        EvaluatorPromptVersionView imported = view(
+            promptTemplate(),
+            TEMPLATE_VERSION_ID
+        );
+        when(service.importTemplateVersion(
+            PROJECT_ID,
+            EVALUATOR_CODE,
+            TEMPLATE_VERSION_ID,
+            VERSION_ID,
+            "\"push-evaluator-TOV_FRIENDLY_TONE-2\"",
+            "template-import-request-1"
+        )).thenReturn(Mono.just(imported));
+
+        client.post()
+            .uri(base() + "/template-imports")
+            .header(
+                HttpHeaders.IF_MATCH,
+                "\"push-evaluator-TOV_FRIENDLY_TONE-2\""
+            )
+            .header("Idempotency-Key", "template-import-request-1")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(Map.of(
+                "templateVersionId",
+                TEMPLATE_VERSION_ID.toString(),
+                "baseEvaluatorVersionId",
+                VERSION_ID.toString()
+            ))
+            .exchange()
+            .expectStatus().isCreated()
+            .expectHeader().valueEquals(
+                HttpHeaders.CACHE_CONTROL,
+                "no-store"
+            )
+            .expectHeader().valueEquals(
+                HttpHeaders.ETAG,
+                "\"push-evaluator-TOV_FRIENDLY_TONE-2\""
+            )
+            .expectBody()
+            .jsonPath("$.sourceTemplateVersionId")
+            .isEqualTo(TEMPLATE_VERSION_ID.toString());
+
+        verify(service).importTemplateVersion(
+            PROJECT_ID,
+            EVALUATOR_CODE,
+            TEMPLATE_VERSION_ID,
+            VERSION_ID,
+            "\"push-evaluator-TOV_FRIENDLY_TONE-2\"",
+            "template-import-request-1"
+        );
+    }
+
     private EvaluatorPromptVersionHistory history() {
         return new EvaluatorPromptVersionHistory(
             CONTRACT_VERSION,
@@ -205,6 +262,13 @@ class PushEvaluatorPromptVersionControllerTest {
     }
 
     private EvaluatorPromptVersionView view(String promptTemplate) {
+        return view(promptTemplate, null);
+    }
+
+    private EvaluatorPromptVersionView view(
+        String promptTemplate,
+        UUID sourceTemplateVersionId
+    ) {
         byte[] encoded = compiler.encode(promptTemplate);
         try {
             return new EvaluatorPromptVersionView(
@@ -219,14 +283,19 @@ class PushEvaluatorPromptVersionControllerTest {
                 UUID.fromString(
                     "30000000-0000-0000-0000-000000000001"
                 ),
-                EvaluatorPromptSource.STORED_VERSION,
-                null,
+                sourceTemplateVersionId,
                 promptTemplate,
                 compiler.digest(encoded),
                 PromptQualityState.NEEDS_CHECK,
                 compiler.lint(promptTemplate),
                 compiler.protection(),
                 modelBinding(),
+                ModelConfiguration.DEFAULT,
+                RuntimeConfiguration.DEFAULT_LLM,
+                Set.of(
+                    PromptVersionLabel.LATEST,
+                    PromptVersionLabel.PRODUCTION
+                ),
                 true,
                 "owner-id",
                 Instant.parse("2026-08-05T12:00:00Z")

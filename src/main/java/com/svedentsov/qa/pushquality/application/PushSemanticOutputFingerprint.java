@@ -29,28 +29,28 @@ public final class PushSemanticOutputFingerprint {
 
     public static String digest(PushSemanticTaskOutput output) {
         PushSemanticTaskOutput requiredOutput = Objects.requireNonNull(
-                output,
-                "output"
+            output,
+            "output"
         );
         JsonNode tree = CANONICAL_MAPPER.valueToTree(requiredOutput);
         return digestCanonicalTree(
-                requiredOutput.taskType(),
-                requiredOutput.schemaVersion(),
-                tree
+            requiredOutput.taskType(),
+            requiredOutput.schemaVersion(),
+            tree
         );
     }
 
     static String digestCanonicalTree(
-            SemanticTaskType taskType,
-            String schemaVersion,
-            JsonNode tree
+        SemanticTaskType taskType,
+        String schemaVersion,
+        JsonNode tree
     ) {
         MessageDigest digest = sha256();
         update(digest, OUTPUT_FINGERPRINT_VERSION);
         update(digest, Objects.requireNonNull(taskType, "taskType").name());
         update(
-                digest,
-                Objects.requireNonNull(schemaVersion, "schemaVersion")
+            digest,
+            Objects.requireNonNull(schemaVersion, "schemaVersion")
         );
         appendNode(digest, Objects.requireNonNull(tree, "tree"));
         return HexFormat.of().formatHex(digest.digest());
@@ -88,8 +88,8 @@ public final class PushSemanticOutputFingerprint {
             update(digest, "NUMBER");
             BigDecimal number = node.decimalValue().stripTrailingZeros();
             update(
-                    digest,
-                    number.signum() == 0 ? "0" : number.toPlainString()
+                digest,
+                number.signum() == 0 ? "0" : number.toPlainString()
             );
             return;
         }
@@ -99,16 +99,16 @@ public final class PushSemanticOutputFingerprint {
             return;
         }
         throw new IllegalArgumentException(
-                "unsupported semantic output node type"
+            "unsupported semantic output node type"
         );
     }
 
     private static void update(MessageDigest digest, String value) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         digest.update(
-                ByteBuffer.allocate(Integer.BYTES)
-                        .putInt(bytes.length)
-                        .array()
+            ByteBuffer.allocate(Integer.BYTES)
+                .putInt(bytes.length)
+                .array()
         );
         digest.update(bytes);
     }
@@ -118,8 +118,8 @@ public final class PushSemanticOutputFingerprint {
             return MessageDigest.getInstance("SHA-256");
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "SHA-256 is unavailable",
-                    exception
+                "SHA-256 is unavailable",
+                exception
             );
         }
     }

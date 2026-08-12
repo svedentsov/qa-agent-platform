@@ -63,45 +63,6 @@ class PushDeterministicRuleEngineTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
-    @Test
-    void rejectsUnapprovedRemediationActionBeforePersistence() {
-        PushDeterministicRule rule = new PushDeterministicRule() {
-            @Override
-            public String code() {
-                return "DECLARED_RULE";
-            }
-
-            @Override
-            public String version() {
-                return "v1";
-            }
-
-            @Override
-            public int order() {
-                return 1;
-            }
-
-            @Override
-            public List<RuleFinding> evaluate(RuleContext context) {
-                return List.of(new RuleFinding(
-                        code(),
-                        version(),
-                        Severity.MEDIUM,
-                        false,
-                        false,
-                        List.of(),
-                        "MODEL_AUTHORED_REWRITE",
-                        Map.of()
-                ));
-            }
-        };
-
-        var engine = new PushDeterministicRuleEngine(List.of(rule));
-        assertThatThrownBy(() -> engine.evaluate(context()))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("unapproved remediation");
-    }
-
     private PushDeterministicRule rule(String code, String version, int order) {
         return new PushDeterministicRule() {
             @Override
@@ -134,7 +95,6 @@ class PushDeterministicRuleEngineTest {
                 false,
                 false,
                 List.of(),
-                null,
                 Map.of()
         );
     }

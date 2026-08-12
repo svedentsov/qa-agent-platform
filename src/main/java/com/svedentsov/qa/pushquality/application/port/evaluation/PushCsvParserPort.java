@@ -10,20 +10,22 @@ import reactor.core.publisher.Flux;
 import java.io.InputStream;
 import java.util.function.Consumer;
 
-/** Parses and streams the untrusted CSV input under bounded demand. */
+/**
+ * Parses and streams the untrusted CSV input under bounded demand.
+ */
 public interface PushCsvParserPort {
 
     Preflight preflight(InputStream input);
 
     long parse(
-            InputStream input,
-            ColumnMapping mapping,
-            Consumer<CsvRow> consumer
+        InputStream input,
+        ColumnMapping mapping,
+        Consumer<CsvRow> consumer
     );
 
     Flux<CsvRow> rows(
-            Publisher<DataBuffer> input,
-            ColumnMapping mapping
+        Publisher<DataBuffer> input,
+        ColumnMapping mapping
     );
 
 }

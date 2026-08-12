@@ -1,4 +1,4 @@
-export type ObservabilityGranularity = 'hour' | 'day' | 'week';
+export type ObservabilityGranularity = '5m' | '15m' | 'hour' | 'day' | 'week';
 
 export type DashboardWidgetKey = 'kpi' | 'trends' | 'groupsModels' | 'runs';
 
@@ -11,6 +11,7 @@ export interface ObservabilityQuery {
   projectId?: string;
   agentGroup?: string;
   model?: string;
+  scope?: 'push-quality';
 }
 
 export interface HeaderMetaDto {
@@ -36,6 +37,12 @@ export interface TrendPointDto {
   value: number | null;
   secondaryValue?: number | null;
   compareValue?: number | null;
+}
+
+export interface SemanticUsageTrendPointDto {
+  timestamp: string;
+  calls: number;
+  tokens: number;
 }
 
 export interface AgentGroupCostDto {
@@ -136,6 +143,7 @@ export interface CostPerformanceDashboardResponse {
   kpis: KpiCardDto[];
   costTrend: TrendPointDto[];
   latencyTrend: TrendPointDto[];
+  semanticUsageTrend?: SemanticUsageTrendPointDto[];
   agentGroupCost: AgentGroupCostDto[];
   agentGroupCostTrend?: AgentGroupCostTrendPointDto[];
   modelComparison: ModelComparisonRowDto[];

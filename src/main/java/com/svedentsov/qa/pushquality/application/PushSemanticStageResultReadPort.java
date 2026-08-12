@@ -16,10 +16,10 @@ import java.util.UUID;
 public interface PushSemanticStageResultReadPort {
 
     Mono<PushSemanticTaskOutput> read(
-            PushSemanticBatchAccess access,
-            UUID stageResultId,
-            UUID semanticExecutionId,
-            UUID stageAttemptId,
-            String outputFingerprint
+        PushSemanticBatchAccess access,
+        UUID stageResultId,
+        UUID semanticExecutionId,
+        UUID stageAttemptId,
+        String outputFingerprint
     );
 }

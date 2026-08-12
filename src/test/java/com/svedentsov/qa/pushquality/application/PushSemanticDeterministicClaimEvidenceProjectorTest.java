@@ -139,8 +139,7 @@ class PushSemanticDeterministicClaimEvidenceProjectorTest {
                 )
                 .isNotEqualTo(PushSemanticOutputValidator.VERSION);
         assertThat(List.of(
-                SemanticTaskType.TONE_SAFETY_CLASSIFY,
-                SemanticTaskType.REMEDIATION_PLAN
+                SemanticTaskType.TONE_SAFETY_CLASSIFY
         )).allSatisfy(taskType -> assertThat(
                 PushSemanticOutputValidator.fingerprintVersion(taskType)
         ).isEqualTo(PushSemanticOutputValidator.VERSION));

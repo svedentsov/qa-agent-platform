@@ -46,6 +46,7 @@ describe('pushQualityQueryKeys', () => {
       ['push-quality-row', runId, rowId],
       ['push-quality-run', runId],
       ['push-quality-history', projectId],
+      ['push-quality-history', 'all'],
       ['push-quality-dashboard', runId],
       ['push-quality-rows', runId],
       ['push-quality-source-rows', runId],

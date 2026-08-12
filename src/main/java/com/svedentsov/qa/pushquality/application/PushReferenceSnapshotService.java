@@ -35,107 +35,107 @@ public final class PushReferenceSnapshotService {
     private final Clock clock;
 
     public PushReferenceSnapshotService(
-            PushProjectScopeAuthorizer authorizer,
-            PushReferenceSnapshotPort snapshots,
-            ObjectMapper objectMapper,
-            Clock clock
+        PushProjectScopeAuthorizer authorizer,
+        PushReferenceSnapshotPort snapshots,
+        ObjectMapper objectMapper,
+        Clock clock
     ) {
         this.authorizer = authorizer;
         this.snapshots = snapshots;
         this.canonicalMapper = objectMapper.copy()
-                .configure(
-                        MapperFeature.SORT_PROPERTIES_ALPHABETICALLY,
-                        true
-                )
-                .configure(
-                        SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS,
-                        true
-                );
+            .configure(
+                MapperFeature.SORT_PROPERTIES_ALPHABETICALLY,
+                true
+            )
+            .configure(
+                SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS,
+                true
+            );
         this.clock = clock;
     }
 
     public Mono<ReferenceSnapshot> publish(
-            UUID projectId,
-            String name,
-            Instant effectiveFrom,
-            Instant effectiveTo,
-            ReferenceSnapshotPayload payload
+        UUID projectId,
+        String name,
+        Instant effectiveFrom,
+        Instant effectiveTo,
+        ReferenceSnapshotPayload payload
     ) {
         Objects.requireNonNull(projectId, "projectId");
         Objects.requireNonNull(payload, "payload");
         return authorizer.requireProjectAccess(projectId)
-                .flatMap(identity -> {
-                    Instant createdAt = clock.instant();
-                    String actorId = firstNonBlank(
-                            identity.userId(),
-                            identity.username()
-                    );
-                    String fingerprint = fingerprint(
-                            name,
-                            effectiveFrom,
-                            effectiveTo,
-                            payload
-                    );
-                    return snapshots.publish(
-                            new PublishReferenceSnapshotCommand(
-                                    UUID.randomUUID(),
-                                    projectId,
-                                    name,
-                                    actorId,
-                                    effectiveFrom,
-                                    effectiveTo,
-                                    payload,
-                                    fingerprint,
-                                    createdAt
-                            )
-                    );
-                });
+            .flatMap(identity -> {
+                Instant createdAt = clock.instant();
+                String actorId = firstNonBlank(
+                    identity.userId(),
+                    identity.username()
+                );
+                String fingerprint = fingerprint(
+                    name,
+                    effectiveFrom,
+                    effectiveTo,
+                    payload
+                );
+                return snapshots.publish(
+                    new PublishReferenceSnapshotCommand(
+                        UUID.randomUUID(),
+                        projectId,
+                        name,
+                        actorId,
+                        effectiveFrom,
+                        effectiveTo,
+                        payload,
+                        fingerprint,
+                        createdAt
+                    )
+                );
+            });
     }
 
     public Flux<ReferenceSnapshotSummary> list(UUID projectId) {
         Objects.requireNonNull(projectId, "projectId");
         return authorizer.requireProjectAccess(projectId)
-                .thenMany(snapshots.list(projectId));
+            .thenMany(snapshots.list(projectId));
     }
 
     public Mono<ReferenceSnapshot> get(
-            UUID projectId,
-            UUID snapshotId
+        UUID projectId,
+        UUID snapshotId
     ) {
         Objects.requireNonNull(projectId, "projectId");
         Objects.requireNonNull(snapshotId, "snapshotId");
         return authorizer.requireProjectAccess(projectId)
-                .then(snapshots.find(projectId, snapshotId))
-                .switchIfEmpty(Mono.error(new NotFoundException(
-                        "Push reference snapshot not found"
-                )));
+            .then(snapshots.find(projectId, snapshotId))
+            .switchIfEmpty(Mono.error(new NotFoundException(
+                "Push reference snapshot not found"
+            )));
     }
 
     public Mono<ReferenceSnapshot> requireEffective(
-            UUID projectId,
-            UUID snapshotId,
-            Instant at
+        UUID projectId,
+        UUID snapshotId,
+        Instant at
     ) {
         if (snapshotId == null) {
             return Mono.empty();
         }
         return snapshots.find(projectId, snapshotId)
-                .switchIfEmpty(Mono.error(new NotFoundException(
-                        "Push reference snapshot not found"
-                )))
-                .flatMap(snapshot -> snapshot.effectiveAt(at)
-                        ? Mono.just(snapshot)
-                        : Mono.error(new PushQualityFailure(
-                                FailureKind.CONFLICT,
-                                "REFERENCE_SNAPSHOT_NOT_EFFECTIVE"
-                        )));
+            .switchIfEmpty(Mono.error(new NotFoundException(
+                "Push reference snapshot not found"
+            )))
+            .flatMap(snapshot -> snapshot.effectiveAt(at)
+                ? Mono.just(snapshot)
+                : Mono.error(new PushQualityFailure(
+                FailureKind.CONFLICT,
+                "REFERENCE_SNAPSHOT_NOT_EFFECTIVE"
+            )));
     }
 
     private String fingerprint(
-            String name,
-            Instant effectiveFrom,
-            Instant effectiveTo,
-            ReferenceSnapshotPayload payload
+        String name,
+        Instant effectiveFrom,
+        Instant effectiveTo,
+        ReferenceSnapshotPayload payload
     ) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("name", name);
@@ -145,13 +145,13 @@ public final class PushReferenceSnapshotService {
         try {
             byte[] canonical = canonicalMapper.writeValueAsBytes(value);
             return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256")
-                            .digest(canonical)
+                MessageDigest.getInstance("SHA-256")
+                    .digest(canonical)
             );
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "Could not fingerprint Push reference snapshot",
-                    error
+                "Could not fingerprint Push reference snapshot",
+                error
             );
         }
     }

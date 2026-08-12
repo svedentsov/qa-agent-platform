@@ -16,43 +16,43 @@ final class PushSemanticAccessBinding {
     }
 
     static void requireExact(
-            PushSemanticBatchAccess access,
-            PersistedSemanticBatch batch,
-            Instant now
+        PushSemanticBatchAccess access,
+        PersistedSemanticBatch batch,
+        Instant now
     ) {
         if (batch.status() != SemanticBatchStatus.READY
-                || !now.isBefore(batch.retentionDeadline())
-                || !batch.projectId().equals(access.projectId())
-                || !batch.runId().equals(access.runId())
-                || !batch.evaluationSubjectType().equals(
-                access.evaluationSubjectType()
+            || !now.isBefore(batch.retentionDeadline())
+            || !batch.projectId().equals(access.projectId())
+            || !batch.runId().equals(access.runId())
+            || !batch.evaluationSubjectType().equals(
+            access.evaluationSubjectType()
         )
-                || !batch.evaluationSubjectId().equals(
-                access.evaluationSubjectId()
+            || !batch.evaluationSubjectId().equals(
+            access.evaluationSubjectId()
         )
-                || !batch.semanticBatchId().equals(
-                access.semanticBatchId()
+            || !batch.semanticBatchId().equals(
+            access.semanticBatchId()
         )
-                || !batch.artifactId().equals(access.artifactId())
-                || batch.taskType() != access.taskType()
-                || !batch.configFingerprint().equals(
-                access.configFingerprint()
+            || !batch.artifactId().equals(access.artifactId())
+            || batch.taskType() != access.taskType()
+            || !batch.configFingerprint().equals(
+            access.configFingerprint()
         )
-                || !batch.taskInputFingerprint().equals(
-                access.taskInputFingerprint()
+            || !batch.taskInputFingerprint().equals(
+            access.taskInputFingerprint()
         )
-                || !batch.batchFingerprint().equals(
-                access.batchFingerprint()
+            || !batch.batchFingerprint().equals(
+            access.batchFingerprint()
         )
-                || !batch.versions().equals(access.versions())
-                || !batch.expectedReferences().equals(
-                access.expectedReferences()
+            || !batch.versions().equals(access.versions())
+            || !batch.expectedReferences().equals(
+            access.expectedReferences()
         )
-                || !batch.retentionDeadline().equals(
-                access.retentionDeadline()
+            || !batch.retentionDeadline().equals(
+            access.retentionDeadline()
         )) {
             throw new IllegalArgumentException(
-                    "semantic batch access binding mismatch"
+                "semantic batch access binding mismatch"
             );
         }
     }

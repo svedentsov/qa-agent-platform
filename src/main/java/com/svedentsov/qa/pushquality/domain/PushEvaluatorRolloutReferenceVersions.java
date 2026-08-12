@@ -9,22 +9,14 @@ import java.util.Objects;
  */
 public final class PushEvaluatorRolloutReferenceVersions {
 
-    public static final String EDITORIAL_LEXICON =
-        "editorial-lexicon-unconfigured-rollout-v1";
-    public static final String PAIN_WORD_LIST =
-        "pain-word-list-unconfigured-rollout-v1";
-    public static final String BRAND_DICTIONARY =
-        "brand-dictionary-unconfigured-rollout-v1";
-    public static final String EMOJI_POLICY =
-        "emoji-policy-unconfigured-rollout-v1";
-    public static final String HOLIDAY_POLICY =
-        "holiday-policy-unconfigured-rollout-v1";
-    public static final String COUNTRY_POLICY =
-        "country-policy-unconfigured-rollout-v1";
-    public static final String LEGAL_REFERENCE =
-        "legal-reference-unconfigured-rollout-v1";
-    public static final String PRODUCT_CATALOG =
-        "product-catalog-unconfigured-rollout-v1";
+    public static final String EDITORIAL_LEXICON = "editorial-lexicon-unconfigured-rollout-v1";
+    public static final String PAIN_WORD_LIST = "pain-word-list-unconfigured-rollout-v1";
+    public static final String BRAND_DICTIONARY = "brand-dictionary-unconfigured-rollout-v1";
+    public static final String EMOJI_POLICY = "emoji-policy-unconfigured-rollout-v1";
+    public static final String HOLIDAY_POLICY = "holiday-policy-unconfigured-rollout-v1";
+    public static final String COUNTRY_POLICY = "country-policy-unconfigured-rollout-v1";
+    public static final String LEGAL_REFERENCE = "legal-reference-unconfigured-rollout-v1";
+    public static final String PRODUCT_CATALOG = "product-catalog-unconfigured-rollout-v1";
 
     private PushEvaluatorRolloutReferenceVersions() {
     }

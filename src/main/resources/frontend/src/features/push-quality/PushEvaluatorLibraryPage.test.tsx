@@ -1,8 +1,12 @@
 import {cleanup, fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {ConfirmationDialogHost} from '../../components/confirmation';
+import {useUserStore} from '../../state/useUserStore';
 import {useTestCasesStore} from '../tms/useTestCasesStore';
 import {PushEvaluatorLibraryPage} from './PushEvaluatorLibraryPage';
+import {PushEvaluatorLibraryWorkspace} from './PushEvaluatorLibraryWorkspace';
 import {renderPushQualityTest} from './pushQualityTestHarness';
+import evaluatorStyles from './PushEvaluatorLibraryWorkspace.module.css';
 
 const mocks = vi.hoisted(() => ({
     listProjects: vi.fn(),
@@ -24,8 +28,16 @@ const mocks = vi.hoisted(() => ({
     getPromptVersion: vi.fn(),
     createPromptVersion: vi.fn(),
     createInitialPromptVersion: vi.fn(),
+    importTemplateVersion: vi.fn(),
     createIdempotencyKey: vi.fn(),
     listDictionaryVersions: vi.fn(),
+    listTemplates: vi.fn(),
+    getTemplate: vi.fn(),
+    getTemplateVersion: vi.fn(),
+    previewTemplate: vi.fn(),
+    createTemplateVersion: vi.fn(),
+    moveTemplateLabel: vi.fn(),
+    activateTemplate: vi.fn(),
 }));
 
 vi.mock('./api', () => ({
@@ -51,7 +63,19 @@ vi.mock('./pushEvaluatorApi', () => ({
     getPushEvaluatorPromptVersion: mocks.getPromptVersion,
     createPushEvaluatorPromptVersion: mocks.createPromptVersion,
     createInitialPushEvaluatorPromptVersion: mocks.createInitialPromptVersion,
+    importPushEvaluatorTemplateVersion: mocks.importTemplateVersion,
     createPushEvaluatorIdempotencyKey: mocks.createIdempotencyKey,
+}));
+
+vi.mock('./pushEvaluatorTemplateApi', () => ({
+    listPushEvaluatorTemplates: mocks.listTemplates,
+    getPushEvaluatorTemplate: mocks.getTemplate,
+    getPushEvaluatorTemplateVersion: mocks.getTemplateVersion,
+    previewPushEvaluatorTemplate: mocks.previewTemplate,
+    createPushEvaluatorTemplateVersion: mocks.createTemplateVersion,
+    movePushEvaluatorTemplateLabel: mocks.moveTemplateLabel,
+    activatePushEvaluatorTemplate: mocks.activateTemplate,
+    createPushEvaluatorTemplateIdempotencyKey: (operation: string) => `template-${operation}`,
 }));
 
 vi.mock('./pushProfileApi', async (importOriginal) => ({
@@ -133,6 +157,12 @@ const catalog = {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    useUserStore.setState({
+        user: null,
+        status: 'anonymous',
+        authIssue: null,
+        isAuthenticated: false,
+    });
     useTestCasesStore.getState().setSelectedProjectId(projectId);
     window.history.replaceState(
         {},
@@ -141,6 +171,130 @@ beforeEach(() => {
     );
     mocks.listProjects.mockResolvedValue([{id: projectId, name: 'Push project'}]);
     mocks.listEvaluators.mockResolvedValue(catalog);
+    mocks.listTemplates.mockResolvedValue({
+        contractVersion: 'push-evaluator-template-contract-v1',
+        templates: [],
+    });
+    mocks.listPromptVersions.mockResolvedValue({
+        resource: {
+            contractVersion: 'push-evaluator-prompt-contract-v2',
+            projectId,
+            evaluatorCode: summary.evaluatorCode,
+            definitionRevision: 1,
+            versions: [],
+        },
+        etag: '"push-evaluator-TOV_TITLE_LENGTH-1"',
+    });
+    mocks.getTemplate.mockImplementation(async (evaluatorCode: string) => {
+        const versionId = '62000000-0000-0000-0000-000000000002';
+        return {
+            etag: `"push-evaluator-template-${evaluatorCode}-4"`,
+            resource: {
+                contractVersion: 'push-evaluator-template-contract-v1',
+                definition: {
+                    evaluatorCode,
+                    familyCode: summary.familyCode,
+                    label: summary.label,
+                    description: summary.description,
+                    lifecycleState: 'ACTIVE',
+                    definitionRevision: 4,
+                    currentVersionId: versionId,
+                    productionVersionId: versionId,
+                    updatedAt: '2026-08-11T08:00:00Z',
+                },
+                versions: [{
+                    versionId,
+                    version: 2,
+                    baseVersionId: null,
+                    contentDigest: '8'.repeat(64),
+                    promptDigest: '9'.repeat(64),
+                    current: true,
+                    production: true,
+                    createdBy: 'template-editor',
+                    createdAt: '2026-08-11T08:00:00Z',
+                }],
+            },
+        };
+    });
+    mocks.getTemplateVersion.mockImplementation(async (
+        evaluatorCode: string,
+        versionId: string,
+    ) => ({
+        etag: `"push-evaluator-template-${evaluatorCode}-4"`,
+        resource: {
+            contractVersion: 'push-evaluator-template-contract-v1',
+            evaluatorCode,
+            familyCode: summary.familyCode,
+            label: summary.label,
+            description: summary.description,
+            lifecycleState: 'ACTIVE',
+            definitionRevision: 4,
+            versionId,
+            version: 2,
+            baseVersionId: null,
+            content: {
+                contentVersion: 'push-evaluator-template-content-v2',
+                objective: 'Проверить сообщение по явному правилу.',
+                applicability: ['APPLICABLE'],
+                violationCriteria: ['Найдено доказанное нарушение.'],
+                compliantCriteria: ['Нарушение не найдено.'],
+                exclusions: ['Не додумывать факты.'],
+                exceptions: [],
+                requiredContext: [],
+                missingContextOutcome: 'NO_CONTEXT_REQUIRED',
+                examples: [],
+                rendererConfiguration: {
+                    configurationVersion: 'push-evaluator-template-renderer-configuration-v1',
+                    promptTemplate: '{{objective}}\n{{violationCriteria}}\n{{compliantCriteria}}',
+                    listItemTemplate: '— {{item}}',
+                    emptyListText: '— Нет.',
+                    exampleTemplate: '{{kind}} {{title}} {{description}} {{context}} {{expectedOutcome}} {{reasonCodes}} {{evidence}}',
+                    contextEntryTemplate: '{{key}}={{value}}',
+                    evidenceTemplate: '{{field}}={{exactExcerpt}}',
+                    missingContextDecisions: {
+                        noContextRequired: 'Решить по сообщению',
+                        notApplicable: 'COMPLIANT',
+                        review: 'REVIEW',
+                        reviewFactCheck: 'REVIEW',
+                        deferred: 'REVIEW',
+                    },
+                },
+            },
+            compiledPrompt: 'Проверить сообщение по явному правилу.',
+            contentDigest: '8'.repeat(64),
+            promptDigest: '9'.repeat(64),
+            modelConfiguration: {temperature: 0, maxOutputTokens: 512},
+            runtimeConfiguration: {
+                configurationVersion: 'push-configurable-evaluator-runtime-v1',
+                mechanism: 'LLM',
+                inputs: [
+                    {name: 'title', source: 'TITLE', required: true},
+                    {name: 'description', source: 'DESCRIPTION', required: true},
+                ],
+                output: {
+                    schemaVersion: 'configurable-evaluator-v1',
+                    allowedOutcomes: ['COMPLIANT', 'VIOLATION'],
+                    evidenceRequired: true,
+                },
+                failureAction: 'MARK_FAILED',
+            },
+            lintIssues: [],
+            current: true,
+            production: true,
+            createdBy: 'template-editor',
+            createdAt: '2026-08-11T08:00:00Z',
+        },
+    }));
+    mocks.previewTemplate.mockImplementation(async (_code: string, request: {
+        content: unknown;
+    }) => ({
+        contractVersion: 'push-evaluator-template-contract-v1',
+        content: request.content,
+        compiledPrompt: 'Предпросмотр',
+        contentDigest: 'a'.repeat(64),
+        promptDigest: 'b'.repeat(64),
+        lintIssues: [],
+    }));
     mocks.getExecution.mockResolvedValue({
         contractVersion: 'push-evaluator-execution-history-v1',
         execution: null,
@@ -259,12 +413,220 @@ const openEvaluatorDrawer = async (label: string): Promise<void> => {
 };
 
 describe('PushEvaluatorLibraryPage', () => {
+    it('redirects the retired templates route into the unified workspace', async () => {
+        const templateVersionId = '62000000-0000-0000-0000-000000000002';
+        useUserStore.setState({
+            user: {
+                id: 'admin',
+                name: 'Admin',
+                email: 'admin@example.test',
+                initials: 'AD',
+                roles: ['ADMIN'],
+                permissions: ['PUSH_QUALITY_PROMPT_EDIT'],
+            },
+            status: 'authenticated',
+            authIssue: null,
+            isAuthenticated: true,
+        });
+        window.history.replaceState(
+            {},
+            '',
+            `/ai-agent-testing/push-quality/templates?projectId=${projectId}`
+            + `&peek=${summary.evaluatorCode}&templateVersionId=${templateVersionId}`,
+        );
+
+        renderPushQualityTest(<PushEvaluatorLibraryPage/>);
+
+        await waitFor(() => expect(window.location.pathname).toBe(
+            '/ai-agent-testing/push-quality/evaluators',
+        ));
+        const redirected = new URLSearchParams(window.location.search);
+        expect(redirected.get('projectId')).toBe(projectId);
+        expect(redirected.get('scope')).toBe('templates');
+        expect(redirected.get('peek')).toBe(summary.evaluatorCode);
+        expect(redirected.get('templateVersionId')).toBe(templateVersionId);
+    });
+
+    it('shows the exact production-template relationship and imports it as a new project version', async () => {
+        const currentVersionId = '61000000-0000-0000-0000-000000000001';
+        const oldTemplateVersionId = '62000000-0000-0000-0000-000000000001';
+        const productionTemplateVersionId = '62000000-0000-0000-0000-000000000002';
+        const projectPromptEtag = '"push-evaluator-TOV_TITLE_LENGTH-3"';
+        mocks.listTemplates.mockResolvedValue({
+            contractVersion: 'push-evaluator-template-contract-v1',
+            templates: [{
+                evaluatorCode: summary.evaluatorCode,
+                familyCode: summary.familyCode,
+                label: summary.label,
+                description: summary.description,
+                lifecycleState: 'ACTIVE',
+                definitionRevision: 4,
+                currentVersionId: productionTemplateVersionId,
+                productionVersionId: productionTemplateVersionId,
+                updatedAt: '2026-08-11T08:00:00Z',
+            }],
+        });
+        mocks.listPromptVersions.mockResolvedValue({
+            resource: {
+                contractVersion: 'push-evaluator-prompt-contract-v2',
+                projectId,
+                evaluatorCode: summary.evaluatorCode,
+                definitionRevision: 3,
+                versions: [{
+                    evaluatorVersionId: currentVersionId,
+                    version: 3,
+                    baseVersionId: null,
+                    sourceTemplateVersionId: oldTemplateVersionId,
+                    promptDigest: '7'.repeat(64),
+                    qualityState: 'NEEDS_CHECK',
+                    modelBinding: {
+                        mode: 'PROJECT_DEFAULT',
+                        modelRef: null,
+                        bindingVersion: 'binding-v1',
+                    },
+                    modelConfiguration: {
+                        temperature: 0,
+                        maxOutputTokens: 4_096,
+                    },
+                    labels: ['LATEST', 'PRODUCTION'],
+                    current: true,
+                    createdBy: 'editor',
+                    createdAt: '2026-08-10T08:00:00Z',
+                }],
+            },
+            etag: projectPromptEtag,
+        });
+        mocks.importTemplateVersion.mockResolvedValue({
+            resource: {
+                evaluatorVersionId: '61000000-0000-0000-0000-000000000002',
+                sourceTemplateVersionId: productionTemplateVersionId,
+            },
+            etag: '"push-evaluator-TOV_TITLE_LENGTH-4"',
+        });
+
+        renderPushQualityTest(<>
+            <ConfirmationDialogHost/>
+            <PushEvaluatorLibraryWorkspace showTemplateMode/>
+        </>);
+
+        const evaluatorTable = await screen.findByRole('table', {name: 'Проверки'});
+        expect(within(evaluatorTable).getByRole('columnheader', {name: 'Шаблон'}))
+            .toBeTruthy();
+        expect(within(evaluatorTable).getByText('Доступно обновление')).toBeTruthy();
+
+        await openEvaluatorDrawer(summary.label);
+        const templateRelation = await screen.findByRole('region', {
+            name: 'Связь с глобальным шаблоном',
+        });
+        expect(templateRelation.textContent).toContain(oldTemplateVersionId);
+        fireEvent.click(screen.getByRole('button', {
+            name: 'Создать проектную версию из production-шаблона',
+        }));
+        const confirmation = await screen.findByRole('alertdialog', {
+            name: 'Создать проектную версию из шаблона?',
+        });
+        expect(confirmation.textContent).toContain('Текущий профиль не изменится');
+        fireEvent.click(within(confirmation).getByRole('button', {name: 'Создать версию'}));
+
+        await waitFor(() => expect(mocks.importTemplateVersion).toHaveBeenCalledWith(
+            projectId,
+            summary.evaluatorCode,
+            projectPromptEtag,
+            'key-import-template-version',
+            {
+                templateVersionId: productionTemplateVersionId,
+                baseEvaluatorVersionId: currentVersionId,
+            },
+        ));
+    });
+
+    it('shows a template-only check in the unified catalog without project fallback', async () => {
+        const templateOnlyCode = 'QUALITY_TEMPLATE_ONLY';
+        const templateOnlyLabel = 'Шаблон без проектной версии';
+        const templateVersionId = '62000000-0000-0000-0000-000000000002';
+        mocks.listTemplates.mockResolvedValue({
+            contractVersion: 'push-evaluator-template-contract-v1',
+            templates: [{
+                evaluatorCode: summary.evaluatorCode,
+                familyCode: summary.familyCode,
+                label: summary.label,
+                description: summary.description,
+                lifecycleState: 'ACTIVE',
+                definitionRevision: 4,
+                currentVersionId: templateVersionId,
+                productionVersionId: templateVersionId,
+                updatedAt: '2026-08-11T08:00:00Z',
+            }, {
+                evaluatorCode: templateOnlyCode,
+                familyCode: 'GENERAL',
+                label: templateOnlyLabel,
+                description: 'Глобальный шаблон ещё не добавлен в проект.',
+                lifecycleState: 'ACTIVE',
+                definitionRevision: 1,
+                currentVersionId: templateVersionId,
+                productionVersionId: templateVersionId,
+                updatedAt: '2026-08-11T08:00:00Z',
+            }],
+        });
+
+        renderPushQualityTest(<>
+            <ConfirmationDialogHost/>
+            <PushEvaluatorLibraryWorkspace showTemplateMode/>
+        </>);
+
+        const evaluatorTable = await screen.findByRole('table', {name: 'Проверки'});
+        expect(within(evaluatorTable).getAllByRole('link', {name: summary.label}))
+            .toHaveLength(1);
+        const templateOnlyLink = within(evaluatorTable).getByRole('link', {
+            name: templateOnlyLabel,
+        });
+        expect(templateOnlyLink.getAttribute('href')).toBe(
+            `/ai-agent-testing/push-quality/evaluators?projectId=${projectId}`
+            + `&scope=templates&peek=${templateOnlyCode}`,
+        );
+
+        const cell = templateOnlyLink.closest('[role="cell"]');
+        if (!cell) throw new Error('Не найдена строка template-only проверки');
+        fireEvent.click(cell);
+
+        const templateDialog = await screen.findByRole('dialog', {
+            name: templateOnlyLabel,
+        });
+        expect(templateDialog.classList.contains(
+            evaluatorStyles.evaluatorWorkspaceDrawer,
+        )).toBe(true);
+        expect(document.querySelector('[data-push-evaluator-library="true"]')
+            ?.getAttribute('data-drawer-visible')).toBe('true');
+        expect(screen.getByLabelText('Параметры шаблона проверки')).toBeTruthy();
+        expect(within(templateDialog).getByRole('tab', {
+            name: 'Шаблон для новых проектов',
+        }))
+            .toBeTruthy();
+        expect(within(templateDialog).queryByRole('tab', {name: 'В проекте'}))
+            .toBeNull();
+        expect(within(templateDialog).queryByRole('tab', {name: 'Запуски'}))
+            .toBeNull();
+        await screen.findByDisplayValue('Проверить сообщение по явному правилу.');
+        expect(mocks.getTemplate).toHaveBeenCalledWith(templateOnlyCode);
+        expect(mocks.getTemplateVersion).toHaveBeenCalledWith(
+            templateOnlyCode,
+            templateVersionId,
+        );
+        expect(mocks.getEvaluator).not.toHaveBeenCalledWith(projectId, templateOnlyCode);
+        expect(window.location.search).toContain('scope=templates');
+        expect(window.location.search).toContain(`peek=${templateOnlyCode}`);
+    });
+
     it('renders the server catalog and opens safe detail with exact usage', async () => {
         renderPushQualityTest(<PushEvaluatorLibraryPage/>);
 
         const evaluatorTable = await screen.findByRole('table', {
             name: 'Проверки',
         });
+        expect(document.querySelector('[data-push-evaluator-workspace-mode]'))
+            .toBeNull();
+        expect(screen.queryByRole('tablist', {name: 'Область проверок'}))
+            .toBeNull();
         const evaluatorCheckboxes = within(evaluatorTable).getAllByRole('checkbox');
         expect(evaluatorCheckboxes).toHaveLength(2);
         fireEvent.click(evaluatorCheckboxes[1]);
@@ -285,6 +647,11 @@ describe('PushEvaluatorLibraryPage', () => {
             name: 'Длина заголовка',
         });
         expect(evaluatorDialog).toBeTruthy();
+        expect(evaluatorDialog.classList.contains(
+            evaluatorStyles.evaluatorWorkspaceDrawer,
+        )).toBe(true);
+        expect(document.querySelector('[data-push-evaluator-library="true"]')
+            ?.getAttribute('data-drawer-visible')).toBe('true');
         expect(within(evaluatorDialog).getByText(summary.evaluatorCode, {
             exact: true,
         })).toBeTruthy();
@@ -328,6 +695,168 @@ describe('PushEvaluatorLibraryPage', () => {
             projectId,
             'TOV_TITLE_LENGTH',
         );
+    });
+
+    it('sorts the catalog in both directions from accessible column headers', async () => {
+        const alpha = {
+            ...summary,
+            evaluatorCode: 'Z_ALPHA_CHECK',
+            label: 'Альфа-проверка',
+            familyCode: 'FAMILY_Z',
+            mechanisms: ['SEMANTIC'],
+            authority: 'ADVISORY_ONLY',
+            lifecycleState: 'ARCHIVED',
+            versionRef: {
+                ...summary.versionRef,
+                evaluatorCode: 'Z_ALPHA_CHECK',
+            },
+        };
+        const omega = {
+            ...summary,
+            evaluatorCode: 'A_OMEGA_CHECK',
+            label: 'Яблочная проверка',
+            familyCode: 'FAMILY_A',
+            mechanisms: ['DETERMINISTIC'],
+            authority: 'DECISION_ELIGIBLE',
+            lifecycleState: 'ACTIVE',
+            versionRef: {
+                ...summary.versionRef,
+                evaluatorCode: 'A_OMEGA_CHECK',
+            },
+        };
+        mocks.listEvaluators.mockResolvedValue({
+            ...catalog,
+            total: 2,
+            filteredTotal: 2,
+            items: [omega, alpha],
+        });
+        const omegaTemplateVersion = '62000000-0000-0000-0000-000000000021';
+        const alphaTemplateVersion = '62000000-0000-0000-0000-000000000022';
+        mocks.listTemplates.mockResolvedValue({
+            contractVersion: 'push-evaluator-template-contract-v1',
+            templates: [
+                {
+                    evaluatorCode: omega.evaluatorCode,
+                    familyCode: omega.familyCode,
+                    label: omega.label,
+                    description: omega.description,
+                    lifecycleState: 'ACTIVE',
+                    definitionRevision: 1,
+                    currentVersionId: omegaTemplateVersion,
+                    productionVersionId: omegaTemplateVersion,
+                    updatedAt: '2026-08-11T08:00:00Z',
+                },
+                {
+                    evaluatorCode: alpha.evaluatorCode,
+                    familyCode: alpha.familyCode,
+                    label: alpha.label,
+                    description: alpha.description,
+                    lifecycleState: 'ARCHIVED',
+                    definitionRevision: 1,
+                    currentVersionId: alphaTemplateVersion,
+                    productionVersionId: null,
+                    updatedAt: '2026-08-11T08:00:00Z',
+                },
+            ],
+        });
+
+        renderPushQualityTest(<PushEvaluatorLibraryWorkspace showTemplateMode/>);
+
+        const table = await screen.findByRole('table', {name: 'Проверки'});
+        const rowLabels = () => within(table).getAllByRole('link')
+            .map(link => link.textContent);
+        const labelHeader = within(table).getByRole('columnheader', {
+            name: 'Проверка',
+        });
+        expect(labelHeader.getAttribute('aria-sort')).toBe('ascending');
+        expect(rowLabels()).toEqual(['Альфа-проверка', 'Яблочная проверка']);
+
+        fireEvent.click(within(labelHeader).getByRole('button', {name: 'Проверка'}));
+
+        await waitFor(() => expect(rowLabels()).toEqual([
+            'Яблочная проверка',
+            'Альфа-проверка',
+        ]));
+        expect(labelHeader.getAttribute('aria-sort')).toBe('descending');
+
+        const codeHeader = within(table).getByRole('columnheader', {name: 'Код'});
+        fireEvent.click(within(codeHeader).getByRole('button', {name: 'Код'}));
+
+        await waitFor(() => expect(rowLabels()).toEqual([
+            'Яблочная проверка',
+            'Альфа-проверка',
+        ]));
+        expect(codeHeader.getAttribute('aria-sort')).toBe('ascending');
+
+        fireEvent.click(within(codeHeader).getByRole('button', {name: 'Код'}));
+        await waitFor(() => expect(rowLabels()).toEqual([
+            'Альфа-проверка',
+            'Яблочная проверка',
+        ]));
+        expect(codeHeader.getAttribute('aria-sort')).toBe('descending');
+
+        const templateHeader = within(table).getByRole('columnheader', {
+            name: 'Шаблон',
+        });
+        fireEvent.click(within(templateHeader).getByRole('button', {
+            name: 'Шаблон',
+        }));
+        await waitFor(() => expect(rowLabels()).toEqual([
+            'Яблочная проверка',
+            'Альфа-проверка',
+        ]));
+        expect(templateHeader.getAttribute('aria-sort')).toBe('ascending');
+
+        fireEvent.click(within(templateHeader).getByRole('button', {
+            name: 'Шаблон',
+        }));
+        await waitFor(() => expect(rowLabels()).toEqual([
+            'Альфа-проверка',
+            'Яблочная проверка',
+        ]));
+        expect(templateHeader.getAttribute('aria-sort')).toBe('descending');
+
+        const projectStatusHeader = within(table).getByRole('columnheader', {
+            name: 'Статус проекта',
+        });
+        fireEvent.click(within(projectStatusHeader).getByRole('button', {
+            name: 'Статус проекта',
+        }));
+        await waitFor(() => expect(rowLabels()).toEqual([
+            'Яблочная проверка',
+            'Альфа-проверка',
+        ]));
+        expect(projectStatusHeader.getAttribute('aria-sort')).toBe('ascending');
+
+        fireEvent.click(within(projectStatusHeader).getByRole('button', {
+            name: 'Статус проекта',
+        }));
+        await waitFor(() => expect(rowLabels()).toEqual([
+            'Альфа-проверка',
+            'Яблочная проверка',
+        ]));
+        expect(projectStatusHeader.getAttribute('aria-sort')).toBe('descending');
+
+        const templateStatusHeader = within(table).getByRole('columnheader', {
+            name: 'Статус шаблона',
+        });
+        fireEvent.click(within(templateStatusHeader).getByRole('button', {
+            name: 'Статус шаблона',
+        }));
+        await waitFor(() => expect(rowLabels()).toEqual([
+            'Яблочная проверка',
+            'Альфа-проверка',
+        ]));
+        expect(templateStatusHeader.getAttribute('aria-sort')).toBe('ascending');
+
+        fireEvent.click(within(templateStatusHeader).getByRole('button', {
+            name: 'Статус шаблона',
+        }));
+        await waitFor(() => expect(rowLabels()).toEqual([
+            'Альфа-проверка',
+            'Яблочная проверка',
+        ]));
+        expect(templateStatusHeader.getAttribute('aria-sort')).toBe('descending');
     });
 
     it('filters an unknown family by its exact server value', async () => {
@@ -417,11 +946,11 @@ describe('PushEvaluatorLibraryPage', () => {
         expect(screen.getByRole('tab', {name: 'Запуски'}).getAttribute('aria-selected'))
             .toBe('true');
 
-        fireEvent.click(screen.getByRole('tab', {name: 'Определение и версии'}));
+        fireEvent.click(screen.getByRole('tab', {name: 'В проекте'}));
         fireEvent.keyDown(document, {key: 'ArrowDown'});
         expect(await screen.findByRole('dialog', {name: secondSummary.label})).toBeTruthy();
         expect(screen.getByRole('tab', {
-            name: 'Определение и версии',
+            name: 'В проекте',
         }).getAttribute('aria-selected')).toBe('true');
     });
 
@@ -918,14 +1447,6 @@ describe('PushEvaluatorLibraryPage', () => {
                 semanticTaskType: 'CONFIGURABLE_EVALUATOR_EXECUTE',
                 promptView: 'SAFE_SUMMARY',
                 executableCodeExposed: false,
-                rulePromptCard: {
-                    cardVersion: 'v1', cardDigest: 'e'.repeat(64),
-                    promptCompilerVersion: 'v1', developmentExampleSetDigest: 'f'.repeat(64),
-                    objective: 'Проверить дружелюбность.', applicability: ['ALWAYS'],
-                    violationCriteria: ['Грубый тон'], compliantCriteria: ['Нейтральный тон'],
-                    exclusions: [], exceptions: [], requiredContext: [],
-                    missingContextOutcome: 'NO_CONTEXT_REQUIRED', developmentExampleCount: 2,
-                },
             },
             versionHistory: [semanticSummary.versionRef],
             securityDisclosure: {
@@ -984,7 +1505,7 @@ describe('PushEvaluatorLibraryPage', () => {
             evaluatorCode: semanticSummary.evaluatorCode, familyCode: 'TONE_OF_VOICE',
             taskType: 'CONFIGURABLE_EVALUATOR_EXECUTE', definitionRevision: 1,
             evaluatorVersionId: firstVersionId, version: 1, baseVersionId: null,
-            source: 'PACKAGED_BUILT_IN', builtInVersion: 'prompt-v1',
+            sourceTemplateVersionId: null,
             promptTemplate: 'Исходный prompt: проверь {{title}}',
             promptDigest: '1'.repeat(64), qualityState: 'NEEDS_CHECK', lintIssues: [],
             protection: {
@@ -1038,8 +1559,7 @@ describe('PushEvaluatorLibraryPage', () => {
                     evaluatorVersionId: secondVersionId,
                     version: 2,
                     baseVersionId: firstVersionId,
-                    source: 'STORED_VERSION',
-                    builtInVersion: null,
+                    sourceTemplateVersionId: firstVersionId,
                     promptTemplate: update.promptTemplate,
                     promptDigest: '5'.repeat(64),
                     modelBinding: update.modelBinding,
@@ -1054,7 +1574,7 @@ describe('PushEvaluatorLibraryPage', () => {
         await openEvaluatorDrawer('Дружелюбный тон');
         const prompt = await screen.findByRole('textbox', {
             name: 'Prompt выбранной проверки',
-        });
+        }, {timeout: 5_000});
         expect(screen.queryByRole('button', {name: 'Сохранить как новую версию'})).toBeNull();
         expect(screen.queryByRole('button', {name: 'Отменить изменения'})).toBeNull();
         expect(screen.queryByText('Итоговый prompt после защиты платформы')).toBeNull();

@@ -7,7 +7,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Objects;
 
-import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REMEDIATION_VERSION;
 
 /**
  * Captures the approved prompt-free runtime facts before row admission.
@@ -20,49 +19,47 @@ public final class PushRowSemanticVersionPinProvider {
     private final PushSemanticOllamaCapabilityProbe capabilities;
 
     public PushRowSemanticVersionPinProvider(
-            PushSemanticOllamaCapabilityProbe capabilities
+        PushSemanticOllamaCapabilityProbe capabilities
     ) {
         this.capabilities = Objects.requireNonNull(
-                capabilities,
-                "capabilities"
+            capabilities,
+            "capabilities"
         );
     }
 
     public Mono<SemanticVersionSnapshot> capture() {
         return capabilities.probe()
-                .map(decision -> decision.compatible()
-                        && decision.runtimeFingerprint() != null
-                        && decision.runtimeFingerprint().matches(
-                        HASH_PATTERN
-                )
-                        ? available(
-                        decision.profileVersion(),
-                        decision.runtimeFingerprint()
-                )
-                        : unavailable())
-                .onErrorReturn(unavailable());
+            .map(decision -> decision.compatible()
+                && decision.runtimeFingerprint() != null
+                && decision.runtimeFingerprint().matches(
+                HASH_PATTERN
+            )
+                ? available(
+                decision.profileVersion(),
+                decision.runtimeFingerprint()
+            )
+                : unavailable())
+            .onErrorReturn(unavailable());
     }
 
     private static SemanticVersionSnapshot available(
-            String capabilityProfileVersion,
-            String modelFingerprint
+        String capabilityProfileVersion,
+        String modelFingerprint
     ) {
         return new SemanticVersionSnapshot(
-                PushRowSemanticRuntimeService.INITIAL_PROMPT_SET_VERSION,
-                PushSemanticRubricContracts.REGISTRY_VERSION,
-                capabilityProfileVersion,
-                modelFingerprint,
-                REMEDIATION_VERSION
+            PushRowSemanticRuntimeService.INITIAL_PROMPT_SET_VERSION,
+            PushSemanticRubricContracts.REGISTRY_VERSION,
+            capabilityProfileVersion,
+            modelFingerprint
         );
     }
 
     private static SemanticVersionSnapshot unavailable() {
         return new SemanticVersionSnapshot(
-                null,
-                null,
-                null,
-                null,
-                REMEDIATION_VERSION
+            null,
+            null,
+            null,
+            null
         );
     }
 }

@@ -83,9 +83,8 @@ public final class PushSemanticStagePlanner {
     }
 
     /**
-     * Plans only the ANALYZE portion of an immutable evaluator execution plan.
-     * VERIFY and REMEDIATE remain dependency-scoped later stages and use the
-     * same plan digest in the caller's profile binding.
+     * Plans the configurable evaluator stages from one immutable execution
+     * plan while preserving its digest in the caller's profile binding.
      */
     public StagePlan planInitialStages(
         PlanningContext context,
@@ -149,47 +148,6 @@ public final class PushSemanticStagePlanner {
                 ),
                 StageDependency.FRESH_CANDIDATE_VERIFICATION
             );
-        }
-        return accumulator.finish();
-    }
-
-    public StagePlan planRemediationStages(
-        PlanningContext context,
-        SemanticContentItem item,
-        List<ValidatedFindingInput> findings,
-        PushSemanticPlanningBudget budget,
-        Instant now
-    ) {
-        PlanningAccumulator accumulator = accumulator(
-            context,
-            budget,
-            now
-        );
-        SemanticContentItem requiredItem =
-            Objects.requireNonNull(item, "item");
-        List<ValidatedFindingInput> canonical =
-            canonicalFindings(requiredItem, findings);
-        int admitted = Math.min(
-            canonical.size(),
-            PushSemanticPlanningBudget
-                .MAX_REMEDIATION_CALLS_PER_ROW
-        );
-        for (int index = 0; index < admitted; index++) {
-            accumulator.add(
-                new RemediationTaskInput(
-                    requiredItem,
-                    canonical.get(index)
-                ),
-                StageDependency.ACCEPTED_FINDING_REMEDIATION
-            );
-        }
-        for (int index = admitted; index < canonical.size(); index++) {
-            accumulator.unprocessed.add(new UnprocessedItem(
-                requiredItem.itemRef(),
-                canonical.get(index).candidateRef(),
-                SemanticTaskType.REMEDIATION_PLAN,
-                PlanningRejection.REMEDIATION_LIMIT_EXCEEDED
-            ));
         }
         return accumulator.finish();
     }
@@ -270,8 +228,6 @@ public final class PushSemanticStagePlanner {
             .filter(taskType -> taskType
                 != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE)
             .filter(taskType -> taskType != SemanticTaskType.FINDING_VERIFY)
-            .filter(taskType -> taskType
-                != SemanticTaskType.REMEDIATION_PLAN)
             .toList();
     }
 
@@ -623,32 +579,6 @@ public final class PushSemanticStagePlanner {
         return List.copyOf(sourceBounded.subList(0, admitted));
     }
 
-    private static List<ValidatedFindingInput> canonicalFindings(
-        SemanticContentItem item,
-        List<ValidatedFindingInput> findings
-    ) {
-        List<ValidatedFindingInput> result = List.copyOf(
-                Objects.requireNonNull(findings, "findings")
-            ).stream()
-            .sorted(Comparator.comparing(
-                ValidatedFindingInput::candidateRef
-            ))
-            .toList();
-        Set<String> findingRefs = new HashSet<>();
-        Set<String> candidateRefs = new HashSet<>();
-        for (ValidatedFindingInput finding : result) {
-            Objects.requireNonNull(finding, "finding");
-            new RemediationTaskInput(item, finding);
-            if (!findingRefs.add(finding.findingRef())
-                || !candidateRefs.add(finding.candidateRef())) {
-                throw new IllegalArgumentException(
-                    "validated finding bindings must be unique"
-                );
-            }
-        }
-        return result;
-    }
-
     private static List<ConfigurableEvaluatorTaskInput>
     canonicalEvaluatorInputs(
         SemanticContentItem item,
@@ -729,7 +659,6 @@ public final class PushSemanticStagePlanner {
                     LinkedHashSet::new
                 ));
             case FindingVerifyTaskInput verification -> Set.of(verification.item().itemRef());
-            case RemediationTaskInput remediation -> Set.of(remediation.item().itemRef());
         };
     }
 
@@ -751,7 +680,6 @@ public final class PushSemanticStagePlanner {
             case ContentTaskInput ignored -> null;
             case ConfigurableEvaluatorTaskInput ignored -> null;
             case FindingVerifyTaskInput verification -> verification.candidate().candidateRef();
-            case RemediationTaskInput remediation -> remediation.validatedFinding().candidateRef();
         };
     }
 
@@ -1085,15 +1013,13 @@ public final class PushSemanticStagePlanner {
     public enum StageDependency {
         INITIAL_CONTENT,
         CONFIGURABLE_EVALUATOR_CHECK,
-        FRESH_CANDIDATE_VERIFICATION,
-        ACCEPTED_FINDING_REMEDIATION
+        FRESH_CANDIDATE_VERIFICATION
     }
 
     public enum PlanningRejection {
         CONTEXT_LIMIT_EXCEEDED,
         SOURCE_CANDIDATE_LIMIT_EXCEEDED,
         VERIFIER_LIMIT_EXCEEDED,
-        REMEDIATION_LIMIT_EXCEEDED,
         CONFIGURABLE_EVALUATOR_LIMIT_EXCEEDED,
         WALL_TIME_EXHAUSTED,
         RUN_CALL_BUDGET_EXHAUSTED,
@@ -1101,7 +1027,6 @@ public final class PushSemanticStagePlanner {
         ROW_CALL_BUDGET_EXHAUSTED,
         ROW_TOKEN_BUDGET_EXHAUSTED,
         VERIFIER_CALL_BUDGET_EXHAUSTED,
-        REMEDIATION_CALL_BUDGET_EXHAUSTED,
         CONFIGURABLE_EVALUATOR_TASK_NOT_ADMITTED,
         CONFIGURABLE_EVALUATOR_CALL_BUDGET_EXHAUSTED;
 

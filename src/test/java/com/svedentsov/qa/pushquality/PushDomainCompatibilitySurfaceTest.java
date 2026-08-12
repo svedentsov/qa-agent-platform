@@ -32,7 +32,7 @@ class PushDomainCompatibilitySurfaceTest {
             PushMetricContracts.class,
             "2b353d9f379f2aa1989a5e95303e571ee56c0577b7697b73fa6173932d974c24",
             PushRowEvaluationContracts.class,
-            "d8405a81c1313cef4dc002b70793ec66a7d7d3df527c72684f6ba064c2758aee",
+            "60905bbb270dd2d88b7f9f33abc7e636f7fbfda8c95ef286097d4d9797dca242",
             PushReferenceContracts.class,
             "eb34fc6351889a53708150364a364d52a2f41f2ff961ea4e0b255f1b874e54e6",
             PushEvaluationPorts.class,

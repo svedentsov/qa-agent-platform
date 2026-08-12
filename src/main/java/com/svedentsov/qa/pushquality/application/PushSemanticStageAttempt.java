@@ -12,43 +12,42 @@ import java.util.UUID;
  * Immutable snapshot of one inference attempt for one immutable stage input.
  */
 public record PushSemanticStageAttempt(
-        UUID attemptId,
-        UUID semanticBatchId,
-        UUID semanticExecutionId,
-        UUID rowEvaluationId,
-        SemanticTaskType taskType,
-        String candidateRef,
-        int attemptNumber,
-        AttemptStatus status,
-        String modelFingerprint,
-        String promptVersion,
-        String rubricVersion,
-        String outputSchemaVersion,
-        String inputFingerprint,
-        String outputFingerprint,
-        FailureReason failureReason,
-        int inputTokens,
-        int outputTokens,
-        long latencyMillis,
-        Instant startedAt,
-        Instant completedAt
+    UUID attemptId,
+    UUID semanticBatchId,
+    UUID semanticExecutionId,
+    UUID rowEvaluationId,
+    SemanticTaskType taskType,
+    String candidateRef,
+    int attemptNumber,
+    AttemptStatus status,
+    String modelFingerprint,
+    String promptVersion,
+    String rubricVersion,
+    String outputSchemaVersion,
+    String inputFingerprint,
+    String outputFingerprint,
+    FailureReason failureReason,
+    int inputTokens,
+    int outputTokens,
+    long latencyMillis,
+    Instant startedAt,
+    Instant completedAt
 ) {
 
     public PushSemanticStageAttempt {
         Objects.requireNonNull(attemptId, "attemptId");
         Objects.requireNonNull(semanticBatchId, "semanticBatchId");
         Objects.requireNonNull(
-                semanticExecutionId,
-                "semanticExecutionId"
+            semanticExecutionId,
+            "semanticExecutionId"
         );
         Objects.requireNonNull(rowEvaluationId, "rowEvaluationId");
         taskType = Objects.requireNonNull(taskType, "taskType");
         boolean candidateRequired =
-                taskType == SemanticTaskType.FINDING_VERIFY
-                        || taskType == SemanticTaskType.REMEDIATION_PLAN;
+            taskType == SemanticTaskType.FINDING_VERIFY;
         if (candidateRequired != (candidateRef != null)) {
             throw new IllegalArgumentException(
-                    "semantic attempt candidate binding is invalid"
+                "semantic attempt candidate binding is invalid"
             );
         }
         if (candidateRef != null) {
@@ -56,7 +55,7 @@ public record PushSemanticStageAttempt(
         }
         if (attemptNumber < 1 || attemptNumber > 2) {
             throw new IllegalArgumentException(
-                    "semantic attempts are limited to initial plus one retry"
+                "semantic attempts are limited to initial plus one retry"
             );
         }
         status = Objects.requireNonNull(status, "status");
@@ -69,191 +68,191 @@ public record PushSemanticStageAttempt(
             hash(outputFingerprint, "outputFingerprint");
         }
         if (inputTokens < 0
-                || outputTokens < 0
-                || latencyMillis < 0) {
+            || outputTokens < 0
+            || latencyMillis < 0) {
             throw new IllegalArgumentException(
-                    "semantic attempt counters cannot be negative"
+                "semantic attempt counters cannot be negative"
             );
         }
         Objects.requireNonNull(startedAt, "startedAt");
         boolean terminal = status.terminal();
         if (terminal != (completedAt != null)
-                || completedAt != null
-                && completedAt.isBefore(startedAt)) {
+            || completedAt != null
+            && completedAt.isBefore(startedAt)) {
             throw new IllegalArgumentException(
-                    "semantic attempt timestamps are inconsistent"
+                "semantic attempt timestamps are inconsistent"
             );
         }
         if (status == AttemptStatus.COMPLETED) {
             if (outputFingerprint == null || failureReason != null) {
                 throw new IllegalArgumentException(
-                        "completed semantic attempt requires output only"
+                    "completed semantic attempt requires output only"
                 );
             }
         } else if (status == AttemptStatus.ABSTAINED) {
             if (outputFingerprint == null
-                    || failureReason != FailureReason.MODEL_ABSTAINED) {
+                || failureReason != FailureReason.MODEL_ABSTAINED) {
                 throw new IllegalArgumentException(
-                        "abstained semantic attempt is inconsistent"
+                    "abstained semantic attempt is inconsistent"
                 );
             }
         } else if (terminal
-                && (failureReason == null || outputFingerprint != null)) {
+            && (failureReason == null || outputFingerprint != null)) {
             throw new IllegalArgumentException(
-                    "failed semantic attempt requires one bounded reason"
+                "failed semantic attempt requires one bounded reason"
             );
         } else if (!terminal
-                && (failureReason != null || outputFingerprint != null
-                || inputTokens != 0 || outputTokens != 0
-                || latencyMillis != 0)) {
+            && (failureReason != null || outputFingerprint != null
+            || inputTokens != 0 || outputTokens != 0
+            || latencyMillis != 0)) {
             throw new IllegalArgumentException(
-                    "active semantic attempt cannot carry a result"
+                "active semantic attempt cannot carry a result"
             );
         }
     }
 
     public static PushSemanticStageAttempt queued(
-            UUID semanticBatchId,
-            UUID semanticExecutionId,
-            UUID rowEvaluationId,
-            SemanticTaskType taskType,
-            String candidateRef,
-            int attemptNumber,
-            String modelFingerprint,
-            PushSemanticBatchVersions versions,
-            String inputFingerprint,
-            Instant queuedAt
+        UUID semanticBatchId,
+        UUID semanticExecutionId,
+        UUID rowEvaluationId,
+        SemanticTaskType taskType,
+        String candidateRef,
+        int attemptNumber,
+        String modelFingerprint,
+        PushSemanticBatchVersions versions,
+        String inputFingerprint,
+        Instant queuedAt
     ) {
         Objects.requireNonNull(versions, "versions");
         UUID attemptId = PushStableIds.forFact(
-                semanticBatchId,
-                "semantic-retry-v1",
-                semanticExecutionId + ":" + inputFingerprint
-                        + ":" + attemptNumber
+            semanticBatchId,
+            "semantic-retry-v1",
+            semanticExecutionId + ":" + inputFingerprint
+                + ":" + attemptNumber
         );
         return new PushSemanticStageAttempt(
-                attemptId,
-                semanticBatchId,
-                semanticExecutionId,
-                rowEvaluationId,
-                taskType,
-                candidateRef,
-                attemptNumber,
-                AttemptStatus.QUEUED,
-                modelFingerprint,
-                versions.promptVersion(),
-                versions.rubricVersion(),
-                versions.outputSchemaVersion(),
-                inputFingerprint,
-                null,
-                null,
-                0,
-                0,
-                0,
-                queuedAt,
-                null
+            attemptId,
+            semanticBatchId,
+            semanticExecutionId,
+            rowEvaluationId,
+            taskType,
+            candidateRef,
+            attemptNumber,
+            AttemptStatus.QUEUED,
+            modelFingerprint,
+            versions.promptVersion(),
+            versions.rubricVersion(),
+            versions.outputSchemaVersion(),
+            inputFingerprint,
+            null,
+            null,
+            0,
+            0,
+            0,
+            queuedAt,
+            null
         );
     }
 
     public PushSemanticStageAttempt start(Instant now) {
         if (status != AttemptStatus.QUEUED
-                || Objects.requireNonNull(now, "now").isBefore(startedAt)) {
+            || Objects.requireNonNull(now, "now").isBefore(startedAt)) {
             throw transitionRejected();
         }
         return copy(
-                AttemptStatus.RUNNING,
-                null,
-                null,
-                0,
-                0,
-                0,
-                now,
-                null
+            AttemptStatus.RUNNING,
+            null,
+            null,
+            0,
+            0,
+            0,
+            now,
+            null
         );
     }
 
     public PushSemanticStageAttempt complete(
-            AttemptStatus terminalStatus,
-            String terminalOutputFingerprint,
-            FailureReason terminalFailure,
-            int actualInputTokens,
-            int actualOutputTokens,
-            Instant now
+        AttemptStatus terminalStatus,
+        String terminalOutputFingerprint,
+        FailureReason terminalFailure,
+        int actualInputTokens,
+        int actualOutputTokens,
+        Instant now
     ) {
         Objects.requireNonNull(terminalStatus, "terminalStatus");
         Instant completed = Objects.requireNonNull(now, "now");
         if (status != AttemptStatus.RUNNING
-                || !terminalStatus.terminal()
-                || completed.isBefore(startedAt)) {
+            || !terminalStatus.terminal()
+            || completed.isBefore(startedAt)) {
             throw transitionRejected();
         }
         return copy(
-                terminalStatus,
-                terminalOutputFingerprint,
-                terminalFailure,
-                actualInputTokens,
-                actualOutputTokens,
-                Duration.between(startedAt, completed).toMillis(),
-                startedAt,
-                completed
+            terminalStatus,
+            terminalOutputFingerprint,
+            terminalFailure,
+            actualInputTokens,
+            actualOutputTokens,
+            Duration.between(startedAt, completed).toMillis(),
+            startedAt,
+            completed
         );
     }
 
     public boolean sameImmutableIdentity(
-            PushSemanticStageAttempt other
+        PushSemanticStageAttempt other
     ) {
         return other != null
-                && attemptId.equals(other.attemptId)
-                && semanticBatchId.equals(other.semanticBatchId)
-                && semanticExecutionId.equals(other.semanticExecutionId)
-                && rowEvaluationId.equals(other.rowEvaluationId)
-                && taskType == other.taskType
-                && Objects.equals(candidateRef, other.candidateRef)
-                && attemptNumber == other.attemptNumber
-                && modelFingerprint.equals(other.modelFingerprint)
-                && promptVersion.equals(other.promptVersion)
-                && rubricVersion.equals(other.rubricVersion)
-                && outputSchemaVersion.equals(other.outputSchemaVersion)
-                && inputFingerprint.equals(other.inputFingerprint);
+            && attemptId.equals(other.attemptId)
+            && semanticBatchId.equals(other.semanticBatchId)
+            && semanticExecutionId.equals(other.semanticExecutionId)
+            && rowEvaluationId.equals(other.rowEvaluationId)
+            && taskType == other.taskType
+            && Objects.equals(candidateRef, other.candidateRef)
+            && attemptNumber == other.attemptNumber
+            && modelFingerprint.equals(other.modelFingerprint)
+            && promptVersion.equals(other.promptVersion)
+            && rubricVersion.equals(other.rubricVersion)
+            && outputSchemaVersion.equals(other.outputSchemaVersion)
+            && inputFingerprint.equals(other.inputFingerprint);
     }
 
     private PushSemanticStageAttempt copy(
-            AttemptStatus nextStatus,
-            String nextOutputFingerprint,
-            FailureReason nextFailure,
-            int nextInputTokens,
-            int nextOutputTokens,
-            long nextLatencyMillis,
-            Instant nextStartedAt,
-            Instant nextCompletedAt
+        AttemptStatus nextStatus,
+        String nextOutputFingerprint,
+        FailureReason nextFailure,
+        int nextInputTokens,
+        int nextOutputTokens,
+        long nextLatencyMillis,
+        Instant nextStartedAt,
+        Instant nextCompletedAt
     ) {
         return new PushSemanticStageAttempt(
-                attemptId,
-                semanticBatchId,
-                semanticExecutionId,
-                rowEvaluationId,
-                taskType,
-                candidateRef,
-                attemptNumber,
-                nextStatus,
-                modelFingerprint,
-                promptVersion,
-                rubricVersion,
-                outputSchemaVersion,
-                inputFingerprint,
-                nextOutputFingerprint,
-                nextFailure,
-                nextInputTokens,
-                nextOutputTokens,
-                nextLatencyMillis,
-                nextStartedAt,
-                nextCompletedAt
+            attemptId,
+            semanticBatchId,
+            semanticExecutionId,
+            rowEvaluationId,
+            taskType,
+            candidateRef,
+            attemptNumber,
+            nextStatus,
+            modelFingerprint,
+            promptVersion,
+            rubricVersion,
+            outputSchemaVersion,
+            inputFingerprint,
+            nextOutputFingerprint,
+            nextFailure,
+            nextInputTokens,
+            nextOutputTokens,
+            nextLatencyMillis,
+            nextStartedAt,
+            nextCompletedAt
         );
     }
 
     private static IllegalStateException transitionRejected() {
         return new IllegalStateException(
-                "semantic attempt transition is not allowed"
+            "semantic attempt transition is not allowed"
         );
     }
 
@@ -265,7 +264,7 @@ public record PushSemanticStageAttempt(
 
     private static void version(String value, String field) {
         if (value == null
-                || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
+            || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
             throw new IllegalArgumentException(field + " is invalid");
         }
     }
@@ -273,7 +272,7 @@ public record PushSemanticStageAttempt(
     private static void hash(String value, String field) {
         if (value == null || !value.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    field + " must be lowercase SHA-256"
+                field + " must be lowercase SHA-256"
             );
         }
     }

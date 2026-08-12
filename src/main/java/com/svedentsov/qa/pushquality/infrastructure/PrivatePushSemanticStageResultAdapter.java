@@ -1,18 +1,13 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.PersistedSemanticStageResult;
-import com.svedentsov.qa.pushquality.application.PushSemanticArtifactLifecyclePort;
+import com.svedentsov.qa.pushquality.application.*;
 import com.svedentsov.qa.pushquality.application.PushSemanticArtifactLifecyclePort.ArtifactDeleteClaim;
 import com.svedentsov.qa.pushquality.application.PushSemanticArtifactLifecyclePort.ArtifactReservation;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.PersistedSemanticStageResult;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactCleanupConfirmation;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactCoordinate;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactKind;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.StoredSemanticArtifact;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivatePayloadCodec;
-import com.svedentsov.qa.pushquality.application.PushSemanticStageResultPort;
-import com.svedentsov.qa.pushquality.application.ValidatedSemanticStageResultWrite;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;

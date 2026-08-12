@@ -152,6 +152,40 @@ public final class PushEvaluatorPromptVersionController {
                 .body(value));
     }
 
+    @Operation(operationId = "importPushEvaluatorTemplateVersion")
+    @PostMapping(
+        value = "/template-imports",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<EvaluatorPromptVersionView>> importTemplate(
+        @PathVariable UUID projectId,
+        @PathVariable String evaluatorCode,
+        @RequestHeader(
+            value = HttpHeaders.IF_MATCH,
+            required = false
+        ) String ifMatch,
+        @RequestHeader(
+            value = "Idempotency-Key",
+            required = false
+        ) String idempotencyKey,
+        @Valid @RequestBody ImportEvaluatorTemplateRequest request
+    ) {
+        return service.importTemplateVersion(
+                projectId,
+                evaluatorCode,
+                request.templateVersionId(),
+                request.baseEvaluatorVersionId(),
+                ifMatch,
+                idempotencyKey
+            )
+            .map(value -> ResponseEntity
+                .status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .eTag(value.etag())
+                .body(value));
+    }
+
     private static ResponseEntity<EvaluatorPromptVersionView> response(
         EvaluatorPromptVersionView value
     ) {
@@ -187,6 +221,12 @@ public final class PushEvaluatorPromptVersionController {
                 RuntimeConfiguration.DEFAULT_LLM
             );
         }
+    }
+
+    public record ImportEvaluatorTemplateRequest(
+        @NotNull UUID templateVersionId,
+        UUID baseEvaluatorVersionId
+    ) implements StrictJsonInput {
     }
 
     @Operation(operationId = "movePushEvaluatorPromptVersionLabel")

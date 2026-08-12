@@ -70,6 +70,22 @@ type EvaluatorCatalog = {
   items: EvaluatorSummary[];
 };
 
+type EvaluatorTemplateCatalog = {
+  templates: Array<{
+    evaluatorCode: string;
+    productionVersionId: string | null;
+  }>;
+};
+
+type ImportedEvaluatorPromptVersion = {
+  evaluatorVersionId: string;
+  version: number;
+  definitionRevision: number;
+  sourceTemplateVersionId: string;
+  promptTemplate: string;
+  promptDigest: string;
+};
+
 const escapeRegExp = (value: string): string => (
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 );
@@ -506,8 +522,101 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
 }) => {
   expect(baseURL).toBe(expectedBaseUrl);
   expect(evaluatorLifecycleProjectId).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(createdLifecycleEvaluator).not.toBeNull();
   const scopedProjectId = evaluatorLifecycleProjectId;
+  const evaluatorCode = 'TOV_FRIENDLY_TONE';
+
+  // Start the evidence chain with one explicit import from the exact
+  // production template. Re-importing the same immutable template is
+  // intentional: every run remains self-contained and proves that a new
+  // project version is pinned without mutating older profile bindings.
+  await login(page, 'pcqg-e2e-admin', adminPasswordPath);
+  const templateCatalog = await apiJson<EvaluatorTemplateCatalog>(
+    page,
+    '/api/v1/push-evaluator-templates',
+  );
+  const productionTemplate = templateCatalog.templates.find(template => (
+    template.evaluatorCode === evaluatorCode
+  ));
+  if (!productionTemplate?.productionVersionId) {
+    throw new Error(`${evaluatorCode} has no production template version`);
+  }
+  const projectCatalogBeforeImport = await apiJson<EvaluatorCatalog>(
+    page,
+    `/api/v1/projects/${scopedProjectId}/push-evaluators`
+      + '?lifecycle=ACTIVE&limit=100&offset=0',
+  );
+  const evaluatorBeforeImport = projectCatalogBeforeImport.items.find(item => (
+    item.evaluatorCode === evaluatorCode
+  ));
+  const baseEvaluatorVersionId = evaluatorBeforeImport?.versionRef.evaluatorVersionId;
+  if (!baseEvaluatorVersionId) {
+    throw new Error(`${evaluatorCode} has no current project prompt version`);
+  }
+  const promptHistoryPath = `/api/v1/projects/${scopedProjectId}`
+    + `/push-evaluators/${encodeURIComponent(evaluatorCode)}/versions`;
+  const promptHistoryResponse = await page.evaluate(async (path) => {
+    const response = await fetch(path, {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+    return {
+      status: response.status,
+      etag: response.headers.get('etag'),
+      body: await response.text(),
+    };
+  }, promptHistoryPath);
+  if (promptHistoryResponse.status !== 200) {
+    throw new Error(
+      `GET ${promptHistoryPath} failed: ${promptHistoryResponse.status} ${promptHistoryResponse.body}`,
+    );
+  }
+  const promptHistory = JSON.parse(promptHistoryResponse.body) as {
+    definitionRevision: number;
+  };
+  const importPath = `/api/v1/projects/${scopedProjectId}`
+    + `/push-evaluators/${encodeURIComponent(evaluatorCode)}/template-imports`;
+  const importedResponse = await page.evaluate(async ({
+    path,
+    etag,
+    templateVersionId,
+    baseVersionId,
+    idempotencyKey,
+  }) => {
+    const response = await fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'If-Match': etag,
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify({
+        templateVersionId,
+        baseEvaluatorVersionId: baseVersionId,
+      }),
+    });
+    return { status: response.status, body: await response.text() };
+  }, {
+    path: importPath,
+    etag: promptHistoryResponse.etag
+      ?? `"push-evaluator-${evaluatorCode}-${promptHistory.definitionRevision}"`,
+    templateVersionId: productionTemplate.productionVersionId,
+    baseVersionId: baseEvaluatorVersionId,
+    idempotencyKey: `e2e-template-import-${crypto.randomUUID()}`,
+  });
+  if (importedResponse.status !== 201) {
+    throw new Error(
+      `POST ${importPath} failed: ${importedResponse.status} ${importedResponse.body}`,
+    );
+  }
+  const imported = JSON.parse(importedResponse.body) as ImportedEvaluatorPromptVersion;
+  expect(imported.evaluatorVersionId).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(imported.sourceTemplateVersionId).toBe(productionTemplate.productionVersionId);
+  expect(imported.promptDigest).toMatch(/^[0-9a-f]{64}$/i);
+  expect(imported.promptTemplate.length).toBeGreaterThan(100);
+
+  await page.context().clearCookies();
   const password = await login(page, 'pcqg-e2e-user-a', passwordPath);
   const catalog = await apiJson<EvaluatorCatalog>(
     page,
@@ -515,11 +624,11 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
       + '?lifecycle=ACTIVE&limit=100&offset=0',
   );
   const evaluator = catalog.items.find(item => (
-    item.evaluatorCode === 'TOV_FRIENDLY_TONE'
+    item.evaluatorCode === evaluatorCode
   ));
-  if (!evaluator) throw new Error('TOV_FRIENDLY_TONE is not active');
+  if (!evaluator) throw new Error(`${evaluatorCode} is not active`);
   const evaluatorVersionId = evaluator.versionRef.evaluatorVersionId;
-  expect(evaluatorVersionId).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(evaluatorVersionId).toBe(imported.evaluatorVersionId);
   const profileName = `E2E generic evaluator ${Date.now()}`;
 
   await page.goto(
@@ -673,6 +782,12 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
   const responsePayload = responseHeading.locator('..').locator('..');
   await expect(requestPayload.locator('[data-trace-state="AVAILABLE"]')).toBeVisible();
   await expect(responsePayload.locator('[data-trace-state="AVAILABLE"]')).toBeVisible();
+  const promptAnchor = imported.promptTemplate
+    .split(/\r?\n/u)
+    .map(line => line.trim())
+    .find(line => line.length >= 32);
+  expect(promptAnchor).toBeTruthy();
+  await expect(requestPayload).toContainText(promptAnchor!);
   await expect(requestPayload).toContainText('Заказ готов');
   await expect(responsePayload.locator('pre')).not.toHaveText('');
   await expect(responsePayload.locator('pre')).toContainText('COMPLIANT');

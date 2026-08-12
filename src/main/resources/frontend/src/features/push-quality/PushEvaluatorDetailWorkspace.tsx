@@ -579,36 +579,6 @@ PushEvaluatorDetailWorkspaceProps
                 values={detail.data.referenceRequirements}
               />
             </div>
-            {detail.data.implementation.rulePromptCard && (
-              <section className={styles.contentSection}>
-                <Text as="h4" weight="semibold">Карта semantic-проверки</Text>
-                <Text>{detail.data.implementation.rulePromptCard.objective}</Text>
-                <Text className={styles.meta}>
-                  Версия {detail.data.implementation.rulePromptCard.cardVersion};
-                  {' '}примеров для проверки настройки: {
-                    detail.data.implementation.rulePromptCard.developmentExampleCount
-                  }.
-                </Text>
-                <div className={styles.informationGrid}>
-                  <DetailList
-                    title="Что считается нарушением"
-                    values={detail.data.implementation.rulePromptCard.violationCriteria}
-                  />
-                  <DetailList
-                    title="Что считается соответствием"
-                    values={detail.data.implementation.rulePromptCard.compliantCriteria}
-                  />
-                  <DetailList
-                    title="Исключения"
-                    values={detail.data.implementation.rulePromptCard.exceptions}
-                  />
-                  <DetailList
-                    title="Контекст для корректной оценки"
-                    values={detail.data.implementation.rulePromptCard.requiredContext}
-                  />
-                </div>
-              </section>
-            )}
             <section className={styles.contentSection}>
               <Text as="h4" weight="semibold">Контракт результата</Text>
               <dl className={styles.parameters} aria-label="Контракт результата">

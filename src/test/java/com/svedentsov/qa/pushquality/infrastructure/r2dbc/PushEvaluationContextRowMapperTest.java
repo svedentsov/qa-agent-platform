@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REMEDIATION_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -139,8 +138,6 @@ class PushEvaluationContextRowMapperTest {
                 .isEqualTo(retentionDeadline);
         assertThat(result.batchSemantic().cachePolicy())
                 .isEqualTo(SemanticCachePolicy.ALLOW_REUSE);
-        assertThat(result.batchSemantic().versions().recommendationPolicyVersion())
-                .isEqualTo(REMEDIATION_VERSION);
         assertThat(result.batchSemantic().profileRuntime())
                 .isEqualTo(profileRuntime);
         assertThat(result.batchSemantic().profileRuntime()

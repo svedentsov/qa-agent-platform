@@ -789,10 +789,27 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
     setShowAllGroups(true);
     globalThis.requestAnimationFrame(() => {
       const heading = document.getElementById(`push-ops-${groupKey}`);
-      heading?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (typeof heading?.scrollIntoView === 'function') {
+        heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
       heading?.focus({ preventScroll: true });
     });
   }, []);
+
+  useEffect(() => {
+    if (!displayedDashboard) return undefined;
+    const navigateFromHash = () => {
+      const match = globalThis.location.hash.match(/^#push-ops-([A-Z0-9_]+)$/);
+      const groupKey = match?.[1];
+      if (!groupKey || !displayedDashboard.groups.some(
+        group => group.groupKey === groupKey,
+      )) return;
+      navigateToGroup(groupKey);
+    };
+    navigateFromHash();
+    globalThis.addEventListener('hashchange', navigateFromHash);
+    return () => globalThis.removeEventListener('hashchange', navigateFromHash);
+  }, [displayedDashboard, navigateToGroup]);
 
   const controls = (
     <section className={styles.operationalToolbar} aria-label="Управление сводкой">

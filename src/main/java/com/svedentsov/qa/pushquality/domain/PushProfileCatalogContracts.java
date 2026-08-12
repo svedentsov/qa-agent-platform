@@ -21,40 +21,38 @@ import java.util.UUID;
  */
 public final class PushProfileCatalogContracts {
 
-    public static final String CONTRACT_VERSION =
-            "push-quality-profile-api-v1";
-    public static final String CATALOG_VERSION =
-            "push-profile-catalog-ru-v1";
-    public static final String FORM_SCHEMA_VERSION =
-            "push-profile-builder-form-v1";
+    public static final String CONTRACT_VERSION = "push-quality-profile-api-v1";
+    public static final String CATALOG_VERSION = "push-profile-catalog-ru-v1";
+    public static final String FORM_SCHEMA_VERSION = "push-profile-builder-form-v1";
     public static final String EXPLICIT_FORM_SCHEMA_VERSION =
-            FORM_SCHEMA_VERSION;
+        FORM_SCHEMA_VERSION;
     public static final String PROFILE_SCHEMA_VERSION =
-            PushEvaluationProfileSchemaCatalog.CURRENT;
+        PushEvaluationProfileSchemaCatalog.CURRENT;
     public static final String LOCALE = "ru-RU";
-    public static final String REFERENCE_EDIT_PERMISSION =
-            "PUSH_QUALITY_DICTIONARY_EDIT";
+    public static final String REFERENCE_EDIT_PERMISSION = "PUSH_QUALITY_DICTIONARY_EDIT";
 
     private static final Set<ContextFieldCode> DEFAULTABLE_CONTEXT_FIELDS =
-            Set.of(
-                    ContextFieldCode.MESSAGE_TYPE,
-                    ContextFieldCode.CAMPAIGN_TYPE,
-                    ContextFieldCode.HAS_DISCOUNT,
-                    ContextFieldCode.PROMO_MECHANIC,
-                    ContextFieldCode.CRM_PLACEHOLDERS,
-                    ContextFieldCode.BRAND_OR_PRODUCT,
-                    ContextFieldCode.OCCASION
-            );
+        Set.of(
+            ContextFieldCode.MESSAGE_TYPE,
+            ContextFieldCode.CAMPAIGN_TYPE,
+            ContextFieldCode.HAS_DISCOUNT,
+            ContextFieldCode.PROMO_MECHANIC,
+            ContextFieldCode.CRM_PLACEHOLDERS,
+            ContextFieldCode.BRAND_OR_PRODUCT,
+            ContextFieldCode.OCCASION
+        );
+
     private PushProfileCatalogContracts() {
     }
 
-    /** Stable JSON values used by the configurable profile API. */
+    /**
+     * Stable JSON values used by the configurable profile API.
+     */
     public enum EvaluationCode {
         CLAIMS("claims"),
         LANGUAGE("language"),
         TONE("tone"),
-        VERIFICATION("verification"),
-        REMEDIATION("remediation");
+        VERIFICATION("verification");
 
         private final String wireValue;
 
@@ -70,11 +68,11 @@ public final class PushProfileCatalogContracts {
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
         public static EvaluationCode fromWireValue(String value) {
             return java.util.Arrays.stream(values())
-                    .filter(candidate -> candidate.wireValue.equals(value))
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Unknown profile evaluation code"
-                    ));
+                .filter(candidate -> candidate.wireValue.equals(value))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                    "Unknown profile evaluation code"
+                ));
         }
     }
 
@@ -180,7 +178,7 @@ public final class PushProfileCatalogContracts {
                 return RU_RU;
             }
             throw new IllegalArgumentException(
-                    "The profile supports exact locale ru-RU"
+                "The profile supports exact locale ru-RU"
             );
         }
     }
@@ -203,16 +201,16 @@ public final class PushProfileCatalogContracts {
     }
 
     public record ConfigurableProfileScope(
-            List<ConfigurableCampaignType> campaignTypes,
-            List<ConfigurableProfileLocale> locales,
-            List<ConfigurablePushPlatform> platforms,
-            List<ConfigurablePushProvider> providers
+        List<ConfigurableCampaignType> campaignTypes,
+        List<ConfigurableProfileLocale> locales,
+        List<ConfigurablePushPlatform> platforms,
+        List<ConfigurablePushProvider> providers
     ) implements StrictJsonInput {
 
         public ConfigurableProfileScope {
             campaignTypes = immutableRequired(
-                    campaignTypes,
-                    "campaignTypes"
+                campaignTypes,
+                "campaignTypes"
             );
             locales = immutableRequired(locales, "locales");
             platforms = immutableRequired(platforms, "platforms");
@@ -223,17 +221,17 @@ public final class PushProfileCatalogContracts {
             requireDistinct(providers, "providers");
             if (!locales.equals(List.of(ConfigurableProfileLocale.RU_RU))) {
                 throw new IllegalArgumentException(
-                        "The profile supports exact locale ru-RU"
+                    "The profile supports exact locale ru-RU"
                 );
             }
         }
     }
 
     public record ConfigurableContentAllowances(
-            boolean emojiAllowed,
-            boolean discountsAllowed,
-            boolean freeDeliveryAllowed,
-            boolean limitedUrgencyAllowed
+        boolean emojiAllowed,
+        boolean discountsAllowed,
+        boolean freeDeliveryAllowed,
+        boolean limitedUrgencyAllowed
     ) implements StrictJsonInput {
     }
 
@@ -243,23 +241,23 @@ public final class PushProfileCatalogContracts {
      * an immutable version.
      */
     public record EvaluatorSelection(
-            String evaluatorCode,
-            UUID evaluatorVersionId
+        String evaluatorCode,
+        UUID evaluatorVersionId
     ) implements StrictJsonInput {
 
         public EvaluatorSelection {
             evaluatorCode = machineCode(evaluatorCode, "evaluatorCode");
             Objects.requireNonNull(
-                    evaluatorVersionId,
-                    "evaluatorVersionId"
+                evaluatorVersionId,
+                "evaluatorVersionId"
             );
         }
     }
 
     public record ApplicabilityCondition(
-            ContextFieldCode field,
-            ConditionOperator operator,
-            List<String> values
+        ContextFieldCode field,
+        ConditionOperator operator,
+        List<String> values
     ) implements StrictJsonInput {
 
         public ApplicabilityCondition {
@@ -268,40 +266,40 @@ public final class PushProfileCatalogContracts {
             values = boundedTexts(values, "condition values", 20, 160);
             if (operator == ConditionOperator.EQUALS && values.size() != 1) {
                 throw new IllegalArgumentException(
-                        "EQUALS applicability condition requires one value"
+                    "EQUALS applicability condition requires one value"
                 );
             }
         }
     }
 
     public record ApplicabilitySettings(
-            ApplicabilityMode mode,
-            List<ApplicabilityCondition> conditions
+        ApplicabilityMode mode,
+        List<ApplicabilityCondition> conditions
     ) implements StrictJsonInput {
 
         public ApplicabilitySettings {
             mode = Objects.requireNonNull(mode, "mode");
             conditions = immutableOptional(conditions, "conditions");
             requireDistinct(
-                    conditions.stream().map(ApplicabilityCondition::field)
-                            .toList(),
-                    "applicability condition fields"
+                conditions.stream().map(ApplicabilityCondition::field)
+                    .toList(),
+                "applicability condition fields"
             );
             if (conditions.size() > 12
-                    || (mode == ApplicabilityMode.ALWAYS
-                    && !conditions.isEmpty())
-                    || (mode == ApplicabilityMode.WHEN_CONTEXT_MATCHES
-                    && conditions.isEmpty())) {
+                || (mode == ApplicabilityMode.ALWAYS
+                && !conditions.isEmpty())
+                || (mode == ApplicabilityMode.WHEN_CONTEXT_MATCHES
+                && conditions.isEmpty())) {
                 throw new IllegalArgumentException(
-                        "Applicability settings are inconsistent"
+                    "Applicability settings are inconsistent"
                 );
             }
         }
     }
 
     public record ContextDefault(
-            ContextFieldCode field,
-            String value
+        ContextFieldCode field,
+        String value
     ) implements StrictJsonInput {
 
         public ContextDefault {
@@ -309,7 +307,7 @@ public final class PushProfileCatalogContracts {
             value = required(value, "value", 160);
             if (!DEFAULTABLE_CONTEXT_FIELDS.contains(field)) {
                 throw new IllegalArgumentException(
-                        "This context field cannot have a profile default"
+                    "This context field cannot have a profile default"
                 );
             }
         }
@@ -321,9 +319,9 @@ public final class PushProfileCatalogContracts {
     }
 
     public record RuleOverride(
-            String ruleCode,
-            boolean enabled,
-            StrictnessCode strictness
+        String ruleCode,
+        boolean enabled,
+        StrictnessCode strictness
     ) implements StrictJsonInput {
 
         public RuleOverride {
@@ -332,86 +330,90 @@ public final class PushProfileCatalogContracts {
         }
     }
 
-    /** Transitional atomic rule selection retained outside the public form. */
+    /**
+     * Transitional atomic rule selection retained outside the public form.
+     */
     public record RuleSelection(
-            RuleSelectionMode mode,
-            String catalogVersion,
-            String policyVersion,
-            String policyDigest,
-            List<String> selectedRuleCodes,
-            List<RuleOverride> overrides
+        RuleSelectionMode mode,
+        String catalogVersion,
+        String policyVersion,
+        String policyDigest,
+        List<String> selectedRuleCodes,
+        List<RuleOverride> overrides
     ) implements StrictJsonInput {
 
         public RuleSelection {
             mode = Objects.requireNonNull(mode, "mode");
             selectedRuleCodes = immutableOptional(
-                    selectedRuleCodes,
-                    "selectedRuleCodes"
+                selectedRuleCodes,
+                "selectedRuleCodes"
             ).stream().map(PushProfileCatalogContracts::ruleCode)
-                    .sorted()
-                    .toList();
+                .sorted()
+                .toList();
             requireDistinct(selectedRuleCodes, "selected rule codes");
             overrides = immutableOptional(overrides, "overrides").stream()
-                    .sorted(java.util.Comparator.comparing(
-                            RuleOverride::ruleCode
-                    ))
-                    .toList();
+                .sorted(java.util.Comparator.comparing(
+                    RuleOverride::ruleCode
+                ))
+                .toList();
             requireDistinct(
-                    overrides.stream().map(RuleOverride::ruleCode).toList(),
-                    "rule overrides"
+                overrides.stream().map(RuleOverride::ruleCode).toList(),
+                "rule overrides"
             );
             if (mode == RuleSelectionMode.EXPLICIT) {
                 catalogVersion = required(
-                        catalogVersion,
-                        "catalogVersion",
-                        160
+                    catalogVersion,
+                    "catalogVersion",
+                    160
                 );
                 policyVersion = required(
-                        policyVersion,
-                        "policyVersion",
-                        160
+                    policyVersion,
+                    "policyVersion",
+                    160
                 );
                 policyDigest = required(
-                        policyDigest,
-                        "policyDigest",
-                        64
+                    policyDigest,
+                    "policyDigest",
+                    64
                 );
                 if (!policyDigest.matches("[0-9a-f]{64}")) {
                     throw new IllegalArgumentException(
-                            "policyDigest must be SHA-256"
+                        "policyDigest must be SHA-256"
                     );
                 }
             } else if (catalogVersion != null || policyVersion != null
-                    || policyDigest != null
-                    || !selectedRuleCodes.isEmpty()
-                    || !overrides.isEmpty()) {
+                || policyDigest != null
+                || !selectedRuleCodes.isEmpty()
+                || !overrides.isEmpty()) {
                 throw new IllegalArgumentException(
-                        "Inherited rule selection cannot carry explicit state"
+                    "Inherited rule selection cannot carry explicit state"
                 );
             }
         }
     }
 
-    /** Exact form accepted by the configurable profile draft boundary. */
+    /**
+     * Exact form accepted by the configurable profile draft boundary.
+     */
     public record ConfigurableProfileForm(
-            String schemaVersion,
-            String name,
-            String description,
-            ConfigurablePresetCode preset,
-            ConfigurableProfileScope scope,
-            ConfigurableContentAllowances allowances,
-            List<EvaluatorSelection> evaluatorBindings
+        String schemaVersion,
+        String name,
+        String description,
+        ConfigurablePresetCode preset,
+        ConfigurableProfileScope scope,
+        ConfigurableContentAllowances allowances,
+        List<EvaluatorSelection> evaluatorBindings
     ) implements StrictJsonInput {
 
         public ConfigurableProfileForm {
             schemaVersion = required(
-                    schemaVersion,
-                    "schemaVersion",
-                    80
+                schemaVersion,
+                "schemaVersion",
+                80
             );
             if (!PROFILE_SCHEMA_VERSION.equals(schemaVersion)) {
                 throw new IllegalArgumentException(
-                        "ConfigurableProfileForm requires the exact schema"
+                    "ConfigurableProfileForm requires the exact schema"
                 );
             }
             name = required(name, "name", 160);
@@ -420,119 +422,119 @@ public final class PushProfileCatalogContracts {
             scope = Objects.requireNonNull(scope, "scope");
             allowances = Objects.requireNonNull(allowances, "allowances");
             evaluatorBindings = immutableOptional(
-                    evaluatorBindings,
-                    "evaluatorBindings"
+                evaluatorBindings,
+                "evaluatorBindings"
             );
             requireDistinct(
-                    evaluatorBindings.stream()
-                            .map(EvaluatorSelection::evaluatorCode)
-                            .toList(),
-                    "evaluator codes"
+                evaluatorBindings.stream()
+                    .map(EvaluatorSelection::evaluatorCode)
+                    .toList(),
+                "evaluator codes"
             );
         }
     }
 
     public record ProfileCatalog(
-            String contractVersion,
-            String catalogVersion,
-            String formSchemaVersion,
-            String profileSchemaVersion,
-            String locale,
-            boolean readOnly,
-            boolean arbitraryJsonAccepted
+        String contractVersion,
+        String catalogVersion,
+        String formSchemaVersion,
+        String profileSchemaVersion,
+        String locale,
+        boolean readOnly,
+        boolean arbitraryJsonAccepted
     ) {
 
         public ProfileCatalog {
             contractVersion = required(
-                    contractVersion,
-                    "contractVersion",
-                    80
+                contractVersion,
+                "contractVersion",
+                80
             );
             catalogVersion = required(catalogVersion, "catalogVersion", 80);
             formSchemaVersion = required(
-                    formSchemaVersion,
-                    "formSchemaVersion",
-                    80
+                formSchemaVersion,
+                "formSchemaVersion",
+                80
             );
             profileSchemaVersion = required(
-                    profileSchemaVersion,
-                    "profileSchemaVersion",
-                    80
+                profileSchemaVersion,
+                "profileSchemaVersion",
+                80
             );
             locale = required(locale, "locale", 35);
             if (!readOnly || arbitraryJsonAccepted) {
                 throw new IllegalArgumentException(
-                        "Profile catalog must be read-only and typed"
+                    "Profile catalog must be read-only and typed"
                 );
             }
         }
     }
 
     public record OperationCapability(
-            OperationCode code,
-            boolean implemented,
-            boolean permissionRegistered,
-            boolean authorized,
-            boolean allowed,
-            String requiredPermission,
-            String reasonCode
+        OperationCode code,
+        boolean implemented,
+        boolean permissionRegistered,
+        boolean authorized,
+        boolean allowed,
+        String requiredPermission,
+        String reasonCode
     ) {
 
         public OperationCapability {
             code = Objects.requireNonNull(code, "code");
             requiredPermission = machineCode(
-                    requiredPermission,
-                    "requiredPermission"
+                requiredPermission,
+                "requiredPermission"
             );
             reasonCode = machineCode(reasonCode, "reasonCode");
             if (allowed != (implemented && authorized)) {
                 throw new IllegalArgumentException(
-                        "Operation availability must be explicit"
+                    "Operation availability must be explicit"
                 );
             }
             if (authorized && !permissionRegistered) {
                 throw new IllegalArgumentException(
-                        "An unregistered permission cannot authorize an"
-                                + " operation"
+                    "An unregistered permission cannot authorize an"
+                        + " operation"
                 );
             }
         }
     }
 
     public record ProfileCapabilities(
-            UUID projectId,
-            String contractVersion,
-            String profileSchemaVersion,
-            boolean readOnly,
-            List<OperationCapability> operations
+        UUID projectId,
+        String contractVersion,
+        String profileSchemaVersion,
+        boolean readOnly,
+        List<OperationCapability> operations
     ) {
 
         public ProfileCapabilities {
             Objects.requireNonNull(projectId, "projectId");
             contractVersion = required(
-                    contractVersion,
-                    "contractVersion",
-                    80
+                contractVersion,
+                "contractVersion",
+                80
             );
             profileSchemaVersion = required(
-                    profileSchemaVersion,
-                    "profileSchemaVersion",
-                    80
+                profileSchemaVersion,
+                "profileSchemaVersion",
+                80
             );
             operations = immutableRequired(operations, "operations");
             requireExactEnums(
-                    operations.stream().map(OperationCapability::code)
-                            .toList(),
-                    EnumSet.allOf(OperationCode.class),
-                    "profile capabilities"
+                operations.stream().map(OperationCapability::code)
+                    .toList(),
+                EnumSet.allOf(OperationCode.class),
+                "profile capabilities"
             );
             boolean mutationImplemented = operations.stream()
-                    .anyMatch(operation -> operation.code()
-                            != OperationCode.READ_CATALOG
-                            && operation.implemented());
+                .anyMatch(operation -> operation.code()
+                    != OperationCode.READ_CATALOG
+                    && operation.implemented());
             if (readOnly == mutationImplemented) {
                 throw new IllegalArgumentException(
-                        "Capability readOnly flag does not match operations"
+                    "Capability readOnly flag does not match operations"
                 );
             }
         }
@@ -547,60 +549,60 @@ public final class PushProfileCatalogContracts {
     }
 
     public static ProfileCapabilities capabilities(
-            UUID projectId,
-            boolean profileEditAuthorized,
-            boolean profilePublishAuthorized,
-            boolean dictionaryEditAuthorized
+        UUID projectId,
+        boolean profileEditAuthorized,
+        boolean profilePublishAuthorized,
+        boolean dictionaryEditAuthorized
     ) {
         return new ProfileCapabilities(
-                projectId,
-                CONTRACT_VERSION,
-                PROFILE_SCHEMA_VERSION,
-                false,
-                List.of(
-                        capability(
-                                OperationCode.READ_CATALOG,
-                                true,
-                                true,
-                                true,
-                                "PUSH_QUALITY_PROFILE_READ",
-                                "AVAILABLE"
-                        ),
-                        capability(
-                                OperationCode.EDIT_PROFILE,
-                                true,
-                                true,
-                                profileEditAuthorized,
-                                "PUSH_QUALITY_PROFILE_EDIT",
-                                "AVAILABLE"
-                        ),
-                        capability(
-                                OperationCode.PUBLISH_PROFILE,
-                                true,
-                                true,
-                                profilePublishAuthorized,
-                                "PUSH_QUALITY_PROFILE_PUBLISH",
-                                "AVAILABLE"
-                        ),
-                        capability(
-                                OperationCode.EDIT_PROJECT_DICTIONARIES,
-                                true,
-                                true,
-                                dictionaryEditAuthorized,
-                                REFERENCE_EDIT_PERMISSION,
-                                "AVAILABLE"
-                        )
+            projectId,
+            CONTRACT_VERSION,
+            PROFILE_SCHEMA_VERSION,
+            false,
+            List.of(
+                capability(
+                    OperationCode.READ_CATALOG,
+                    true,
+                    true,
+                    true,
+                    "PUSH_QUALITY_PROFILE_READ",
+                    "AVAILABLE"
+                ),
+                capability(
+                    OperationCode.EDIT_PROFILE,
+                    true,
+                    true,
+                    profileEditAuthorized,
+                    "PUSH_QUALITY_PROFILE_EDIT",
+                    "AVAILABLE"
+                ),
+                capability(
+                    OperationCode.PUBLISH_PROFILE,
+                    true,
+                    true,
+                    profilePublishAuthorized,
+                    "PUSH_QUALITY_PROFILE_PUBLISH",
+                    "AVAILABLE"
+                ),
+                capability(
+                    OperationCode.EDIT_PROJECT_DICTIONARIES,
+                    true,
+                    true,
+                    dictionaryEditAuthorized,
+                    REFERENCE_EDIT_PERMISSION,
+                    "AVAILABLE"
                 )
+            )
         );
     }
 
     private static OperationCapability capability(
-            OperationCode code,
-            boolean implemented,
-            boolean permissionRegistered,
-            boolean authorized,
-            String permission,
-            String reason
+        OperationCode code,
+        boolean implemented,
+        boolean permissionRegistered,
+        boolean authorized,
+        String permission,
+        String reason
     ) {
         String reasonCode;
         if (!implemented) {
@@ -611,57 +613,57 @@ public final class PushProfileCatalogContracts {
             reasonCode = "PERMISSION_REQUIRED";
         }
         return new OperationCapability(
-                code,
-                implemented,
-                permissionRegistered,
-                authorized,
-                implemented && authorized,
-                permission,
-                reasonCode
+            code,
+            implemented,
+            permissionRegistered,
+            authorized,
+            implemented && authorized,
+            permission,
+            reasonCode
         );
     }
 
     private static ProfileCatalog createCatalog() {
         return new ProfileCatalog(
-                CONTRACT_VERSION,
-                CATALOG_VERSION,
-                FORM_SCHEMA_VERSION,
-                PROFILE_SCHEMA_VERSION,
-                LOCALE,
-                true,
-                false
+            CONTRACT_VERSION,
+            CATALOG_VERSION,
+            FORM_SCHEMA_VERSION,
+            PROFILE_SCHEMA_VERSION,
+            LOCALE,
+            true,
+            false
         );
     }
 
     private static ConfigurableProfileForm createRecommendedPreset() {
         return new ConfigurableProfileForm(
-                PROFILE_SCHEMA_VERSION,
-                "Рекомендуемый профиль push-проверки",
-                "Общий профиль для последовательного запуска выбранных проверок.",
-                ConfigurablePresetCode.RECOMMENDED,
-                new ConfigurableProfileScope(
-                        List.of(
-                                ConfigurableCampaignType.PROMO,
-                                ConfigurableCampaignType.SERVICE,
-                                ConfigurableCampaignType.WINBACK
-                        ),
-                        List.of(ConfigurableProfileLocale.RU_RU),
-                        List.of(ConfigurablePushPlatform.values()),
-                        List.of(ConfigurablePushProvider.values())
+            PROFILE_SCHEMA_VERSION,
+            "Рекомендуемый профиль push-проверки",
+            "Общий профиль для последовательного запуска выбранных проверок.",
+            ConfigurablePresetCode.RECOMMENDED,
+            new ConfigurableProfileScope(
+                List.of(
+                    ConfigurableCampaignType.PROMO,
+                    ConfigurableCampaignType.SERVICE,
+                    ConfigurableCampaignType.WINBACK
                 ),
-                new ConfigurableContentAllowances(
-                        true,
-                        true,
-                        true,
-                        false
-                ),
-                List.of()
+                List.of(ConfigurableProfileLocale.RU_RU),
+                List.of(ConfigurablePushPlatform.values()),
+                List.of(ConfigurablePushProvider.values())
+            ),
+            new ConfigurableContentAllowances(
+                true,
+                true,
+                true,
+                false
+            ),
+            List.of()
         );
     }
 
     private static <T> List<T> immutableRequired(
-            List<T> values,
-            String field
+        List<T> values,
+        String field
     ) {
         Objects.requireNonNull(values, field);
         if (values.isEmpty() || values.stream().anyMatch(Objects::isNull)) {
@@ -671,8 +673,8 @@ public final class PushProfileCatalogContracts {
     }
 
     private static <T> List<T> immutableOptional(
-            List<T> values,
-            String field
+        List<T> values,
+        String field
     ) {
         Objects.requireNonNull(values, field);
         if (values.stream().anyMatch(Objects::isNull)) {
@@ -682,18 +684,18 @@ public final class PushProfileCatalogContracts {
     }
 
     private static List<String> boundedTexts(
-            List<String> values,
-            String field,
-            int maximumItems,
-            int maximumLength
+        List<String> values,
+        String field,
+        int maximumItems,
+        int maximumLength
     ) {
         List<String> immutable = immutableRequired(values, field);
         if (immutable.size() > maximumItems) {
             throw new IllegalArgumentException(field + " is invalid");
         }
         List<String> normalized = immutable.stream()
-                .map(value -> required(value, field, maximumLength))
-                .toList();
+            .map(value -> required(value, field, maximumLength))
+            .toList();
         requireDistinct(normalized, field);
         return normalized;
     }
@@ -705,15 +707,15 @@ public final class PushProfileCatalogContracts {
     }
 
     private static <T> void requireExactEnums(
-            List<T> values,
-            Set<T> expected,
-            String label
+        List<T> values,
+        Set<T> expected,
+        String label
     ) {
         requireDistinct(values, label);
         if (values.size() != expected.size()
-                || !new HashSet<>(values).equals(expected)) {
+            || !new HashSet<>(values).equals(expected)) {
             throw new IllegalArgumentException(
-                    label + " must cover the exact enum"
+                label + " must cover the exact enum"
             );
         }
     }
@@ -738,7 +740,7 @@ public final class PushProfileCatalogContracts {
         String normalized = required(value, "ruleCode", 160);
         if (!normalized.matches("[A-Z][A-Z0-9_]{0,159}")) {
             throw new IllegalArgumentException(
-                    "Evaluator rule code is invalid"
+                "Evaluator rule code is invalid"
             );
         }
         return normalized;
@@ -762,7 +764,7 @@ public final class PushProfileCatalogContracts {
     private static final class CatalogHolder {
         private static final ProfileCatalog CATALOG = createCatalog();
         private static final ConfigurableProfileForm RECOMMENDED_PRESET =
-                createRecommendedPreset();
+            createRecommendedPreset();
 
         private CatalogHolder() {
         }

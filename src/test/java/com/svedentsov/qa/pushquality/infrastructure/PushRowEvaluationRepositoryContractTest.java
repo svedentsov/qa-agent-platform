@@ -32,12 +32,6 @@ class PushRowEvaluationRepositoryContractTest {
                     + "infrastructure/"
                     + "PostgresPushSemanticExecutionApprovalAdapter.java"
     );
-    private static final Path STORED_FINDING_MAPPER_SOURCE = Path.of(
-            "src/main/java/com/svedentsov/qa/pushquality/"
-                    + "infrastructure/r2dbc/"
-                    + "PushStoredPlanFindingRowMapper.java"
-    );
-
     @Test
     void implementsTheIndividualEvaluationPort() {
         assertThat(PushRowEvaluationCommandPort.class)
@@ -127,7 +121,7 @@ class PushRowEvaluationRepositoryContractTest {
         String snapshot = method(
                 source,
                 "public Mono<com.svedentsov.qa.pushquality.application\n"
-                        + "            .PushWorkerLeaseMetricsPort.QueueSnapshot> "
+                        + "        .PushWorkerLeaseMetricsPort.QueueSnapshot> "
                         + "queueSnapshot() {",
                 "private Mono<Void> insertCompletionFacts("
         );
@@ -217,7 +211,7 @@ class PushRowEvaluationRepositoryContractTest {
     }
 
     @Test
-    void queuedRevisionStartsWithReadableIncompleteRemediation()
+    void queuedRevisionDoesNotPersistRetiredImprovementData()
             throws IOException {
         String insert = method(
                 source(),
@@ -226,22 +220,19 @@ class PushRowEvaluationRepositoryContractTest {
         );
 
         assertThat(source())
-                .contains("INCOMPLETE_IMPROVEMENT_PLAN")
-                .contains("\"status\": \"NOT_AVAILABLE\"")
-                .contains(
-                        "\"reasonCode\": "
-                                + "\"SEMANTIC_EVALUATION_INCOMPLETE\""
-                )
-                .contains("\"generatedRewriteAvailable\": false")
-                .contains(
-                        "\"definitionVersion\": "
-                                + "\"push-remediation-v1\""
+                .doesNotContain(
+                        "improvement_plan_json",
+                        "recommendation_policy_version",
+                        "INCOMPLETE_IMPROVEMENT_PLAN",
+                        "push-remediation-v1"
                 );
         assertThat(insert)
-                .contains("CAST(:improvementPlan AS jsonb)")
-                .contains("\"improvementPlan\",")
-                .contains("INCOMPLETE_IMPROVEMENT_PLAN")
-                .doesNotContain("'{}'::jsonb, NULL");
+                .contains(
+                        "semantic_cache_policy",
+                        "cache_status",
+                        "command.semanticVersions().promptVersion()"
+                )
+                .doesNotContain("improvementPlan", "recommendationPolicy");
     }
 
     @Test
@@ -285,7 +276,7 @@ class PushRowEvaluationRepositoryContractTest {
     }
 
     @Test
-    void individualCompletionRebuildsPlanFromPersistedSemanticFindings()
+    void individualCompletionPersistsOnlyEvaluationAndSemanticFacts()
             throws IOException {
         String source = source();
         String completion = method(
@@ -293,13 +284,6 @@ class PushRowEvaluationRepositoryContractTest {
                 "public Mono<Boolean> complete(",
                 "public Mono<Boolean> scheduleRetry("
         );
-        String loader = method(
-                source,
-                "private Mono<ImprovementPlan> "
-                        + "loadCompletionImprovementPlan(",
-                "private Mono<Void> insertReviewProjection("
-        );
-        String mapper = Files.readString(STORED_FINDING_MAPPER_SOURCE);
         String terminalUpdate = method(
                 source,
                 "private Mono<Void> completeEvaluation(",
@@ -307,34 +291,17 @@ class PushRowEvaluationRepositoryContractTest {
         );
 
         assertThat(completion.indexOf("insertCompletionFacts("))
-                .isLessThan(completion.indexOf(
-                        "loadCompletionImprovementPlan("
-                ));
-        assertThat(completion.indexOf(
-                "loadCompletionImprovementPlan("
-        )).isLessThan(completion.indexOf("completeEvaluation("));
-        assertThat(loader)
-                .contains(
-                        "FROM push_evaluation_findings",
-                        "\"DETERMINISTIC\"",
-                        "\"SEMANTIC\"",
-                        "completion.semantic()",
-                        ".acceptedFindingCount()",
-                        "improvementPlans.assembleStored(",
-                        "storedPlanFindings.map(row)"
-                );
-        assertThat(mapper)
-                .contains(
-                        "new Remediation(",
-                        "remediation_target_fields",
-                        "remediation_constraints_json",
-                        "RemediationReason.CONFLICTING_REMEDIATIONS",
-                        "new StoredFinding("
-                );
+                .isLessThan(completion.indexOf("completeEvaluation("));
+        assertThat(source).doesNotContain(
+                "loadCompletionImprovementPlan(",
+                "improvementPlans.assembleStored(",
+                "remediation_target_fields",
+                "recommendation_policy_version"
+        );
         assertThat(terminalUpdate)
                 .contains("jsonCodec.write(")
-                .contains("improvementPlan")
-                .doesNotContain("remediation.improvementPlan()");
+                .contains("displayMetrics(")
+                .doesNotContain("improvementPlan", "remediation");
     }
 
     @Test

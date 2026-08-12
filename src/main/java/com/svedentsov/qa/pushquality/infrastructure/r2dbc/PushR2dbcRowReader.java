@@ -116,37 +116,37 @@ public final class PushR2dbcRowReader {
     }
 
     public <E extends Enum<E>> List<E> requiredEnumList(
-            String column,
-            Class<E> type,
-            String field
+        String column,
+        Class<E> type,
+        String field
     ) {
         return json.readEnumList(row.get(column), type, field);
     }
 
     public <E extends Enum<E>> E requiredEnum(
-            String column,
-            Class<E> type,
-            String field
+        String column,
+        Class<E> type,
+        String field
     ) {
         return PushR2dbcJsonCodec.enumValue(
-                requiredText(column, field),
-                type,
-                field
+            requiredText(column, field),
+            type,
+            field
         );
     }
 
     public <E extends Enum<E>> E optionalEnum(
-            String column,
-            Class<E> type
+        String column,
+        Class<E> type
     ) {
         String value = optionalText(column);
         return value == null
-                ? null
-                : PushR2dbcJsonCodec.enumValue(
-                        value,
-                        type,
-                        type.getSimpleName()
-                );
+            ? null
+            : PushR2dbcJsonCodec.enumValue(
+            value,
+            type,
+            type.getSimpleName()
+        );
     }
 
     private Number requiredNumber(String column) {
@@ -165,29 +165,29 @@ public final class PushR2dbcRowReader {
             return new BigDecimal(integer);
         }
         if (value instanceof Byte
-                || value instanceof Short
-                || value instanceof Integer
-                || value instanceof Long) {
+            || value instanceof Short
+            || value instanceof Integer
+            || value instanceof Long) {
             return BigDecimal.valueOf(value.longValue());
         }
         double decimal = value.doubleValue();
         if (!Double.isFinite(decimal)) {
             throw new IllegalStateException(
-                    "Stored Push Quality number is not finite"
+                "Stored Push Quality number is not finite"
             );
         }
         return BigDecimal.valueOf(decimal);
     }
 
     private static IllegalStateException invalid(
-            String column,
-            String reason,
-            Throwable cause
+        String column,
+        String reason,
+        Throwable cause
     ) {
         String message = "Stored Push Quality column " + column + ": "
-                + reason;
+            + reason;
         return cause == null
-                ? new IllegalStateException(message)
-                : new IllegalStateException(message, cause);
+            ? new IllegalStateException(message)
+            : new IllegalStateException(message, cause);
     }
 }

@@ -18,16 +18,16 @@ public interface PushEvaluationQueryPort {
     Mono<StatusProjection> findStatus(UUID projectId, UUID runId);
 
     Mono<RunHistoryPage> findHistory(
-            UUID projectId,
-            int page,
-            int size
+        UUID projectId,
+        int page,
+        int size
     );
 
     default Mono<RunHistoryPage> findHistory(
-            UUID projectId,
-            int page,
-            int size,
-            String auditApiVersion
+        UUID projectId,
+        int page,
+        int size,
+        String auditApiVersion
     ) {
         return findHistory(projectId, page, size);
     }

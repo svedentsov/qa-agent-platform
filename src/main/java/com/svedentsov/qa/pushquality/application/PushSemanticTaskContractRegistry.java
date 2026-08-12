@@ -6,7 +6,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimExt
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.FindingVerifyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.LanguageRelationOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.RemediationPlanOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneSafetyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticJudgeSecurityContracts.JudgeSecurityPolicy;
@@ -32,27 +31,27 @@ public final class PushSemanticTaskContractRegistry {
     private final PushSemanticOutputSchemaRegistry schemaRegistry;
 
     public PushSemanticTaskContractRegistry(
-            PushSemanticRubricRegistry rubricRegistry,
-            PushSemanticOutputSchemaRegistry schemaRegistry
+        PushSemanticRubricRegistry rubricRegistry,
+        PushSemanticOutputSchemaRegistry schemaRegistry
     ) {
         Objects.requireNonNull(rubricRegistry, "rubricRegistry");
         this.schemaRegistry = Objects.requireNonNull(
-                schemaRegistry,
-                "schemaRegistry"
+            schemaRegistry,
+            "schemaRegistry"
         );
         EnumMap<SemanticTaskType, SemanticTaskContract> values =
-                new EnumMap<>(SemanticTaskType.class);
+            new EnumMap<>(SemanticTaskType.class);
         for (SemanticTaskType taskType : SemanticTaskType.values()) {
             register(values, new SemanticTaskContract(
-                    taskType,
-                    rubricRegistry.require(taskType),
-                    schemaRegistry.require(taskType),
-                    canonicalOutputType(taskType)
+                taskType,
+                rubricRegistry.require(taskType),
+                schemaRegistry.require(taskType),
+                canonicalOutputType(taskType)
             ));
         }
         if (values.size() != SemanticTaskType.values().length) {
             throw new IllegalStateException(
-                    "semantic task contract coverage is incomplete"
+                "semantic task contract coverage is incomplete"
             );
         }
         contracts = Map.copyOf(values);
@@ -66,11 +65,11 @@ public final class PushSemanticTaskContractRegistry {
 
     public SemanticTaskContract require(SemanticTaskType taskType) {
         SemanticTaskContract contract = contracts.get(
-                Objects.requireNonNull(taskType, "taskType")
+            Objects.requireNonNull(taskType, "taskType")
         );
         if (contract == null) {
             throw new IllegalArgumentException(
-                    "semantic task contract is not registered"
+                "semantic task contract is not registered"
             );
         }
         return contract;
@@ -78,8 +77,8 @@ public final class PushSemanticTaskContractRegistry {
 
     public List<SemanticTaskContract> all() {
         return Arrays.stream(SemanticTaskType.values())
-                .map(this::require)
-                .toList();
+            .map(this::require)
+            .toList();
     }
 
     public static final class SemanticTaskContract {
@@ -91,52 +90,52 @@ public final class PushSemanticTaskContractRegistry {
         private final JudgeSecurityPolicy securityPolicy;
 
         private SemanticTaskContract(
-                SemanticTaskType taskType,
-                RubricDefinition rubric,
-                OutputSchemaDefinition outputSchema,
-                Class<? extends PushSemanticTaskOutput> outputType
+            SemanticTaskType taskType,
+            RubricDefinition rubric,
+            OutputSchemaDefinition outputSchema,
+            Class<? extends PushSemanticTaskOutput> outputType
         ) {
             this.taskType = Objects.requireNonNull(
-                    taskType,
-                    "taskType"
+                taskType,
+                "taskType"
             );
             this.rubric = Objects.requireNonNull(rubric, "rubric");
             this.outputSchema = Objects.requireNonNull(
-                    outputSchema,
-                    "outputSchema"
+                outputSchema,
+                "outputSchema"
             );
             this.outputType = Objects.requireNonNull(
-                    outputType,
-                    "outputType"
+                outputType,
+                "outputType"
             );
             this.securityPolicy = JudgeSecurityPolicy.create(taskType);
             if (rubric.taskType() != taskType
-                    || outputSchema.taskType() != taskType) {
+                || outputSchema.taskType() != taskType) {
                 throw new IllegalArgumentException(
-                        "semantic task bindings must use the same task type"
+                    "semantic task bindings must use the same task type"
                 );
             }
             if (!rubric.outputContractVersion().equals(
-                    outputSchema.outputContractVersion()
+                outputSchema.outputContractVersion()
             )) {
                 throw new IllegalArgumentException(
-                        "semantic task output contract versions do not match"
+                    "semantic task output contract versions do not match"
                 );
             }
             if (!outputType.equals(canonicalOutputType(taskType))) {
                 throw new IllegalArgumentException(
-                        "semantic task output type is not canonical"
+                    "semantic task output type is not canonical"
                 );
             }
             if (!outputSchema.responseFormat().strict()
-                    || !outputSchema.schemaName().equals(
-                    outputSchema.responseFormat().name()
+                || !outputSchema.schemaName().equals(
+                outputSchema.responseFormat().name()
             )
-                    || !outputSchema.schema().equals(
-                    outputSchema.responseFormat().schema()
+                || !outputSchema.schema().equals(
+                outputSchema.responseFormat().schema()
             )) {
                 throw new IllegalArgumentException(
-                        "semantic task requires the exact strict schema"
+                    "semantic task requires the exact strict schema"
                 );
             }
             requireSafeRubric(rubric);
@@ -165,15 +164,15 @@ public final class PushSemanticTaskContractRegistry {
 
     private static void requireSafeRubric(RubricDefinition rubric) {
         boolean forbidsAuthorityExpansion =
-                rubric.forbiddenCapabilities().containsAll(List.of(
-                        ForbiddenCapability.TOOL_CALL,
-                        ForbiddenCapability.CHAIN_OF_THOUGHT,
-                        ForbiddenCapability.POLICY_LOOKUP,
-                        ForbiddenCapability.INVENTED_FACT
-                ));
+            rubric.forbiddenCapabilities().containsAll(List.of(
+                ForbiddenCapability.TOOL_CALL,
+                ForbiddenCapability.CHAIN_OF_THOUGHT,
+                ForbiddenCapability.POLICY_LOOKUP,
+                ForbiddenCapability.INVENTED_FACT
+            ));
         if (!forbidsAuthorityExpansion) {
             throw new IllegalArgumentException(
-                    "semantic task rubric violates the judge security policy"
+                "semantic task rubric violates the judge security policy"
             );
         }
     }
@@ -182,22 +181,20 @@ public final class PushSemanticTaskContractRegistry {
     canonicalOutputType(SemanticTaskType taskType) {
         return switch (taskType) {
             case CLAIM_EXTRACT -> ClaimExtractOutput.class;
-            case LANGUAGE_RELATION_EVALUATE ->
-                    LanguageRelationOutput.class;
+            case LANGUAGE_RELATION_EVALUATE -> LanguageRelationOutput.class;
             case TONE_SAFETY_CLASSIFY -> ToneSafetyOutput.class;
             case CONFIGURABLE_EVALUATOR_EXECUTE -> ConfigurableEvaluatorOutput.class;
             case FINDING_VERIFY -> FindingVerifyOutput.class;
-            case REMEDIATION_PLAN -> RemediationPlanOutput.class;
         };
     }
 
     private static void register(
-            Map<SemanticTaskType, SemanticTaskContract> values,
-            SemanticTaskContract contract
+        Map<SemanticTaskType, SemanticTaskContract> values,
+        SemanticTaskContract contract
     ) {
         if (values.putIfAbsent(contract.taskType(), contract) != null) {
             throw new IllegalStateException(
-                    "duplicate semantic task contract"
+                "duplicate semantic task contract"
             );
         }
     }

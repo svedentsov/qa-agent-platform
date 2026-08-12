@@ -133,7 +133,7 @@
         "properties": {
           "evaluatorCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,119}$" },
           "familyCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,79}$" },
-          "taskType": { "type": "string", "enum": ["CLAIM_EXTRACT", "LANGUAGE_RELATION_EVALUATE", "TONE_SAFETY_CLASSIFY", "FINDING_VERIFY", "REMEDIATION_PLAN", "CONFIGURABLE_EVALUATOR_EXECUTE"] },
+          "taskType": { "type": "string", "enum": ["CLAIM_EXTRACT", "LANGUAGE_RELATION_EVALUATE", "TONE_SAFETY_CLASSIFY", "FINDING_VERIFY", "CONFIGURABLE_EVALUATOR_EXECUTE"] },
           "evaluatorVersionId": { "type": "string", "format": "uuid" },
           "evaluatorVersion": { "type": "integer", "minimum": 1 },
           "definitionDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },

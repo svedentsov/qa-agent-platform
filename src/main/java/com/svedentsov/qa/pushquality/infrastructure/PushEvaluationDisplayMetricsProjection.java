@@ -1,7 +1,7 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticCompletion;
 
 import java.util.LinkedHashMap;

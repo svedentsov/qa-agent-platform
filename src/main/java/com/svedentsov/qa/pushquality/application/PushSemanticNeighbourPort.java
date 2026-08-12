@@ -20,7 +20,7 @@ import java.util.Objects;
 public interface PushSemanticNeighbourPort {
 
     Mono<NeighbourCandidateStream> findCandidates(
-            SemanticDuplicateRequest request
+        SemanticDuplicateRequest request
     );
 
     /**
@@ -29,8 +29,8 @@ public interface PushSemanticNeighbourPort {
      * stream keyset- or cursor-backed pages without materializing all edges.
      */
     record NeighbourCandidateStream(
-            NeighbourSearchReceipt receipt,
-            Flux<NeighbourCandidatePage> pages
+        NeighbourSearchReceipt receipt,
+        Flux<NeighbourCandidatePage> pages
     ) {
 
         public NeighbourCandidateStream {

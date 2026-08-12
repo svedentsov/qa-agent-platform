@@ -17,7 +17,6 @@ import java.util.Objects;
 
 import static com.svedentsov.qa.pushquality.application.PushSemanticOllamaCapabilityProbe.*;
 import static com.svedentsov.qa.pushquality.application.PushSemanticPlanningBudget.*;
-import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REMEDIATION_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts.REVIEW_ROUTING_POLICY_VERSION;
 
 /**
@@ -175,8 +174,6 @@ public final class PushSemanticEvaluationFingerprintFactory {
             Integer.toString(maxCandidates(requiredInput.taskType())));
         put(values, FingerprintComponent.MAX_VERIFIER_CALLS_PER_ITEM,
             Integer.toString(MAX_VERIFIER_CALLS_PER_ROW));
-        put(values, FingerprintComponent.MAX_REMEDIATION_CALLS_PER_ITEM,
-            Integer.toString(MAX_REMEDIATION_CALLS_PER_ROW));
         put(values, FingerprintComponent.MAX_ATTEMPTS,
             Integer.toString(PushSemanticRetryPolicy.MAX_ATTEMPTS));
         put(values, FingerprintComponent.ROW_CALL_BUDGET,
@@ -220,8 +217,6 @@ public final class PushSemanticEvaluationFingerprintFactory {
                 .CONTRACT_VALIDATION_VERSION);
         put(values, FingerprintComponent.TAXONOMY_VALIDATOR_VERSION,
             PushSemanticOutputValidator.VERSION);
-        put(values, FingerprintComponent.REDUCER_VERSION,
-            PushSemanticResultReducer.VERSION);
         put(values, FingerprintComponent.RETRY_POLICY_VERSION,
             PushSemanticRetryPolicy.VERSION);
         put(values, FingerprintComponent.CIRCUIT_BREAKER_POLICY_VERSION,
@@ -230,10 +225,6 @@ public final class PushSemanticEvaluationFingerprintFactory {
             "push-semantic-no-fallback-v1");
         put(values, FingerprintComponent.FAIL_CLOSED_POLICY_VERSION,
             REVIEW_ROUTING_POLICY_VERSION);
-        put(values, FingerprintComponent.REMEDIATION_POLICY_VERSION,
-            versions.recommendationPolicyVersion());
-        put(values, FingerprintComponent.REMEDIATION_TEMPLATE_VERSION,
-            REMEDIATION_VERSION);
         put(values, FingerprintComponent.SANITIZER_VERSION,
             versions.sanitizerVersion());
         put(values, FingerprintComponent.REFERENCE_SNAPSHOT_VERSION,
@@ -272,7 +263,6 @@ public final class PushSemanticEvaluationFingerprintFactory {
                 yield first;
             }
             case FindingVerifyTaskInput value -> value.item();
-            case RemediationTaskInput value -> value.item();
         };
     }
 
@@ -306,7 +296,7 @@ public final class PushSemanticEvaluationFingerprintFactory {
                  LANGUAGE_RELATION_EVALUATE,
                  TONE_SAFETY_CLASSIFY,
                  CONFIGURABLE_EVALUATOR_EXECUTE -> 8;
-            case FINDING_VERIFY, REMEDIATION_PLAN -> 1;
+            case FINDING_VERIFY -> 1;
         };
     }
 
@@ -315,7 +305,7 @@ public final class PushSemanticEvaluationFingerprintFactory {
             case CLAIM_EXTRACT, LANGUAGE_RELATION_EVALUATE -> 5;
             case TONE_SAFETY_CLASSIFY -> 3;
             case CONFIGURABLE_EVALUATOR_EXECUTE -> 1;
-            case FINDING_VERIFY, REMEDIATION_PLAN -> 1;
+            case FINDING_VERIFY -> 1;
         };
     }
 

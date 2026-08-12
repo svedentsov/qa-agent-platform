@@ -26,7 +26,7 @@ public final class PushProjectScopeAuthorizer {
     private static final String PROJECT_NOT_FOUND = "Проект не найден";
 
     private static final String PROJECT_SCOPE_POLICY =
-            "PUSH_QUALITY_PROJECT_SCOPE";
+        "PUSH_QUALITY_PROJECT_SCOPE";
 
     private final SecurityContextAccessor securityContextAccessor;
     private final TestCaseProjectRepository projectRepository;
@@ -34,9 +34,9 @@ public final class PushProjectScopeAuthorizer {
 
     @Autowired
     public PushProjectScopeAuthorizer(
-            SecurityContextAccessor securityContextAccessor,
-            TestCaseProjectRepository projectRepository,
-            PermissionDecisionService permissionDecisions
+        SecurityContextAccessor securityContextAccessor,
+        TestCaseProjectRepository projectRepository,
+        PermissionDecisionService permissionDecisions
     ) {
         this.securityContextAccessor = securityContextAccessor;
         this.projectRepository = projectRepository;
@@ -44,8 +44,8 @@ public final class PushProjectScopeAuthorizer {
     }
 
     public PushProjectScopeAuthorizer(
-            SecurityContextAccessor securityContextAccessor,
-            TestCaseProjectRepository projectRepository
+        SecurityContextAccessor securityContextAccessor,
+        TestCaseProjectRepository projectRepository
     ) {
         this(securityContextAccessor, projectRepository, null);
     }
@@ -55,43 +55,43 @@ public final class PushProjectScopeAuthorizer {
             return projectNotFound();
         }
         return requireAuthenticatedIdentity()
-                .flatMap(identity -> projectRepository.findById(projectId)
-                        .flatMap(project -> canAccess(identity, project)
-                                ? Mono.just(identity)
-                                : recordDeniedProjectAccess(projectId)
-                                        .then(projectNotFound()))
-                        .switchIfEmpty(projectNotFound())
-                );
+            .flatMap(identity -> projectRepository.findById(projectId)
+                .flatMap(project -> canAccess(identity, project)
+                    ? Mono.just(identity)
+                    : recordDeniedProjectAccess(projectId)
+                    .then(projectNotFound()))
+                .switchIfEmpty(projectNotFound())
+            );
     }
 
     public Flux<TestCaseProject> accessibleActiveProjects() {
         return requireAuthenticatedIdentity()
-                .flatMapMany(identity -> projectRepository
-                        .findAllByStatusOrderBySortOrderAscCreatedAtDesc(
-                                TestCaseProject.ProjectStatus.ACTIVE
-                        )
-                        .filter(project -> canAccess(identity, project)));
+            .flatMapMany(identity -> projectRepository
+                .findAllByStatusOrderBySortOrderAscCreatedAtDesc(
+                    TestCaseProject.ProjectStatus.ACTIVE
+                )
+                .filter(project -> canAccess(identity, project)));
     }
 
     private Mono<RequestIdentity> requireAuthenticatedIdentity() {
         return securityContextAccessor.getCurrentTrustedIdentity()
-                .switchIfEmpty(projectNotFound())
-                .filter(identity -> identity.trustLevel()
-                        == RequestIdentity.TrustLevel.AUTHENTICATED)
-                .switchIfEmpty(projectNotFound());
+            .switchIfEmpty(projectNotFound())
+            .filter(identity -> identity.trustLevel()
+                == RequestIdentity.TrustLevel.AUTHENTICATED)
+            .switchIfEmpty(projectNotFound());
     }
 
     private boolean canAccess(RequestIdentity identity, TestCaseProject project) {
         if (identity.authorities().stream()
-                .filter(value -> value != null)
-                .map(value -> value.toUpperCase(Locale.ROOT))
-                .anyMatch(GLOBAL_AUTHORITIES::contains)) {
+            .filter(value -> value != null)
+            .map(value -> value.toUpperCase(Locale.ROOT))
+            .anyMatch(GLOBAL_AUTHORITIES::contains)) {
             return true;
         }
         String projectId = String.valueOf(project.getId());
         return identity.projectIds().stream().anyMatch(projectId::equalsIgnoreCase)
-                || same(project.getCreatedBy(), identity.userId())
-                || same(project.getCreatedBy(), identity.username());
+            || same(project.getCreatedBy(), identity.userId())
+            || same(project.getCreatedBy(), identity.username());
     }
 
     private Mono<Void> recordDeniedProjectAccess(UUID projectId) {
@@ -99,9 +99,9 @@ public final class PushProjectScopeAuthorizer {
             return Mono.empty();
         }
         return permissionDecisions.recordResourceDenial(
-                PROJECT_SCOPE_POLICY,
-                "PROJECT",
-                projectId.toString()
+            PROJECT_SCOPE_POLICY,
+            "PROJECT",
+            projectId.toString()
         );
     }
 

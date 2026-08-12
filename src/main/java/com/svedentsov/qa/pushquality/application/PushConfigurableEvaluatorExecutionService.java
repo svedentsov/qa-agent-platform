@@ -291,7 +291,8 @@ public final class PushConfigurableEvaluatorExecutionService {
                 SemanticFamilyStatus.FAILED
             ));
         }
-        if (receipt.status() != Status.STORED) {
+        if (receipt.status() != Status.STORED
+            && receipt.status() != Status.REPLAYED) {
             return Mono.just(failedRuleResult(
                 input,
                 failureStatus(receipt.failureCode())

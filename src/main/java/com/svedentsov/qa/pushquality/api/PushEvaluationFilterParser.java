@@ -19,56 +19,56 @@ import java.util.UUID;
 public final class PushEvaluationFilterParser {
 
     private static final Set<String> FILTER_PARAMETERS = Set.of(
-            "systemVerdict",
-            "effectiveVerdict",
-            "severity",
-            "ruleCode",
-            "claimType",
-            "clusterId",
-            "minimumScore",
-            "maximumScore",
-            "language",
-            "duplicate",
-            "outlier",
-            "semanticState",
-            "reviewState",
-            "platform",
-            "provider"
+        "systemVerdict",
+        "effectiveVerdict",
+        "severity",
+        "ruleCode",
+        "claimType",
+        "clusterId",
+        "minimumScore",
+        "maximumScore",
+        "language",
+        "duplicate",
+        "outlier",
+        "semanticState",
+        "reviewState",
+        "platform",
+        "provider"
     );
 
     public PushEvaluationFilter parse(
-            MultiValueMap<String, String> parameters,
-            Set<String> allowedNonFilterParameters
+        MultiValueMap<String, String> parameters,
+        Set<String> allowedNonFilterParameters
     ) {
         MultiValueMap<String, String> source =
-                parameters == null
-                        ? new org.springframework.util.LinkedMultiValueMap<>()
-                        : parameters;
+            parameters == null
+                ? new org.springframework.util.LinkedMultiValueMap<>()
+                : parameters;
         for (String parameter : source.keySet()) {
             if (!FILTER_PARAMETERS.contains(parameter)
-                    && !allowedNonFilterParameters.contains(parameter)) {
+                && !allowedNonFilterParameters.contains(parameter)) {
                 throw badRequest(
-                        "UNKNOWN_FILTER_PARAMETER:" + parameter
+                    "UNKNOWN_FILTER_PARAMETER:" + parameter
                 );
             }
         }
         try {
             return new PushEvaluationFilter(
-                    strings(source, "systemVerdict"),
-                    strings(source, "effectiveVerdict"),
-                    strings(source, "severity"),
-                    strings(source, "ruleCode"),
-                    strings(source, "claimType"),
-                    uuids(source, "clusterId"),
-                    decimal(source, "minimumScore"),
-                    decimal(source, "maximumScore"),
-                    strings(source, "language"),
-                    bool(source, "duplicate"),
-                    bool(source, "outlier"),
-                    strings(source, "semanticState"),
-                    strings(source, "reviewState"),
-                    strings(source, "platform"),
-                    strings(source, "provider")
+                strings(source, "systemVerdict"),
+                strings(source, "effectiveVerdict"),
+                strings(source, "severity"),
+                strings(source, "ruleCode"),
+                strings(source, "claimType"),
+                uuids(source, "clusterId"),
+                decimal(source, "minimumScore"),
+                decimal(source, "maximumScore"),
+                strings(source, "language"),
+                bool(source, "duplicate"),
+                bool(source, "outlier"),
+                strings(source, "semanticState"),
+                strings(source, "reviewState"),
+                strings(source, "platform"),
+                strings(source, "provider")
             );
         } catch (ResponseStatusException error) {
             throw error;
@@ -78,8 +78,8 @@ public final class PushEvaluationFilterParser {
     }
 
     private static List<String> strings(
-            MultiValueMap<String, String> parameters,
-            String name
+        MultiValueMap<String, String> parameters,
+        String name
     ) {
         if (!parameters.containsKey(name)) {
             return List.of();
@@ -103,8 +103,8 @@ public final class PushEvaluationFilterParser {
     }
 
     private static List<UUID> uuids(
-            MultiValueMap<String, String> parameters,
-            String name
+        MultiValueMap<String, String> parameters,
+        String name
     ) {
         List<String> values = strings(parameters, name);
         try {
@@ -115,8 +115,8 @@ public final class PushEvaluationFilterParser {
     }
 
     private static BigDecimal decimal(
-            MultiValueMap<String, String> parameters,
-            String name
+        MultiValueMap<String, String> parameters,
+        String name
     ) {
         List<String> values = strings(parameters, name);
         if (values.isEmpty()) {
@@ -133,16 +133,16 @@ public final class PushEvaluationFilterParser {
     }
 
     private static Boolean bool(
-            MultiValueMap<String, String> parameters,
-            String name
+        MultiValueMap<String, String> parameters,
+        String name
     ) {
         List<String> values = strings(parameters, name);
         if (values.isEmpty()) {
             return null;
         }
         if (values.size() != 1
-                || (!"true".equalsIgnoreCase(values.getFirst())
-                && !"false".equalsIgnoreCase(values.getFirst()))) {
+            || (!"true".equalsIgnoreCase(values.getFirst())
+            && !"false".equalsIgnoreCase(values.getFirst()))) {
             throw badRequest("INVALID_FILTER_VALUE:" + name);
         }
         return Boolean.valueOf(values.getFirst());
@@ -150,8 +150,8 @@ public final class PushEvaluationFilterParser {
 
     private static ResponseStatusException badRequest(String reason) {
         return new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                reason == null ? "INVALID_PUSH_FILTER" : reason
+            HttpStatus.BAD_REQUEST,
+            reason == null ? "INVALID_PUSH_FILTER" : reason
         );
     }
 }

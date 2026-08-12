@@ -24,6 +24,7 @@ import static com.svedentsov.qa.pushquality.application
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -60,13 +61,31 @@ class PushAuditApiVersionWebFilterTest {
                 "/cancel",
                 "/retry",
                 "/rescore",
+                "/start",
                 "/rows",
                 "/rows/8c000000-0000-0000-0000-000000000001",
+                "/rows/8c000000-0000-0000-0000-000000000001"
+                        + "/corrected-runs",
+                "/rows/8c000000-0000-0000-0000-000000000001"
+                        + "/evaluations",
+                "/rows/8c000000-0000-0000-0000-000000000001"
+                        + "/evaluations/8e000000-0000-0000-0000-000000000001",
+                "/rows/8c000000-0000-0000-0000-000000000001"
+                        + "/evaluations/8e000000-0000-0000-0000-000000000001"
+                        + "/retry",
+                "/rows/8c000000-0000-0000-0000-000000000001"
+                        + "/evaluations/8e000000-0000-0000-0000-000000000001"
+                        + "/review",
+                "/rows/8c000000-0000-0000-0000-000000000001"
+                        + "/evaluations/8e000000-0000-0000-0000-000000000001"
+                        + "/semantic-attempts/8f000000-0000-0000-0000-000000000001"
+                        + "/exchange",
                 "/score-explanation",
                 "/export",
-                "/export/structured-remediations",
                 "/export/summary",
+                "/exports",
                 "/exports/8d000000-0000-0000-0000-000000000001",
+                "/exports/8d000000-0000-0000-0000-000000000001/download",
                 "/dashboard"
         );
 
@@ -98,6 +117,44 @@ class PushAuditApiVersionWebFilterTest {
         }
 
         verify(chain, never()).filter(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void retiredAndUnknownRunSurfacesFallThroughToCanonicalRouting() {
+        PushAuditTransportVersionService versions =
+                mock(PushAuditTransportVersionService.class);
+        WebFilterChain chain = mock(WebFilterChain.class);
+        when(chain.filter(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Mono.empty());
+        PushAuditApiVersionWebFilter filter =
+                new PushAuditApiVersionWebFilter(
+                        versions,
+                        new ObjectMapper().findAndRegisterModules()
+                );
+        List<String> suffixes = List.of(
+                "/export/structured-remediations",
+                "/improvement-plan",
+                "/unknown"
+        );
+
+        for (String suffix : suffixes) {
+            String path = "/api/v1/push-evaluations/" + RUN_ID + suffix;
+            MockServerWebExchange exchange = MockServerWebExchange.from(
+                    MockServerHttpRequest.get(path).build()
+            );
+
+            filter.filter(exchange, chain).block();
+
+            assertThat(exchange.getResponse().getStatusCode()).isNull();
+        }
+
+        verify(chain, times(suffixes.size())).filter(
+                org.mockito.ArgumentMatchers.any()
+        );
+        verify(versions, never()).requireRun(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any()
+        );
     }
 
     @Test

@@ -1,6 +1,6 @@
 .shell {
   --density-gap: 8px;
-  --push-quality-page-gutter: 24px;
+  --push-quality-page-gutter: 16px;
   --page-side-padding: var(--push-quality-page-gutter);
   width: 100%;
   height: 100%;
@@ -86,32 +86,6 @@
   overflow: hidden;
 }
 
-.sidebar {
-  display: flex;
-  flex: 0 0 var(--project-sidebar-width);
-  flex-direction: column;
-  width: var(--project-sidebar-width);
-  max-width: calc(100vw - 56px);
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  background: hsl(var(--background));
-  border-right: 1px solid hsl(var(--border-subtle));
-}
-
-.sidebarList {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  padding: var(--density-gap) 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: hsl(var(--muted-foreground) / 0.2) transparent;
-}
-
 .content {
   min-width: 0;
   min-height: 0;
@@ -168,12 +142,18 @@
   border: 0;
 }
 
-.sectionToggleGroup.sectionToggleGroup button {
+.sectionAnchorGroup {
+  display: flex;
+}
+
+.sectionToggleGroup.sectionToggleGroup :is(button, a) {
   position: relative;
   box-sizing: border-box;
+  display: inline-flex;
   height: 48px;
   min-height: 48px;
   flex: 0 0 auto;
+  align-items: center;
   gap: 0;
   padding: 14px 0;
   margin: 0;
@@ -187,10 +167,11 @@
   font-weight: var(--app-page-header-title-font-weight);
   line-height: var(--app-page-header-title-line-height);
   letter-spacing: normal;
+  text-decoration: none;
   transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.sectionToggleGroup button::after {
+.sectionToggleGroup :is(button, a)::after {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -201,16 +182,19 @@
 }
 
 .sectionToggleGroup button:hover,
-.sectionToggleGroup button[data-state='active'] {
+.sectionToggleGroup button[data-state='active'],
+.sectionToggleGroup a:hover,
+.sectionToggleGroup a[aria-current='location'] {
   color: hsl(var(--foreground));
   background: transparent !important;
 }
 
-.sectionToggleGroup button[data-state='active']::after {
+.sectionToggleGroup button[data-state='active']::after,
+.sectionToggleGroup a[aria-current='location']::after {
   background: hsl(var(--foreground));
 }
 
-.sectionToggleGroup button:focus-visible {
+.sectionToggleGroup :is(button, a):focus-visible {
   z-index: 1;
   outline: 2px solid hsl(var(--ring));
   outline-offset: -2px;
@@ -243,14 +227,18 @@
     --push-quality-page-gutter: 16px;
   }
 
-  .header {
-    gap: var(--density-gap);
+  .workspace > :first-child {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    flex: 1 1 auto;
+    border-right: 0;
+    border-bottom: 0;
   }
 
-  .sidebar {
-    flex-basis: 100%;
-    width: 100%;
-    max-width: none;
+  .header {
+    gap: var(--density-gap);
   }
 
   .shell[data-sidebar-layout-sidebar-visible="true"] .content {

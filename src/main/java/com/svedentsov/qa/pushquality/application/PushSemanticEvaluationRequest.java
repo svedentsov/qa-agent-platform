@@ -15,28 +15,27 @@ import java.util.UUID;
  * evaluation.
  */
 public record PushSemanticEvaluationRequest(
-        UUID projectId,
-        UUID sourceRunId,
-        UUID sourceRowId,
-        UUID rowEvaluationId,
-        UUID contentRevisionId,
-        String contentHash,
-        int profileVersion,
-        String configFingerprint,
-        String promptVersion,
-        String rubricVersion,
-        String modelCapabilityProfileVersion,
-        String modelFingerprint,
-        String recommendationPolicyVersion,
-        UUID approvalId,
-        String campaignType,
-        String locale,
-        String platformProfileVersion,
-        Instant retentionDeadline,
-        SemanticCachePolicy semanticCachePolicy,
-        EvaluationSubjectType evaluationSubjectType,
-        UUID evaluationSubjectId,
-        ProfileRuntimeSnapshot profileRuntime
+    UUID projectId,
+    UUID sourceRunId,
+    UUID sourceRowId,
+    UUID rowEvaluationId,
+    UUID contentRevisionId,
+    String contentHash,
+    int profileVersion,
+    String configFingerprint,
+    String promptVersion,
+    String rubricVersion,
+    String modelCapabilityProfileVersion,
+    String modelFingerprint,
+    UUID approvalId,
+    String campaignType,
+    String locale,
+    String platformProfileVersion,
+    Instant retentionDeadline,
+    SemanticCachePolicy semanticCachePolicy,
+    EvaluationSubjectType evaluationSubjectType,
+    UUID evaluationSubjectId,
+    ProfileRuntimeSnapshot profileRuntime
 ) {
 
     private static final String HASH_PATTERN = "[0-9a-f]{64}";
@@ -50,7 +49,7 @@ public record PushSemanticEvaluationRequest(
         hash(contentHash, "contentHash");
         if (profileVersion < 1) {
             throw new IllegalArgumentException(
-                    "profileVersion must be positive"
+                "profileVersion must be positive"
             );
         }
         hash(configFingerprint, "configFingerprint");
@@ -58,108 +57,105 @@ public record PushSemanticEvaluationRequest(
         campaignType = required(campaignType, "campaignType");
         locale = required(locale, "locale");
         platformProfileVersion = required(
-                platformProfileVersion,
-                "platformProfileVersion"
+            platformProfileVersion,
+            "platformProfileVersion"
         );
         Objects.requireNonNull(retentionDeadline, "retentionDeadline");
         Objects.requireNonNull(semanticCachePolicy, "semanticCachePolicy");
         Objects.requireNonNull(
-                evaluationSubjectType,
-                "evaluationSubjectType"
+            evaluationSubjectType,
+            "evaluationSubjectType"
         );
         Objects.requireNonNull(evaluationSubjectId, "evaluationSubjectId");
     }
 
     public static PushSemanticEvaluationRequest forRowRevision(
-            ClaimedJob job
+        ClaimedJob job
     ) {
         return forRowRevision(job, null);
     }
 
     public static PushSemanticEvaluationRequest forRowRevision(
-            ClaimedJob job,
-            ProfileRuntimeSnapshot profileRuntime
+        ClaimedJob job,
+        ProfileRuntimeSnapshot profileRuntime
     ) {
         ClaimedJob required = Objects.requireNonNull(job, "job");
         return new PushSemanticEvaluationRequest(
-                required.projectId(),
-                required.resource().sourceRunId(),
-                required.resource().sourceRowId(),
-                required.resource().rowEvaluationId(),
-                required.contentRevisionId(),
-                required.contentHash(),
-                required.profileVersion(),
-                required.configFingerprint(),
-                required.promptVersion(),
-                required.rubricVersion(),
-                required.modelCapabilityProfileVersion(),
-                required.modelFingerprint(),
-                required.recommendationPolicyVersion(),
-                required.approvalId(),
-                required.campaignType(),
-                required.locale(),
-                required.platformProfileVersion(),
-                required.retentionDeadline(),
-                required.resource().semanticCachePolicy(),
-                EvaluationSubjectType.ROW_REVISION,
-                required.resource().rowEvaluationId(),
-                profileRuntime
+            required.projectId(),
+            required.resource().sourceRunId(),
+            required.resource().sourceRowId(),
+            required.resource().rowEvaluationId(),
+            required.contentRevisionId(),
+            required.contentHash(),
+            required.profileVersion(),
+            required.configFingerprint(),
+            required.promptVersion(),
+            required.rubricVersion(),
+            required.modelCapabilityProfileVersion(),
+            required.modelFingerprint(),
+            required.approvalId(),
+            required.campaignType(),
+            required.locale(),
+            required.platformProfileVersion(),
+            required.retentionDeadline(),
+            required.resource().semanticCachePolicy(),
+            EvaluationSubjectType.ROW_REVISION,
+            required.resource().rowEvaluationId(),
+            profileRuntime
         );
     }
 
     public PushSemanticEvaluationRequest(
-            UUID projectId,
-            UUID sourceRunId,
-            UUID sourceRowId,
-            UUID rowEvaluationId,
-            UUID contentRevisionId,
-            String contentHash,
-            int profileVersion,
-            String configFingerprint,
-            String promptVersion,
-            String rubricVersion,
-            String modelCapabilityProfileVersion,
-            String modelFingerprint,
-            String recommendationPolicyVersion,
-            UUID approvalId,
-            String campaignType,
-            String locale,
-            String platformProfileVersion,
-            Instant retentionDeadline,
-            SemanticCachePolicy semanticCachePolicy,
-            EvaluationSubjectType evaluationSubjectType,
-            UUID evaluationSubjectId
+        UUID projectId,
+        UUID sourceRunId,
+        UUID sourceRowId,
+        UUID rowEvaluationId,
+        UUID contentRevisionId,
+        String contentHash,
+        int profileVersion,
+        String configFingerprint,
+        String promptVersion,
+        String rubricVersion,
+        String modelCapabilityProfileVersion,
+        String modelFingerprint,
+        UUID approvalId,
+        String campaignType,
+        String locale,
+        String platformProfileVersion,
+        Instant retentionDeadline,
+        SemanticCachePolicy semanticCachePolicy,
+        EvaluationSubjectType evaluationSubjectType,
+        UUID evaluationSubjectId
     ) {
         this(
-                projectId,
-                sourceRunId,
-                sourceRowId,
-                rowEvaluationId,
-                contentRevisionId,
-                contentHash,
-                profileVersion,
-                configFingerprint,
-                promptVersion,
-                rubricVersion,
-                modelCapabilityProfileVersion,
-                modelFingerprint,
-                recommendationPolicyVersion,
-                approvalId,
-                campaignType,
-                locale,
-                platformProfileVersion,
-                retentionDeadline,
-                semanticCachePolicy,
-                evaluationSubjectType,
-                evaluationSubjectId,
-                null
+            projectId,
+            sourceRunId,
+            sourceRowId,
+            rowEvaluationId,
+            contentRevisionId,
+            contentHash,
+            profileVersion,
+            configFingerprint,
+            promptVersion,
+            rubricVersion,
+            modelCapabilityProfileVersion,
+            modelFingerprint,
+            approvalId,
+            campaignType,
+            locale,
+            platformProfileVersion,
+            retentionDeadline,
+            semanticCachePolicy,
+            evaluationSubjectType,
+            evaluationSubjectId,
+            null
         );
     }
 
     private static void hash(String value, String name) {
         if (value == null || !value.matches(HASH_PATTERN)) {
             throw new IllegalArgumentException(
-                    name + " must be a lowercase SHA-256 hash"
+                name + " must be a lowercase SHA-256 hash"
             );
         }
     }

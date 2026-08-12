@@ -4,7 +4,9 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJ
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageOutcome;
 import reactor.core.publisher.Mono;
 
-/** Processes exactly one claimed stage. */
+/**
+ * Processes exactly one claimed stage.
+ */
 @FunctionalInterface
 public interface PushEvaluationStageProcessor {
 

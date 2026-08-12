@@ -1686,190 +1686,6 @@
         }
       }
     },
-    "/api/v1/push-evaluations/{runId}/export/structured-remediations": {
-      "get": {
-        "operationId": "downloadPushStructuredRemediationsV1",
-        "tags": [
-          "Push Quality Exports V1"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/RunId"
-          },
-          {
-            "name": "X-Push-Snapshot-Token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "systemVerdict",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "effectiveVerdict",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "severity",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "ruleCode",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "claimType",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "clusterId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "reviewState",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "minimumScore",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "maximumScore",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "language",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "duplicate",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "outlier",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "semanticState",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "platform",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "provider",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful version-isolated V1 audit response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "422": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
     "/api/v1/push-evaluations/{runId}/export/summary": {
       "get": {
         "operationId": "downloadPushHumanSummaryV1",
@@ -4890,6 +4706,92 @@
         }
       }
     },
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/template-imports": {
+      "post": {
+        "operationId": "importPushEvaluatorTemplateVersion",
+        "tags": [
+          "Push Evaluator Library"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/EvaluatorCode"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportPushEvaluatorTemplateVersionRequestV1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluatorPromptVersionV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
     "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/labels/{label}": {
       "put": {
         "operationId": "movePushEvaluatorPromptVersionLabel",
@@ -6802,8 +6704,7 @@
           "LANGUAGE_RELATION_EVALUATE",
           "TONE_SAFETY_CLASSIFY",
           "CONFIGURABLE_EVALUATOR_EXECUTE",
-          "FINDING_VERIFY",
-          "REMEDIATION_PLAN"
+          "FINDING_VERIFY"
         ]
       },
       "PushTraceContentStateV1": {
@@ -7581,6 +7482,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "sourceTemplateVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "definitionDigest": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
@@ -7592,6 +7498,7 @@
           "policyDigest",
           "evaluatorCode",
           "evaluatorVersionId",
+          "sourceTemplateVersionId",
           "definitionDigest"
         ]
       },
@@ -8037,9 +7944,6 @@
             "enum": [
               false
             ]
-          },
-          "rulePromptCard": {
-            "$ref": "#/components/schemas/PushEvaluatorRulePromptCardSummaryV1"
           }
         },
         "required": [
@@ -8301,88 +8205,6 @@
           "rows"
         ]
       },
-      "PushEvaluatorRulePromptCardSummaryV1": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "cardVersion": {
-            "type": "string"
-          },
-          "cardDigest": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "promptCompilerVersion": {
-            "type": "string"
-          },
-          "developmentExampleSetDigest": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "objective": {
-            "type": "string"
-          },
-          "applicability": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "violationCriteria": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "compliantCriteria": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "exclusions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "exceptions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "requiredContext": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "missingContextOutcome": {
-            "$ref": "#/components/schemas/PushEvaluatorMissingContextOutcomeV1"
-          },
-          "developmentExampleCount": {
-            "type": "integer",
-            "minimum": 3,
-            "maximum": 5
-          }
-        },
-        "required": [
-          "cardVersion",
-          "cardDigest",
-          "promptCompilerVersion",
-          "developmentExampleSetDigest",
-          "objective",
-          "applicability",
-          "violationCriteria",
-          "compliantCriteria",
-          "exclusions",
-          "exceptions",
-          "requiredContext",
-          "missingContextOutcome",
-          "developmentExampleCount"
-        ]
-      },
       "PushEvaluatorPromptModelBindingV1": {
         "type": "object",
         "additionalProperties": false,
@@ -8551,7 +8373,6 @@
               "LANGUAGE_RELATION_EVALUATE",
               "TONE_SAFETY_CLASSIFY",
               "FINDING_VERIFY",
-              "REMEDIATION_PLAN",
               "CONFIGURABLE_EVALUATOR_EXECUTE"
             ]
           },
@@ -8576,17 +8397,6 @@
           "sourceTemplateVersionId": {
             "type": "string",
             "format": "uuid",
-            "nullable": true
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "PACKAGED_BUILT_IN",
-              "STORED_VERSION"
-            ]
-          },
-          "builtInVersion": {
-            "type": "string",
             "nullable": true
           },
           "promptTemplate": {
@@ -8654,8 +8464,6 @@
           "version",
           "baseVersionId",
           "sourceTemplateVersionId",
-          "source",
-          "builtInVersion",
           "promptTemplate",
           "promptDigest",
           "qualityState",
@@ -10090,47 +9898,13 @@
           },
           "weights": {
             "type": "object",
-            "required": [
-              "CLAIM_EXTRACT",
-              "LANGUAGE_RELATION_EVALUATE",
-              "TONE_SAFETY_CLASSIFY",
-              "CONFIGURABLE_EVALUATOR_EXECUTE",
-              "FINDING_VERIFY",
-              "REMEDIATION_PLAN"
-            ],
-            "properties": {
-              "CLAIM_EXTRACT": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100
-              },
-              "LANGUAGE_RELATION_EVALUATE": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100
-              },
-              "TONE_SAFETY_CLASSIFY": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100
-              },
-              "CONFIGURABLE_EVALUATOR_EXECUTE": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100
-              },
-              "FINDING_VERIFY": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100
-              },
-              "REMEDIATION_PLAN": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100
-              }
-            },
-            "additionalProperties": false
+            "minProperties": 1,
+            "maxProperties": 128,
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
           },
           "rowThreshold": {
             "type": "integer",
@@ -11253,6 +11027,24 @@
           "contextEntryTemplate",
           "evidenceTemplate",
           "missingContextDecisions"
+        ]
+      },
+      "ImportPushEvaluatorTemplateVersionRequestV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "templateVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baseEvaluatorVersionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "templateVersionId"
         ]
       }
     }

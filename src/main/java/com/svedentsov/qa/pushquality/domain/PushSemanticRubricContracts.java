@@ -9,8 +9,7 @@ import java.util.Objects;
 
 public final class PushSemanticRubricContracts {
 
-    public static final String REGISTRY_VERSION =
-            "push-semantic-rubrics-v1";
+    public static final String REGISTRY_VERSION = "push-semantic-rubrics-v1";
 
     private PushSemanticRubricContracts() {
     }
@@ -20,8 +19,7 @@ public final class PushSemanticRubricContracts {
         LANGUAGE_RELATION_EVALUATE,
         TONE_SAFETY_CLASSIFY,
         CONFIGURABLE_EVALUATOR_EXECUTE,
-        FINDING_VERIFY,
-        REMEDIATION_PLAN
+        FINDING_VERIFY
     }
 
     public enum ForbiddenCapability {
@@ -30,8 +28,6 @@ public final class PushSemanticRubricContracts {
         HARD_GATE,
         ROW_VERDICT,
         BATCH_VERDICT,
-        FREE_TEXT_REMEDIATION,
-        REWRITTEN_CONTENT,
         TOOL_CALL,
         CHAIN_OF_THOUGHT,
         SELF_REPORTED_CONFIDENCE,
@@ -40,13 +36,13 @@ public final class PushSemanticRubricContracts {
     }
 
     public record RubricDefinition(
-            SemanticTaskType taskType,
-            String promptVersion,
-            String rubricVersion,
-            String outputContractVersion,
-            List<String> allowedOutputConcepts,
-            List<ForbiddenCapability> forbiddenCapabilities,
-            String rubricDigest
+        SemanticTaskType taskType,
+        String promptVersion,
+        String rubricVersion,
+        String outputContractVersion,
+        List<String> allowedOutputConcepts,
+        List<ForbiddenCapability> forbiddenCapabilities,
+        String rubricDigest
     ) {
 
         public RubricDefinition {
@@ -54,26 +50,26 @@ public final class PushSemanticRubricContracts {
             promptVersion = version(promptVersion, "promptVersion");
             rubricVersion = version(rubricVersion, "rubricVersion");
             outputContractVersion = version(
-                    outputContractVersion,
-                    "outputContractVersion"
+                outputContractVersion,
+                "outputContractVersion"
             );
             allowedOutputConcepts = machineCodes(
-                    allowedOutputConcepts,
-                    "allowedOutputConcepts"
+                allowedOutputConcepts,
+                "allowedOutputConcepts"
             );
             forbiddenCapabilities = List.copyOf(forbiddenCapabilities);
             if (forbiddenCapabilities.isEmpty()
-                    || forbiddenCapabilities.stream()
-                    .distinct()
-                    .count() != forbiddenCapabilities.size()) {
+                || forbiddenCapabilities.stream()
+                .distinct()
+                .count() != forbiddenCapabilities.size()) {
                 throw new IllegalArgumentException(
-                        "forbiddenCapabilities must be non-empty and unique"
+                    "forbiddenCapabilities must be non-empty and unique"
                 );
             }
             if (rubricDigest == null
-                    || !rubricDigest.matches("[0-9a-f]{64}")) {
+                || !rubricDigest.matches("[0-9a-f]{64}")) {
                 throw new IllegalArgumentException(
-                        "rubricDigest must identify persisted rubric lineage"
+                    "rubricDigest must identify persisted rubric lineage"
                 );
             }
         }
@@ -85,109 +81,109 @@ public final class PushSemanticRubricContracts {
          * material is resolved from an exact stored version.
          */
         public static RubricDefinition create(
-                SemanticTaskType taskType,
-                String promptVersion,
-                String rubricVersion,
-                String outputContractVersion,
-                List<String> allowedOutputConcepts,
-                List<ForbiddenCapability> forbiddenCapabilities,
-                String rubricDigest
+            SemanticTaskType taskType,
+            String promptVersion,
+            String rubricVersion,
+            String outputContractVersion,
+            List<String> allowedOutputConcepts,
+            List<ForbiddenCapability> forbiddenCapabilities,
+            String rubricDigest
         ) {
             List<String> normalizedConcepts = machineCodes(
-                    allowedOutputConcepts,
-                    "allowedOutputConcepts"
+                allowedOutputConcepts,
+                "allowedOutputConcepts"
             );
             List<ForbiddenCapability> normalizedForbidden =
-                    List.copyOf(forbiddenCapabilities);
+                List.copyOf(forbiddenCapabilities);
             return new RubricDefinition(
-                    taskType,
-                    promptVersion,
-                    rubricVersion,
-                    outputContractVersion,
-                    normalizedConcepts,
-                    normalizedForbidden,
-                    rubricDigest
+                taskType,
+                promptVersion,
+                rubricVersion,
+                outputContractVersion,
+                normalizedConcepts,
+                normalizedForbidden,
+                rubricDigest
             );
         }
     }
 
     public record RubricRegistrySnapshot(
-            String registryVersion,
-            String registryDigest,
-            List<RubricDefinition> definitions
+        String registryVersion,
+        String registryDigest,
+        List<RubricDefinition> definitions
     ) {
 
         public RubricRegistrySnapshot {
             if (!REGISTRY_VERSION.equals(registryVersion)) {
                 throw new IllegalArgumentException(
-                        "unsupported semantic rubric registry"
+                    "unsupported semantic rubric registry"
                 );
             }
             definitions = List.copyOf(definitions);
             if (definitions.size() != SemanticTaskType.values().length
-                    || definitions.stream()
-                    .map(RubricDefinition::taskType)
-                    .distinct()
-                    .count() != SemanticTaskType.values().length) {
+                || definitions.stream()
+                .map(RubricDefinition::taskType)
+                .distinct()
+                .count() != SemanticTaskType.values().length) {
                 throw new IllegalArgumentException(
-                        "semantic rubric registry coverage is incomplete"
+                    "semantic rubric registry coverage is incomplete"
                 );
             }
             String expected =
-                    PushSemanticRubricContracts.registryDigest(definitions);
+                PushSemanticRubricContracts.registryDigest(definitions);
             if (!expected.equals(registryDigest)) {
                 throw new IllegalArgumentException(
-                        "semantic rubric registry digest mismatch"
+                    "semantic rubric registry digest mismatch"
                 );
             }
         }
 
         public static RubricRegistrySnapshot create(
-                List<RubricDefinition> definitions
+            List<RubricDefinition> definitions
         ) {
             return new RubricRegistrySnapshot(
-                    REGISTRY_VERSION,
-                    PushSemanticRubricContracts.registryDigest(definitions),
-                    definitions
+                REGISTRY_VERSION,
+                PushSemanticRubricContracts.registryDigest(definitions),
+                definitions
             );
         }
     }
 
     private static String registryDigest(
-            List<RubricDefinition> definitions
+        List<RubricDefinition> definitions
     ) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             update(digest, REGISTRY_VERSION);
             definitions.stream()
-                    .sorted(java.util.Comparator.comparing(
-                            definition -> definition.taskType().name()
-                    ))
-                    .forEach(definition -> {
-                        update(digest, definition.taskType().name());
-                        update(digest, definition.rubricDigest());
-                    });
+                .sorted(java.util.Comparator.comparing(
+                    definition -> definition.taskType().name()
+                ))
+                .forEach(definition -> {
+                    update(digest, definition.taskType().name());
+                    update(digest, definition.rubricDigest());
+                });
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not fingerprint semantic rubric registry",
-                    exception
+                "Could not fingerprint semantic rubric registry",
+                exception
             );
         }
     }
 
     private static List<String> machineCodes(
-            List<String> values,
-            String field
+        List<String> values,
+        String field
     ) {
         List<String> copy = List.copyOf(values);
         if (copy.isEmpty()
-                || copy.stream().distinct().count() != copy.size()
-                || copy.stream().anyMatch(value ->
-                value == null
-                        || !value.matches("[A-Z][A-Z0-9_]{0,79}"))) {
+            || copy.stream().distinct().count() != copy.size()
+            || copy.stream().anyMatch(value ->
+            value == null
+                || !value.matches("[A-Z][A-Z0-9_]{0,79}"))) {
             throw new IllegalArgumentException(
-                    field + " must contain unique bounded machine codes"
+                field + " must contain unique bounded machine codes"
             );
         }
         return copy;
@@ -195,9 +191,9 @@ public final class PushSemanticRubricContracts {
 
     private static String version(String value, String field) {
         if (value == null
-                || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
+            || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
             throw new IllegalArgumentException(
-                    field + " must be a bounded version identifier"
+                field + " must be a bounded version identifier"
             );
         }
         return value;
@@ -206,8 +202,8 @@ public final class PushSemanticRubricContracts {
     private static void update(MessageDigest digest, String value) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         digest.update(ByteBuffer.allocate(Integer.BYTES)
-                .putInt(bytes.length)
-                .array());
+            .putInt(bytes.length)
+            .array());
         digest.update(bytes);
     }
 }

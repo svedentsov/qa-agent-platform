@@ -48,9 +48,12 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
   );
   const firstShownRow = safeTotalRowCount === 0
     ? 0
-    : Math.min((safeCurrentPage - 1) * pageSize, safeTotalRowCount);
+    : Math.min(((safeCurrentPage - 1) * pageSize) + 1, safeTotalRowCount);
   const lastShownRow = Math.min(safeCurrentPage * pageSize, safeTotalRowCount);
-  const isAllRowsShown = safeTotalRowCount > 0 && pageSize >= safeTotalRowCount;
+  const shownRowsRange = safeTotalRowCount === 0
+    ? '0'
+    : `${firstShownRow}–${lastShownRow}`;
+  const isAllRowsShown = pageSize >= Math.max(1, safeTotalRowCount);
 
   const goToPage = useCallback((page: number) => {
     onPageChange(Math.min(Math.max(1, page), safeTotalPages));
@@ -104,13 +107,13 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
                 ref={rangeButtonRef}
                 type="button"
                 className={styles.shownRangeButton}
-                aria-label={`Изменить количество отображаемых строк: ${firstShownRow}-${lastShownRow} из ${safeTotalRowCount} строк показано`}
+                aria-label={`Изменить количество отображаемых строк: ${shownRowsRange} из ${safeTotalRowCount} строк показано`}
                 aria-haspopup="menu"
                 aria-expanded={isRangeMenuOpen}
                 aria-controls={rangeMenuId}
                 onClick={toggleRangeMenu}
               >
-                {firstShownRow}-{lastShownRow} из {safeTotalRowCount} строк показано
+                {shownRowsRange} из {safeTotalRowCount} строк показано
               </button>
               <Menu
                 isOpen={isRangeMenuOpen}

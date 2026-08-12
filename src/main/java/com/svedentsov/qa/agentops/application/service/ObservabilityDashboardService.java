@@ -39,6 +39,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -49,6 +50,8 @@ public class ObservabilityDashboardService {
     private static final int HISTORY_LIMIT = 2000;
     private static final int RUN_ROWS_LIMIT = 20;
     private static final Duration SUBQUERY_TIMEOUT = Duration.ofSeconds(3);
+    private static final String PUSH_QUALITY_SCOPE = "push-quality";
+    private static final String PUSH_SEMANTIC_AGENT = "push-message-semantic-evaluator";
 
     private final AgentMetricsService agentMetricsService;
     private final AlertService alertService;
@@ -75,10 +78,14 @@ public class ObservabilityDashboardService {
         queryValidator.validate(query);
         CostPerformanceQuery enrichedQuery = withComparePeriod(query);
 
-        return metricService.recordTimer("agentops.observability.dashboard.latency", () ->
-                snapshotService.findActual(enrichedQuery)
-                        .switchIfEmpty(buildLiveDashboard(enrichedQuery)
-                                .flatMap(response -> snapshotService.save(enrichedQuery, response, 60).thenReturn(response))));
+        return metricService.recordTimer("agentops.observability.dashboard.latency", () -> {
+            if (isPushQualityScope(enrichedQuery)) {
+                return buildLiveDashboard(enrichedQuery);
+            }
+            return snapshotService.findActual(enrichedQuery)
+                    .switchIfEmpty(buildLiveDashboard(enrichedQuery)
+                            .flatMap(response -> snapshotService.save(enrichedQuery, response, 60).thenReturn(response)));
+        });
     }
 
     private Mono<CostPerformanceDashboardResponse> buildLiveDashboard(CostPerformanceQuery enrichedQuery) {
@@ -111,10 +118,12 @@ public class ObservabilityDashboardService {
                 .collectList()
                 .timeout(SUBQUERY_TIMEOUT);
         Mono<LlmUsageDerivation> llmUsageDerivationMono = loadLlmUsageDerivation(
-                        enrichedQuery.start(), enrichedQuery.end(), enrichedQuery.granularity())
+                        enrichedQuery.start(), enrichedQuery.end(), enrichedQuery.granularity(),
+                        enrichedQuery.projectId(), enrichedQuery.scope())
                 .timeout(SUBQUERY_TIMEOUT);
         Mono<LlmUsageDerivation> compareLlmUsageDerivationMono = loadLlmUsageDerivation(
-                        enrichedQuery.compareStart(), enrichedQuery.compareEnd(), enrichedQuery.granularity())
+                        enrichedQuery.compareStart(), enrichedQuery.compareEnd(), enrichedQuery.granularity(),
+                        enrichedQuery.projectId(), enrichedQuery.scope())
                 .timeout(SUBQUERY_TIMEOUT);
 
         Mono<List<AlertDto>> alertsMono = alertService
@@ -137,24 +146,44 @@ public class ObservabilityDashboardService {
                 )
                 .map(combined -> {
                     var tuple = combined.getT1();
-                    List<AgentRunReadModel> compareRunReadModels = enrichRunReadModelsWithRegistry(combined.getT2());
+                    List<AgentRunReadModel> runReadModels = runsForScope(
+                            enrichRunReadModelsWithRegistry(tuple.getT8()),
+                            enrichedQuery.scope()
+                    );
+                    List<AgentRunReadModel> compareRunReadModels = runsForScope(
+                            enrichRunReadModelsWithRegistry(combined.getT2()),
+                            enrichedQuery.scope()
+                    );
                     LlmUsageDerivation llmUsageDerivation = combined.getT3();
                     LlmUsageDerivation compareLlmUsageDerivation = combined.getT4();
 
-                    AgentMetricsSummary summary = applySummaryDerivation(tuple.getT1(), tuple.getT8());
+                    AgentMetricsSummary summary = applySummaryDerivation(
+                            summaryBase(tuple.getT1(), enrichedQuery.scope()),
+                            runReadModels
+                    );
                     CostMetricsDto costMetrics = applyCostDerivation(
-                            tuple.getT2(), tuple.getT8(), enrichedQuery.start(), enrichedQuery.end(), enrichedQuery.granularity());
+                            projectCostBase(tuple.getT2(), enrichedQuery.projectId(), enrichedQuery.scope()),
+                            runReadModels,
+                            enrichedQuery.start(),
+                            enrichedQuery.end(),
+                            enrichedQuery.granularity());
                     costMetrics = applyLlmUsageDerivation(
-                            costMetrics, llmUsageDerivation, tuple.getT8(), enrichedQuery.projectId(), enrichedQuery.granularity());
-                    AgentMetricsSummary compareSummary = applySummaryDerivation(tuple.getT3(), compareRunReadModels);
+                            costMetrics, llmUsageDerivation, runReadModels, enrichedQuery.granularity());
+                    AgentMetricsSummary compareSummary = applySummaryDerivation(
+                            summaryBase(tuple.getT3(), enrichedQuery.scope()),
+                            compareRunReadModels
+                    );
                     CostMetricsDto compareCost = applyCostDerivation(
-                            tuple.getT4(), compareRunReadModels, enrichedQuery.compareStart(), enrichedQuery.compareEnd(), enrichedQuery.granularity());
+                            projectCostBase(tuple.getT4(), enrichedQuery.projectId(), enrichedQuery.scope()),
+                            compareRunReadModels,
+                            enrichedQuery.compareStart(),
+                            enrichedQuery.compareEnd(),
+                            enrichedQuery.granularity());
                     compareCost = applyLlmUsageDerivation(
-                            compareCost, compareLlmUsageDerivation, compareRunReadModels, enrichedQuery.projectId(), enrichedQuery.granularity());
+                            compareCost, compareLlmUsageDerivation, compareRunReadModels, enrichedQuery.granularity());
                     List<AgentExecutionHistory> histories = tuple.getT5();
                     List<AlertDto> alerts = tuple.getT6();
                     List<AnomalyDetectionService.AnomalyResult> anomalies = tuple.getT7();
-                    List<AgentRunReadModel> runReadModels = enrichRunReadModelsWithRegistry(tuple.getT8());
 
                     long slaBreaches = slaMetricsCalculator.calculateSlaBreaches(summary);
                     CostPerformanceDashboardResponse.BudgetDto budget = budgetComplianceService.buildBudget(costMetrics);
@@ -218,6 +247,16 @@ public class ObservabilityDashboardService {
                                     .build()
                                     : kpi)
                             .toList();
+                    List<CostPerformanceDashboardResponse.TrendPointDto> latencyTrend =
+                            enrichedQuery.projectId() == null && !isPushQualityScope(enrichedQuery)
+                                    ? mapper.mapLatencyTrend(histories, enrichedQuery.granularity())
+                                    : mapLlmLatencyTrend(llmUsageDerivation);
+                    if (latencyTrend.isEmpty() && !isPushQualityScope(enrichedQuery)) {
+                        latencyTrend = mapper.mapLatencyTrend(
+                                histories,
+                                enrichedQuery.granularity()
+                        );
+                    }
 
                     return CostPerformanceDashboardResponse.builder()
                             .headerMeta(CostPerformanceDashboardResponse.HeaderMetaDto.builder()
@@ -227,7 +266,8 @@ public class ObservabilityDashboardService {
                                     .build())
                             .kpis(kpis)
                             .costTrend(mapper.mapCostTrend(costMetrics, enrichedQuery.granularity()))
-                            .latencyTrend(mapper.mapLatencyTrend(histories, enrichedQuery.granularity()))
+                            .latencyTrend(latencyTrend)
+                            .semanticUsageTrend(mapSemanticUsageTrend(llmUsageDerivation))
                             .agentGroupCost(groupCost)
                             .agentGroupCostTrend(groupCostTrend)
                             .modelComparison(modelComparison)
@@ -301,6 +341,7 @@ public class ObservabilityDashboardService {
                 .projectId(query.projectId())
                 .agentGroup(query.agentGroup())
                 .model(query.model())
+                .scope(query.scope())
                 .build();
     }
 
@@ -473,6 +514,40 @@ public class ObservabilityDashboardService {
         return result;
     }
 
+    static CostMetricsDto projectCostBase(CostMetricsDto costMetrics, UUID projectId) {
+        return projectCostBase(costMetrics, projectId, null);
+    }
+
+    static CostMetricsDto projectCostBase(
+            CostMetricsDto costMetrics,
+            UUID projectId,
+            String scope
+    ) {
+        if (projectId == null && !PUSH_QUALITY_SCOPE.equals(scope)) {
+            return costMetrics;
+        }
+        return CostMetricsDto.builder().build();
+    }
+
+    private AgentMetricsSummary summaryBase(AgentMetricsSummary summary, String scope) {
+        return PUSH_QUALITY_SCOPE.equals(scope)
+                ? AgentMetricsSummary.builder().build()
+                : summary;
+    }
+
+    private List<AgentRunReadModel> runsForScope(List<AgentRunReadModel> runs, String scope) {
+        if (!PUSH_QUALITY_SCOPE.equals(scope)) {
+            return runs;
+        }
+        return runs.stream()
+                .filter(run -> PUSH_SEMANTIC_AGENT.equals(run.agentName()))
+                .toList();
+    }
+
+    private boolean isPushQualityScope(CostPerformanceQuery query) {
+        return query != null && PUSH_QUALITY_SCOPE.equals(query.scope());
+    }
+
     private Map<String, AgentMetricsSummary.ModelMetrics> buildModelMetricsDerivation(List<AgentRunReadModel> runs) {
         Map<String, List<AgentRunReadModel>> byModel = runs.stream()
                 .filter(run -> run.modelName() != null && !run.modelName().isBlank())
@@ -594,6 +669,16 @@ public class ObservabilityDashboardService {
 
     private Instant truncateToBucket(Instant timestamp, String granularity) {
         var zoned = timestamp.atZone(ZoneOffset.UTC);
+        int subHourMinutes = subHourMinutes(granularity);
+        if (subHourMinutes > 0) {
+            return zoned
+                    .truncatedTo(ChronoUnit.MINUTES)
+                    .withMinute(
+                            (zoned.getMinute() / subHourMinutes)
+                                    * subHourMinutes
+                    )
+                    .toInstant();
+        }
         if ("hour".equalsIgnoreCase(granularity)) {
             return zoned.truncatedTo(ChronoUnit.HOURS).toInstant();
         }
@@ -613,14 +698,30 @@ public class ObservabilityDashboardService {
         return Optional.ofNullable(run.inputTokens()).orElse(0) + Optional.ofNullable(run.outputTokens()).orElse(0);
     }
 
-    private Mono<LlmUsageDerivation> loadLlmUsageDerivation(Instant start, Instant end, String granularity) {
+    private Mono<LlmUsageDerivation> loadLlmUsageDerivation(
+            Instant start,
+            Instant end,
+            String granularity,
+            UUID projectId,
+            String scope
+    ) {
         if (databaseClient == null) {
             return Mono.just(LlmUsageDerivation.empty());
         }
-        String bucketSql = sqlBucketGranularity(granularity);
+        if (projectId != null) {
+            return loadProjectLlmUsageDerivation(start, end, granularity, projectId);
+        }
+        if (PUSH_QUALITY_SCOPE.equals(scope)) {
+            return loadAllProjectsPushLlmUsageDerivation(start, end, granularity);
+        }
+        String bucketExpression = sqlBucketExpression(
+                "created_at",
+                granularity
+        );
 
         Mono<LlmUsageDerivation.TotalUsageRow> totalsMono = databaseClient.sql("""
                         SELECT
+                            COUNT(*)::BIGINT AS calls,
                             COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
                             COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
                             COALESCE(SUM(total_tokens), 0) AS total_tokens
@@ -631,31 +732,38 @@ public class ObservabilityDashboardService {
                 .bind("start", toOffset(start))
                 .bind("end", toOffset(end))
                 .map((row, metadata) -> new LlmUsageDerivation.TotalUsageRow(
+                        Optional.ofNullable(row.get("calls", Number.class)).map(Number::longValue).orElse(0L),
                         Optional.ofNullable(row.get("prompt_tokens", Number.class)).map(Number::longValue).orElse(0L),
                         Optional.ofNullable(row.get("completion_tokens", Number.class)).map(Number::longValue).orElse(0L),
                         Optional.ofNullable(row.get("total_tokens", Number.class)).map(Number::longValue).orElse(0L)))
                 .one()
-                .defaultIfEmpty(new LlmUsageDerivation.TotalUsageRow(0L, 0L, 0L));
+                .defaultIfEmpty(new LlmUsageDerivation.TotalUsageRow(0L, 0L, 0L, 0L));
 
         Mono<List<LlmUsageDerivation.DailyUsageRow>> dailyMono = databaseClient.sql("""
                         SELECT
-                            date_trunc('%s', created_at) AS usage_bucket,
+                            %s AS usage_bucket,
+                            COUNT(*)::BIGINT AS calls,
                             COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
                             COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
-                            COALESCE(SUM(total_tokens), 0) AS total_tokens
+                            COALESCE(SUM(total_tokens), 0) AS total_tokens,
+                            NULL::DOUBLE PRECISION AS avg_latency_sec,
+                            NULL::DOUBLE PRECISION AS latency_p95_sec
                         FROM llm_usage_log
                         WHERE created_at >= :start
                           AND created_at <= :end
                         GROUP BY usage_bucket
                         ORDER BY usage_bucket
-                        """.formatted(bucketSql))
+                        """.formatted(bucketExpression))
                 .bind("start", toOffset(start))
                 .bind("end", toOffset(end))
                 .map((row, metadata) -> new LlmUsageDerivation.DailyUsageRow(
                         Optional.ofNullable(row.get("usage_bucket", OffsetDateTime.class)).map(OffsetDateTime::toInstant).orElse(start),
+                        Optional.ofNullable(row.get("calls", Number.class)).map(Number::longValue).orElse(0L),
                         Optional.ofNullable(row.get("prompt_tokens", Number.class)).map(Number::longValue).orElse(0L),
                         Optional.ofNullable(row.get("completion_tokens", Number.class)).map(Number::longValue).orElse(0L),
-                        Optional.ofNullable(row.get("total_tokens", Number.class)).map(Number::longValue).orElse(0L)))
+                        Optional.ofNullable(row.get("total_tokens", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("avg_latency_sec", Number.class)).map(Number::doubleValue).orElse(null),
+                        Optional.ofNullable(row.get("latency_p95_sec", Number.class)).map(Number::doubleValue).orElse(null)))
                 .all()
                 .collectList();
 
@@ -685,32 +793,189 @@ public class ObservabilityDashboardService {
                 .map(tuple -> new LlmUsageDerivation(tuple.getT1(), tuple.getT2(), tuple.getT3()));
     }
 
-    private String sqlBucketGranularity(String granularity) {
-        if ("hour".equalsIgnoreCase(granularity)) {
-            return "hour";
+    private Mono<LlmUsageDerivation> loadAllProjectsPushLlmUsageDerivation(
+            Instant start,
+            Instant end,
+            String granularity
+    ) {
+        String bucketExpression = sqlBucketExpression(
+                "started_at",
+                granularity
+        );
+
+        Mono<LlmUsageDerivation.TotalUsageRow> totalsMono = databaseClient.sql("""
+                        SELECT
+                            COUNT(*)::BIGINT AS calls,
+                            COALESCE(SUM(input_tokens), 0) AS prompt_tokens,
+                            COALESCE(SUM(output_tokens), 0) AS completion_tokens,
+                            COALESCE(SUM(input_tokens + output_tokens), 0) AS total_tokens
+                        FROM push_semantic_stage_attempts
+                        WHERE started_at >= :start
+                          AND started_at < :end
+                        """)
+                .bind("start", toOffset(start))
+                .bind("end", toOffset(end))
+                .map((row, metadata) -> new LlmUsageDerivation.TotalUsageRow(
+                        Optional.ofNullable(row.get("calls", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("prompt_tokens", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("completion_tokens", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("total_tokens", Number.class)).map(Number::longValue).orElse(0L)))
+                .one()
+                .defaultIfEmpty(new LlmUsageDerivation.TotalUsageRow(0L, 0L, 0L, 0L));
+
+        Mono<List<LlmUsageDerivation.DailyUsageRow>> dailyMono = databaseClient.sql("""
+                        SELECT
+                            %s AS usage_bucket,
+                            COUNT(*)::BIGINT AS calls,
+                            COALESCE(SUM(input_tokens), 0) AS prompt_tokens,
+                            COALESCE(SUM(output_tokens), 0) AS completion_tokens,
+                            COALESCE(SUM(input_tokens + output_tokens), 0) AS total_tokens,
+                            AVG(latency_millis) / 1000.0 AS avg_latency_sec,
+                            percentile_cont(0.95) WITHIN GROUP (
+                                ORDER BY latency_millis
+                            ) / 1000.0 AS latency_p95_sec
+                        FROM push_semantic_stage_attempts
+                        WHERE started_at >= :start
+                          AND started_at < :end
+                        GROUP BY usage_bucket
+                        ORDER BY usage_bucket
+                        """.formatted(bucketExpression))
+                .bind("start", toOffset(start))
+                .bind("end", toOffset(end))
+                .map((row, metadata) -> new LlmUsageDerivation.DailyUsageRow(
+                        Optional.ofNullable(row.get("usage_bucket", OffsetDateTime.class)).map(OffsetDateTime::toInstant).orElse(start),
+                        Optional.ofNullable(row.get("calls", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("prompt_tokens", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("completion_tokens", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("total_tokens", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("avg_latency_sec", Number.class)).map(Number::doubleValue).orElse(null),
+                        Optional.ofNullable(row.get("latency_p95_sec", Number.class)).map(Number::doubleValue).orElse(null)))
+                .all()
+                .collectList();
+
+        return Mono.zip(totalsMono, dailyMono)
+                .map(tuple -> new LlmUsageDerivation(tuple.getT1(), tuple.getT2(), List.of()));
+    }
+
+    private Mono<LlmUsageDerivation> loadProjectLlmUsageDerivation(
+            Instant start,
+            Instant end,
+            String granularity,
+            UUID projectId
+    ) {
+        String bucketExpression = sqlBucketExpression(
+                "started_at",
+                granularity
+        );
+
+        Mono<LlmUsageDerivation.TotalUsageRow> totalsMono = databaseClient.sql("""
+                        SELECT
+                            COUNT(*)::BIGINT AS calls,
+                            COALESCE(SUM(input_tokens), 0) AS prompt_tokens,
+                            COALESCE(SUM(output_tokens), 0) AS completion_tokens,
+                            COALESCE(SUM(input_tokens + output_tokens), 0) AS total_tokens
+                        FROM push_semantic_stage_attempts
+                        WHERE project_id = :projectId
+                          AND started_at >= :start
+                          AND started_at < :end
+                        """)
+                .bind("projectId", projectId)
+                .bind("start", toOffset(start))
+                .bind("end", toOffset(end))
+                .map((row, metadata) -> new LlmUsageDerivation.TotalUsageRow(
+                        Optional.ofNullable(row.get("calls", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("prompt_tokens", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("completion_tokens", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("total_tokens", Number.class)).map(Number::longValue).orElse(0L)))
+                .one()
+                .defaultIfEmpty(new LlmUsageDerivation.TotalUsageRow(0L, 0L, 0L, 0L));
+
+        Mono<List<LlmUsageDerivation.DailyUsageRow>> dailyMono = databaseClient.sql("""
+                        SELECT
+                            %s AS usage_bucket,
+                            COUNT(*)::BIGINT AS calls,
+                            COALESCE(SUM(input_tokens), 0) AS prompt_tokens,
+                            COALESCE(SUM(output_tokens), 0) AS completion_tokens,
+                            COALESCE(SUM(input_tokens + output_tokens), 0) AS total_tokens,
+                            AVG(latency_millis) / 1000.0 AS avg_latency_sec,
+                            percentile_cont(0.95) WITHIN GROUP (
+                                ORDER BY latency_millis
+                            ) / 1000.0 AS latency_p95_sec
+                        FROM push_semantic_stage_attempts
+                        WHERE project_id = :projectId
+                          AND started_at >= :start
+                          AND started_at < :end
+                        GROUP BY usage_bucket
+                        ORDER BY usage_bucket
+                        """.formatted(bucketExpression))
+                .bind("projectId", projectId)
+                .bind("start", toOffset(start))
+                .bind("end", toOffset(end))
+                .map((row, metadata) -> new LlmUsageDerivation.DailyUsageRow(
+                        Optional.ofNullable(row.get("usage_bucket", OffsetDateTime.class)).map(OffsetDateTime::toInstant).orElse(start),
+                        Optional.ofNullable(row.get("calls", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("prompt_tokens", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("completion_tokens", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("total_tokens", Number.class)).map(Number::longValue).orElse(0L),
+                        Optional.ofNullable(row.get("avg_latency_sec", Number.class)).map(Number::doubleValue).orElse(null),
+                        Optional.ofNullable(row.get("latency_p95_sec", Number.class)).map(Number::doubleValue).orElse(null)))
+                .all()
+                .collectList();
+
+        return Mono.zip(totalsMono, dailyMono)
+                .map(tuple -> new LlmUsageDerivation(tuple.getT1(), tuple.getT2(), List.of()));
+    }
+
+    static String sqlBucketExpression(
+            String timestampColumn,
+            String granularity
+    ) {
+        if (!Set.of("created_at", "started_at").contains(timestampColumn)) {
+            throw new IllegalArgumentException("timestamp column is invalid");
         }
-        if ("week".equalsIgnoreCase(granularity)) {
-            return "week";
+        return switch (granularity.toLowerCase(Locale.ROOT)) {
+            case "5m" -> "date_bin(INTERVAL '5 minutes', %s, "
+                    .formatted(timestampColumn)
+                    + "TIMESTAMPTZ '2001-01-01 00:00:00+00')";
+            case "15m" -> "date_bin(INTERVAL '15 minutes', %s, "
+                    .formatted(timestampColumn)
+                    + "TIMESTAMPTZ '2001-01-01 00:00:00+00')";
+            case "hour", "day", "week" -> "date_trunc('%s', %s)"
+                    .formatted(granularity, timestampColumn);
+            default -> throw new IllegalArgumentException(
+                    "granularity is invalid"
+            );
+        };
+    }
+
+    private static int subHourMinutes(String granularity) {
+        if ("5m".equalsIgnoreCase(granularity)) {
+            return 5;
         }
-        return "day";
+        if ("15m".equalsIgnoreCase(granularity)) {
+            return 15;
+        }
+        return 0;
     }
 
     private CostMetricsDto applyLlmUsageDerivation(
             CostMetricsDto costMetrics,
             LlmUsageDerivation llmUsageDerivation,
             List<AgentRunReadModel> runs,
-            UUID projectId,
             String granularity
     ) {
-        if (projectId != null || llmUsageDerivation == null || llmUsageDerivation.totalTokens() <= 0) {
+        if (llmUsageDerivation == null || llmUsageDerivation.totalTokens() <= 0) {
             return costMetrics;
         }
 
         CostMetricsDto result = costMetrics != null ? costMetrics : CostMetricsDto.builder().build();
         double inputRate = result.getInputCostPer1k() > 0 ? result.getInputCostPer1k() : inputCostPer1kDefault;
         double outputRate = result.getOutputCostPer1k() > 0 ? result.getOutputCostPer1k() : outputCostPer1kDefault;
-        double derivedTotalCost = llmUsageDerivation.totalPromptTokens() / 1000.0 * inputRate
-                + llmUsageDerivation.totalCompletionTokens() / 1000.0 * outputRate;
+        double derivedTotalCost = estimatedLlmCostUsd(
+                llmUsageDerivation.totalPromptTokens(),
+                llmUsageDerivation.totalCompletionTokens(),
+                inputRate,
+                outputRate);
         if (result.getInputCostPer1k() <= 0) {
             result.setInputCostPer1k(inputRate);
         }
@@ -730,8 +995,15 @@ public class ObservabilityDashboardService {
         if (result.getTotalCostUsd() <= 0 && derivedTotalCost > 0) {
             result.setTotalCostUsd(derivedTotalCost);
         }
-        if (result.getExecutionCount() <= 0 && runs != null && !runs.isEmpty()) {
-            result.setExecutionCount(runs.size());
+        if (result.getExecutionCount() <= 0) {
+            if (llmUsageDerivation.totalCalls() > 0) {
+                result.setExecutionCount((int) Math.min(
+                        Integer.MAX_VALUE,
+                        llmUsageDerivation.totalCalls()
+                ));
+            } else if (runs != null && !runs.isEmpty()) {
+                result.setExecutionCount(runs.size());
+            }
         }
         if (result.getAvgCostPerExecution() <= 0 && result.getExecutionCount() > 0) {
             result.setAvgCostPerExecution(result.getTotalCostUsd() / result.getExecutionCount());
@@ -742,9 +1014,16 @@ public class ObservabilityDashboardService {
             result.setDailyCosts(llmUsageDerivation.dailyUsage().stream()
                     .map(day -> CostMetricsDto.DailyCost.builder()
                             .date(day.day())
-                            .costUsd(day.promptTokens() / 1000.0 * inputRate + day.completionTokens() / 1000.0 * outputRate)
+                            .costUsd(estimatedLlmCostUsd(
+                                    day.promptTokens(),
+                                    day.completionTokens(),
+                                    inputRate,
+                                    outputRate))
                             .tokens(day.totalTokens())
-                            .executions(0)
+                            .executions((int) Math.min(
+                                    Integer.MAX_VALUE,
+                                    day.calls()
+                            ))
                             .build())
                     .toList());
         }
@@ -754,12 +1033,59 @@ public class ObservabilityDashboardService {
             result.setCostByModel(llmUsageDerivation.modelUsage().stream()
                     .collect(Collectors.toMap(
                             LlmUsageDerivation.ModelUsageRow::modelName,
-                            model -> model.promptTokens() / 1000.0 * inputRate + model.completionTokens() / 1000.0 * outputRate,
+                            model -> estimatedLlmCostUsd(
+                                    model.promptTokens(),
+                                    model.completionTokens(),
+                                    inputRate,
+                                    outputRate),
                             Double::sum,
                             LinkedHashMap::new)));
         }
 
         return result;
+    }
+
+    static double estimatedLlmCostUsd(
+            long promptTokens,
+            long completionTokens,
+            double inputRatePer1k,
+            double outputRatePer1k
+    ) {
+        return promptTokens / 1000.0 * inputRatePer1k
+                + completionTokens / 1000.0 * outputRatePer1k;
+    }
+
+    private List<CostPerformanceDashboardResponse.SemanticUsageTrendPointDto>
+    mapSemanticUsageTrend(LlmUsageDerivation derivation) {
+        if (derivation == null || derivation.dailyUsage().isEmpty()) {
+            return List.of();
+        }
+        return derivation.dailyUsage().stream()
+                .map(point -> CostPerformanceDashboardResponse
+                        .SemanticUsageTrendPointDto.builder()
+                        .timestamp(point.day())
+                        .calls(point.calls())
+                        .tokens(point.totalTokens())
+                        .build())
+                .toList();
+    }
+
+    private List<CostPerformanceDashboardResponse.TrendPointDto>
+    mapLlmLatencyTrend(LlmUsageDerivation derivation) {
+        if (derivation == null || derivation.dailyUsage().isEmpty()) {
+            return List.of();
+        }
+        return derivation.dailyUsage().stream()
+                .filter(point -> point.avgLatencySec() != null
+                        || point.latencyP95Sec() != null)
+                .map(point -> CostPerformanceDashboardResponse.TrendPointDto
+                        .builder()
+                        .timestamp(point.day())
+                        .value(point.avgLatencySec())
+                        .secondaryValue(point.latencyP95Sec())
+                        .compareValue(null)
+                        .build())
+                .toList();
     }
 
     private boolean isEmptyOrZero(List<CostMetricsDto.DailyCost> dailyCosts) {
@@ -769,6 +1095,9 @@ public class ObservabilityDashboardService {
     }
 
     private boolean shouldReplaceCostBuckets(List<CostMetricsDto.DailyCost> dailyCosts, String granularity) {
+        if (subHourMinutes(granularity) > 0) {
+            return true;
+        }
         if (!"hour".equalsIgnoreCase(granularity) || dailyCosts == null || dailyCosts.size() < 2) {
             return false;
         }
@@ -889,6 +1218,7 @@ public class ObservabilityDashboardService {
     }
 
     private record LlmUsageDerivation(
+            long totalCalls,
             long totalPromptTokens,
             long totalCompletionTokens,
             long totalTokens,
@@ -897,6 +1227,7 @@ public class ObservabilityDashboardService {
     ) {
         private LlmUsageDerivation(TotalUsageRow totals, List<DailyUsageRow> dailyUsage, List<ModelUsageRow> modelUsage) {
             this(
+                    totals.calls(),
                     totals.promptTokens(),
                     totals.completionTokens(),
                     totals.totalTokens(),
@@ -906,13 +1237,33 @@ public class ObservabilityDashboardService {
         }
 
         private static LlmUsageDerivation empty() {
-            return new LlmUsageDerivation(0L, 0L, 0L, List.of(), List.of());
+            return new LlmUsageDerivation(
+                    0L,
+                    0L,
+                    0L,
+                    0L,
+                    List.of(),
+                    List.of()
+            );
         }
 
-        private record TotalUsageRow(long promptTokens, long completionTokens, long totalTokens) {
+        private record TotalUsageRow(
+                long calls,
+                long promptTokens,
+                long completionTokens,
+                long totalTokens
+        ) {
         }
 
-        private record DailyUsageRow(Instant day, long promptTokens, long completionTokens, long totalTokens) {
+        private record DailyUsageRow(
+                Instant day,
+                long calls,
+                long promptTokens,
+                long completionTokens,
+                long totalTokens,
+                Double avgLatencySec,
+                Double latencyP95Sec
+        ) {
         }
 
         private record ModelUsageRow(String modelName, long promptTokens, long completionTokens, long totalTokens) {

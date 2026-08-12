@@ -8,7 +8,6 @@ import {
 } from '@fluentui/react-components';
 import {
   Add20Regular,
-  ArrowClockwise20Regular,
   Checkmark20Regular,
   Delete20Regular,
   Eye20Regular,
@@ -16,19 +15,16 @@ import {
 } from '@fluentui/react-icons';
 import React, { useEffect, useMemo, useState } from 'react';
 import { diffLines } from 'diff';
+import { confirmAction } from '../../components/confirmation';
 import { AppPageState, AppStatusBadge } from '../../components/fluent';
-import { useRouter } from '../../hooks/useRouter';
-import { useTestCasesStore } from '../tms/useTestCasesStore';
 import {
   activatePushEvaluatorTemplate,
   createPushEvaluatorTemplateIdempotencyKey,
   createPushEvaluatorTemplateVersion,
   getPushEvaluatorTemplate,
   getPushEvaluatorTemplateVersion,
-  listPushEvaluatorTemplates,
   movePushEvaluatorTemplateLabel,
   previewPushEvaluatorTemplate,
-  type PushEvaluatorTemplateCatalogV1,
   type PushEvaluatorTemplateContentV1,
   type PushEvaluatorTemplateDetailV1,
   type PushEvaluatorTemplateEnvelope,
@@ -38,7 +34,6 @@ import {
   type PushEvaluatorTemplateVersionV1,
 } from './pushEvaluatorTemplateApi';
 import { pushErrorText } from './pushQualityLabels';
-import { PushQualitySectionShell } from './PushQualitySectionShell';
 import styles from './PushEvaluatorTemplatesPage.module.css';
 
 type TemplateDraft = {
@@ -186,43 +181,39 @@ const versionLabel = (version: PushEvaluatorTemplateDetailV1['versions'][number]
   return `v${version.version}${labels ? ` · ${labels}` : ''}`;
 };
 
-export const PushEvaluatorTemplatesPage: React.FC = () => {
-  const { navigate, search } = useRouter();
-  const storedProjectId = useTestCasesStore(state => state.selectedProjectId);
-  const setStoredProjectId = useTestCasesStore(state => state.setSelectedProjectId);
-  const projectId = useMemo(() => (
-    new URLSearchParams(search).get('projectId') ?? storedProjectId ?? ''
-  ), [search, storedProjectId]);
-  const [catalog, setCatalog] = useState<PushEvaluatorTemplateCatalogV1 | null>(null);
-  const [selectedCode, setSelectedCode] = useState('');
+export type PushEvaluatorTemplateEditorProps = {
+  evaluatorCode: string;
+  templateVersionId?: string;
+  onTemplateVersionChange?: (versionId: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  onTemplateChanged?: () => void;
+};
+
+export const PushEvaluatorTemplateEditor: React.FC<
+  PushEvaluatorTemplateEditorProps
+> = ({
+  evaluatorCode,
+  templateVersionId = '',
+  onTemplateVersionChange,
+  onDirtyChange,
+  onTemplateChanged,
+}) => {
+  const selectedCode = evaluatorCode;
   const [detail, setDetail] = useState<PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateDetailV1> | null>(null);
-  const [selectedVersionId, setSelectedVersionId] = useState('');
+  const [selectedVersionId, setSelectedVersionId] = useState(templateVersionId);
   const [version, setVersion] = useState<PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateVersionV1> | null>(null);
   const [draft, setDraft] = useState<TemplateDraft>(emptyDraft);
   const [preview, setPreview] = useState<PushEvaluatorTemplatePreviewV1 | null>(null);
-  const [query, setQuery] = useState('');
-  const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const loadCatalog = async () => {
-    setLoadingCatalog(true);
-    try {
-      const loaded = await listPushEvaluatorTemplates();
-      setCatalog(loaded);
-      setSelectedCode(current => current || loaded.templates[0]?.evaluatorCode || '');
-    } catch (caught) {
-      setError(pushErrorText(caught, 'Не удалось загрузить шаблоны проверок.'));
-    } finally {
-      setLoadingCatalog(false);
-    }
-  };
-
   useEffect(() => {
-    void loadCatalog();
-  }, []);
+    if (templateVersionId && templateVersionId !== selectedVersionId) {
+      setSelectedVersionId(templateVersionId);
+    }
+  }, [templateVersionId]);
 
   useEffect(() => {
     if (!selectedCode) {
@@ -238,10 +229,15 @@ export const PushEvaluatorTemplatesPage: React.FC = () => {
     void getPushEvaluatorTemplate(selectedCode).then(loaded => {
       if (!active) return;
       setDetail(loaded);
-      const nextVersionId = loaded.resource.definition.currentVersionId
-        ?? loaded.resource.versions[0]?.versionId
-        ?? '';
+      const requestedBelongs = loaded.resource.versions.some(
+        item => item.versionId === templateVersionId,
+      );
+      const nextVersionId = (requestedBelongs ? templateVersionId : '')
+        || loaded.resource.definition.currentVersionId
+        || loaded.resource.versions[0]?.versionId
+        || '';
       setSelectedVersionId(nextVersionId);
+      onTemplateVersionChange?.(nextVersionId);
     }).catch(caught => {
       if (active) setError(pushErrorText(caught, 'Не удалось открыть шаблон.'));
     }).finally(() => {
@@ -250,7 +246,7 @@ export const PushEvaluatorTemplatesPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [selectedCode]);
+  }, [onTemplateVersionChange, selectedCode, templateVersionId]);
 
   useEffect(() => {
     const selectedVersionBelongsToDetail = Boolean(
@@ -280,18 +276,36 @@ export const PushEvaluatorTemplatesPage: React.FC = () => {
     };
   }, [detail, selectedCode, selectedVersionId]);
 
-  const filteredTemplates = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase('ru-RU');
-    return (catalog?.templates ?? []).filter(template => !normalized
-      || template.label.toLocaleLowerCase('ru-RU').includes(normalized)
-      || template.evaluatorCode.toLocaleLowerCase('ru-RU').includes(normalized)
-      || template.familyCode.toLocaleLowerCase('ru-RU').includes(normalized));
-  }, [catalog, query]);
   const compiledPromptDiff = useMemo(() => (
     preview && version
       ? diffLines(version.resource.compiledPrompt, preview.compiledPrompt)
       : []
   ), [preview, version]);
+  const draftDirty = useMemo(() => Boolean(
+    version?.resource.current
+      && JSON.stringify(draft) !== JSON.stringify(draftFrom(version.resource.content)),
+  ), [draft, version]);
+
+  useEffect(() => {
+    onDirtyChange?.(draftDirty);
+    return () => onDirtyChange?.(false);
+  }, [draftDirty, onDirtyChange]);
+
+  const canLeaveDraft = async (): Promise<boolean> => (
+    !draftDirty || confirmAction({
+      title: 'Закрыть без сохранения?',
+      message: 'Есть несохранённые изменения шаблона. Закрыть их без сохранения?',
+      confirmLabel: 'Закрыть без сохранения',
+      cancelLabel: 'Продолжить редактирование',
+      tone: 'warning',
+    })
+  );
+
+  const selectVersion = async (versionId: string) => {
+    if (versionId === selectedVersionId || !await canLeaveDraft()) return;
+    setSelectedVersionId(versionId);
+    onTemplateVersionChange?.(versionId);
+  };
 
   const currentVersionId = detail?.resource.definition.currentVersionId ?? null;
   const isCurrent = Boolean(version && version.resource.versionId === currentVersionId);
@@ -308,7 +322,7 @@ export const PushEvaluatorTemplatesPage: React.FC = () => {
   ) => {
     const loaded = await getPushEvaluatorTemplate(code);
     setDetail(loaded);
-    setCatalog(await listPushEvaluatorTemplates());
+    onTemplateChanged?.();
     const target = nextVersionId || loaded.resource.definition.currentVersionId || '';
     setSelectedVersionId(target);
     if (target) {
@@ -438,76 +452,13 @@ export const PushEvaluatorTemplatesPage: React.FC = () => {
   };
 
   return (
-    <PushQualitySectionShell
-      activeSection="templates"
-      title="Шаблоны проверок"
-      projectId={projectId}
-      actions={(
-        <Button
-          icon={<ArrowClockwise20Regular />}
-          onClick={() => { void loadCatalog(); }}
-          disabled={loadingCatalog || busy}
-        >
-          Обновить
-        </Button>
-      )}
-      onProjectChange={(nextProjectId) => {
-        setStoredProjectId(nextProjectId || null);
-        navigate(`/ai-agent-testing/push-quality/templates${nextProjectId
-          ? `?projectId=${encodeURIComponent(nextProjectId)}` : ''}`);
-      }}
+    <section
+      className={`${styles.editor} ${styles.embeddedEditor}`}
+      aria-label="Редактор шаблона проверки"
+      data-push-evaluator-template-editor="true"
     >
-      <main className={styles.page}>
-        <header className={styles.intro}>
-          <div>
-            <Text as="h2" size={600} weight="semibold">Бизнес-правила проверок</Text>
-            <Text className={styles.subtitle}>
-              Редактируйте понятные правила и примеры. Новые проекты получают точную production-версию из БД.
-            </Text>
-          </div>
-          <Text className={styles.catalogCount}>
-            {catalog ? `${catalog.templates.length} шаблонов` : 'Загрузка каталога…'}
-          </Text>
-        </header>
-
-        {error && <div role="alert" className={styles.error}>{error}</div>}
-        {notice && <div role="status" className={styles.notice}>{notice}</div>}
-
-        <div className={styles.layout}>
-        <aside className={styles.catalog} aria-label="Каталог шаблонов проверок">
-          <Field label="Поиск">
-            <Input
-              value={query}
-              onChange={(_, data) => setQuery(data.value)}
-              placeholder="Название, код или семейство"
-            />
-          </Field>
-          {loadingCatalog ? (
-            <AppPageState kind="loading" title="Загружаем шаблоны…" />
-          ) : filteredTemplates.length === 0 ? (
-            <AppPageState kind="empty" title="Шаблоны не найдены" />
-          ) : (
-            <ul className={styles.templateList}>
-              {filteredTemplates.map(template => (
-                <li key={template.evaluatorCode}>
-                  <button
-                    type="button"
-                    className={`${styles.templateButton} ${selectedCode === template.evaluatorCode ? styles.templateButtonActive : ''}`}
-                    onClick={() => setSelectedCode(template.evaluatorCode)}
-                  >
-                    <span className={styles.templateLabel}>{template.label}</span>
-                    <code>{template.evaluatorCode}</code>
-                    <span className={styles.templateMeta}>
-                      {template.familyCode} · {template.lifecycleState}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </aside>
-
-        <section className={styles.editor} aria-label="Редактор шаблона проверки">
+          {error && <div role="alert" className={styles.error}>{error}</div>}
+          {notice && <div role="status" className={styles.notice}>{notice}</div>}
           {!selectedCode ? (
             <AppPageState kind="empty" title="Выберите шаблон" />
           ) : loadingDetail && !version ? (
@@ -533,7 +484,7 @@ export const PushEvaluatorTemplatesPage: React.FC = () => {
                 <Field label="Версия">
                   <Select
                     value={selectedVersionId}
-                    onChange={event => setSelectedVersionId(event.target.value)}
+                    onChange={event => { void selectVersion(event.target.value); }}
                   >
                     {detail.resource.versions.map(item => (
                       <option key={item.versionId} value={item.versionId}>{versionLabel(item)}</option>
@@ -681,10 +632,7 @@ export const PushEvaluatorTemplatesPage: React.FC = () => {
               </section>
             </>
           )}
-          </section>
-        </div>
-      </main>
-    </PushQualitySectionShell>
+    </section>
   );
 };
 
@@ -1119,4 +1067,4 @@ const ListField = ({
   </Field>
 );
 
-export default PushEvaluatorTemplatesPage;
+export default PushEvaluatorTemplateEditor;

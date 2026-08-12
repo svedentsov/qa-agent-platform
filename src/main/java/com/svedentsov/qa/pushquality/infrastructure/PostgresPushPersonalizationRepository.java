@@ -3,35 +3,7 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushPersonalizationPort;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ActionMetadata;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ArmOutcomeAggregate;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditPolicy;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditPolicyPayload;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditReadinessFacts;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.DecisionAction;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.Experiment;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ExperimentPayload;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ExperimentSummary;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OutcomeEvent;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OutcomeSample;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OutcomeType;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PersonalizationAction;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PersonalizationActionSummary;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PersonalizationDecision;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PolicyKind;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PublishBanditPolicyCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PublishExperimentCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PublishUserContextCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.RecordOutcomeCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.RecordSendEventCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.RegisterActionCommand;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.RelevanceObservation;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.SendEvent;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.SendEventType;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ShuffleDiagnostic;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.UserContextPayload;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.UserContextSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.UserContextSummary;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.*;
 import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.Row;
 import org.springframework.dao.DuplicateKeyException;
@@ -46,15 +18,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
-import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.framedFingerprint;
+import java.util.*;
 
 import static com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.DECISION_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushOperationContracts.framedFingerprint;
 
 /**
  * PostgreSQL implementation of the append-only personalization evidence model.

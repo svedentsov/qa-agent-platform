@@ -171,13 +171,11 @@
         "rowId": "single-001",
         "initial": {
           "semanticCandidate": "ABSOLUTE_CLAIM",
-          "remediationAction": "VERIFY_OR_REMOVE_CLAIM",
           "releaseState": "REVIEW_REQUIRED_UNTIL_VERIFIED"
         },
         "corrected": {
           "title": "Скидка на выбранный товар",
           "description": "Проверьте условия предложения в приложении",
-          "generatedRewriteAvailable": false,
           "contentSource": "EDITED_CONTENT"
         }
       }

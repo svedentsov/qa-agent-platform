@@ -14,10 +14,8 @@ import java.util.UUID;
 
 public final class PushSemanticDuplicateContracts {
 
-    public static final String ANALYSIS_VERSION =
-            "semantic-cluster-union-v1";
-    public static final String EXACT_COSINE_VERSION =
-            "exact-cosine-f32-v1";
+    public static final String ANALYSIS_VERSION = "semantic-cluster-union-v1";
+    public static final String EXACT_COSINE_VERSION = "exact-cosine-f32-v1";
     public static final int MAX_CONTENTS = 100_000;
     public static final int MAX_CANDIDATE_PAGE_SIZE = 4_096;
 
@@ -25,58 +23,58 @@ public final class PushSemanticDuplicateContracts {
     }
 
     public record ClusteringProfile(
-            String algorithmVersion,
-            String candidateIndexVersion,
-            String embeddingVersion,
-            String thresholdVersion,
-            double cosineThreshold,
-            int maxCandidatesPerContent
+        String algorithmVersion,
+        String candidateIndexVersion,
+        String embeddingVersion,
+        String thresholdVersion,
+        double cosineThreshold,
+        int maxCandidatesPerContent
     ) {
 
         public ClusteringProfile {
             if (!ANALYSIS_VERSION.equals(algorithmVersion)) {
                 throw new IllegalArgumentException(
-                        "unsupported semantic cluster algorithm"
+                    "unsupported semantic cluster algorithm"
                 );
             }
             candidateIndexVersion = version(
-                    candidateIndexVersion,
-                    "candidateIndexVersion"
+                candidateIndexVersion,
+                "candidateIndexVersion"
             );
             embeddingVersion = version(
-                    embeddingVersion,
-                    "embeddingVersion"
+                embeddingVersion,
+                "embeddingVersion"
             );
             thresholdVersion = version(
-                    thresholdVersion,
-                    "thresholdVersion"
+                thresholdVersion,
+                "thresholdVersion"
             );
             if (!Double.isFinite(cosineThreshold)
-                    || cosineThreshold < 0.5
-                    || cosineThreshold >= 1.0) {
+                || cosineThreshold < 0.5
+                || cosineThreshold >= 1.0) {
                 throw new IllegalArgumentException(
-                        "cosineThreshold must be within [0.5, 1.0)"
+                    "cosineThreshold must be within [0.5, 1.0)"
                 );
             }
             if (maxCandidatesPerContent < 1
-                    || maxCandidatesPerContent > 128) {
+                || maxCandidatesPerContent > 128) {
                 throw new IllegalArgumentException(
-                        "maxCandidatesPerContent must be within [1, 128]"
+                    "maxCandidatesPerContent must be within [1, 128]"
                 );
             }
         }
     }
 
     public record SemanticRow(
-            UUID rowId,
-            int rowNumber
+        UUID rowId,
+        int rowNumber
     ) {
 
         public SemanticRow {
             Objects.requireNonNull(rowId, "rowId");
             if (rowNumber < 1 || rowNumber > MAX_CONTENTS) {
                 throw new IllegalArgumentException(
-                        "semantic row number is out of bounds"
+                    "semantic row number is out of bounds"
                 );
             }
         }
@@ -87,8 +85,8 @@ public final class PushSemanticDuplicateContracts {
      * adapter boundary and are bound through {@code indexedInputFingerprint}.
      */
     public record ContentReference(
-            String contentHash,
-            List<SemanticRow> rows
+        String contentHash,
+        List<SemanticRow> rows
     ) {
 
         public ContentReference {
@@ -96,69 +94,69 @@ public final class PushSemanticDuplicateContracts {
             rows = List.copyOf(rows);
             if (rows.isEmpty()) {
                 throw new IllegalArgumentException(
-                        "content reference requires at least one row"
+                    "content reference requires at least one row"
                 );
             }
             Set<UUID> rowIds = new HashSet<>();
             Set<Integer> rowNumbers = new HashSet<>();
             for (SemanticRow row : rows) {
                 if (!rowIds.add(row.rowId())
-                        || !rowNumbers.add(row.rowNumber())) {
+                    || !rowNumbers.add(row.rowNumber())) {
                     throw new IllegalArgumentException(
-                            "content reference rows must be unique"
+                        "content reference rows must be unique"
                     );
                 }
             }
             rows = rows.stream()
-                    .sorted(Comparator.comparingInt(SemanticRow::rowNumber))
-                    .toList();
+                .sorted(Comparator.comparingInt(SemanticRow::rowNumber))
+                .toList();
         }
     }
 
     public record SemanticDuplicateRequest(
-            UUID projectId,
-            UUID runId,
-            String configFingerprint,
-            String indexedInputFingerprint,
-            ClusteringProfile profile,
-            int candidatePageSize,
-            List<ContentReference> contents
+        UUID projectId,
+        UUID runId,
+        String configFingerprint,
+        String indexedInputFingerprint,
+        ClusteringProfile profile,
+        int candidatePageSize,
+        List<ContentReference> contents
     ) {
 
         public SemanticDuplicateRequest {
             Objects.requireNonNull(projectId, "projectId");
             Objects.requireNonNull(runId, "runId");
             configFingerprint = hash(
-                    configFingerprint,
-                    "configFingerprint"
+                configFingerprint,
+                "configFingerprint"
             );
             indexedInputFingerprint = hash(
-                    indexedInputFingerprint,
-                    "indexedInputFingerprint"
+                indexedInputFingerprint,
+                "indexedInputFingerprint"
             );
             profile = Objects.requireNonNull(profile, "profile");
             if (candidatePageSize < profile.maxCandidatesPerContent()
-                    || candidatePageSize > MAX_CANDIDATE_PAGE_SIZE) {
+                || candidatePageSize > MAX_CANDIDATE_PAGE_SIZE) {
                 throw new IllegalArgumentException(
-                        "candidatePageSize must be within ["
-                                + profile.maxCandidatesPerContent()
-                                + ", "
-                                + MAX_CANDIDATE_PAGE_SIZE
-                                + "]"
+                    "candidatePageSize must be within ["
+                        + profile.maxCandidatesPerContent()
+                        + ", "
+                        + MAX_CANDIDATE_PAGE_SIZE
+                        + "]"
                 );
             }
             contents = List.copyOf(contents);
             if (contents.isEmpty() || contents.size() > MAX_CONTENTS) {
                 throw new IllegalArgumentException(
-                        "semantic contents must be within [1, "
-                                + MAX_CONTENTS + "]"
+                    "semantic contents must be within [1, "
+                        + MAX_CONTENTS + "]"
                 );
             }
             contents = contents.stream()
-                    .sorted(Comparator.comparing(
-                            ContentReference::contentHash
-                    ))
-                    .toList();
+                .sorted(Comparator.comparing(
+                    ContentReference::contentHash
+                ))
+                .toList();
             validateContents(contents);
         }
 
@@ -175,30 +173,30 @@ public final class PushSemanticDuplicateContracts {
      * appear as another source's neighbour.</p>
      */
     public record NeighbourCandidate(
-            String sourceContentHash,
-            String neighbourContentHash,
-            double cosineSimilarity
+        String sourceContentHash,
+        String neighbourContentHash,
+        double cosineSimilarity
     ) {
 
         public NeighbourCandidate {
             sourceContentHash = hash(
-                    sourceContentHash,
-                    "sourceContentHash"
+                sourceContentHash,
+                "sourceContentHash"
             );
             neighbourContentHash = hash(
-                    neighbourContentHash,
-                    "neighbourContentHash"
+                neighbourContentHash,
+                "neighbourContentHash"
             );
             if (sourceContentHash.equals(neighbourContentHash)) {
                 throw new IllegalArgumentException(
-                        "semantic neighbour must reference distinct contents"
+                    "semantic neighbour must reference distinct contents"
                 );
             }
             if (!Double.isFinite(cosineSimilarity)
-                    || cosineSimilarity < -1.0
-                    || cosineSimilarity > 1.0) {
+                || cosineSimilarity < -1.0
+                || cosineSimilarity > 1.0) {
                 throw new IllegalArgumentException(
-                        "cosine similarity must be within [-1, 1]"
+                    "cosine similarity must be within [-1, 1]"
                 );
             }
         }
@@ -212,39 +210,39 @@ public final class PushSemanticDuplicateContracts {
      * Immutable provenance declared before candidate pages are consumed.
      */
     public record NeighbourSearchReceipt(
-            String candidateIndexVersion,
-            String embeddingVersion,
-            String similarityVerificationVersion,
-            String requestFingerprint,
-            String indexedInputFingerprint,
-            int indexedContentCount
+        String candidateIndexVersion,
+        String embeddingVersion,
+        String similarityVerificationVersion,
+        String requestFingerprint,
+        String indexedInputFingerprint,
+        int indexedContentCount
     ) {
 
         public NeighbourSearchReceipt {
             candidateIndexVersion = version(
-                    candidateIndexVersion,
-                    "candidateIndexVersion"
+                candidateIndexVersion,
+                "candidateIndexVersion"
             );
             embeddingVersion = version(
-                    embeddingVersion,
-                    "embeddingVersion"
+                embeddingVersion,
+                "embeddingVersion"
             );
             similarityVerificationVersion = version(
-                    similarityVerificationVersion,
-                    "similarityVerificationVersion"
+                similarityVerificationVersion,
+                "similarityVerificationVersion"
             );
             requestFingerprint = hash(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
             indexedInputFingerprint = hash(
-                    indexedInputFingerprint,
-                    "indexedInputFingerprint"
+                indexedInputFingerprint,
+                "indexedInputFingerprint"
             );
             if (indexedContentCount < 1
-                    || indexedContentCount > MAX_CONTENTS) {
+                || indexedContentCount > MAX_CONTENTS) {
                 throw new IllegalArgumentException(
-                        "indexedContentCount is out of bounds"
+                    "indexedContentCount is out of bounds"
                 );
             }
         }
@@ -255,34 +253,34 @@ public final class PushSemanticDuplicateContracts {
      * the reactive page stream, so empty terminal marker pages are forbidden.
      */
     public record NeighbourCandidatePage(
-            long sequence,
-            List<NeighbourCandidate> candidates
+        long sequence,
+        List<NeighbourCandidate> candidates
     ) {
 
         public NeighbourCandidatePage {
             if (sequence < 0) {
                 throw new IllegalArgumentException(
-                        "candidate page sequence cannot be negative"
+                    "candidate page sequence cannot be negative"
                 );
             }
             candidates = List.copyOf(candidates);
             if (candidates.isEmpty()
-                    || candidates.size() > MAX_CANDIDATE_PAGE_SIZE) {
+                || candidates.size() > MAX_CANDIDATE_PAGE_SIZE) {
                 throw new IllegalArgumentException(
-                        "candidate page size must be within [1, "
-                                + MAX_CANDIDATE_PAGE_SIZE + "]"
+                    "candidate page size must be within [1, "
+                        + MAX_CANDIDATE_PAGE_SIZE + "]"
                 );
             }
         }
     }
 
     public record SemanticCluster(
-            UUID clusterId,
-            int clusterSize,
-            int uniqueContentCount,
-            boolean semanticNearDuplicate,
-            List<String> contentHashes,
-            List<SemanticRow> rows
+        UUID clusterId,
+        int clusterSize,
+        int uniqueContentCount,
+        boolean semanticNearDuplicate,
+        List<String> contentHashes,
+        List<SemanticRow> rows
     ) {
 
         public SemanticCluster {
@@ -290,23 +288,23 @@ public final class PushSemanticDuplicateContracts {
             contentHashes = List.copyOf(contentHashes);
             rows = List.copyOf(rows);
             if (clusterSize < 1
-                    || clusterSize != rows.size()
-                    || uniqueContentCount != contentHashes.size()
-                    || uniqueContentCount < 1
-                    || semanticNearDuplicate != (uniqueContentCount > 1)) {
+                || clusterSize != rows.size()
+                || uniqueContentCount != contentHashes.size()
+                || uniqueContentCount < 1
+                || semanticNearDuplicate != (uniqueContentCount > 1)) {
                 throw new IllegalArgumentException(
-                        "semantic cluster coverage is inconsistent"
+                    "semantic cluster coverage is inconsistent"
                 );
             }
         }
     }
 
     public record RowClusterAssignment(
-            UUID rowId,
-            int rowNumber,
-            UUID clusterId,
-            int clusterSize,
-            boolean semanticNearDuplicate
+        UUID rowId,
+        int rowNumber,
+        UUID clusterId,
+        int clusterSize,
+        boolean semanticNearDuplicate
     ) {
 
         public RowClusterAssignment {
@@ -314,99 +312,99 @@ public final class PushSemanticDuplicateContracts {
             Objects.requireNonNull(clusterId, "clusterId");
             if (rowNumber < 1 || clusterSize < 1) {
                 throw new IllegalArgumentException(
-                        "row cluster assignment is invalid"
+                    "row cluster assignment is invalid"
                 );
             }
         }
     }
 
     public record SemanticDuplicateAnalysis(
-            String analysisVersion,
-            String candidateIndexVersion,
-            String embeddingVersion,
-            String thresholdVersion,
-            String similarityVerificationVersion,
-            String configFingerprint,
-            String indexedInputFingerprint,
-            String neighbourRequestFingerprint,
-            double cosineThreshold,
-            int totalRows,
-            int uniqueContentCount,
-            int clusterCount,
-            int semanticClusterCount,
-            int nearDuplicateRowCount,
-            int topClusterSize,
-            double effectiveVariantCount,
-            List<SemanticCluster> clusters,
-            List<RowClusterAssignment> rowAssignments
+        String analysisVersion,
+        String candidateIndexVersion,
+        String embeddingVersion,
+        String thresholdVersion,
+        String similarityVerificationVersion,
+        String configFingerprint,
+        String indexedInputFingerprint,
+        String neighbourRequestFingerprint,
+        double cosineThreshold,
+        int totalRows,
+        int uniqueContentCount,
+        int clusterCount,
+        int semanticClusterCount,
+        int nearDuplicateRowCount,
+        int topClusterSize,
+        double effectiveVariantCount,
+        List<SemanticCluster> clusters,
+        List<RowClusterAssignment> rowAssignments
     ) {
 
         public SemanticDuplicateAnalysis {
             if (!ANALYSIS_VERSION.equals(analysisVersion)) {
                 throw new IllegalArgumentException(
-                        "unsupported semantic cluster analysis"
+                    "unsupported semantic cluster analysis"
                 );
             }
             candidateIndexVersion = version(
-                    candidateIndexVersion,
-                    "candidateIndexVersion"
+                candidateIndexVersion,
+                "candidateIndexVersion"
             );
             embeddingVersion = version(
-                    embeddingVersion,
-                    "embeddingVersion"
+                embeddingVersion,
+                "embeddingVersion"
             );
             thresholdVersion = version(
-                    thresholdVersion,
-                    "thresholdVersion"
+                thresholdVersion,
+                "thresholdVersion"
             );
             similarityVerificationVersion = version(
-                    similarityVerificationVersion,
-                    "similarityVerificationVersion"
+                similarityVerificationVersion,
+                "similarityVerificationVersion"
             );
             configFingerprint = hash(
-                    configFingerprint,
-                    "configFingerprint"
+                configFingerprint,
+                "configFingerprint"
             );
             indexedInputFingerprint = hash(
-                    indexedInputFingerprint,
-                    "indexedInputFingerprint"
+                indexedInputFingerprint,
+                "indexedInputFingerprint"
             );
             neighbourRequestFingerprint = hash(
-                    neighbourRequestFingerprint,
-                    "neighbourRequestFingerprint"
+                neighbourRequestFingerprint,
+                "neighbourRequestFingerprint"
             );
             if (!Double.isFinite(cosineThreshold)
-                    || totalRows < 1
-                    || uniqueContentCount < 1
-                    || clusterCount < 1
-                    || semanticClusterCount < 0
-                    || nearDuplicateRowCount < 0
-                    || topClusterSize < 1
-                    || !Double.isFinite(effectiveVariantCount)
-                    || effectiveVariantCount < 1.0) {
+                || totalRows < 1
+                || uniqueContentCount < 1
+                || clusterCount < 1
+                || semanticClusterCount < 0
+                || nearDuplicateRowCount < 0
+                || topClusterSize < 1
+                || !Double.isFinite(effectiveVariantCount)
+                || effectiveVariantCount < 1.0) {
                 throw new IllegalArgumentException(
-                        "semantic cluster analysis summary is invalid"
+                    "semantic cluster analysis summary is invalid"
                 );
             }
             clusters = List.copyOf(clusters);
             rowAssignments = List.copyOf(rowAssignments);
             if (clusters.size() != clusterCount
-                    || rowAssignments.size() != totalRows
-                    || clusters.stream()
-                    .mapToInt(SemanticCluster::clusterSize)
-                    .sum() != totalRows
-                    || clusters.stream()
-                    .mapToInt(SemanticCluster::uniqueContentCount)
-                    .sum() != uniqueContentCount) {
+                || rowAssignments.size() != totalRows
+                || clusters.stream()
+                .mapToInt(SemanticCluster::clusterSize)
+                .sum() != totalRows
+                || clusters.stream()
+                .mapToInt(SemanticCluster::uniqueContentCount)
+                .sum() != uniqueContentCount) {
                 throw new IllegalArgumentException(
-                        "semantic cluster analysis coverage is incomplete"
+                    "semantic cluster analysis coverage is incomplete"
                 );
             }
         }
     }
 
     public static String requestFingerprint(
-            SemanticDuplicateRequest request
+        SemanticDuplicateRequest request
     ) {
         Objects.requireNonNull(request, "request");
         try {
@@ -420,34 +418,34 @@ public final class PushSemanticDuplicateContracts {
             update(digest, request.profile().embeddingVersion());
             update(digest, request.profile().thresholdVersion());
             digest.update(ByteBuffer.allocate(Double.BYTES)
-                    .putDouble(request.profile().cosineThreshold())
-                    .array());
+                .putDouble(request.profile().cosineThreshold())
+                .array());
             digest.update(ByteBuffer.allocate(Integer.BYTES)
-                    .putInt(request.profile().maxCandidatesPerContent())
-                    .array());
+                .putInt(request.profile().maxCandidatesPerContent())
+                .array());
             digest.update(ByteBuffer.allocate(Integer.BYTES)
-                    .putInt(request.candidatePageSize())
-                    .array());
+                .putInt(request.candidatePageSize())
+                .array());
             for (ContentReference content : request.contents()) {
                 update(digest, content.contentHash());
                 for (SemanticRow row : content.rows()) {
                     update(digest, row.rowId().toString());
                     digest.update(ByteBuffer.allocate(Integer.BYTES)
-                            .putInt(row.rowNumber())
-                            .array());
+                        .putInt(row.rowNumber())
+                        .array());
                 }
             }
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not fingerprint semantic neighbour request",
-                    exception
+                "Could not fingerprint semantic neighbour request",
+                exception
             );
         }
     }
 
     private static void validateContents(
-            List<ContentReference> contents
+        List<ContentReference> contents
     ) {
         Set<String> contentHashes = new HashSet<>();
         Set<UUID> rowIds = new HashSet<>();
@@ -456,22 +454,22 @@ public final class PushSemanticDuplicateContracts {
         for (ContentReference content : contents) {
             if (!contentHashes.add(content.contentHash())) {
                 throw new IllegalArgumentException(
-                        "semantic content hashes must be unique"
+                    "semantic content hashes must be unique"
                 );
             }
             for (SemanticRow row : content.rows()) {
                 totalRows++;
                 if (!rowIds.add(row.rowId())
-                        || !rowNumbers.add(row.rowNumber())) {
+                    || !rowNumbers.add(row.rowNumber())) {
                     throw new IllegalArgumentException(
-                            "semantic rows must be globally unique"
+                        "semantic rows must be globally unique"
                     );
                 }
             }
         }
         if (totalRows > MAX_CONTENTS) {
             throw new IllegalArgumentException(
-                    "semantic row population exceeds " + MAX_CONTENTS
+                "semantic row population exceeds " + MAX_CONTENTS
             );
         }
     }
@@ -487,8 +485,8 @@ public final class PushSemanticDuplicateContracts {
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not fingerprint semantic cluster members",
-                    exception
+                "Could not fingerprint semantic cluster members",
+                exception
             );
         }
     }
@@ -496,15 +494,15 @@ public final class PushSemanticDuplicateContracts {
     private static void update(MessageDigest digest, String value) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         digest.update(ByteBuffer.allocate(Integer.BYTES)
-                .putInt(bytes.length)
-                .array());
+            .putInt(bytes.length)
+            .array());
         digest.update(bytes);
     }
 
     private static String hash(String value, String field) {
         if (value == null || !value.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    field + " must be a lowercase SHA-256 hash"
+                field + " must be a lowercase SHA-256 hash"
             );
         }
         return value;
@@ -512,9 +510,9 @@ public final class PushSemanticDuplicateContracts {
 
     private static String version(String value, String field) {
         if (value == null
-                || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
+            || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
             throw new IllegalArgumentException(
-                    field + " must be a bounded version identifier"
+                field + " must be a bounded version identifier"
             );
         }
         return value;

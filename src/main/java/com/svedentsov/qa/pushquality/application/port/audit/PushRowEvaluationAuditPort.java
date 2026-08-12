@@ -6,13 +6,15 @@ import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluat
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.RowEvaluationStarted;
 import reactor.core.publisher.Mono;
 
-/** Canonical audit events owned by individual row-evaluation workflows. */
+/**
+ * Canonical audit events owned by individual row-evaluation workflows.
+ */
 public interface PushRowEvaluationAuditPort {
 
     Mono<Void> rowEvaluationStarted(RowEvaluationStarted command);
 
     Mono<Void> rowEvaluationRetryRequested(
-            RowEvaluationRetryRequested command
+        RowEvaluationRetryRequested command
     );
 
     Mono<Void> rowEvaluationCompleted(RowEvaluationCompleted command);

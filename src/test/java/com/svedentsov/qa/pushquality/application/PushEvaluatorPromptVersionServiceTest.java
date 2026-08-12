@@ -13,12 +13,14 @@ import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort
         .StoredEvaluatorPromptDefinition;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort
         .StoredEvaluatorPromptVersion;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
+        .StoredTemplateDefinition;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
+        .StoredTemplateVersion;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
         .LifecycleState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
         .OwnershipKind;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .EvaluatorPromptSource;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ModelBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
@@ -75,6 +77,7 @@ class PushEvaluatorPromptVersionServiceTest {
 
     private PushEvaluatorPromptVersionPort versions;
     private PushEvaluatorPromptArtifactPort artifacts;
+    private PushEvaluatorTemplatePort templates;
     private PushEvaluatorPromptCompiler compiler;
     private PushEvaluatorPromptVersionService service;
     private StoredEvaluatorPromptVersion storedV1;
@@ -90,6 +93,7 @@ class PushEvaluatorPromptVersionServiceTest {
         );
         versions = mock(PushEvaluatorPromptVersionPort.class);
         artifacts = mock(PushEvaluatorPromptArtifactPort.class);
+        templates = mock(PushEvaluatorTemplatePort.class);
         when(authorizer.requireProjectAccess(PROJECT_ID))
                 .thenReturn(Mono.just(identity()));
         when(permissions.require(PUSH_QUALITY_PROFILE_READ))
@@ -118,6 +122,7 @@ class PushEvaluatorPromptVersionServiceTest {
         service.setDefinitionCatalog(projectId -> Flux.just(
                 evaluatorDefinition()
         ));
+        service.setTemplatePort(templates);
 
         encodedV1 = compiler.encode(
                 "Выполни только проверку TOV_FRIENDLY_TONE."
@@ -187,7 +192,7 @@ class PushEvaluatorPromptVersionServiceTest {
         ).block();
 
         assertThat(view).isNotNull();
-        assertThat(view.source()).isEqualTo(EvaluatorPromptSource.STORED_VERSION);
+        assertThat(view.sourceTemplateVersionId()).isNull();
         assertThat(view.promptTemplate())
                 .isEqualTo("Выполни только проверку TOV_FRIENDLY_TONE.");
         assertThat(view.version()).isEqualTo(1);
@@ -296,6 +301,178 @@ class PushEvaluatorPromptVersionServiceTest {
         assertThat(command.getValue().baseVersionId()).isEqualTo(VERSION_1);
         assertThat(command.getValue().expectedDefinitionRevision())
                 .isEqualTo(2);
+    }
+
+    @Test
+    void importsOneExactProductionTemplateAsANewImmutableProjectVersion() {
+        UUID templateVersionId = UUID.fromString(
+                "50000000-0000-0000-0000-000000000006"
+        );
+        UUID version2 = UUID.fromString(
+                "20000000-0000-0000-0000-000000000006"
+        );
+        UUID artifact2 = UUID.fromString(
+                "30000000-0000-0000-0000-000000000006"
+        );
+        String importedPrompt =
+                "Проверь дружелюбность {{title}} и {{description}}.";
+        byte[] plaintext = compiler.encode(importedPrompt);
+        String digest = compiler.digest(plaintext);
+        StoredTemplateDefinition templateDefinition = mock(
+                StoredTemplateDefinition.class
+        );
+        StoredTemplateVersion template = mock(StoredTemplateVersion.class);
+        when(template.definition()).thenReturn(templateDefinition);
+        when(templateDefinition.familyCode()).thenReturn("STYLE");
+        when(templateDefinition.lifecycleState())
+                .thenReturn(LifecycleState.ACTIVE);
+        when(template.versionId()).thenReturn(templateVersionId);
+        when(template.production()).thenReturn(true);
+        when(template.compiledPrompt()).thenReturn(importedPrompt);
+        when(template.modelConfiguration())
+                .thenReturn(ModelConfiguration.DEFAULT);
+        when(template.runtimeConfiguration())
+                .thenReturn(RuntimeConfiguration.DEFAULT_LLM);
+        when(templates.findVersion(EVALUATOR_CODE, templateVersionId))
+                .thenReturn(Mono.just(template));
+
+        EvaluatorPromptArtifactReservation reservation =
+                new EvaluatorPromptArtifactReservation(
+                        PROJECT_ID,
+                        EVALUATOR_CODE,
+                        2,
+                        VERSION_1,
+                        VERSION_1,
+                        2,
+                        version2,
+                        artifact2,
+                        UUID.fromString(
+                                "40000000-0000-0000-0000-000000000006"
+                        ),
+                        digest,
+                        plaintext.length
+                );
+        StoredEvaluatorPromptArtifact artifact =
+                new StoredEvaluatorPromptArtifact(
+                        reservation.coordinate().locator(),
+                        digest,
+                        plaintext.length
+                );
+        when(versions.findIdempotentUpdate(any())).thenReturn(Mono.empty());
+        when(versions.reserve(any())).thenReturn(Mono.just(reservation));
+        when(artifacts.store(any(), any())).thenReturn(Mono.just(artifact));
+        when(versions.publish(any())).thenAnswer(invocation -> {
+            PublishEvaluatorPromptVersionCommand command =
+                    invocation.getArgument(0);
+            return Mono.just(new StoredEvaluatorPromptVersion(
+                    PROJECT_ID,
+                    EVALUATOR_CODE,
+                    3,
+                    version2,
+                    2,
+                    VERSION_1,
+                    command.sourceTemplateVersionId(),
+                    artifact2,
+                    artifact,
+                    command.protection(),
+                    PromptQualityState.NEEDS_CHECK,
+                    command.lintIssues(),
+                    command.modelBinding(),
+                    command.modelConfiguration(),
+                    command.runtimeConfiguration(),
+                    command.requestFingerprint(),
+                    true,
+                    false,
+                    "user-id",
+                    NOW
+            ));
+        });
+        when(artifacts.read(reservation.coordinate(), artifact))
+                .thenAnswer(ignored -> Mono.just(plaintext.clone()));
+
+        var imported = service.importTemplateVersion(
+                PROJECT_ID,
+                EVALUATOR_CODE,
+                templateVersionId,
+                VERSION_1,
+                "\"push-evaluator-TOV_FRIENDLY_TONE-2\"",
+                "template-import-version-006"
+        ).block();
+
+        assertThat(imported).isNotNull();
+        assertThat(imported.evaluatorVersionId()).isEqualTo(version2);
+        assertThat(imported.baseVersionId()).isEqualTo(VERSION_1);
+        assertThat(imported.sourceTemplateVersionId())
+                .isEqualTo(templateVersionId);
+        assertThat(imported.promptTemplate()).isEqualTo(importedPrompt);
+        ArgumentCaptor<PublishEvaluatorPromptVersionCommand> command =
+                ArgumentCaptor.forClass(
+                        PublishEvaluatorPromptVersionCommand.class
+                );
+        verify(versions).publish(command.capture());
+        assertThat(command.getValue().sourceTemplateVersionId())
+                .isEqualTo(templateVersionId);
+        assertThat(command.getValue().modelBinding()).isEqualTo(modelBinding());
+    }
+
+    @Test
+    void rejectsANonProductionTemplateBeforeCreatingAProjectVersion() {
+        UUID templateVersionId = UUID.fromString(
+                "50000000-0000-0000-0000-000000000007"
+        );
+        StoredTemplateDefinition definition = mock(
+                StoredTemplateDefinition.class
+        );
+        StoredTemplateVersion template = mock(StoredTemplateVersion.class);
+        when(template.definition()).thenReturn(definition);
+        when(definition.familyCode()).thenReturn("STYLE");
+        when(definition.lifecycleState()).thenReturn(LifecycleState.ACTIVE);
+        when(template.versionId()).thenReturn(templateVersionId);
+        when(template.production()).thenReturn(false);
+        when(templates.findVersion(EVALUATOR_CODE, templateVersionId))
+                .thenReturn(Mono.just(template));
+
+        assertThatThrownBy(() -> service.importTemplateVersion(
+                PROJECT_ID,
+                EVALUATOR_CODE,
+                templateVersionId,
+                VERSION_1,
+                "\"push-evaluator-TOV_FRIENDLY_TONE-2\"",
+                "template-import-version-007"
+        ).block())
+                .isInstanceOf(PushQualityFailure.class)
+                .hasMessage("PUSH_EVALUATOR_TEMPLATE_NOT_PRODUCTION");
+        verify(versions, never()).reserve(any());
+    }
+
+    @Test
+    void rejectsATemplateFromAnotherFamilyBeforeCreatingAProjectVersion() {
+        UUID templateVersionId = UUID.fromString(
+                "50000000-0000-0000-0000-000000000008"
+        );
+        StoredTemplateDefinition definition = mock(
+                StoredTemplateDefinition.class
+        );
+        StoredTemplateVersion template = mock(StoredTemplateVersion.class);
+        when(template.definition()).thenReturn(definition);
+        when(definition.familyCode()).thenReturn("LEGAL");
+        when(definition.lifecycleState()).thenReturn(LifecycleState.ACTIVE);
+        when(template.versionId()).thenReturn(templateVersionId);
+        when(template.production()).thenReturn(true);
+        when(templates.findVersion(EVALUATOR_CODE, templateVersionId))
+                .thenReturn(Mono.just(template));
+
+        assertThatThrownBy(() -> service.importTemplateVersion(
+                PROJECT_ID,
+                EVALUATOR_CODE,
+                templateVersionId,
+                VERSION_1,
+                "\"push-evaluator-TOV_FRIENDLY_TONE-2\"",
+                "template-import-version-008"
+        ).block())
+                .isInstanceOf(PushQualityFailure.class)
+                .hasMessage("PUSH_EVALUATOR_TEMPLATE_FAMILY_MISMATCH");
+        verify(versions, never()).reserve(any());
     }
 
     @Test

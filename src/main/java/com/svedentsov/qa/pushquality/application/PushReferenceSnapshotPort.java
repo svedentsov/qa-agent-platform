@@ -15,7 +15,7 @@ import java.util.UUID;
 public interface PushReferenceSnapshotPort {
 
     Mono<ReferenceSnapshot> publish(
-            PublishReferenceSnapshotCommand command
+        PublishReferenceSnapshotCommand command
     );
 
     Mono<ReferenceSnapshot> find(UUID projectId, UUID snapshotId);
@@ -23,25 +23,25 @@ public interface PushReferenceSnapshotPort {
     Flux<ReferenceSnapshotSummary> list(UUID projectId);
 
     Mono<BoundReferenceSnapshot> findBoundToRun(
-            UUID projectId,
-            UUID runId
+        UUID projectId,
+        UUID runId
     );
 
     static PushReferenceSnapshotPort noop() {
         return new PushReferenceSnapshotPort() {
             @Override
             public Mono<ReferenceSnapshot> publish(
-                    PublishReferenceSnapshotCommand command
+                PublishReferenceSnapshotCommand command
             ) {
                 return Mono.error(new IllegalStateException(
-                        "Reference snapshots are unavailable"
+                    "Reference snapshots are unavailable"
                 ));
             }
 
             @Override
             public Mono<ReferenceSnapshot> find(
-                    UUID projectId,
-                    UUID snapshotId
+                UUID projectId,
+                UUID snapshotId
             ) {
                 return Mono.empty();
             }
@@ -53,8 +53,8 @@ public interface PushReferenceSnapshotPort {
 
             @Override
             public Mono<BoundReferenceSnapshot> findBoundToRun(
-                    UUID projectId,
-                    UUID runId
+                UUID projectId,
+                UUID runId
             ) {
                 return Mono.empty();
             }

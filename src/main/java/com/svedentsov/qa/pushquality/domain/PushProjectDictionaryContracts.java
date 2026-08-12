@@ -12,26 +12,28 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-/** Typed, project-owned and versioned Push dictionaries. */
+/**
+ * Typed, project-owned and versioned Push dictionaries.
+ */
 public final class PushProjectDictionaryContracts {
 
     public static final int MAX_ENTRIES = 2_000;
     public static final int MAX_TERM_LENGTH = 160;
     public static final int MAX_VALUE_LENGTH = 500;
     private static final Set<ReferenceType> DICTIONARY_TYPES =
-            Set.copyOf(EnumSet.of(
-                    ReferenceType.COUNTRY_POLICY,
-                    ReferenceType.HOLIDAY_POLICY,
-                    ReferenceType.LEGAL_REFERENCE,
-                    ReferenceType.EMOJI_COMPATIBILITY_POLICY,
-                    ReferenceType.PRODUCT_CATALOG,
-                    ReferenceType.EDITORIAL_LEXICON,
-                    ReferenceType.PAIN_WORD_LIST,
-                    ReferenceType.BRAND_DICTIONARY,
-                    ReferenceType.WORD_REPLACEMENTS,
-                    ReferenceType.EXCEPTIONS,
-                    ReferenceType.EMOJI_ALLOWLIST
-            ));
+        Set.copyOf(EnumSet.of(
+            ReferenceType.COUNTRY_POLICY,
+            ReferenceType.HOLIDAY_POLICY,
+            ReferenceType.LEGAL_REFERENCE,
+            ReferenceType.EMOJI_COMPATIBILITY_POLICY,
+            ReferenceType.PRODUCT_CATALOG,
+            ReferenceType.EDITORIAL_LEXICON,
+            ReferenceType.PAIN_WORD_LIST,
+            ReferenceType.BRAND_DICTIONARY,
+            ReferenceType.WORD_REPLACEMENTS,
+            ReferenceType.EXCEPTIONS,
+            ReferenceType.EMOJI_ALLOWLIST
+        ));
 
     private PushProjectDictionaryContracts() {
     }
@@ -53,10 +55,10 @@ public final class PushProjectDictionaryContracts {
      * spelling/replacement.
      */
     public record DictionaryEntry(
-            UUID entryId,
-            String term,
-            String value,
-            String note
+        UUID entryId,
+        String term,
+        String value,
+        String note
     ) implements StrictJsonInput {
 
         public DictionaryEntry {
@@ -68,18 +70,18 @@ public final class PushProjectDictionaryContracts {
     }
 
     public record ProjectDictionaryDraft(
-            UUID id,
-            UUID projectId,
-            ReferenceType type,
-            UUID baseVersionId,
-            DraftStatus status,
-            long revision,
-            List<DictionaryEntry> entries,
-            String contentDigest,
-            String createdBy,
-            Instant createdAt,
-            String updatedBy,
-            Instant updatedAt
+        UUID id,
+        UUID projectId,
+        ReferenceType type,
+        UUID baseVersionId,
+        DraftStatus status,
+        long revision,
+        List<DictionaryEntry> entries,
+        String contentDigest,
+        String createdBy,
+        Instant createdAt,
+        String updatedBy,
+        Instant updatedAt
     ) {
 
         public ProjectDictionaryDraft {
@@ -89,12 +91,12 @@ public final class PushProjectDictionaryContracts {
             status = Objects.requireNonNull(status, "status");
             if (!isDictionaryType(type)) {
                 throw new IllegalArgumentException(
-                        "Dictionary type is not project-owned"
+                    "Dictionary type is not project-owned"
                 );
             }
             if (revision < 1) {
                 throw new IllegalArgumentException(
-                        "Dictionary draft revision must be positive"
+                    "Dictionary draft revision must be positive"
                 );
             }
             entries = normalizedEntries(entries);
@@ -105,7 +107,7 @@ public final class PushProjectDictionaryContracts {
             updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
             if (updatedAt.isBefore(createdAt)) {
                 throw new IllegalArgumentException(
-                        "Dictionary draft timestamps are invalid"
+                    "Dictionary draft timestamps are invalid"
                 );
             }
         }
@@ -115,17 +117,19 @@ public final class PushProjectDictionaryContracts {
         }
     }
 
-    /** Immutable published dictionary resolved by profile publication/runtime. */
+    /**
+     * Immutable published dictionary resolved by profile publication/runtime.
+     */
     public record PublishedProjectDictionaryVersion(
-            UUID id,
-            UUID projectId,
-            ReferenceType type,
-            int version,
-            VersionStatus status,
-            List<DictionaryEntry> entries,
-            String contentDigest,
-            String publishedBy,
-            Instant publishedAt
+        UUID id,
+        UUID projectId,
+        ReferenceType type,
+        int version,
+        VersionStatus status,
+        List<DictionaryEntry> entries,
+        String contentDigest,
+        String publishedBy,
+        Instant publishedAt
     ) {
 
         public PublishedProjectDictionaryVersion {
@@ -134,12 +138,12 @@ public final class PushProjectDictionaryContracts {
             type = Objects.requireNonNull(type, "type");
             if (!isDictionaryType(type)) {
                 throw new IllegalArgumentException(
-                        "Dictionary type is not project-owned"
+                    "Dictionary type is not project-owned"
                 );
             }
             if (version < 1) {
                 throw new IllegalArgumentException(
-                        "Dictionary version must be positive"
+                    "Dictionary version must be positive"
                 );
             }
             status = Objects.requireNonNull(status, "status");
@@ -151,10 +155,10 @@ public final class PushProjectDictionaryContracts {
     }
 
     public record DictionaryTypeState(
-            ReferenceType type,
-            ReferenceEditor editor,
-            ProjectDictionaryDraft draft,
-            PublishedProjectDictionaryVersion latestPublished
+        ReferenceType type,
+        ReferenceEditor editor,
+        ProjectDictionaryDraft draft,
+        PublishedProjectDictionaryVersion latestPublished
     ) {
 
         public DictionaryTypeState {
@@ -162,34 +166,34 @@ public final class PushProjectDictionaryContracts {
             editor = Objects.requireNonNull(editor, "editor");
             if (!isDictionaryType(type)) {
                 throw new IllegalArgumentException(
-                        "Dictionary type is not project-owned"
+                    "Dictionary type is not project-owned"
                 );
             }
             if (draft != null && draft.type() != type) {
                 throw new IllegalArgumentException(
-                        "Draft type does not match state type"
+                    "Draft type does not match state type"
                 );
             }
             if (latestPublished != null
-                    && latestPublished.type() != type) {
+                && latestPublished.type() != type) {
                 throw new IllegalArgumentException(
-                        "Published version type does not match state type"
+                    "Published version type does not match state type"
                 );
             }
         }
     }
 
     public record CreateDictionaryDraftCommand(
-            UUID draftId,
-            UUID projectId,
-            ReferenceType type,
-            UUID baseVersionId,
-            List<DictionaryEntry> entries,
-            String contentDigest,
-            String idempotencyKeyHash,
-            String requestFingerprint,
-            String actorId,
-            Instant occurredAt
+        UUID draftId,
+        UUID projectId,
+        ReferenceType type,
+        UUID baseVersionId,
+        List<DictionaryEntry> entries,
+        String contentDigest,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public CreateDictionaryDraftCommand {
@@ -199,12 +203,12 @@ public final class PushProjectDictionaryContracts {
             entries = normalizedEntries(entries);
             contentDigest = digest(contentDigest, "contentDigest");
             idempotencyKeyHash = digest(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             requestFingerprint = digest(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
             actorId = required(actorId, "actorId", 255);
             occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
@@ -212,13 +216,13 @@ public final class PushProjectDictionaryContracts {
     }
 
     public record UpdateDictionaryDraftCommand(
-            UUID projectId,
-            UUID draftId,
-            long expectedRevision,
-            List<DictionaryEntry> entries,
-            String contentDigest,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        List<DictionaryEntry> entries,
+        String contentDigest,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public UpdateDictionaryDraftCommand {
@@ -226,7 +230,7 @@ public final class PushProjectDictionaryContracts {
             draftId = Objects.requireNonNull(draftId, "draftId");
             if (expectedRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Expected revision must be positive"
+                    "Expected revision must be positive"
                 );
             }
             entries = normalizedEntries(entries);
@@ -237,14 +241,14 @@ public final class PushProjectDictionaryContracts {
     }
 
     public record PublishDictionaryDraftCommand(
-            UUID projectId,
-            UUID draftId,
-            UUID versionId,
-            long expectedRevision,
-            String idempotencyKeyHash,
-            String requestFingerprint,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID draftId,
+        UUID versionId,
+        long expectedRevision,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public PublishDictionaryDraftCommand {
@@ -253,16 +257,16 @@ public final class PushProjectDictionaryContracts {
             versionId = Objects.requireNonNull(versionId, "versionId");
             if (expectedRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Expected revision must be positive"
+                    "Expected revision must be positive"
                 );
             }
             idempotencyKeyHash = digest(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             requestFingerprint = digest(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
             actorId = required(actorId, "actorId", 255);
             occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
@@ -270,12 +274,12 @@ public final class PushProjectDictionaryContracts {
     }
 
     public static List<DictionaryEntry> normalizedEntries(
-            List<DictionaryEntry> values
+        List<DictionaryEntry> values
     ) {
         if (values == null || values.size() > MAX_ENTRIES
-                || values.stream().anyMatch(Objects::isNull)) {
+            || values.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException(
-                    "Dictionary entries are invalid or exceed the limit"
+                "Dictionary entries are invalid or exceed the limit"
             );
         }
         List<DictionaryEntry> copy = List.copyOf(values);
@@ -283,9 +287,9 @@ public final class PushProjectDictionaryContracts {
         Set<String> terms = new HashSet<>();
         for (DictionaryEntry entry : copy) {
             if (!ids.add(entry.entryId())
-                    || !terms.add(entry.term().toLowerCase(Locale.ROOT))) {
+                || !terms.add(entry.term().toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException(
-                        "Dictionary entries must have unique ids and terms"
+                    "Dictionary entries must have unique ids and terms"
                 );
             }
         }
@@ -297,9 +301,9 @@ public final class PushProjectDictionaryContracts {
     }
 
     private static String required(
-            String value,
-            String field,
-            int maximum
+        String value,
+        String field,
+        int maximum
     ) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(field + " is required");
@@ -312,9 +316,9 @@ public final class PushProjectDictionaryContracts {
     }
 
     private static String optional(
-            String value,
-            String field,
-            int maximum
+        String value,
+        String field,
+        int maximum
     ) {
         if (value == null || value.isBlank()) {
             return null;
@@ -328,7 +332,7 @@ public final class PushProjectDictionaryContracts {
 
     private static String digest(String value, String field) {
         String normalized = required(value, field, 64)
-                .toLowerCase(Locale.ROOT);
+            .toLowerCase(Locale.ROOT);
         if (!normalized.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(field + " must be sha256");
         }

@@ -11,19 +11,21 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
-/** Owns run admission and source-availability reads. */
+/**
+ * Owns run admission and source-availability reads.
+ */
 public interface PushRunRepositoryPort {
 
     Mono<Run> insertDraft(Run draft, long sourceBytes);
 
     default Mono<Run> insertDraft(
-            Run draft,
-            long sourceBytes,
-            String auditApiVersion
+        Run draft,
+        long sourceBytes,
+        String auditApiVersion
     ) {
         if (!"V1".equals(auditApiVersion)) {
             return Mono.error(new UnsupportedOperationException(
-                    "Versioned Push audit upload is not supported"
+                "Versioned Push audit upload is not supported"
             ));
         }
         return insertDraft(draft, sourceBytes);
@@ -36,8 +38,8 @@ public interface PushRunRepositoryPort {
      * uploaded. The value is one of {@code V1} or {@code V3}.
      */
     default Mono<String> findAuditApiVersion(
-            UUID projectId,
-            UUID runId
+        UUID projectId,
+        UUID runId
     ) {
         return Mono.empty();
     }
@@ -47,7 +49,7 @@ public interface PushRunRepositoryPort {
     Mono<PublishedProfile> findPublishedProfile(UUID projectId, UUID profileId);
 
     default Flux<EvaluationProfileOption> listPublishedProfiles(
-            UUID projectId
+        UUID projectId
     ) {
         return Flux.empty();
     }
@@ -55,17 +57,17 @@ public interface PushRunRepositoryPort {
     Mono<Run> start(StartCommit commit);
 
     default Mono<Run> findRescoreByIdempotency(
-            UUID projectId,
-            String ownerId,
-            UUID parentRunId,
-            String idempotencyKeyHash
+        UUID projectId,
+        String ownerId,
+        UUID parentRunId,
+        String idempotencyKeyHash
     ) {
         return Mono.empty();
     }
 
     default Mono<Run> rescore(RescoreCommit commit) {
         return Mono.error(new UnsupportedOperationException(
-                "Full-batch rescore is not supported"
+            "Full-batch rescore is not supported"
         ));
     }
 }

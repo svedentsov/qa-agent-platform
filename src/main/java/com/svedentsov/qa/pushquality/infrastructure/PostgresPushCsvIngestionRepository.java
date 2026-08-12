@@ -2,15 +2,15 @@ package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.pushquality.application.port.ingestion.PushIngestionRepositoryPort;
 import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.IngestionArtifactBatch;
+import com.svedentsov.qa.pushquality.application.port.ingestion.PushIngestionRepositoryPort;
+import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestedRow;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestionContext;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
 import io.r2dbc.postgresql.codec.Json;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;

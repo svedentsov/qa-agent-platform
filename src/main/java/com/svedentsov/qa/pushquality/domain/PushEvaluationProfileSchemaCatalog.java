@@ -3,7 +3,9 @@ package com.svedentsov.qa.pushquality.domain;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Single profile schema used by the configurable evaluator runtime. */
+/**
+ * Single profile schema used by the configurable evaluator runtime.
+ */
 public final class PushEvaluationProfileSchemaCatalog {
 
     public static final String CURRENT = "push-evaluation-profile-v1";
@@ -17,15 +19,15 @@ public final class PushEvaluationProfileSchemaCatalog {
             return Optional.empty();
         }
         return CURRENT.equals(schemaVersion.trim())
-                ? Optional.of(DEFINITION)
-                : Optional.empty();
+            ? Optional.of(DEFINITION)
+            : Optional.empty();
     }
 
     public static Definition require(String schemaVersion) {
         return find(schemaVersion).orElseThrow(() ->
-                new IllegalArgumentException(
-                        "Unsupported profile schema version"
-                ));
+            new IllegalArgumentException(
+                "Unsupported profile schema version"
+            ));
     }
 
     public static boolean managed(String schemaVersion) {
@@ -36,12 +38,12 @@ public final class PushEvaluationProfileSchemaCatalog {
 
         public Definition {
             schemaVersion = Objects.requireNonNull(
-                    schemaVersion,
-                    "schemaVersion"
+                schemaVersion,
+                "schemaVersion"
             );
             if (!CURRENT.equals(schemaVersion)) {
                 throw new IllegalArgumentException(
-                        "Unsupported profile schema version"
+                    "Unsupported profile schema version"
                 );
             }
         }

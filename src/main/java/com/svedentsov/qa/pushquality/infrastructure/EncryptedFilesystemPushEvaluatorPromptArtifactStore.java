@@ -1,8 +1,6 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptArtifactPort;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptArtifactPort.EvaluatorPromptArtifactCoordinate;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptArtifactPort.StoredEvaluatorPromptArtifact;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -10,11 +8,7 @@ import reactor.core.scheduler.Schedulers;
 import javax.crypto.Cipher;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.*;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;

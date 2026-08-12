@@ -3,7 +3,6 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushAgentOpsPublicationPort;
-import com.svedentsov.qa.pushquality.application.PushAgentOpsPublicationPort.ClaimedPublication;
 import com.svedentsov.qa.pushquality.application.PushAgentOpsScorecardAdapter;
 import com.svedentsov.qa.pushquality.application.PushAgentOpsScorecardAdapter.CanonicalRunDecision;
 import com.svedentsov.qa.pushquality.application.PushAgentOpsScorecardAdapter.ScorecardProjection;
@@ -20,11 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Fenced publisher from the Push transactional outbox into AgentOps.

@@ -8,12 +8,13 @@ import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.MoveEvaluatorPromptProductionLabelCommand;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.StoredEvaluatorPromptVersion;
 import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.StoredEvaluatorPromptDefinition;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort.StoredTemplateVersion;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.EvaluatorPromptSource;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.EvaluatorPromptVersionHistory;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.EvaluatorPromptVersionSummary;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.EvaluatorPromptVersionView;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelBinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelBindingMode;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.PromptVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
@@ -69,6 +70,7 @@ public final class PushEvaluatorPromptVersionService {
     private PushEvaluatorDefinitionCatalogPort definitionCatalog =
         projectId -> reactor.core.publisher.Flux.empty();
     private PushEvaluatorSeedProvisioner seedProvisioner;
+    private PushEvaluatorTemplatePort templatePort;
 
     @Autowired
     public PushEvaluatorPromptVersionService(
@@ -109,6 +111,11 @@ public final class PushEvaluatorPromptVersionService {
             seedProvisioner,
             "seedProvisioner"
         );
+    }
+
+    @Autowired(required = false)
+    void setTemplatePort(PushEvaluatorTemplatePort templatePort) {
+        this.templatePort = Objects.requireNonNull(templatePort, "templatePort");
     }
 
     public Mono<EvaluatorPromptVersionHistory> history(
@@ -156,6 +163,25 @@ public final class PushEvaluatorPromptVersionService {
         ModelConfiguration modelConfiguration,
         RuntimeConfiguration runtimeConfiguration
     ) {
+        return update(
+            projectId, evaluatorCode, baseVersionId, ifMatch,
+            idempotencyKey, promptTemplate, modelBinding,
+            modelConfiguration, runtimeConfiguration, null
+        );
+    }
+
+    private Mono<EvaluatorPromptVersionView> update(
+        UUID projectId,
+        String evaluatorCode,
+        UUID baseVersionId,
+        String ifMatch,
+        String idempotencyKey,
+        String promptTemplate,
+        ModelBinding modelBinding,
+        ModelConfiguration modelConfiguration,
+        RuntimeConfiguration runtimeConfiguration,
+        UUID sourceTemplateVersionId
+    ) {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(baseVersionId, "baseVersionId");
         Objects.requireNonNull(promptTemplate, "promptTemplate");
@@ -193,7 +219,8 @@ public final class PushEvaluatorPromptVersionService {
                         promptDigest,
                         modelBinding,
                         modelConfiguration,
-                        runtimeConfiguration
+                        runtimeConfiguration,
+                        sourceTemplateVersionId
                     );
                     EvaluatorPromptUpdateReplayQuery replay =
                         new EvaluatorPromptUpdateReplayQuery(
@@ -227,6 +254,7 @@ public final class PushEvaluatorPromptVersionService {
                                     modelBinding,
                                     modelConfiguration,
                                     runtimeConfiguration,
+                                    sourceTemplateVersionId,
                                     keyHash,
                                     requestFingerprint,
                                     replay
@@ -254,6 +282,24 @@ public final class PushEvaluatorPromptVersionService {
         ModelBinding modelBinding,
         ModelConfiguration modelConfiguration,
         RuntimeConfiguration runtimeConfiguration
+    ) {
+        return createInitial(
+            projectId, evaluatorCode, ifMatch, idempotencyKey,
+            promptTemplate, modelBinding, modelConfiguration,
+            runtimeConfiguration, null
+        );
+    }
+
+    private Mono<EvaluatorPromptVersionView> createInitial(
+        UUID projectId,
+        String evaluatorCode,
+        String ifMatch,
+        String idempotencyKey,
+        String promptTemplate,
+        ModelBinding modelBinding,
+        ModelConfiguration modelConfiguration,
+        RuntimeConfiguration runtimeConfiguration,
+        UUID sourceTemplateVersionId
     ) {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(promptTemplate, "promptTemplate");
@@ -310,6 +356,9 @@ public final class PushEvaluatorPromptVersionService {
                             .maxOutputTokens() + "\n"
                             + runtimeFingerprint(
                             runtimeConfiguration
+                        ) + "\n" + Objects.toString(
+                            sourceTemplateVersionId,
+                            "-"
                         )
                     );
                     EvaluatorPromptUpdateReplayQuery replay =
@@ -368,6 +417,7 @@ public final class PushEvaluatorPromptVersionService {
                                         modelBinding,
                                         modelConfiguration,
                                         runtimeConfiguration,
+                                        sourceTemplateVersionId,
                                         keyHash,
                                         requestFingerprint,
                                         replay
@@ -379,6 +429,88 @@ public final class PushEvaluatorPromptVersionService {
                         (byte) 0
                     ));
                 }));
+    }
+
+    /**
+     * Creates the next immutable project prompt directly from one exact,
+     * production global-template version. Existing project versions and profile
+     * bindings remain untouched; provenance is persisted on the new version.
+     */
+    public Mono<EvaluatorPromptVersionView> importTemplateVersion(
+        UUID projectId,
+        String evaluatorCode,
+        UUID templateVersionId,
+        UUID baseVersionId,
+        String ifMatch,
+        String idempotencyKey
+    ) {
+        String code = evaluatorCode(evaluatorCode);
+        Objects.requireNonNull(templateVersionId, "templateVersionId");
+        PushEvaluatorTemplatePort templateStore = templatePort;
+        if (templateStore == null) {
+            return Mono.error(new IllegalStateException(
+                "Evaluator template storage is unavailable"
+            ));
+        }
+        return authorizePrompt(projectId)
+            .then(templateStore.findVersion(code, templateVersionId))
+            .switchIfEmpty(notFound())
+            .flatMap(template -> validateImportTemplate(
+                projectId,
+                code,
+                template
+            ).then(baseVersionId == null
+                ? createInitial(
+                projectId,
+                code,
+                ifMatch,
+                idempotencyKey,
+                template.compiledPrompt(),
+                new ModelBinding(
+                    ModelBindingMode.PROJECT_DEFAULT,
+                    null,
+                    compiler.protection(
+                        CONFIGURABLE_EVALUATOR_EXECUTE
+                    ).modelBindingVersion()
+                ),
+                template.modelConfiguration(),
+                template.runtimeConfiguration(),
+                template.versionId()
+            )
+                : prompt(projectId, code, baseVersionId)
+                .flatMap(base -> update(
+                    projectId,
+                    code,
+                    baseVersionId,
+                    ifMatch,
+                    idempotencyKey,
+                    template.compiledPrompt(),
+                    base.modelBinding(),
+                    template.modelConfiguration(),
+                    template.runtimeConfiguration(),
+                    template.versionId()
+                ))));
+    }
+
+    private Mono<Void> validateImportTemplate(
+        UUID projectId,
+        String evaluatorCode,
+        StoredTemplateVersion template
+    ) {
+        if (!template.production()
+            || template.definition().lifecycleState() != LifecycleState.ACTIVE) {
+            return Mono.error(new PushQualityFailure(
+                FailureKind.CONFLICT,
+                "PUSH_EVALUATOR_TEMPLATE_NOT_PRODUCTION"
+            ));
+        }
+        return resolvePromptRule(projectId, evaluatorCode)
+            .flatMap(rule -> rule.familyCode().equals(
+                template.definition().familyCode()
+            ) ? Mono.empty() : Mono.error(new PushQualityFailure(
+                FailureKind.CONFLICT,
+                "PUSH_EVALUATOR_TEMPLATE_FAMILY_MISMATCH"
+            )));
     }
 
     private Mono<Void> ensureSeed(UUID projectId) {
@@ -439,6 +571,7 @@ public final class PushEvaluatorPromptVersionService {
         ModelBinding modelBinding,
         ModelConfiguration modelConfiguration,
         RuntimeConfiguration runtimeConfiguration,
+        UUID sourceTemplateVersionId,
         String keyHash,
         String requestFingerprint,
         EvaluatorPromptUpdateReplayQuery replay
@@ -474,6 +607,7 @@ public final class PushEvaluatorPromptVersionService {
                             modelBinding,
                             modelConfiguration,
                             runtimeConfiguration,
+                            sourceTemplateVersionId,
                             actorId,
                             clock.instant(),
                             keyHash,
@@ -537,8 +671,6 @@ public final class PushEvaluatorPromptVersionService {
                                 version.version(),
                                 version.baseVersionId(),
                                 version.sourceTemplateVersionId(),
-                                EvaluatorPromptSource.STORED_VERSION,
-                                null,
                                 promptTemplate,
                                 version.promptDigest(),
                                 version.qualityState(),
@@ -776,7 +908,8 @@ public final class PushEvaluatorPromptVersionService {
         String promptDigest,
         ModelBinding modelBinding,
         ModelConfiguration modelConfiguration,
-        RuntimeConfiguration runtimeConfiguration
+        RuntimeConfiguration runtimeConfiguration,
+        UUID sourceTemplateVersionId
     ) {
         return hash("UPDATE_PUSH_EVALUATOR_PROMPT_V1\n"
             + projectId + "\n"
@@ -789,7 +922,8 @@ public final class PushEvaluatorPromptVersionService {
             + modelBinding.bindingVersion() + "\n"
             + modelConfiguration.temperature().toPlainString() + "\n"
             + modelConfiguration.maxOutputTokens() + "\n"
-            + runtimeFingerprint(runtimeConfiguration));
+            + runtimeFingerprint(runtimeConfiguration) + "\n"
+            + Objects.toString(sourceTemplateVersionId, "-"));
     }
 
     private static String runtimeFingerprint(

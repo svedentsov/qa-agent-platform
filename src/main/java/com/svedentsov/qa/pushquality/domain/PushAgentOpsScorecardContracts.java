@@ -16,17 +16,17 @@ public final class PushAgentOpsScorecardContracts {
     }
 
     public record Scorecard(
-            UUID modelVersionId,
-            UUID projectId,
-            UUID runId,
-            BigDecimal totalScore,
-            String verdict,
-            List<Metric> metrics,
-            List<HardGate> hardGates,
-            BatchAggregates batchAggregates,
-            Lineage lineage,
-            RelatedAlert relatedAlert,
-            Instant calculatedAt
+        UUID modelVersionId,
+        UUID projectId,
+        UUID runId,
+        BigDecimal totalScore,
+        String verdict,
+        List<Metric> metrics,
+        List<HardGate> hardGates,
+        BatchAggregates batchAggregates,
+        Lineage lineage,
+        RelatedAlert relatedAlert,
+        Instant calculatedAt
     ) {
 
         public Scorecard {
@@ -42,7 +42,7 @@ public final class PushAgentOpsScorecardContracts {
             Objects.requireNonNull(calculatedAt, "calculatedAt");
             if (metrics.isEmpty()) {
                 throw new IllegalArgumentException(
-                        "scorecard metrics are required"
+                    "scorecard metrics are required"
                 );
             }
         }
@@ -54,57 +54,57 @@ public final class PushAgentOpsScorecardContracts {
      * denominator so AgentOps never has to infer or average them.
      */
     public record BatchAggregates(
-            int totalRows,
-            int partialFailureCount,
-            List<AggregateRate> rowVerdictRates,
-            List<AggregateRate> issueRates
+        int totalRows,
+        int partialFailureCount,
+        List<AggregateRate> rowVerdictRates,
+        List<AggregateRate> issueRates
     ) {
 
         public BatchAggregates {
             if (totalRows < 1
-                    || partialFailureCount < 0
-                    || partialFailureCount > totalRows) {
+                || partialFailureCount < 0
+                || partialFailureCount > totalRows) {
                 throw new IllegalArgumentException(
-                        "batch aggregate counters are invalid"
+                    "batch aggregate counters are invalid"
                 );
             }
             rowVerdictRates = List.copyOf(rowVerdictRates);
             issueRates = List.copyOf(issueRates);
             if (rowVerdictRates.isEmpty()
-                    || rowVerdictRates.stream()
-                    .anyMatch(rate -> rate.denominator() != totalRows)
-                    || rowVerdictRates.stream()
-                    .mapToLong(AggregateRate::count)
-                    .sum() != totalRows) {
+                || rowVerdictRates.stream()
+                .anyMatch(rate -> rate.denominator() != totalRows)
+                || rowVerdictRates.stream()
+                .mapToLong(AggregateRate::count)
+                .sum() != totalRows) {
                 throw new IllegalArgumentException(
-                        "row verdict aggregates are invalid"
+                    "row verdict aggregates are invalid"
                 );
             }
         }
     }
 
     public record AggregateRate(
-            String code,
-            long count,
-            long denominator,
-            String denominatorCode,
-            BigDecimal rate
+        String code,
+        long count,
+        long denominator,
+        String denominatorCode,
+        BigDecimal rate
     ) {
 
         public AggregateRate {
             code = required(code, "code");
             denominatorCode = required(
-                    denominatorCode,
-                    "denominatorCode"
+                denominatorCode,
+                "denominatorCode"
             );
             Objects.requireNonNull(rate, "rate");
             if (count < 0
-                    || denominator < 1
-                    || count > denominator
-                    || rate.signum() < 0
-                    || rate.compareTo(BigDecimal.ONE) > 0) {
+                || denominator < 1
+                || count > denominator
+                || rate.signum() < 0
+                || rate.compareTo(BigDecimal.ONE) > 0) {
                 throw new IllegalArgumentException(
-                        "aggregate rate is invalid"
+                    "aggregate rate is invalid"
                 );
             }
         }
@@ -115,55 +115,50 @@ public final class PushAgentOpsScorecardContracts {
      * Push Quality decision from AgentOps.
      */
     public record Lineage(
-            int profileVersion,
-            String ruleVersion,
-            String promptVersion,
-            String rubricVersion,
-            String modelCapabilityProfileVersion,
-            String modelFingerprint,
-            String recommendationPolicyVersion,
-            String sourceSha256,
-            String configFingerprint,
-            long decisionVersion,
-            UUID rootRunId,
-            UUID parentRunId
+        int profileVersion,
+        String ruleVersion,
+        String promptVersion,
+        String rubricVersion,
+        String modelCapabilityProfileVersion,
+        String modelFingerprint,
+        String sourceSha256,
+        String configFingerprint,
+        long decisionVersion,
+        UUID rootRunId,
+        UUID parentRunId
     ) {
 
         public Lineage {
             if (profileVersion < 1 || decisionVersion < 1) {
                 throw new IllegalArgumentException(
-                        "lineage versions must be positive"
+                    "lineage versions must be positive"
                 );
             }
             ruleVersion = required(ruleVersion, "ruleVersion");
             promptVersion = optional(promptVersion, "promptVersion");
             rubricVersion = optional(rubricVersion, "rubricVersion");
             modelCapabilityProfileVersion = optional(
-                    modelCapabilityProfileVersion,
-                    "modelCapabilityProfileVersion"
+                modelCapabilityProfileVersion,
+                "modelCapabilityProfileVersion"
             );
             modelFingerprint = optionalDigest(
-                    modelFingerprint,
-                    "modelFingerprint"
-            );
-            recommendationPolicyVersion = required(
-                    recommendationPolicyVersion,
-                    "recommendationPolicyVersion"
+                modelFingerprint,
+                "modelFingerprint"
             );
             sourceSha256 = digest(sourceSha256, "sourceSha256");
             configFingerprint = digest(
-                    configFingerprint,
-                    "configFingerprint"
+                configFingerprint,
+                "configFingerprint"
             );
             Objects.requireNonNull(rootRunId, "rootRunId");
         }
     }
 
     public record RelatedAlert(
-            UUID alertId,
-            String severity,
-            String status,
-            String detailsUrl
+        UUID alertId,
+        String severity,
+        String status,
+        String detailsUrl
     ) {
 
         public RelatedAlert {
@@ -175,17 +170,17 @@ public final class PushAgentOpsScorecardContracts {
     }
 
     public record Metric(
-            UUID metricId,
-            String metricCode,
-            String metricName,
-            String groupCode,
-            String groupName,
-            BigDecimal rawValue,
-            BigDecimal normalizedScore,
-            BigDecimal weightPercent,
-            BigDecimal contribution,
-            String status,
-            boolean hardGate
+        UUID metricId,
+        String metricCode,
+        String metricName,
+        String groupCode,
+        String groupName,
+        BigDecimal rawValue,
+        BigDecimal normalizedScore,
+        BigDecimal weightPercent,
+        BigDecimal contribution,
+        String status,
+        boolean hardGate
     ) {
 
         public Metric {
@@ -201,13 +196,13 @@ public final class PushAgentOpsScorecardContracts {
     }
 
     public record HardGate(
-            String metricCode,
-            String metricName,
-            String groupCode,
-            String groupName,
-            boolean passed,
-            String action,
-            String reason
+        String metricCode,
+        String metricName,
+        String groupCode,
+        String groupName,
+        boolean passed,
+        String action,
+        String reason
     ) {
 
         public HardGate {
@@ -222,8 +217,8 @@ public final class PushAgentOpsScorecardContracts {
 
     private static String required(String value, String field) {
         if (value == null
-                || value.isBlank()
-                || value.trim().length() > 500) {
+            || value.isBlank()
+            || value.trim().length() > 500) {
             throw new IllegalArgumentException(field + " is invalid");
         }
         return value.trim();

@@ -16,7 +16,9 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 
-/** Validates the persisted configurable form and produces its digest. */
+/**
+ * Validates the persisted configurable form and produces its digest.
+ */
 @Component
 public final class PushProfileDraftValidator {
 
@@ -26,14 +28,14 @@ public final class PushProfileDraftValidator {
     public PushProfileDraftValidator(ObjectMapper objectMapper) {
         Objects.requireNonNull(objectMapper, "objectMapper");
         this.canonicalMapper = objectMapper.copy()
-                .configure(
-                        MapperFeature.SORT_PROPERTIES_ALPHABETICALLY,
-                        true
-                )
-                .configure(
-                        SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS,
-                        true
-                );
+            .configure(
+                MapperFeature.SORT_PROPERTIES_ALPHABETICALLY,
+                true
+            )
+            .configure(
+                SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS,
+                true
+            );
     }
 
     public List<ValidationIssue> validate(ConfigurableProfileForm form) {
@@ -41,11 +43,11 @@ public final class PushProfileDraftValidator {
         List<ValidationIssue> issues = new ArrayList<>();
         if (form.evaluatorBindings().isEmpty()) {
             issues.add(new ValidationIssue(
-                    IssueSeverity.ERROR,
-                    "PROFILE_EVALUATORS_REQUIRED",
-                    "evaluatorBindings",
-                    "В профиле не выбрано ни одной проверки.",
-                    "Выберите проверки и их точные версии."
+                IssueSeverity.ERROR,
+                "PROFILE_EVALUATORS_REQUIRED",
+                "evaluatorBindings",
+                "В профиле не выбрано ни одной проверки.",
+                "Выберите проверки и их точные версии."
             ));
         }
         return List.copyOf(issues);
@@ -56,32 +58,32 @@ public final class PushProfileDraftValidator {
         try {
             byte[] canonical = canonicalMapper.writeValueAsBytes(form);
             byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(canonical);
+                .digest(canonical);
             return HexFormat.of().formatHex(digest);
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "Could not fingerprint profile form",
-                    error
+                "Could not fingerprint profile form",
+                error
             );
         }
     }
 
     public String requestFingerprint(
-            String operation,
-            java.util.UUID draftId,
-            long revision
+        String operation,
+        java.util.UUID draftId,
+        long revision
     ) {
         String payload = operation + ':' + draftId + ':' + revision;
         try {
             return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(
-                            payload.getBytes(StandardCharsets.UTF_8)
-                    )
+                MessageDigest.getInstance("SHA-256").digest(
+                    payload.getBytes(StandardCharsets.UTF_8)
+                )
             );
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "Could not fingerprint profile command",
-                    error
+                "Could not fingerprint profile command",
+                error
             );
         }
     }

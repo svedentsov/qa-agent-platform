@@ -27,7 +27,7 @@ const formatTrendLabel = (timestamp: string, granularity: ObservabilityGranulari
   if (Number.isNaN(date.getTime())) {
     return '-';
   }
-  if (granularity === 'hour') {
+  if (granularity === '5m' || granularity === '15m' || granularity === 'hour') {
     return date.toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
   if (granularity === 'week') {

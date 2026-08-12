@@ -25,7 +25,7 @@ public interface PushSemanticEmbeddingPort {
     }
 
     List<EmbeddedContent> embed(
-            RuntimeProfile profile,
-            List<EmbeddingInput> inputs
+        RuntimeProfile profile,
+        List<EmbeddingInput> inputs
     );
 }

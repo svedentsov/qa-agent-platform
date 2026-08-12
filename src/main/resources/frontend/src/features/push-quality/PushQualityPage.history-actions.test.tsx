@@ -304,7 +304,7 @@ describe('PushQualityPage history actions and settings', () => {
     renderPage();
 
     const rangeButton = await screen.findByRole('button', {
-      name: 'Изменить количество отображаемых строк: 0-1 из 1 строк показано',
+      name: 'Изменить количество отображаемых строк: 1–1 из 1 строк показано',
     });
     fireEvent.click(rangeButton);
     expect(screen.queryByRole('menuitem', { name: '20 строк' })).toBeNull();
@@ -332,12 +332,6 @@ describe('PushQualityPage history actions and settings', () => {
     );
     renderPage();
 
-    const rangeButton = await screen.findByRole('button', {
-      name: 'Изменить количество отображаемых строк: 0-1 из 1 строк показано',
-    });
-    fireEvent.click(rangeButton);
-    fireEvent.click(screen.getByRole('menuitem', { name: '200 строк' }));
-
     expect(await screen.findByText(
       'Не удалось загрузить историю проверок.',
     )).toBeTruthy();
@@ -346,7 +340,7 @@ describe('PushQualityPage history actions and settings', () => {
     })).toBeTruthy();
 
     const recoveryRange = screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 0-0 из 0 строк показано',
+      name: 'Изменить количество отображаемых строк: 0 из 0 строк показано',
     });
     fireEvent.click(recoveryRange);
     fireEvent.click(screen.getByRole('menuitem', { name: '100 строк' }));
@@ -364,7 +358,7 @@ describe('PushQualityPage history actions and settings', () => {
     await openRunTab('Строки файла');
 
     const rangeButton = await screen.findByRole('button', {
-      name: /0-0.*0/,
+      name: /0 из 0/,
     });
     fireEvent.click(rangeButton);
     expect(screen.queryByRole('menuitem', { name: '20 строк' })).toBeNull();
@@ -390,6 +384,11 @@ describe('PushQualityPage history actions and settings', () => {
     const columnSettingsButton = await screen.findByRole('button', {
       name: 'Настройка колонок: 11 из 12',
     });
+    const refreshButton = screen.getByRole('button', {
+      name: 'Обновить',
+    });
+    expect(refreshButton.compareDocumentPosition(columnSettingsButton)
+      & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.queryByRole('columnheader', {
       name: 'Тип',
       exact: true,
@@ -470,7 +469,7 @@ describe('PushQualityPage history actions and settings', () => {
         columns?: Array<{ key: string; visible: boolean; order: number }>;
       };
       expect(stored.columns?.find(column => column.key === 'totalScore'))
-        .toMatchObject({ visible: false, order: 11 });
+        .toMatchObject({ visible: false, order: 5 });
     });
 
     firstView.unmount();
@@ -524,17 +523,17 @@ describe('PushQualityPage history actions and settings', () => {
         expect.objectContaining({
           key: 'createdAt',
           visible: true,
-          order: 4,
+          order: 9,
         }),
         expect.objectContaining({
           key: 'updatedAt',
           visible: true,
-          order: 5,
+          order: 10,
         }),
         expect.objectContaining({
           key: 'totalScore',
           visible: true,
-          order: 11,
+          order: 5,
         }),
       ]));
     });

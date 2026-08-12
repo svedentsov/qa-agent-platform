@@ -1162,7 +1162,6 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                 "3".repeat(64),
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
-                "configured-evaluator-recommendations-v1",
                 PushSemanticBatchSanitizer.VERSION,
                 "content-only-v1"
         );
@@ -1179,7 +1178,6 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                 "3".repeat(64),
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
-                "push-remediation-v1",
                 PushSemanticBatchSanitizer.VERSION,
                 "content-only-v1"
         );

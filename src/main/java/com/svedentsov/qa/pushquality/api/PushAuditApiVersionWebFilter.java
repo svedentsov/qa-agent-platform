@@ -34,13 +34,33 @@ import static com.svedentsov.qa.pushquality.application.PushAuditTransportVersio
 @Order(3)
 public final class PushAuditApiVersionWebFilter implements WebFilter {
 
-    public static final String PROBLEM_TYPE =
-        "urn:qa-agent-platform:push-quality:upgrade-required";
+    public static final String PROBLEM_TYPE = "urn:qa-agent-platform:push-quality:upgrade-required";
+    private static final String UUID_PATH =
+        "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-"
+            + "[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+            + "[0-9a-fA-F]{12}";
+    private static final String V1_RUN_SURFACE =
+        "(?:"
+            + ""
+            + "|/(?:preview|source|start|cancel|retry|rescore|"
+            + "score-explanation|dashboard)"
+            + "|/export(?:/summary)?"
+            + "|/exports(?:/" + UUID_PATH + "(?:/download)?)?"
+            + "|/rows(?:/" + UUID_PATH
+            + "(?:/corrected-runs"
+            + "|/evaluations(?:/" + UUID_PATH
+            + "(?:/(?:retry|review)"
+            + "|/semantic-attempts/" + UUID_PATH + "/exchange"
+            + ")?"
+            + ")?"
+            + ")?"
+            + ")?"
+            + ")";
     private static final Pattern V1_RUN = Pattern.compile(
         "^/api/v1/push-evaluations/"
-            + "([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-"
-            + "[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
-            + "[0-9a-fA-F]{12})(?:/.*)?$"
+            + "(" + UUID_PATH + ")"
+            + V1_RUN_SURFACE
+            + "$"
     );
     private static final Pattern V1_COMPARE = Pattern.compile(
         "^/api/v1/projects/"

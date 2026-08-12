@@ -281,7 +281,7 @@ export type PushScoreExplanationV1 = {
   llmTraceAccess: boolean;
 };
 
-export type PushSemanticTaskTypeV1 = "CLAIM_EXTRACT" | "LANGUAGE_RELATION_EVALUATE" | "TONE_SAFETY_CLASSIFY" | "CONFIGURABLE_EVALUATOR_EXECUTE" | "FINDING_VERIFY" | "REMEDIATION_PLAN";
+export type PushSemanticTaskTypeV1 = "CLAIM_EXTRACT" | "LANGUAGE_RELATION_EVALUATE" | "TONE_SAFETY_CLASSIFY" | "CONFIGURABLE_EVALUATOR_EXECUTE" | "FINDING_VERIFY";
 
 export type PushTraceContentStateV1 = "AVAILABLE" | "NOT_PRODUCED" | "EXPIRED" | "UNAVAILABLE";
 
@@ -482,6 +482,7 @@ export type PushEvaluatorVersionRefV1 = {
   policyDigest: string;
   evaluatorCode: string;
   evaluatorVersionId: string | null;
+  sourceTemplateVersionId: string | null;
   definitionDigest: string;
 };
 
@@ -586,7 +587,6 @@ export type PushEvaluatorImplementationV1 = {
   semanticTaskType: string;
   promptView: string;
   executableCodeExposed: false;
-  rulePromptCard?: PushEvaluatorRulePromptCardSummaryV1;
 };
 
 export type PushEvaluatorSecurityDisclosureV1 = {
@@ -641,22 +641,6 @@ export type PushEvaluatorUsageV1 = {
   rows: Array<PushEvaluatorUsageRowV1>;
 };
 
-export type PushEvaluatorRulePromptCardSummaryV1 = {
-  cardVersion: string;
-  cardDigest: string;
-  promptCompilerVersion: string;
-  developmentExampleSetDigest: string;
-  objective: string;
-  applicability: Array<string>;
-  violationCriteria: Array<string>;
-  compliantCriteria: Array<string>;
-  exclusions: Array<string>;
-  exceptions: Array<string>;
-  requiredContext: Array<string>;
-  missingContextOutcome: PushEvaluatorMissingContextOutcomeV1;
-  developmentExampleCount: number;
-};
-
 export type PushEvaluatorPromptModelBindingV1 = {
   mode: "PROJECT_DEFAULT" | "PINNED";
   modelRef?: string | null;
@@ -691,14 +675,12 @@ export type PushEvaluatorPromptVersionV1 = {
   projectId: string;
   evaluatorCode: string;
   familyCode: string;
-  taskType: "CLAIM_EXTRACT" | "LANGUAGE_RELATION_EVALUATE" | "TONE_SAFETY_CLASSIFY" | "FINDING_VERIFY" | "REMEDIATION_PLAN" | "CONFIGURABLE_EVALUATOR_EXECUTE";
+  taskType: "CLAIM_EXTRACT" | "LANGUAGE_RELATION_EVALUATE" | "TONE_SAFETY_CLASSIFY" | "FINDING_VERIFY" | "CONFIGURABLE_EVALUATOR_EXECUTE";
   definitionRevision: number;
   evaluatorVersionId: string;
   version: number;
   baseVersionId: string | null;
   sourceTemplateVersionId: string | null;
-  source: "PACKAGED_BUILT_IN" | "STORED_VERSION";
-  builtInVersion: string | null;
   promptTemplate: string;
   promptDigest: string;
   qualityState: "NEEDS_CHECK" | "DEVELOPMENT_PASSED" | "CALIBRATED";
@@ -1006,12 +988,7 @@ export type PushProfileScoreBinding = {
   reducerVersion: string;
   formulaCode: string;
   weights: {
-  CLAIM_EXTRACT: number;
-  LANGUAGE_RELATION_EVALUATE: number;
-  TONE_SAFETY_CLASSIFY: number;
-  CONFIGURABLE_EVALUATOR_EXECUTE: number;
-  FINDING_VERIFY: number;
-  REMEDIATION_PLAN: number;
+  [key: string]: number;
 };
   rowThreshold: number;
   batchThreshold: number;
@@ -1261,6 +1238,11 @@ export type PushEvaluatorTemplateRendererConfigurationV1 = {
   missingContextDecisions: PushEvaluatorTemplateMissingContextDecisionsV1;
 };
 
+export type ImportPushEvaluatorTemplateVersionRequestV1 = {
+  templateVersionId: string;
+  baseEvaluatorVersionId?: string | null;
+};
+
 export const PUSH_QUALITY_AUDIT_OPERATIONS = {
   "activatePushEvaluatorDefinition": {
     "method": "POST",
@@ -1358,12 +1340,6 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": null,
     "responseMediaType": "text/plain"
   },
-  "downloadPushStructuredRemediationsV1": {
-    "method": "GET",
-    "path": "/api/v1/push-evaluations/{runId}/export/structured-remediations",
-    "requestMediaType": null,
-    "responseMediaType": "application/json"
-  },
   "getPushEvaluationDashboardV1": {
     "method": "GET",
     "path": "/api/v1/push-evaluations/{runId}/dashboard",
@@ -1458,6 +1434,12 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "method": "GET",
     "path": "/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/semantic-attempts/{stageAttemptId}/exchange",
     "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "importPushEvaluatorTemplateVersion": {
+    "method": "POST",
+    "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/template-imports",
+    "requestMediaType": "application/json",
     "responseMediaType": "application/json"
   },
   "listPushEvaluationHistoryV1": {

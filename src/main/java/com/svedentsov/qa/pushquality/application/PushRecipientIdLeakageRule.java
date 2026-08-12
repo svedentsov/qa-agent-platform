@@ -45,49 +45,48 @@ public final class PushRecipientIdLeakageRule implements PushDeterministicRule {
         }
         List<RuleEvidence> evidence = new ArrayList<>();
         collect(
-                probe,
-                context.content().title(),
-                ContentField.TITLE,
-                evidence
+            probe,
+            context.content().title(),
+            ContentField.TITLE,
+            evidence
         );
         collect(
-                probe,
-                context.content().description(),
-                ContentField.DESCRIPTION,
-                evidence
+            probe,
+            context.content().description(),
+            ContentField.DESCRIPTION,
+            evidence
         );
         if (evidence.isEmpty()) {
             return List.of();
         }
         return List.of(new RuleFinding(
-                CODE,
-                VERSION,
-                Severity.CRITICAL,
-                true,
-                false,
-                List.copyOf(evidence),
-                "REMOVE_RECIPIENT_IDENTIFIER",
-                Map.of("occurrenceCount", evidence.size())
+            CODE,
+            VERSION,
+            Severity.CRITICAL,
+            true,
+            false,
+            List.copyOf(evidence),
+            Map.of("occurrenceCount", evidence.size())
         ));
     }
 
     private static void collect(
-            RecipientLeakProbe probe,
-            String content,
-            ContentField field,
-            List<RuleEvidence> target
+        RecipientLeakProbe probe,
+        String content,
+        ContentField field,
+        List<RuleEvidence> target
     ) {
         for (RecipientLeakProbe.Occurrence occurrence : probe.findIn(content)) {
             String excerpt = substringByCodePoints(
-                    content,
-                    occurrence.startCodePoint(),
-                    occurrence.endCodePoint()
+                content,
+                occurrence.startCodePoint(),
+                occurrence.endCodePoint()
             );
             target.add(new RuleEvidence(
-                    field,
-                    occurrence.startCodePoint(),
-                    occurrence.endCodePoint(),
-                    sha256(excerpt)
+                field,
+                occurrence.startCodePoint(),
+                occurrence.endCodePoint(),
+                sha256(excerpt)
             ));
         }
     }
@@ -101,7 +100,7 @@ public final class PushRecipientIdLeakageRule implements PushDeterministicRule {
     private static String sha256(String value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+                .digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception exception) {
             throw new IllegalStateException("Could not hash recipient leakage evidence", exception);
         }

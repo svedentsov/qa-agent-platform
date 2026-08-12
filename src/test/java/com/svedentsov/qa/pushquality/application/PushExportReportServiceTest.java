@@ -123,15 +123,12 @@ class PushExportReportServiceTest {
                 "[]",
                 List.of(),
                 null,
-                "[]",
-                List.of(),
-                null,
                 false,
                 1,
                 "rules-v1",
                 null,
                 null,
-                "recommend-v1"
+                null
         );
     }
 

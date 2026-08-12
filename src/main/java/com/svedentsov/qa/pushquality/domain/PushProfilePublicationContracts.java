@@ -29,8 +29,7 @@ import static com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.P
  */
 public final class PushProfilePublicationContracts {
 
-    public static final String SNAPSHOT_VERSION =
-            "push-profile-publication-snapshot-v1";
+    public static final String SNAPSHOT_VERSION = "push-profile-publication-snapshot-v1";
     private static final Pattern SHA_256 = Pattern.compile("[0-9a-f]{64}");
 
     private PushProfilePublicationContracts() {
@@ -49,15 +48,15 @@ public final class PushProfilePublicationContracts {
     }
 
     public record PolicyBinding(
-            String policyId,
-            String policyVersion,
-            String locale,
-            String policyStatus,
-            String sourceDigest,
-            String sourceCoverageDigest,
-            String policyDigest,
-            String ruleCatalogDigest,
-            ReferenceVersions referenceVersions
+        String policyId,
+        String policyVersion,
+        String locale,
+        String policyStatus,
+        String sourceDigest,
+        String sourceCoverageDigest,
+        String policyDigest,
+        String ruleCatalogDigest,
+        ReferenceVersions referenceVersions
     ) {
 
         public PolicyBinding {
@@ -67,123 +66,127 @@ public final class PushProfilePublicationContracts {
             policyStatus = bounded(policyStatus, "policyStatus", 80);
             sourceDigest = hash(sourceDigest, "sourceDigest");
             sourceCoverageDigest = hash(
-                    sourceCoverageDigest,
-                    "sourceCoverageDigest"
+                sourceCoverageDigest,
+                "sourceCoverageDigest"
             );
             policyDigest = hash(policyDigest, "policyDigest");
             ruleCatalogDigest = hash(
-                    ruleCatalogDigest,
-                    "ruleCatalogDigest"
+                ruleCatalogDigest,
+                "ruleCatalogDigest"
             );
             referenceVersions = Objects.requireNonNull(
-                    referenceVersions,
-                    "referenceVersions"
+                referenceVersions,
+                "referenceVersions"
             );
         }
     }
 
-    /** Server-owned equal-weight score policy for the selected evaluators. */
+    /**
+     * Server-owned equal-weight score policy for the selected evaluators.
+     */
     public record ScoreBinding(
-            String definitionVersion,
-            String definitionDigest,
-            String reducerVersion,
-            String formulaCode,
-            String scorePolicyVersion,
-            String scorePolicyDigest,
-            Map<String, Integer> weights,
-            int rowThreshold,
-            int batchThreshold,
-            String reaction
+        String definitionVersion,
+        String definitionDigest,
+        String reducerVersion,
+        String formulaCode,
+        String scorePolicyVersion,
+        String scorePolicyDigest,
+        Map<String, Integer> weights,
+        int rowThreshold,
+        int batchThreshold,
+        String reaction
     ) {
 
         public ScoreBinding {
             definitionVersion = bounded(
-                    definitionVersion,
-                    "definitionVersion",
-                    160
+                definitionVersion,
+                "definitionVersion",
+                160
             );
             definitionDigest = hash(
-                    definitionDigest,
-                    "definitionDigest"
+                definitionDigest,
+                "definitionDigest"
             );
             reducerVersion = bounded(
-                    reducerVersion,
-                    "reducerVersion",
-                    160
+                reducerVersion,
+                "reducerVersion",
+                160
             );
             formulaCode = machineCode(formulaCode, "formulaCode");
             scorePolicyVersion = bounded(
-                    scorePolicyVersion,
-                    "scorePolicyVersion",
-                    160
+                scorePolicyVersion,
+                "scorePolicyVersion",
+                160
             );
             scorePolicyDigest = hash(
-                    scorePolicyDigest,
-                    "scorePolicyDigest"
+                scorePolicyDigest,
+                "scorePolicyDigest"
             );
             Map<String, Integer> copy = new LinkedHashMap<>();
             Objects.requireNonNull(weights, "weights").forEach(
-                    (code, weight) -> copy.put(
-                            machineCode(code, "evaluatorCode"),
-                            weight
-                    )
+                (code, weight) -> copy.put(
+                    machineCode(code, "evaluatorCode"),
+                    weight
+                )
             );
             if (copy.isEmpty() || copy.values().stream().anyMatch(value ->
-                    value == null || value != 1)) {
+                value == null || value != 1)) {
                 throw new IllegalArgumentException(
-                        "Every selected evaluator must have equal weight"
+                    "Every selected evaluator must have equal weight"
                 );
             }
             if (rowThreshold < 0 || rowThreshold > 100
-                    || batchThreshold < 0 || batchThreshold > 100) {
+                || batchThreshold < 0 || batchThreshold > 100) {
                 throw new IllegalArgumentException(
-                        "Profile score thresholds are invalid"
+                    "Profile score thresholds are invalid"
                 );
             }
             reaction = bounded(reaction, "reaction", 24).toUpperCase();
             if (!"SHOW".equals(reaction)) {
                 throw new IllegalArgumentException(
-                        "Profile rollout reaction must be SHOW"
+                    "Profile rollout reaction must be SHOW"
                 );
             }
             weights = Map.copyOf(copy);
         }
     }
 
-    /** Server-compiled immutable atomic evaluator binding. */
+    /**
+     * Server-compiled immutable atomic evaluator binding.
+     */
     public record EvaluatorVersionBinding(
-            UUID evaluatorVersionId,
-            int evaluatorVersion,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String promptDigest,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            ModelBinding modelBinding,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String familyCode,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            Long definitionRevision
+        UUID evaluatorVersionId,
+        int evaluatorVersion,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String promptDigest,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        ModelBinding modelBinding,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String familyCode,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Long definitionRevision
     ) {
 
         public EvaluatorVersionBinding(
-                UUID evaluatorVersionId,
-                int evaluatorVersion,
-                String promptDigest,
-                ModelBinding modelBinding
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            String promptDigest,
+            ModelBinding modelBinding
         ) {
             this(evaluatorVersionId, evaluatorVersion, promptDigest,
-                    modelBinding, null, null);
+                modelBinding, null, null);
         }
 
         public EvaluatorVersionBinding {
             Objects.requireNonNull(evaluatorVersionId, "evaluatorVersionId");
             if (evaluatorVersion < 1) {
                 throw new IllegalArgumentException(
-                        "Evaluator version must be positive"
+                    "Evaluator version must be positive"
                 );
             }
             if ((promptDigest == null) != (modelBinding == null)) {
                 throw new IllegalArgumentException(
-                        "Evaluator prompt binding must be complete"
+                    "Evaluator prompt binding must be complete"
                 );
             }
             if (promptDigest != null) {
@@ -191,14 +194,14 @@ public final class PushProfilePublicationContracts {
             }
             if ((familyCode == null) != (definitionRevision == null)) {
                 throw new IllegalArgumentException(
-                        "Evaluator definition binding must be complete"
+                    "Evaluator definition binding must be complete"
                 );
             }
             if (familyCode != null) {
                 familyCode = machineCode(familyCode, "familyCode");
                 if (definitionRevision < 1) {
                     throw new IllegalArgumentException(
-                            "Evaluator definition revision must be positive"
+                        "Evaluator definition revision must be positive"
                     );
                 }
             }
@@ -213,105 +216,60 @@ public final class PushProfilePublicationContracts {
         }
     }
 
-    /** Server-compiled immutable atomic evaluator binding. */
+    /**
+     * Server-compiled immutable atomic evaluator binding.
+     */
     public record ResolvedEvaluator(
-            String evaluatorCode,
-            String policyVersion,
-            String definitionDigest,
-            String familyCode,
-            List<RuleMechanism> mechanisms,
-            StrictnessCode effectiveStrictness,
-            String resultContractVersion,
-            String implementationVersion,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String rulePromptCardVersion,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String rulePromptCardDigest,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String promptCompilerVersion,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            String developmentExampleSetDigest,
-            @JsonInclude(JsonInclude.Include.NON_NULL)
-            EvaluatorVersionBinding versionBinding
+        String evaluatorCode,
+        String policyVersion,
+        String definitionDigest,
+        String familyCode,
+        List<RuleMechanism> mechanisms,
+        StrictnessCode effectiveStrictness,
+        String resultContractVersion,
+        String implementationVersion,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        EvaluatorVersionBinding versionBinding
     ) {
 
         public ResolvedEvaluator {
             evaluatorCode = machineCode(evaluatorCode, "evaluatorCode");
             policyVersion = bounded(policyVersion, "policyVersion", 160);
             definitionDigest = hash(
-                    definitionDigest,
-                    "definitionDigest"
+                definitionDigest,
+                "definitionDigest"
             );
             familyCode = machineCode(familyCode, "familyCode");
             mechanisms = List.copyOf(Objects.requireNonNull(
-                    mechanisms,
-                    "mechanisms"
+                mechanisms,
+                "mechanisms"
             ));
             if (mechanisms.isEmpty()) {
                 throw new IllegalArgumentException(
-                        "Resolved evaluator mechanisms cannot be empty"
+                    "Resolved evaluator mechanisms cannot be empty"
                 );
             }
             effectiveStrictness = Objects.requireNonNull(
-                    effectiveStrictness,
-                    "effectiveStrictness"
+                effectiveStrictness,
+                "effectiveStrictness"
             );
             resultContractVersion = bounded(
-                    resultContractVersion,
-                    "resultContractVersion",
-                    160
+                resultContractVersion,
+                "resultContractVersion",
+                160
             );
             implementationVersion = bounded(
-                    implementationVersion,
-                    "implementationVersion",
-                    160
+                implementationVersion,
+                "implementationVersion",
+                160
             );
-            boolean noPromptCard = rulePromptCardVersion == null
-                    && rulePromptCardDigest == null
-                    && promptCompilerVersion == null
-                    && developmentExampleSetDigest == null;
-            boolean completePromptCard = rulePromptCardVersion != null
-                    && rulePromptCardDigest != null
-                    && promptCompilerVersion != null
-                    && developmentExampleSetDigest != null;
-            if (!noPromptCard && !completePromptCard) {
-                throw new IllegalArgumentException(
-                        "Resolved evaluator prompt-card lineage is incomplete"
-                );
-            }
-            if (completePromptCard) {
-                if (!mechanisms.contains(RuleMechanism.SEMANTIC)
-                        && !mechanisms.contains(RuleMechanism.HYBRID)) {
-                    throw new IllegalArgumentException(
-                            "Deterministic evaluator cannot bind a prompt card"
-                    );
-                }
-                rulePromptCardVersion = bounded(
-                        rulePromptCardVersion,
-                        "rulePromptCardVersion",
-                        160
-                );
-                rulePromptCardDigest = hash(
-                        rulePromptCardDigest,
-                        "rulePromptCardDigest"
-                );
-                promptCompilerVersion = bounded(
-                        promptCompilerVersion,
-                        "promptCompilerVersion",
-                        160
-                );
-                developmentExampleSetDigest = hash(
-                        developmentExampleSetDigest,
-                        "developmentExampleSetDigest"
-                );
-            }
             if (versionBinding != null) {
                 boolean promptBacked = mechanisms.contains(
-                        RuleMechanism.SEMANTIC
+                    RuleMechanism.SEMANTIC
                 ) || mechanisms.contains(RuleMechanism.HYBRID);
                 if (versionBinding.promptBacked() != promptBacked) {
                     throw new IllegalArgumentException(
-                            "Evaluator version binding mechanism mismatch"
+                        "Evaluator version binding mechanism mismatch"
                     );
                 }
             }
@@ -319,25 +277,27 @@ public final class PushProfilePublicationContracts {
 
     }
 
-    /** Canonical raw-text-free configuration frozen at publication. */
+    /**
+     * Canonical raw-text-free configuration frozen at publication.
+     */
     public record PublicationSnapshot(
-            String snapshotVersion,
-            String formSchemaVersion,
-            String profileSchemaVersion,
-            ConfigurableProfileForm form,
-            String formFingerprint,
-            PolicyBinding policy,
-            ScoreBinding score,
-            List<ResolvedEvaluator> resolvedEvaluators,
-            String snapshotFingerprint
+        String snapshotVersion,
+        String formSchemaVersion,
+        String profileSchemaVersion,
+        ConfigurableProfileForm form,
+        String formFingerprint,
+        PolicyBinding policy,
+        ScoreBinding score,
+        List<ResolvedEvaluator> resolvedEvaluators,
+        String snapshotFingerprint
     ) {
 
         public PublicationSnapshot {
             if (!SNAPSHOT_VERSION.equals(snapshotVersion)
-                    || !FORM_SCHEMA_VERSION.equals(formSchemaVersion)
-                    || !PROFILE_SCHEMA_VERSION.equals(profileSchemaVersion)) {
+                || !FORM_SCHEMA_VERSION.equals(formSchemaVersion)
+                || !PROFILE_SCHEMA_VERSION.equals(profileSchemaVersion)) {
                 throw new IllegalArgumentException(
-                        "Profile publication schema is invalid"
+                    "Profile publication schema is invalid"
                 );
             }
             form = Objects.requireNonNull(form, "form");
@@ -345,60 +305,60 @@ public final class PushProfilePublicationContracts {
             policy = Objects.requireNonNull(policy, "policy");
             score = Objects.requireNonNull(score, "score");
             resolvedEvaluators = List.copyOf(Objects.requireNonNull(
-                    resolvedEvaluators,
-                    "resolvedEvaluators"
+                resolvedEvaluators,
+                "resolvedEvaluators"
             ));
             List<String> resolvedCodes = resolvedEvaluators.stream()
-                    .map(ResolvedEvaluator::evaluatorCode)
-                    .toList();
+                .map(ResolvedEvaluator::evaluatorCode)
+                .toList();
             if (resolvedCodes.isEmpty()
-                    || new HashSet<>(resolvedCodes).size() != resolvedCodes.size()
-                    || resolvedEvaluators.stream().anyMatch(evaluator ->
-                    evaluator.versionBinding() == null)) {
+                || new HashSet<>(resolvedCodes).size() != resolvedCodes.size()
+                || resolvedEvaluators.stream().anyMatch(evaluator ->
+                evaluator.versionBinding() == null)) {
                 throw new IllegalArgumentException(
-                        "Publication evaluator version lineage is invalid"
+                    "Publication evaluator version lineage is invalid"
                 );
             }
             Map<String, UUID> selectedVersions = form.evaluatorBindings()
-                    .stream()
-                    .collect(java.util.stream.Collectors.toUnmodifiableMap(
-                            PushProfileCatalogContracts.EvaluatorSelection
-                                    ::evaluatorCode,
-                            PushProfileCatalogContracts.EvaluatorSelection
-                                    ::evaluatorVersionId
-                    ));
+                .stream()
+                .collect(java.util.stream.Collectors.toUnmodifiableMap(
+                    PushProfileCatalogContracts.EvaluatorSelection
+                        ::evaluatorCode,
+                    PushProfileCatalogContracts.EvaluatorSelection
+                        ::evaluatorVersionId
+                ));
             boolean exactEvaluatorVersions = selectedVersions.size()
-                    == resolvedEvaluators.size()
-                    && resolvedEvaluators.stream().allMatch(evaluator ->
-                    Objects.equals(
-                            selectedVersions.get(evaluator.evaluatorCode()),
-                            evaluator.versionBinding().evaluatorVersionId()
-                    ));
+                == resolvedEvaluators.size()
+                && resolvedEvaluators.stream().allMatch(evaluator ->
+                Objects.equals(
+                    selectedVersions.get(evaluator.evaluatorCode()),
+                    evaluator.versionBinding().evaluatorVersionId()
+                ));
             if (!exactEvaluatorVersions) {
                 throw new IllegalArgumentException(
-                        "Resolved evaluator versions must match the profile"
+                    "Resolved evaluator versions must match the profile"
                 );
             }
             snapshotFingerprint = hash(
-                    snapshotFingerprint,
-                    "snapshotFingerprint"
+                snapshotFingerprint,
+                "snapshotFingerprint"
             );
         }
 
     }
 
     public record ProfileFamilySummary(
-            UUID profileFamilyId,
-            String name,
-            String description,
-            FamilyStatus status,
-            UUID draftId,
-            Long draftRevision,
-            UUID latestProfileId,
-            Integer latestVersion,
-            boolean defaultProfile,
-            Instant updatedAt,
-            String updatedBy
+        UUID profileFamilyId,
+        String name,
+        String description,
+        FamilyStatus status,
+        UUID draftId,
+        Long draftRevision,
+        UUID latestProfileId,
+        Integer latestVersion,
+        boolean defaultProfile,
+        Instant updatedAt,
+        String updatedBy
     ) {
 
         public ProfileFamilySummary {
@@ -407,23 +367,23 @@ public final class PushProfilePublicationContracts {
             description = optional(description, "description", 1_000);
             status = Objects.requireNonNull(status, "status");
             if ((draftId == null) != (draftRevision == null)
-                    || draftRevision != null && draftRevision < 1
-                    || (latestProfileId == null) != (latestVersion == null)
-                    || latestVersion != null && latestVersion < 1) {
+                || draftRevision != null && draftRevision < 1
+                || (latestProfileId == null) != (latestVersion == null)
+                || latestVersion != null && latestVersion < 1) {
                 throw new IllegalArgumentException(
-                        "Profile family resource identity is invalid"
+                    "Profile family resource identity is invalid"
                 );
             }
             if (status == FamilyStatus.DRAFT && draftId == null) {
                 throw new IllegalArgumentException(
-                        "Draft family must expose its draft"
+                    "Draft family must expose its draft"
                 );
             }
             if ((status == FamilyStatus.PUBLISHED
-                    || status == FamilyStatus.RETIRED)
-                    && latestProfileId == null) {
+                || status == FamilyStatus.RETIRED)
+                && latestProfileId == null) {
                 throw new IllegalArgumentException(
-                        "Published family must expose its latest version"
+                    "Published family must expose its latest version"
                 );
             }
             Objects.requireNonNull(updatedAt, "updatedAt");
@@ -432,21 +392,21 @@ public final class PushProfilePublicationContracts {
     }
 
     public record ProfileVersion(
-            UUID profileFamilyId,
-            UUID profileId,
-            int version,
-            String name,
-            String description,
-            AvailabilityStatus availabilityStatus,
-            boolean defaultProfile,
-            String configFingerprint,
-            PolicyBinding policy,
-            ScoreBinding score,
-            String publishedBy,
-            Instant publishedAt,
-            String retiredBy,
-            Instant retiredAt,
-            String retirementReasonCode
+        UUID profileFamilyId,
+        UUID profileId,
+        int version,
+        String name,
+        String description,
+        AvailabilityStatus availabilityStatus,
+        boolean defaultProfile,
+        String configFingerprint,
+        PolicyBinding policy,
+        ScoreBinding score,
+        String publishedBy,
+        Instant publishedAt,
+        String retiredBy,
+        Instant retiredAt,
+        String retirementReasonCode
     ) {
 
         public ProfileVersion {
@@ -454,45 +414,45 @@ public final class PushProfilePublicationContracts {
             Objects.requireNonNull(profileId, "profileId");
             if (version < 1) {
                 throw new IllegalArgumentException(
-                        "Profile version must be positive"
+                    "Profile version must be positive"
                 );
             }
             name = bounded(name, "name", 160);
             description = optional(description, "description", 1_000);
             availabilityStatus = Objects.requireNonNull(
-                    availabilityStatus,
-                    "availabilityStatus"
+                availabilityStatus,
+                "availabilityStatus"
             );
             configFingerprint = hash(
-                    configFingerprint,
-                    "configFingerprint"
+                configFingerprint,
+                "configFingerprint"
             );
             policy = Objects.requireNonNull(policy, "policy");
             score = Objects.requireNonNull(score, "score");
             publishedBy = bounded(publishedBy, "publishedBy", 255);
             Objects.requireNonNull(publishedAt, "publishedAt");
             if (availabilityStatus == AvailabilityStatus.PUBLISHED
-                    && (retiredBy != null || retiredAt != null
-                    || retirementReasonCode != null)) {
+                && (retiredBy != null || retiredAt != null
+                || retirementReasonCode != null)) {
                 throw new IllegalArgumentException(
-                        "Published version cannot have retirement metadata"
+                    "Published version cannot have retirement metadata"
                 );
             }
             if (availabilityStatus == AvailabilityStatus.RETIRED) {
                 retiredBy = bounded(retiredBy, "retiredBy", 255);
                 Objects.requireNonNull(retiredAt, "retiredAt");
                 retirementReasonCode = machineCode(
-                        retirementReasonCode,
-                        "retirementReasonCode"
+                    retirementReasonCode,
+                    "retirementReasonCode"
                 );
             }
         }
     }
 
     public record ProfileVersionDetail(
-            ProfileVersion version,
-            ConfigurableProfileForm form,
-            String formFingerprint
+        ProfileVersion version,
+        ConfigurableProfileForm form,
+        String formFingerprint
     ) {
 
         public ProfileVersionDetail {
@@ -503,14 +463,14 @@ public final class PushProfilePublicationContracts {
     }
 
     public record PublishProfileCommand(
-            UUID projectId,
-            UUID draftId,
-            long expectedRevision,
-            PublicationSnapshot snapshot,
-            String idempotencyKeyHash,
-            String requestFingerprint,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        PublicationSnapshot snapshot,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public PublishProfileCommand {
@@ -518,17 +478,17 @@ public final class PushProfilePublicationContracts {
             Objects.requireNonNull(draftId, "draftId");
             if (expectedRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Expected revision must be positive"
+                    "Expected revision must be positive"
                 );
             }
             snapshot = Objects.requireNonNull(snapshot, "snapshot");
             idempotencyKeyHash = hash(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             requestFingerprint = hash(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
             actorId = bounded(actorId, "actorId", 255);
             Objects.requireNonNull(occurredAt, "occurredAt");
@@ -536,14 +496,14 @@ public final class PushProfilePublicationContracts {
     }
 
     public record VersionCommand(
-            UUID projectId,
-            UUID profileFamilyId,
-            int version,
-            String reasonCode,
-            String idempotencyKeyHash,
-            String requestFingerprint,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID profileFamilyId,
+        int version,
+        String reasonCode,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public VersionCommand {
@@ -551,19 +511,19 @@ public final class PushProfilePublicationContracts {
             Objects.requireNonNull(profileFamilyId, "profileFamilyId");
             if (version < 1) {
                 throw new IllegalArgumentException(
-                        "Profile version must be positive"
+                    "Profile version must be positive"
                 );
             }
             if (reasonCode != null) {
                 reasonCode = machineCode(reasonCode, "reasonCode");
             }
             idempotencyKeyHash = hash(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             requestFingerprint = hash(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
             actorId = bounded(actorId, "actorId", 255);
             Objects.requireNonNull(occurredAt, "occurredAt");
@@ -587,9 +547,9 @@ public final class PushProfilePublicationContracts {
     }
 
     private static String bounded(
-            String value,
-            String field,
-            int maximum
+        String value,
+        String field,
+        int maximum
     ) {
         if (value == null || value.isBlank() || value.length() > maximum) {
             throw new IllegalArgumentException(field + " is invalid");
@@ -598,9 +558,9 @@ public final class PushProfilePublicationContracts {
     }
 
     private static String optional(
-            String value,
-            String field,
-            int maximum
+        String value,
+        String field,
+        int maximum
     ) {
         String normalized = value == null ? "" : value.trim();
         if (normalized.length() > maximum) {

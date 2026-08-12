@@ -8,20 +8,12 @@ import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityG
 import com.svedentsov.qa.pushquality.application.PushSemanticTaskOutputDecoder.DecodeRejectedException;
 import com.svedentsov.qa.pushquality.application.PushSemanticTaskOutputDecoder.DecodeViolation;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimExtractOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .EvidenceSpan;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ItemResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .SemanticContentField;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .RemediationTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .SemanticTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ValidatedFindingInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import com.svedentsov.qa.shared.llm.LlmProvider;
 import com.svedentsov.qa.shared.llm.LlmRequestOptions;
@@ -203,25 +195,6 @@ class PushSemanticTaskOutputDecoderTest {
     }
 
     @Test
-    void rejectsModelAuthoredGuidanceRewriteAndAutoApply() {
-        String injected = completedRemediation().replace(
-            "\"constraintCodes\": [\"DO_NOT_AUTO_APPLY\"]",
-            "\"constraintCodes\": [\"DO_NOT_AUTO_APPLY\"],"
-                + " \"guidance\": \"secret-evidence\","
-                + " \"rewrite\": \"send this replacement\","
-                + " \"generatedRewriteAvailable\": true,"
-                + " \"autoApply\": true,"
-                + " \"source\": \"RULE_TEMPLATE\""
-        );
-
-        assertRejected(SemanticTaskType.REMEDIATION_PLAN, injected);
-        assertThat(decodeThroughGuard(
-            SemanticTaskType.REMEDIATION_PLAN,
-            completedRemediation()
-        ).taskType()).isEqualTo(SemanticTaskType.REMEDIATION_PLAN);
-    }
-
-    @Test
     void isAFrameworkBackendDecoderAndNotASecondPlatformAgent() {
         Class<?> type = PushSemanticTaskOutputDecoder.class;
 
@@ -269,26 +242,10 @@ class PushSemanticTaskOutputDecoderTest {
             "Только сегодня",
             List.of()
         );
-        SemanticTaskInput taskInput =
-            taskType == SemanticTaskType.REMEDIATION_PLAN
-                ? new RemediationTaskInput(
-                    item,
-                    new ValidatedFindingInput(
-                        "finding-1",
-                        "candidate-1",
-                        "item-1",
-                        CONTENT_HASH,
-                        "UNNATURAL_LANGUAGE",
-                        new EvidenceSpan(
-                            SemanticContentField.TITLE,
-                            0,
-                            3,
-                            "20%"
-                        ),
-                        false
-                    )
-                )
-                : new ContentTaskInput(taskType, List.of(item));
+        SemanticTaskInput taskInput = new ContentTaskInput(
+            taskType,
+            List.of(item)
+        );
         var instruction = storedInstruction(taskType);
         return requestGuard.validate(
             promptEnvelopes.create(
@@ -390,26 +347,6 @@ class PushSemanticTaskOutputDecoderTest {
               }]
             }
             """.formatted(CONTENT_HASH);
-    }
-
-    private String completedRemediation() {
-        return """
-            {
-              "schemaVersion": "remediation-plan-v1",
-              "results": [{
-                "candidateRef": "candidate-1",
-                "status": "COMPLETED",
-                "selection": {
-                  "status": "AVAILABLE",
-                  "reasonCode": null,
-                  "actionCode": "FIX_LANGUAGE_OR_GRAMMAR",
-                  "targetFields": ["title"],
-                  "constraintCodes": ["DO_NOT_AUTO_APPLY"]
-                },
-                "abstainReason": null
-              }]
-            }
-            """;
     }
 
     private String inconsistentLanguageSignal() {

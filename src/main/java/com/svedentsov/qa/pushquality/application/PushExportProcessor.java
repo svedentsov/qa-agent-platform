@@ -34,33 +34,33 @@ public final class PushExportProcessor {
 
     @Autowired
     public PushExportProcessor(
-            ExportRepository repository,
-            PushExportSnapshotService snapshots,
-            PushExportReportService reports,
-            PushExportCsvWriter csvWriter,
-            PushArtifactStorePort artifacts,
-            @Value("${app.pushquality.export-worker.artifact-retention:PT24H}")
-            Duration artifactRetention
+        ExportRepository repository,
+        PushExportSnapshotService snapshots,
+        PushExportReportService reports,
+        PushExportCsvWriter csvWriter,
+        PushArtifactStorePort artifacts,
+        @Value("${app.pushquality.export-worker.artifact-retention:PT24H}")
+        Duration artifactRetention
     ) {
         this(
-                repository,
-                snapshots,
-                reports,
-                csvWriter,
-                artifacts,
-                Clock.systemUTC(),
-                artifactRetention
+            repository,
+            snapshots,
+            reports,
+            csvWriter,
+            artifacts,
+            Clock.systemUTC(),
+            artifactRetention
         );
     }
 
     PushExportProcessor(
-            ExportRepository repository,
-            PushExportSnapshotService snapshots,
-            PushExportReportService reports,
-            PushExportCsvWriter csvWriter,
-            PushArtifactStorePort artifacts,
-            Clock clock,
-            Duration artifactRetention
+        ExportRepository repository,
+        PushExportSnapshotService snapshots,
+        PushExportReportService reports,
+        PushExportCsvWriter csvWriter,
+        PushArtifactStorePort artifacts,
+        Clock clock,
+        Duration artifactRetention
     ) {
         this.repository = repository;
         this.snapshots = snapshots;
@@ -69,11 +69,11 @@ public final class PushExportProcessor {
         this.artifacts = artifacts;
         this.clock = clock;
         if (artifactRetention == null
-                || artifactRetention.isNegative()
-                || artifactRetention.isZero()
-                || artifactRetention.compareTo(Duration.ofHours(24)) > 0) {
+            || artifactRetention.isNegative()
+            || artifactRetention.isZero()
+            || artifactRetention.compareTo(Duration.ofHours(24)) > 0) {
             throw new IllegalArgumentException(
-                    "Export artifact retention must be within (0, 24h]"
+                "Export artifact retention must be within (0, 24h]"
             );
         }
         this.artifactRetention = artifactRetention;
@@ -83,57 +83,57 @@ public final class PushExportProcessor {
         ExportJob job = claimed.job();
         if (job.type() != ExportType.CORRECTED_CSV) {
             return Mono.error(new PushExportFailure(
-                    "EXPORT_TYPE_UNSUPPORTED",
-                    false,
-                    "Unsupported durable Push Quality export type"
+                "EXPORT_TYPE_UNSUPPORTED",
+                false,
+                "Unsupported durable Push Quality export type"
             ));
         }
         UUID artifactId = claimed.leaseToken();
         Mono<Void> abandonedCleanup = claimed.abandonedArtifactId() == null
-                ? Mono.empty()
-                : artifacts.deleteExport(
-                        job.projectId(),
-                        job.runId(),
-                        claimed.abandonedArtifactId()
-                );
+            ? Mono.empty()
+            : artifacts.deleteExport(
+            job.projectId(),
+            job.runId(),
+            claimed.abandonedArtifactId()
+        );
         return abandonedCleanup.then(repository.findCompletedRun(job.runId()))
-                .switchIfEmpty(Mono.error(new PushExportFailure(
-                        "EXPORT_RUN_UNAVAILABLE",
+            .switchIfEmpty(Mono.error(new PushExportFailure(
+                "EXPORT_RUN_UNAVAILABLE",
+                false,
+                "Export source evaluation is no longer completed"
+            )))
+            .flatMap(context -> {
+                if (!context.projectId().equals(job.projectId())) {
+                    return Mono.error(new PushExportFailure(
+                        "EXPORT_SCOPE_MISMATCH",
                         false,
-                        "Export source evaluation is no longer completed"
-                )))
-                .flatMap(context -> {
-                    if (!context.projectId().equals(job.projectId())) {
-                        return Mono.error(new PushExportFailure(
-                                "EXPORT_SCOPE_MISMATCH",
-                                false,
-                                "Export source scope is invalid"
-                        ));
-                    }
-                    if (!context.sourceAvailable()) {
-                        return Mono.error(new PushExportFailure(
-                                "SOURCE_EXPIRED",
-                                false,
-                                "Export source snapshot is unavailable"
-                        ));
-                    }
-                    return repository.loadSelections(job.id())
-                            .flatMap(selections -> snapshots.load(
-                                    context,
-                                    selections
-                            ));
-                })
-                .flatMap(snapshot -> writeAndComplete(
-                        claimed,
-                        artifactId,
-                        snapshot
-                ));
+                        "Export source scope is invalid"
+                    ));
+                }
+                if (!context.sourceAvailable()) {
+                    return Mono.error(new PushExportFailure(
+                        "SOURCE_EXPIRED",
+                        false,
+                        "Export source snapshot is unavailable"
+                    ));
+                }
+                return repository.loadSelections(job.id())
+                    .flatMap(selections -> snapshots.load(
+                        context,
+                        selections
+                    ));
+            })
+            .flatMap(snapshot -> writeAndComplete(
+                claimed,
+                artifactId,
+                snapshot
+            ));
     }
 
     public Mono<Integer> expireDue(int limit) {
         if (limit < 1 || limit > 500) {
             return Mono.error(new IllegalArgumentException(
-                    "Export cleanup limit must be within [1, 500]"
+                "Export cleanup limit must be within [1, 500]"
             ));
         }
         Instant now = clock.instant();
@@ -141,127 +141,127 @@ public final class PushExportProcessor {
         // workflow. This bounded scheduler only scavenges crash-left ephemeral
         // preparation spools and therefore cannot race durable metadata.
         return artifacts.deleteExpiredEphemeralExports(
-                now.minus(artifactRetention),
-                limit
+            now.minus(artifactRetention),
+            limit
         );
     }
 
     private Mono<Boolean> writeAndComplete(
-            ClaimedExport claimed,
-            UUID artifactId,
-            ExportSnapshot snapshot
+        ClaimedExport claimed,
+        UUID artifactId,
+        ExportSnapshot snapshot
     ) {
         if (!snapshot.selectionFingerprint().equals(
-                claimed.job().selectionFingerprint()
+            claimed.job().selectionFingerprint()
         )) {
             return Mono.error(new IllegalStateException(
-                    "Export selection snapshot changed"
+                "Export selection snapshot changed"
             ));
         }
         Map<String, Object> metadata = Map.ofEntries(
-                Map.entry("manifestSchemaVersion", MANIFEST_SCHEMA_VERSION),
-                Map.entry("csvSchemaVersion", CORRECTED_CSV_SCHEMA_VERSION),
-                Map.entry("formulaEscapeVersion", FORMULA_ESCAPE_VERSION),
-                Map.entry("exportType", ExportType.CORRECTED_CSV.name()),
-                Map.entry("runId", snapshot.context().runId().toString()),
-                Map.entry("sourceSha256", snapshot.context().sourceSha256()),
-                Map.entry("decisionVersion", snapshot.context().decisionVersion()),
-                Map.entry("selectionFingerprint", snapshot.selectionFingerprint()),
-                Map.entry("snapshotIdentity", "CURRENT_RUN_PROJECTION"),
-                Map.entry("filterIdentity", "ALL_ROWS")
+            Map.entry("manifestSchemaVersion", MANIFEST_SCHEMA_VERSION),
+            Map.entry("csvSchemaVersion", CORRECTED_CSV_SCHEMA_VERSION),
+            Map.entry("formulaEscapeVersion", FORMULA_ESCAPE_VERSION),
+            Map.entry("exportType", ExportType.CORRECTED_CSV.name()),
+            Map.entry("runId", snapshot.context().runId().toString()),
+            Map.entry("sourceSha256", snapshot.context().sourceSha256()),
+            Map.entry("decisionVersion", snapshot.context().decisionVersion()),
+            Map.entry("selectionFingerprint", snapshot.selectionFingerprint()),
+            Map.entry("snapshotIdentity", "CURRENT_RUN_PROJECTION"),
+            Map.entry("filterIdentity", "ALL_ROWS")
         );
         return reports.fingerprint(ExportType.CORRECTED_CSV, snapshot)
-                .flatMap(fingerprint -> artifacts.writeExportReactive(
-                        snapshot.context().projectId(),
-                        snapshot.context().runId(),
-                        artifactId,
-                        output -> csvWriter.writeCorrected(snapshot, output)
+            .flatMap(fingerprint -> artifacts.writeExportReactive(
+                    snapshot.context().projectId(),
+                    snapshot.context().runId(),
+                    artifactId,
+                    output -> csvWriter.writeCorrected(snapshot, output)
                 )
                 .onErrorResume(error -> artifacts.deleteExport(
-                                snapshot.context().projectId(),
-                                snapshot.context().runId(),
-                                artifactId
-                        )
-                        .onErrorResume(ignored -> Mono.empty())
-                        .then(Mono.error(error)))
+                        snapshot.context().projectId(),
+                        snapshot.context().runId(),
+                        artifactId
+                    )
+                    .onErrorResume(ignored -> Mono.empty())
+                    .then(Mono.error(error)))
                 .flatMap(artifact -> {
                     Instant completedAt = clock.instant();
                     return repository.complete(
-                                    claimed,
-                                    artifact,
-                                    fingerprint,
-                                    snapshot.context().totalRows(),
-                                    metadata,
-                                    completedAt,
-                                    completedAt.plus(artifactRetention)
+                            claimed,
+                            artifact,
+                            fingerprint,
+                            snapshot.context().totalRows(),
+                            metadata,
+                            completedAt,
+                            completedAt.plus(artifactRetention)
+                        )
+                        .onErrorResume(error -> reconcileUncertainCompletion(
+                            claimed,
+                            artifact,
+                            artifactId,
+                            error
+                        ))
+                        .flatMap(completed -> completed
+                            ? Mono.just(true)
+                            : artifacts.deleteExport(
+                                snapshot.context().projectId(),
+                                snapshot.context().runId(),
+                                artifactId
                             )
-                            .onErrorResume(error -> reconcileUncertainCompletion(
-                                    claimed,
-                                    artifact,
-                                    artifactId,
-                                    error
-                            ))
-                            .flatMap(completed -> completed
-                                    ? Mono.just(true)
-                                    : artifacts.deleteExport(
-                                                    snapshot.context().projectId(),
-                                                    snapshot.context().runId(),
-                                                    artifactId
-                                            )
-                                            .thenReturn(false));
+                            .thenReturn(false));
                 }));
     }
 
     private Mono<Boolean> reconcileUncertainCompletion(
-            ClaimedExport claimed,
-            com.svedentsov.qa.pushquality.application.PushEvaluationPorts.StoredArtifact artifact,
-            UUID artifactId,
-            Throwable completionError
+        ClaimedExport claimed,
+        com.svedentsov.qa.pushquality.application.PushEvaluationPorts.StoredArtifact artifact,
+        UUID artifactId,
+        Throwable completionError
     ) {
         return repository.findById(claimed.job().id())
-                .flatMap(current -> {
-                    if (current.status()
-                            == com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportStatus.COMPLETED
-                            && artifact.locator().equals(
-                            current.artifactLocator()
-                    )) {
-                        return Mono.just(true);
-                    }
-                    return artifacts.deleteExport(
-                                    claimed.job().projectId(),
-                                    claimed.job().runId(),
-                                    artifactId
-                            )
-                            .onErrorResume(ignored -> Mono.empty())
-                            .then(Mono.error(completionError));
-                })
-                .switchIfEmpty(Mono.error(completionError))
-                .onErrorResume(reconciliationError -> {
-                    if (reconciliationError == completionError) {
-                        return Mono.error(completionError);
-                    }
-                    completionError.addSuppressed(reconciliationError);
+            .flatMap(current -> {
+                if (current.status()
+                    == com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportStatus.COMPLETED
+                    && artifact.locator().equals(
+                    current.artifactLocator()
+                )) {
+                    return Mono.just(true);
+                }
+                return artifacts.deleteExport(
+                        claimed.job().projectId(),
+                        claimed.job().runId(),
+                        artifactId
+                    )
+                    .onErrorResume(ignored -> Mono.empty())
+                    .then(Mono.error(completionError));
+            })
+            .switchIfEmpty(Mono.error(completionError))
+            .onErrorResume(reconciliationError -> {
+                if (reconciliationError == completionError) {
                     return Mono.error(completionError);
-                });
+                }
+                completionError.addSuppressed(reconciliationError);
+                return Mono.error(completionError);
+            });
     }
 
     static UUID artifactId(ExportJob job) {
         String prefix = "pushquality://projects/" + job.projectId()
-                + "/runs/" + job.runId() + "/exports/";
+            + "/runs/" + job.runId() + "/exports/";
         if (job.artifactLocator() == null
-                || !job.artifactLocator().startsWith(prefix)) {
+            || !job.artifactLocator().startsWith(prefix)) {
             throw new IllegalStateException(
-                    "Stored Push Quality export locator is invalid"
+                "Stored Push Quality export locator is invalid"
             );
         }
         try {
             return UUID.fromString(job.artifactLocator().substring(
-                    prefix.length()
+                prefix.length()
             ));
         } catch (RuntimeException exception) {
             throw new IllegalStateException(
-                    "Stored Push Quality export locator is invalid",
-                    exception
+                "Stored Push Quality export locator is invalid",
+                exception
             );
         }
     }

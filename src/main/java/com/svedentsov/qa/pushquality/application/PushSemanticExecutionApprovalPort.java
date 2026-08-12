@@ -11,7 +11,7 @@ import java.util.UUID;
 public interface PushSemanticExecutionApprovalPort {
 
     Mono<Void> requireActive(
-            UUID approvalId,
-            PushSemanticBatchAccess batchAccess
+        UUID approvalId,
+        PushSemanticBatchAccess batchAccess
     );
 }

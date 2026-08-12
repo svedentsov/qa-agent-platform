@@ -18,26 +18,24 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/** Global, administrator-managed templates copied into project versions. */
+/**
+ * Global, administrator-managed templates copied into project versions.
+ */
 public final class PushEvaluatorTemplateContracts {
 
-    public static final String CONTRACT_VERSION =
-            "push-evaluator-template-contract-v1";
-    public static final String LEGACY_CONTENT_VERSION =
-            "push-evaluator-template-content-v1";
-    public static final String CONTENT_VERSION =
-            "push-evaluator-template-content-v2";
-    public static final String RENDERER_CONFIGURATION_VERSION =
-            "push-evaluator-template-renderer-configuration-v1";
+    public static final String CONTRACT_VERSION = "push-evaluator-template-contract-v1";
+    public static final String LEGACY_CONTENT_VERSION = "push-evaluator-template-content-v1";
+    public static final String CONTENT_VERSION = "push-evaluator-template-content-v2";
+    public static final String RENDERER_CONFIGURATION_VERSION = "push-evaluator-template-renderer-configuration-v1";
     private static final Pattern CODE = Pattern.compile(
-            "[A-Z][A-Z0-9_]{1,119}"
+        "[A-Z][A-Z0-9_]{1,119}"
     );
     private static final Pattern FAMILY = Pattern.compile(
-            "[A-Z][A-Z0-9_]{1,79}"
+        "[A-Z][A-Z0-9_]{1,79}"
     );
     private static final Pattern SHA_256 = Pattern.compile("[0-9a-f]{64}");
     private static final Pattern PLACEHOLDER = Pattern.compile(
-            "\\{\\{([A-Za-z][A-Za-z0-9]*)}}"
+        "\\{\\{([A-Za-z][A-Za-z0-9]*)}}"
     );
 
     private PushEvaluatorTemplateContracts() {
@@ -52,27 +50,27 @@ public final class PushEvaluatorTemplateContracts {
     }
 
     public record TemplateEvidence(
-            SemanticContentField field,
-            String exactExcerpt
+        SemanticContentField field,
+        String exactExcerpt
     ) {
         public TemplateEvidence {
             field = Objects.requireNonNull(field, "field");
             exactExcerpt = required(
-                    exactExcerpt,
-                    "exactExcerpt",
-                    512
+                exactExcerpt,
+                "exactExcerpt",
+                512
             );
         }
     }
 
     public record TemplateExample(
-            ExampleKind kind,
-            String title,
-            String description,
-            Map<String, String> context,
-            EvaluatorOutcome expectedOutcome,
-            List<EvaluatorReasonCode> expectedReasonCodes,
-            List<TemplateEvidence> expectedEvidence
+        ExampleKind kind,
+        String title,
+        String description,
+        Map<String, String> context,
+        EvaluatorOutcome expectedOutcome,
+        List<EvaluatorReasonCode> expectedReasonCodes,
+        List<TemplateEvidence> expectedEvidence
     ) {
         public TemplateExample {
             kind = Objects.requireNonNull(kind, "kind");
@@ -80,56 +78,58 @@ public final class PushEvaluatorTemplateContracts {
             description = required(description, "description", 2_048);
             context = Map.copyOf(Objects.requireNonNull(context, "context"));
             if (context.size() > 16 || context.entrySet().stream().anyMatch(
-                    entry -> !bounded(entry.getKey(), 80)
-                            || !bounded(entry.getValue(), 2_000)
+                entry -> !bounded(entry.getKey(), 80)
+                    || !bounded(entry.getValue(), 2_000)
             )) {
                 throw new IllegalArgumentException(
-                        "Template example context is invalid"
+                    "Template example context is invalid"
                 );
             }
             expectedOutcome = Objects.requireNonNull(
-                    expectedOutcome,
-                    "expectedOutcome"
+                expectedOutcome,
+                "expectedOutcome"
             );
             expectedReasonCodes = immutable(
-                    expectedReasonCodes,
-                    "expectedReasonCodes",
-                    8,
-                    true
+                expectedReasonCodes,
+                "expectedReasonCodes",
+                8,
+                true
             );
             expectedEvidence = immutable(
-                    expectedEvidence,
-                    "expectedEvidence",
-                    2,
-                    true
+                expectedEvidence,
+                "expectedEvidence",
+                2,
+                true
             );
         }
     }
 
-    /** Editable decisions rendered for the corresponding context policy. */
+    /**
+     * Editable decisions rendered for the corresponding context policy.
+     */
     public record MissingContextDecisions(
-            String noContextRequired,
-            String notApplicable,
-            String review,
-            String reviewFactCheck,
-            String deferred
+        String noContextRequired,
+        String notApplicable,
+        String review,
+        String reviewFactCheck,
+        String deferred
     ) {
         public MissingContextDecisions {
             noContextRequired = required(
-                    noContextRequired,
-                    "noContextRequired",
-                    1_000
+                noContextRequired,
+                "noContextRequired",
+                1_000
             );
             notApplicable = required(
-                    notApplicable,
-                    "notApplicable",
-                    1_000
+                notApplicable,
+                "notApplicable",
+                1_000
             );
             review = required(review, "review", 1_000);
             reviewFactCheck = required(
-                    reviewFactCheck,
-                    "reviewFactCheck",
-                    1_000
+                reviewFactCheck,
+                "reviewFactCheck",
+                1_000
             );
             deferred = required(deferred, "deferred", 1_000);
         }
@@ -150,146 +150,148 @@ public final class PushEvaluatorTemplateContracts {
      * template language: only the documented placeholders are accepted.
      */
     public record RendererConfiguration(
-            String configurationVersion,
-            String promptTemplate,
-            String listItemTemplate,
-            String emptyListText,
-            String exampleTemplate,
-            String contextEntryTemplate,
-            String evidenceTemplate,
-            MissingContextDecisions missingContextDecisions
+        String configurationVersion,
+        String promptTemplate,
+        String listItemTemplate,
+        String emptyListText,
+        String exampleTemplate,
+        String contextEntryTemplate,
+        String evidenceTemplate,
+        MissingContextDecisions missingContextDecisions
     ) {
         private static final Set<String> PROMPT_PLACEHOLDERS = Set.of(
-                "evaluatorCode",
-                "objective",
-                "applicability",
-                "violationCriteria",
-                "compliantCriteria",
-                "exclusions",
-                "exceptions",
-                "requiredContext",
-                "missingContextDecision",
-                "examples"
+            "evaluatorCode",
+            "objective",
+            "applicability",
+            "violationCriteria",
+            "compliantCriteria",
+            "exclusions",
+            "exceptions",
+            "requiredContext",
+            "missingContextDecision",
+            "examples"
         );
         private static final Set<String> EXAMPLE_PLACEHOLDERS = Set.of(
-                "kind",
-                "title",
-                "description",
-                "context",
-                "expectedOutcome",
-                "reasonCodes",
-                "evidence"
+            "kind",
+            "title",
+            "description",
+            "context",
+            "expectedOutcome",
+            "reasonCodes",
+            "evidence"
         );
 
         public RendererConfiguration {
             if (!RENDERER_CONFIGURATION_VERSION.equals(
-                    configurationVersion
+                configurationVersion
             )) {
                 throw new IllegalArgumentException(
-                        "Unsupported evaluator template renderer configuration"
+                    "Unsupported evaluator template renderer configuration"
                 );
             }
             promptTemplate = renderTemplate(
-                    promptTemplate,
-                    "promptTemplate",
-                    12_000,
-                    PROMPT_PLACEHOLDERS
+                promptTemplate,
+                "promptTemplate",
+                12_000,
+                PROMPT_PLACEHOLDERS
             );
             listItemTemplate = renderTemplate(
-                    listItemTemplate,
-                    "listItemTemplate",
-                    500,
-                    Set.of("item")
+                listItemTemplate,
+                "listItemTemplate",
+                500,
+                Set.of("item")
             );
             emptyListText = required(
-                    emptyListText,
-                    "emptyListText",
-                    500
+                emptyListText,
+                "emptyListText",
+                500
             );
             exampleTemplate = renderTemplate(
-                    exampleTemplate,
-                    "exampleTemplate",
-                    4_000,
-                    EXAMPLE_PLACEHOLDERS
+                exampleTemplate,
+                "exampleTemplate",
+                4_000,
+                EXAMPLE_PLACEHOLDERS
             );
             contextEntryTemplate = renderTemplate(
-                    contextEntryTemplate,
-                    "contextEntryTemplate",
-                    1_000,
-                    Set.of("key", "value")
+                contextEntryTemplate,
+                "contextEntryTemplate",
+                1_000,
+                Set.of("key", "value")
             );
             evidenceTemplate = renderTemplate(
-                    evidenceTemplate,
-                    "evidenceTemplate",
-                    1_000,
-                    Set.of("field", "exactExcerpt")
+                evidenceTemplate,
+                "evidenceTemplate",
+                1_000,
+                Set.of("field", "exactExcerpt")
             );
             missingContextDecisions = Objects.requireNonNull(
-                    missingContextDecisions,
-                    "missingContextDecisions"
+                missingContextDecisions,
+                "missingContextDecisions"
             );
         }
     }
 
-    /** Business guidance and its visible composition are versioned together. */
+    /**
+     * Business guidance and its visible composition are versioned together.
+     */
     public record TemplateContent(
-            String contentVersion,
-            String objective,
-            List<String> applicability,
-            List<String> violationCriteria,
-            List<String> compliantCriteria,
-            List<String> exclusions,
-            List<String> exceptions,
-            List<String> requiredContext,
-            MissingContextOutcome missingContextOutcome,
-            List<TemplateExample> examples,
-            RendererConfiguration rendererConfiguration
+        String contentVersion,
+        String objective,
+        List<String> applicability,
+        List<String> violationCriteria,
+        List<String> compliantCriteria,
+        List<String> exclusions,
+        List<String> exceptions,
+        List<String> requiredContext,
+        MissingContextOutcome missingContextOutcome,
+        List<TemplateExample> examples,
+        RendererConfiguration rendererConfiguration
     ) {
         public TemplateContent {
             boolean legacy = LEGACY_CONTENT_VERSION.equals(contentVersion);
             if (!legacy && !CONTENT_VERSION.equals(contentVersion)) {
                 throw new IllegalArgumentException(
-                        "Unsupported evaluator template content version"
+                    "Unsupported evaluator template content version"
                 );
             }
             objective = required(objective, "objective", 2_000);
             applicability = textList(
-                    applicability,
-                    "applicability",
-                    false
+                applicability,
+                "applicability",
+                false
             );
             violationCriteria = textList(
-                    violationCriteria,
-                    "violationCriteria",
-                    true
+                violationCriteria,
+                "violationCriteria",
+                true
             );
             compliantCriteria = textList(
-                    compliantCriteria,
-                    "compliantCriteria",
-                    true
+                compliantCriteria,
+                "compliantCriteria",
+                true
             );
             exclusions = textList(exclusions, "exclusions", false);
             exceptions = textList(exceptions, "exceptions", false);
             requiredContext = textList(
-                    requiredContext,
-                    "requiredContext",
-                    false
+                requiredContext,
+                "requiredContext",
+                false
             );
             missingContextOutcome = Objects.requireNonNull(
-                    missingContextOutcome,
-                    "missingContextOutcome"
+                missingContextOutcome,
+                "missingContextOutcome"
             );
             examples = immutable(examples, "examples", 8, true);
             if (legacy && rendererConfiguration != null) {
                 throw new IllegalArgumentException(
-                        "Legacy evaluator template content cannot declare "
-                                + "renderer configuration"
+                    "Legacy evaluator template content cannot declare "
+                        + "renderer configuration"
                 );
             }
             if (!legacy) {
                 rendererConfiguration = Objects.requireNonNull(
-                        rendererConfiguration,
-                        "rendererConfiguration"
+                    rendererConfiguration,
+                    "rendererConfiguration"
                 );
             }
         }
@@ -297,27 +299,27 @@ public final class PushEvaluatorTemplateContracts {
         @JsonIgnore
         public boolean renderable() {
             return CONTENT_VERSION.equals(contentVersion)
-                    && rendererConfiguration != null;
+                && rendererConfiguration != null;
         }
     }
 
     public record TemplateVersionSummary(
-            UUID versionId,
-            int version,
-            UUID baseVersionId,
-            String contentDigest,
-            String promptDigest,
-            boolean current,
-            boolean production,
-            String createdBy,
-            Instant createdAt
+        UUID versionId,
+        int version,
+        UUID baseVersionId,
+        String contentDigest,
+        String promptDigest,
+        boolean current,
+        boolean production,
+        String createdBy,
+        Instant createdAt
     ) {
         public TemplateVersionSummary {
             versionId = Objects.requireNonNull(versionId, "versionId");
             positive(version, "version");
             if ((version == 1) != (baseVersionId == null)) {
                 throw new IllegalArgumentException(
-                        "Only template version 1 may omit its base"
+                    "Only template version 1 may omit its base"
                 );
             }
             contentDigest = hash(contentDigest, "contentDigest");
@@ -328,28 +330,28 @@ public final class PushEvaluatorTemplateContracts {
     }
 
     public record TemplateDefinitionSummary(
-            String evaluatorCode,
-            String familyCode,
-            String label,
-            String description,
-            LifecycleState lifecycleState,
-            long definitionRevision,
-            UUID currentVersionId,
-            UUID productionVersionId,
-            Instant updatedAt
+        String evaluatorCode,
+        String familyCode,
+        String label,
+        String description,
+        LifecycleState lifecycleState,
+        long definitionRevision,
+        UUID currentVersionId,
+        UUID productionVersionId,
+        Instant updatedAt
     ) {
         public TemplateDefinitionSummary {
             evaluatorCode = PushEvaluatorTemplateContracts.evaluatorCode(
-                    evaluatorCode
+                evaluatorCode
             );
             familyCode = PushEvaluatorTemplateContracts.familyCode(
-                    familyCode
+                familyCode
             );
             label = required(label, "label", 200);
             description = required(description, "description", 2_000);
             lifecycleState = Objects.requireNonNull(
-                    lifecycleState,
-                    "lifecycleState"
+                lifecycleState,
+                "lifecycleState"
             );
             positive(definitionRevision, "definitionRevision");
             updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
@@ -362,75 +364,75 @@ public final class PushEvaluatorTemplateContracts {
     }
 
     public record TemplateVersionView(
-            String contractVersion,
-            String evaluatorCode,
-            String familyCode,
-            String label,
-            String description,
-            LifecycleState lifecycleState,
-            long definitionRevision,
-            UUID versionId,
-            int version,
-            UUID baseVersionId,
-            TemplateContent content,
-            String compiledPrompt,
-            String contentDigest,
-            String promptDigest,
-            ModelConfiguration modelConfiguration,
-            RuntimeConfiguration runtimeConfiguration,
-            List<EvaluatorPromptSlotLintIssue> lintIssues,
-            boolean current,
-            boolean production,
-            String createdBy,
-            Instant createdAt
+        String contractVersion,
+        String evaluatorCode,
+        String familyCode,
+        String label,
+        String description,
+        LifecycleState lifecycleState,
+        long definitionRevision,
+        UUID versionId,
+        int version,
+        UUID baseVersionId,
+        TemplateContent content,
+        String compiledPrompt,
+        String contentDigest,
+        String promptDigest,
+        ModelConfiguration modelConfiguration,
+        RuntimeConfiguration runtimeConfiguration,
+        List<EvaluatorPromptSlotLintIssue> lintIssues,
+        boolean current,
+        boolean production,
+        String createdBy,
+        Instant createdAt
     ) {
         public TemplateVersionView {
             if (!CONTRACT_VERSION.equals(contractVersion)) {
                 throw new IllegalArgumentException(
-                        "Unsupported evaluator template contract"
+                    "Unsupported evaluator template contract"
                 );
             }
             evaluatorCode = PushEvaluatorTemplateContracts.evaluatorCode(
-                    evaluatorCode
+                evaluatorCode
             );
             familyCode = PushEvaluatorTemplateContracts.familyCode(
-                    familyCode
+                familyCode
             );
             label = required(label, "label", 200);
             description = required(description, "description", 2_000);
             lifecycleState = Objects.requireNonNull(
-                    lifecycleState,
-                    "lifecycleState"
+                lifecycleState,
+                "lifecycleState"
             );
             positive(definitionRevision, "definitionRevision");
             versionId = Objects.requireNonNull(versionId, "versionId");
             positive(version, "version");
             if ((version == 1) != (baseVersionId == null)) {
                 throw new IllegalArgumentException(
-                        "Only template version 1 may omit its base"
+                    "Only template version 1 may omit its base"
                 );
             }
             content = Objects.requireNonNull(content, "content");
             compiledPrompt = required(
-                    compiledPrompt,
-                    "compiledPrompt",
-                    16_384
+                compiledPrompt,
+                "compiledPrompt",
+                16_384
             );
             contentDigest = hash(contentDigest, "contentDigest");
             promptDigest = hash(promptDigest, "promptDigest");
             modelConfiguration = Objects.requireNonNull(
-                    modelConfiguration,
-                    "modelConfiguration"
+                modelConfiguration,
+                "modelConfiguration"
             );
             runtimeConfiguration = Objects.requireNonNull(
-                    runtimeConfiguration,
-                    "runtimeConfiguration"
+                runtimeConfiguration,
+                "runtimeConfiguration"
             );
             lintIssues = immutable(
-                    lintIssues,
-                    "lintIssues",
-                    128,
-                    true
+                lintIssues,
+                "lintIssues",
+                128,
+                true
             );
             createdBy = required(createdBy, "createdBy", 255);
             createdAt = Objects.requireNonNull(createdAt, "createdAt");
@@ -443,14 +445,14 @@ public final class PushEvaluatorTemplateContracts {
     }
 
     public record TemplateDetail(
-            String contractVersion,
-            TemplateDefinitionSummary definition,
-            List<TemplateVersionSummary> versions
+        String contractVersion,
+        TemplateDefinitionSummary definition,
+        List<TemplateVersionSummary> versions
     ) {
         public TemplateDetail {
             if (!CONTRACT_VERSION.equals(contractVersion)) {
                 throw new IllegalArgumentException(
-                        "Unsupported evaluator template contract"
+                    "Unsupported evaluator template contract"
                 );
             }
             definition = Objects.requireNonNull(definition, "definition");
@@ -464,13 +466,13 @@ public final class PushEvaluatorTemplateContracts {
     }
 
     public record TemplateCatalog(
-            String contractVersion,
-            List<TemplateDefinitionSummary> templates
+        String contractVersion,
+        List<TemplateDefinitionSummary> templates
     ) {
         public TemplateCatalog {
             if (!CONTRACT_VERSION.equals(contractVersion)) {
                 throw new IllegalArgumentException(
-                        "Unsupported evaluator template contract"
+                    "Unsupported evaluator template contract"
                 );
             }
             templates = immutable(templates, "templates", 10_000, true);
@@ -478,32 +480,32 @@ public final class PushEvaluatorTemplateContracts {
     }
 
     public record TemplatePreview(
-            String contractVersion,
-            TemplateContent content,
-            String compiledPrompt,
-            String contentDigest,
-            String promptDigest,
-            List<EvaluatorPromptSlotLintIssue> lintIssues
+        String contractVersion,
+        TemplateContent content,
+        String compiledPrompt,
+        String contentDigest,
+        String promptDigest,
+        List<EvaluatorPromptSlotLintIssue> lintIssues
     ) {
         public TemplatePreview {
             if (!CONTRACT_VERSION.equals(contractVersion)) {
                 throw new IllegalArgumentException(
-                        "Unsupported evaluator template contract"
+                    "Unsupported evaluator template contract"
                 );
             }
             content = Objects.requireNonNull(content, "content");
             compiledPrompt = required(
-                    compiledPrompt,
-                    "compiledPrompt",
-                    16_384
+                compiledPrompt,
+                "compiledPrompt",
+                16_384
             );
             contentDigest = hash(contentDigest, "contentDigest");
             promptDigest = hash(promptDigest, "promptDigest");
             lintIssues = immutable(
-                    lintIssues,
-                    "lintIssues",
-                    128,
-                    true
+                lintIssues,
+                "lintIssues",
+                128,
+                true
             );
         }
     }
@@ -526,17 +528,17 @@ public final class PushEvaluatorTemplateContracts {
 
     public static String definitionEtag(String evaluatorCode, long revision) {
         return "\"push-evaluator-template-"
-                + evaluatorCode(evaluatorCode) + "-" + revision + "\"";
+            + evaluatorCode(evaluatorCode) + "-" + revision + "\"";
     }
 
     private static List<String> textList(
-            List<String> values,
-            String field,
-            boolean required
+        List<String> values,
+        String field,
+        boolean required
     ) {
         List<String> result = immutable(values, field, 32, !required).stream()
-                .map(value -> required(value, field, 2_000))
-                .toList();
+            .map(value -> required(value, field, 2_000))
+            .toList();
         if (Set.copyOf(result).size() != result.size()) {
             throw new IllegalArgumentException(field + " must be distinct");
         }
@@ -544,15 +546,15 @@ public final class PushEvaluatorTemplateContracts {
     }
 
     private static <T> List<T> immutable(
-            List<T> values,
-            String field,
-            int maximum,
-            boolean allowEmpty
+        List<T> values,
+        String field,
+        int maximum,
+        boolean allowEmpty
     ) {
         List<T> result = List.copyOf(Objects.requireNonNull(values, field));
         if ((!allowEmpty && result.isEmpty())
-                || result.size() > maximum
-                || result.stream().anyMatch(Objects::isNull)) {
+            || result.size() > maximum
+            || result.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException(field + " is invalid");
         }
         return result;
@@ -563,10 +565,10 @@ public final class PushEvaluatorTemplateContracts {
     }
 
     private static String renderTemplate(
-            String value,
-            String field,
-            int maximum,
-            Set<String> requiredPlaceholders
+        String value,
+        String field,
+        int maximum,
+        Set<String> requiredPlaceholders
     ) {
         if (!bounded(value, maximum)) {
             throw new IllegalArgumentException(field + " is invalid");
@@ -578,12 +580,12 @@ public final class PushEvaluatorTemplateContracts {
             actual.add(matcher.group(1));
         }
         String withoutKnownPlaceholders = PLACEHOLDER.matcher(normalized)
-                .replaceAll("");
+            .replaceAll("");
         if (!actual.equals(requiredPlaceholders)
-                || withoutKnownPlaceholders.contains("{{")
-                || withoutKnownPlaceholders.contains("}}")) {
+            || withoutKnownPlaceholders.contains("{{")
+            || withoutKnownPlaceholders.contains("}}")) {
             throw new IllegalArgumentException(
-                    field + " must contain exactly the documented placeholders"
+                field + " must contain exactly the documented placeholders"
             );
         }
         return normalized;
@@ -604,9 +606,9 @@ public final class PushEvaluatorTemplateContracts {
     }
 
     private static String required(
-            String value,
-            String field,
-            int maximum
+        String value,
+        String field,
+        int maximum
     ) {
         if (!bounded(value, maximum)) {
             throw new IllegalArgumentException(field + " is invalid");

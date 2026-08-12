@@ -19,18 +19,18 @@ public final class PushEvaluationStagePipeline implements PushEvaluationStagePro
     private final Map<RunStatus, PushEvaluationStageHandler> handlers;
 
     public PushEvaluationStagePipeline(
-            List<PushEvaluationStageHandler> handlers
+        List<PushEvaluationStageHandler> handlers
     ) {
         Map<RunStatus, PushEvaluationStageHandler> byStage =
-                new EnumMap<>(RunStatus.class);
+            new EnumMap<>(RunStatus.class);
         for (PushEvaluationStageHandler handler : handlers) {
             PushEvaluationStageHandler duplicate = byStage.putIfAbsent(
-                    handler.stage(),
-                    handler
+                handler.stage(),
+                handler
             );
             if (duplicate != null) {
                 throw new IllegalStateException(
-                        "Duplicate Push Quality stage handler for " + handler.stage()
+                    "Duplicate Push Quality stage handler for " + handler.stage()
                 );
             }
         }

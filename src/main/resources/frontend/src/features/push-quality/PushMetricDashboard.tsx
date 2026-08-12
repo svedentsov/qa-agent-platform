@@ -1,6 +1,7 @@
 import {
     Button,
     MessageBar,
+    MessageBarActions,
     MessageBarBody,
     Spinner,
 } from '@fluentui/react-components';
@@ -55,7 +56,15 @@ type Props = {
     sourceState: string;
     view?: 'all' | 'metrics' | 'findings' | 'sourceRows' | 'unified';
     onOpenFindings?: () => void;
+    onSnapshotContextChange?: (
+        context: PushMetricSnapshotContext | null,
+    ) => void;
     sourceRowsSectionId?: string;
+};
+
+export type PushMetricSnapshotContext = {
+    runId: string;
+    generatedAt: string;
 };
 
 const EMPTY_FILTERS: PushRowFilters = {};
@@ -171,6 +180,7 @@ type FileQualitySummary = {
     intent: 'success' | 'warning' | 'error';
     title: string;
     details: string[];
+    reviewRows: number | null;
 };
 
 const availableMetricNumber = (
@@ -188,6 +198,25 @@ const formatRate = (value: number): string => `${(value * 100).toLocaleString(
     'ru-RU',
     {maximumFractionDigits: 1},
 )}%`;
+
+const reviewRowsActionLabel = (value: number): string => {
+    const count = Math.max(0, Math.trunc(value));
+    const lastTwoDigits = count % 100;
+    const lastDigit = count % 10;
+    const pluralIndex = lastTwoDigits >= 11 && lastTwoDigits <= 14
+        ? 2
+        : lastDigit === 1
+            ? 0
+            : lastDigit >= 2 && lastDigit <= 4
+                ? 1
+                : 2;
+    const rowForms = ['строку', 'строки', 'строк'];
+    const reviewForms = ['требующую', 'требующие', 'требующих'];
+
+    return `Показать ${count.toLocaleString('ru-RU')} ${
+        rowForms[pluralIndex]
+    }, ${reviewForms[pluralIndex]} проверки`;
+};
 
 const fileQualitySummary = (
     data: PushDashboardResponse,
@@ -241,6 +270,7 @@ const fileQualitySummary = (
             intent: 'error',
             title: 'Система считает файл непригодным без исправлений.',
             details,
+            reviewRows,
         };
     }
     if (verdict === 'REVIEW' || verdict === 'WARN') {
@@ -248,6 +278,7 @@ const fileQualitySummary = (
             intent: 'warning',
             title: 'Система видит низкое качество файла — нужна доработка.',
             details,
+            reviewRows,
         };
     }
     if (verdict === 'PASS') {
@@ -255,12 +286,14 @@ const fileQualitySummary = (
             intent: 'success',
             title: 'Система считает качество файла приемлемым.',
             details,
+            reviewRows,
         };
     }
     return {
         intent: 'warning',
         title: 'Система не смогла определить итоговое качество файла.',
         details,
+        reviewRows,
     };
 };
 
@@ -629,6 +662,7 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                                          sourceState,
                                                          view = 'all',
                                                          onOpenFindings,
+                                                         onSnapshotContextChange,
                                                          sourceRowsSectionId,
                                                      }) => {
     const {pathname, search, replace} = useRouter();
@@ -716,19 +750,24 @@ export const PushMetricDashboard: React.FC<Props> = ({
             };
         }
     };
+    const openFilteredRows = useCallback((
+        filter: keyof PushRowFilters,
+        key: string,
+    ) => {
+        focusResultsAfterDrilldown.current = true;
+        setFilters({
+            ...filters,
+            [filter]: filter === 'outlier' ? 'true' : key,
+        });
+        onOpenFindings?.();
+    }, [filters, onOpenFindings, setFilters]);
     const drilldown = useCallback((
         definition: PushMetricPresentationDefinition,
         key: string,
     ) => {
         if (!definition.drilldownFilter) return;
-        focusResultsAfterDrilldown.current = true;
-        setFilters({
-            ...filters,
-            [definition.drilldownFilter]:
-                definition.drilldownFilter === 'outlier' ? 'true' : key,
-        });
-        onOpenFindings?.();
-    }, [filters, onOpenFindings, setFilters]);
+        openFilteredRows(definition.drilldownFilter, key);
+    }, [openFilteredRows]);
 
     // A cached dashboard belongs to the snapshot that was current on the
     // previous mount. Do not render rows or enable exports with that token
@@ -742,6 +781,14 @@ export const PushMetricDashboard: React.FC<Props> = ({
         ? dashboard.data
         : undefined;
     const qualitySummary = data ? fileQualitySummary(data) : null;
+    const snapshotContext = useMemo<PushMetricSnapshotContext | null>(() => (
+        data
+            ? {runId: data.runId, generatedAt: data.generatedAt}
+            : null
+    ), [data?.generatedAt, data?.runId]);
+    useEffect(() => {
+        onSnapshotContextChange?.(snapshotContext);
+    }, [onSnapshotContextChange, snapshotContext]);
     useEffect(() => {
         if (!data || !focusResultsAfterDrilldown.current) return;
         focusResultsAfterDrilldown.current = false;
@@ -928,9 +975,9 @@ export const PushMetricDashboard: React.FC<Props> = ({
                             <div>
                                 <h2 id="push-metrics-title">Качество push-контента</h2>
                                 <p>
-                                    Серверные KPI, распределения и таблицы используют один
-                                    неизменяемый снимок; интерфейс не пересчитывает вердикт и
-                                    доли самостоятельно.
+                                    Показатели и таблицы рассчитаны сервером для одного
+                                    зафиксированного снимка; интерфейс показывает их без
+                                    пересчёта.
                                 </p>
                             </div>
                             <Button
@@ -971,7 +1018,9 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                 )}
                                 {qualitySummary && (
                                     <MessageBar
+                                        className={styles.fileQualitySummary}
                                         intent={qualitySummary.intent}
+                                        layout="multiline"
                                         data-push-file-quality-summary
                                     >
                                         <MessageBarBody>
@@ -980,6 +1029,24 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                                 <> Причины: {qualitySummary.details.join('; ')}.</>
                                             )}
                                         </MessageBarBody>
+                                        {qualitySummary.reviewRows != null
+                                            && qualitySummary.reviewRows > 0 && (
+                                            <MessageBarActions>
+                                                <Button
+                                                    className={styles.fileQualitySummaryAction}
+                                                    appearance="primary"
+                                                    icon={<Open20Regular/>}
+                                                    onClick={() => openFilteredRows(
+                                                        'effectiveVerdict',
+                                                        'REVIEW',
+                                                    )}
+                                                >
+                                                    {reviewRowsActionLabel(
+                                                        qualitySummary.reviewRows,
+                                                    )}
+                                                </Button>
+                                            </MessageBarActions>
+                                        )}
                                     </MessageBar>
                                 )}
                                 <div className={styles.metricSnapshotMeta}>
@@ -1005,7 +1072,7 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                 </div>
                                 <details className={styles.metricFallback}>
                                     <summary>
-                                        Ключи в интерфейсе ({interfaceMetrics.length})
+                                        Реестр метрик снимка ({interfaceMetrics.length})
                                     </summary>
                                     <PushDataTable<PushMetricResult>
                                         framed

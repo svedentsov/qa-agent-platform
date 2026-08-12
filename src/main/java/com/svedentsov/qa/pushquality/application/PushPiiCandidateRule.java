@@ -17,43 +17,43 @@ public final class PushPiiCandidateRule implements PushDeterministicRule {
     public static final String CODE = "PII_CANDIDATE";
     public static final String VERSION = "pii-candidate-rule-v2";
     private static final String REFERENCE_TOKEN =
-            "[\\p{L}\\p{N}][\\p{L}\\p{N}-]{3,31}";
+        "[\\p{L}\\p{N}][\\p{L}\\p{N}-]{3,31}";
     private static final List<CandidatePattern> PATTERNS = List.of(
-            new CandidatePattern(
-                    "PHONE_LOCAL",
-                    Pattern.compile("(?<!\\d)(?:8|7)[ ()-]*\\d(?:[ ()-]*\\d){9}(?!\\d)")
-            ),
-            new CandidatePattern(
-                    "ORDER_OR_ACCOUNT_REFERENCE",
-                    Pattern.compile(
-                            "(?iu)(?<![\\p{L}\\p{N}_])"
-                                    + "(?:заказ|сч[её]т|карта|order|account)"
-                                    + "\\s*(?:"
-                                    + "(?:№|#|:|no\\.?(?![\\p{L}\\p{N}_]))\\s*"
-                                    + REFERENCE_TOKEN
-                                    + "|(?=[\\p{L}-]*\\p{N})"
-                                    + REFERENCE_TOKEN
-                                    + ")"
-                                    + "(?![\\p{L}\\p{N}_-])"
-                    )
-            ),
-            new CandidatePattern(
-                    "POSTAL_ADDRESS",
-                    Pattern.compile(
-                            "(?iu)(?<![\\p{L}\\p{N}_])"
-                                    + "(?:улица|ул\\.|проспект|пр-т|street|address)"
-                                    + "\\s+[\\p{L}0-9 .'-]{3,80}"
-                    )
-            ),
-            new CandidatePattern(
-                    "SENSITIVE_CONTEXT",
-                    Pattern.compile(
-                            "(?iu)(?<![\\p{L}\\p{N}_])"
-                                    + "(?:диагноз|лечение|кредит|задолженность|"
-                                    + "религия|беременность|diagnosis|debt|pregnancy)"
-                                    + "(?![\\p{L}\\p{N}_])"
-                    )
+        new CandidatePattern(
+            "PHONE_LOCAL",
+            Pattern.compile("(?<!\\d)(?:8|7)[ ()-]*\\d(?:[ ()-]*\\d){9}(?!\\d)")
+        ),
+        new CandidatePattern(
+            "ORDER_OR_ACCOUNT_REFERENCE",
+            Pattern.compile(
+                "(?iu)(?<![\\p{L}\\p{N}_])"
+                    + "(?:заказ|сч[её]т|карта|order|account)"
+                    + "\\s*(?:"
+                    + "(?:№|#|:|no\\.?(?![\\p{L}\\p{N}_]))\\s*"
+                    + REFERENCE_TOKEN
+                    + "|(?=[\\p{L}-]*\\p{N})"
+                    + REFERENCE_TOKEN
+                    + ")"
+                    + "(?![\\p{L}\\p{N}_-])"
             )
+        ),
+        new CandidatePattern(
+            "POSTAL_ADDRESS",
+            Pattern.compile(
+                "(?iu)(?<![\\p{L}\\p{N}_])"
+                    + "(?:улица|ул\\.|проспект|пр-т|street|address)"
+                    + "\\s+[\\p{L}0-9 .'-]{3,80}"
+            )
+        ),
+        new CandidatePattern(
+            "SENSITIVE_CONTEXT",
+            Pattern.compile(
+                "(?iu)(?<![\\p{L}\\p{N}_])"
+                    + "(?:диагноз|лечение|кредит|задолженность|"
+                    + "религия|беременность|diagnosis|debt|pregnancy)"
+                    + "(?![\\p{L}\\p{N}_])"
+            )
+        )
     );
 
     @Override
@@ -79,11 +79,11 @@ public final class PushPiiCandidateRule implements PushDeterministicRule {
                 Matcher matcher = candidate.pattern().matcher(text);
                 while (matcher.find()) {
                     spans.add(PushSensitiveSpanSupport.span(
-                            field,
-                            text,
-                            matcher.start(),
-                            matcher.end(),
-                            candidate.kind()
+                        field,
+                        text,
+                        matcher.start(),
+                        matcher.end(),
+                        candidate.kind()
                     ));
                 }
             }
@@ -93,17 +93,16 @@ public final class PushPiiCandidateRule implements PushDeterministicRule {
             return List.of();
         }
         return List.of(new RuleFinding(
-                CODE,
-                VERSION,
-                Severity.HIGH,
-                false,
-                true,
-                PushSensitiveSpanSupport.evidence(detected),
-                "REMOVE_OR_MASK_PII",
-                Map.of(
-                        "types", PushSensitiveSpanSupport.kinds(detected),
-                        "occurrenceCount", detected.size()
-                )
+            CODE,
+            VERSION,
+            Severity.HIGH,
+            false,
+            true,
+            PushSensitiveSpanSupport.evidence(detected),
+            Map.of(
+                "types", PushSensitiveSpanSupport.kinds(detected),
+                "occurrenceCount", detected.size()
+            )
         ));
     }
 

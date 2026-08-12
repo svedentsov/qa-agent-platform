@@ -4,7 +4,9 @@ import org.springframework.http.MediaType;
 
 import java.nio.charset.StandardCharsets;
 
-/** Shared response-header primitives for the split Push Quality API. */
+/**
+ * Shared response-header primitives for the split Push Quality API.
+ */
 final class PushEvaluationHttpSupport {
 
     private PushEvaluationHttpSupport() {

@@ -54,6 +54,13 @@ class PushQualityE2eFixtureManifestTest {
     void manifestPinsVersionedFixturesToByteAndRowContracts() throws Exception {
         JsonNode manifest = objectMapper.readTree(MANIFEST.toFile());
 
+        assertThat(manifest.toString()).doesNotContain(
+                "improvementPlan",
+                "remediationAction",
+                "generatedRewriteAvailable",
+                "recommendationPolicyVersion"
+        );
+
         assertThat(manifest.path("schemaVersion").asText())
                 .isEqualTo("push-quality-ui-e2e-fixtures-v1");
         assertThat(manifest.path("fixtureVersion").asText()).isEqualTo("1.1.0");

@@ -1,12 +1,8 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushCsvParserPort;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightError;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightStatus;
 import com.svedentsov.qa.pushquality.domain.PushCsvContractException;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.*;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -19,26 +15,13 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.SynchronousSink;
 import reactor.core.scheduler.Schedulers;
 
-import java.io.BufferedInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.PushbackInputStream;
-import java.io.Reader;
-import java.io.UncheckedIOException;
+import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Consumer;
 
 @Component
@@ -53,21 +36,21 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
     static final int REACTIVE_BUFFER_DEMAND = 2;
 
     private static final byte[] UTF8_BOM = {
-            (byte) 0xEF,
-            (byte) 0xBB,
-            (byte) 0xBF
+        (byte) 0xEF,
+        (byte) 0xBB,
+        (byte) 0xBF
     };
 
     private static final CSVFormat FORMAT = CSVFormat.DEFAULT.builder()
-            .setDelimiter(',')
-            .setHeader()
-            .setSkipHeaderRecord(true)
-            .setIgnoreEmptyLines(false)
-            .setAllowMissingColumnNames(false)
-            .setDuplicateHeaderMode(DuplicateHeaderMode.DISALLOW)
-            .setTrailingDelimiter(false)
-            .setTrim(false)
-            .get();
+        .setDelimiter(',')
+        .setHeader()
+        .setSkipHeaderRecord(true)
+        .setIgnoreEmptyLines(false)
+        .setAllowMissingColumnNames(false)
+        .setDuplicateHeaderMode(DuplicateHeaderMode.DISALLOW)
+        .setTrailingDelimiter(false)
+        .setTrim(false)
+        .get();
 
     @Override
     public Preflight preflight(InputStream input) {
@@ -76,15 +59,15 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
         ColumnMapping proposed = propose(summary.headers());
         List<PreflightError> errors = mappingErrors(proposed);
         return new Preflight(
-                errors.isEmpty() ? PreflightStatus.READY : PreflightStatus.NEEDS_MAPPING,
-                "UTF-8",
-                ",",
-                summary.headers(),
-                summary.totalRows(),
-                PREVIEW_ROWS,
-                summary.previewRows(),
-                proposed,
-                errors
+            errors.isEmpty() ? PreflightStatus.READY : PreflightStatus.NEEDS_MAPPING,
+            "UTF-8",
+            ",",
+            summary.headers(),
+            summary.totalRows(),
+            PREVIEW_ROWS,
+            summary.previewRows(),
+            proposed,
+            errors
         );
     }
 
@@ -98,45 +81,45 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
 
     @Override
     public Flux<CsvRow> rows(
-            Publisher<DataBuffer> input,
-            ColumnMapping mapping
+        Publisher<DataBuffer> input,
+        ColumnMapping mapping
     ) {
         return rowsInternal(input, mapping);
     }
 
     private Flux<CsvRow> rowsInternal(
-            Publisher<DataBuffer> input,
-            ColumnMapping mapping
+        Publisher<DataBuffer> input,
+        ColumnMapping mapping
     ) {
         if (input == null) {
             return Flux.error(new IllegalArgumentException(
-                    "CSV input is required"
+                "CSV input is required"
             ));
         }
         if (mapping == null || !mapping.complete()) {
             return Flux.error(new IllegalArgumentException(
-                    "Complete column mapping is required"
+                "Complete column mapping is required"
             ));
         }
         return Flux.using(
-                        () -> new ReactiveCursor(
-                                DataBufferUtils.subscriberInputStream(
-                                        input,
-                                        REACTIVE_BUFFER_DEMAND
-                                ),
-                                mapping
-                        ),
-                        cursor -> Flux.<CsvRow>generate(cursor::next),
-                        ReactiveCursor::close
-                )
-                .subscribeOn(Schedulers.boundedElastic());
+                () -> new ReactiveCursor(
+                    DataBufferUtils.subscriberInputStream(
+                        input,
+                        REACTIVE_BUFFER_DEMAND
+                    ),
+                    mapping
+                ),
+                cursor -> Flux.<CsvRow>generate(cursor::next),
+                ReactiveCursor::close
+            )
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     private ParseSummary parseInternal(
-            InputStream input,
-            ColumnMapping mapping,
-            Consumer<CsvRow> consumer,
-            boolean validateContract
+        InputStream input,
+        ColumnMapping mapping,
+        Consumer<CsvRow> consumer,
+        boolean validateContract
     ) {
         if (input == null) {
             throw new IllegalArgumentException("CSV input is required");
@@ -187,18 +170,18 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
 
     private static Reader strictUtf8Reader(InputStream source) throws IOException {
         PushbackInputStream input = new PushbackInputStream(
-                new BufferedInputStream(source, BUFFER_BYTES),
-                UTF8_BOM.length
+            new BufferedInputStream(source, BUFFER_BYTES),
+            UTF8_BOM.length
         );
         byte[] prefix = input.readNBytes(UTF8_BOM.length);
         if (!java.util.Arrays.equals(prefix, UTF8_BOM)) {
             input.unread(prefix);
         }
         return new InputStreamReader(
-                input,
-                StandardCharsets.UTF_8.newDecoder()
-                        .onMalformedInput(CodingErrorAction.REPORT)
-                        .onUnmappableCharacter(CodingErrorAction.REPORT)
+            input,
+            StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
         );
     }
 
@@ -234,8 +217,8 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
     private static void validateRecord(CSVRecord record, int expectedWidth) {
         if (!record.isConsistent() || record.size() != expectedWidth) {
             throw contract(
-                    "CSV_RECORD_WIDTH",
-                    "CSV record " + record.getRecordNumber() + " has inconsistent width"
+                "CSV_RECORD_WIDTH",
+                "CSV record " + record.getRecordNumber() + " has inconsistent width"
             );
         }
         int recordBytes = 0;
@@ -243,15 +226,15 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
             int fieldBytes = utf8Bytes(value);
             if (fieldBytes > MAX_FIELD_BYTES) {
                 throw contract(
-                        "CSV_FIELD_LIMIT",
-                        "CSV record " + record.getRecordNumber() + " contains an oversized field"
+                    "CSV_FIELD_LIMIT",
+                    "CSV record " + record.getRecordNumber() + " contains an oversized field"
                 );
             }
             recordBytes += fieldBytes;
             if (recordBytes > MAX_RECORD_BYTES) {
                 throw contract(
-                        "CSV_RECORD_LIMIT",
-                        "CSV record " + record.getRecordNumber() + " is too large"
+                    "CSV_RECORD_LIMIT",
+                    "CSV record " + record.getRecordNumber() + " is too large"
                 );
             }
         }
@@ -260,8 +243,8 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
     private static void validateFieldBytes(String value, long row, String field) {
         if (utf8Bytes(value) > MAX_FIELD_BYTES) {
             throw contract(
-                    "CSV_FIELD_LIMIT",
-                    "CSV " + field + " at record " + row + " is too large"
+                "CSV_FIELD_LIMIT",
+                "CSV " + field + " at record " + row + " is too large"
             );
         }
     }
@@ -269,9 +252,9 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
     private static int utf8Bytes(String value) {
         try {
             ByteBuffer bytes = StandardCharsets.UTF_8.newEncoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .encode(CharBuffer.wrap(value));
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .encode(CharBuffer.wrap(value));
             return bytes.remaining();
         } catch (CharacterCodingException exception) {
             throw contract("CSV_ENCODING", "CSV contains invalid Unicode", exception);
@@ -281,17 +264,17 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
     private static void requireNonBlank(String value, int row, String field) {
         if (value == null || value.isBlank()) {
             throw contract(
-                    "CSV_REQUIRED_VALUE",
-                    "Required field " + field + " is blank at record " + row
+                "CSV_REQUIRED_VALUE",
+                "Required field " + field + " is blank at record " + row
             );
         }
     }
 
     private static ColumnMapping propose(List<String> headers) {
         return new ColumnMapping(
-                match(headers, "user_id", "userid", "recipient_id"),
-                match(headers, "title", "push_title"),
-                match(headers, "description", "body", "message", "push_body")
+            match(headers, "user_id", "userid", "recipient_id"),
+            match(headers, "title", "push_title"),
+            match(headers, "description", "body", "message", "push_body")
         );
     }
 
@@ -338,23 +321,23 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
         List<PreflightError> errors = new ArrayList<>();
         if (mapping.userId() == null) {
             errors.add(new PreflightError(
-                    "MAPPING_REQUIRED",
-                    "userId",
-                    "Select a CSV column for userId"
+                "MAPPING_REQUIRED",
+                "userId",
+                "Select a CSV column for userId"
             ));
         }
         if (mapping.title() == null) {
             errors.add(new PreflightError(
-                    "MAPPING_REQUIRED",
-                    "title",
-                    "Select a CSV column for title"
+                "MAPPING_REQUIRED",
+                "title",
+                "Select a CSV column for title"
             ));
         }
         if (mapping.description() == null) {
             errors.add(new PreflightError(
-                    "MAPPING_REQUIRED",
-                    "description",
-                    "Select a CSV column for description"
+                "MAPPING_REQUIRED",
+                "description",
+                "Select a CSV column for description"
             ));
         }
         return List.copyOf(errors);
@@ -369,9 +352,9 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
     }
 
     private record ParseSummary(
-            List<String> headers,
-            int totalRows,
-            List<Map<String, String>> previewRows
+        List<String> headers,
+        int totalRows,
+        List<Map<String, String>> previewRows
     ) {
     }
 
@@ -386,8 +369,8 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
         private boolean terminal;
 
         private ReactiveCursor(
-                InputStream input,
-                ColumnMapping mapping
+            InputStream input,
+            ColumnMapping mapping
         ) throws IOException {
             Reader openedReader = null;
             CSVParser openedParser = null;
@@ -395,7 +378,7 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
                 openedReader = strictUtf8Reader(input);
                 openedParser = FORMAT.parse(openedReader);
                 List<String> headers = List.copyOf(
-                        openedParser.getHeaderNames()
+                    openedParser.getHeaderNames()
                 );
                 validateHeaders(headers);
                 validateMapping(headers, mapping);
@@ -410,16 +393,16 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
             } catch (UncheckedIOException error) {
                 closeSetup(openedParser, openedReader, input);
                 throw contract(
-                        "CSV_MALFORMED",
-                        "CSV structure is invalid",
-                        error
+                    "CSV_MALFORMED",
+                    "CSV structure is invalid",
+                    error
                 );
             } catch (IOException | IllegalArgumentException error) {
                 closeSetup(openedParser, openedReader, input);
                 throw contract(
-                        "CSV_MALFORMED",
-                        "CSV structure is invalid",
-                        error
+                    "CSV_MALFORMED",
+                    "CSV structure is invalid",
+                    error
                 );
             }
         }
@@ -447,8 +430,8 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
                     terminal = true;
                     if (rowCount == 0) {
                         sink.error(contract(
-                                "CSV_EMPTY",
-                                "CSV must contain at least one data record"
+                            "CSV_EMPTY",
+                            "CSV must contain at least one data record"
                         ));
                     } else {
                         sink.complete();
@@ -459,8 +442,8 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
                 rowCount++;
                 if (rowCount > MAX_ROWS) {
                     throw contract(
-                            "CSV_ROW_LIMIT",
-                            "CSV contains more than " + MAX_ROWS + " records"
+                        "CSV_ROW_LIMIT",
+                        "CSV contains more than " + MAX_ROWS + " records"
                     );
                 }
                 validateRecord(record, expectedWidth);
@@ -471,10 +454,10 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
                 requireNonBlank(title, rowCount, "title");
                 requireNonBlank(description, rowCount, "description");
                 sink.next(new CsvRow(
-                        rowCount,
-                        userId,
-                        title,
-                        description
+                    rowCount,
+                    userId,
+                    title,
+                    description
                 ));
             } catch (PushCsvContractException error) {
                 terminal = true;
@@ -482,16 +465,16 @@ public final class ApacheCommonsPushCsvParser implements PushCsvParserPort {
             } catch (UncheckedIOException error) {
                 terminal = true;
                 sink.error(contract(
-                        "CSV_MALFORMED",
-                        "CSV structure is invalid",
-                        error
+                    "CSV_MALFORMED",
+                    "CSV structure is invalid",
+                    error
                 ));
             } catch (RuntimeException error) {
                 terminal = true;
                 sink.error(contract(
-                        "CSV_MALFORMED",
-                        "CSV structure is invalid",
-                        error
+                    "CSV_MALFORMED",
+                    "CSV structure is invalid",
+                    error
                 ));
             }
         }

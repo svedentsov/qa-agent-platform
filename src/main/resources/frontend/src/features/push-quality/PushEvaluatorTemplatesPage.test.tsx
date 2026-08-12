@@ -1,10 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { PropsWithChildren } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RouterProvider } from '../../hooks/useRouter';
-import { PushEvaluatorTemplatesPage } from './PushEvaluatorTemplatesPage';
+import { ConfirmationDialogHost } from '../../components/confirmation';
+import { PushEvaluatorTemplateEditor } from './PushEvaluatorTemplatesPage';
 import type {
-  PushEvaluatorTemplateCatalogV1,
   PushEvaluatorTemplateContentV1,
   PushEvaluatorTemplateDetailV1,
   PushEvaluatorTemplateEnvelope,
@@ -12,7 +10,6 @@ import type {
 } from './pushEvaluatorTemplateApi';
 
 const mocks = vi.hoisted(() => ({
-  list: vi.fn(),
   detail: vi.fn(),
   version: vi.fn(),
   preview: vi.fn(),
@@ -22,7 +19,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('./pushEvaluatorTemplateApi', () => ({
-  listPushEvaluatorTemplates: mocks.list,
   getPushEvaluatorTemplate: mocks.detail,
   getPushEvaluatorTemplateVersion: mocks.version,
   previewPushEvaluatorTemplate: mocks.preview,
@@ -30,12 +26,6 @@ vi.mock('./pushEvaluatorTemplateApi', () => ({
   movePushEvaluatorTemplateLabel: mocks.moveLabel,
   activatePushEvaluatorTemplate: mocks.activate,
   createPushEvaluatorTemplateIdempotencyKey: (operation: string) => `test-${operation}`,
-}));
-
-vi.mock('./PushQualitySectionShell', () => ({
-  PushQualitySectionShell: ({ children, activeSection }: PropsWithChildren<{ activeSection: string }>) => (
-    <div data-testid="push-quality-shell" data-active-section={activeSection}>{children}</div>
-  ),
 }));
 
 const timestamp = '2026-08-10T12:00:00Z';
@@ -117,6 +107,11 @@ const detail = (
 const version = (
   evaluatorCode: string,
   versionId: string,
+  options: {
+    versionNumber?: number;
+    current?: boolean;
+    production?: boolean;
+  } = {},
 ): PushEvaluatorTemplateEnvelope<PushEvaluatorTemplateVersionV1> => ({
   etag: `"push-evaluator-template-${evaluatorCode}-1"`,
   resource: {
@@ -128,7 +123,7 @@ const version = (
     lifecycleState: 'ACTIVE',
     definitionRevision: 1,
     versionId,
-    version: 1,
+    version: options.versionNumber ?? 1,
     baseVersionId: null,
     content: content(`Цель ${evaluatorCode}`),
     compiledPrompt: `Compiled ${evaluatorCode}`,
@@ -150,30 +145,35 @@ const version = (
       failureAction: 'MARK_FAILED',
     },
     lintIssues: [],
-    current: true,
-    production: true,
+    current: options.current ?? true,
+    production: options.production ?? true,
     createdBy: 'test-user',
     createdAt: timestamp,
   },
 });
 
-const renderPage = () => render(
-  <RouterProvider>
-    <PushEvaluatorTemplatesPage />
-  </RouterProvider>,
+const renderEditor = (
+  evaluatorCode = 'CHECK_A',
+  templateVersionId = '10000000-0000-4000-8000-000000000001',
+  callbacks: {
+    onTemplateVersionChange?: (versionId: string) => void;
+    onDirtyChange?: (dirty: boolean) => void;
+    onTemplateChanged?: () => void;
+  } = {},
+) => render(
+  <>
+    <ConfirmationDialogHost />
+    <PushEvaluatorTemplateEditor
+      evaluatorCode={evaluatorCode}
+      templateVersionId={templateVersionId}
+      {...callbacks}
+    />
+  </>,
 );
 
 describe('PushEvaluatorTemplatesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    const catalog: PushEvaluatorTemplateCatalogV1 = {
-      contractVersion: 'push-evaluator-template-contract-v1',
-      templates: [
-        definition('CHECK_A', '10000000-0000-4000-8000-000000000001'),
-        definition('CHECK_B', '20000000-0000-4000-8000-000000000002'),
-      ],
-    };
-    mocks.list.mockResolvedValue(catalog);
     mocks.detail.mockImplementation(async (evaluatorCode: string) => (
       evaluatorCode === 'CHECK_A'
         ? detail('CHECK_A', '10000000-0000-4000-8000-000000000001')
@@ -203,13 +203,19 @@ describe('PushEvaluatorTemplatesPage', () => {
 
   afterEach(cleanup);
 
-  it('не запрашивает versionId предыдущего шаблона при переключении каталога', async () => {
-    renderPage();
+  it('не запрашивает versionId предыдущего шаблона при смене координат редактора', async () => {
+    const view = renderEditor();
 
     await screen.findByDisplayValue('Цель CHECK_A');
-    expect(screen.getByTestId('push-quality-shell').getAttribute('data-active-section'))
-      .toBe('templates');
-    fireEvent.click(screen.getByText('CHECK_B', { exact: true }));
+    view.rerender(
+      <>
+        <ConfirmationDialogHost />
+        <PushEvaluatorTemplateEditor
+          evaluatorCode="CHECK_B"
+          templateVersionId="20000000-0000-4000-8000-000000000002"
+        />
+      </>,
+    );
 
     await screen.findByDisplayValue('Цель CHECK_B');
     expect(mocks.version).toHaveBeenCalledWith(
@@ -223,8 +229,70 @@ describe('PushEvaluatorTemplatesPage', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('нормализует неизвестную координату на точную текущую версию', async () => {
+    const onTemplateVersionChange = vi.fn();
+    renderEditor(
+      'CHECK_A',
+      '90000000-0000-4000-8000-000000000009',
+      { onTemplateVersionChange },
+    );
+    await screen.findByDisplayValue('Цель CHECK_A');
+
+    await waitFor(() => expect(onTemplateVersionChange).toHaveBeenCalledWith(
+      '10000000-0000-4000-8000-000000000001',
+    ));
+    expect(mocks.version).toHaveBeenCalledWith(
+      'CHECK_A',
+      '10000000-0000-4000-8000-000000000001',
+    );
+    expect(screen.getByRole('region', { name: 'Редактор шаблона проверки' })).toBeTruthy();
+    expect(screen.queryByText('CHECK_B', { exact: true })).toBeNull();
+  });
+
+  it('не теряет изменённый шаблон при выборе исторической версии', async () => {
+    const currentId = '10000000-0000-4000-8000-000000000001';
+    const historicalId = '10000000-0000-4000-8000-000000000009';
+    const currentDetail = detail('CHECK_A', currentId);
+    currentDetail.resource.versions = [
+      { ...currentDetail.resource.versions[0], version: 2 },
+      {
+        ...currentDetail.resource.versions[0],
+        versionId: historicalId,
+        version: 1,
+        baseVersionId: null,
+        current: false,
+        production: false,
+      },
+    ];
+    mocks.detail.mockResolvedValue(currentDetail);
+    mocks.version.mockImplementation(async (evaluatorCode: string, versionId: string) => (
+      versionId === historicalId
+        ? version(evaluatorCode, versionId, {
+          versionNumber: 1,
+          current: false,
+          production: false,
+        })
+        : version(evaluatorCode, versionId, { versionNumber: 2 })
+    ));
+
+    renderEditor('CHECK_A', currentId);
+    const objective = await screen.findByDisplayValue('Цель CHECK_A');
+    fireEvent.change(objective, { target: { value: 'Несохранённая цель' } });
+
+    fireEvent.change(screen.getByLabelText('Версия'), {
+      target: { value: historicalId },
+    });
+    expect(await screen.findByRole('alertdialog', { name: 'Закрыть без сохранения?' }))
+      .toBeTruthy();
+    expect(screen.getByDisplayValue('Несохранённая цель')).toBeTruthy();
+    expect(mocks.version).not.toHaveBeenCalledWith(
+      'CHECK_A',
+      historicalId,
+    );
+  });
+
   it('строит preview из редактируемого правила и типизированного evidence', async () => {
-    renderPage();
+    renderEditor();
     await screen.findByDisplayValue('Цель CHECK_A');
 
     fireEvent.change(screen.getByLabelText('Разрешённые исключения'), {

@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api';
 import {
-  abandonPushProfileDraft,
   cancelPushEvaluation,
   comparePushEvaluationRuns,
-  createPushProfileDraft,
   createCorrectedPushExport,
   createCorrectedPushRun,
   createPushRowEvaluation,
@@ -20,29 +18,16 @@ import {
   getPushEvaluationRows,
   getPushHumanSummaryUrl,
   getPushMetricTrends,
-  getPushProfileBuilderCatalog,
-  getPushProfileDraft,
   getPushRowDetail,
   getPushScoreExplanation,
-  getPushStructuredExportUrl,
   getTokenCosts,
-  listPushProfileFamilies,
-  listPushProfileVersions,
   listPushEvaluationHistory,
-  makeDefaultPushProfileVersion,
-  publishPushProfileDraft,
+  listPushEvaluationHistoryAcrossProjects,
   rescorePushEvaluation,
-  retirePushProfileVersion,
   reviewPushRow,
   retryPushEvaluation,
   retryPushRowEvaluation,
-  updatePushProfileDraft,
-  validatePushProfileDraft,
 } from './api';
-import type {
-  PushProfileDraft,
-  PushProfileForm,
-} from './pushQualityApiContract.generated';
 
 vi.mock('../../api', () => ({
   api: {
@@ -201,6 +186,46 @@ describe('push quality command API', () => {
       page.items.map(entry => entry.runId))).size).toBe(2);
   });
 
+  it('merges system history by creation time and keeps project identity', async () => {
+    const item = (runId: string, createdAt: string) => ({
+      runId,
+      createdAt,
+    });
+    vi.mocked(api.get).mockImplementation(async endpoint => {
+      const projectA = endpoint.includes('/projects/project-a/');
+      return { data: {
+        projectId: projectA ? 'project-a' : 'project-b',
+        page: 0,
+        size: 2,
+        totalItems: projectA ? 2 : 1,
+        totalPages: 1,
+        items: projectA
+          ? [
+            item('run-a-latest', '2026-08-04T12:00:00Z'),
+            item('run-a-oldest', '2026-08-04T08:00:00Z'),
+          ]
+          : [item('run-b-middle', '2026-08-04T10:00:00Z')],
+      } };
+    });
+
+    const response = await listPushEvaluationHistoryAcrossProjects([
+      { id: 'project-a', name: 'Alpha' },
+      { id: 'project-b', name: 'Beta' },
+    ], 0, 2);
+
+    expect(response.totalItems).toBe(3);
+    expect(response.totalPages).toBe(2);
+    expect(response.failedProjectIds).toEqual([]);
+    expect(response.items.map(entry => ({
+      runId: entry.runId,
+      projectId: entry.projectId,
+      projectName: entry.projectName,
+    }))).toEqual([
+      { runId: 'run-a-latest', projectId: 'project-a', projectName: 'Alpha' },
+      { runId: 'run-b-middle', projectId: 'project-b', projectName: 'Beta' },
+    ]);
+  });
+
   it('loads the shared token cost configuration for token tooltips', async () => {
     const response = { inputCostPer1k: 0.001, outputCostPer1k: 0.003 };
     vi.mocked(api.get).mockResolvedValue({ data: response });
@@ -208,247 +233,6 @@ describe('push quality command API', () => {
     await expect(getTokenCosts()).resolves.toBe(response);
     expect(api.get).toHaveBeenCalledWith('/tms/token-costs');
   });
-
-  it('loads the project-scoped profile builder catalog', async () => {
-    const response = { contractVersion: 'push-profile-builder-ui-v1' };
-    vi.mocked(api.get).mockResolvedValue({ data: response });
-
-    await expect(getPushProfileBuilderCatalog('project/1'))
-      .resolves.toBe(response);
-    expect(api.get).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-catalog',
-    );
-  });
-
-  it('loads a bounded profile-family page with an explicit offset', async () => {
-    vi.mocked(api.get).mockResolvedValue({ data: [] });
-
-    await expect(listPushProfileFamilies('project/1', 200, 400))
-      .resolves.toEqual([]);
-    expect(api.get).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-families',
-      { params: { limit: 200, offset: 400 } },
-    );
-  });
-
-  it('creates a profile draft with idempotency and derives its strong etag', async () => {
-    const form: PushProfileForm = {
-      schemaVersion: 'push-profile-builder-form-v1',
-      name: 'Profile',
-      description: 'Description',
-      presetCode: 'RECOMMENDED',
-      scope: {
-        campaignTypes: ['PROMO'],
-        locales: ['ru-RU'],
-        platforms: ['MOBILE'],
-      },
-      allowances: {
-        emoji: true,
-        exclamation: true,
-        urgency: false,
-      },
-      checkStrictness: {
-        claims: 'BALANCED',
-        language: 'BALANCED',
-        tone: 'BALANCED',
-        verification: 'STRICT',
-        remediation: 'CAREFUL',
-      },
-      decision: {
-        weights: {
-          claims: 30,
-          language: 20,
-          tone: 20,
-          verification: 20,
-          remediation: 10,
-        },
-        rowThreshold: 70,
-        batchThreshold: 80,
-        reaction: 'REVIEW',
-        aiMode: 'ADVISORY',
-      },
-    };
-    const draft: PushProfileDraft = {
-      id: 'draft/1',
-      projectId: 'project/1',
-      profileFamilyId: 'family-1',
-      baseProfileId: null,
-      status: 'DRAFT',
-      revision: 3,
-      form,
-      validationState: 'DIRTY',
-      validationIssues: [],
-      configFingerprint: null,
-      createdBy: 'owner',
-      createdAt: '2026-08-02T00:00:00Z',
-      updatedBy: 'owner',
-      updatedAt: '2026-08-02T00:00:00Z',
-    };
-    vi.mocked(api.post).mockResolvedValue({ data: draft });
-
-    await expect(createPushProfileDraft(
-      'project/1',
-      'RECOMMENDED',
-      'create-key-1',
-    )).resolves.toEqual({
-      draft,
-      etag: '"push-profile-draft-3"',
-    });
-    expect(api.post).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts',
-      { presetCode: 'RECOMMENDED' },
-      { headers: { 'Idempotency-Key': 'create-key-1' } },
-    );
-
-    await createPushProfileDraft(
-      'project/1',
-      'RECOMMENDED',
-      'clone-key-1',
-      'profile/1',
-    );
-    expect(api.post).toHaveBeenLastCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts',
-      { presetCode: 'RECOMMENDED', baseProfileId: 'profile/1' },
-      { headers: { 'Idempotency-Key': 'clone-key-1' } },
-    );
-
-    vi.mocked(api.get).mockResolvedValue({ data: draft });
-    await expect(getPushProfileDraft('project/1', 'draft/1'))
-      .resolves.toEqual({ draft, etag: '"push-profile-draft-3"' });
-    expect(api.get).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1',
-    );
-  });
-
-  it('updates and validates a profile draft with concurrency headers', async () => {
-    const draft = {
-      revision: 4,
-    } as PushProfileDraft;
-    vi.mocked(api.patch).mockResolvedValue({ data: draft });
-    vi.mocked(api.post).mockResolvedValue({ data: draft });
-    const form = { schemaVersion: 'push-profile-builder-form-v1' } as PushProfileForm;
-
-    await expect(updatePushProfileDraft(
-      'project/1',
-      'draft/1',
-      '"push-profile-draft-3"',
-      form,
-    )).resolves.toEqual({ draft, etag: '"push-profile-draft-4"' });
-    expect(api.patch).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1',
-      { form },
-      { headers: { 'If-Match': '"push-profile-draft-3"' } },
-    );
-
-    await expect(validatePushProfileDraft(
-      'project/1',
-      'draft/1',
-      '"push-profile-draft-4"',
-      'validate-key-1',
-    )).resolves.toEqual({ draft, etag: '"push-profile-draft-4"' });
-    expect(api.post).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1/validate',
-      undefined,
-      {
-        headers: {
-          'If-Match': '"push-profile-draft-4"',
-          'Idempotency-Key': 'validate-key-1',
-        },
-      },
-    );
-  });
-
-  it('abandons a draft without deleting its auditable resource', async () => {
-    const draft = {
-      id: 'draft/1',
-      revision: 5,
-      status: 'ABANDONED',
-    } as PushProfileDraft;
-    vi.mocked(api.post).mockResolvedValue({ data: draft });
-
-    await expect(abandonPushProfileDraft(
-      'project/1',
-      'draft/1',
-      '"push-profile-draft-4"',
-      'abandon-key-1',
-    )).resolves.toEqual({
-      draft,
-      etag: '"push-profile-draft-5"',
-    });
-    expect(api.post).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1/abandon',
-      undefined,
-      {
-        headers: {
-          'If-Match': '"push-profile-draft-4"',
-          'Idempotency-Key': 'abandon-key-1',
-        },
-      },
-    );
-  });
-
-  it('uses immutable profile lifecycle endpoints with concurrency and idempotency', async () => {
-    const version = {
-      profileFamilyId: 'family/1',
-      profileId: 'profile-1',
-      version: 2,
-      availabilityStatus: 'PUBLISHED',
-    } as never;
-    vi.mocked(api.get).mockResolvedValue({ data: [version] });
-    vi.mocked(api.post).mockResolvedValue({ data: version });
-
-    await expect(listPushProfileVersions('project/1', 'family/1', 25, 50))
-      .resolves.toEqual([version]);
-    expect(api.get).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-families/family%2F1/versions',
-      { params: { limit: 25, offset: 50 } },
-    );
-
-    await expect(publishPushProfileDraft(
-      'project/1',
-      'draft/1',
-      '"push-profile-draft-7"',
-      'publish-key-1',
-    )).resolves.toBe(version);
-    expect(api.post).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-drafts/draft%2F1/publish',
-      undefined,
-      {
-        headers: {
-          'If-Match': '"push-profile-draft-7"',
-          'Idempotency-Key': 'publish-key-1',
-        },
-      },
-    );
-
-    await expect(makeDefaultPushProfileVersion(
-      'project/1',
-      'family/1',
-      2,
-      'default-key-1',
-    )).resolves.toBe(version);
-    expect(api.post).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-families/family%2F1'
-        + '/versions/2/make-default',
-      undefined,
-      { headers: { 'Idempotency-Key': 'default-key-1' } },
-    );
-
-    await expect(retirePushProfileVersion(
-      'project/1',
-      'family/1',
-      2,
-      'SUPERSEDED',
-      'retire-key-1',
-    )).resolves.toBe(version);
-    expect(api.post).toHaveBeenCalledWith(
-      '/projects/project%2F1/push-evaluation-profile-families/family%2F1'
-        + '/versions/2/retire',
-      { reasonCode: 'SUPERSEDED' },
-      { headers: { 'Idempotency-Key': 'retire-key-1' } },
-    );
-  });
-
   it('binds rows to the opaque dashboard snapshot through a header', async () => {
     const response = { runId: 'run-1', items: [] };
     vi.mocked(api.get).mockResolvedValue({ data: response });
@@ -595,15 +379,11 @@ describe('push quality command API', () => {
     );
   });
 
-  it('builds filtered structured and human summary export URLs', () => {
+  it('builds a filtered human summary export URL', () => {
     const filters = {
       severity: ' HIGH ',
       reviewState: undefined,
     };
-    expect(getPushStructuredExportUrl('run/1', filters)).toBe(
-      '/api/v1/push-evaluations/run%2F1'
-        + '/export/structured-remediations?severity=HIGH',
-    );
     expect(getPushHumanSummaryUrl('run/1', filters)).toBe(
       '/api/v1/push-evaluations/run%2F1'
         + '/export/summary?severity=HIGH',

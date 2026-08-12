@@ -3,10 +3,6 @@ package com.svedentsov.qa.pushquality.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushSemanticCacheService
         .AdmissionStatus;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .RemediationReason;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .RemediationStatus;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
         .SemanticCachePolicy;
@@ -40,12 +36,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .PushSemanticTaskOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .RationaleCode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationItemResult;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationPlanOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationSelection;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .SemanticContentField;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -554,32 +544,6 @@ class PushSemanticCacheServiceTest {
                 SemanticTerminalOutcome.COMPLETED
         );
 
-        FullEvaluationFingerprint remediationFingerprint = fingerprint(
-                PROJECT_ID,
-                CONTENT_HASH,
-                SemanticTaskType.REMEDIATION_PLAN,
-                "remediation-plan-v1",
-                components("remediation-plan-v1")
-        );
-        assertStored(
-                remediationFingerprint,
-                new RemediationPlanOutput(
-                        "remediation-plan-v1",
-                        List.of(new RemediationItemResult(
-                                "candidate-1",
-                                ItemResultStatus.COMPLETED,
-                                new RemediationSelection(
-                                        RemediationStatus.NOT_APPLICABLE,
-                                        RemediationReason.NO_ACTION_REQUIRED,
-                                        null,
-                                        List.of(),
-                                        List.of()
-                                ),
-                                null
-                        ))
-                ),
-                SemanticTerminalOutcome.COMPLETED
-        );
     }
 
     @Test
@@ -905,8 +869,6 @@ class PushSemanticCacheServiceTest {
                     "Tone of Voice cache admission is intentionally disabled"
             );
             case FindingVerifyOutput value -> value.candidateRef();
-            case RemediationPlanOutput value ->
-                    value.results().getFirst().candidateRef();
         };
     }
 

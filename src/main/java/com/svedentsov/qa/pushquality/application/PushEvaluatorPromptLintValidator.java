@@ -14,7 +14,9 @@ import java.util.regex.Pattern;
 import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_BYTES;
 import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_CHARACTERS;
 
-/** Server-owned structural and security lint for evaluator-owned prompts. */
+/**
+ * Server-owned structural and security lint for evaluator-owned prompts.
+ */
 @Component
 public final class PushEvaluatorPromptLintValidator {
 

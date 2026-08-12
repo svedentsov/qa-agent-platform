@@ -68,7 +68,5 @@ class PushRowSemanticVersionPinProviderTest {
         assertThat(snapshot.promptVersion()).isNull();
         assertThat(snapshot.rubricVersion()).isNull();
         assertThat(snapshot.modelFingerprint()).isNull();
-        assertThat(snapshot.recommendationPolicyVersion())
-                .isEqualTo("push-remediation-v1");
     }
 }

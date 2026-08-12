@@ -38,7 +38,6 @@ import {
   getPushDashboardJsonUrl,
   getPushEvaluationRows,
   getPushHumanSummaryUrl,
-  getPushStructuredExportUrl,
 } from './api';
 import type { PushEvaluationRow, PushRowFilters } from './types';
 import {
@@ -589,16 +588,6 @@ export const PushSourceRowsTable: React.FC<Props> = ({
                   onClick={() => { window.location.href = getPushDashboardJsonUrl(runId, rowFilters); }}
                 >
                   Экспорт JSON
-                </TableToolbarButton>
-                <TableToolbarButton
-                  type="button"
-                  icon={<ArrowDownload20Regular />}
-                  iconOnly={false}
-                  tooltip="Скачать план исправлений"
-                  aria-label="Скачать план исправлений"
-                  onClick={() => { window.location.href = getPushStructuredExportUrl(runId, rowFilters); }}
-                >
-                  План исправлений
                 </TableToolbarButton>
                 <TableToolbarButton
                   type="button"

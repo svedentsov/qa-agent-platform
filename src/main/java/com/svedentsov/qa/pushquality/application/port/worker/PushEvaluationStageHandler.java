@@ -5,7 +5,9 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJ
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageOutcome;
 import reactor.core.publisher.Mono;
 
-/** Stage-specific handler selected by the worker pipeline. */
+/**
+ * Stage-specific handler selected by the worker pipeline.
+ */
 public interface PushEvaluationStageHandler {
 
     RunStatus stage();

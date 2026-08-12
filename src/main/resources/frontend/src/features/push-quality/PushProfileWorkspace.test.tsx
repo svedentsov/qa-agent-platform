@@ -92,22 +92,6 @@ const catalog: PushProfileCatalog = {
   locale: 'ru-RU',
   readOnly: true,
   arbitraryJsonAccepted: false,
-  evaluations: [
-    ['claims', 'CLAIM_EXTRACT', 'Факты и утверждения'],
-    ['language', 'LANGUAGE_RELATION_EVALUATE', 'Язык и смысл'],
-    ['tone', 'TONE_SAFETY_CLASSIFY', 'Давление и срочность'],
-    ['verification', 'FINDING_VERIFY', 'Проверка выводов'],
-    ['remediation', 'REMEDIATION_PLAN', 'Рекомендации'],
-  ].map(([code, taskType, label], index) => ({
-    code, taskType, label, description: `${label}: описание`, legacyEvaluation: index < 5,
-  })) as PushProfileCatalog['evaluations'],
-  references: {
-    centralReadOnlyVersions: [{
-      type: 'COUNTRY_POLICY', label: 'Правила страны', version: 'country-v1', locale: 'ru-RU',
-      readOnly: true, contentEndpointAvailable: false,
-    }],
-    projectOwnedTypes: [],
-  },
 };
 
 const capabilities: PushProfileCapabilities = {
@@ -136,13 +120,6 @@ const form: PushProfileForm = {
   allowances: {
     emojiAllowed: true, discountsAllowed: true, freeDeliveryAllowed: true, limitedUrgencyAllowed: false,
   },
-  evaluations: [
-    { code: 'claims', enabled: true, weight: 25, strictness: 'REVIEW' },
-    { code: 'language', enabled: true, weight: 20, strictness: 'REVIEW' },
-    { code: 'tone', enabled: true, weight: 20, strictness: 'REVIEW' },
-    { code: 'verification', enabled: true, weight: 20, strictness: 'REVIEW' },
-    { code: 'remediation', enabled: true, weight: 15, strictness: 'REVIEW' },
-  ],
   evaluatorBindings: [{
     evaluatorCode: 'TOV_TITLE_LENGTH',
     evaluatorVersionId: deterministicVersionId,
@@ -500,12 +477,16 @@ describe('PushProfileWorkspace', () => {
     const draftActions = await screen.findByRole('group', {
       name: 'Действия с черновиком',
     });
-    const validateButton = within(draftActions).getByRole('button', {
-      name: 'Сохранить и проверить',
-    }) as HTMLButtonElement;
-    const publishButton = within(draftActions).getByRole('button', {
-      name: 'Проверить и опубликовать',
-    }) as HTMLButtonElement;
+    const validateButton = await within(draftActions).findByRole(
+      'button',
+      { name: 'Сохранить и проверить' },
+      { timeout: 5_000 },
+    ) as HTMLButtonElement;
+    const publishButton = await within(draftActions).findByRole(
+      'button',
+      { name: 'Проверить и опубликовать' },
+      { timeout: 5_000 },
+    ) as HTMLButtonElement;
 
     expect(validateButton.disabled).toBe(false);
     expect(publishButton.disabled).toBe(true);

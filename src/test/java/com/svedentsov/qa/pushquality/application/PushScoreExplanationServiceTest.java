@@ -222,7 +222,6 @@ class PushScoreExplanationServiceTest {
                 "d".repeat(64),
                 "model-cap-v1",
                 "e".repeat(64),
-                "recommendation-v1",
                 "sanitizer-v1",
                 "reference-v1"
         );
@@ -365,7 +364,6 @@ class PushScoreExplanationServiceTest {
                 "c".repeat(64),
                 "model-cap-v1",
                 "d".repeat(64),
-                "recommendation-v1",
                 "sanitizer-v1",
                 "reference-v1"
         );

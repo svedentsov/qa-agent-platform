@@ -23,8 +23,8 @@ public final class PushEvaluationPorts {
     }
 
     public record StagedLeaseCoordinate(
-            ArtifactRunCoordinate run,
-            UUID leaseToken
+        ArtifactRunCoordinate run,
+        UUID leaseToken
     ) {
 
         public StagedLeaseCoordinate {
@@ -38,14 +38,14 @@ public final class PushEvaluationPorts {
      * the exact coordinate under its database claim/lease.
      */
     public record DatabaseCleanupConfirmation(
-            boolean databaseConfirmed,
-            Instant databaseObservedAt
+        boolean databaseConfirmed,
+        Instant databaseObservedAt
     ) {
 
         public DatabaseCleanupConfirmation {
             if (!databaseConfirmed) {
                 throw new IllegalArgumentException(
-                        "Artifact cleanup requires database confirmation"
+                    "Artifact cleanup requires database confirmation"
                 );
             }
             Objects.requireNonNull(databaseObservedAt, "databaseObservedAt");
@@ -57,33 +57,33 @@ public final class PushEvaluationPorts {
         public ArtifactCleanupPage {
             if (deleted < 0 || deleted > 500) {
                 throw new IllegalArgumentException(
-                        "Artifact cleanup page size must be within [0, 500]"
+                    "Artifact cleanup page size must be within [0, 500]"
                 );
             }
         }
     }
 
     public record ArtifactOrphanCutoff(
-            Instant lastModifiedAtOrBefore,
-            int limit,
-            ArtifactOrphanCursor afterExclusive
+        Instant lastModifiedAtOrBefore,
+        int limit,
+        ArtifactOrphanCursor afterExclusive
     ) {
 
         public ArtifactOrphanCutoff(
-                Instant lastModifiedAtOrBefore,
-                int limit
+            Instant lastModifiedAtOrBefore,
+            int limit
         ) {
             this(lastModifiedAtOrBefore, limit, null);
         }
 
         public ArtifactOrphanCutoff {
             Objects.requireNonNull(
-                    lastModifiedAtOrBefore,
-                    "lastModifiedAtOrBefore"
+                lastModifiedAtOrBefore,
+                "lastModifiedAtOrBefore"
             );
             if (limit < 1 || limit > 500) {
                 throw new IllegalArgumentException(
-                        "Artifact orphan discovery limit must be within [1, 500]"
+                    "Artifact orphan discovery limit must be within [1, 500]"
                 );
             }
         }
@@ -96,39 +96,39 @@ public final class PushEvaluationPorts {
      * a filesystem path.</p>
      */
     public record ArtifactOrphanCursor(String value)
-            implements Comparable<ArtifactOrphanCursor> {
+        implements Comparable<ArtifactOrphanCursor> {
 
         public ArtifactOrphanCursor {
             if (!validOrphanCursor(value)) {
                 throw new IllegalArgumentException(
-                        "Artifact orphan cursor is invalid"
+                    "Artifact orphan cursor is invalid"
                 );
             }
         }
 
         static ArtifactOrphanCursor source(
-                ArtifactRunCoordinate run,
-                SourceArtifactKind kind
+            ArtifactRunCoordinate run,
+            SourceArtifactKind kind
         ) {
             String suffix = kind == SourceArtifactKind.COMMITTED_SOURCE
-                    ? "0"
-                    : "1";
+                ? "0"
+                : "1";
             return new ArtifactOrphanCursor(
-                    run.projectId() + "/" + run.runId() + "/" + suffix
+                run.projectId() + "/" + run.runId() + "/" + suffix
             );
         }
 
         static ArtifactOrphanCursor staged(StagedLeaseCoordinate lease) {
             return new ArtifactOrphanCursor(
-                    lease.run().projectId() + "/" + lease.run().runId()
-                            + "/2/" + lease.leaseToken()
+                lease.run().projectId() + "/" + lease.run().runId()
+                    + "/2/" + lease.leaseToken()
             );
         }
 
         @Override
         public int compareTo(ArtifactOrphanCursor other) {
             return value.compareTo(
-                    Objects.requireNonNull(other, "other").value
+                Objects.requireNonNull(other, "other").value
             );
         }
 
@@ -138,15 +138,15 @@ public final class PushEvaluationPorts {
             }
             String[] parts = candidate.split("/", -1);
             if (parts.length < 3 || parts.length > 4
-                    || !canonicalUuid(parts[0])
-                    || !canonicalUuid(parts[1])) {
+                || !canonicalUuid(parts[0])
+                || !canonicalUuid(parts[1])) {
                 return false;
             }
             if ("2".equals(parts[2])) {
                 return parts.length == 4 && canonicalUuid(parts[3]);
             }
             return parts.length == 3
-                    && ("0".equals(parts[2]) || "1".equals(parts[2]));
+                && ("0".equals(parts[2]) || "1".equals(parts[2]));
         }
 
         private static boolean canonicalUuid(String candidate) {
@@ -164,8 +164,8 @@ public final class PushEvaluationPorts {
     }
 
     public sealed interface ArtifactOrphanCandidate permits
-            SourceArtifactCandidate,
-            StagedLeaseArtifactCandidate {
+        SourceArtifactCandidate,
+        StagedLeaseArtifactCandidate {
 
         Instant lastModifiedAt();
 
@@ -173,9 +173,9 @@ public final class PushEvaluationPorts {
     }
 
     public record SourceArtifactCandidate(
-            ArtifactRunCoordinate run,
-            SourceArtifactKind kind,
-            Instant lastModifiedAt
+        ArtifactRunCoordinate run,
+        SourceArtifactKind kind,
+        Instant lastModifiedAt
     ) implements ArtifactOrphanCandidate {
 
         public SourceArtifactCandidate {
@@ -191,8 +191,8 @@ public final class PushEvaluationPorts {
     }
 
     public record StagedLeaseArtifactCandidate(
-            StagedLeaseCoordinate lease,
-            Instant lastModifiedAt
+        StagedLeaseCoordinate lease,
+        Instant lastModifiedAt
     ) implements ArtifactOrphanCandidate {
 
         public StagedLeaseArtifactCandidate {
@@ -225,10 +225,10 @@ public final class PushEvaluationPorts {
     }
 
     public record SourceAccess(
-            UUID runId,
-            UUID projectId,
-            SourceState sourceState,
-            Instant observedAt
+        UUID runId,
+        UUID projectId,
+        SourceState sourceState,
+        Instant observedAt
     ) {
 
         public SourceAccess {

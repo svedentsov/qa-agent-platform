@@ -74,11 +74,11 @@ public final class PushEvaluationQueryContracts {
     }
 
     public record JobDiagnostic(
-            JobStatus status,
-            int checkpointRowNumber,
-            int attemptCount,
-            Instant nextAttemptAt,
-            String failureCode
+        JobStatus status,
+        int checkpointRowNumber,
+        int attemptCount,
+        Instant nextAttemptAt,
+        String failureCode
     ) {
 
         public JobDiagnostic {
@@ -92,11 +92,11 @@ public final class PushEvaluationQueryContracts {
     }
 
     public record StateTransition(
-            long sequenceNumber,
-            RunStatus previousStatus,
-            RunStatus newStatus,
-            String reasonCode,
-            Instant occurredAt
+        long sequenceNumber,
+        RunStatus previousStatus,
+        RunStatus newStatus,
+        String reasonCode,
+        Instant occurredAt
     ) {
 
         public StateTransition {
@@ -116,26 +116,26 @@ public final class PushEvaluationQueryContracts {
      * evaluator catalog without reconstructing a current configuration.
      */
     public record EvaluatorPlanBinding(
-            String evaluatorCode,
-            UUID evaluatorVersionId,
-            int evaluatorVersion,
-            String familyCode,
-            String taskType
+        String evaluatorCode,
+        UUID evaluatorVersionId,
+        int evaluatorVersion,
+        String familyCode,
+        String taskType
     ) {
 
         public EvaluatorPlanBinding {
             evaluatorCode = normalized(
-                    evaluatorCode,
-                    "evaluatorCode",
-                    120
+                evaluatorCode,
+                "evaluatorCode",
+                120
             );
             evaluatorVersionId = Objects.requireNonNull(
-                    evaluatorVersionId,
-                    "evaluatorVersionId"
+                evaluatorVersionId,
+                "evaluatorVersionId"
             );
             if (evaluatorVersion < 1) {
                 throw new IllegalArgumentException(
-                        "evaluatorVersion must be positive"
+                    "evaluatorVersion must be positive"
                 );
             }
             familyCode = normalized(familyCode, "familyCode", 120);
@@ -150,51 +150,87 @@ public final class PushEvaluationQueryContracts {
      * current profile or catalog state.
      */
     public record EvaluatorPlanLineage(
-            UUID profileId,
-            UUID profileFamilyId,
-            long profileVersion,
-            String publicationVersion,
-            String executionPlanDigest,
-            List<EvaluatorPlanBinding> bindings
+        UUID profileId,
+        UUID profileFamilyId,
+        long profileVersion,
+        String publicationVersion,
+        String executionPlanDigest,
+        List<EvaluatorPlanBinding> bindings
     ) {
 
         public EvaluatorPlanLineage {
             profileId = Objects.requireNonNull(profileId, "profileId");
             profileFamilyId = Objects.requireNonNull(
-                    profileFamilyId,
-                    "profileFamilyId"
+                profileFamilyId,
+                "profileFamilyId"
             );
             if (profileVersion < 1) {
                 throw new IllegalArgumentException(
-                        "evaluator profile version must be positive"
+                    "evaluator profile version must be positive"
                 );
             }
             publicationVersion = normalized(
-                    publicationVersion,
-                    "publicationVersion",
-                    120
+                publicationVersion,
+                "publicationVersion",
+                120
             );
             executionPlanDigest = Objects.requireNonNull(
-                    nullableSha256(
-                            executionPlanDigest,
-                            "executionPlanDigest"
-                    ),
+                nullableSha256(
+                    executionPlanDigest,
                     "executionPlanDigest"
+                ),
+                "executionPlanDigest"
             );
             bindings = List.copyOf(bindings == null ? List.of() : bindings);
             if (bindings.isEmpty()
-                    || bindings.stream()
-                    .map(EvaluatorPlanBinding::evaluatorCode)
-                    .collect(java.util.stream.Collectors.toSet())
-                    .size() != bindings.size()) {
+                || bindings.stream()
+                .map(EvaluatorPlanBinding::evaluatorCode)
+                .collect(java.util.stream.Collectors.toSet())
+                .size() != bindings.size()) {
                 throw new IllegalArgumentException(
-                        "evaluator evaluator plan bindings must be non-empty and unique"
+                    "evaluator evaluator plan bindings must be non-empty and unique"
                 );
             }
         }
     }
 
     public record StatusProjection(
+        UUID runId,
+        UUID projectId,
+        String sourceSha256,
+        String sourceFilename,
+        SourceState sourceState,
+        Instant retentionDeadline,
+        Preflight preflight,
+        RunStatus status,
+        double progress,
+        int totalRows,
+        int processedRows,
+        int partialFailureCount,
+        Double totalScore,
+        Verdict verdict,
+        long decisionVersion,
+        RunType runType,
+        UUID parentRunId,
+        UUID rootRunId,
+        long version,
+        Instant createdAt,
+        Instant uploadedAt,
+        Instant startedAt,
+        Instant updatedAt,
+        Instant completedAt,
+        String failureCode,
+        JobDiagnostic job,
+        List<StateTransition> timeline,
+        Instant observedAt,
+        EvaluatorPlanLineage evaluatorPlan
+    ) {
+
+        /**
+         * Compatibility constructor for status projections created before the
+         * optional evaluator evaluator-plan lineage was added.
+         */
+        public StatusProjection(
             UUID runId,
             UUID projectId,
             String sourceSha256,
@@ -222,52 +258,16 @@ public final class PushEvaluationQueryContracts {
             String failureCode,
             JobDiagnostic job,
             List<StateTransition> timeline,
-            Instant observedAt,
-            EvaluatorPlanLineage evaluatorPlan
-    ) {
-
-        /**
-         * Compatibility constructor for status projections created before the
-         * optional evaluator evaluator-plan lineage was added.
-         */
-        public StatusProjection(
-                UUID runId,
-                UUID projectId,
-                String sourceSha256,
-                String sourceFilename,
-                SourceState sourceState,
-                Instant retentionDeadline,
-                Preflight preflight,
-                RunStatus status,
-                double progress,
-                int totalRows,
-                int processedRows,
-                int partialFailureCount,
-                Double totalScore,
-                Verdict verdict,
-                long decisionVersion,
-                RunType runType,
-                UUID parentRunId,
-                UUID rootRunId,
-                long version,
-                Instant createdAt,
-                Instant uploadedAt,
-                Instant startedAt,
-                Instant updatedAt,
-                Instant completedAt,
-                String failureCode,
-                JobDiagnostic job,
-                List<StateTransition> timeline,
-                Instant observedAt
+            Instant observedAt
         ) {
             this(
-                    runId, projectId, sourceSha256, sourceFilename,
-                    sourceState, retentionDeadline, preflight, status,
-                    progress, totalRows, processedRows, partialFailureCount,
-                    totalScore, verdict, decisionVersion, runType,
-                    parentRunId, rootRunId, version, createdAt, uploadedAt,
-                    startedAt, updatedAt, completedAt, failureCode, job,
-                    timeline, observedAt, null
+                runId, projectId, sourceSha256, sourceFilename,
+                sourceState, retentionDeadline, preflight, status,
+                progress, totalRows, processedRows, partialFailureCount,
+                totalScore, verdict, decisionVersion, runType,
+                parentRunId, rootRunId, version, createdAt, uploadedAt,
+                startedAt, updatedAt, completedAt, failureCode, job,
+                timeline, observedAt, null
             );
         }
 
@@ -277,41 +277,41 @@ public final class PushEvaluationQueryContracts {
          * original semantics and simply expose no filename.
          */
         public StatusProjection(
-                UUID runId,
-                UUID projectId,
-                String sourceSha256,
-                SourceState sourceState,
-                Instant retentionDeadline,
-                Preflight preflight,
-                RunStatus status,
-                double progress,
-                int totalRows,
-                int processedRows,
-                int partialFailureCount,
-                Double totalScore,
-                Verdict verdict,
-                long decisionVersion,
-                RunType runType,
-                UUID parentRunId,
-                UUID rootRunId,
-                long version,
-                Instant createdAt,
-                Instant uploadedAt,
-                Instant startedAt,
-                Instant updatedAt,
-                Instant completedAt,
-                String failureCode,
-                JobDiagnostic job,
-                List<StateTransition> timeline,
-                Instant observedAt
+            UUID runId,
+            UUID projectId,
+            String sourceSha256,
+            SourceState sourceState,
+            Instant retentionDeadline,
+            Preflight preflight,
+            RunStatus status,
+            double progress,
+            int totalRows,
+            int processedRows,
+            int partialFailureCount,
+            Double totalScore,
+            Verdict verdict,
+            long decisionVersion,
+            RunType runType,
+            UUID parentRunId,
+            UUID rootRunId,
+            long version,
+            Instant createdAt,
+            Instant uploadedAt,
+            Instant startedAt,
+            Instant updatedAt,
+            Instant completedAt,
+            String failureCode,
+            JobDiagnostic job,
+            List<StateTransition> timeline,
+            Instant observedAt
         ) {
             this(
-                    runId, projectId, sourceSha256, null, sourceState,
-                    retentionDeadline, preflight, status, progress, totalRows,
-                    processedRows, partialFailureCount, totalScore, verdict,
-                    decisionVersion, runType, parentRunId, rootRunId, version,
-                    createdAt, uploadedAt, startedAt, updatedAt, completedAt,
-                    failureCode, job, timeline, observedAt, null
+                runId, projectId, sourceSha256, null, sourceState,
+                retentionDeadline, preflight, status, progress, totalRows,
+                processedRows, partialFailureCount, totalScore, verdict,
+                decisionVersion, runType, parentRunId, rootRunId, version,
+                createdAt, uploadedAt, startedAt, updatedAt, completedAt,
+                failureCode, job, timeline, observedAt, null
             );
         }
 
@@ -326,16 +326,16 @@ public final class PushEvaluationQueryContracts {
                 throw new IllegalArgumentException("progress must be between zero and one");
             }
             if (totalRows < 0
-                    || processedRows < 0
-                    || processedRows > totalRows
-                    || partialFailureCount < 0
-                    || partialFailureCount > processedRows) {
+                || processedRows < 0
+                || processedRows > totalRows
+                || partialFailureCount < 0
+                || partialFailureCount > processedRows) {
                 throw new IllegalArgumentException("invalid run row counters");
             }
             if (totalScore != null
-                    && (!Double.isFinite(totalScore)
-                    || totalScore < 0
-                    || totalScore > 100)) {
+                && (!Double.isFinite(totalScore)
+                || totalScore < 0
+                || totalScore > 100)) {
                 throw new IllegalArgumentException("totalScore must be between zero and 100");
             }
             if (decisionVersion < 0 || version < 0) {
@@ -357,7 +357,7 @@ public final class PushEvaluationQueryContracts {
 
         public boolean mappingReady() {
             return preflight.proposedColumnMapping() != null
-                    && preflight.proposedColumnMapping().complete();
+                && preflight.proposedColumnMapping().complete();
         }
 
         /**
@@ -367,10 +367,10 @@ public final class PushEvaluationQueryContracts {
         public boolean startAllowed(Instant now) {
             Objects.requireNonNull(now, "now");
             return status == RunStatus.UPLOADED
-                    && sourceState == SourceState.AVAILABLE
-                    && retentionDeadline != null
-                    && retentionDeadline.isAfter(now)
-                    && preflight.startAllowed();
+                && sourceState == SourceState.AVAILABLE
+                && retentionDeadline != null
+                && retentionDeadline.isAfter(now)
+                && preflight.startAllowed();
         }
 
         /**
@@ -392,24 +392,24 @@ public final class PushEvaluationQueryContracts {
      * runs remain identifiable by their immutable digest and timestamps.
      */
     public record RunHistoryItem(
-            UUID runId,
-            String sourceSha256,
-            String sourceFilename,
-            SourceState sourceState,
-            RunStatus status,
-            double progress,
-            int totalRows,
-             int processedRows,
-             long inputTokens,
-             long outputTokens,
-             long durationMillis,
-             Double totalScore,
-            Verdict verdict,
-            RunType runType,
-            Instant createdAt,
-            Instant startedAt,
-            Instant updatedAt,
-            Instant completedAt
+        UUID runId,
+        String sourceSha256,
+        String sourceFilename,
+        SourceState sourceState,
+        RunStatus status,
+        double progress,
+        int totalRows,
+        int processedRows,
+        long inputTokens,
+        long outputTokens,
+        long durationMillis,
+        Double totalScore,
+        Verdict verdict,
+        RunType runType,
+        Instant createdAt,
+        Instant startedAt,
+        Instant updatedAt,
+        Instant completedAt
     ) {
 
         public RunHistoryItem {
@@ -419,32 +419,32 @@ public final class PushEvaluationQueryContracts {
             status = Objects.requireNonNull(status, "status");
             if (!Double.isFinite(progress) || progress < 0 || progress > 1) {
                 throw new IllegalArgumentException(
-                        "progress must be between zero and one"
+                    "progress must be between zero and one"
                 );
             }
             if (totalRows < 0
-                    || processedRows < 0
-                    || processedRows > totalRows) {
+                || processedRows < 0
+                || processedRows > totalRows) {
                 throw new IllegalArgumentException(
-                        "invalid history row counters"
+                    "invalid history row counters"
                 );
             }
-             if (inputTokens < 0 || outputTokens < 0) {
-                 throw new IllegalArgumentException(
-                         "history token counters must be non-negative"
-                 );
-             }
-             if (durationMillis < 0) {
-                 throw new IllegalArgumentException(
-                         "history duration must be non-negative"
-                 );
-             }
-            if (totalScore != null
-                    && (!Double.isFinite(totalScore)
-                    || totalScore < 0
-                    || totalScore > 100)) {
+            if (inputTokens < 0 || outputTokens < 0) {
                 throw new IllegalArgumentException(
-                        "totalScore must be between zero and 100"
+                    "history token counters must be non-negative"
+                );
+            }
+            if (durationMillis < 0) {
+                throw new IllegalArgumentException(
+                    "history duration must be non-negative"
+                );
+            }
+            if (totalScore != null
+                && (!Double.isFinite(totalScore)
+                || totalScore < 0
+                || totalScore > 100)) {
+                throw new IllegalArgumentException(
+                    "totalScore must be between zero and 100"
                 );
             }
             runType = Objects.requireNonNull(runType, "runType");
@@ -458,12 +458,12 @@ public final class PushEvaluationQueryContracts {
     }
 
     public record RunHistoryPage(
-            UUID projectId,
-            int page,
-            int size,
-            long totalItems,
-            long totalPages,
-            List<RunHistoryItem> items
+        UUID projectId,
+        int page,
+        int size,
+        long totalItems,
+        long totalPages,
+        List<RunHistoryItem> items
     ) {
 
         public RunHistoryPage {
@@ -472,30 +472,30 @@ public final class PushEvaluationQueryContracts {
                 throw new IllegalArgumentException("page must be zero-based");
             }
             if (size < 1
-                    || size > PushEvaluationPageLimits
-                            .HISTORY_MAX_PAGE_SIZE) {
+                || size > PushEvaluationPageLimits
+                .HISTORY_MAX_PAGE_SIZE) {
                 throw new IllegalArgumentException(
-                        "size must be between one and "
-                                + PushEvaluationPageLimits
-                                .HISTORY_MAX_PAGE_SIZE
+                    "size must be between one and "
+                        + PushEvaluationPageLimits
+                        .HISTORY_MAX_PAGE_SIZE
                 );
             }
             if (totalItems < 0) {
                 throw new IllegalArgumentException(
-                        "totalItems must not be negative"
+                    "totalItems must not be negative"
                 );
             }
             long expectedPages = totalItems / size
-                    + (totalItems % size == 0 ? 0 : 1);
+                + (totalItems % size == 0 ? 0 : 1);
             if (totalPages != expectedPages) {
                 throw new IllegalArgumentException(
-                        "totalPages does not match totalItems"
+                    "totalPages does not match totalItems"
                 );
             }
             items = List.copyOf(items == null ? List.of() : items);
             if (items.size() > size || items.size() > totalItems) {
                 throw new IllegalArgumentException(
-                        "invalid history page item count"
+                    "invalid history page item count"
                 );
             }
             requireStableHistoryOrder(items);
@@ -503,6 +503,85 @@ public final class PushEvaluationQueryContracts {
     }
 
     public record RowItem(
+        UUID rowId,
+        int rowNumber,
+        Verdict systemVerdict,
+        Verdict effectiveVerdict,
+        BigDecimal qualityScore,
+        Severity maxSeverity,
+        boolean requiresHumanReview,
+        UUID clusterId,
+        int clusterSize,
+        boolean semanticNearDuplicate,
+        SemanticState semanticState,
+        ReviewState reviewState,
+        SourceState sourceState,
+        ContentVisibility contentVisibility,
+        long rowVersion,
+        long reviewVersion,
+        UUID initialRowEvaluationId,
+        UUID latestRowEvaluationId,
+        Integer latestRevisionNumber,
+        RowEvaluationStatus latestRevisionStatus,
+        Instant updatedAt
+    ) {
+
+        public RowItem {
+            rowId = Objects.requireNonNull(rowId, "rowId");
+            if (rowNumber < 1) {
+                throw new IllegalArgumentException("rowNumber must be positive");
+            }
+            if (qualityScore != null
+                && (qualityScore.compareTo(BigDecimal.ZERO) < 0
+                || qualityScore.compareTo(BigDecimal.valueOf(100)) > 0)) {
+                throw new IllegalArgumentException(
+                    "qualityScore must be between zero and 100"
+                );
+            }
+            if (clusterId == null) {
+                if (clusterSize != 0 || semanticNearDuplicate) {
+                    throw new IllegalArgumentException(
+                        "cluster metadata requires clusterId"
+                    );
+                }
+            } else if (clusterSize < 1) {
+                throw new IllegalArgumentException(
+                    "clusterSize must be positive for a clustered row"
+                );
+            }
+            if (semanticNearDuplicate && clusterSize < 2) {
+                throw new IllegalArgumentException(
+                    "semantic near-duplicate cluster must contain "
+                        + "at least two rows"
+                );
+            }
+            semanticState = Objects.requireNonNull(semanticState, "semanticState");
+            reviewState = Objects.requireNonNull(reviewState, "reviewState");
+            sourceState = Objects.requireNonNull(sourceState, "sourceState");
+            contentVisibility = Objects.requireNonNull(
+                contentVisibility,
+                "contentVisibility"
+            );
+            if (rowVersion < 0 || reviewVersion < 0) {
+                throw new IllegalArgumentException("row versions must not be negative");
+            }
+            if (latestRowEvaluationId == null) {
+                if (latestRevisionNumber != null || latestRevisionStatus != null) {
+                    throw new IllegalArgumentException(
+                        "latest evaluation metadata requires its pointer"
+                    );
+                }
+            } else if (latestRevisionNumber == null
+                || latestRevisionNumber < 1
+                || latestRevisionStatus == null) {
+                throw new IllegalArgumentException(
+                    "latest evaluation pointer requires revision and status"
+                );
+            }
+            updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
+        }
+
+        public RowItem(
             UUID rowId,
             int rowNumber,
             Verdict systemVerdict,
@@ -510,9 +589,6 @@ public final class PushEvaluationQueryContracts {
             BigDecimal qualityScore,
             Severity maxSeverity,
             boolean requiresHumanReview,
-            UUID clusterId,
-            int clusterSize,
-            boolean semanticNearDuplicate,
             SemanticState semanticState,
             ReviewState reviewState,
             SourceState sourceState,
@@ -524,116 +600,40 @@ public final class PushEvaluationQueryContracts {
             Integer latestRevisionNumber,
             RowEvaluationStatus latestRevisionStatus,
             Instant updatedAt
-    ) {
-
-        public RowItem {
-            rowId = Objects.requireNonNull(rowId, "rowId");
-            if (rowNumber < 1) {
-                throw new IllegalArgumentException("rowNumber must be positive");
-            }
-            if (qualityScore != null
-                    && (qualityScore.compareTo(BigDecimal.ZERO) < 0
-                    || qualityScore.compareTo(BigDecimal.valueOf(100)) > 0)) {
-                throw new IllegalArgumentException(
-                        "qualityScore must be between zero and 100"
-                );
-            }
-            if (clusterId == null) {
-                if (clusterSize != 0 || semanticNearDuplicate) {
-                    throw new IllegalArgumentException(
-                            "cluster metadata requires clusterId"
-                    );
-                }
-            } else if (clusterSize < 1) {
-                throw new IllegalArgumentException(
-                        "clusterSize must be positive for a clustered row"
-                );
-            }
-            if (semanticNearDuplicate && clusterSize < 2) {
-                throw new IllegalArgumentException(
-                        "semantic near-duplicate cluster must contain "
-                                + "at least two rows"
-                );
-            }
-            semanticState = Objects.requireNonNull(semanticState, "semanticState");
-            reviewState = Objects.requireNonNull(reviewState, "reviewState");
-            sourceState = Objects.requireNonNull(sourceState, "sourceState");
-            contentVisibility = Objects.requireNonNull(
-                    contentVisibility,
-                    "contentVisibility"
-            );
-            if (rowVersion < 0 || reviewVersion < 0) {
-                throw new IllegalArgumentException("row versions must not be negative");
-            }
-            if (latestRowEvaluationId == null) {
-                if (latestRevisionNumber != null || latestRevisionStatus != null) {
-                    throw new IllegalArgumentException(
-                            "latest evaluation metadata requires its pointer"
-                    );
-                }
-            } else if (latestRevisionNumber == null
-                    || latestRevisionNumber < 1
-                    || latestRevisionStatus == null) {
-                throw new IllegalArgumentException(
-                        "latest evaluation pointer requires revision and status"
-                );
-            }
-            updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
-        }
-
-        public RowItem(
-                UUID rowId,
-                int rowNumber,
-                Verdict systemVerdict,
-                Verdict effectiveVerdict,
-                BigDecimal qualityScore,
-                Severity maxSeverity,
-                boolean requiresHumanReview,
-                SemanticState semanticState,
-                ReviewState reviewState,
-                SourceState sourceState,
-                ContentVisibility contentVisibility,
-                long rowVersion,
-                long reviewVersion,
-                UUID initialRowEvaluationId,
-                UUID latestRowEvaluationId,
-                Integer latestRevisionNumber,
-                RowEvaluationStatus latestRevisionStatus,
-                Instant updatedAt
         ) {
             this(
-                    rowId,
-                    rowNumber,
-                    systemVerdict,
-                    effectiveVerdict,
-                    qualityScore,
-                    maxSeverity,
-                    requiresHumanReview,
-                    null,
-                    0,
-                    false,
-                    semanticState,
-                    reviewState,
-                    sourceState,
-                    contentVisibility,
-                    rowVersion,
-                    reviewVersion,
-                    initialRowEvaluationId,
-                    latestRowEvaluationId,
-                    latestRevisionNumber,
-                    latestRevisionStatus,
-                    updatedAt
+                rowId,
+                rowNumber,
+                systemVerdict,
+                effectiveVerdict,
+                qualityScore,
+                maxSeverity,
+                requiresHumanReview,
+                null,
+                0,
+                false,
+                semanticState,
+                reviewState,
+                sourceState,
+                contentVisibility,
+                rowVersion,
+                reviewVersion,
+                initialRowEvaluationId,
+                latestRowEvaluationId,
+                latestRevisionNumber,
+                latestRevisionStatus,
+                updatedAt
             );
         }
     }
 
     public record RowsPage(
-            UUID runId,
-            int page,
-            int size,
-            long totalItems,
-            long totalPages,
-            List<RowItem> items
+        UUID runId,
+        int page,
+        int size,
+        long totalItems,
+        long totalPages,
+        List<RowItem> items
     ) {
 
         public RowsPage {
@@ -642,10 +642,10 @@ public final class PushEvaluationQueryContracts {
                 throw new IllegalArgumentException("page must be zero-based");
             }
             if (size < 1
-                    || size > PushEvaluationPageLimits.ROWS_MAX_PAGE_SIZE) {
+                || size > PushEvaluationPageLimits.ROWS_MAX_PAGE_SIZE) {
                 throw new IllegalArgumentException(
-                        "size must be between one and "
-                                + PushEvaluationPageLimits.ROWS_MAX_PAGE_SIZE
+                    "size must be between one and "
+                        + PushEvaluationPageLimits.ROWS_MAX_PAGE_SIZE
                 );
             }
             if (totalItems < 0) {
@@ -668,7 +668,7 @@ public final class PushEvaluationQueryContracts {
         for (StateTransition transition : timeline) {
             if (transition.sequenceNumber() <= previousSequence) {
                 throw new IllegalArgumentException(
-                        "state timeline must be strictly ordered"
+                    "state timeline must be strictly ordered"
                 );
             }
             previousSequence = transition.sequenceNumber();
@@ -679,11 +679,11 @@ public final class PushEvaluationQueryContracts {
         RowItem previous = null;
         for (RowItem current : items) {
             if (previous != null
-                    && (previous.rowNumber() > current.rowNumber()
-                    || (previous.rowNumber() == current.rowNumber()
-                    && previous.rowId().compareTo(current.rowId()) >= 0))) {
+                && (previous.rowNumber() > current.rowNumber()
+                || (previous.rowNumber() == current.rowNumber()
+                && previous.rowId().compareTo(current.rowId()) >= 0))) {
                 throw new IllegalArgumentException(
-                        "row page must use stable rowNumber,rowId order"
+                    "row page must use stable rowNumber,rowId order"
                 );
             }
             previous = current;
@@ -691,16 +691,16 @@ public final class PushEvaluationQueryContracts {
     }
 
     private static void requireStableHistoryOrder(
-            List<RunHistoryItem> items
+        List<RunHistoryItem> items
     ) {
         RunHistoryItem previous = null;
         for (RunHistoryItem current : items) {
             if (previous != null
-                    && (previous.createdAt().isBefore(current.createdAt())
-                    || (previous.createdAt().equals(current.createdAt())
-                    && previous.runId().compareTo(current.runId()) <= 0))) {
+                && (previous.createdAt().isBefore(current.createdAt())
+                || (previous.createdAt().equals(current.createdAt())
+                && previous.runId().compareTo(current.runId()) <= 0))) {
                 throw new IllegalArgumentException(
-                        "history page must use stable createdAt,runId order"
+                    "history page must use stable createdAt,runId order"
                 );
             }
             previous = current;
@@ -716,16 +716,16 @@ public final class PushEvaluationQueryContracts {
     }
 
     private static String normalized(
-            String value,
-            String name,
-            int maximumLength
+        String value,
+        String name,
+        int maximumLength
     ) {
         if (value == null || value.isBlank()) {
             return null;
         }
         String normalized = value.trim();
         if (normalized.length() > maximumLength
-                || normalized.codePoints().anyMatch(Character::isISOControl)) {
+            || normalized.codePoints().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException(name + " is invalid");
         }
         return normalized;

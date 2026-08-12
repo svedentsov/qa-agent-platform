@@ -27,11 +27,11 @@ public final class PushEvaluationCommandContracts {
     }
 
     public record CancelRun(
-            UUID projectId,
-            UUID runId,
-            String actorId,
-            String reasonCode,
-            Instant occurredAt
+        UUID projectId,
+        UUID runId,
+        String actorId,
+        String reasonCode,
+        Instant occurredAt
     ) {
 
         public CancelRun {
@@ -44,10 +44,10 @@ public final class PushEvaluationCommandContracts {
     }
 
     public record ExpireDraft(
-            UUID projectId,
-            UUID runId,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID runId,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public ExpireDraft {
@@ -59,10 +59,10 @@ public final class PushEvaluationCommandContracts {
     }
 
     public record DeleteRun(
-            UUID projectId,
-            UUID runId,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID runId,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public DeleteRun {
@@ -74,38 +74,38 @@ public final class PushEvaluationCommandContracts {
     }
 
     public record RetryTechnicalFailure(
+        UUID projectId,
+        UUID runId,
+        String actorId,
+        String reasonCode,
+        String idempotencyKeyHash,
+        long operationGeneration,
+        String requestFingerprint,
+        Instant occurredAt
+    ) {
+
+        public RetryTechnicalFailure(
             UUID projectId,
             UUID runId,
             String actorId,
             String reasonCode,
             String idempotencyKeyHash,
-            long operationGeneration,
-            String requestFingerprint,
             Instant occurredAt
-    ) {
-
-        public RetryTechnicalFailure(
-                UUID projectId,
-                UUID runId,
-                String actorId,
-                String reasonCode,
-                String idempotencyKeyHash,
-                Instant occurredAt
         ) {
             this(
-                    projectId,
-                    runId,
-                    actorId,
-                    reasonCode,
-                    idempotencyKeyHash,
-                    0L,
-                    PushOperationContracts.framedFingerprint(
-                            "push-run-technical-retry-v1",
-                            projectId.toString(),
-                            runId.toString(),
-                            reasonCode
-                    ),
-                    occurredAt
+                projectId,
+                runId,
+                actorId,
+                reasonCode,
+                idempotencyKeyHash,
+                0L,
+                PushOperationContracts.framedFingerprint(
+                    "push-run-technical-retry-v1",
+                    projectId.toString(),
+                    runId.toString(),
+                    reasonCode
+                ),
+                occurredAt
             );
         }
 
@@ -122,15 +122,15 @@ public final class PushEvaluationCommandContracts {
     }
 
     public record CommandResult(
-            UUID projectId,
-            UUID runId,
-            CommandType commandType,
-            RunStatus runStatus,
-            String jobStatus,
-            Integer checkpointRowNumber,
-            String reasonCode,
-            Instant occurredAt,
-            Disposition disposition
+        UUID projectId,
+        UUID runId,
+        CommandType commandType,
+        RunStatus runStatus,
+        String jobStatus,
+        Integer checkpointRowNumber,
+        String reasonCode,
+        Instant occurredAt,
+        Disposition disposition
     ) {
 
         public CommandResult {
@@ -140,9 +140,9 @@ public final class PushEvaluationCommandContracts {
             Objects.requireNonNull(runStatus, "runStatus");
             jobStatus = normalized(jobStatus);
             if ((jobStatus == null) != (checkpointRowNumber == null)
-                    || (checkpointRowNumber != null && checkpointRowNumber < 0)) {
+                || (checkpointRowNumber != null && checkpointRowNumber < 0)) {
                 throw new IllegalArgumentException(
-                        "jobStatus and non-negative checkpointRowNumber must be present together"
+                    "jobStatus and non-negative checkpointRowNumber must be present together"
                 );
             }
             reasonCode = reason(reasonCode);
@@ -158,8 +158,8 @@ public final class PushEvaluationCommandContracts {
     private static String actor(String value) {
         String normalized = normalized(value);
         if (normalized == null
-                || normalized.length() > 200
-                || normalized.codePoints().anyMatch(Character::isISOControl)) {
+            || normalized.length() > 200
+            || normalized.codePoints().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("actorId is required, bounded and printable");
         }
         return normalized;
@@ -177,7 +177,7 @@ public final class PushEvaluationCommandContracts {
         String normalized = normalized(value);
         if (normalized == null || !normalized.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    "idempotencyKeyHash must be a lowercase SHA-256 hash"
+                "idempotencyKeyHash must be a lowercase SHA-256 hash"
             );
         }
         return normalized;
@@ -186,7 +186,7 @@ public final class PushEvaluationCommandContracts {
     private static void generation(long value) {
         if (value < 0 || value > 999_999_999L) {
             throw new IllegalArgumentException(
-                    "operationGeneration must be within [0, 999999999]"
+                "operationGeneration must be within [0, 999999999]"
             );
         }
     }

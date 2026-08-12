@@ -28,7 +28,6 @@ class PushUnresolvedPlaceholderRuleTest {
         assertThat(finding.ruleVersion()).isEqualTo("placeholder-rule-v1");
         assertThat(finding.severity()).isEqualTo(Severity.CRITICAL);
         assertThat(finding.hardGate()).isTrue();
-        assertThat(finding.remediationActionCode()).isEqualTo("REPLACE_PLACEHOLDER");
         assertThat(finding.evidence()).hasSize(6);
         assertThat(finding.evidence().getFirst().field()).isEqualTo(ContentField.TITLE);
         assertThat(finding.evidence().getFirst().startCodePoint()).isEqualTo(2);

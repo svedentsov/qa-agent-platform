@@ -29,12 +29,12 @@ public interface PushSemanticProviderPort {
         private final Failure failure;
 
         public ProviderCallException(
-                Failure failure,
-                Throwable cause
+            Failure failure,
+            Throwable cause
         ) {
             super("semantic provider call failed: "
                     + Objects.requireNonNull(failure, "failure").name(),
-                    cause);
+                cause);
             this.failure = failure;
         }
 

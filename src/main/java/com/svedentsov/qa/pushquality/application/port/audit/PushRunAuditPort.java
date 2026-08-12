@@ -6,7 +6,9 @@ import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.PreflightF
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort.UploadCompleted;
 import reactor.core.publisher.Mono;
 
-/** Canonical audit events owned by run admission and preflight workflows. */
+/**
+ * Canonical audit events owned by run admission and preflight workflows.
+ */
 public interface PushRunAuditPort {
 
     Mono<Void> uploadCompleted(UploadCompleted command);

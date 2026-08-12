@@ -14,31 +14,31 @@ import java.util.UUID;
 public interface PushOperationalDashboardPort {
 
     Mono<OperationalDashboardSnapshot> load(
-            UUID projectId,
-            Instant from,
-            Instant to
+        UUID projectId,
+        Instant from,
+        Instant to
     );
 
     record OperationalDashboardSnapshot(
-            String readModelVersion,
-            Instant asOf,
-            List<OperationalObservation> observations
+        String readModelVersion,
+        Instant asOf,
+        List<OperationalObservation> observations
     ) {
 
         public OperationalDashboardSnapshot {
             readModelVersion = Objects.requireNonNull(
-                    readModelVersion,
-                    "readModelVersion"
+                readModelVersion,
+                "readModelVersion"
             );
             if (readModelVersion.isBlank()
-                    || readModelVersion.length() > 80) {
+                || readModelVersion.length() > 80) {
                 throw new IllegalArgumentException(
-                        "readModelVersion is invalid"
+                    "readModelVersion is invalid"
                 );
             }
             Objects.requireNonNull(asOf, "asOf");
             observations = List.copyOf(
-                    observations == null ? List.of() : observations
+                observations == null ? List.of() : observations
             );
         }
     }

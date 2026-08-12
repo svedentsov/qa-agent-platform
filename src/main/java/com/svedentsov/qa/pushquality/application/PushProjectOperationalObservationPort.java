@@ -11,8 +11,8 @@ import java.util.UUID;
 public interface PushProjectOperationalObservationPort {
 
     Mono<Void> record(
-            UUID projectId,
-            PushProjectOperationalObservation observation
+        UUID projectId,
+        PushProjectOperationalObservation observation
     );
 
     default Mono<Integer> purgeExpired(int limit) {

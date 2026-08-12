@@ -22,84 +22,84 @@ public final class PushExportSnapshotService {
     }
 
     public Mono<ExportSnapshot> load(
-            ExportRunContext context,
-            List<ExportSelection> selections
+        ExportRunContext context,
+        List<ExportSelection> selections
     ) {
         return load(context, selections, null);
     }
 
     public Mono<ExportSnapshot> load(
-            ExportRunContext context,
-            List<ExportSelection> selections,
-            SnapshotSelection rowSelection
+        ExportRunContext context,
+        List<ExportSelection> selections,
+        SnapshotSelection rowSelection
     ) {
         List<ExportSelection> requested = List.copyOf(
-                selections == null ? List.of() : selections
+            selections == null ? List.of() : selections
         );
         String selectionFingerprint = PushReportFingerprint.selectionFingerprint(
-                context.projectId(),
-                context.runId(),
-                requested
+            context.projectId(),
+            context.runId(),
+            requested
         );
         if (rowSelection != null) {
             if (!requested.isEmpty()) {
                 return Mono.error(new IllegalArgumentException(
-                        "Filtered annotated export cannot select corrections"
+                    "Filtered annotated export cannot select corrections"
                 ));
             }
             selectionFingerprint = rowSelection.filterFingerprint();
         }
         String finalSelectionFingerprint = selectionFingerprint;
         Mono<List<CorrectedSelection>> corrected = requested.isEmpty()
-                ? Mono.just(List.of())
-                : repository.validateCorrectedSelections(context, requested);
+            ? Mono.just(List.of())
+            : repository.validateCorrectedSelections(context, requested);
         return corrected.flatMap(validated -> repository.findCompletedRun(
-                                context.runId()
-                        )
-                        .filter(current -> rowSelection == null
-                                ? sameSnapshot(context, current)
-                                : sameSourceSnapshot(context, current))
-                        .switchIfEmpty(Mono.error(
-                                new PushExportSnapshotChangedException()
-                        ))
-                        .map(ignored -> new ExportSnapshot(
-                                context,
-                                validated,
-                                finalSelectionFingerprint,
-                                rowSelection
-                        )));
+                context.runId()
+            )
+            .filter(current -> rowSelection == null
+                ? sameSnapshot(context, current)
+                : sameSourceSnapshot(context, current))
+            .switchIfEmpty(Mono.error(
+                new PushExportSnapshotChangedException()
+            ))
+            .map(ignored -> new ExportSnapshot(
+                context,
+                validated,
+                finalSelectionFingerprint,
+                rowSelection
+            )));
     }
 
     static boolean sameSnapshot(
-            ExportRunContext expected,
-            ExportRunContext current
+        ExportRunContext expected,
+        ExportRunContext current
     ) {
         return expected.projectId().equals(current.projectId())
-                && expected.runId().equals(current.runId())
-                && expected.sourceSha256().equals(current.sourceSha256())
-                && expected.sourceState().equals(current.sourceState())
-                && expected.columnMapping().equals(current.columnMapping())
-                && expected.decisionVersion() == current.decisionVersion()
-                && expected.totalRows() == current.totalRows()
-                && expected.profileVersion() == current.profileVersion()
-                && expected.configFingerprint().equals(
-                current.configFingerprint()
+            && expected.runId().equals(current.runId())
+            && expected.sourceSha256().equals(current.sourceSha256())
+            && expected.sourceState().equals(current.sourceState())
+            && expected.columnMapping().equals(current.columnMapping())
+            && expected.decisionVersion() == current.decisionVersion()
+            && expected.totalRows() == current.totalRows()
+            && expected.profileVersion() == current.profileVersion()
+            && expected.configFingerprint().equals(
+            current.configFingerprint()
         );
     }
 
     static boolean sameSourceSnapshot(
-            ExportRunContext expected,
-            ExportRunContext current
+        ExportRunContext expected,
+        ExportRunContext current
     ) {
         return expected.projectId().equals(current.projectId())
-                && expected.runId().equals(current.runId())
-                && expected.sourceSha256().equals(current.sourceSha256())
-                && expected.sourceState().equals(current.sourceState())
-                && expected.columnMapping().equals(current.columnMapping())
-                && expected.totalRows() == current.totalRows()
-                && expected.profileVersion() == current.profileVersion()
-                && expected.configFingerprint().equals(
-                current.configFingerprint()
+            && expected.runId().equals(current.runId())
+            && expected.sourceSha256().equals(current.sourceSha256())
+            && expected.sourceState().equals(current.sourceState())
+            && expected.columnMapping().equals(current.columnMapping())
+            && expected.totalRows() == current.totalRows()
+            && expected.profileVersion() == current.profileVersion()
+            && expected.configFingerprint().equals(
+            current.configFingerprint()
         );
     }
 }

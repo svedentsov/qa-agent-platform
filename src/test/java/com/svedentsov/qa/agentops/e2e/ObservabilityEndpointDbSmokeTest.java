@@ -31,6 +31,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -40,6 +41,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -94,6 +96,30 @@ class ObservabilityEndpointDbSmokeTest {
                 )
                 """).then().block();
         databaseClient.sql("DELETE FROM agentops_dashboard_snapshots").then().block();
+        databaseClient.sql("""
+                CREATE TABLE IF NOT EXISTS llm_usage_log
+                (
+                    id UUID PRIMARY KEY,
+                    model_name VARCHAR(160),
+                    prompt_tokens BIGINT NOT NULL DEFAULT 0,
+                    completion_tokens BIGINT NOT NULL DEFAULT 0,
+                    total_tokens BIGINT NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL
+                )
+                """).then().block();
+        databaseClient.sql("DELETE FROM llm_usage_log").then().block();
+        databaseClient.sql("""
+                CREATE TABLE IF NOT EXISTS push_semantic_stage_attempts
+                (
+                    id UUID PRIMARY KEY,
+                    project_id UUID NOT NULL,
+                    input_tokens INTEGER NOT NULL DEFAULT 0,
+                    output_tokens INTEGER NOT NULL DEFAULT 0,
+                    latency_millis BIGINT NOT NULL DEFAULT 0,
+                    started_at TIMESTAMP WITH TIME ZONE NOT NULL
+                )
+                """).then().block();
+        databaseClient.sql("DELETE FROM push_semantic_stage_attempts").then().block();
 
         AgentMetricsService agentMetricsService = Mockito.mock(AgentMetricsService.class);
         AlertService alertService = Mockito.mock(AlertService.class);
@@ -144,8 +170,10 @@ class ObservabilityEndpointDbSmokeTest {
                 metricService,
                 runReadModelRepository,
                 agentRegistryService,
-                null
+                databaseClient
         );
+        ReflectionTestUtils.setField(dashboardService, "inputCostPer1kDefault", 0.001d);
+        ReflectionTestUtils.setField(dashboardService, "outputCostPer1kDefault", 0.003d);
 
         ObservabilityController controller = new ObservabilityController(dashboardService, metricService);
         this.webTestClient = WebTestClient.bindToController(controller).build();
@@ -163,5 +191,47 @@ class ObservabilityEndpointDbSmokeTest {
                 .expectStatus().isOk();
 
         assertNotNull(snapshotRepository.findAll().blockFirst());
+    }
+
+    @Test
+    void shouldDeriveProjectCostTrendFromPushSemanticTokens() {
+        UUID projectId = UUID.randomUUID();
+        databaseClient.sql("""
+                INSERT INTO push_semantic_stage_attempts(
+                    id, project_id, input_tokens, output_tokens,
+                    latency_millis, started_at
+                ) VALUES
+                    (:firstId, :projectId, 1000, 1000, 2000, :firstDay),
+                    (:secondId, :projectId, 2000, 0, 4000, :secondDay)
+                """)
+                .bind("firstId", UUID.randomUUID())
+                .bind("secondId", UUID.randomUUID())
+                .bind("projectId", projectId)
+                .bind("firstDay", Instant.parse("2026-04-03T10:02:00Z"))
+                .bind("secondDay", Instant.parse("2026-04-03T10:07:00Z"))
+                .then()
+                .block();
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/observability/cost-performance")
+                        .queryParam("start", "2026-04-01T00:00:00Z")
+                        .queryParam("end", "2026-04-08T00:00:00Z")
+                        .queryParam("granularity", "5m")
+                        .queryParam("projectId", projectId)
+                        .build())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.kpis[?(@.key == 'total_cost')].value").isEqualTo(0.006)
+                .jsonPath("$.costTrend.length()").isEqualTo(2)
+                .jsonPath("$.costTrend[0].value").isEqualTo(0.004)
+                .jsonPath("$.costTrend[1].value").isEqualTo(0.002)
+                .jsonPath("$.semanticUsageTrend.length()").isEqualTo(2)
+                .jsonPath("$.semanticUsageTrend[0].calls").isEqualTo(1)
+                .jsonPath("$.semanticUsageTrend[0].tokens").isEqualTo(2000)
+                .jsonPath("$.latencyTrend.length()").isEqualTo(2)
+                .jsonPath("$.latencyTrend[0].value").isEqualTo(2.0)
+                .jsonPath("$.latencyTrend[1].secondaryValue").isEqualTo(4.0);
     }
 }

@@ -13,7 +13,7 @@ export type PushEvaluatorProfileV1RequestedBinding = {
 export type PushEvaluatorProfileV1EvaluatorBinding = {
   evaluatorCode: string;
   familyCode: string;
-  taskType: "CLAIM_EXTRACT" | "LANGUAGE_RELATION_EVALUATE" | "TONE_SAFETY_CLASSIFY" | "FINDING_VERIFY" | "REMEDIATION_PLAN" | "CONFIGURABLE_EVALUATOR_EXECUTE";
+  taskType: "CLAIM_EXTRACT" | "LANGUAGE_RELATION_EVALUATE" | "TONE_SAFETY_CLASSIFY" | "FINDING_VERIFY" | "CONFIGURABLE_EVALUATOR_EXECUTE";
   evaluatorVersionId: string;
   evaluatorVersion: number;
   definitionDigest: string;

@@ -29,8 +29,7 @@ public final class PushAgentOpsScorecardAdapter {
         "48900000-0000-0000-0000-000000000003"
     );
     public static final String MODEL_CODE = "push-content-v1";
-    public static final String METRIC_CODE =
-        "push_content_canonical_score";
+    public static final String METRIC_CODE = "push_content_canonical_score";
 
     public ScorecardProjection adapt(CanonicalRunDecision decision) {
         CanonicalRunDecision source = Objects.requireNonNull(

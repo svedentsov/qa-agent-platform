@@ -19,13 +19,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.text.Normalizer;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Resolves only the exact published project dictionaries explicitly pinned by
@@ -37,13 +31,8 @@ public final class PushEvaluatorProjectReferenceResolver {
 
     private final PushProjectDictionaryPort dictionaries;
 
-    public PushEvaluatorProjectReferenceResolver(
-        PushProjectDictionaryPort dictionaries
-    ) {
-        this.dictionaries = Objects.requireNonNull(
-            dictionaries,
-            "dictionaries"
-        );
+    public PushEvaluatorProjectReferenceResolver(PushProjectDictionaryPort dictionaries) {
+        this.dictionaries = Objects.requireNonNull(dictionaries, "dictionaries");
     }
 
     public Mono<ResolvedReferences> resolve(

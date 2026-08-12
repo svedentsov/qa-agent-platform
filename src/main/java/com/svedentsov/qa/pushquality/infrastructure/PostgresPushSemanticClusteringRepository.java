@@ -4,12 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushSemanticClusteringRepository;
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.ClusteringReceipt;
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.ClusteringStart;
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.ClusteringStatus;
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.ContentMembership;
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.EmbeddedContent;
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.ProfileDocument;
+import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.*;
 import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticCluster;
 import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticDuplicateAnalysis;
 import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticRow;
@@ -25,12 +20,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.membersDigest;
 

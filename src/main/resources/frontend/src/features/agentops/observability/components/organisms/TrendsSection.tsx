@@ -1,6 +1,6 @@
 import React from 'react';
 import { Select } from '@fluentui/react-components';
-import { TrendPointDto } from '../../types';
+import { ObservabilityGranularity, TrendPointDto } from '../../types';
 import { Panel } from '../molecules/Panel';
 import { CostTrendChart } from '../charts/CostTrendChart';
 import { LatencyTrendChart } from '../charts/LatencyTrendChart';
@@ -9,8 +9,8 @@ import styles from '../../styles/ObservabilityDashboard.module.css';
 interface TrendsSectionProps {
   costTrend: TrendPointDto[];
   latencyTrend: TrendPointDto[];
-  granularity: 'hour' | 'day' | 'week';
-  onGranularityChange: (value: 'hour' | 'day' | 'week') => void;
+  granularity: ObservabilityGranularity;
+  onGranularityChange: (value: ObservabilityGranularity) => void;
   isLoading?: boolean;
   errorMessage?: string | null;
   onRetry?: () => void;
@@ -28,7 +28,7 @@ export const TrendsSection: React.FC<TrendsSectionProps> = ({
   const buildGranularityAction = () => (
     <Select
       value={granularity}
-      onChange={(_, data) => onGranularityChange(data.value as 'hour' | 'day' | 'week')}
+      onChange={(_, data) => onGranularityChange(data.value as ObservabilityGranularity)}
       aria-label="Группировка трендов"
     >
       <option value="hour">По часам</option>

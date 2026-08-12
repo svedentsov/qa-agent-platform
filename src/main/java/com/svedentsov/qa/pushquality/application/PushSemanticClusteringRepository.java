@@ -16,8 +16,8 @@ import java.util.UUID;
 public interface PushSemanticClusteringRepository {
 
     Mono<ProfileDocument> loadProfileDocument(
-            UUID projectId,
-            UUID runId
+        UUID projectId,
+        UUID runId
     );
 
     Mono<ClusteringReceipt> findReceipt(UUID projectId, UUID runId);
@@ -25,31 +25,31 @@ public interface PushSemanticClusteringRepository {
     Mono<Void> start(ClusteringStart start);
 
     Mono<ClusteringReceipt> recordNotConfigured(
-            ProfileDocument document
+        ProfileDocument document
     );
 
     Mono<Set<String>> loadEmbeddedContentHashes(ClusteringStart start);
 
     Mono<Void> persistEmbeddings(
-            ClusteringStart start,
-            List<EmbeddedContent> embeddings
+        ClusteringStart start,
+        List<EmbeddedContent> embeddings
     );
 
     Mono<List<ContentMembership>> loadContentMemberships(
-            ClusteringStart start
+        ClusteringStart start
     );
 
     Mono<ClusteringReceipt> complete(
-            ClusteringStart start,
-            SemanticDuplicateAnalysis analysis
+        ClusteringStart start,
+        SemanticDuplicateAnalysis analysis
     );
 
     Mono<ClusteringReceipt> fail(
-            ProfileDocument document,
-            ClusteringStart start,
-            String failureCode,
-            int eligibleRows,
-            int embeddedRows,
-            Map<String, Long> reasonCounts
+        ProfileDocument document,
+        ClusteringStart start,
+        String failureCode,
+        int eligibleRows,
+        int embeddedRows,
+        Map<String, Long> reasonCounts
     );
 }

@@ -53,7 +53,10 @@ import type {
   StartPushEvaluationRequest,
 } from './types';
 import { PushEvaluationHistory } from './PushEvaluationHistory';
-import { PushMetricDashboard } from './PushMetricDashboard';
+import {
+  PushMetricDashboard,
+  type PushMetricSnapshotContext,
+} from './PushMetricDashboard';
 import { PushScoreExplanation } from './PushScoreExplanation';
 import { PushSourceRowsTable } from './PushSourceRowsTable';
 import { PushRunComparison } from './PushRunComparison';
@@ -205,11 +208,16 @@ type PushRunSummaryRailProps = {
   onNavigate: (href: string) => void;
 };
 
+const pushRunFilename = (run: PushEvaluationResponse): string => (
+  run.sourceFilename ?? `CSV · ${run.sourceSha256.slice(0, 12)}`
+);
+
 const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
   run,
   progress,
   onNavigate,
 }) => {
+  const [mobileProvenanceOpen, setMobileProvenanceOpen] = useState(false);
   const score = run.totalScore == null
     ? 'Нет данных'
     : run.totalScore.toLocaleString('ru-RU', {
@@ -218,8 +226,8 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
   const verdict = run.verdict
     ? pushMachineValueLabel(run.verdict)
     : 'Решение ещё не принято';
-  const filename = run.sourceFilename
-    ?? `CSV · ${run.sourceSha256.slice(0, 12)}`;
+  const filename = pushRunFilename(run);
+  const provenanceId = `push-run-provenance-${run.runId}`;
   const statusTone: AppStatusTone = run.status === 'COMPLETED'
     ? 'success'
     : run.status === 'FAILED' || run.status === 'CANCELLED'
@@ -273,7 +281,23 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
         </AppStatusBadge>
       </section>
 
-      <Divider />
+      <Button
+        className={styles.runSummaryMobileToggle}
+        appearance="subtle"
+        aria-controls={provenanceId}
+        aria-expanded={mobileProvenanceOpen}
+        onClick={() => setMobileProvenanceOpen(open => !open)}
+      >
+        {mobileProvenanceOpen
+          ? 'Скрыть доказательства запуска'
+          : 'Показать доказательства запуска'}
+      </Button>
+      <div
+        id={provenanceId}
+        className={styles.runSummaryProvenance}
+        data-mobile-expanded={mobileProvenanceOpen ? 'true' : 'false'}
+      >
+        <Divider />
       {evaluatorPlan && (
         <>
           <section
@@ -375,6 +399,7 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
           </div>
         </dl>
       </section>
+      </div>
 
     </aside>
   );
@@ -391,18 +416,26 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     () => new URLSearchParams(search).get('projectId') ?? '',
     [search],
   );
+  const requestedAllProjects = useMemo(
+    () => new URLSearchParams(search).get('scope') === 'all',
+    [search],
+  );
   const requestedRunTab = useMemo(
     () => selectedRunTabFromLocation(search),
     [search],
   );
   const [projectId, setProjectId] = useState(
-    requestedProjectId || storedProjectId || '',
+    requestedAllProjects ? '' : requestedProjectId || storedProjectId || '',
   );
   const activeProjectId = useRef(projectId);
   activeProjectId.current = projectId;
   const [file, setFile] = useState<File | null>(null);
   const [selectedRunTab, setSelectedRunTab] =
     useState<SelectedRunTab>(initialRunId ? requestedRunTab : 'overview');
+  const selectedRunTabRef = useRef(selectedRunTab);
+  const pendingRunTabScroll = useRef<SelectedRunTab | null>(null);
+  const [metricSnapshotContext, setMetricSnapshotContext] =
+    useState<PushMetricSnapshotContext | null>(null);
   const [storedDraft, setDraft] =
     useState<PushEvaluationResponse | null>(null);
   const [mapping, setMapping] = useState<PushColumnMapping>(emptyMapping);
@@ -485,6 +518,17 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     ? statusQuery.data
     : null;
   const run = queriedRun ?? draft;
+  const scopedProjectId = run?.projectId ?? projectId;
+  const scopedProjectName = projectsQuery.data?.find(
+    (project) => project.id === scopedProjectId,
+  )?.name ?? (
+    scopedProjectId ? `ID ${scopedProjectId.slice(0, 8)}…` : 'не выбран'
+  );
+  const snapshotGeneratedAt = metricSnapshotContext
+    && run
+    && metricSnapshotContext.runId === run.runId
+    ? metricSnapshotContext.generatedAt
+    : null;
   const shouldLoadDraftPreview = Boolean(
     initialRunId
     && run?.runId === initialRunId
@@ -562,8 +606,14 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
   );
 
   useEffect(() => {
+    selectedRunTabRef.current = selectedRunTab;
+  }, [selectedRunTab]);
+
+  useEffect(() => {
     if (initialRunId && requestedRunTab !== 'overview' && !run) return;
     if (!selectedRunTabs.some((item) => item.id === selectedRunTab)) {
+      selectedRunTabRef.current = 'overview';
+      pendingRunTabScroll.current = null;
       setSelectedRunTab('overview');
     }
   }, [
@@ -578,6 +628,8 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     if (!initialRunId) return undefined;
     const syncHashNavigation = () => {
       const nextTab = selectedRunTabFromLocation(window.location.search);
+      selectedRunTabRef.current = nextTab;
+      pendingRunTabScroll.current = nextTab;
       setSelectedRunTab(nextTab);
       window.requestAnimationFrame(() => {
         document.getElementById(runSectionId(nextTab))?.scrollIntoView?.({
@@ -629,6 +681,18 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
   };
 
   useEffect(() => {
+    if (requestedAllProjects && !initialRunId) {
+      if (projectId) {
+        activeProjectId.current = '';
+        setProjectId('');
+        setProfileId('');
+        setFile(null);
+        setDraft(null);
+        setMapping(emptyMapping);
+        hydratedDraftRunId.current = null;
+      }
+      return;
+    }
     if (!projectsQuery.data?.length) return;
     const next = resolvePushQualityProjectId(
       requestedProjectId,
@@ -648,7 +712,9 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     if (next !== storedProjectId) setStoredProjectId(next);
   }, [
     projectId,
+    initialRunId,
     projectsQuery.data,
+    requestedAllProjects,
     requestedProjectId,
     setStoredProjectId,
     storedProjectId,
@@ -885,7 +951,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
   const changeProject = (nextProjectId: string) => {
     activeProjectId.current = nextProjectId;
     setProjectId(nextProjectId);
-    setStoredProjectId(nextProjectId || null);
+    if (nextProjectId) setStoredProjectId(nextProjectId);
     setProfileId('');
     chooseFile(null);
   };
@@ -899,10 +965,12 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     chooseFile(null);
     idempotencyKey.current = createIdempotencyKey();
     if (fileInput.current) fileInput.current.value = '';
-    if (initialRunId) navigate('/ai-agent-testing/push-quality');
+    if (initialRunId) navigate('/ai-agent-testing/push-quality/audits');
   };
 
   const selectRunTab = useCallback((nextTab: SelectedRunTab) => {
+    selectedRunTabRef.current = nextTab;
+    pendingRunTabScroll.current = nextTab;
     setSelectedRunTab(nextTab);
     if (!initialRunId) return;
 
@@ -922,13 +990,100 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
 
   useEffect(() => {
     if (!initialRunId || !run?.runId || !window.location.hash) return;
-    const target = document.getElementById(runSectionId(requestedRunTab));
+    const targetTab = selectedRunTabFromLocation(window.location.search);
+    const target = document.getElementById(runSectionId(targetTab));
     if (!target) return;
+    selectedRunTabRef.current = targetTab;
+    pendingRunTabScroll.current = targetTab;
+    setSelectedRunTab(targetTab);
     const frame = window.requestAnimationFrame(() => {
-      target.scrollIntoView?.({ block: 'start' });
+      target.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [initialRunId, requestedRunTab, run?.runId]);
+  }, [initialRunId, run?.runId]);
+
+  useEffect(() => {
+    if (!initialRunId || !run?.runId) return undefined;
+
+    const sections = selectedRunTabs.flatMap((item) => {
+      const element = document.getElementById(item.panelId);
+      return element ? [{ element, tab: item.id }] : [];
+    });
+    if (sections.length === 0) return undefined;
+
+    let scrollRoot: HTMLElement | null = sections[0].element.parentElement;
+    while (scrollRoot) {
+      const overflowY = window.getComputedStyle(scrollRoot).overflowY;
+      if (/(auto|scroll|overlay)/.test(overflowY)) break;
+      scrollRoot = scrollRoot.parentElement;
+    }
+
+    const updateActiveSection = () => {
+      const renderedSections = sections.map(({ element, tab }) => ({
+        rect: element.getBoundingClientRect(),
+        tab,
+      }));
+      if (!renderedSections.some(({ rect }) => rect.height > 0)) return;
+
+      const scrollingElement = document.scrollingElement;
+      const scrollTop = scrollRoot?.scrollTop ?? scrollingElement?.scrollTop ?? 0;
+      const scrollHeight = scrollRoot?.scrollHeight
+        ?? scrollingElement?.scrollHeight
+        ?? 0;
+      const clientHeight = scrollRoot?.clientHeight
+        ?? scrollingElement?.clientHeight
+        ?? window.innerHeight;
+      const atScrollEnd = scrollHeight > clientHeight
+        && scrollTop >= scrollHeight - clientHeight - 2;
+      const activationLine = (scrollRoot?.getBoundingClientRect().top ?? 0) + 48;
+      let nextTab = renderedSections[0].tab;
+
+      if (atScrollEnd) {
+        nextTab = renderedSections[renderedSections.length - 1].tab;
+      } else {
+        renderedSections.forEach(({ rect, tab }) => {
+          if (rect.top <= activationLine) nextTab = tab;
+        });
+      }
+
+      const pendingTab = pendingRunTabScroll.current;
+      if (pendingTab) {
+        if (nextTab !== pendingTab) return;
+        pendingRunTabScroll.current = null;
+      }
+      if (selectedRunTabRef.current === nextTab) return;
+
+      selectedRunTabRef.current = nextTab;
+      setSelectedRunTab(nextTab);
+      const nextHash = `#${runSectionId(nextTab)}`;
+      if (window.location.hash !== nextHash) {
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${window.location.pathname}${window.location.search}${nextHash}`,
+        );
+      }
+    };
+
+    let frame: number | null = null;
+    const scheduleUpdate = () => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        updateActiveSection();
+      });
+    };
+
+    const scrollTarget: HTMLElement | Window = scrollRoot ?? window;
+    scrollTarget.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate);
+    scheduleUpdate();
+    return () => {
+      scrollTarget.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
+  }, [initialRunId, run?.runId, selectedRunTabs]);
 
   const agentOpsUrl = run?.evaluationStarted
     ? `/agentops/metrics-hub?source=push-quality&projectId=${
@@ -969,7 +1124,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
       }
       onProjectChange={(nextProjectId) => {
         changeProject(nextProjectId);
-        navigate(`/ai-agent-testing/push-quality${
+        navigate(`/ai-agent-testing/push-quality/audits${
           nextProjectId
             ? `?projectId=${encodeURIComponent(nextProjectId)}`
             : ''
@@ -977,7 +1132,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
       }}
       navigationActions={rescoreAvailable ? (
         <Button
-          appearance="primary"
+          appearance="secondary"
           aria-label="Повторить весь аудит"
           icon={rescoreMutation.isPending
             ? <Spinner size="tiny" />
@@ -1045,6 +1200,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
         </div>
       ) : undefined}
       contextNavigation={initialRunId ? {
+        kind: 'anchors',
         ariaLabel: 'Разделы выбранного файла',
         selectedValue: selectedRunTab,
         items: selectedRunTabs,
@@ -1165,12 +1321,21 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
           {!run && !initialRunId && (
             <PushEvaluationHistory
               projectId={projectId}
-              onOpen={(runId) => navigate(
-                `/ai-agent-testing/push-quality/${encodeURIComponent(runId)}`,
-              )}
-              onOpenScore={(runId) => {
+              allProjects={requestedAllProjects}
+              projects={projectsQuery.data ?? []}
+              projectsLoading={projectsQuery.isLoading}
+              onOpen={(runId, runProjectId) => {
                 const parameters = new URLSearchParams();
-                if (projectId) parameters.set('projectId', projectId);
+                if (runProjectId) parameters.set('projectId', runProjectId);
+                const query = parameters.toString();
+                navigate(`/ai-agent-testing/push-quality/${
+                  encodeURIComponent(runId)
+                }${query ? `?${query}` : ''}`);
+              }}
+              onOpenScore={(runId, runProjectId) => {
+                const parameters = new URLSearchParams();
+                const scoreProjectId = runProjectId ?? projectId;
+                if (scoreProjectId) parameters.set('projectId', scoreProjectId);
                 navigate(`/ai-agent-testing/push-quality/${
                   encodeURIComponent(runId)
                 }?${parameters.toString()}#${runSectionId('score')}`);
@@ -1479,8 +1644,34 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                         </span>
                       )}
                     </div>
-                    <p>
-                      <span>Запуск</span>
+                    <p className={styles.runStatusScope}>
+                      <span
+                        className={styles.runStatusFilename}
+                        title={pushRunFilename(run)}
+                      >
+                        {pushRunFilename(run)}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className={styles.runStatusProject}>
+                        Проект:{' '}
+                        <strong title={scopedProjectId}>{scopedProjectName}</strong>
+                      </span>
+                    </p>
+                    <p className={styles.runStatusSnapshot}>
+                      {run.status === 'COMPLETED' && (
+                        <>
+                          <span>Снимок метрик:</span>
+                          {snapshotGeneratedAt ? (
+                            <time dateTime={snapshotGeneratedAt}>
+                              {formatPushDateTime(snapshotGeneratedAt)}
+                            </time>
+                          ) : (
+                            <span>загружается…</span>
+                          )}
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
+                      <span>Запуск:</span>
                       <code title={run.runId}>{run.runId}</code>
                     </p>
                   </div>
@@ -1696,6 +1887,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                 projectId={projectId}
                 runId={run.runId}
                 sourceState={run.sourceState}
+                onSnapshotContextChange={setMetricSnapshotContext}
               />
               <PushRunComparison
                 projectId={projectId}
@@ -1711,6 +1903,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                 sourceState={run.sourceState}
                 view="unified"
                 onOpenFindings={() => selectRunTab('sourceRows')}
+                onSnapshotContextChange={setMetricSnapshotContext}
                 sourceRowsSectionId={runSectionId('sourceRows')}
               />
           )}

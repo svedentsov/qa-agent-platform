@@ -120,7 +120,6 @@ class PushSemanticBatchServiceTest {
                 "3".repeat(64),
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
-                "push-remediation-v1",
                 PushSemanticBatchSanitizer.VERSION,
                 "content-only-v1"
         );
@@ -309,7 +308,6 @@ class PushSemanticBatchServiceTest {
                 "3".repeat(64),
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
-                "push-remediation-v1",
                 sanitizer,
                 "content-only-v1"
         );
@@ -393,6 +391,16 @@ class PushSemanticBatchServiceTest {
         public Mono<PersistedSemanticStageResult> findStageResult(
                 UUID projectId,
                 UUID stageResultId
+        ) {
+            return Mono.empty();
+        }
+
+        @Override
+        public Mono<PersistedSemanticStageResult> findStageResultByAttempt(
+                UUID projectId,
+                UUID semanticBatchId,
+                UUID semanticExecutionId,
+                UUID stageAttemptId
         ) {
             return Mono.empty();
         }

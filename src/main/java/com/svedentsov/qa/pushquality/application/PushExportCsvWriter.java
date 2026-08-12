@@ -35,36 +35,32 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class PushExportCsvWriter {
 
     private static final String[] ANNOTATED_HEADER = {
-            "user_id",
-            "title",
-            "description",
-            "system_verdict",
-            "effective_verdict",
-            "quality_score",
-            "max_severity",
-            "issue_codes",
-            "evidence",
-            "recommendation_codes",
-            "recommendation_summary",
-            "claim_types",
-            "cluster_id",
-            "requires_human_review",
-            "initial_row_evaluation_id",
-            "evaluation_profile_version",
-            "model_capability_profile_version",
-            "model_fingerprint",
-            "recommendation_policy_version"
+        "user_id",
+        "title",
+        "description",
+        "system_verdict",
+        "effective_verdict",
+        "quality_score",
+        "max_severity",
+        "issue_codes",
+        "evidence",
+        "claim_types",
+        "cluster_id",
+        "requires_human_review",
+        "initial_row_evaluation_id",
+        "evaluation_profile_version",
+        "model_capability_profile_version",
+        "model_fingerprint"
     };
     private static final String[] CORRECTED_HEADER = {
-            "user_id",
-            "title",
-            "description",
-            "row_evaluation_id",
-            "content_revision_id",
-            "evaluation_profile_version",
-            "model_capability_profile_version",
-            "model_fingerprint",
-            "recommendation_policy_version"
+        "user_id",
+        "title",
+        "description",
+        "row_evaluation_id",
+        "content_revision_id",
+        "evaluation_profile_version",
+        "model_capability_profile_version",
+        "model_fingerprint"
     };
 
     private final PushArtifactStorePort artifacts;
@@ -74,11 +70,11 @@ public final class PushExportCsvWriter {
     private final PushExportRowSource rows;
 
     public PushExportCsvWriter(
-            PushArtifactStorePort artifacts,
-            PushCsvParserPort parser,
-            PushRecipientHasher recipientHasher,
-            PushCsvSpreadsheetSanitizer sanitizer,
-            ExportRepository repository
+        PushArtifactStorePort artifacts,
+        PushCsvParserPort parser,
+        PushRecipientHasher recipientHasher,
+        PushCsvSpreadsheetSanitizer sanitizer,
+        ExportRepository repository
     ) {
         this.artifacts = artifacts;
         this.parser = parser;
@@ -88,228 +84,222 @@ public final class PushExportCsvWriter {
     }
 
     public Mono<Void> writeAnnotated(
-            ExportSnapshot snapshot,
-            OutputStream output
+        ExportSnapshot snapshot,
+        OutputStream output
     ) {
         PagedRows pagedRows = new PagedRows(snapshot);
         AtomicLong parsed = new AtomicLong();
         return Mono.fromCallable(() -> printer(output, ANNOTATED_HEADER))
-                .subscribeOn(Schedulers.boundedElastic())
-                .flatMap(printer -> parser.rows(
-                                artifacts.streamSource(
-                                        snapshot.context().projectId(),
-                                        snapshot.context().runId(),
-                                        DefaultDataBufferFactory.sharedInstance
-                                ),
-                                snapshot.context().columnMapping()
-                        )
-                        .concatMap(source -> {
-                            parsed.incrementAndGet();
-                            return pagedRows.nextIfSelected(source.rowNumber())
-                                    .flatMap(selected -> selected
-                                            .map(row -> Mono.just(
-                                                    new AnnotatedLine(
-                                                            source,
-                                                            row
-                                                    )
-                                            ))
-                                            .orElseGet(Mono::empty));
-                        }, 1)
-                        .publishOn(Schedulers.boundedElastic(), 1)
-                        .doOnNext(line -> printAnnotated(
-                                snapshot,
-                                line.source(),
-                                line.row(),
-                                printer
-                        ))
-                        .then(Mono.defer(() -> {
-                            requireCoverage(snapshot, parsed.get());
-                            pagedRows.requireComplete(parsed.get());
-                            return rows.requireCurrentSnapshot(snapshot)
-                                    .then(io(printer::flush));
-                        })));
+            .subscribeOn(Schedulers.boundedElastic())
+            .flatMap(printer -> parser.rows(
+                    artifacts.streamSource(
+                        snapshot.context().projectId(),
+                        snapshot.context().runId(),
+                        DefaultDataBufferFactory.sharedInstance
+                    ),
+                    snapshot.context().columnMapping()
+                )
+                .concatMap(source -> {
+                    parsed.incrementAndGet();
+                    return pagedRows.nextIfSelected(source.rowNumber())
+                        .flatMap(selected -> selected
+                            .map(row -> Mono.just(
+                                new AnnotatedLine(
+                                    source,
+                                    row
+                                )
+                            ))
+                            .orElseGet(Mono::empty));
+                }, 1)
+                .publishOn(Schedulers.boundedElastic(), 1)
+                .doOnNext(line -> printAnnotated(
+                    snapshot,
+                    line.source(),
+                    line.row(),
+                    printer
+                ))
+                .then(Mono.defer(() -> {
+                    requireCoverage(snapshot, parsed.get());
+                    pagedRows.requireComplete(parsed.get());
+                    return rows.requireCurrentSnapshot(snapshot)
+                        .then(io(printer::flush));
+                })));
     }
 
     public Mono<Void> writeCorrected(
-            ExportSnapshot snapshot,
-            OutputStream output
+        ExportSnapshot snapshot,
+        OutputStream output
     ) {
         PagedRows pagedRows = new PagedRows(snapshot);
         Map<UUID, CorrectedSelection> corrected = correctedSelections(snapshot);
         AtomicLong parsed = new AtomicLong();
         return Mono.fromCallable(() -> printer(output, CORRECTED_HEADER))
-                .subscribeOn(Schedulers.boundedElastic())
-                .flatMap(printer -> parser.rows(
-                                artifacts.streamSource(
-                                        snapshot.context().projectId(),
-                                        snapshot.context().runId(),
-                                        DefaultDataBufferFactory.sharedInstance
-                                ),
-                                snapshot.context().columnMapping()
-                        )
-                        .concatMap(source -> {
-                            parsed.incrementAndGet();
-                            return pagedRows.next(source.rowNumber())
-                                    .flatMap(row -> {
-                                        CorrectedSelection selection =
-                                                corrected.remove(row.rowId());
-                                        Mono<NormalizedContent> replacement =
-                                                selection == null
-                                                        ? Mono.empty()
-                                                        : correctedContent(
-                                                                snapshot,
-                                                                selection
-                                                        );
-                                        return replacement
-                                                .map(Optional::of)
-                                                .defaultIfEmpty(
-                                                        Optional.empty()
-                                                )
-                                                .map(content ->
-                                                        new CorrectedLine(
-                                                                source,
-                                                                row,
-                                                                selection,
-                                                                content.orElse(
-                                                                        null
-                                                                )
-                                                        ));
-                                    });
-                        }, 1)
-                        .publishOn(Schedulers.boundedElastic(), 1)
-                        .doOnNext(line -> printCorrected(
-                                snapshot,
-                                line.source(),
-                                line.row(),
-                                line.selection(),
-                                line.replacement(),
-                                printer
-                        ))
-                        .then(Mono.defer(() -> {
-                            requireCoverage(snapshot, parsed.get());
-                            pagedRows.requireComplete(parsed.get());
-                            if (!corrected.isEmpty()) {
-                                return Mono.error(new IllegalStateException(
-                                        "Corrected export selection coverage "
-                                                + "is incomplete"
-                                ));
-                            }
-                            return rows.requireCurrentSnapshot(snapshot)
-                                    .then(io(printer::flush));
-                        })));
+            .subscribeOn(Schedulers.boundedElastic())
+            .flatMap(printer -> parser.rows(
+                    artifacts.streamSource(
+                        snapshot.context().projectId(),
+                        snapshot.context().runId(),
+                        DefaultDataBufferFactory.sharedInstance
+                    ),
+                    snapshot.context().columnMapping()
+                )
+                .concatMap(source -> {
+                    parsed.incrementAndGet();
+                    return pagedRows.next(source.rowNumber())
+                        .flatMap(row -> {
+                            CorrectedSelection selection =
+                                corrected.remove(row.rowId());
+                            Mono<NormalizedContent> replacement =
+                                selection == null
+                                    ? Mono.empty()
+                                    : correctedContent(
+                                    snapshot,
+                                    selection
+                                );
+                            return replacement
+                                .map(Optional::of)
+                                .defaultIfEmpty(
+                                    Optional.empty()
+                                )
+                                .map(content ->
+                                    new CorrectedLine(
+                                        source,
+                                        row,
+                                        selection,
+                                        content.orElse(
+                                            null
+                                        )
+                                    ));
+                        });
+                }, 1)
+                .publishOn(Schedulers.boundedElastic(), 1)
+                .doOnNext(line -> printCorrected(
+                    snapshot,
+                    line.source(),
+                    line.row(),
+                    line.selection(),
+                    line.replacement(),
+                    printer
+                ))
+                .then(Mono.defer(() -> {
+                    requireCoverage(snapshot, parsed.get());
+                    pagedRows.requireComplete(parsed.get());
+                    if (!corrected.isEmpty()) {
+                        return Mono.error(new IllegalStateException(
+                            "Corrected export selection coverage "
+                                + "is incomplete"
+                        ));
+                    }
+                    return rows.requireCurrentSnapshot(snapshot)
+                        .then(io(printer::flush));
+                })));
     }
 
     private void printAnnotated(
-            ExportSnapshot snapshot,
-            CsvRow source,
-            ExportRow row,
-            CSVPrinter printer
+        ExportSnapshot snapshot,
+        CsvRow source,
+        ExportRow row,
+        CSVPrinter printer
     ) {
         verifySource(snapshot, source, row);
         print(printer, List.of(
-                safe(source.userId()),
-                safe(source.title()),
-                safe(source.description()),
-                safe(row.systemVerdict()),
-                safe(row.effectiveVerdict()),
-                decimal(row.qualityScore()),
-                safe(row.maximumSeverity()),
-                safe(String.join("|", row.issueCodes())),
-                safe(row.evidenceJson()),
-                safe(String.join("|", row.recommendationCodes())),
-                safe(row.recommendationSummary()),
-                safe(String.join("|", row.claimTypes())),
-                row.clusterId() == null ? "" : row.clusterId().toString(),
-                Boolean.toString(row.requiresHumanReview()),
-                row.rowEvaluationId().toString(),
-                Integer.toString(row.profileVersion()),
-                safe(row.modelCapabilityProfileVersion()),
-                safe(row.modelFingerprint()),
-                safe(row.recommendationPolicyVersion())
+            safe(source.userId()),
+            safe(source.title()),
+            safe(source.description()),
+            safe(row.systemVerdict()),
+            safe(row.effectiveVerdict()),
+            decimal(row.qualityScore()),
+            safe(row.maximumSeverity()),
+            safe(String.join("|", row.issueCodes())),
+            safe(row.evidenceJson()),
+            safe(String.join("|", row.claimTypes())),
+            row.clusterId() == null ? "" : row.clusterId().toString(),
+            Boolean.toString(row.requiresHumanReview()),
+            row.rowEvaluationId().toString(),
+            Integer.toString(row.profileVersion()),
+            safe(row.modelCapabilityProfileVersion()),
+            safe(row.modelFingerprint())
         ));
     }
 
     private void printCorrected(
-            ExportSnapshot snapshot,
-            CsvRow source,
-            ExportRow row,
-            CorrectedSelection selection,
-            NormalizedContent replacement,
-            CSVPrinter printer
+        ExportSnapshot snapshot,
+        CsvRow source,
+        ExportRow row,
+        CorrectedSelection selection,
+        NormalizedContent replacement,
+        CSVPrinter printer
     ) {
         verifySource(snapshot, source, row);
         String title = replacement == null
-                ? source.title()
-                : replacement.title();
+            ? source.title()
+            : replacement.title();
         String description = replacement == null
-                ? source.description()
-                : replacement.description();
+            ? source.description()
+            : replacement.description();
         print(printer, List.of(
-                safe(source.userId()),
-                safe(title),
-                safe(description),
-                selection == null
-                        ? ""
-                        : selection.rowEvaluationId().toString(),
-                selection == null
-                        ? ""
-                        : selection.contentRevisionId().toString(),
-                Integer.toString(selection == null
-                        ? row.profileVersion()
-                        : selection.profileVersion()),
-                safe(selection == null
-                        ? row.modelCapabilityProfileVersion()
-                        : selection.modelCapabilityProfileVersion()),
-                safe(selection == null
-                        ? row.modelFingerprint()
-                        : selection.modelFingerprint()),
-                safe(selection == null
-                        ? row.recommendationPolicyVersion()
-                        : selection.recommendationPolicyVersion())
+            safe(source.userId()),
+            safe(title),
+            safe(description),
+            selection == null
+                ? ""
+                : selection.rowEvaluationId().toString(),
+            selection == null
+                ? ""
+                : selection.contentRevisionId().toString(),
+            Integer.toString(selection == null
+                ? row.profileVersion()
+                : selection.profileVersion()),
+            safe(selection == null
+                ? row.modelCapabilityProfileVersion()
+                : selection.modelCapabilityProfileVersion()),
+            safe(selection == null
+                ? row.modelFingerprint()
+                : selection.modelFingerprint())
         ));
     }
 
     private void verifySource(
-            ExportSnapshot snapshot,
-            CsvRow source,
-            ExportRow row
+        ExportSnapshot snapshot,
+        CsvRow source,
+        ExportRow row
     ) {
         UUID expectedRowId = PushStableIds.forRunRow(
-                snapshot.context().runId(),
-                source.rowNumber(),
-                "row"
+            snapshot.context().runId(),
+            source.rowNumber(),
+            "row"
         );
         NormalizedContent normalized = new NormalizedContent(
-                Normalizer.normalize(source.title(), Normalizer.Form.NFC),
-                Normalizer.normalize(source.description(), Normalizer.Form.NFC)
+            Normalizer.normalize(source.title(), Normalizer.Form.NFC),
+            Normalizer.normalize(source.description(), Normalizer.Form.NFC)
         );
         String contentHash = PushContentFingerprints.normalizedContentHash(normalized);
         String userIdHmac = recipientHasher.hash(
-                snapshot.context().projectId(),
-                source.userId()
+            snapshot.context().projectId(),
+            source.userId()
         );
         if (!expectedRowId.equals(row.rowId())
-                || source.rowNumber() != row.rowNumber()
-                || !contentHash.equals(row.contentHash())
-                || !userIdHmac.equals(row.userIdHmac())) {
+            || source.rowNumber() != row.rowNumber()
+            || !contentHash.equals(row.contentHash())
+            || !userIdHmac.equals(row.userIdHmac())) {
             throw new IllegalStateException(
-                    "Push Quality export source snapshot mismatch"
+                "Push Quality export source snapshot mismatch"
             );
         }
     }
 
     private Map<UUID, CorrectedSelection> correctedSelections(
-            ExportSnapshot snapshot
+        ExportSnapshot snapshot
     ) {
         Map<UUID, CorrectedSelection> corrected = new HashMap<>();
         for (CorrectedSelection selection : snapshot.correctedSelections()) {
             CorrectedSelection previous = corrected.put(
-                    selection.rowId(),
-                    selection
+                selection.rowId(),
+                selection
             );
             if (previous != null) {
                 throw new IllegalStateException(
-                        "Corrected export row was selected more than once"
+                    "Corrected export row was selected more than once"
                 );
             }
         }
@@ -317,37 +307,37 @@ public final class PushExportCsvWriter {
     }
 
     private Mono<NormalizedContent> correctedContent(
-            ExportSnapshot snapshot,
-            CorrectedSelection selection
+        ExportSnapshot snapshot,
+        CorrectedSelection selection
     ) {
         return artifacts.readNormalizedRow(
-                        snapshot.context().projectId(),
-                        snapshot.context().runId(),
-                        selection.artifactId()
-                )
-                .switchIfEmpty(Mono.error(new IllegalStateException(
-                        "Corrected content artifact is missing"
-                )))
-                .map(content -> {
-                    if (!PushContentFingerprints.normalizedContentHash(content)
-                            .equals(selection.contentHash())) {
-                        throw new IllegalStateException(
-                                "Corrected content artifact hash mismatch"
-                        );
-                    }
-                    return content;
-                });
+                snapshot.context().projectId(),
+                snapshot.context().runId(),
+                selection.artifactId()
+            )
+            .switchIfEmpty(Mono.error(new IllegalStateException(
+                "Corrected content artifact is missing"
+            )))
+            .map(content -> {
+                if (!PushContentFingerprints.normalizedContentHash(content)
+                    .equals(selection.contentHash())) {
+                    throw new IllegalStateException(
+                        "Corrected content artifact hash mismatch"
+                    );
+                }
+                return content;
+            });
     }
 
     private static CSVPrinter printer(OutputStream output, String[] header)
-            throws Exception {
+        throws Exception {
         CSVFormat format = CSVFormat.DEFAULT.builder()
-                .setHeader(header)
-                .setRecordSeparator("\r\n")
-                .get();
+            .setHeader(header)
+            .setRecordSeparator("\r\n")
+            .get();
         return new CSVPrinter(
-                new OutputStreamWriter(output, StandardCharsets.UTF_8),
-                format
+            new OutputStreamWriter(output, StandardCharsets.UTF_8),
+            format
         );
     }
 
@@ -371,18 +361,18 @@ public final class PushExportCsvWriter {
     private static void requireCoverage(ExportSnapshot snapshot, long parsed) {
         if (parsed != snapshot.context().totalRows()) {
             throw new IllegalStateException(
-                    "Push Quality export row coverage mismatch"
+                "Push Quality export row coverage mismatch"
             );
         }
     }
 
     private static Mono<Void> io(ThrowingRunnable action) {
         return Mono.fromCallable(() -> {
-                    action.run();
-                    return Boolean.TRUE;
-                })
-                .subscribeOn(Schedulers.boundedElastic())
-                .then();
+                action.run();
+                return Boolean.TRUE;
+            })
+            .subscribeOn(Schedulers.boundedElastic())
+            .then();
     }
 
     private final class PagedRows {
@@ -400,18 +390,18 @@ public final class PushExportCsvWriter {
 
         private Mono<ExportRow> next(long sourceRowNumber) {
             return nextIfSelected(sourceRowNumber)
-                    .flatMap(selected -> selected
-                            .map(Mono::just)
-                            .orElseGet(() -> Mono.error(
-                                    new IllegalStateException(
-                                            "Export row projection ended "
-                                                    + "before source"
-                                    )
-                            )));
+                .flatMap(selected -> selected
+                    .map(Mono::just)
+                    .orElseGet(() -> Mono.error(
+                        new IllegalStateException(
+                            "Export row projection ended "
+                                + "before source"
+                        )
+                    )));
         }
 
         private Mono<Optional<ExportRow>> nextIfSelected(
-                long sourceRowNumber
+            long sourceRowNumber
         ) {
             return ensurePage().map(available -> {
                 if (!available) {
@@ -420,7 +410,7 @@ public final class PushExportCsvWriter {
                 ExportRow row = page.get(pageOffset);
                 if (row.rowNumber() < sourceRowNumber) {
                     throw new IllegalStateException(
-                            "Export source and row projection are misaligned"
+                        "Export source and row projection are misaligned"
                     );
                 }
                 if (row.rowNumber() > sourceRowNumber) {
@@ -440,25 +430,25 @@ public final class PushExportCsvWriter {
                 return Mono.just(false);
             }
             return rows.loadRows(snapshot, afterRowNumber)
-                    .map(nextPage -> {
-                        page = nextPage;
-                        pageOffset = 0;
-                        if (page.isEmpty()) {
-                            exhausted = true;
-                            return false;
-                        }
-                        afterRowNumber = page.getLast().rowNumber();
-                        return true;
-                    });
+                .map(nextPage -> {
+                    page = nextPage;
+                    pageOffset = 0;
+                    if (page.isEmpty()) {
+                        exhausted = true;
+                        return false;
+                    }
+                    afterRowNumber = page.getLast().rowNumber();
+                    return true;
+                });
         }
 
         private void requireComplete(long parsed) {
             long expected = snapshot.selectedRowCount();
             if (delivered != expected
-                    || parsed != snapshot.context().totalRows()
-                    || pageOffset != page.size()) {
+                || parsed != snapshot.context().totalRows()
+                || pageOffset != page.size()) {
                 throw new IllegalStateException(
-                        "Export row projection coverage is incomplete"
+                    "Export row projection coverage is incomplete"
                 );
             }
         }
@@ -473,10 +463,10 @@ public final class PushExportCsvWriter {
     }
 
     private record CorrectedLine(
-            CsvRow source,
-            ExportRow row,
-            CorrectedSelection selection,
-            NormalizedContent replacement
+        CsvRow source,
+        ExportRow row,
+        CorrectedSelection selection,
+        NormalizedContent replacement
     ) {
     }
 }

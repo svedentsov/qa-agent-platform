@@ -37,9 +37,9 @@ public final class PushEvaluationAggregationContracts {
     }
 
     public record SoftScore(
-            BigDecimal total,
-            Map<String, BigDecimal> dimensions,
-            String definitionVersion
+        BigDecimal total,
+        Map<String, BigDecimal> dimensions,
+        String definitionVersion
     ) {
 
         public SoftScore {
@@ -47,7 +47,7 @@ public final class PushEvaluationAggregationContracts {
             dimensions = Map.copyOf(dimensions == null ? Map.of() : dimensions);
             dimensions.forEach((code, value) -> {
                 if (code == null
-                        || !code.matches("[a-z][A-Za-z0-9_]{1,79}")) {
+                    || !code.matches("[a-z][A-Za-z0-9_]{1,79}")) {
                     throw new IllegalArgumentException("invalid soft dimension code");
                 }
                 score(value, code);
@@ -57,30 +57,30 @@ public final class PushEvaluationAggregationContracts {
     }
 
     public record RowInput(
-            UUID rowId,
-            List<RuleFinding> findings,
-            Map<String, BigDecimal> dimensionScores,
-            boolean semanticIncomplete
+        UUID rowId,
+        List<RuleFinding> findings,
+        Map<String, BigDecimal> dimensionScores,
+        boolean semanticIncomplete
     ) {
 
         public RowInput {
             Objects.requireNonNull(rowId, "rowId");
             findings = List.copyOf(findings == null ? List.of() : findings);
             dimensionScores = Map.copyOf(
-                    dimensionScores == null ? Map.of() : dimensionScores
+                dimensionScores == null ? Map.of() : dimensionScores
             );
         }
     }
 
     public record RowDecision(
-            UUID rowId,
-            SoftScore softScore,
-            Verdict verdict,
-            Severity maximumSeverity,
-            boolean requiresHumanReview,
-            int deterministicHardGateCount,
-            String thresholdVersion,
-            String hardGatePolicyVersion
+        UUID rowId,
+        SoftScore softScore,
+        Verdict verdict,
+        Severity maximumSeverity,
+        boolean requiresHumanReview,
+        int deterministicHardGateCount,
+        String thresholdVersion,
+        String hardGatePolicyVersion
     ) {
 
         public RowDecision {
@@ -92,22 +92,22 @@ public final class PushEvaluationAggregationContracts {
             }
             thresholdVersion = required(thresholdVersion, "thresholdVersion", 80);
             hardGatePolicyVersion = required(
-                    hardGatePolicyVersion,
-                    "hardGatePolicyVersion",
-                    80
+                hardGatePolicyVersion,
+                "hardGatePolicyVersion",
+                80
             );
             if ((verdict == Verdict.BLOCK) != (deterministicHardGateCount > 0)) {
                 throw new IllegalArgumentException(
-                        "automatic BLOCK must be backed by a deterministic hard gate"
+                    "automatic BLOCK must be backed by a deterministic hard gate"
                 );
             }
         }
     }
 
     public record BatchRow(
-            UUID rowId,
-            BigDecimal softScore,
-            Verdict verdict
+        UUID rowId,
+        BigDecimal softScore,
+        Verdict verdict
     ) {
 
         public BatchRow {
@@ -118,8 +118,8 @@ public final class PushEvaluationAggregationContracts {
     }
 
     public record BatchInput(
-            List<BatchRow> rows,
-            int partialFailureCount
+        List<BatchRow> rows,
+        int partialFailureCount
     ) {
 
         public BatchInput {
@@ -134,44 +134,44 @@ public final class PushEvaluationAggregationContracts {
     }
 
     public record BatchDecision(
-            BigDecimal totalScore,
-            Verdict verdict,
-            int totalRows,
-            int blockedRows,
-            int reviewRows,
-            int warningRows,
-            int passedRows,
-            int partialFailureCount,
-            String thresholdVersion,
-            String hardGatePolicyVersion
+        BigDecimal totalScore,
+        Verdict verdict,
+        int totalRows,
+        int blockedRows,
+        int reviewRows,
+        int warningRows,
+        int passedRows,
+        int partialFailureCount,
+        String thresholdVersion,
+        String hardGatePolicyVersion
     ) {
 
         public BatchDecision {
             totalScore = score(totalScore, "totalScore");
             Objects.requireNonNull(verdict, "verdict");
             if (totalRows < 1
-                    || blockedRows < 0
-                    || reviewRows < 0
-                    || warningRows < 0
-                    || passedRows < 0
-                    || partialFailureCount < 0
-                    || blockedRows + reviewRows + warningRows + passedRows != totalRows
-                    || partialFailureCount > totalRows) {
+                || blockedRows < 0
+                || reviewRows < 0
+                || warningRows < 0
+                || passedRows < 0
+                || partialFailureCount < 0
+                || blockedRows + reviewRows + warningRows + passedRows != totalRows
+                || partialFailureCount > totalRows) {
                 throw new IllegalArgumentException("invalid batch counts");
             }
             thresholdVersion = required(thresholdVersion, "thresholdVersion", 80);
             hardGatePolicyVersion = required(
-                    hardGatePolicyVersion,
-                    "hardGatePolicyVersion",
-                    80
+                hardGatePolicyVersion,
+                "hardGatePolicyVersion",
+                80
             );
         }
     }
 
     private static BigDecimal score(BigDecimal value, String name) {
         if (value == null
-                || value.compareTo(BigDecimal.ZERO) < 0
-                || value.compareTo(BigDecimal.valueOf(100)) > 0) {
+            || value.compareTo(BigDecimal.ZERO) < 0
+            || value.compareTo(BigDecimal.valueOf(100)) > 0) {
             throw new IllegalArgumentException(name + " must be between 0 and 100");
         }
         return value.setScale(3, RoundingMode.HALF_UP);

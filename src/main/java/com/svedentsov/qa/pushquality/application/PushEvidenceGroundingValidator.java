@@ -31,10 +31,6 @@ public final class PushEvidenceGroundingValidator {
                 validated.output()
             );
             case FindingVerifyTaskInput verification -> validateVerificationInput(verification);
-            case RemediationTaskInput remediation -> validateSpan(
-                remediation.item(),
-                remediation.validatedFinding().evidence()
-            );
         }
         return new GroundedOutput(validated);
     }
@@ -71,7 +67,6 @@ public final class PushEvidenceGroundingValidator {
                     )));
             case ConfigurableEvaluatorOutput ignored -> throw rejected();
             case FindingVerifyOutput ignored -> throw rejected();
-            case RemediationPlanOutput ignored -> throw rejected();
         }
     }
 

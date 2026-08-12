@@ -56,6 +56,16 @@
   padding: 0;
 }
 
+.allProjectsEntry {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+  background: hsl(var(--background));
+}
+
 @media (max-width: 768px) {
   .sidebar {
     width: 100%;

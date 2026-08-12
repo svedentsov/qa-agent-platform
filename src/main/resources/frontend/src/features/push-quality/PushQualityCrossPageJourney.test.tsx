@@ -102,13 +102,14 @@ afterEach(() => {
 });
 
 describe('Push Quality cross-page async journey', () => {
-  it('открывает шаблоны проверок как вкладку Push Quality и сохраняет проект', async () => {
+  it('keeps one top-level evaluator section and preserves the project', async () => {
     renderPushQualityTest(<PushReferenceSnapshotsPage />);
 
-    fireEvent.click(await screen.findByRole('tab', { name: 'Шаблоны проверок' }));
+    expect(screen.queryByRole('tab', { name: 'Шаблоны проверок' })).toBeNull();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Проверки' }));
 
     await waitFor(() => expect(window.location.pathname).toBe(
-      '/ai-agent-testing/push-quality/templates',
+      '/ai-agent-testing/push-quality/evaluators',
     ));
     expect(new URLSearchParams(window.location.search).get('projectId'))
       .toBe(projectId);

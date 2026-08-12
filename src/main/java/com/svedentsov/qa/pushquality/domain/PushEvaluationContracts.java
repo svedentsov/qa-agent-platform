@@ -63,15 +63,15 @@ public final class PushEvaluationContracts {
     }
 
     public record Preflight(
-            PreflightStatus status,
-            String encoding,
-            String delimiter,
-            List<String> headers,
-            int totalRows,
-            int previewRowLimit,
-            List<Map<String, String>> previewRows,
-            ColumnMapping proposedColumnMapping,
-            List<PreflightError> errors
+        PreflightStatus status,
+        String encoding,
+        String delimiter,
+        List<String> headers,
+        int totalRows,
+        int previewRowLimit,
+        List<Map<String, String>> previewRows,
+        ColumnMapping proposedColumnMapping,
+        List<PreflightError> errors
     ) {
 
         public Preflight {
@@ -83,9 +83,9 @@ public final class PushEvaluationContracts {
                 throw new IllegalArgumentException("row counts must not be negative");
             }
             previewRows = (previewRows == null ? List.<Map<String, String>>of() : previewRows)
-                    .stream()
-                    .map(Map::copyOf)
-                    .toList();
+                .stream()
+                .map(Map::copyOf)
+                .toList();
             if (previewRows.size() > previewRowLimit) {
                 throw new IllegalArgumentException("preview exceeds previewRowLimit");
             }
@@ -93,59 +93,59 @@ public final class PushEvaluationContracts {
         }
 
         public Preflight(
-                PreflightStatus status,
-                String encoding,
-                String delimiter,
-                List<String> headers,
-                int totalRows,
-                int previewRowLimit,
-                ColumnMapping proposedColumnMapping,
-                List<PreflightError> errors
+            PreflightStatus status,
+            String encoding,
+            String delimiter,
+            List<String> headers,
+            int totalRows,
+            int previewRowLimit,
+            ColumnMapping proposedColumnMapping,
+            List<PreflightError> errors
         ) {
             this(
-                    status,
-                    encoding,
-                    delimiter,
-                    headers,
-                    totalRows,
-                    previewRowLimit,
-                    List.of(),
-                    proposedColumnMapping,
-                    errors
+                status,
+                encoding,
+                delimiter,
+                headers,
+                totalRows,
+                previewRowLimit,
+                List.of(),
+                proposedColumnMapping,
+                errors
             );
         }
 
         public boolean startAllowed() {
             return status == PreflightStatus.READY
-                    && proposedColumnMapping != null
-                    && proposedColumnMapping.complete()
-                    && errors.isEmpty();
+                && proposedColumnMapping != null
+                && proposedColumnMapping.complete()
+                && errors.isEmpty();
         }
 
         public Preflight withoutPreview() {
             return new Preflight(
-                    status,
-                    encoding,
-                    delimiter,
-                    headers,
-                    totalRows,
-                    previewRowLimit,
-                    List.of(),
-                    proposedColumnMapping,
-                    errors
+                status,
+                encoding,
+                delimiter,
+                headers,
+                totalRows,
+                previewRowLimit,
+                List.of(),
+                proposedColumnMapping,
+                errors
             );
         }
     }
 
     public record StartRequest(
-            ColumnMapping columnMapping,
-            UUID evaluationProfileId,
-            String campaignType,
-            String locale,
-            String platform,
-            UUID providerProfileId,
-            String campaignContext,
-            UUID referenceSnapshotId
+        ColumnMapping columnMapping,
+        UUID evaluationProfileId,
+        String campaignType,
+        String locale,
+        String platform,
+        UUID providerProfileId,
+        String campaignContext,
+        UUID referenceSnapshotId
     ) {
 
         public StartRequest {
@@ -168,46 +168,46 @@ public final class PushEvaluationContracts {
         }
 
         public StartRequest(
-                ColumnMapping columnMapping,
-                UUID evaluationProfileId,
-                String campaignType,
-                String locale,
-                String platform,
-                UUID providerProfileId,
-                String campaignContext
+            ColumnMapping columnMapping,
+            UUID evaluationProfileId,
+            String campaignType,
+            String locale,
+            String platform,
+            UUID providerProfileId,
+            String campaignContext
         ) {
             this(
-                    columnMapping,
-                    evaluationProfileId,
-                    campaignType,
-                    locale,
-                    platform,
-                    providerProfileId,
-                    campaignContext,
-                    null
+                columnMapping,
+                evaluationProfileId,
+                campaignType,
+                locale,
+                platform,
+                providerProfileId,
+                campaignContext,
+                null
             );
         }
     }
 
     public record PublishedProfile(
-            UUID id,
-            UUID projectId,
-            UUID profileFamilyId,
-            int version,
-            String status,
-            String profileSchemaVersion,
-            String configFingerprint,
-            String requestedAiMode,
-            boolean defaultProfile,
-            ProfileScorePolicy scorePolicy
+        UUID id,
+        UUID projectId,
+        UUID profileFamilyId,
+        int version,
+        String status,
+        String profileSchemaVersion,
+        String configFingerprint,
+        String requestedAiMode,
+        boolean defaultProfile,
+        ProfileScorePolicy scorePolicy
     ) {
 
         public PublishedProfile {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(projectId, "projectId");
             Objects.requireNonNull(
-                    profileFamilyId,
-                    "profileFamilyId"
+                profileFamilyId,
+                "profileFamilyId"
             );
             if (version < 1) {
                 throw new IllegalArgumentException("profile version must be positive");
@@ -217,29 +217,29 @@ public final class PushEvaluationContracts {
                 throw new IllegalArgumentException("profile must be immutable");
             }
             profileSchemaVersion = required(
-                    profileSchemaVersion,
-                    "profileSchemaVersion"
+                profileSchemaVersion,
+                "profileSchemaVersion"
             );
             configFingerprint = sha256(configFingerprint, "configFingerprint");
             requestedAiMode = required(
-                    requestedAiMode,
-                    "requestedAiMode"
+                requestedAiMode,
+                "requestedAiMode"
             ).toUpperCase();
             if (!List.of("ADVISORY", "DECISION")
-                    .contains(requestedAiMode)) {
+                .contains(requestedAiMode)) {
                 throw new IllegalArgumentException(
-                        "profile AI mode is invalid"
+                    "profile AI mode is invalid"
                 );
             }
             PushEvaluationProfileSchemaCatalog.Definition schema =
-                    PushEvaluationProfileSchemaCatalog.require(
-                            profileSchemaVersion
-                    );
+                PushEvaluationProfileSchemaCatalog.require(
+                    profileSchemaVersion
+                );
             boolean managed = schema.managed();
             if (managed && scorePolicy != null
-                    && !scorePolicy.supports(profileSchemaVersion)) {
+                && !scorePolicy.supports(profileSchemaVersion)) {
                 throw new IllegalArgumentException(
-                        "profile score policy does not match its schema"
+                    "profile score policy does not match its schema"
                 );
             }
         }
@@ -249,12 +249,14 @@ public final class PushEvaluationContracts {
         }
     }
 
-    /** Immutable production scoring policy copied from one profile version. */
+    /**
+     * Immutable production scoring policy copied from one profile version.
+     */
     public record ProfileScorePolicy(
-            Map<String, Integer> weights,
-            int rowThreshold,
-            int batchThreshold,
-            String reaction
+        Map<String, Integer> weights,
+        int rowThreshold,
+        int batchThreshold,
+        String reaction
     ) {
 
         public ProfileScorePolicy {
@@ -262,34 +264,34 @@ public final class PushEvaluationContracts {
             if (weights != null) {
                 weights.forEach((code, weight) -> {
                     String normalized = required(
-                            code,
-                            "evaluatorCode"
+                        code,
+                        "evaluatorCode"
                     ).toUpperCase(java.util.Locale.ROOT);
                     if (!normalized.matches("[A-Z][A-Z0-9_]{0,119}")) {
                         throw new IllegalArgumentException(
-                                "evaluatorCode is invalid"
+                            "evaluatorCode is invalid"
                         );
                     }
                     copy.put(normalized, weight);
                 });
             }
             if (copy.isEmpty() || copy.values().stream().anyMatch(value ->
-                    value == null || value != 1)) {
+                value == null || value != 1)) {
                 throw new IllegalArgumentException(
-                        "profile score weights must cover selected evaluators equally"
+                    "profile score weights must cover selected evaluators equally"
                 );
             }
             if (rowThreshold < 0 || rowThreshold > 100
-                    || batchThreshold < 0 || batchThreshold > 100) {
+                || batchThreshold < 0 || batchThreshold > 100) {
                 throw new IllegalArgumentException(
-                        "profile score thresholds must be within [0, 100]"
+                    "profile score thresholds must be within [0, 100]"
                 );
             }
             reaction = required(reaction, "reaction").toUpperCase();
             if (!List.of("SHOW", "REVIEW", "TIGHTEN")
-                    .contains(reaction)) {
+                .contains(reaction)) {
                 throw new IllegalArgumentException(
-                        "profile score reaction is invalid"
+                    "profile score reaction is invalid"
                 );
             }
             weights = Map.copyOf(copy);
@@ -297,24 +299,26 @@ public final class PushEvaluationContracts {
 
         public boolean supports(String profileSchemaVersion) {
             return PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION.equals(
-                    profileSchemaVersion
+                profileSchemaVersion
             ) && !weights.isEmpty();
         }
     }
 
-    /** Immutable schema-versioned profile authority snapshot for one run. */
+    /**
+     * Immutable schema-versioned profile authority snapshot for one run.
+     */
     public record ProfileRuntimeSnapshot(
-            String schemaVersion,
-            UUID profileId,
-            UUID profileFamilyId,
-            int profileVersion,
-            String profileSchemaVersion,
-            String profileConfigFingerprint,
-            String requestedAiMode,
-            String effectiveAiMode,
-            Instant capturedAt,
-            ProfileScorePolicy scorePolicy,
-            PushEvaluatorProfileContracts.Publication evaluatorPublication
+        String schemaVersion,
+        UUID profileId,
+        UUID profileFamilyId,
+        int profileVersion,
+        String profileSchemaVersion,
+        String profileConfigFingerprint,
+        String requestedAiMode,
+        String effectiveAiMode,
+        Instant capturedAt,
+        ProfileScorePolicy scorePolicy,
+        PushEvaluatorProfileContracts.Publication evaluatorPublication
     ) {
 
         public ProfileRuntimeSnapshot {
@@ -323,52 +327,52 @@ public final class PushEvaluationContracts {
             Objects.requireNonNull(profileFamilyId, "profileFamilyId");
             if (profileVersion < 1) {
                 throw new IllegalArgumentException(
-                        "profile runtime version must be positive"
+                    "profile runtime version must be positive"
                 );
             }
             profileSchemaVersion = required(
-                    profileSchemaVersion,
-                    "profileSchemaVersion"
+                profileSchemaVersion,
+                "profileSchemaVersion"
             );
             profileConfigFingerprint = sha256(
-                    profileConfigFingerprint,
-                    "profileConfigFingerprint"
+                profileConfigFingerprint,
+                "profileConfigFingerprint"
             );
             requestedAiMode = aiMode(requestedAiMode);
             effectiveAiMode = aiMode(effectiveAiMode);
             capturedAt = Objects.requireNonNull(capturedAt, "capturedAt");
             boolean managed = PushEvaluationProfileSchemaCatalog.managed(
-                    profileSchemaVersion
+                profileSchemaVersion
             );
             if (managed && scorePolicy != null
-                    && !scorePolicy.supports(profileSchemaVersion)) {
+                && !scorePolicy.supports(profileSchemaVersion)) {
                 throw new IllegalArgumentException(
-                        "profile runtime score policy is incompatible"
+                    "profile runtime score policy is incompatible"
                 );
             }
             if (evaluatorPublication == null) {
                 throw new IllegalArgumentException(
-                        "Profile runtime requires its exact evaluator publication"
+                    "Profile runtime requires its exact evaluator publication"
                 );
             }
             if ("DECISION".equals(effectiveAiMode)
-                    && !"DECISION".equals(requestedAiMode)) {
+                && !"DECISION".equals(requestedAiMode)) {
                 throw new IllegalArgumentException(
-                        "Decision authority was not requested by the profile"
+                    "Decision authority was not requested by the profile"
                 );
             }
             if (evaluatorPublication != null
-                    && (!profileId.equals(evaluatorPublication.profileId())
-                    || profileVersion != evaluatorPublication.profileVersion())) {
+                && (!profileId.equals(evaluatorPublication.profileId())
+                || profileVersion != evaluatorPublication.profileVersion())) {
                 throw new IllegalArgumentException(
-                        "evaluator evaluator publication does not match runtime profile"
+                    "evaluator evaluator publication does not match runtime profile"
                 );
             }
         }
 
         public boolean managed() {
             return PushEvaluationProfileSchemaCatalog.managed(
-                    profileSchemaVersion
+                profileSchemaVersion
             );
         }
 
@@ -379,9 +383,9 @@ public final class PushEvaluationContracts {
         private static String aiMode(String value) {
             String normalized = required(value, "aiMode").toUpperCase();
             if (!List.of("ADVISORY", "DECISION")
-                    .contains(normalized)) {
+                .contains(normalized)) {
                 throw new IllegalArgumentException(
-                        "profile runtime AI mode is invalid"
+                    "profile runtime AI mode is invalid"
                 );
             }
             return normalized;
@@ -389,36 +393,36 @@ public final class PushEvaluationContracts {
     }
 
     public record EvaluationProfileOption(
-            UUID id,
-            UUID profileFamilyId,
-            String name,
-            int version,
-            boolean defaultProfile,
-            String aiMode
+        UUID id,
+        UUID profileFamilyId,
+        String name,
+        int version,
+        boolean defaultProfile,
+        String aiMode
     ) {
 
         public EvaluationProfileOption {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(
-                    profileFamilyId,
-                    "profileFamilyId"
+                profileFamilyId,
+                "profileFamilyId"
             );
             if (name == null || name.isBlank() || name.length() > 160) {
                 throw new IllegalArgumentException(
-                        "evaluation profile name is invalid"
+                    "evaluation profile name is invalid"
                 );
             }
             name = name.trim();
             if (version < 1) {
                 throw new IllegalArgumentException(
-                        "evaluation profile version is invalid"
+                    "evaluation profile version is invalid"
                 );
             }
             aiMode = required(aiMode, "aiMode").toUpperCase();
             if (!List.of("LEGACY", "ADVISORY", "DECISION")
-                    .contains(aiMode)) {
+                .contains(aiMode)) {
                 throw new IllegalArgumentException(
-                        "evaluation profile option state is invalid"
+                    "evaluation profile option state is invalid"
                 );
             }
         }
@@ -426,6 +430,100 @@ public final class PushEvaluationContracts {
     }
 
     public record Run(
+        UUID id,
+        UUID projectId,
+        String ownerId,
+        String sourceArtifactUri,
+        String sourceSha256,
+        Preflight preflight,
+        UUID profileId,
+        Integer profileVersion,
+        RunStatus status,
+        double progress,
+        int totalRows,
+        int processedRows,
+        Double totalScore,
+        String verdict,
+        long decisionVersion,
+        Instant createdAt,
+        Instant uploadedAt,
+        Instant startedAt,
+        Instant updatedAt,
+        Instant completedAt,
+        String failureCode,
+        UUID parentRunId,
+        UUID rootRunId,
+        RunType runType,
+        long version,
+        String configFingerprint,
+        String idempotencyKeyHash,
+        String sourceFilename
+    ) {
+
+        public Run(
+            UUID id,
+            UUID projectId,
+            String ownerId,
+            String sourceArtifactUri,
+            String sourceSha256,
+            Preflight preflight,
+            UUID profileId,
+            Integer profileVersion,
+            RunStatus status,
+            double progress,
+            int totalRows,
+            int processedRows,
+            Double totalScore,
+            String verdict,
+            long decisionVersion,
+            Instant createdAt,
+            Instant uploadedAt,
+            Instant startedAt,
+            Instant updatedAt,
+            Instant completedAt,
+            String failureCode,
+            RunType runType,
+            long version,
+            String configFingerprint,
+            String idempotencyKeyHash
+        ) {
+            this(
+                id,
+                projectId,
+                ownerId,
+                sourceArtifactUri,
+                sourceSha256,
+                preflight,
+                profileId,
+                profileVersion,
+                status,
+                progress,
+                totalRows,
+                processedRows,
+                totalScore,
+                verdict,
+                decisionVersion,
+                createdAt,
+                uploadedAt,
+                startedAt,
+                updatedAt,
+                completedAt,
+                failureCode,
+                null,
+                null,
+                runType,
+                version,
+                configFingerprint,
+                idempotencyKeyHash,
+                null
+            );
+        }
+
+        /**
+         * Compatibility constructor for persisted/corrected-run callers which
+         * already carry lineage but predate the optional upload filename.
+         */
+        public Run(
             UUID id,
             UUID projectId,
             String ownerId,
@@ -452,120 +550,26 @@ public final class PushEvaluationContracts {
             RunType runType,
             long version,
             String configFingerprint,
-            String idempotencyKeyHash,
-            String sourceFilename
-    ) {
-
-        public Run(
-                UUID id,
-                UUID projectId,
-                String ownerId,
-                String sourceArtifactUri,
-                String sourceSha256,
-                Preflight preflight,
-                UUID profileId,
-                Integer profileVersion,
-                RunStatus status,
-                double progress,
-                int totalRows,
-                int processedRows,
-                Double totalScore,
-                String verdict,
-                long decisionVersion,
-                Instant createdAt,
-                Instant uploadedAt,
-                Instant startedAt,
-                Instant updatedAt,
-                Instant completedAt,
-                String failureCode,
-                RunType runType,
-                long version,
-                String configFingerprint,
-                String idempotencyKeyHash
+            String idempotencyKeyHash
         ) {
             this(
-                    id,
-                    projectId,
-                    ownerId,
-                    sourceArtifactUri,
-                    sourceSha256,
-                    preflight,
-                    profileId,
-                    profileVersion,
-                    status,
-                    progress,
-                    totalRows,
-                    processedRows,
-                    totalScore,
-                    verdict,
-                    decisionVersion,
-                    createdAt,
-                    uploadedAt,
-                    startedAt,
-                    updatedAt,
-                    completedAt,
-                    failureCode,
-                    null,
-                    null,
-                    runType,
-                    version,
-                    configFingerprint,
-                    idempotencyKeyHash,
-                    null
-            );
-        }
-
-        /**
-         * Compatibility constructor for persisted/corrected-run callers which
-         * already carry lineage but predate the optional upload filename.
-         */
-        public Run(
-                UUID id,
-                UUID projectId,
-                String ownerId,
-                String sourceArtifactUri,
-                String sourceSha256,
-                Preflight preflight,
-                UUID profileId,
-                Integer profileVersion,
-                RunStatus status,
-                double progress,
-                int totalRows,
-                int processedRows,
-                Double totalScore,
-                String verdict,
-                long decisionVersion,
-                Instant createdAt,
-                Instant uploadedAt,
-                Instant startedAt,
-                Instant updatedAt,
-                Instant completedAt,
-                String failureCode,
-                UUID parentRunId,
-                UUID rootRunId,
-                RunType runType,
-                long version,
-                String configFingerprint,
-                String idempotencyKeyHash
-        ) {
-            this(
-                    id, projectId, ownerId, sourceArtifactUri, sourceSha256,
-                    preflight, profileId, profileVersion, status, progress,
-                    totalRows, processedRows, totalScore, verdict,
-                    decisionVersion, createdAt, uploadedAt, startedAt, updatedAt,
-                    completedAt, failureCode, parentRunId, rootRunId, runType,
-                    version, configFingerprint, idempotencyKeyHash, null
+                id, projectId, ownerId, sourceArtifactUri, sourceSha256,
+                preflight, profileId, profileVersion, status, progress,
+                totalRows, processedRows, totalScore, verdict,
+                decisionVersion, createdAt, uploadedAt, startedAt, updatedAt,
+                completedAt, failureCode, parentRunId, rootRunId, runType,
+                version, configFingerprint, idempotencyKeyHash, null
             );
         }
 
         public Run withSourceFilename(String value) {
             return new Run(
-                    id, projectId, ownerId, sourceArtifactUri, sourceSha256,
-                    preflight, profileId, profileVersion, status, progress,
-                    totalRows, processedRows, totalScore, verdict,
-                    decisionVersion, createdAt, uploadedAt, startedAt, updatedAt,
-                    completedAt, failureCode, parentRunId, rootRunId, runType,
-                    version, configFingerprint, idempotencyKeyHash, value
+                id, projectId, ownerId, sourceArtifactUri, sourceSha256,
+                preflight, profileId, profileVersion, status, progress,
+                totalRows, processedRows, totalScore, verdict,
+                decisionVersion, createdAt, uploadedAt, startedAt, updatedAt,
+                completedAt, failureCode, parentRunId, rootRunId, runType,
+                version, configFingerprint, idempotencyKeyHash, value
             );
         }
 
@@ -598,48 +602,48 @@ public final class PushEvaluationContracts {
          */
         public Run withPreflight(Preflight responsePreflight) {
             return new Run(
-                    id,
-                    projectId,
-                    ownerId,
-                    sourceArtifactUri,
-                    sourceSha256,
-                    Objects.requireNonNull(responsePreflight, "responsePreflight"),
-                    profileId,
-                    profileVersion,
-                    status,
-                    progress,
-                    totalRows,
-                    processedRows,
-                    totalScore,
-                    verdict,
-                    decisionVersion,
-                    createdAt,
-                    uploadedAt,
-                    startedAt,
-                    updatedAt,
-                    completedAt,
-                    failureCode,
-                    parentRunId,
-                    rootRunId,
-                    runType,
-                    version,
-                    configFingerprint,
-                    idempotencyKeyHash,
-                    sourceFilename
+                id,
+                projectId,
+                ownerId,
+                sourceArtifactUri,
+                sourceSha256,
+                Objects.requireNonNull(responsePreflight, "responsePreflight"),
+                profileId,
+                profileVersion,
+                status,
+                progress,
+                totalRows,
+                processedRows,
+                totalScore,
+                verdict,
+                decisionVersion,
+                createdAt,
+                uploadedAt,
+                startedAt,
+                updatedAt,
+                completedAt,
+                failureCode,
+                parentRunId,
+                rootRunId,
+                runType,
+                version,
+                configFingerprint,
+                idempotencyKeyHash,
+                sourceFilename
             );
         }
     }
 
     public record RescoreCommit(
-            UUID runId,
-            UUID parentRunId,
-            UUID projectId,
-            String ownerId,
-            String sourceArtifactUri,
-            String sourceSha256,
-            UUID semanticApprovalId,
-            String idempotencyKeyHash,
-            Instant startedAt
+        UUID runId,
+        UUID parentRunId,
+        UUID projectId,
+        String ownerId,
+        String sourceArtifactUri,
+        String sourceSha256,
+        UUID semanticApprovalId,
+        String idempotencyKeyHash,
+        Instant startedAt
     ) {
 
         public RescoreCommit {
@@ -647,39 +651,39 @@ public final class PushEvaluationContracts {
             Objects.requireNonNull(parentRunId, "parentRunId");
             if (runId.equals(parentRunId)) {
                 throw new IllegalArgumentException(
-                        "rescore run must differ from its parent"
+                    "rescore run must differ from its parent"
                 );
             }
             Objects.requireNonNull(projectId, "projectId");
             ownerId = required(ownerId, "ownerId");
             sourceArtifactUri = required(
-                    sourceArtifactUri,
-                    "sourceArtifactUri"
+                sourceArtifactUri,
+                "sourceArtifactUri"
             );
             sourceSha256 = sha256(sourceSha256, "sourceSha256");
             Objects.requireNonNull(semanticApprovalId, "semanticApprovalId");
             idempotencyKeyHash = sha256(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             Objects.requireNonNull(startedAt, "startedAt");
         }
     }
 
     public record StartCommit(
-            UUID runId,
-            UUID projectId,
-            String ownerId,
-            long expectedVersion,
-            UUID profileId,
-            int profileVersion,
-            Map<String, Object> columnMapping,
-            Map<String, Object> inputSnapshot,
-            String inputSnapshotHash,
-            String configFingerprint,
-            UUID semanticApprovalId,
-            String idempotencyKeyHash,
-            Instant startedAt
+        UUID runId,
+        UUID projectId,
+        String ownerId,
+        long expectedVersion,
+        UUID profileId,
+        int profileVersion,
+        Map<String, Object> columnMapping,
+        Map<String, Object> inputSnapshot,
+        String inputSnapshotHash,
+        String configFingerprint,
+        UUID semanticApprovalId,
+        String idempotencyKeyHash,
+        Instant startedAt
     ) {
 
         public StartCommit {
@@ -701,10 +705,10 @@ public final class PushEvaluationContracts {
     }
 
     public record CsvRow(
-            long rowNumber,
-            String userId,
-            String title,
-            String description
+        long rowNumber,
+        String userId,
+        String title,
+        String description
     ) {
 
         public CsvRow {

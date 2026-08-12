@@ -319,11 +319,11 @@
     },
     "/api/v1/projects/{projectId}/push-evaluation-profile-catalog": {
       "get": {
-        "operationId": "getPushEvaluationProfileBuilderCatalog",
+        "operationId": "getPushEvaluationProfileV1Catalog",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "getPushEvaluationProfileBuilderCatalog",
+        "summary": "getPushEvaluationProfileV1Catalog",
         "parameters": [
           {
             "name": "projectId",
@@ -342,7 +342,67 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PushProfileBuilderCatalog"
+                  "$ref": "#/components/schemas/PushProfileCatalog"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluation-profile-capabilities": {
+      "get": {
+        "operationId": "getPushEvaluationProfileV1Capabilities",
+        "tags": [
+          "Push Quality Profile Builder"
+        ],
+        "summary": "getPushEvaluationProfileV1Capabilities",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "description": "Authorized project identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushProfileCapabilities"
                 }
               }
             }
@@ -379,11 +439,11 @@
     },
     "/api/v1/projects/{projectId}/push-evaluation-profile-families": {
       "get": {
-        "operationId": "listPushEvaluationProfileFamilies",
+        "operationId": "listPushProfileV1Families",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "listPushEvaluationProfileFamilies",
+        "summary": "listPushProfileV1Families",
         "parameters": [
           {
             "name": "projectId",
@@ -467,11 +527,11 @@
     },
     "/api/v1/projects/{projectId}/push-evaluation-profile-drafts": {
       "post": {
-        "operationId": "createPushEvaluationProfileDraft",
+        "operationId": "createRecommendedPushProfileV1Draft",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "createPushEvaluationProfileDraft",
+        "summary": "createRecommendedPushProfileV1Draft",
         "parameters": [
           {
             "name": "projectId",
@@ -544,13 +604,103 @@
         }
       }
     },
-    "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}": {
-      "get": {
-        "operationId": "getPushEvaluationProfileDraft",
+    "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}/drafts": {
+      "post": {
+        "operationId": "createPushProfileV1VersionDraft",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "getPushEvaluationProfileDraft",
+        "summary": "createPushProfileV1VersionDraft",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "description": "Authorized project identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "familyId",
+            "in": "path",
+            "required": true,
+            "description": "Profile family identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "Positive immutable profile version number.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Stable key required for replaying one profile-builder command.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushProfileDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}": {
+      "get": {
+        "operationId": "getPushProfileV1Draft",
+        "tags": [
+          "Push Quality Profile Builder"
+        ],
+        "summary": "getPushProfileV1Draft",
         "parameters": [
           {
             "name": "projectId",
@@ -614,11 +764,11 @@
         }
       },
       "patch": {
-        "operationId": "updatePushEvaluationProfileDraft",
+        "operationId": "updatePushProfileV1Draft",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "updatePushEvaluationProfileDraft",
+        "summary": "updatePushProfileV1Draft",
         "parameters": [
           {
             "name": "projectId",
@@ -703,11 +853,11 @@
     },
     "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/validate": {
       "post": {
-        "operationId": "validatePushEvaluationProfileDraft",
+        "operationId": "validatePushProfileV1Draft",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "validatePushEvaluationProfileDraft",
+        "summary": "validatePushProfileV1Draft",
         "parameters": [
           {
             "name": "projectId",
@@ -791,11 +941,11 @@
     },
     "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/abandon": {
       "post": {
-        "operationId": "abandonPushEvaluationProfileDraft",
+        "operationId": "abandonPushProfileV1Draft",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "abandonPushEvaluationProfileDraft",
+        "summary": "abandonPushProfileV1Draft",
         "parameters": [
           {
             "name": "projectId",
@@ -879,11 +1029,11 @@
     },
     "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions": {
       "get": {
-        "operationId": "listPushEvaluationProfileVersions",
+        "operationId": "listPushProfileV1Versions",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "listPushEvaluationProfileVersions",
+        "summary": "listPushProfileV1Versions",
         "parameters": [
           {
             "name": "projectId",
@@ -977,11 +1127,11 @@
     },
     "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}": {
       "get": {
-        "operationId": "getPushEvaluationProfileVersion",
+        "operationId": "getPushProfileV1Version",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "getPushEvaluationProfileVersion",
+        "summary": "getPushProfileV1Version",
         "parameters": [
           {
             "name": "projectId",
@@ -1058,11 +1208,11 @@
     },
     "/api/v1/projects/{projectId}/push-evaluation-profile-drafts/{draftId}/publish": {
       "post": {
-        "operationId": "publishPushEvaluationProfileDraft",
+        "operationId": "publishPushProfileV1Draft",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "publishPushEvaluationProfileDraft",
+        "summary": "publishPushProfileV1Draft",
         "parameters": [
           {
             "name": "projectId",
@@ -1146,11 +1296,11 @@
     },
     "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}/make-default": {
       "post": {
-        "operationId": "makeDefaultPushEvaluationProfileVersion",
+        "operationId": "makeDefaultPushProfileV1Version",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "makeDefaultPushEvaluationProfileVersion",
+        "summary": "makeDefaultPushProfileV1Version",
         "parameters": [
           {
             "name": "projectId",
@@ -1236,11 +1386,11 @@
     },
     "/api/v1/projects/{projectId}/push-evaluation-profile-families/{familyId}/versions/{version}/retire": {
       "post": {
-        "operationId": "retirePushEvaluationProfileVersion",
+        "operationId": "retirePushProfileV1Version",
         "tags": [
           "Push Quality Profile Builder"
         ],
-        "summary": "retirePushEvaluationProfileVersion",
+        "summary": "retirePushProfileV1Version",
         "parameters": [
           {
             "name": "projectId",
@@ -3326,196 +3476,6 @@
         }
       }
     },
-    "/api/v1/push-evaluations/{runId}/export/structured-remediations": {
-      "get": {
-        "operationId": "downloadPushStructuredRemediations",
-        "tags": [
-          "Push Quality Exports"
-        ],
-        "summary": "downloadPushStructuredRemediations",
-        "parameters": [
-          {
-            "name": "runId",
-            "in": "path",
-            "required": true,
-            "description": "Evaluation run identifier.",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "X-Push-Snapshot-Token",
-            "in": "header",
-            "required": false,
-            "description": "Opaque server-issued snapshot token.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "systemVerdict",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "effectiveVerdict",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "severity",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "ruleCode",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "claimType",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "clusterId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "reviewState",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "minimumScore",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "maximumScore",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "language",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "duplicate",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "outlier",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "semanticState",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "platform",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "provider",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "401": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "403": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "404": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "409": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "412": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "428": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "429": {
-            "$ref": "#/components/responses/PushQualityError"
-          },
-          "503": {
-            "$ref": "#/components/responses/PushQualityError"
-          }
-        }
-      }
-    },
     "/api/v1/push-evaluations/{runId}/export/summary": {
       "get": {
         "operationId": "downloadPushHumanSummary",
@@ -4100,39 +4060,6 @@
           "WINBACK"
         ]
       },
-      "PushProfileCheckType": {
-        "type": "string",
-        "enum": [
-          "CLAIMS",
-          "LANGUAGE",
-          "TONE",
-          "VERIFICATION",
-          "REMEDIATION"
-        ]
-      },
-      "PushProfileStrictness": {
-        "type": "string",
-        "enum": [
-          "CAREFUL",
-          "BALANCED",
-          "STRICT"
-        ]
-      },
-      "PushProfileReaction": {
-        "type": "string",
-        "enum": [
-          "SHOW",
-          "REVIEW",
-          "TIGHTEN"
-        ]
-      },
-      "PushProfileAiMode": {
-        "type": "string",
-        "enum": [
-          "ADVISORY",
-          "DECISION"
-        ]
-      },
       "PushProfileDraftStatus": {
         "type": "string",
         "enum": [
@@ -4152,10 +4079,10 @@
       "PushProfileFamilyStatus": {
         "type": "string",
         "enum": [
-          "PUBLISHED",
           "DRAFT",
-          "ADVISORY",
-          "ATTENTION"
+          "PUBLISHED",
+          "RETIRED",
+          "ABANDONED"
         ]
       },
       "PushProfileIssueSeverity": {
@@ -4172,22 +4099,7 @@
           "LANGUAGE_RELATION_EVALUATE",
           "TONE_SAFETY_CLASSIFY",
           "FINDING_VERIFY",
-          "REMEDIATION_PLAN"
-        ]
-      },
-      "PushProfilePromptSource": {
-        "type": "string",
-        "enum": [
-          "BUILT_IN",
-          "DRAFT_VERSION"
-        ]
-      },
-      "PushProfilePromptQualityState": {
-        "type": "string",
-        "enum": [
-          "NEEDS_CHECK",
-          "DEVELOPMENT_PASSED",
-          "CALIBRATED"
+          "CONFIGURABLE_EVALUATOR_EXECUTE"
         ]
       },
       "PushProfileAvailabilityStatus": {
@@ -4197,31 +4109,61 @@
           "RETIRED"
         ]
       },
+      "PushProfileCampaignType": {
+        "type": "string",
+        "enum": [
+          "PROMO",
+          "SERVICE",
+          "WINBACK"
+        ]
+      },
+      "PushProfileLocale": {
+        "type": "string",
+        "enum": [
+          "ru-RU"
+        ]
+      },
+      "PushProfilePlatform": {
+        "type": "string",
+        "enum": [
+          "ANDROID",
+          "IOS",
+          "WEB"
+        ]
+      },
+      "PushProfileProvider": {
+        "type": "string",
+        "enum": [
+          "FCM",
+          "APNS",
+          "HUAWEI"
+        ]
+      },
       "PushProfileScope": {
         "type": "object",
         "properties": {
           "campaignTypes": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PushProfileCampaignType"
             }
           },
           "locales": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PushProfileLocale"
             }
           },
           "platforms": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PushProfilePlatform"
             }
           },
           "providers": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PushProfileProvider"
             }
           }
         },
@@ -4257,108 +4199,21 @@
         ],
         "additionalProperties": false
       },
-      "PushProfileCheckStrictness": {
+      "PushProfileEvaluatorBinding": {
         "type": "object",
         "properties": {
-          "CLAIMS": {
-            "$ref": "#/components/schemas/PushProfileStrictness"
+          "evaluatorCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,119}$"
           },
-          "LANGUAGE": {
-            "$ref": "#/components/schemas/PushProfileStrictness"
-          },
-          "TONE": {
-            "$ref": "#/components/schemas/PushProfileStrictness"
-          },
-          "VERIFICATION": {
-            "$ref": "#/components/schemas/PushProfileStrictness"
-          },
-          "REMEDIATION": {
-            "$ref": "#/components/schemas/PushProfileStrictness"
+          "evaluatorVersionId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
-          "CLAIMS",
-          "LANGUAGE",
-          "TONE",
-          "VERIFICATION",
-          "REMEDIATION"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileWeights": {
-        "type": "object",
-        "properties": {
-          "CLAIMS": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "LANGUAGE": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "TONE": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "VERIFICATION": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "REMEDIATION": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 100
-          }
-        },
-        "required": [
-          "CLAIMS",
-          "LANGUAGE",
-          "TONE",
-          "VERIFICATION",
-          "REMEDIATION"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileDecisionPolicy": {
-        "type": "object",
-        "properties": {
-          "weights": {
-            "$ref": "#/components/schemas/PushProfileWeights"
-          },
-          "rowThreshold": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "batchThreshold": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "maximum": 100
-          },
-          "reaction": {
-            "$ref": "#/components/schemas/PushProfileReaction"
-          },
-          "aiMode": {
-            "$ref": "#/components/schemas/PushProfileAiMode"
-          }
-        },
-        "required": [
-          "weights",
-          "rowThreshold",
-          "batchThreshold",
-          "reaction",
-          "aiMode"
+          "evaluatorCode",
+          "evaluatorVersionId"
         ],
         "additionalProperties": false
       },
@@ -4368,16 +4223,19 @@
           "schemaVersion": {
             "type": "string",
             "enum": [
-              "push-profile-builder-form-v1"
+              "push-evaluation-profile-v1"
             ]
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 160
           },
           "description": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
           },
-          "presetCode": {
+          "preset": {
             "$ref": "#/components/schemas/PushProfilePresetCode"
           },
           "scope": {
@@ -4386,22 +4244,22 @@
           "allowances": {
             "$ref": "#/components/schemas/PushProfileContentAllowances"
           },
-          "checkStrictness": {
-            "$ref": "#/components/schemas/PushProfileCheckStrictness"
-          },
-          "decision": {
-            "$ref": "#/components/schemas/PushProfileDecisionPolicy"
+          "evaluatorBindings": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/PushProfileEvaluatorBinding"
+            }
           }
         },
         "required": [
           "schemaVersion",
           "name",
           "description",
-          "presetCode",
+          "preset",
           "scope",
           "allowances",
-          "checkStrictness",
-          "decision"
+          "evaluatorBindings"
         ],
         "additionalProperties": false
       },
@@ -4448,11 +4306,6 @@
             "type": "string",
             "format": "uuid"
           },
-          "baseProfileId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
           "status": {
             "$ref": "#/components/schemas/PushProfileDraftStatus"
           },
@@ -4495,7 +4348,6 @@
           "id",
           "projectId",
           "profileFamilyId",
-          "baseProfileId",
           "status",
           "revision",
           "form",
@@ -4512,28 +4364,21 @@
       "PushProfileFamilySummary": {
         "type": "object",
         "properties": {
-          "familyId": {
+          "profileFamilyId": {
             "type": "string",
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 160
           },
           "description": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
           },
           "status": {
             "$ref": "#/components/schemas/PushProfileFamilyStatus"
-          },
-          "publishedVersion": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true
-          },
-          "publishedProfileId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
           },
           "draftId": {
             "type": "string",
@@ -4543,6 +4388,18 @@
           "draftRevision": {
             "type": "integer",
             "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "latestProfileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "latestVersion": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
             "nullable": true
           },
           "defaultProfile": {
@@ -4553,235 +4410,69 @@
             "format": "date-time"
           },
           "updatedBy": {
-            "type": "string"
-          },
-          "auditCount": {
-            "type": "integer",
-            "format": "int64"
+            "type": "string",
+            "maxLength": 255
           }
         },
         "required": [
-          "familyId",
+          "profileFamilyId",
           "name",
           "description",
           "status",
-          "publishedVersion",
-          "publishedProfileId",
           "draftId",
           "draftRevision",
+          "latestProfileId",
+          "latestVersion",
           "defaultProfile",
           "updatedAt",
-          "updatedBy",
-          "auditCount"
+          "updatedBy"
         ],
         "additionalProperties": false
       },
-      "PushProfileCatalogOption": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "label",
-          "description"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfilePresetDefinition": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/PushProfilePresetCode"
-          },
-          "label": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "effect": {
-            "type": "string"
-          },
-          "reviewBias": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "label",
-          "description",
-          "effect",
-          "reviewBias"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileCheckDefinition": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/PushProfileCheckType"
-          },
-          "taskType": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "example": {
-            "type": "string"
-          },
-          "recommended": {
-            "type": "string"
-          },
-          "protectedSetting": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "code",
-          "taskType",
-          "label",
-          "description",
-          "example",
-          "recommended",
-          "protectedSetting"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileNumberRange": {
-        "type": "object",
-        "properties": {
-          "minimum": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "maximum": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "step": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1
-          }
-        },
-        "required": [
-          "minimum",
-          "maximum",
-          "step"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileScopeCatalog": {
-        "type": "object",
-        "properties": {
-          "campaignTypes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileCatalogOption"
-            }
-          },
-          "locales": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileCatalogOption"
-            }
-          },
-          "platforms": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileCatalogOption"
-            }
-          },
-          "providers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileCatalogOption"
-            }
-          }
-        },
-        "required": [
-          "campaignTypes",
-          "locales",
-          "platforms",
-          "providers"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfileBuilderCatalog": {
+      "PushProfileCatalog": {
         "type": "object",
         "properties": {
           "contractVersion": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "push-quality-profile-api-v1"
+            ]
           },
           "catalogVersion": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "push-profile-catalog-ru-v1"
+            ]
           },
           "formSchemaVersion": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "push-profile-builder-form-v1"
+            ]
           },
           "profileSchemaVersion": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "push-evaluation-profile-v1"
+            ]
           },
-          "safetyEnvelopeVersion": {
-            "type": "string"
+          "locale": {
+            "type": "string",
+            "enum": [
+              "ru-RU"
+            ]
           },
-          "presets": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfilePresetDefinition"
-            }
+          "readOnly": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           },
-          "scope": {
-            "$ref": "#/components/schemas/PushProfileScopeCatalog"
-          },
-          "checks": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileCheckDefinition"
-            }
-          },
-          "weightRange": {
-            "$ref": "#/components/schemas/PushProfileNumberRange"
-          },
-          "thresholdRange": {
-            "$ref": "#/components/schemas/PushProfileNumberRange"
-          },
-          "strictnessOptions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileCatalogOption"
-            }
-          },
-          "reactionOptions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileCatalogOption"
-            }
-          },
-          "aiModeOptions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfileCatalogOption"
-            }
-          },
-          "promptVariables": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "arbitraryJsonAccepted": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
           }
         },
         "required": [
@@ -4789,16 +4480,97 @@
           "catalogVersion",
           "formSchemaVersion",
           "profileSchemaVersion",
-          "safetyEnvelopeVersion",
-          "presets",
-          "scope",
-          "checks",
-          "weightRange",
-          "thresholdRange",
-          "strictnessOptions",
-          "reactionOptions",
-          "aiModeOptions",
-          "promptVariables"
+          "locale",
+          "readOnly",
+          "arbitraryJsonAccepted"
+        ],
+        "additionalProperties": false
+      },
+      "PushProfileOperationCode": {
+        "type": "string",
+        "enum": [
+          "READ_CATALOG",
+          "EDIT_PROFILE",
+          "PUBLISH_PROFILE",
+          "EDIT_PROJECT_DICTIONARIES"
+        ]
+      },
+      "PushProfileOperationCapability": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/PushProfileOperationCode"
+          },
+          "implemented": {
+            "type": "boolean"
+          },
+          "permissionRegistered": {
+            "type": "boolean"
+          },
+          "authorized": {
+            "type": "boolean"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "requiredPermission": {
+            "type": "string"
+          },
+          "reasonCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "implemented",
+          "permissionRegistered",
+          "authorized",
+          "allowed",
+          "requiredPermission",
+          "reasonCode"
+        ],
+        "additionalProperties": false
+      },
+      "PushProfileCapabilities": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractVersion": {
+            "type": "string",
+            "enum": [
+              "push-quality-profile-api-v1"
+            ]
+          },
+          "profileSchemaVersion": {
+            "type": "string",
+            "enum": [
+              "push-evaluation-profile-v1"
+            ]
+          },
+          "readOnly": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "operations": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/PushProfileOperationCapability"
+            }
+          }
+        },
+        "required": [
+          "projectId",
+          "contractVersion",
+          "profileSchemaVersion",
+          "readOnly",
+          "operations"
         ],
         "additionalProperties": false
       },
@@ -4807,11 +4579,6 @@
         "properties": {
           "presetCode": {
             "$ref": "#/components/schemas/PushProfilePresetCode"
-          },
-          "baseProfileId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
           }
         },
         "required": [
@@ -4831,145 +4598,166 @@
         ],
         "additionalProperties": false
       },
-      "PushProfilePromptLintIssue": {
+      "PushProfileReferenceVersions": {
         "type": "object",
         "properties": {
-          "severity": {
-            "$ref": "#/components/schemas/PushProfileIssueSeverity"
-          },
-          "code": {
+          "editorialLexiconVersion": {
             "type": "string"
           },
-          "line": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1
-          },
-          "column": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1
-          },
-          "message": {
+          "painWordListVersion": {
             "type": "string"
           },
-          "correction": {
+          "brandDictionaryVersion": {
+            "type": "string"
+          },
+          "emojiPolicyVersion": {
+            "type": "string"
+          },
+          "holidayPolicyVersion": {
+            "type": "string"
+          },
+          "countryPolicyVersion": {
+            "type": "string"
+          },
+          "legalReferenceVersion": {
+            "type": "string"
+          },
+          "productCatalogSnapshotId": {
             "type": "string"
           }
         },
         "required": [
-          "severity",
-          "code",
-          "line",
-          "column",
-          "message",
-          "correction"
+          "editorialLexiconVersion",
+          "painWordListVersion",
+          "brandDictionaryVersion",
+          "emojiPolicyVersion",
+          "holidayPolicyVersion",
+          "countryPolicyVersion",
+          "legalReferenceVersion",
+          "productCatalogSnapshotId"
         ],
         "additionalProperties": false
       },
-      "PushProfilePromptProtection": {
+      "PushProfilePolicyBinding": {
         "type": "object",
         "properties": {
-          "safetyEnvelopeVersion": {
-            "type": "string"
+          "policyId": {
+            "type": "string",
+            "maxLength": 160
           },
-          "rubricVersion": {
-            "type": "string"
+          "policyVersion": {
+            "type": "string",
+            "maxLength": 160
           },
-          "rubricDigest": {
-            "type": "string"
+          "locale": {
+            "type": "string",
+            "maxLength": 20
           },
-          "outputSchemaVersion": {
-            "type": "string"
+          "policyStatus": {
+            "type": "string",
+            "maxLength": 80
           },
-          "outputSchemaDigest": {
-            "type": "string"
+          "sourceDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           },
-          "modelBindingVersion": {
-            "type": "string"
+          "sourceCoverageDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           },
-          "allowedVariables": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "policyDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           },
-          "maximumCharacters": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 4000
+          "ruleCatalogDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           },
-          "tokenBudget": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 1000
-          },
-          "immutableRules": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "referenceVersions": {
+            "$ref": "#/components/schemas/PushProfileReferenceVersions"
           }
         },
         "required": [
-          "safetyEnvelopeVersion",
-          "rubricVersion",
-          "rubricDigest",
-          "outputSchemaVersion",
-          "outputSchemaDigest",
-          "modelBindingVersion",
-          "allowedVariables",
-          "maximumCharacters",
-          "tokenBudget",
-          "immutableRules"
+          "policyId",
+          "policyVersion",
+          "locale",
+          "policyStatus",
+          "sourceDigest",
+          "sourceCoverageDigest",
+          "policyDigest",
+          "ruleCatalogDigest",
+          "referenceVersions"
         ],
         "additionalProperties": false
       },
-      "PushProfilePromptSnapshot": {
+      "PushProfileScoreBinding": {
         "type": "object",
         "properties": {
-          "checkType": {
-            "$ref": "#/components/schemas/PushProfileCheckType"
-          },
-          "source": {
-            "$ref": "#/components/schemas/PushProfilePromptSource"
-          },
-          "promptVersionId": {
+          "definitionVersion": {
             "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "maxLength": 160
           },
-          "promptVersion": {
+          "definitionDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "reducerVersion": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "formulaCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,99}$"
+          },
+          "scorePolicyVersion": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "scorePolicyDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "weights": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 128,
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 1
+            }
+          },
+          "rowThreshold": {
             "type": "integer",
             "format": "int32",
-            "minimum": 1,
-            "nullable": true
+            "minimum": 0,
+            "maximum": 100
           },
-          "builtInVersion": {
+          "batchThreshold": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "reaction": {
             "type": "string",
-            "nullable": true
-          },
-          "promptDigest": {
-            "type": "string"
-          },
-          "qualityState": {
-            "$ref": "#/components/schemas/PushProfilePromptQualityState"
-          },
-          "protection": {
-            "$ref": "#/components/schemas/PushProfilePromptProtection"
+            "enum": [
+              "SHOW"
+            ]
           }
         },
         "required": [
-          "checkType",
-          "source",
-          "promptVersionId",
-          "promptVersion",
-          "builtInVersion",
-          "promptDigest",
-          "qualityState",
-          "protection"
+          "definitionVersion",
+          "definitionDigest",
+          "reducerVersion",
+          "formulaCode",
+          "scorePolicyVersion",
+          "scorePolicyDigest",
+          "weights",
+          "rowThreshold",
+          "batchThreshold",
+          "reaction"
         ],
         "additionalProperties": false
       },
@@ -4990,37 +4778,33 @@
             "minimum": 1
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 160
           },
           "description": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
           },
           "availabilityStatus": {
             "$ref": "#/components/schemas/PushProfileAvailabilityStatus"
           },
-          "profileSchemaVersion": {
-            "type": "string"
-          },
-          "configFingerprint": {
-            "type": "string"
-          },
-          "aiMode": {
-            "$ref": "#/components/schemas/PushProfileAiMode"
-          },
           "defaultProfile": {
             "type": "boolean"
           },
-          "exactPromptLineage": {
-            "type": "boolean"
+          "configFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           },
-          "prompts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfilePromptSnapshot"
-            }
+          "policy": {
+            "$ref": "#/components/schemas/PushProfilePolicyBinding"
+          },
+          "score": {
+            "$ref": "#/components/schemas/PushProfileScoreBinding"
           },
           "publishedBy": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 255
           },
           "publishedAt": {
             "type": "string",
@@ -5028,6 +4812,7 @@
           },
           "retiredBy": {
             "type": "string",
+            "maxLength": 255,
             "nullable": true
           },
           "retiredAt": {
@@ -5037,6 +4822,7 @@
           },
           "retirementReasonCode": {
             "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,99}$",
             "nullable": true
           }
         },
@@ -5047,33 +4833,15 @@
           "name",
           "description",
           "availabilityStatus",
-          "profileSchemaVersion",
-          "configFingerprint",
-          "aiMode",
           "defaultProfile",
-          "exactPromptLineage",
-          "prompts",
+          "configFingerprint",
+          "policy",
+          "score",
           "publishedBy",
           "publishedAt",
           "retiredBy",
           "retiredAt",
           "retirementReasonCode"
-        ],
-        "additionalProperties": false
-      },
-      "PushProfilePromptContent": {
-        "type": "object",
-        "properties": {
-          "metadata": {
-            "$ref": "#/components/schemas/PushProfilePromptSnapshot"
-          },
-          "promptText": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "metadata",
-          "promptText"
         ],
         "additionalProperties": false
       },
@@ -5083,30 +4851,18 @@
           "version": {
             "$ref": "#/components/schemas/PushProfileVersion"
           },
-          "contentAvailable": {
-            "type": "boolean"
-          },
-          "unavailableReasonCode": {
-            "type": "string",
-            "nullable": true
-          },
           "form": {
-            "$ref": "#/components/schemas/PushProfileForm",
-            "nullable": true
+            "$ref": "#/components/schemas/PushProfileForm"
           },
-          "prompts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PushProfilePromptContent"
-            }
+          "formFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
           }
         },
         "required": [
           "version",
-          "contentAvailable",
-          "unavailableReasonCode",
           "form",
-          "prompts"
+          "formFingerprint"
         ],
         "additionalProperties": false
       },

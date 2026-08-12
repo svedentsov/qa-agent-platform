@@ -15,6 +15,7 @@ import type {
   PushEvaluatorUsageV1,
   PushEvaluatorUsageRowV1,
   UpdatePushEvaluatorPromptVersionRequestV1,
+  ImportPushEvaluatorTemplateVersionRequestV1,
   MovePushEvaluatorPromptVersionLabelRequestV1,
   CreatePushEvaluatorDefinitionRequestV1,
   UpdatePushEvaluatorDefinitionRequestV1,
@@ -35,6 +36,7 @@ export type {
   PushEvaluatorUsageV1,
   PushEvaluatorUsageRowV1,
   UpdatePushEvaluatorPromptVersionRequestV1,
+  ImportPushEvaluatorTemplateVersionRequestV1,
   MovePushEvaluatorPromptVersionLabelRequestV1,
   CreatePushEvaluatorDefinitionRequestV1,
   UpdatePushEvaluatorDefinitionRequestV1,
@@ -393,6 +395,34 @@ export const createInitialPushEvaluatorPromptVersion = async (
 ): Promise<PushEvaluatorEnvelope<PushEvaluatorPromptVersionV1>> => {
   const response = await request<PushEvaluatorPromptVersionV1>(
     `${base(projectId)}/push-evaluators/${encodeURIComponent(evaluatorCode)}/prompt`,
+    {
+      method: 'POST',
+      headers: {
+        'If-Match': etag,
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(update),
+    },
+  );
+  return {
+    resource: response.data,
+    etag: response.etag ?? evaluatorPromptEtag(
+      evaluatorCode,
+      response.data.definitionRevision,
+    ),
+  };
+};
+
+export const importPushEvaluatorTemplateVersion = async (
+  projectId: string,
+  evaluatorCode: string,
+  etag: string,
+  idempotencyKey: string,
+  update: ImportPushEvaluatorTemplateVersionRequestV1,
+): Promise<PushEvaluatorEnvelope<PushEvaluatorPromptVersionV1>> => {
+  const response = await request<PushEvaluatorPromptVersionV1>(
+    `${base(projectId)}/push-evaluators/${encodeURIComponent(evaluatorCode)}`
+      + '/template-imports',
     {
       method: 'POST',
       headers: {

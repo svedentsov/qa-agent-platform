@@ -42,7 +42,10 @@ describe('PushQualityPage workflow lifecycle', () => {
     })).toBeTruthy();
     expect(screen.queryByText('Необязательные колонки Tone of Voice (v3)'))
       .toBeNull();
-    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.getByRole('combobox', {
+      name: 'Разделы аудита push-контента',
+    })).toBeTruthy();
+    expect(screen.queryByText('Профиль оценки')).toBeNull();
     expect(screen.queryByRole('list', { name: 'Этапы аудита' })).toBeNull();
 
     await waitForUploadReady();
@@ -497,7 +500,13 @@ describe('PushQualityPage workflow lifecycle', () => {
     const statusCard = heading.closest('section');
     expect(statusCard?.getAttribute('data-status')).toBe('COMPLETED');
     expect(within(statusCard!).getByText('Требует проверки')).toBeTruthy();
-    expect(within(statusCard!).getByText('Запуск')).toBeTruthy();
+    expect(within(statusCard!).getByText('CSV · aaaaaaaaaaaa')).toBeTruthy();
+    expect(within(statusCard!).getByText('Mobile campaigns')).toBeTruthy();
+    expect(within(statusCard!).getByText('Снимок метрик:')).toBeTruthy();
+    expect(within(statusCard!).getByText('Запуск:')).toBeTruthy();
+    await waitFor(() => expect(statusCard?.querySelector(
+      'time[datetime="2026-07-28T00:05:00Z"]',
+    )).toBeTruthy());
     expect(within(statusCard!).getByRole('progressbar', {
       name: 'Прогресс аудита',
     })).toBeTruthy();
@@ -521,6 +530,14 @@ describe('PushQualityPage workflow lifecycle', () => {
     expect(within(rail).getByText('Проверено строк')).toBeTruthy();
     expect(within(rail).getByText('Версия решения')).toBeTruthy();
     expect(within(rail).getAllByRole('separator')).toHaveLength(3);
+    const provenanceToggle = within(rail).getByRole('button', {
+      name: 'Показать доказательства запуска',
+    });
+    expect(provenanceToggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(provenanceToggle);
+    expect(within(rail).getByRole('button', {
+      name: 'Скрыть доказательства запуска',
+    }).getAttribute('aria-expanded')).toBe('true');
     expect(within(rail).queryByRole('button', {
       name: 'Открыть строки файла',
     })).toBeNull();

@@ -204,7 +204,6 @@ class PushDomainSharedPrimitivesArchitectureTest {
                 .contains(
                         "PushR2dbcRowReaders",
                         "PushR2dbcJsonCodec",
-                        "PushStoredPlanFindingRowMapper",
                         "PushEvaluationContextRowMapper"
                 )
                 .doesNotContain(
@@ -216,7 +215,9 @@ class PushDomainSharedPrimitivesArchitectureTest {
                         "private Json json(",
                         "private static <T> DatabaseClient.GenericExecuteSpec"
                 );
-        assertThat(textBlocks(row)).isEqualTo(44);
+        assertThat(textBlocks(row))
+                .as("43 typed SQL statements after retiring improvement plans")
+                .isEqualTo(43);
         // The thirtieth typed SQL statement is countPartialEvaluations: it
         // explicitly counts PARTIAL/ABSTAINED/FAILED evaluator outcomes for
         // the batch verdict instead of hiding that state in another query.
@@ -243,9 +244,9 @@ class PushDomainSharedPrimitivesArchitectureTest {
         String reader = read(INFRASTRUCTURE.resolve("r2dbc").resolve(
                 "PushR2dbcRowReader.java"
         ));
-        String mapper = read(INFRASTRUCTURE.resolve("r2dbc").resolve(
+        assertThat(Files.exists(INFRASTRUCTURE.resolve("r2dbc").resolve(
                 "PushStoredPlanFindingRowMapper.java"
-        ));
+        ))).isFalse();
         String contextMapper = read(INFRASTRUCTURE.resolve("r2dbc").resolve(
                 "PushEvaluationContextRowMapper.java"
         ));
@@ -262,9 +263,6 @@ class PushDomainSharedPrimitivesArchitectureTest {
                         "Map<String, Object>",
                         "java.lang.reflect"
                 );
-        assertThat(mapper)
-                .contains("StoredPlanFinding map(Row row)")
-                .doesNotContain("<T>", "Function<Row");
         assertThat(contextMapper)
                 .contains("EvaluationContext map(Row row)")
                 .doesNotContain("<T>", "Function<Row");

@@ -1,12 +1,8 @@
 package com.svedentsov.qa.pushquality.worker;
 
-import com.svedentsov.qa.pushquality.application.PushRetentionFailure;
-import com.svedentsov.qa.pushquality.application.PushRetentionPort;
-import com.svedentsov.qa.pushquality.application.PushRetentionProcessor;
-import com.svedentsov.qa.pushquality.application.FencedLeaseRunner;
+import com.svedentsov.qa.pushquality.application.*;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceOutcome;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceStatus;
-import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort;
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.WorkerKind;
 import com.svedentsov.qa.pushquality.domain.PushRetentionContracts.ClaimedWork;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,9 +23,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @Component
 @ConditionalOnProperty(
-        prefix = "app.pushquality.retention-worker",
-        name = "enabled",
-        havingValue = "true"
+    prefix = "app.pushquality.retention-worker",
+    name = "enabled",
+    havingValue = "true"
 )
 @EnableConfigurationProperties(PushRetentionWorkerProperties.class)
 public final class PushRetentionWorker {
@@ -44,68 +40,68 @@ public final class PushRetentionWorker {
 
     @Autowired
     public PushRetentionWorker(
-            PushRetentionPort retention,
-            PushRetentionProcessor processor,
-            PushRetentionWorkerProperties properties,
-            PushWorkerLeaseMetricsPort leaseMetrics
+        PushRetentionPort retention,
+        PushRetentionProcessor processor,
+        PushRetentionWorkerProperties properties,
+        PushWorkerLeaseMetricsPort leaseMetrics
     ) {
         this(
-                retention,
-                processor,
-                properties,
-                Clock.systemUTC(),
-                "push-quality-retention-" + UUID.randomUUID(),
-                leaseMetrics
+            retention,
+            processor,
+            properties,
+            Clock.systemUTC(),
+            "push-quality-retention-" + UUID.randomUUID(),
+            leaseMetrics
         );
     }
 
     PushRetentionWorker(
-            PushRetentionPort retention,
-            PushRetentionProcessor processor,
-            PushRetentionWorkerProperties properties,
-            Clock clock,
-            String leaseOwner
+        PushRetentionPort retention,
+        PushRetentionProcessor processor,
+        PushRetentionWorkerProperties properties,
+        Clock clock,
+        String leaseOwner
     ) {
         this(
-                retention,
-                processor,
-                properties,
-                clock,
-                leaseOwner,
-                PushWorkerLeaseMetricsPort.noop()
+            retention,
+            processor,
+            properties,
+            clock,
+            leaseOwner,
+            PushWorkerLeaseMetricsPort.noop()
         );
     }
 
     PushRetentionWorker(
-            PushRetentionPort retention,
-            PushRetentionProcessor processor,
-            PushRetentionWorkerProperties properties,
-            Clock clock,
-            String leaseOwner,
-            PushWorkerLeaseMetricsPort leaseMetrics
+        PushRetentionPort retention,
+        PushRetentionProcessor processor,
+        PushRetentionWorkerProperties properties,
+        Clock clock,
+        String leaseOwner,
+        PushWorkerLeaseMetricsPort leaseMetrics
     ) {
         this.retention = Objects.requireNonNull(retention, "retention");
         this.processor = Objects.requireNonNull(processor, "processor");
         this.properties = Objects.requireNonNull(properties, "properties");
         this.clock = Objects.requireNonNull(clock, "clock");
         if (leaseOwner == null
-                || leaseOwner.isBlank()
-                || leaseOwner.length() > 160) {
+            || leaseOwner.isBlank()
+            || leaseOwner.length() > 160) {
             throw new IllegalArgumentException(
-                    "retention leaseOwner is required and bounded"
+                "retention leaseOwner is required and bounded"
             );
         }
         this.leaseOwner = leaseOwner;
         this.leaseRunner = new FencedLeaseRunner(
-                Objects.requireNonNull(leaseMetrics, "leaseMetrics")
+            Objects.requireNonNull(leaseMetrics, "leaseMetrics")
         );
     }
 
     @Scheduled(
-            fixedDelayString =
-                    "${app.pushquality.retention-worker.cleanup-delay:PT15M}",
-            initialDelayString =
-                    "${app.pushquality.retention-worker.initial-delay:PT1M}"
+        fixedDelayString =
+            "${app.pushquality.retention-worker.cleanup-delay:PT15M}",
+        initialDelayString =
+            "${app.pushquality.retention-worker.initial-delay:PT1M}"
     )
     Mono<Void> poll() {
         return Mono.defer(() -> {
@@ -113,78 +109,78 @@ public final class PushRetentionWorker {
                 return Mono.empty();
             }
             return runCycle()
-                    .onErrorResume(ignored -> Mono.empty())
-                    .doFinally(ignored -> polling.set(false))
-                    .then();
+                .onErrorResume(ignored -> Mono.empty())
+                .doFinally(ignored -> polling.set(false))
+                .then();
         });
     }
 
     Mono<Integer> runCycle() {
         return processor.syncDue(properties.batchSize())
-                .then(processClaims())
-                .flatMap(processed -> processor.scavengeOrphans(
-                                properties.orphanGrace(),
-                                properties.batchSize(),
-                                properties.artifactPageSize()
-                        )
-                        .map(orphans -> processed + orphans));
+            .then(processClaims())
+            .flatMap(processed -> processor.scavengeOrphans(
+                    properties.orphanGrace(),
+                    properties.batchSize(),
+                    properties.artifactPageSize()
+                )
+                .map(orphans -> processed + orphans));
     }
 
     Mono<Boolean> processNext() {
         return observeQueue().then(retention.claimNext(
-                        leaseOwner,
+                leaseOwner,
+                clock.instant(),
+                properties.leaseDuration()
+            ))
+            .flatMap(work -> leaseRunner.run(
+                    WorkerKind.RETENTION,
+                    properties.leaseDuration(),
+                    () -> retention.renewLease(
+                        work,
                         clock.instant(),
                         properties.leaseDuration()
-                ))
-                .flatMap(work -> leaseRunner.run(
-                                WorkerKind.RETENTION,
-                                properties.leaseDuration(),
-                                () -> retention.renewLease(
-                                        work,
-                                        clock.instant(),
-                                        properties.leaseDuration()
-                                ),
-                                () -> processor.process(
-                                        work,
-                                        properties.artifactPageSize(),
-                                        properties.leaseDuration()
-                                )
-                        )
-                        .flatMap(outcome -> complete(work, outcome))
-                        // A claim was consumed even when its retry CAS lost;
-                        // continue the bounded cycle so one stale item cannot
-                        // starve unrelated retention resources.
-                        .thenReturn(true))
-                .defaultIfEmpty(false)
-                .flatMap(processed -> observeQueue()
-                        .thenReturn(processed));
+                    ),
+                    () -> processor.process(
+                        work,
+                        properties.artifactPageSize(),
+                        properties.leaseDuration()
+                    )
+                )
+                .flatMap(outcome -> complete(work, outcome))
+                // A claim was consumed even when its retry CAS lost;
+                // continue the bounded cycle so one stale item cannot
+                // starve unrelated retention resources.
+                .thenReturn(true))
+            .defaultIfEmpty(false)
+            .flatMap(processed -> observeQueue()
+                .thenReturn(processed));
     }
 
     private Mono<Void> complete(
-            ClaimedWork work,
-            FenceOutcome<Boolean> outcome
+        ClaimedWork work,
+        FenceOutcome<Boolean> outcome
     ) {
         if (outcome.status() == FenceStatus.LEASE_LOST) {
             return Mono.empty();
         }
         if (outcome.status() == FenceStatus.FAILED) {
             return leaseFailure(outcome.failure())
-                    ? Mono.empty()
-                    : retry(work, outcome.failure()).then();
+                ? Mono.empty()
+                : retry(work, outcome.failure()).then();
         }
         return Mono.empty();
     }
 
     private Mono<Void> observeQueue() {
         return leaseRunner.observeQueue(
-                WorkerKind.RETENTION,
-                retention::queueSnapshot
+            WorkerKind.RETENTION,
+            retention::queueSnapshot
         );
     }
 
     private static boolean leaseFailure(Throwable error) {
         return error instanceof PushRetentionFailure failure
-                && failure.failureCode().contains("LEASE_LOST");
+            && failure.failureCode().contains("LEASE_LOST");
     }
 
     private Mono<Integer> processClaims() {
@@ -196,21 +192,21 @@ public final class PushRetentionWorker {
             return Mono.just(0);
         }
         return Mono.defer(this::processNext)
-                .flatMap(processed -> processed
-                        ? processClaims(remaining - 1)
-                                .map(rest -> Math.addExact(1, rest))
-                        : Mono.just(0));
+            .flatMap(processed -> processed
+                ? processClaims(remaining - 1)
+                .map(rest -> Math.addExact(1, rest))
+                : Mono.just(0));
     }
 
     private Mono<Boolean> retry(ClaimedWork work, Throwable error) {
         String failureCode = error instanceof PushRetentionFailure failure
-                ? failure.failureCode()
-                : "RETENTION_CLEANUP_FAILED";
+            ? failure.failureCode()
+            : "RETENTION_CLEANUP_FAILED";
         return retention.retry(
-                work,
-                failureCode,
-                retryDelay(work.attemptCount()),
-                clock.instant()
+            work,
+            failureCode,
+            retryDelay(work.attemptCount()),
+            clock.instant()
         );
     }
 
@@ -219,8 +215,8 @@ public final class PushRetentionWorker {
             return properties.retryMaxDelay();
         }
         long multiplier = 1L << Math.min(
-                20,
-                Math.max(0, attemptCount - 1)
+            20,
+            Math.max(0, attemptCount - 1)
         );
         Duration delay;
         try {
@@ -229,7 +225,7 @@ public final class PushRetentionWorker {
             delay = properties.retryMaxDelay();
         }
         return delay.compareTo(properties.retryMaxDelay()) > 0
-                ? properties.retryMaxDelay()
-                : delay;
+            ? properties.retryMaxDelay()
+            : delay;
     }
 }

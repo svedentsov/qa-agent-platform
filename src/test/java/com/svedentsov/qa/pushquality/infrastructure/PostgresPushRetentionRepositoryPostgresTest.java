@@ -638,7 +638,6 @@ class PostgresPushRetentionRepositoryPostgresTest {
                     contributes_to_batch_verdict, system_verdict,
                     quality_score, semantic_state, profile_version,
                     rule_version,
-                    recommendation_policy_version, improvement_plan_json,
                     semantic_cache_policy, cache_status, attempt_count,
                     version, idempotency_key_hash, created_by,
                     created_at, started_at, completed_at
@@ -646,15 +645,6 @@ class PostgresPushRetentionRepositoryPostgresTest {
                     '%s', '%s', '%s', '%s', '%s', '%s', '%s',
                     1, 'BATCH_INITIAL', 'COMPLETED', true, 'PASS',
                     90, 'NOT_REQUESTED', 1, 'push-rules-v1',
-                    'push-remediation-v1',
-                    jsonb_build_object(
-                        'status', 'NOT_APPLICABLE',
-                        'reasonCode', 'NO_ACTION_REQUIRED',
-                        'summary', NULL,
-                        'orderedFindingIds', '[]'::jsonb,
-                        'generatedRewriteAvailable', FALSE,
-                        'definitionVersion', 'push-remediation-v1'
-                    ),
                     'BYPASS', 'BYPASSED', 1, 1, repeat('e', 64),
                     'retention-owner', clock_timestamp() - interval '1 day',
                     clock_timestamp() - interval '1 day',

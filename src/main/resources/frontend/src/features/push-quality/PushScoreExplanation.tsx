@@ -37,7 +37,6 @@ const dimensionLabels: Record<string, string> = {
   language: 'Ясность и язык',
   tone: 'Давление и срочность',
   verification: 'Подтверждение замечаний',
-  remediation: 'Рекомендации',
 };
 
 const numberText = (

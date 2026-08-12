@@ -39,14 +39,16 @@ import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_LLM
 import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.CONTRACT_VERSION;
 import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
 
-/** Authorized facade for reproducible score and private semantic provenance. */
+/**
+ * Authorized facade for reproducible score and private semantic provenance.
+ */
 @Service
 public final class PushScoreExplanationService {
 
     private static final String NOT_FOUND =
-            "Push evaluation score explanation not found";
+        "Push evaluation score explanation not found";
     private static final String FORMULA_CODE =
-            "AVERAGE_INCLUDED_ROW_SOFT_SCORE";
+        "AVERAGE_INCLUDED_ROW_SOFT_SCORE";
     private static final int ROUNDING_SCALE = 3;
 
     private final PushProjectScopeAuthorizer authorizer;
@@ -64,450 +66,450 @@ public final class PushScoreExplanationService {
     private final Clock clock;
 
     public PushScoreExplanationService(
-            PushProjectScopeAuthorizer authorizer,
-            PermissionDecisionService permissions,
-            PushRunRepositoryPort runs,
-            PushScoreExplanationPort explanations,
-            PushSoftScoringAdapter scoring,
-            PushSemanticBatchService batches,
-            PushSemanticBatchReadPort batchReader,
-            PushSemanticStageResultReadPort resultReader,
-            PushProfileRunPromptMaterialResolver promptMaterials,
-            PushSemanticProviderRequestFactory requestFactory,
-            PushSemanticLlmExchangePort llmExchanges,
-            ObjectMapper objectMapper,
-            Clock clock
+        PushProjectScopeAuthorizer authorizer,
+        PermissionDecisionService permissions,
+        PushRunRepositoryPort runs,
+        PushScoreExplanationPort explanations,
+        PushSoftScoringAdapter scoring,
+        PushSemanticBatchService batches,
+        PushSemanticBatchReadPort batchReader,
+        PushSemanticStageResultReadPort resultReader,
+        PushProfileRunPromptMaterialResolver promptMaterials,
+        PushSemanticProviderRequestFactory requestFactory,
+        PushSemanticLlmExchangePort llmExchanges,
+        ObjectMapper objectMapper,
+        Clock clock
     ) {
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
         this.permissions = Objects.requireNonNull(permissions, "permissions");
         this.runs = Objects.requireNonNull(runs, "runs");
         this.explanations = Objects.requireNonNull(
-                explanations,
-                "explanations"
+            explanations,
+            "explanations"
         );
         this.scoring = Objects.requireNonNull(scoring, "scoring");
         this.batches = Objects.requireNonNull(batches, "batches");
         this.batchReader = Objects.requireNonNull(
-                batchReader,
-                "batchReader"
+            batchReader,
+            "batchReader"
         );
         this.resultReader = Objects.requireNonNull(
-                resultReader,
-                "resultReader"
+            resultReader,
+            "resultReader"
         );
         this.promptMaterials = Objects.requireNonNull(
-                promptMaterials,
-                "promptMaterials"
+            promptMaterials,
+            "promptMaterials"
         );
         this.requestFactory = Objects.requireNonNull(
-                requestFactory,
-                "requestFactory"
+            requestFactory,
+            "requestFactory"
         );
         this.llmExchanges = Objects.requireNonNull(
-                llmExchanges,
-                "llmExchanges"
+            llmExchanges,
+            "llmExchanges"
         );
         this.objectMapper = Objects.requireNonNull(
-                objectMapper,
-                "objectMapper"
+            objectMapper,
+            "objectMapper"
         );
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     public Mono<ScoreExplanation> explain(UUID runId) {
         return authorized(runId)
-                .flatMap(run -> Mono.zip(
-                        explanations.aggregate(run.projectId(), run.id())
-                                .switchIfEmpty(Mono.error(notFound())),
-                        permissions.can(PUSH_QUALITY_LLM_TRACE_READ)
-                ))
-                .map(tuple -> explanation(tuple.getT1(), tuple.getT2()));
+            .flatMap(run -> Mono.zip(
+                explanations.aggregate(run.projectId(), run.id())
+                    .switchIfEmpty(Mono.error(notFound())),
+                permissions.can(PUSH_QUALITY_LLM_TRACE_READ)
+            ))
+            .map(tuple -> explanation(tuple.getT1(), tuple.getT2()));
     }
 
     public Mono<SemanticExchange> exchange(
-            UUID runId,
-            UUID rowId,
-            UUID rowEvaluationId,
-            UUID stageAttemptId
+        UUID runId,
+        UUID rowId,
+        UUID rowEvaluationId,
+        UUID stageAttemptId
     ) {
         return attempt(
-                runId,
-                rowId,
-                rowEvaluationId,
-                stageAttemptId
+            runId,
+            rowId,
+            rowEvaluationId,
+            stageAttemptId
         )
-                .flatMap(binding -> renderExchange(runId, binding));
+            .flatMap(binding -> renderExchange(runId, binding));
     }
 
     private Mono<SemanticAttemptBinding> attempt(
-            UUID runId,
-            UUID rowId,
-            UUID rowEvaluationId,
-            UUID stageAttemptId
+        UUID runId,
+        UUID rowId,
+        UUID rowEvaluationId,
+        UUID stageAttemptId
     ) {
         if (rowId == null
-                || rowEvaluationId == null
-                || stageAttemptId == null) {
+            || rowEvaluationId == null
+            || stageAttemptId == null) {
             return Mono.error(notFound());
         }
         return authorized(runId)
-                .flatMap(run -> permissions
-                        .require(PUSH_QUALITY_LLM_TRACE_READ)
-                        .then(Mono.defer(() -> explanations.findAttempt(
-                                run.projectId(),
-                                run.id(),
-                                rowId,
-                                rowEvaluationId,
-                                stageAttemptId
-                        ))))
-                .switchIfEmpty(Mono.error(notFound()));
+            .flatMap(run -> permissions
+                .require(PUSH_QUALITY_LLM_TRACE_READ)
+                .then(Mono.defer(() -> explanations.findAttempt(
+                    run.projectId(),
+                    run.id(),
+                    rowId,
+                    rowEvaluationId,
+                    stageAttemptId
+                ))))
+            .switchIfEmpty(Mono.error(notFound()));
     }
 
     private ScoreExplanation explanation(
-            ScoreAggregate aggregate,
-            boolean traceAccess
+        ScoreAggregate aggregate,
+        boolean traceAccess
     ) {
         BigDecimal recomputed = aggregate.includedRowCount() == 0
-                ? null
-                : aggregate.scoreSum().divide(
-                        BigDecimal.valueOf(aggregate.includedRowCount()),
-                        ROUNDING_SCALE,
-                        RoundingMode.HALF_UP
-                );
+            ? null
+            : aggregate.scoreSum().divide(
+            BigDecimal.valueOf(aggregate.includedRowCount()),
+            ROUNDING_SCALE,
+            RoundingMode.HALF_UP
+        );
         boolean totalsMatch = aggregate.storedTotalScore() == null
-                ? recomputed == null
-                : recomputed != null
-                && aggregate.storedTotalScore().compareTo(recomputed) == 0;
+            ? recomputed == null
+            : recomputed != null
+              && aggregate.storedTotalScore().compareTo(recomputed) == 0;
         int excluded = Math.subtractExact(
-                aggregate.totalRowCount(),
-                aggregate.includedRowCount()
+            aggregate.totalRowCount(),
+            aggregate.includedRowCount()
         );
         List<VerdictBreakdown> verdicts = List.of(
-                verdict(aggregate, "PASS"),
-                verdict(aggregate, "WARN"),
-                verdict(aggregate, "REVIEW"),
-                verdict(aggregate, "BLOCK")
+            verdict(aggregate, "PASS"),
+            verdict(aggregate, "WARN"),
+            verdict(aggregate, "REVIEW"),
+            verdict(aggregate, "BLOCK")
         );
         List<DimensionBreakdown> dimensions = new ArrayList<>();
         Map<String, BigDecimal> dimensionWeights =
-                aggregate.dimensionWeights().isEmpty()
-                        ? scoring.dimensionWeights()
-                        : aggregate.dimensionWeights();
+            aggregate.dimensionWeights().isEmpty()
+                ? scoring.dimensionWeights()
+                : aggregate.dimensionWeights();
         for (Map.Entry<String, BigDecimal> weight
-                : dimensionWeights.entrySet()) {
+            : dimensionWeights.entrySet()) {
             BigDecimal average = aggregate.dimensionAverages().get(
-                    weight.getKey()
+                weight.getKey()
             );
             dimensions.add(new DimensionBreakdown(
-                    weight.getKey(),
-                    weight.getValue(),
-                    scaled(average),
-                    contribution(aggregate, weight, average)
+                weight.getKey(),
+                weight.getValue(),
+                scaled(average),
+                contribution(aggregate, weight, average)
             ));
         }
         return new ScoreExplanation(
-                CONTRACT_VERSION,
-                aggregate.runId(),
-                aggregate.projectId(),
-                aggregate.runStatus(),
-                aggregate.storedTotalScore(),
-                recomputed,
-                totalsMatch,
-                aggregate.verdict(),
-                FORMULA_CODE,
-                ROUNDING_SCALE,
-                RoundingMode.HALF_UP.name(),
-                aggregate.scoreSum(),
-                aggregate.includedRowCount(),
-                excluded,
-                aggregate.totalRowCount(),
-                aggregate.partialFailureCount(),
-                aggregate.minimumRowScore(),
-                aggregate.maximumRowScore(),
-                verdicts,
-                dimensions,
-                aggregate.scoreDefinitionVersion(),
-                aggregate.thresholdVersion(),
-                aggregate.hardGatePolicyVersion(),
-                aggregate.versionsConsistent(),
-                new SemanticUsage(
-                        aggregate.semanticAttemptCount(),
-                        aggregate.completedSemanticAttemptCount(),
-                        aggregate.inputTokens(),
-                        aggregate.outputTokens(),
-                        aggregate.latencyMillis()
-                ),
-                traceAccess
+            CONTRACT_VERSION,
+            aggregate.runId(),
+            aggregate.projectId(),
+            aggregate.runStatus(),
+            aggregate.storedTotalScore(),
+            recomputed,
+            totalsMatch,
+            aggregate.verdict(),
+            FORMULA_CODE,
+            ROUNDING_SCALE,
+            RoundingMode.HALF_UP.name(),
+            aggregate.scoreSum(),
+            aggregate.includedRowCount(),
+            excluded,
+            aggregate.totalRowCount(),
+            aggregate.partialFailureCount(),
+            aggregate.minimumRowScore(),
+            aggregate.maximumRowScore(),
+            verdicts,
+            dimensions,
+            aggregate.scoreDefinitionVersion(),
+            aggregate.thresholdVersion(),
+            aggregate.hardGatePolicyVersion(),
+            aggregate.versionsConsistent(),
+            new SemanticUsage(
+                aggregate.semanticAttemptCount(),
+                aggregate.completedSemanticAttemptCount(),
+                aggregate.inputTokens(),
+                aggregate.outputTokens(),
+                aggregate.latencyMillis()
+            ),
+            traceAccess
         );
     }
 
     private static BigDecimal contribution(
-            ScoreAggregate aggregate,
-            Map.Entry<String, BigDecimal> weight,
-            BigDecimal average
+        ScoreAggregate aggregate,
+        Map.Entry<String, BigDecimal> weight,
+        BigDecimal average
     ) {
         BigDecimal persisted = aggregate.dimensionContributions().get(
-                weight.getKey()
+            weight.getKey()
         );
         if (persisted != null) {
             return scaled(persisted);
         }
         return average == null
-                ? null
-                : average.multiply(weight.getValue()).divide(
-                        BigDecimal.valueOf(100),
-                        ROUNDING_SCALE,
-                        RoundingMode.HALF_UP
-                );
+            ? null
+            : average.multiply(weight.getValue()).divide(
+            BigDecimal.valueOf(100),
+            ROUNDING_SCALE,
+            RoundingMode.HALF_UP
+        );
     }
 
     private Mono<SemanticExchange> renderExchange(
-            UUID routeRunId,
-            SemanticAttemptBinding binding
+        UUID routeRunId,
+        SemanticAttemptBinding binding
     ) {
         if (!"READY".equals(binding.batchStatus())
-                || !clock.instant().isBefore(binding.retentionDeadline())) {
+            || !clock.instant().isBefore(binding.retentionDeadline())) {
             TraceContentState state = "EXPIRED".equals(binding.batchStatus())
-                    || !clock.instant().isBefore(binding.retentionDeadline())
-                    ? TraceContentState.EXPIRED
-                    : TraceContentState.UNAVAILABLE;
+                || !clock.instant().isBefore(binding.retentionDeadline())
+                ? TraceContentState.EXPIRED
+                : TraceContentState.UNAVAILABLE;
             String reason = state == TraceContentState.EXPIRED
-                    ? "PRIVATE_ARTIFACT_EXPIRED"
-                    : "PRIVATE_BATCH_NOT_READY";
+                ? "PRIVATE_ARTIFACT_EXPIRED"
+                : "PRIVATE_BATCH_NOT_READY";
             return Mono.just(exchange(
-                    routeRunId,
-                    binding,
-                    TracePart.unavailable(state, reason),
-                    binding.stageResultId() == null
-                            && state != TraceContentState.EXPIRED
-                            ? TracePart.unavailable(
-                                    TraceContentState.NOT_PRODUCED,
-                                    "MODEL_RESULT_NOT_ACCEPTED"
-                            )
-                            : TracePart.unavailable(state, reason)
+                routeRunId,
+                binding,
+                TracePart.unavailable(state, reason),
+                binding.stageResultId() == null
+                    && state != TraceContentState.EXPIRED
+                    ? TracePart.unavailable(
+                    TraceContentState.NOT_PRODUCED,
+                    "MODEL_RESULT_NOT_ACCEPTED"
+                )
+                    : TracePart.unavailable(state, reason)
             ));
         }
         return batches.loadBatchAccess(
-                        binding.projectId(),
-                        binding.semanticBatchId()
+                binding.projectId(),
+                binding.semanticBatchId()
+            )
+            .flatMap(access -> Mono.zip(
+                requestPart(access, binding),
+                responsePart(access, binding)
+            ))
+            .map(parts -> exchange(
+                routeRunId,
+                binding,
+                parts.getT1(),
+                parts.getT2()
+            ))
+            .onErrorResume(error -> Mono.just(exchange(
+                routeRunId,
+                binding,
+                TracePart.unavailable(
+                    TraceContentState.UNAVAILABLE,
+                    traceFailureReason(error)
+                ),
+                binding.stageResultId() == null
+                    ? TracePart.unavailable(
+                    TraceContentState.NOT_PRODUCED,
+                    "MODEL_RESULT_NOT_ACCEPTED"
                 )
-                .flatMap(access -> Mono.zip(
-                        requestPart(access, binding),
-                        responsePart(access, binding)
-                ))
-                .map(parts -> exchange(
-                        routeRunId,
-                        binding,
-                        parts.getT1(),
-                        parts.getT2()
-                ))
-                .onErrorResume(error -> Mono.just(exchange(
-                        routeRunId,
-                        binding,
-                        TracePart.unavailable(
-                                TraceContentState.UNAVAILABLE,
-                                traceFailureReason(error)
-                        ),
-                        binding.stageResultId() == null
-                                ? TracePart.unavailable(
-                                        TraceContentState.NOT_PRODUCED,
-                                        "MODEL_RESULT_NOT_ACCEPTED"
-                                )
-                                : TracePart.unavailable(
-                                        TraceContentState.UNAVAILABLE,
-                                        traceFailureReason(error)
-                                )
-                )));
+                    : TracePart.unavailable(
+                    TraceContentState.UNAVAILABLE,
+                    traceFailureReason(error)
+                )
+            )));
     }
 
     private Mono<TracePart<LlmRequestSnapshot>> requestPart(
-            PushSemanticBatchAccess access,
-            SemanticAttemptBinding binding
+        PushSemanticBatchAccess access,
+        SemanticAttemptBinding binding
     ) {
         return batchReader.read(access)
-                .flatMap(batch -> promptMaterials.resolveOptional(
-                                access,
-                                batch
-                        )
-                        .flatMap(instruction -> exactReplayRequest(
-                                access,
-                                binding,
-                                batch,
-                                instruction
-                        )))
-                .map(this::requestSnapshot)
-                .map(TracePart::available)
-                .onErrorResume(error -> Mono.just(TracePart.unavailable(
-                        TraceContentState.UNAVAILABLE,
-                        traceFailureReason(error)
-                )));
+            .flatMap(batch -> promptMaterials.resolveOptional(
+                    access,
+                    batch
+                )
+                .flatMap(instruction -> exactReplayRequest(
+                    access,
+                    binding,
+                    batch,
+                    instruction
+                )))
+            .map(this::requestSnapshot)
+            .map(TracePart::available)
+            .onErrorResume(error -> Mono.just(TracePart.unavailable(
+                TraceContentState.UNAVAILABLE,
+                traceFailureReason(error)
+            )));
     }
 
     private Mono<SecuredRequest> exactReplayRequest(
-            PushSemanticBatchAccess access,
-            SemanticAttemptBinding binding,
-            PrivateSemanticBatch batch,
-            Optional<ProfileTaskInstruction> profileInstruction
+        PushSemanticBatchAccess access,
+        SemanticAttemptBinding binding,
+        PrivateSemanticBatch batch,
+        Optional<ProfileTaskInstruction> profileInstruction
     ) {
         var input = batch.taskInput();
         if (profileInstruction.isEmpty()) {
             return Mono.error(
-                    new HistoricalPromptVersionUnavailableException()
+                new HistoricalPromptVersionUnavailableException()
             );
         }
         var instruction = profileInstruction.orElseThrow();
         if (requestFactory.canReconstructExactRequest(
-                access.versions(),
-                input.taskType(),
-                instruction
+            access.versions(),
+            input.taskType(),
+            instruction
         )) {
             return Mono.fromCallable(() -> requestFactory.create(
-                    binding.stageAttemptId(),
-                    input,
-                    instruction
+                binding.stageAttemptId(),
+                input,
+                instruction
             ));
         }
         UUID exchangeId = binding.semanticExecutionId() == null
-                ? binding.stageAttemptId()
-                : binding.semanticExecutionId();
+            ? binding.stageAttemptId()
+            : binding.semanticExecutionId();
         return llmExchanges.find(
-                        access.projectId(),
-                        access.runId(),
-                        access.semanticBatchId(),
-                        exchangeId
-                )
-                .switchIfEmpty(Mono.error(
-                        new HistoricalPromptVersionUnavailableException()
+                access.projectId(),
+                access.runId(),
+                access.semanticBatchId(),
+                exchangeId
+            )
+            .switchIfEmpty(Mono.error(
+                new HistoricalPromptVersionUnavailableException()
+            ))
+            .flatMap(stored -> Mono.fromCallable(() -> requestFactory
+                    .create(
+                        binding.stageAttemptId(),
+                        input,
+                        instruction
+                    ))
+                .filter(request -> exactRecordedRequest(
+                    access,
+                    instruction,
+                    request,
+                    stored
                 ))
-                .flatMap(stored -> Mono.fromCallable(() -> requestFactory
-                                .create(
-                                        binding.stageAttemptId(),
-                                        input,
-                                        instruction
-                                ))
-                        .filter(request -> exactRecordedRequest(
-                                access,
-                                instruction,
-                                request,
-                                stored
-                        ))
-                        .switchIfEmpty(Mono.error(
-                                new HistoricalPromptVersionUnavailableException()
-                        )));
+                .switchIfEmpty(Mono.error(
+                    new HistoricalPromptVersionUnavailableException()
+                )));
     }
 
     private static boolean exactRecordedRequest(
-            PushSemanticBatchAccess access,
-            ProfileTaskInstruction instruction,
-            SecuredRequest request,
-            PushSemanticLlmExchangePort.Exchange stored
+        PushSemanticBatchAccess access,
+        ProfileTaskInstruction instruction,
+        SecuredRequest request,
+        PushSemanticLlmExchangePort.Exchange stored
     ) {
         String promptVersion = instruction.versionBinding();
         return stored.taskType().equals(access.taskType().name())
-                && stored.modelName().equals(
-                request.requestOptions().modelName())
-                && stored.promptVersion().equals(promptVersion)
-                && stored.requestText().equals(
-                PushSemanticLlmExchangePort.visibleRequest(request)
+            && stored.modelName().equals(
+            request.requestOptions().modelName())
+            && stored.promptVersion().equals(promptVersion)
+            && stored.requestText().equals(
+            PushSemanticLlmExchangePort.visibleRequest(request)
         );
     }
 
     private Mono<TracePart<LlmResponseSnapshot>> responsePart(
-            PushSemanticBatchAccess access,
-            SemanticAttemptBinding binding
+        PushSemanticBatchAccess access,
+        SemanticAttemptBinding binding
     ) {
         if (binding.stageResultId() == null
-                || binding.outputFingerprint() == null) {
+            || binding.outputFingerprint() == null) {
             return Mono.just(TracePart.unavailable(
-                    TraceContentState.NOT_PRODUCED,
-                    "MODEL_RESULT_NOT_ACCEPTED"
+                TraceContentState.NOT_PRODUCED,
+                "MODEL_RESULT_NOT_ACCEPTED"
             ));
         }
         return resultReader.read(
-                        access,
-                        binding.stageResultId(),
-                        binding.semanticExecutionId(),
-                        binding.stageAttemptId(),
-                        binding.outputFingerprint()
-                )
-                .map(output -> responseSnapshot(
-                        output,
-                        binding.outputFingerprint()
-                ))
-                .map(TracePart::available)
-                .onErrorResume(error -> Mono.just(TracePart.unavailable(
-                        TraceContentState.UNAVAILABLE,
-                        traceFailureReason(error)
-                )));
+                access,
+                binding.stageResultId(),
+                binding.semanticExecutionId(),
+                binding.stageAttemptId(),
+                binding.outputFingerprint()
+            )
+            .map(output -> responseSnapshot(
+                output,
+                binding.outputFingerprint()
+            ))
+            .map(TracePart::available)
+            .onErrorResume(error -> Mono.just(TracePart.unavailable(
+                TraceContentState.UNAVAILABLE,
+                traceFailureReason(error)
+            )));
     }
 
     private LlmRequestSnapshot requestSnapshot(SecuredRequest request) {
         PromptEnvelope prompt = request.promptEnvelope();
         var options = request.requestOptions();
         JsonNode schema = objectMapper.valueToTree(
-                options.structuredOutputSchema().schema()
+            options.structuredOutputSchema().schema()
         );
         JsonNode runtime = objectMapper.valueToTree(
-                options.ollamaRuntimeOptions()
+            options.ollamaRuntimeOptions()
         );
         return new LlmRequestSnapshot(
-                options.provider().name(),
-                options.modelName(),
-                List.of(
-                        new LlmMessage("system", prompt.systemMessage()),
-                        new LlmMessage("user", prompt.userMessage())
-                ),
-                Objects.requireNonNull(options.maxOutputTokens()),
-                options.structuredOutputSchema().name(),
-                schema,
-                runtime,
-                options.hasTools(),
-                Boolean.TRUE.equals(options.store()),
-                prompt.inputDigest(),
-                prompt.envelopeDigest(),
-                request.securedRequestDigest()
+            options.provider().name(),
+            options.modelName(),
+            List.of(
+                new LlmMessage("system", prompt.systemMessage()),
+                new LlmMessage("user", prompt.userMessage())
+            ),
+            Objects.requireNonNull(options.maxOutputTokens()),
+            options.structuredOutputSchema().name(),
+            schema,
+            runtime,
+            options.hasTools(),
+            Boolean.TRUE.equals(options.store()),
+            prompt.inputDigest(),
+            prompt.envelopeDigest(),
+            request.securedRequestDigest()
         );
     }
 
     private LlmResponseSnapshot responseSnapshot(
-            PushSemanticTaskOutput output,
-            String outputFingerprint
+        PushSemanticTaskOutput output,
+        String outputFingerprint
     ) {
         return new LlmResponseSnapshot(
-                "NORMALIZED_ACCEPTED_TYPED_RESULT",
-                output.schemaVersion(),
-                objectMapper.valueToTree(output),
-                outputFingerprint
+            "NORMALIZED_ACCEPTED_TYPED_RESULT",
+            output.schemaVersion(),
+            objectMapper.valueToTree(output),
+            outputFingerprint
         );
     }
 
     private static SemanticExchange exchange(
-            UUID routeRunId,
-            SemanticAttemptBinding binding,
-            TracePart<LlmRequestSnapshot> request,
-            TracePart<LlmResponseSnapshot> response
+        UUID routeRunId,
+        SemanticAttemptBinding binding,
+        TracePart<LlmRequestSnapshot> request,
+        TracePart<LlmResponseSnapshot> response
     ) {
         return new SemanticExchange(
-                CONTRACT_VERSION,
-                routeRunId,
-                binding.rowId(),
-                binding.rowEvaluationId(),
-                binding.stageAttemptId(),
-                binding.taskType(),
-                binding.attemptNumber(),
-                binding.status(),
-                binding.failureReasonCode(),
-                binding.startedAt(),
-                binding.completedAt(),
-                binding.retentionDeadline(),
-                request.state(),
-                request.reasonCode(),
-                request.value(),
-                response.state(),
-                response.reasonCode(),
-                response.value(),
-                false,
-                false
+            CONTRACT_VERSION,
+            routeRunId,
+            binding.rowId(),
+            binding.rowEvaluationId(),
+            binding.stageAttemptId(),
+            binding.taskType(),
+            binding.attemptNumber(),
+            binding.status(),
+            binding.failureReasonCode(),
+            binding.startedAt(),
+            binding.completedAt(),
+            binding.retentionDeadline(),
+            request.state(),
+            request.reasonCode(),
+            request.value(),
+            response.state(),
+            response.reasonCode(),
+            response.value(),
+            false,
+            false
         );
     }
 
@@ -516,27 +518,27 @@ public final class PushScoreExplanationService {
             return Mono.error(notFound());
         }
         return runs.findById(runId)
-                .switchIfEmpty(Mono.error(notFound()))
-                .flatMap(run -> authorizer.requireProjectAccess(
-                                run.projectId()
-                        )
-                        .thenReturn(run));
+            .switchIfEmpty(Mono.error(notFound()))
+            .flatMap(run -> authorizer.requireProjectAccess(
+                    run.projectId()
+                )
+                .thenReturn(run));
     }
 
     private static VerdictBreakdown verdict(
-            ScoreAggregate aggregate,
-            String code
+        ScoreAggregate aggregate,
+        String code
     ) {
         return new VerdictBreakdown(
-                code,
-                aggregate.verdictCounts().getOrDefault(code, 0)
+            code,
+            aggregate.verdictCounts().getOrDefault(code, 0)
         );
     }
 
     private static BigDecimal scaled(BigDecimal value) {
         return value == null
-                ? null
-                : value.setScale(ROUNDING_SCALE, RoundingMode.HALF_UP);
+            ? null
+            : value.setScale(ROUNDING_SCALE, RoundingMode.HALF_UP);
     }
 
     private static String traceFailureReason(Throwable error) {
@@ -553,7 +555,7 @@ public final class PushScoreExplanationService {
     }
 
     private static final class HistoricalPromptVersionUnavailableException
-            extends IllegalStateException {
+        extends IllegalStateException {
     }
 
     private static NotFoundException notFound() {
@@ -561,26 +563,26 @@ public final class PushScoreExplanationService {
     }
 
     private record TracePart<T>(
-            TraceContentState state,
-            String reasonCode,
-            T value
+        TraceContentState state,
+        String reasonCode,
+        T value
     ) {
 
         private static <T> TracePart<T> available(T value) {
             return new TracePart<>(
-                    TraceContentState.AVAILABLE,
-                    null,
-                    Objects.requireNonNull(value, "value")
+                TraceContentState.AVAILABLE,
+                null,
+                Objects.requireNonNull(value, "value")
             );
         }
 
         private static <T> TracePart<T> unavailable(
-                TraceContentState state,
-                String reasonCode
+            TraceContentState state,
+            String reasonCode
         ) {
             if (state == TraceContentState.AVAILABLE) {
                 throw new IllegalArgumentException(
-                        "Unavailable trace part cannot be AVAILABLE"
+                    "Unavailable trace part cannot be AVAILABLE"
                 );
             }
             return new TracePart<>(state, reasonCode, null);

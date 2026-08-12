@@ -259,9 +259,7 @@ class PushDeterministicEvaluationServiceTest {
                 com.svedentsov.qa.pushquality.domain
                         .PushSemanticRubricContracts.REGISTRY_VERSION,
                 PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
-                "2".repeat(64),
-                com.svedentsov.qa.pushquality.domain
-                        .PushRemediationContracts.REMEDIATION_VERSION
+                "2".repeat(64)
         );
         EvaluationContext context = new EvaluationContext(
                 runId,

@@ -18,74 +18,81 @@ import java.util.UUID;
 public interface PushSemanticBatchMetadataPort {
 
     Mono<BatchMetadataWriteResult> putBatchIfAbsent(
-            PersistedSemanticBatch batch
+        PersistedSemanticBatch batch
     );
 
     Mono<PersistedSemanticBatch> findBatch(
-            UUID projectId,
-            UUID semanticBatchId
+        UUID projectId,
+        UUID semanticBatchId
     );
 
     Mono<StageMetadataWriteResult> putStageResultIfAbsent(
-            PersistedSemanticStageResult result
+        PersistedSemanticStageResult result
     );
 
     Mono<PersistedSemanticStageResult> findStageResult(
-            UUID projectId,
-            UUID stageResultId
+        UUID projectId,
+        UUID stageResultId
+    );
+
+    Mono<PersistedSemanticStageResult> findStageResultByAttempt(
+        UUID projectId,
+        UUID semanticBatchId,
+        UUID semanticExecutionId,
+        UUID stageAttemptId
     );
 
     record PersistedSemanticBatch(
-            UUID projectId,
-            UUID runId,
-            EvaluationSubjectType evaluationSubjectType,
-            UUID evaluationSubjectId,
-            UUID semanticBatchId,
-            UUID artifactId,
-            SemanticTaskType taskType,
-            String configFingerprint,
-            String taskInputFingerprint,
-            String batchFingerprint,
-            PushSemanticBatchVersions versions,
-            List<ExpectedReference> expectedReferences,
-            StoredSemanticArtifact artifact,
-            SemanticBatchStatus status,
-            Instant retentionDeadline,
-            Instant createdAt
+        UUID projectId,
+        UUID runId,
+        EvaluationSubjectType evaluationSubjectType,
+        UUID evaluationSubjectId,
+        UUID semanticBatchId,
+        UUID artifactId,
+        SemanticTaskType taskType,
+        String configFingerprint,
+        String taskInputFingerprint,
+        String batchFingerprint,
+        PushSemanticBatchVersions versions,
+        List<ExpectedReference> expectedReferences,
+        StoredSemanticArtifact artifact,
+        SemanticBatchStatus status,
+        Instant retentionDeadline,
+        Instant createdAt
     ) {
 
         public PersistedSemanticBatch {
             Objects.requireNonNull(projectId, "projectId");
             Objects.requireNonNull(runId, "runId");
             Objects.requireNonNull(
-                    evaluationSubjectType,
-                    "evaluationSubjectType"
+                evaluationSubjectType,
+                "evaluationSubjectType"
             );
             Objects.requireNonNull(
-                    evaluationSubjectId,
-                    "evaluationSubjectId"
+                evaluationSubjectId,
+                "evaluationSubjectId"
             );
             Objects.requireNonNull(semanticBatchId, "semanticBatchId");
             Objects.requireNonNull(artifactId, "artifactId");
             Objects.requireNonNull(taskType, "taskType");
             configFingerprint = hash(
-                    configFingerprint,
-                    "configFingerprint"
+                configFingerprint,
+                "configFingerprint"
             );
             taskInputFingerprint = hash(
-                    taskInputFingerprint,
-                    "taskInputFingerprint"
+                taskInputFingerprint,
+                "taskInputFingerprint"
             );
             batchFingerprint = hash(
-                    batchFingerprint,
-                    "batchFingerprint"
+                batchFingerprint,
+                "batchFingerprint"
             );
             Objects.requireNonNull(versions, "versions");
             expectedReferences = List.copyOf(expectedReferences);
             if (expectedReferences.isEmpty()
-                    || expectedReferences.stream().anyMatch(Objects::isNull)) {
+                || expectedReferences.stream().anyMatch(Objects::isNull)) {
                 throw new IllegalArgumentException(
-                        "expectedReferences are required"
+                    "expectedReferences are required"
                 );
             }
             Objects.requireNonNull(artifact, "artifact");
@@ -94,27 +101,27 @@ public interface PushSemanticBatchMetadataPort {
             Objects.requireNonNull(createdAt, "createdAt");
             if (!createdAt.isBefore(retentionDeadline)) {
                 throw new IllegalArgumentException(
-                        "semantic batch retention must be in the future"
+                    "semantic batch retention must be in the future"
                 );
             }
         }
     }
 
     record PersistedSemanticStageResult(
-            UUID projectId,
-            UUID runId,
-            UUID semanticBatchId,
-            UUID stageResultId,
-            UUID semanticExecutionId,
-            UUID stageAttemptId,
-            SemanticTaskType taskType,
-            String configFingerprint,
-            String outputSchemaVersion,
-            String outputFingerprint,
-            int resultCount,
-            UUID artifactId,
-            StoredSemanticArtifact artifact,
-            Instant createdAt
+        UUID projectId,
+        UUID runId,
+        UUID semanticBatchId,
+        UUID stageResultId,
+        UUID semanticExecutionId,
+        UUID stageAttemptId,
+        SemanticTaskType taskType,
+        String configFingerprint,
+        String outputSchemaVersion,
+        String outputFingerprint,
+        int resultCount,
+        UUID artifactId,
+        StoredSemanticArtifact artifact,
+        Instant createdAt
     ) {
 
         public PersistedSemanticStageResult {
@@ -123,26 +130,26 @@ public interface PushSemanticBatchMetadataPort {
             Objects.requireNonNull(semanticBatchId, "semanticBatchId");
             Objects.requireNonNull(stageResultId, "stageResultId");
             Objects.requireNonNull(
-                    semanticExecutionId,
-                    "semanticExecutionId"
+                semanticExecutionId,
+                "semanticExecutionId"
             );
             Objects.requireNonNull(stageAttemptId, "stageAttemptId");
             Objects.requireNonNull(taskType, "taskType");
             configFingerprint = hash(
-                    configFingerprint,
-                    "configFingerprint"
+                configFingerprint,
+                "configFingerprint"
             );
             outputSchemaVersion = version(
-                    outputSchemaVersion,
-                    "outputSchemaVersion"
+                outputSchemaVersion,
+                "outputSchemaVersion"
             );
             outputFingerprint = hash(
-                    outputFingerprint,
-                    "outputFingerprint"
+                outputFingerprint,
+                "outputFingerprint"
             );
             if (resultCount < 1 || resultCount > 8) {
                 throw new IllegalArgumentException(
-                        "semantic stage result count is invalid"
+                    "semantic stage result count is invalid"
                 );
             }
             Objects.requireNonNull(artifactId, "artifactId");
@@ -152,16 +159,16 @@ public interface PushSemanticBatchMetadataPort {
     }
 
     record BatchMetadataWriteResult(
-            UUID semanticBatchId,
-            String batchFingerprint,
-            boolean replay
+        UUID semanticBatchId,
+        String batchFingerprint,
+        boolean replay
     ) {
     }
 
     record StageMetadataWriteResult(
-            UUID stageResultId,
-            String outputFingerprint,
-            boolean replay
+        UUID stageResultId,
+        String outputFingerprint,
+        boolean replay
     ) {
     }
 
@@ -174,7 +181,7 @@ public interface PushSemanticBatchMetadataPort {
     private static String hash(String value, String field) {
         if (value == null || !value.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException(
-                    field + " must be a lowercase SHA-256 hash"
+                field + " must be a lowercase SHA-256 hash"
             );
         }
         return value;
@@ -182,9 +189,9 @@ public interface PushSemanticBatchMetadataPort {
 
     private static String version(String value, String field) {
         if (value == null
-                || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
+            || !value.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")) {
             throw new IllegalArgumentException(
-                    field + " must be a bounded version"
+                field + " must be a bounded version"
             );
         }
         return value;

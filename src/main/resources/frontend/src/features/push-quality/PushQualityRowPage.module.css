@@ -38,7 +38,7 @@
   width: 100%;
   min-height: 100%;
   margin: 0;
-  padding: 8px 24px;
+  padding: 8px var(--page-side-padding);
   display: grid;
   align-content: start;
   gap: 8px;
@@ -350,26 +350,16 @@
 
 .panelHeading h2,
 .findingHeading p,
-.remediation h3,
-.remediation p,
 .provenanceBlock h3,
-.planList p,
-.planSummary,
-.planReason,
 .messageBody {
   margin: 0;
 }
 
-.panelHeading > div,
-.planList > li,
-.planItemHeading > div {
+.panelHeading > div {
   min-width: 0;
 }
 
-.panelHeading h2,
-.planSummary,
-.planList p,
-.planItemHeading code {
+.panelHeading h2 {
   overflow-wrap: anywhere;
 }
 
@@ -448,23 +438,6 @@
   font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.remediation {
-  padding: 14px;
-  border-radius: 9px;
-  background: color-mix(
-    in srgb,
-    var(--colorBrandBackground2) 12%,
-    var(--colorNeutralBackground1)
-  );
-  display: grid;
-  gap: 7px;
-}
-
-.remediation span {
-  color: var(--colorPaletteDarkOrangeForeground1);
-  font-size: 12px;
 }
 
 .inlineActions,
@@ -820,8 +793,7 @@
   }
 }
 
-.provenanceList,
-.planList {
+.provenanceList {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -839,16 +811,13 @@
   gap: 12px;
 }
 
-.provenanceList li > div,
-.planItemHeading > div {
+.provenanceList li > div {
   display: grid;
   gap: 4px;
 }
 
 .provenanceList span,
-.stageTable span,
-.planItemHeading span,
-.contractVersion {
+.stageTable span {
   color: var(--colorNeutralForeground3);
   font-size: 12px;
 }
@@ -904,9 +873,7 @@
 
 strong[data-stage-status='ABSTAINED'],
 strong[data-stage-status='INVALID_OUTPUT'],
-strong[data-stage-status='UNAVAILABLE'],
-[data-plan-status='PARTIAL'],
-[data-plan-status='NOT_AVAILABLE'] {
+strong[data-stage-status='UNAVAILABLE'] {
   color: var(--colorPaletteDarkOrangeForeground1);
 }
 
@@ -915,67 +882,9 @@ strong[data-stage-status='REJECTED_BY_VALIDATOR'] {
   color: var(--colorPaletteRedForeground1);
 }
 
-.planSummary {
-  line-height: 1.5;
-}
-
-.planReason {
-  color: var(--colorPaletteDarkOrangeForeground1);
-}
-
-.planList {
-  counter-reset: remediation;
-}
-
-.planList > li {
-  counter-increment: remediation;
-  padding: 14px;
-  border: 1px solid var(--colorNeutralStroke2);
-  border-radius: 10px;
-  background: var(--colorNeutralBackground3);
-  display: grid;
-  gap: 12px;
-}
-
-.planList > li::before {
-  content: 'Шаг ' counter(remediation);
-  color: var(--colorBrandForeground1);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.planItemHeading {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.planList details {
-  display: grid;
-  gap: 8px;
-}
-
-.planList summary {
-  cursor: pointer;
-  font-weight: 650;
-}
-
-.planList pre {
-  max-height: 220px;
+.editHint {
   margin: 0;
-  padding: 12px;
-  overflow: auto;
-  border-radius: 8px;
-  background: var(--colorNeutralBackground1);
-  color: var(--colorNeutralForeground1);
-  font-size: 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.contractVersion {
-  overflow-wrap: anywhere;
+  color: var(--colorPaletteDarkOrangeForeground1);
 }
 
 .revisions {
@@ -1044,7 +953,6 @@ strong[data-stage-status='REJECTED_BY_VALIDATOR'] {
 
   .panelHeading,
   .findingHeading,
-  .planItemHeading,
   .rowReviewActions,
   .inlineActions,
   .commandError,

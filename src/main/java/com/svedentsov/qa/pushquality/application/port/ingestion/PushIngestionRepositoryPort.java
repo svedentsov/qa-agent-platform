@@ -9,35 +9,37 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.UUID;
 
-/** Owns normalized-row ingestion persistence and checkpoint verification. */
+/**
+ * Owns normalized-row ingestion persistence and checkpoint verification.
+ */
 public interface PushIngestionRepositoryPort {
 
     Mono<IngestionContext> loadContext(UUID projectId, UUID runId);
 
     default Mono<Boolean> verifyPersistedCorrection(
-            IngestionContext context
+        IngestionContext context
     ) {
         return Mono.just(false);
     }
 
     default Mono<Void> persistRows(
-            ClaimedJob job,
-            IngestionContext context,
-            List<IngestedRow> rows
+        ClaimedJob job,
+        IngestionContext context,
+        List<IngestedRow> rows
     ) {
         return persistRows(
-                job,
-                context,
-                rows,
-                IngestionArtifactBatch.none()
+            job,
+            context,
+            rows,
+            IngestionArtifactBatch.none()
         );
     }
 
     Mono<Void> persistRows(
-            ClaimedJob job,
-            IngestionContext context,
-            List<IngestedRow> rows,
-            IngestionArtifactBatch artifacts
+        ClaimedJob job,
+        IngestionContext context,
+        List<IngestedRow> rows,
+        IngestionArtifactBatch artifacts
     );
 
     Mono<Long> countRows(UUID projectId, UUID runId);

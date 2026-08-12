@@ -38,61 +38,61 @@ public final class PushRetentionContracts {
     }
 
     public record SyncResult(
-            int draftSources,
-            int terminalSources,
-            int exportArtifacts,
-            int semanticBatchInputs,
-            int semanticStageResults,
-            int runMetadata,
-            int exportMetadata
+        int draftSources,
+        int terminalSources,
+        int exportArtifacts,
+        int semanticBatchInputs,
+        int semanticStageResults,
+        int runMetadata,
+        int exportMetadata
     ) {
 
         public SyncResult {
             if (draftSources < 0
-                    || terminalSources < 0
-                    || exportArtifacts < 0
-                    || semanticBatchInputs < 0
-                    || semanticStageResults < 0
-                    || runMetadata < 0
-                    || exportMetadata < 0) {
+                || terminalSources < 0
+                || exportArtifacts < 0
+                || semanticBatchInputs < 0
+                || semanticStageResults < 0
+                || runMetadata < 0
+                || exportMetadata < 0) {
                 throw new IllegalArgumentException(
-                        "Retention sync counts cannot be negative"
+                    "Retention sync counts cannot be negative"
                 );
             }
         }
 
         public int total() {
             return draftSources
-                    + terminalSources
-                    + exportArtifacts
-                    + semanticBatchInputs
-                    + semanticStageResults
-                    + runMetadata
-                    + exportMetadata;
+                + terminalSources
+                + exportArtifacts
+                + semanticBatchInputs
+                + semanticStageResults
+                + runMetadata
+                + exportMetadata;
         }
     }
 
     public record ClaimedWork(
-            UUID id,
-            String policyVersion,
-            WorkType workType,
-            UUID projectId,
-            UUID resourceId,
-            UUID runId,
-            UUID exportId,
-            WorkPhase phase,
-            long cursor,
-            int attemptCount,
-            String leaseOwner,
-            UUID leaseToken,
-            Instant leaseExpiresAt
+        UUID id,
+        String policyVersion,
+        WorkType workType,
+        UUID projectId,
+        UUID resourceId,
+        UUID runId,
+        UUID exportId,
+        WorkPhase phase,
+        long cursor,
+        int attemptCount,
+        String leaseOwner,
+        UUID leaseToken,
+        Instant leaseExpiresAt
     ) {
 
         public ClaimedWork {
             Objects.requireNonNull(id, "id");
             if (!POLICY_VERSION.equals(policyVersion)) {
                 throw new IllegalArgumentException(
-                        "Unsupported Push Quality retention policy"
+                    "Unsupported Push Quality retention policy"
                 );
             }
             Objects.requireNonNull(workType, "workType");
@@ -102,7 +102,7 @@ public final class PushRetentionContracts {
             Objects.requireNonNull(phase, "phase");
             if (cursor < 0 || attemptCount < 1) {
                 throw new IllegalArgumentException(
-                        "Claimed retention work counters are invalid"
+                    "Claimed retention work counters are invalid"
                 );
             }
             if (leaseOwner == null || leaseOwner.isBlank()) {
@@ -111,28 +111,28 @@ public final class PushRetentionContracts {
             Objects.requireNonNull(leaseToken, "leaseToken");
             Objects.requireNonNull(leaseExpiresAt, "leaseExpiresAt");
             boolean exportWork = workType == WorkType.EXPORT_ARTIFACT
-                    || workType == WorkType.EXPORT_METADATA;
+                || workType == WorkType.EXPORT_METADATA;
             if (exportWork != (exportId != null)) {
                 throw new IllegalArgumentException(
-                        "Retention work resource coordinates are invalid"
+                    "Retention work resource coordinates are invalid"
                 );
             }
         }
     }
 
     public record ResourceCoordinates(
-            UUID projectId,
-            UUID resourceId,
-            UUID runId,
-            UUID exportId,
-            WorkType workType,
-            String artifactLocator,
-            String resourceStatus,
-            String runStatus,
-            String sourceState,
-            String failureCode,
-            Instant dueAt,
-            Instant databaseObservedAt
+        UUID projectId,
+        UUID resourceId,
+        UUID runId,
+        UUID exportId,
+        WorkType workType,
+        String artifactLocator,
+        String resourceStatus,
+        String runStatus,
+        String sourceState,
+        String failureCode,
+        Instant dueAt,
+        Instant databaseObservedAt
     ) {
 
         public ResourceCoordinates {
@@ -148,16 +148,16 @@ public final class PushRetentionContracts {
     }
 
     public record NormalizedRowPage(
-            List<UUID> rowIds,
-            long nextCursor,
-            boolean hasMore
+        List<UUID> rowIds,
+        long nextCursor,
+        boolean hasMore
     ) {
 
         public NormalizedRowPage {
             rowIds = List.copyOf(Objects.requireNonNull(rowIds, "rowIds"));
             if (rowIds.size() > 500 || nextCursor < 0) {
                 throw new IllegalArgumentException(
-                        "Normalized row cleanup page is invalid"
+                    "Normalized row cleanup page is invalid"
                 );
             }
             rowIds.forEach(rowId -> Objects.requireNonNull(rowId, "rowId"));

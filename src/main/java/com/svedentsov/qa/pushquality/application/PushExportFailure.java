@@ -6,15 +6,15 @@ public final class PushExportFailure extends RuntimeException {
     private final boolean retryable;
 
     public PushExportFailure(
-            String failureCode,
-            boolean retryable,
-            String message
+        String failureCode,
+        boolean retryable,
+        String message
     ) {
         super(message);
         if (failureCode == null
-                || !failureCode.matches("[A-Z][A-Z0-9_]{2,79}")) {
+            || !failureCode.matches("[A-Z][A-Z0-9_]{2,79}")) {
             throw new IllegalArgumentException(
-                    "Export failure code must be a bounded machine code"
+                "Export failure code must be a bounded machine code"
             );
         }
         this.failureCode = failureCode;

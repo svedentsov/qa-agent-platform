@@ -154,8 +154,7 @@ class PushMessageSemanticEvaluatorAgentTest {
                 "LANGUAGE_RELATION_EVALUATE",
                 "TONE_SAFETY_CLASSIFY",
                 "CONFIGURABLE_EVALUATOR_EXECUTE",
-                "FINDING_VERIFY",
-                "REMEDIATION_PLAN"
+                "FINDING_VERIFY"
         );
         assertThat(stringList(
                 objectMap(properties.get("evaluationSubjectType"))

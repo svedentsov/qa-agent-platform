@@ -9,15 +9,15 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 public class PushEvaluationWorkerSchedulingConfiguration {
 
     static final String SCHEDULER_BEAN_NAME =
-            "pushQualityEvaluationTaskScheduler";
+        "pushQualityEvaluationTaskScheduler";
 
     @Bean(name = "taskScheduler")
     ThreadPoolTaskScheduler applicationTaskScheduler(
-            @Value("${spring.task.scheduling.pool.size:8}") int poolSize
+        @Value("${spring.task.scheduling.pool.size:8}") int poolSize
     ) {
         if (poolSize < 1) {
             throw new IllegalArgumentException(
-                    "spring.task.scheduling.pool.size must be positive"
+                "spring.task.scheduling.pool.size must be positive"
             );
         }
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
@@ -28,8 +28,8 @@ public class PushEvaluationWorkerSchedulingConfiguration {
     }
 
     @Bean(
-            name = SCHEDULER_BEAN_NAME,
-            autowireCandidate = false
+        name = SCHEDULER_BEAN_NAME,
+        autowireCandidate = false
     )
     ThreadPoolTaskScheduler pushQualityEvaluationTaskScheduler() {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();

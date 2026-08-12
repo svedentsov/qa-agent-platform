@@ -1,4 +1,14 @@
 .page {
+  --push-type-section-title: 1.25rem;
+  --push-type-status-title: 1.125rem;
+  --push-type-subsection-title: 1rem;
+  --push-type-body: 0.875rem;
+  --push-type-data: 0.8125rem;
+  --push-type-meta: 0.75rem;
+  --push-leading-title: 1.3;
+  --push-leading-body: 1.5;
+  --push-leading-compact: 1.4;
+  --push-reading-measure: 72ch;
   container-name: push-quality-page;
   container-type: inline-size;
   box-sizing: border-box;
@@ -71,6 +81,38 @@
 
 .body[data-run-detail='true'] {
   padding-inline: var(--page-side-padding);
+}
+
+.body[data-run-detail='true'] :is(h2, h3) {
+  text-wrap: balance;
+}
+
+.body[data-run-detail='true'] :is(code, time),
+.body[data-run-detail='true'] .pushDataTable :global([role='table']) {
+  font-variant-numeric: tabular-nums;
+}
+
+.body[data-run-detail='true'] code {
+  font-family: var(--font-family-mono);
+  font-variant-ligatures: none;
+}
+
+.body[data-run-detail='true'] .sectionHeading h2 {
+  font-size: var(--push-type-section-title);
+  line-height: var(--push-leading-title);
+  letter-spacing: -0.01em;
+}
+
+.body[data-run-detail='true'] .sectionHeading p {
+  max-width: var(--push-reading-measure);
+  font-size: var(--push-type-body);
+  line-height: var(--push-leading-body);
+}
+
+.body[data-run-detail='true'] .runReportContent section > h3 {
+  font-size: var(--push-type-subsection-title);
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .body[data-history-view='true'],
@@ -196,6 +238,29 @@
   margin: 0;
   color: var(--colorNeutralForeground3);
   font-size: 13px;
+}
+
+.fileQualitySummary {
+  width: 100%;
+  max-width: 100%;
+}
+
+.fileQualitySummary :global(.fui-MessageBarBody) {
+  min-width: 0;
+  max-width: var(--push-reading-measure);
+  font-size: var(--push-type-body);
+  line-height: var(--push-leading-body);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.fileQualitySummary :global(.fui-MessageBarActions) {
+  align-self: center;
+}
+
+.fileQualitySummaryAction {
+  min-height: 36px;
+  white-space: nowrap;
 }
 
 .eyebrow {
@@ -594,8 +659,8 @@
 
 .timeline li {
   padding: 11px 13px;
-  border-left: 3px solid var(--colorBrandStroke1);
-  border-radius: 0 9px 9px 0;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 9px;
   background: var(--colorNeutralBackground3);
   display: grid;
   gap: 4px;
@@ -738,7 +803,9 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   color: var(--colorNeutralForeground3);
-  font-size: 12px;
+  font-size: var(--push-type-meta);
+  line-height: var(--push-leading-compact);
+  font-variant-numeric: tabular-nums;
 }
 
 .operationalOverview,
@@ -1553,7 +1620,8 @@ div.operationalState {
 
 .metricDistributionIdentity > code {
   color: var(--colorNeutralForeground3);
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 1.35;
 }
 
 .metricDistributionCell {
@@ -1994,7 +2062,7 @@ button.metricDistributionBucket:focus-visible {
 
 .runSummaryRail {
   min-width: 0;
-  order: -1;
+  order: 0;
   padding: 16px 0 16px 12px;
   border: 0;
   border-radius: 0;
@@ -2127,20 +2195,25 @@ button.metricDistributionBucket:focus-visible {
   max-width: 100%;
   min-height: 24px;
   padding-inline: 4px;
-  font-family: var(--font-family-monospace, ui-monospace, monospace);
+  font-family: var(--font-family-mono);
   font-size: 11px;
+  font-variant-ligatures: none;
 }
 
-@container push-quality-page (min-width: 620px) and (max-width: 849px) {
-  .body[data-run-summary='true'] > .runSummaryRail {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
+.runSummaryMobileToggle {
+  min-height: 44px;
+  justify-self: start;
+}
 
-  .runSummaryScore {
-    align-self: start;
-  }
+.runSummaryProvenance {
+  min-width: 0;
+  display: none;
+  align-content: start;
+  gap: 16px;
+}
 
+.runSummaryProvenance[data-mobile-expanded='true'] {
+  display: grid;
 }
 
 @container push-quality-page (min-width: 850px) {
@@ -2178,7 +2251,32 @@ button.metricDistributionBucket:focus-visible {
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
+    scrollbar-width: none;
+  }
+
+  .body[data-run-summary='true'] > .runSummaryRail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .runSummaryMobileToggle {
+    display: none;
+  }
+
+  .runSummaryProvenance {
+    display: contents;
+  }
+}
+
+@container push-quality-page (min-width: 850px) and (max-width: 1080px) {
+  .body[data-run-summary='true'] .sectionHeading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .body[data-run-summary='true'] .sectionHeading > button {
+    align-self: start;
+    white-space: nowrap;
   }
 }
 
@@ -2269,8 +2367,9 @@ button.metricDistributionBucket:focus-visible {
 
 .runStatusTitleRow h2 {
   margin: 0;
-  font-size: 17px;
-  line-height: 1.25;
+  font-size: var(--push-type-status-title);
+  line-height: var(--push-leading-title);
+  letter-spacing: -0.01em;
 }
 
 .runStatusIdentity p {
@@ -2279,8 +2378,10 @@ button.metricDistributionBucket:focus-visible {
   color: var(--colorNeutralForeground3);
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--push-type-meta);
+  line-height: var(--push-leading-compact);
 }
 
 .runStatusCard .progressMeta {
@@ -2295,10 +2396,49 @@ button.metricDistributionBucket:focus-visible {
 }
 
 .runStatusIdentity p code {
+  flex: 1 1 96px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.runStatusFilename {
+  flex: 0 1 36ch;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--colorNeutralForeground2);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runStatusIdentity p.runStatusScope {
+  font-size: var(--push-type-data);
+}
+
+.runStatusProject {
+  min-width: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.runStatusProject strong,
+.runStatusSnapshot time {
+  min-width: 0;
+  max-width: 32ch;
+  overflow: hidden;
+  color: var(--colorNeutralForeground2);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runStatusSnapshot {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
 }
 
 .runStatusVerdict {
@@ -2475,6 +2615,29 @@ button.metricDistributionBucket:focus-visible {
 }
 
 @media (max-width: 560px) {
+  .fileQualitySummary {
+    box-sizing: border-box;
+    padding: 8px 12px 12px;
+    grid-template-areas:
+      'icon body'
+      'secondaryActions secondaryActions';
+    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    row-gap: 8px;
+  }
+
+  .fileQualitySummary :global(.fui-MessageBarActions) {
+    width: 100%;
+    margin: 0;
+    grid-area: secondaryActions;
+  }
+
+  .fileQualitySummaryAction {
+    width: 100%;
+    min-height: 44px;
+    white-space: normal;
+  }
+
   .summaryGrid,
   .formGrid,
   .diagnosticGrid,

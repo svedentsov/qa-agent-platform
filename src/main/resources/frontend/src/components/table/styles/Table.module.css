@@ -219,10 +219,18 @@
    ATOM: TABLE SORT ICON
    ============================================ */
 .sortableHeader {
-  cursor: pointer;
   display: flex;
+  width: 100%;
+  height: 100%;
   align-items: center;
   gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
   transition: color 0.2s;
 }
 
@@ -231,7 +239,17 @@
 }
 
 .sortableHeaderRight {
-  flex-direction: row;
+  justify-content: flex-end;
+}
+
+.sortableHeaderCenter {
+  justify-content: center;
+}
+
+.sortableHeader:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
 .sortIconPlaceholder {
@@ -466,6 +484,10 @@
   box-shadow: 0 1px 0 hsl(var(--border-subtle));
   background: hsl(var(--card));
   flex-shrink: 0;
+}
+
+.sortIconNeutral {
+  opacity: 0.58;
 }
 
 .columnSettingsTitle {

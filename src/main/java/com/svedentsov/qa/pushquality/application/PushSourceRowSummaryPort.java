@@ -8,13 +8,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** One bounded persistence read for the exact rows selected by a page. */
+/**
+ * One bounded persistence read for the exact rows selected by a page.
+ */
 public interface PushSourceRowSummaryPort {
 
     Mono<List<StoredSourceRowSummary>> find(
-            UUID projectId,
-            UUID runId,
-            List<RowSelection> selections,
-            Instant dataWatermark
+        UUID projectId,
+        UUID runId,
+        List<RowSelection> selections,
+        Instant dataWatermark
     );
 }

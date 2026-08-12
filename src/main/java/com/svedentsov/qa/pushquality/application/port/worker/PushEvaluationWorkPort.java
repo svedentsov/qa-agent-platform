@@ -9,13 +9,15 @@ import reactor.core.publisher.Mono;
 import java.time.Duration;
 import java.time.Instant;
 
-/** Owns the fenced evaluation-work queue. */
+/**
+ * Owns the fenced evaluation-work queue.
+ */
 public interface PushEvaluationWorkPort {
 
     Mono<ClaimedJob> claimNext(
-            String leaseOwner,
-            Instant now,
-            Duration leaseDuration
+        String leaseOwner,
+        Instant now,
+        Duration leaseDuration
     );
 
     Mono<QueueSnapshot> queueSnapshot();
@@ -23,27 +25,27 @@ public interface PushEvaluationWorkPort {
     Mono<Instant> databaseTime();
 
     Mono<Boolean> renewLease(
-            ClaimedJob job,
-            Instant now,
-            Duration leaseDuration
+        ClaimedJob job,
+        Instant now,
+        Duration leaseDuration
     );
 
     Mono<Boolean> advance(
-            ClaimedJob job,
-            StageOutcome outcome,
-            RunStatus nextStatus,
-            Instant occurredAt
+        ClaimedJob job,
+        StageOutcome outcome,
+        RunStatus nextStatus,
+        Instant occurredAt
     );
 
     Mono<Boolean> retry(
-            ClaimedJob job,
-            String failureCode,
-            Duration retryDelay
+        ClaimedJob job,
+        String failureCode,
+        Duration retryDelay
     );
 
     Mono<Boolean> fail(
-            ClaimedJob job,
-            String failureCode,
-            Instant occurredAt
+        ClaimedJob job,
+        String failureCode,
+        Instant occurredAt
     );
 }

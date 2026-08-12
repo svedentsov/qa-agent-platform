@@ -15,9 +15,9 @@ public final class PushQualityFailure extends RuntimeException {
     }
 
     public PushQualityFailure(
-            FailureKind kind,
-            String reason,
-            Throwable cause
+        FailureKind kind,
+        String reason,
+        Throwable cause
     ) {
         super(requireReason(reason), cause);
         this.kind = Objects.requireNonNull(kind, "kind");
@@ -30,7 +30,7 @@ public final class PushQualityFailure extends RuntimeException {
     private static String requireReason(String reason) {
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException(
-                    "Push Quality failure reason is required"
+                "Push Quality failure reason is required"
             );
         }
         return reason;

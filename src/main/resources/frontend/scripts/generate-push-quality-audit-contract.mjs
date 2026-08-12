@@ -130,7 +130,6 @@ const auditOperations = [
     ['GET', '/api/v1/push-evaluations/{runId}/score-explanation', 'getPushScoreExplanationV1'],
     ['GET', '/api/v1/push-evaluations/{runId}/rows/{rowId}/evaluations/{rowEvaluationId}/semantic-attempts/{stageAttemptId}/exchange', 'getPushSemanticExchangeV1'],
     ['GET', '/api/v1/push-evaluations/{runId}/export', 'downloadPushAnnotatedExportV1'],
-    ['GET', '/api/v1/push-evaluations/{runId}/export/structured-remediations', 'downloadPushStructuredRemediationsV1'],
     ['GET', '/api/v1/push-evaluations/{runId}/export/summary', 'downloadPushHumanSummaryV1'],
     ['POST', '/api/v1/push-evaluations/{runId}/exports', 'createPushCorrectedExportV1'],
     ['GET', '/api/v1/push-evaluations/{runId}/exports/{exportId}', 'getPushExportStatusV1'],
@@ -156,6 +155,7 @@ const evaluatorOperations = [
     ['GET', '/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/prompt', 'getPushEvaluatorPromptVersion'],
     ['PUT', '/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{versionId}/prompt', 'createPushEvaluatorPromptVersion'],
     ['POST', '/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/prompt', 'createInitialPushEvaluatorPromptVersion'],
+    ['POST', '/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/template-imports', 'importPushEvaluatorTemplateVersion'],
     ['PUT', '/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/labels/{label}', 'movePushEvaluatorPromptVersionLabel'],
     ['GET', '/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/usages', 'getPushEvaluatorUsages'],
     ['GET', '/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/versions/{policyVersion}', 'getPushEvaluatorVersion'],
@@ -235,7 +235,6 @@ const installAuditSchemas = (v1, audit) => {
         'TONE_SAFETY_CLASSIFY',
         'CONFIGURABLE_EVALUATOR_EXECUTE',
         'FINDING_VERIFY',
-        'REMEDIATION_PLAN',
     ];
 };
 
@@ -303,6 +302,9 @@ const installEvaluatorSchemas = v1 => {
             policyDigest: digest,
             evaluatorCode: {type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,119}$'},
             evaluatorVersionId: {type: 'string', format: 'uuid', nullable: true},
+            sourceTemplateVersionId: {
+                type: 'string', format: 'uuid', nullable: true,
+            },
             definitionDigest: digest,
         }),
         PushEvaluatorPromptModelBindingV1: objectSchema(
@@ -392,7 +394,7 @@ const installEvaluatorSchemas = v1 => {
             familyCode: {type: 'string', pattern: '^[A-Z][A-Z0-9_]{0,79}$'},
             taskType: enumSchema([
                 'CLAIM_EXTRACT', 'LANGUAGE_RELATION_EVALUATE',
-                'TONE_SAFETY_CLASSIFY', 'FINDING_VERIFY', 'REMEDIATION_PLAN',
+                'TONE_SAFETY_CLASSIFY', 'FINDING_VERIFY',
                 'CONFIGURABLE_EVALUATOR_EXECUTE',
             ]),
             definitionRevision: {type: 'integer', format: 'int64', minimum: 1},
@@ -402,8 +404,6 @@ const installEvaluatorSchemas = v1 => {
             sourceTemplateVersionId: {
                 type: 'string', format: 'uuid', nullable: true,
             },
-            source: enumSchema(['PACKAGED_BUILT_IN', 'STORED_VERSION']),
-            builtInVersion: {type: 'string', nullable: true},
             promptTemplate: {type: 'string', minLength: 1, maxLength: 4_000},
             promptDigest: digest,
             qualityState: enumSchema([
@@ -430,6 +430,12 @@ const installEvaluatorSchemas = v1 => {
             modelConfiguration: ref('PushEvaluatorPromptModelConfigurationV1'),
             runtimeConfiguration: ref('PushEvaluatorRuntimeConfigurationV1'),
         }, ['promptTemplate', 'modelBinding']),
+        ImportPushEvaluatorTemplateVersionRequestV1: objectSchema({
+            templateVersionId: {type: 'string', format: 'uuid'},
+            baseEvaluatorVersionId: {
+                type: 'string', format: 'uuid', nullable: true,
+            },
+        }, ['templateVersionId']),
         MovePushEvaluatorPromptVersionLabelRequestV1: objectSchema({
             versionId: {type: 'string', format: 'uuid'},
         }),
@@ -538,21 +544,6 @@ const installEvaluatorSchemas = v1 => {
             findingOwner: {type: 'string'},
             penaltyOwner: {type: 'string'},
         }),
-        PushEvaluatorRulePromptCardSummaryV1: objectSchema({
-            cardVersion: {type: 'string'},
-            cardDigest: digest,
-            promptCompilerVersion: {type: 'string'},
-            developmentExampleSetDigest: digest,
-            objective: {type: 'string'},
-            applicability: stringArray,
-            violationCriteria: stringArray,
-            compliantCriteria: stringArray,
-            exclusions: stringArray,
-            exceptions: stringArray,
-            requiredContext: stringArray,
-            missingContextOutcome: ref('PushEvaluatorMissingContextOutcomeV1'),
-            developmentExampleCount: {type: 'integer', minimum: 3, maximum: 5},
-        }),
         PushEvaluatorImplementationV1: objectSchema(
             {
                 mechanisms: {
@@ -562,7 +553,6 @@ const installEvaluatorSchemas = v1 => {
                 semanticTaskType: {type: 'string'},
                 promptView: {type: 'string'},
                 executableCodeExposed: {type: 'boolean', enum: [false]},
-                rulePromptCard: ref('PushEvaluatorRulePromptCardSummaryV1'),
             },
             [
                 'mechanisms', 'deterministicImplementationVersion',
@@ -1256,6 +1246,16 @@ const installEvaluatorPaths = v1 => {
                 status: '201',
             }),
         },
+        '/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/template-imports': {
+            post: operation({
+                operationId: 'importPushEvaluatorTemplateVersion',
+                tag: EVALUATOR_TAG,
+                parameters: [project, evaluatorCode, ifMatch, idempotency],
+                request: ref('ImportPushEvaluatorTemplateVersionRequestV1'),
+                response: ref('PushEvaluatorPromptVersionV1'),
+                status: '201',
+            }),
+        },
         '/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/labels/{label}': {
             put: operation({
                 operationId: 'movePushEvaluatorPromptVersionLabel',
@@ -1774,14 +1774,6 @@ const installAuditPaths = v1 => {
                 response: {type: 'string', format: 'binary'},
             }),
         },
-        '/api/v1/push-evaluations/{runId}/export/structured-remediations': {
-            get: operation({
-                operationId: 'downloadPushStructuredRemediationsV1',
-                tag: exports,
-                parameters: [runId, snapshot, ...filters],
-                response: {type: 'string', format: 'binary'},
-            }),
-        },
         '/api/v1/push-evaluations/{runId}/export/summary': {
             get: operation({
                 operationId: 'downloadPushHumanSummaryV1',
@@ -2037,6 +2029,7 @@ const removeRetiredPublicSurface = openApi => {
         'PushEvaluatorCalibrationStateV1',
         'PushEvaluatorDevelopmentCheckFailureCountV1',
         'PushEvaluatorDevelopmentCheckV1',
+        'PushEvaluatorRulePromptCardSummaryV1',
         'PushProfileEvaluationCode',
         'PushProfileTaskType',
         'PushProfileEvaluation',
@@ -2108,6 +2101,16 @@ const removeRetiredPublicSurface = openApi => {
                 'scorePolicyDigest',
             ].includes(name));
         score.required.splice(4, 0, 'scorePolicyVersion', 'scorePolicyDigest');
+        score.properties.weights = {
+            type: 'object',
+            minProperties: 1,
+            maxProperties: 128,
+            additionalProperties: {
+                type: 'integer',
+                minimum: 0,
+                maximum: 100,
+            },
+        };
     }
 
     const version = openApi.components.schemas.PushProfileVersion;
@@ -2176,6 +2179,9 @@ const main = async () => {
     // The canonical profile list belongs to push-quality-v1.json. Do not keep
     // the former audit-copy operation in this auxiliary contract.
     delete audit.paths['/api/v1/projects/{projectId}/push-evaluation-profiles'];
+    delete audit.paths[
+        '/api/v1/push-evaluations/{runId}/export/structured-remediations'
+    ];
     installAuditPaths(audit);
     renameProfileBuilderOperationIdsToV1(audit);
     Object.values(audit.paths).forEach(pathItem =>

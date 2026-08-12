@@ -100,10 +100,6 @@ class PushSemanticRubricRegistryTest {
                 SemanticTaskType.FINDING_VERIFY
         ).allowedOutputConcepts()).contains("VERIFICATION_STATUS")
                 .doesNotContain("ACTION_CODE");
-        assertThat(registry.require(
-                SemanticTaskType.REMEDIATION_PLAN
-        ).allowedOutputConcepts()).contains("ACTION_CODE")
-                .doesNotContain("EXACT_EXCERPT", "VERIFICATION_STATUS");
     }
 
     @Test

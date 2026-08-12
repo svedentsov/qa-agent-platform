@@ -26,24 +26,24 @@ import java.util.UUID;
 public interface PushSemanticArtifactLifecyclePort {
 
     Mono<ArtifactReservation> reserve(
-            SemanticArtifactCoordinate coordinate,
-            UUID metadataId,
-            Duration writeLease
+        SemanticArtifactCoordinate coordinate,
+        UUID metadataId,
+        Duration writeLease
     );
 
     Mono<BatchMetadataWriteResult> commitBatch(
-            ArtifactReservation reservation,
-            PersistedSemanticBatch batch
+        ArtifactReservation reservation,
+        PersistedSemanticBatch batch
     );
 
     Mono<StageMetadataWriteResult> commitStageResult(
-            ArtifactReservation reservation,
-            PersistedSemanticStageResult result
+        ArtifactReservation reservation,
+        PersistedSemanticStageResult result
     );
 
     Mono<ArtifactDeleteClaim> claimCompensation(
-            ArtifactReservation reservation,
-            Optional<StoredSemanticArtifact> stored
+        ArtifactReservation reservation,
+        Optional<StoredSemanticArtifact> stored
     );
 
     Mono<Boolean> completeDeleteClaim(ArtifactDeleteClaim claim);
@@ -55,28 +55,28 @@ public interface PushSemanticArtifactLifecyclePort {
     Mono<Boolean> finalizeClaimed(ClaimedWork work);
 
     Mono<OrphanScanClaim> claimOrphanScan(
-            String leaseOwner,
-            Duration leaseDuration
+        String leaseOwner,
+        Duration leaseDuration
     );
 
     Mono<ArtifactDeleteClaim> fenceOrphan(
-            OrphanScanClaim scanClaim,
-            SemanticArtifactOrphanCandidate candidate
+        OrphanScanClaim scanClaim,
+        SemanticArtifactOrphanCandidate candidate
     );
 
     Mono<Boolean> checkpointOrphanScan(
-            OrphanScanClaim claim,
-            SemanticArtifactOrphanCursor nextExclusive
+        OrphanScanClaim claim,
+        SemanticArtifactOrphanCursor nextExclusive
     );
 
     Mono<Boolean> releaseOrphanScan(OrphanScanClaim claim);
 
     record ArtifactReservation(
-            SemanticArtifactCoordinate coordinate,
-            UUID metadataId,
-            UUID writeToken,
-            Instant leaseExpiresAt,
-            boolean replay
+        SemanticArtifactCoordinate coordinate,
+        UUID metadataId,
+        UUID writeToken,
+        Instant leaseExpiresAt,
+        boolean replay
     ) {
 
         public ArtifactReservation {
@@ -85,7 +85,7 @@ public interface PushSemanticArtifactLifecyclePort {
             if (replay) {
                 if (writeToken != null || leaseExpiresAt != null) {
                     throw new IllegalArgumentException(
-                            "Replay reservation cannot own a write lease"
+                        "Replay reservation cannot own a write lease"
                     );
                 }
             } else {
@@ -96,60 +96,60 @@ public interface PushSemanticArtifactLifecyclePort {
     }
 
     record ArtifactDeleteClaim(
-            SemanticArtifactPathCoordinate coordinate,
-            UUID deleteToken,
-            Instant databaseObservedAt
+        SemanticArtifactPathCoordinate coordinate,
+        UUID deleteToken,
+        Instant databaseObservedAt
     ) {
 
         public ArtifactDeleteClaim {
             Objects.requireNonNull(coordinate, "coordinate");
             Objects.requireNonNull(deleteToken, "deleteToken");
             Objects.requireNonNull(
-                    databaseObservedAt,
-                    "databaseObservedAt"
+                databaseObservedAt,
+                "databaseObservedAt"
             );
         }
     }
 
     record RetentionCleanupTarget(
-            SemanticArtifactPathCoordinate coordinate,
-            Instant databaseObservedAt
+        SemanticArtifactPathCoordinate coordinate,
+        Instant databaseObservedAt
     ) {
 
         public RetentionCleanupTarget {
             Objects.requireNonNull(coordinate, "coordinate");
             Objects.requireNonNull(
-                    databaseObservedAt,
-                    "databaseObservedAt"
+                databaseObservedAt,
+                "databaseObservedAt"
             );
         }
     }
 
     record OrphanScanClaim(
-            String leaseOwner,
-            UUID leaseToken,
-            Instant leaseExpiresAt,
-            Instant databaseObservedAt,
-            SemanticArtifactOrphanCursor afterExclusive
+        String leaseOwner,
+        UUID leaseToken,
+        Instant leaseExpiresAt,
+        Instant databaseObservedAt,
+        SemanticArtifactOrphanCursor afterExclusive
     ) {
 
         public OrphanScanClaim {
             if (leaseOwner == null
-                    || leaseOwner.isBlank()
-                    || leaseOwner.length() > 160) {
+                || leaseOwner.isBlank()
+                || leaseOwner.length() > 160) {
                 throw new IllegalArgumentException(
-                        "Semantic orphan leaseOwner is required and bounded"
+                    "Semantic orphan leaseOwner is required and bounded"
                 );
             }
             Objects.requireNonNull(leaseToken, "leaseToken");
             Objects.requireNonNull(leaseExpiresAt, "leaseExpiresAt");
             Objects.requireNonNull(
-                    databaseObservedAt,
-                    "databaseObservedAt"
+                databaseObservedAt,
+                "databaseObservedAt"
             );
             if (!leaseExpiresAt.isAfter(databaseObservedAt)) {
                 throw new IllegalArgumentException(
-                        "Semantic orphan scan lease must be live"
+                    "Semantic orphan scan lease must be live"
                 );
             }
         }

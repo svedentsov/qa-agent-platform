@@ -106,7 +106,6 @@ const MACHINE_VALUE_LABELS: Record<string, string> = {
   TONE_SAFETY_CLASSIFY: 'Проверка тона и безопасности',
   CONFIGURABLE_EVALUATOR_EXECUTE: 'Настраиваемая проверка',
   FINDING_VERIFY: 'Проверка найденного нарушения',
-  REMEDIATION_PLAN: 'Подготовка плана исправления',
   COMPLIANT: 'Соответствует правилу',
   MINOR_DEVIATION: 'Небольшое отклонение',
   MAJOR_DEVIATION: 'Существенное отклонение',
@@ -210,10 +209,6 @@ const REASON_LABELS: Record<string, string> = {
     'Семантическая проверка не завершена',
   HISTORICAL_PROMPT_VERSION_UNAVAILABLE:
     'Точный текст этой исторической версии промпта недоступен; текущий шаблон вместо него не показывается',
-  CONFLICTING_REMEDIATIONS:
-    'Предложенные исправления противоречат друг другу',
-  NO_ACTION_REQUIRED:
-    'Исправление не требуется',
 };
 
 const OPERATIONAL_GROUP_LABELS: Record<string, string> = {

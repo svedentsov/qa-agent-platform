@@ -3,11 +3,6 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.svedentsov.qa.pushquality.application.PushExportFailure;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.DiagnosticContext;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.ErrorType;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Operation;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Stage;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.TelemetryStatus;
 import com.svedentsov.qa.pushquality.application.PushRetentionFailure;
 import com.svedentsov.qa.pushquality.domain.PushCsvContractException;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageFailure;
@@ -34,10 +29,10 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @Component
 public final class PushQualitySafeTelemetry
-        implements PushQualityTelemetryPort {
+    implements PushQualityTelemetryPort {
 
     private static final Logger LOGGER =
-            LoggerFactory.getLogger(PushQualitySafeTelemetry.class);
+        LoggerFactory.getLogger(PushQualitySafeTelemetry.class);
 
     private final ObservationRegistry registry;
 
@@ -55,9 +50,9 @@ public final class PushQualitySafeTelemetry
     }
 
     public <T> Mono<T> observe(
-            Operation operation,
-            DiagnosticContext diagnostic,
-            Mono<T> work
+        Operation operation,
+        DiagnosticContext diagnostic,
+        Mono<T> work
     ) {
         Objects.requireNonNull(operation, "operation");
         Objects.requireNonNull(diagnostic, "diagnostic");
@@ -67,62 +62,62 @@ public final class PushQualitySafeTelemetry
         }
         return Mono.deferContextual(contextView -> {
             Observation parent = contextView.getOrDefault(
-                    ObservationThreadLocalAccessor.KEY,
-                    null
+                ObservationThreadLocalAccessor.KEY,
+                null
             );
             Lifecycle lifecycle = start(operation, diagnostic, parent);
             return effective
-                    .doOnError(lifecycle::error)
-                    .contextWrite(context -> context.put(
-                            ObservationThreadLocalAccessor.KEY,
-                            lifecycle.observation
-                    ))
-                    .doFinally(lifecycle::finish);
+                .doOnError(lifecycle::error)
+                .contextWrite(context -> context.put(
+                    ObservationThreadLocalAccessor.KEY,
+                    lifecycle.observation
+                ))
+                .doFinally(lifecycle::finish);
         });
     }
 
     private Lifecycle start(
-            Operation operation,
-            DiagnosticContext diagnostic,
-            Observation parent
+        Operation operation,
+        DiagnosticContext diagnostic,
+        Observation parent
     ) {
         Observation observation = Observation.createNotStarted(
-                        "pushquality.lifecycle",
-                        registry
-                )
-                .contextualName("pushquality " + operation.tag())
-                .lowCardinalityKeyValue("operation", operation.tag())
-                .lowCardinalityKeyValue(
-                        "stage",
-                        diagnostic.stage().tag()
-                );
+                "pushquality.lifecycle",
+                registry
+            )
+            .contextualName("pushquality " + operation.tag())
+            .lowCardinalityKeyValue("operation", operation.tag())
+            .lowCardinalityKeyValue(
+                "stage",
+                diagnostic.stage().tag()
+            );
         if (parent != null) {
             observation.parentObservation(parent);
         }
         observation.highCardinalityKeyValue(
-                "correlation.id",
-                diagnostic.correlationId().toString()
+            "correlation.id",
+            diagnostic.correlationId().toString()
         );
         if (diagnostic.runId() != null) {
             observation.highCardinalityKeyValue(
-                    "run.id",
-                    diagnostic.runId().toString()
+                "run.id",
+                diagnostic.runId().toString()
             );
         }
         if (diagnostic.projectId() != null) {
             observation.highCardinalityKeyValue(
-                    "project.id",
-                    diagnostic.projectId().toString()
+                "project.id",
+                diagnostic.projectId().toString()
             );
         }
         observation.highCardinalityKeyValue(
-                "profile.version",
-                Integer.toString(diagnostic.profileVersion())
+            "profile.version",
+            Integer.toString(diagnostic.profileVersion())
         );
         return new Lifecycle(
-                operation,
-                diagnostic,
-                observation.start()
+            operation,
+            diagnostic,
+            observation.start()
         );
     }
 
@@ -132,13 +127,13 @@ public final class PushQualitySafeTelemetry
         private final DiagnosticContext diagnostic;
         private final Observation observation;
         private final AtomicReference<ErrorType> error =
-                new AtomicReference<>(ErrorType.NONE);
+            new AtomicReference<>(ErrorType.NONE);
         private final AtomicBoolean finished = new AtomicBoolean();
 
         private Lifecycle(
-                Operation operation,
-                DiagnosticContext diagnostic,
-                Observation observation
+            Operation operation,
+            DiagnosticContext diagnostic,
+            Observation observation
         ) {
             this.operation = operation;
             this.diagnostic = diagnostic;
@@ -156,17 +151,17 @@ public final class PushQualitySafeTelemetry
                 return;
             }
             TelemetryStatus status = signalType == SignalType.CANCEL
-                    ? TelemetryStatus.CANCELLED
-                    : error.get() == ErrorType.NONE
-                    ? TelemetryStatus.SUCCESS
-                    : TelemetryStatus.FAILURE;
+                ? TelemetryStatus.CANCELLED
+                : error.get() == ErrorType.NONE
+                  ? TelemetryStatus.SUCCESS
+                  : TelemetryStatus.FAILURE;
             observation.lowCardinalityKeyValue(
-                    "status",
-                    status.name()
+                "status",
+                status.name()
             );
             observation.lowCardinalityKeyValue(
-                    "error.type",
-                    error.get().name()
+                "error.type",
+                error.get().name()
             );
             observation.stop();
             safeLog(operation, diagnostic, status, error.get());
@@ -174,46 +169,46 @@ public final class PushQualitySafeTelemetry
     }
 
     private static void safeLog(
-            Operation operation,
-            DiagnosticContext context,
-            TelemetryStatus status,
-            ErrorType errorType
+        Operation operation,
+        DiagnosticContext context,
+        TelemetryStatus status,
+        ErrorType errorType
     ) {
         String runId = context.runId() == null
-                ? "NONE"
-                : context.runId().toString();
+            ? "NONE"
+            : context.runId().toString();
         String projectId = context.projectId() == null
-                ? "NONE"
-                : context.projectId().toString();
+            ? "NONE"
+            : context.projectId().toString();
         if (status == TelemetryStatus.FAILURE) {
             LOGGER.warn(
-                    "Push Quality operation failed "
-                            + "correlation_id={} run_id={} project_id={} "
-                            + "profile_version={} stage={} operation={} "
-                            + "error_type={}",
-                    context.correlationId(),
-                    runId,
-                    projectId,
-                    context.profileVersion(),
-                    context.stage().tag(),
-                    operation.tag(),
-                    errorType
-            );
-            return;
-        }
-        LOGGER.debug(
-                "Push Quality operation finished "
-                        + "correlation_id={} run_id={} project_id={} "
-                        + "profile_version={} stage={} operation={} "
-                        + "status={} error_type={}",
+                "Push Quality operation failed "
+                    + "correlation_id={} run_id={} project_id={} "
+                    + "profile_version={} stage={} operation={} "
+                    + "error_type={}",
                 context.correlationId(),
                 runId,
                 projectId,
                 context.profileVersion(),
                 context.stage().tag(),
                 operation.tag(),
-                status,
                 errorType
+            );
+            return;
+        }
+        LOGGER.debug(
+            "Push Quality operation finished "
+                + "correlation_id={} run_id={} project_id={} "
+                + "profile_version={} stage={} operation={} "
+                + "status={} error_type={}",
+            context.correlationId(),
+            runId,
+            projectId,
+            context.profileVersion(),
+            context.stage().tag(),
+            operation.tag(),
+            status,
+            errorType
         );
     }
 
@@ -251,15 +246,15 @@ public final class PushQualitySafeTelemetry
             return ErrorType.DATABASE;
         }
         if (error instanceof StageFailure stage
-                && stage.failureCode().contains("LEASE")) {
+            && stage.failureCode().contains("LEASE")) {
             return ErrorType.LEASE;
         }
         if (error instanceof PushRetentionFailure retention
-                && retention.failureCode().contains("LEASE")) {
+            && retention.failureCode().contains("LEASE")) {
             return ErrorType.LEASE;
         }
         if (error instanceof PushExportFailure export
-                && export.failureCode().contains("LEASE")) {
+            && export.failureCode().contains("LEASE")) {
             return ErrorType.LEASE;
         }
         if (error instanceof java.io.IOException) {
@@ -269,7 +264,7 @@ public final class PushQualitySafeTelemetry
     }
 
     private static final class SafeObservationFailure
-            extends RuntimeException {
+        extends RuntimeException {
 
         private SafeObservationFailure(ErrorType errorType) {
             super("PUSH_QUALITY_" + errorType.name(), null, false, false);

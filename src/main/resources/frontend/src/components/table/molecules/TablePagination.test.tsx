@@ -72,11 +72,11 @@ describe('TablePagination', () => {
     );
 
     expect(screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 60-68 из 68 строк показано',
+      name: 'Изменить количество отображаемых строк: 61–68 из 68 строк показано',
     })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 60-68 из 68 строк показано',
+      name: 'Изменить количество отображаемых строк: 61–68 из 68 строк показано',
     }));
     expect(screen.getByRole('menu')).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: '20 строк' })).toBeNull();
@@ -104,7 +104,7 @@ describe('TablePagination', () => {
     );
 
     fireEvent.click(screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 0-20 из 68 строк показано',
+      name: 'Изменить количество отображаемых строк: 1–20 из 68 строк показано',
     }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Все строки' }));
     expect(onPageSizeChange).toHaveBeenLastCalledWith(68);
@@ -127,7 +127,7 @@ describe('TablePagination', () => {
     );
 
     fireEvent.click(screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 0-200 из 500 строк показано',
+      name: 'Изменить количество отображаемых строк: 1–200 из 500 строк показано',
     }));
 
     expect(screen.queryByRole('menuitem', { name: 'Все строки' })).toBeNull();

@@ -423,7 +423,6 @@ class PushEvaluationAggregatorTest {
                         0,
                         "a".repeat(64)
                 )),
-                "REVIEW_CONTENT",
                 Map.of()
         );
     }

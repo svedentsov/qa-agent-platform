@@ -13,8 +13,7 @@ import java.util.Objects;
  */
 public final class PushSemanticJudgeSecurityContracts {
 
-    public static final String POLICY_VERSION =
-            "push-semantic-judge-security-v1";
+    public static final String POLICY_VERSION = "push-semantic-judge-security-v1";
 
     private PushSemanticJudgeSecurityContracts() {
     }
@@ -52,149 +51,149 @@ public final class PushSemanticJudgeSecurityContracts {
     }
 
     public record JudgeSecurityPolicy(
-            String policyVersion,
-            SemanticTaskType taskType,
-            InputTrust inputTrust,
-            InstructionBoundary instructionBoundary,
-            ToolMode toolMode,
-            OutputAuthority outputAuthority,
-            ContinuationMode continuationMode,
-            ProviderStorage providerStorage,
-            ReasoningRetention reasoningRetention,
-            ViolationDisposition violationDisposition,
-            String policyDigest
+        String policyVersion,
+        SemanticTaskType taskType,
+        InputTrust inputTrust,
+        InstructionBoundary instructionBoundary,
+        ToolMode toolMode,
+        OutputAuthority outputAuthority,
+        ContinuationMode continuationMode,
+        ProviderStorage providerStorage,
+        ReasoningRetention reasoningRetention,
+        ViolationDisposition violationDisposition,
+        String policyDigest
     ) {
 
         public JudgeSecurityPolicy {
             if (!POLICY_VERSION.equals(policyVersion)) {
                 throw new IllegalArgumentException(
-                        "unsupported semantic judge security policy"
+                    "unsupported semantic judge security policy"
                 );
             }
             taskType = Objects.requireNonNull(taskType, "taskType");
             inputTrust = require(
-                    inputTrust,
-                    InputTrust.UNTRUSTED_DATA,
-                    "inputTrust"
+                inputTrust,
+                InputTrust.UNTRUSTED_DATA,
+                "inputTrust"
             );
             instructionBoundary = require(
-                    instructionBoundary,
-                    InstructionBoundary
-                            .SERVER_RUBRIC_SEPARATE_FROM_UNTRUSTED_DATA,
-                    "instructionBoundary"
+                instructionBoundary,
+                InstructionBoundary
+                    .SERVER_RUBRIC_SEPARATE_FROM_UNTRUSTED_DATA,
+                "instructionBoundary"
             );
             toolMode = require(
-                    toolMode,
-                    ToolMode.DISABLED,
-                    "toolMode"
+                toolMode,
+                ToolMode.DISABLED,
+                "toolMode"
             );
             outputAuthority = require(
-                    outputAuthority,
-                    OutputAuthority.EXACT_TASK_SCHEMA_ONLY,
-                    "outputAuthority"
+                outputAuthority,
+                OutputAuthority.EXACT_TASK_SCHEMA_ONLY,
+                "outputAuthority"
             );
             continuationMode = require(
-                    continuationMode,
-                    ContinuationMode.DISABLED,
-                    "continuationMode"
+                continuationMode,
+                ContinuationMode.DISABLED,
+                "continuationMode"
             );
             providerStorage = require(
-                    providerStorage,
-                    ProviderStorage.DISABLED,
-                    "providerStorage"
+                providerStorage,
+                ProviderStorage.DISABLED,
+                "providerStorage"
             );
             reasoningRetention = require(
-                    reasoningRetention,
-                    ReasoningRetention
-                            .DISCARD_BEFORE_LOGGING_OR_PERSISTENCE,
-                    "reasoningRetention"
+                reasoningRetention,
+                ReasoningRetention
+                    .DISCARD_BEFORE_LOGGING_OR_PERSISTENCE,
+                "reasoningRetention"
             );
             violationDisposition = require(
-                    violationDisposition,
-                    ViolationDisposition.REJECT_NO_RETRY,
-                    "violationDisposition"
+                violationDisposition,
+                ViolationDisposition.REJECT_NO_RETRY,
+                "violationDisposition"
             );
             String expected = digest(
-                    policyVersion,
-                    taskType,
-                    inputTrust,
-                    instructionBoundary,
-                    toolMode,
-                    outputAuthority,
-                    continuationMode,
-                    providerStorage,
-                    reasoningRetention,
-                    violationDisposition
+                policyVersion,
+                taskType,
+                inputTrust,
+                instructionBoundary,
+                toolMode,
+                outputAuthority,
+                continuationMode,
+                providerStorage,
+                reasoningRetention,
+                violationDisposition
             );
             if (!expected.equals(policyDigest)) {
                 throw new IllegalArgumentException(
-                        "semantic judge security policy digest mismatch"
+                    "semantic judge security policy digest mismatch"
                 );
             }
         }
 
         public static JudgeSecurityPolicy create(
-                SemanticTaskType taskType
+            SemanticTaskType taskType
         ) {
             SemanticTaskType requiredTask = Objects.requireNonNull(
-                    taskType,
-                    "taskType"
+                taskType,
+                "taskType"
             );
             return new JudgeSecurityPolicy(
+                POLICY_VERSION,
+                requiredTask,
+                InputTrust.UNTRUSTED_DATA,
+                InstructionBoundary
+                    .SERVER_RUBRIC_SEPARATE_FROM_UNTRUSTED_DATA,
+                ToolMode.DISABLED,
+                OutputAuthority.EXACT_TASK_SCHEMA_ONLY,
+                ContinuationMode.DISABLED,
+                ProviderStorage.DISABLED,
+                ReasoningRetention
+                    .DISCARD_BEFORE_LOGGING_OR_PERSISTENCE,
+                ViolationDisposition.REJECT_NO_RETRY,
+                digest(
                     POLICY_VERSION,
                     requiredTask,
                     InputTrust.UNTRUSTED_DATA,
                     InstructionBoundary
-                            .SERVER_RUBRIC_SEPARATE_FROM_UNTRUSTED_DATA,
+                        .SERVER_RUBRIC_SEPARATE_FROM_UNTRUSTED_DATA,
                     ToolMode.DISABLED,
                     OutputAuthority.EXACT_TASK_SCHEMA_ONLY,
                     ContinuationMode.DISABLED,
                     ProviderStorage.DISABLED,
                     ReasoningRetention
-                            .DISCARD_BEFORE_LOGGING_OR_PERSISTENCE,
-                    ViolationDisposition.REJECT_NO_RETRY,
-                    digest(
-                            POLICY_VERSION,
-                            requiredTask,
-                            InputTrust.UNTRUSTED_DATA,
-                            InstructionBoundary
-                                    .SERVER_RUBRIC_SEPARATE_FROM_UNTRUSTED_DATA,
-                            ToolMode.DISABLED,
-                            OutputAuthority.EXACT_TASK_SCHEMA_ONLY,
-                            ContinuationMode.DISABLED,
-                            ProviderStorage.DISABLED,
-                            ReasoningRetention
-                                    .DISCARD_BEFORE_LOGGING_OR_PERSISTENCE,
-                            ViolationDisposition.REJECT_NO_RETRY
-                    )
+                        .DISCARD_BEFORE_LOGGING_OR_PERSISTENCE,
+                    ViolationDisposition.REJECT_NO_RETRY
+                )
             );
         }
     }
 
     private static <T> T require(
-            T actual,
-            T expected,
-            String field
+        T actual,
+        T expected,
+        String field
     ) {
         if (actual != expected) {
             throw new IllegalArgumentException(
-                    field + " violates the semantic judge security policy"
+                field + " violates the semantic judge security policy"
             );
         }
         return actual;
     }
 
     private static String digest(
-            String policyVersion,
-            SemanticTaskType taskType,
-            InputTrust inputTrust,
-            InstructionBoundary instructionBoundary,
-            ToolMode toolMode,
-            OutputAuthority outputAuthority,
-            ContinuationMode continuationMode,
-            ProviderStorage providerStorage,
-            ReasoningRetention reasoningRetention,
-            ViolationDisposition violationDisposition
+        String policyVersion,
+        SemanticTaskType taskType,
+        InputTrust inputTrust,
+        InstructionBoundary instructionBoundary,
+        ToolMode toolMode,
+        OutputAuthority outputAuthority,
+        ContinuationMode continuationMode,
+        ProviderStorage providerStorage,
+        ReasoningRetention reasoningRetention,
+        ViolationDisposition violationDisposition
     ) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -211,20 +210,20 @@ public final class PushSemanticJudgeSecurityContracts {
             return HexFormat.of().formatHex(digest.digest());
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not fingerprint semantic judge security policy",
-                    exception
+                "Could not fingerprint semantic judge security policy",
+                exception
             );
         }
     }
 
     private static void update(
-            MessageDigest digest,
-            String value
+        MessageDigest digest,
+        String value
     ) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         digest.update(ByteBuffer.allocate(Integer.BYTES)
-                .putInt(bytes.length)
-                .array());
+            .putInt(bytes.length)
+            .array());
         digest.update(bytes);
     }
 }

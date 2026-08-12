@@ -52,13 +52,13 @@ public final class PushSemanticClusteringService {
     private final PushSemanticDuplicateAnalyzer analyzer;
 
     public PushSemanticClusteringService(
-            PushArtifactStorePort artifacts,
-            PushCsvParserPort parser,
-            PushEvaluationContextReader evaluations,
-            PushSemanticClusteringRepository repository,
-            PushSemanticClusteringProfileResolver profiles,
-            PushSemanticEmbeddingPort embeddings,
-            PushSemanticDuplicateAnalyzer analyzer
+        PushArtifactStorePort artifacts,
+        PushCsvParserPort parser,
+        PushEvaluationContextReader evaluations,
+        PushSemanticClusteringRepository repository,
+        PushSemanticClusteringProfileResolver profiles,
+        PushSemanticEmbeddingPort embeddings,
+        PushSemanticDuplicateAnalyzer analyzer
     ) {
         this.artifacts = artifacts;
         this.parser = parser;
@@ -71,28 +71,28 @@ public final class PushSemanticClusteringService {
 
     public Mono<ClusteringOutcome> ensureCompleted(ClaimedJob job) {
         return repository.findReceipt(job.projectId(), job.runId())
-                .flatMap(receipt -> receipt.status()
-                        == ClusteringStatus.RUNNING
-                        ? resume(job)
-                        : Mono.just(ClusteringOutcome.of(receipt)))
-                .switchIfEmpty(resume(job));
+            .flatMap(receipt -> receipt.status()
+                == ClusteringStatus.RUNNING
+                ? resume(job)
+                : Mono.just(ClusteringOutcome.of(receipt)))
+            .switchIfEmpty(resume(job));
     }
 
     private Mono<ClusteringOutcome> resume(ClaimedJob job) {
         return repository.loadProfileDocument(
-                        job.projectId(),
-                        job.runId()
-                )
-                .switchIfEmpty(Mono.error(new StageFailure(
-                        "SEMANTIC_CLUSTERING_PROFILE_NOT_FOUND",
-                        false
-                )))
-                .flatMap(document -> resolveAndRun(job, document));
+                job.projectId(),
+                job.runId()
+            )
+            .switchIfEmpty(Mono.error(new StageFailure(
+                "SEMANTIC_CLUSTERING_PROFILE_NOT_FOUND",
+                false
+            )))
+            .flatMap(document -> resolveAndRun(job, document));
     }
 
     private Mono<ClusteringOutcome> resolveAndRun(
-            ClaimedJob job,
-            ProfileDocument document
+        ClaimedJob job,
+        ProfileDocument document
     ) {
         final Optional<RuntimeProfile> resolved;
         try {
@@ -100,253 +100,253 @@ public final class PushSemanticClusteringService {
             resolved.ifPresent(profiles::validateCanonicalAlgorithm);
         } catch (RuntimeException invalidProfile) {
             return repository.fail(
-                            document,
-                            null,
-                            "SEMANTIC_CLUSTERING_PROFILE_INVALID",
-                            0,
-                            0,
-                            Map.of(
-                                    "SEMANTIC_CLUSTERING_PROFILE_INVALID",
-                                    1L
-                            )
+                    document,
+                    null,
+                    "SEMANTIC_CLUSTERING_PROFILE_INVALID",
+                    0,
+                    0,
+                    Map.of(
+                        "SEMANTIC_CLUSTERING_PROFILE_INVALID",
+                        1L
                     )
-                    .map(ClusteringOutcome::of);
+                )
+                .map(ClusteringOutcome::of);
         }
         if (resolved.isEmpty()) {
             return repository.recordNotConfigured(document)
-                    .map(ClusteringOutcome::of);
+                .map(ClusteringOutcome::of);
         }
         RuntimeProfile profile = resolved.orElseThrow();
         ClusteringStart start = new ClusteringStart(
-                document.projectId(),
-                document.runId(),
-                document.configFingerprint(),
-                profile,
-                document.inputFingerprint(),
-                document.totalRows(),
-                document.retentionDeadline()
+            document.projectId(),
+            document.runId(),
+            document.configFingerprint(),
+            profile,
+            document.inputFingerprint(),
+            document.totalRows(),
+            document.retentionDeadline()
         );
         ClusteringProgress progress = new ClusteringProgress();
         return repository.start(start)
-                .then(embeddings.verifyRuntime(profile))
-                .then(loadInputs(job, start, progress))
-                .flatMap(memberships -> analyzeAndPersist(
-                        start,
-                        memberships
-                ))
-                .map(ClusteringOutcome::of)
-                .onErrorResume(error -> repository.fail(
-                                document,
-                                start,
-                                failureCode(error),
-                                progress.eligibleRows,
-                                progress.embeddedRows,
-                                Map.of(failureCode(error), 1L)
-                        )
-                        .map(ClusteringOutcome::of));
+            .then(embeddings.verifyRuntime(profile))
+            .then(loadInputs(job, start, progress))
+            .flatMap(memberships -> analyzeAndPersist(
+                start,
+                memberships
+            ))
+            .map(ClusteringOutcome::of)
+            .onErrorResume(error -> repository.fail(
+                    document,
+                    start,
+                    failureCode(error),
+                    progress.eligibleRows,
+                    progress.embeddedRows,
+                    Map.of(failureCode(error), 1L)
+                )
+                .map(ClusteringOutcome::of));
     }
 
     private Mono<List<ContentMembership>> loadInputs(
-            ClaimedJob job,
-            ClusteringStart start,
-            ClusteringProgress progress
+        ClaimedJob job,
+        ClusteringStart start,
+        ClusteringProgress progress
     ) {
         return Mono.zip(
-                        evaluations.loadAggregationContext(
-                                        job.projectId(),
-                                        job.runId()
-                                )
-                                .switchIfEmpty(Mono.error(
-                                        new IllegalStateException(
-                                                "SEMANTIC_CLUSTERING_CONTEXT_NOT_FOUND"
-                                        )
-                                )),
-                        evaluations.loadCorpusRows(
-                                job.projectId(),
-                                job.runId()
-                        ),
-                        repository.loadEmbeddedContentHashes(start),
-                        loadSelectedContent(start)
-                )
-                .flatMap(tuple -> {
-                    EvaluationContext context = tuple.getT1();
-                    List<CorpusRow> corpus = tuple.getT2();
-                    if (corpus.size() != start.totalRows()
-                            || context.expectedRows()
-                            != start.totalRows()) {
-                        return Mono.error(new IllegalStateException(
-                                "SEMANTIC_CLUSTERING_CORPUS_INCOMPLETE"
-                        ));
-                    }
-                    return embedSource(
-                            start,
-                            context,
-                            corpus,
-                            tuple.getT3(),
-                            tuple.getT4(),
-                            progress
-                    );
-                })
-                .then(repository.loadContentMemberships(start))
-                .flatMap(memberships -> rowCount(memberships)
-                        == start.totalRows()
-                        ? Mono.just(memberships)
-                        : Mono.error(new IllegalStateException(
-                                "SEMANTIC_CLUSTERING_EMBEDDING_COVERAGE_MISMATCH"
-                        )));
+                evaluations.loadAggregationContext(
+                        job.projectId(),
+                        job.runId()
+                    )
+                    .switchIfEmpty(Mono.error(
+                        new IllegalStateException(
+                            "SEMANTIC_CLUSTERING_CONTEXT_NOT_FOUND"
+                        )
+                    )),
+                evaluations.loadCorpusRows(
+                    job.projectId(),
+                    job.runId()
+                ),
+                repository.loadEmbeddedContentHashes(start),
+                loadSelectedContent(start)
+            )
+            .flatMap(tuple -> {
+                EvaluationContext context = tuple.getT1();
+                List<CorpusRow> corpus = tuple.getT2();
+                if (corpus.size() != start.totalRows()
+                    || context.expectedRows()
+                    != start.totalRows()) {
+                    return Mono.error(new IllegalStateException(
+                        "SEMANTIC_CLUSTERING_CORPUS_INCOMPLETE"
+                    ));
+                }
+                return embedSource(
+                    start,
+                    context,
+                    corpus,
+                    tuple.getT3(),
+                    tuple.getT4(),
+                    progress
+                );
+            })
+            .then(repository.loadContentMemberships(start))
+            .flatMap(memberships -> rowCount(memberships)
+                == start.totalRows()
+                ? Mono.just(memberships)
+                : Mono.error(new IllegalStateException(
+                "SEMANTIC_CLUSTERING_EMBEDDING_COVERAGE_MISMATCH"
+            )));
     }
 
     private Mono<ClusteringReceipt> analyzeAndPersist(
-            ClusteringStart start,
-            List<ContentMembership> memberships
+        ClusteringStart start,
+        List<ContentMembership> memberships
     ) {
         List<ContentReference> references = memberships.stream()
-                .map(membership -> new ContentReference(
-                        membership.contentHash(),
-                        membership.rows()
-                ))
-                .toList();
+            .map(membership -> new ContentReference(
+                membership.contentHash(),
+                membership.rows()
+            ))
+            .toList();
         SemanticDuplicateRequest request =
-                new SemanticDuplicateRequest(
-                        start.projectId(),
-                        start.runId(),
-                        start.configFingerprint(),
-                        start.inputFingerprint(),
-                        start.profile().analyzerProfile(),
-                        start.profile().candidatePageSize(),
-                        references
-                );
+            new SemanticDuplicateRequest(
+                start.projectId(),
+                start.runId(),
+                start.configFingerprint(),
+                start.inputFingerprint(),
+                start.profile().analyzerProfile(),
+                start.profile().candidatePageSize(),
+                references
+            );
         return analyzer.analyze(request)
-                .flatMap(analysis -> repository.complete(
-                        start,
-                        analysis
-                ));
+            .flatMap(analysis -> repository.complete(
+                start,
+                analysis
+            ));
     }
 
     private Mono<Void> embedSource(
-            ClusteringStart start,
-            EvaluationContext context,
-            List<CorpusRow> corpus,
-            Set<String> existingHashes,
-            Optional<NormalizedContent> selectedContent,
-            ClusteringProgress progress
+        ClusteringStart start,
+        EvaluationContext context,
+        List<CorpusRow> corpus,
+        Set<String> existingHashes,
+        Optional<NormalizedContent> selectedContent,
+        ClusteringProgress progress
     ) {
         Map<Integer, CorpusRow> corpusByNumber = new HashMap<>();
         corpus.forEach(row -> corpusByNumber.put(
-                row.rowNumber(),
-                row
+            row.rowNumber(),
+            row
         ));
         EmbeddingAccumulator accumulator = new EmbeddingAccumulator(
-                start,
-                existingHashes,
-                progress
+            start,
+            existingHashes,
+            progress
         );
         AtomicBoolean correctionApplied = new AtomicBoolean();
         AtomicLong parsed = new AtomicLong();
         return parser.rows(
-                        artifacts.streamSource(
-                                start.projectId(),
-                                start.runId(),
-                                DefaultDataBufferFactory.sharedInstance
-                        ),
-                        context.columnMapping()
-                )
-                .materialize()
-                .concatMap(signal -> {
-                    if (signal.isOnError()) {
-                        return Mono.error(signal.getThrowable());
-                    }
-                    CsvRow row = signal.get();
-                    if (row == null) {
-                        return Mono.empty();
-                    }
-                    return Mono.defer(() -> {
-                        parsed.incrementAndGet();
-                        NormalizedContent content = content(
-                                context,
-                                row,
-                                selectedContent,
-                                correctionApplied
-                        );
-                        String contentHash =
-                                PushContentFingerprints
-                                        .normalizedContentHash(content);
-                        CorpusRow snapshot = corpusByNumber.get(
-                                Math.toIntExact(row.rowNumber())
-                        );
-                        if (snapshot == null
-                                || !snapshot.contentHash()
-                                .equals(contentHash)) {
-                            throw new IllegalStateException(
-                                    "SEMANTIC_CLUSTERING_SOURCE_"
-                                            + "SNAPSHOT_MISMATCH"
-                            );
-                        }
-                        progress.eligibleRows++;
-                        return accumulator.accept(contentHash, content);
-                    });
-                }, 1)
-                .then(Mono.defer(accumulator::flush))
-                .then(Mono.defer(() -> {
-                    if (parsed.get() != start.totalRows()
-                            || context.selectedCorrection() != null
-                            && !correctionApplied.get()) {
-                        return Mono.error(new IllegalStateException(
-                                "SEMANTIC_CLUSTERING_SOURCE_COVERAGE_MISMATCH"
-                        ));
-                    }
+                artifacts.streamSource(
+                    start.projectId(),
+                    start.runId(),
+                    DefaultDataBufferFactory.sharedInstance
+                ),
+                context.columnMapping()
+            )
+            .materialize()
+            .concatMap(signal -> {
+                if (signal.isOnError()) {
+                    return Mono.error(signal.getThrowable());
+                }
+                CsvRow row = signal.get();
+                if (row == null) {
                     return Mono.empty();
-                }));
+                }
+                return Mono.defer(() -> {
+                    parsed.incrementAndGet();
+                    NormalizedContent content = content(
+                        context,
+                        row,
+                        selectedContent,
+                        correctionApplied
+                    );
+                    String contentHash =
+                        PushContentFingerprints
+                            .normalizedContentHash(content);
+                    CorpusRow snapshot = corpusByNumber.get(
+                        Math.toIntExact(row.rowNumber())
+                    );
+                    if (snapshot == null
+                        || !snapshot.contentHash()
+                        .equals(contentHash)) {
+                        throw new IllegalStateException(
+                            "SEMANTIC_CLUSTERING_SOURCE_"
+                                + "SNAPSHOT_MISMATCH"
+                        );
+                    }
+                    progress.eligibleRows++;
+                    return accumulator.accept(contentHash, content);
+                });
+            }, 1)
+            .then(Mono.defer(accumulator::flush))
+            .then(Mono.defer(() -> {
+                if (parsed.get() != start.totalRows()
+                    || context.selectedCorrection() != null
+                    && !correctionApplied.get()) {
+                    return Mono.error(new IllegalStateException(
+                        "SEMANTIC_CLUSTERING_SOURCE_COVERAGE_MISMATCH"
+                    ));
+                }
+                return Mono.empty();
+            }));
     }
 
     private NormalizedContent content(
-            EvaluationContext context,
-            CsvRow row,
-            Optional<NormalizedContent> selectedContent,
-            AtomicBoolean correctionApplied
+        EvaluationContext context,
+        CsvRow row,
+        Optional<NormalizedContent> selectedContent,
+        AtomicBoolean correctionApplied
     ) {
         NormalizedContent content = new NormalizedContent(
-                Normalizer.normalize(
-                        row.title(),
-                        Normalizer.Form.NFC
-                ),
-                Normalizer.normalize(
-                        row.description(),
-                        Normalizer.Form.NFC
-                )
+            Normalizer.normalize(
+                row.title(),
+                Normalizer.Form.NFC
+            ),
+            Normalizer.normalize(
+                row.description(),
+                Normalizer.Form.NFC
+            )
         );
         SelectedCorrection correction = context.selectedCorrection();
         if (correction != null
-                && correction.rowNumber() == row.rowNumber()) {
+            && correction.rowNumber() == row.rowNumber()) {
             content = selectedContent.orElseThrow(() ->
-                    new IllegalStateException(
-                            "SEMANTIC_CLUSTERING_CORRECTION_NOT_FOUND"
-                    ));
+                new IllegalStateException(
+                    "SEMANTIC_CLUSTERING_CORRECTION_NOT_FOUND"
+                ));
             correctionApplied.set(true);
         }
         return content;
     }
 
     private Mono<Optional<NormalizedContent>> loadSelectedContent(
-            ClusteringStart start
+        ClusteringStart start
     ) {
         return evaluations.loadAggregationContext(
+                start.projectId(),
+                start.runId()
+            )
+            .flatMap(context -> {
+                SelectedCorrection correction =
+                    context.selectedCorrection();
+                if (correction == null) {
+                    return Mono.just(Optional.empty());
+                }
+                return artifacts.readContentRevision(
                         start.projectId(),
-                        start.runId()
-                )
-                .flatMap(context -> {
-                    SelectedCorrection correction =
-                            context.selectedCorrection();
-                    if (correction == null) {
-                        return Mono.just(Optional.empty());
-                    }
-                    return artifacts.readContentRevision(
-                                    start.projectId(),
-                                    start.runId(),
-                                    correction.encryptedArtifactLocator()
-                            )
-                            .map(Optional::of);
-                });
+                        start.runId(),
+                        correction.encryptedArtifactLocator()
+                    )
+                    .map(Optional::of);
+            });
     }
 
     private final class EmbeddingAccumulator {
@@ -358,22 +358,22 @@ public final class PushSemanticClusteringService {
         private final ClusteringProgress progress;
 
         private EmbeddingAccumulator(
-                ClusteringStart start,
-                Set<String> existingHashes,
-                ClusteringProgress progress
+            ClusteringStart start,
+            Set<String> existingHashes,
+            ClusteringProgress progress
         ) {
             this.start = start;
             this.persistedHashes = new HashSet<>(existingHashes);
             this.pendingRowCounts = new HashMap<>();
             this.pending = new ArrayList<>(
-                    start.profile().embeddingBatchSize()
+                start.profile().embeddingBatchSize()
             );
             this.progress = progress;
         }
 
         private Mono<Void> accept(
-                String contentHash,
-                NormalizedContent content
+            String contentHash,
+            NormalizedContent content
         ) {
             if (persistedHashes.contains(contentHash)) {
                 progress.embeddedRows++;
@@ -386,11 +386,11 @@ public final class PushSemanticClusteringService {
             }
             pendingRowCounts.put(contentHash, 1);
             pending.add(new EmbeddingInput(
-                    contentHash,
-                    projection(content)
+                contentHash,
+                projection(content)
             ));
             if (pending.size()
-                    == start.profile().embeddingBatchSize()) {
+                == start.profile().embeddingBatchSize()) {
                 return flush();
             }
             return Mono.empty();
@@ -402,49 +402,49 @@ public final class PushSemanticClusteringService {
             }
             List<EmbeddingInput> batch = List.copyOf(pending);
             int persistedRows = batch.stream()
-                    .mapToInt(input -> pendingRowCounts.get(
-                            input.contentHash()
-                    ))
-                    .sum();
+                .mapToInt(input -> pendingRowCounts.get(
+                    input.contentHash()
+                ))
+                .sum();
             return Mono.fromCallable(() -> embeddings.embed(
-                            start.profile(),
-                            batch
-                    ))
-                    .subscribeOn(Schedulers.boundedElastic())
-                    .flatMap(generated -> repository.persistEmbeddings(
-                            start,
-                            generated
-                    ))
-                    .then(Mono.fromRunnable(() -> {
-                        batch.forEach(input -> persistedHashes.add(
-                                input.contentHash()
-                        ));
-                        pendingRowCounts.clear();
-                        pending.clear();
-                        progress.embeddedRows += persistedRows;
-                    }));
+                    start.profile(),
+                    batch
+                ))
+                .subscribeOn(Schedulers.boundedElastic())
+                .flatMap(generated -> repository.persistEmbeddings(
+                    start,
+                    generated
+                ))
+                .then(Mono.fromRunnable(() -> {
+                    batch.forEach(input -> persistedHashes.add(
+                        input.contentHash()
+                    ));
+                    pendingRowCounts.clear();
+                    pending.clear();
+                    progress.embeddedRows += persistedRows;
+                }));
         }
     }
 
     private static String projection(NormalizedContent content) {
         return "title: "
-                + content.title()
-                + "\ndescription: "
-                + content.description();
+            + content.title()
+            + "\ndescription: "
+            + content.description();
     }
 
     private static int rowCount(
-            List<ContentMembership> memberships
+        List<ContentMembership> memberships
     ) {
         return memberships.stream()
-                .mapToInt(value -> value.rows().size())
-                .sum();
+            .mapToInt(value -> value.rows().size())
+            .sum();
     }
 
     private static String failureCode(Throwable error) {
         String message = error.getMessage();
         if (message != null
-                && message.matches("[A-Z][A-Z0-9_]{0,79}")) {
+            && message.matches("[A-Z][A-Z0-9_]{0,79}")) {
             return message;
         }
         return "SEMANTIC_CLUSTERING_FAILED";

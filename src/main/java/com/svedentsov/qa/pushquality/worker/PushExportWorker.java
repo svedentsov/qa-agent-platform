@@ -1,18 +1,18 @@
 package com.svedentsov.qa.pushquality.worker;
 
-import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
-import com.svedentsov.qa.pushquality.application.PushExportProcessor;
-import com.svedentsov.qa.pushquality.application.PushExportFailure;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceOutcome;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceStatus;
+import com.svedentsov.qa.pushquality.application.PushExportFailure;
+import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
+import com.svedentsov.qa.pushquality.application.PushExportProcessor;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.DiagnosticContext;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Operation;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Stage;
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort;
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.WorkerKind;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ClaimedExport;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualitySafeTelemetry;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.DiagnosticContext;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Operation;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Stage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronUp, ChevronDown } from 'lucide-react';
+import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { TableSortIconProps } from '../types';
 import styles from '../styles/Table.module.css';
 
@@ -9,13 +9,19 @@ export const TableSortIcon: React.FC<TableSortIconProps> = ({
   className = '',
 }) => {
   if (!sorted) {
-    return <span className={`${styles.sortIconPlaceholder} ${className}`} />;
+    return (
+      <ChevronsUpDown
+        aria-hidden="true"
+        size={14}
+        className={`${styles.sortIcon} ${styles.sortIconNeutral} ${className}`}
+      />
+    );
   }
 
   return desc ? (
-    <ChevronDown size={14} className={`${styles.sortIcon} ${className}`} />
+    <ChevronDown aria-hidden="true" size={14} className={`${styles.sortIcon} ${className}`} />
   ) : (
-    <ChevronUp size={14} className={`${styles.sortIcon} ${className}`} />
+    <ChevronUp aria-hidden="true" size={14} className={`${styles.sortIcon} ${className}`} />
   );
 };
 

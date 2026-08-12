@@ -1,4 +1,17 @@
 import { ApiError, buildIdentityHeaders } from '../../api';
+import type {
+  PushProfileCapabilities as GeneratedPushProfileCapabilities,
+  PushProfileCatalog as GeneratedPushProfileCatalog,
+  PushProfileDraft as GeneratedPushProfileDraft,
+  PushProfileEvaluatorBinding as GeneratedPushProfileEvaluatorBinding,
+  PushProfileFamilySummary as GeneratedPushProfileFamily,
+  PushProfileForm as GeneratedPushProfileForm,
+  PushProfileOperationCode as GeneratedPushProfileOperationCode,
+  PushProfileScope as GeneratedPushProfileScope,
+  PushProfileValidationIssue as GeneratedPushProfileValidationIssue,
+  PushProfileVersion as GeneratedPushProfileVersion,
+  PushProfileVersionDetail as GeneratedPushProfileVersionDetail,
+} from './pushQualityApiContract.generated';
 
 export type PushProjectDictionaryType =
   | 'COUNTRY_POLICY'
@@ -15,146 +28,17 @@ export type PushProjectDictionaryType =
 
 export type PushProfileReferenceType = PushProjectDictionaryType;
 
-export interface PushProfileScope {
-  campaignTypes: Array<'PROMO' | 'SERVICE' | 'WINBACK'>;
-  locales: ['ru-RU'];
-  platforms: Array<'ANDROID' | 'IOS' | 'WEB'>;
-  providers: Array<'FCM' | 'APNS' | 'HUAWEI'>;
-}
-
-export interface PushProfileEvaluatorBinding {
-  evaluatorCode: string;
-  evaluatorVersionId: string;
-}
-
-export interface PushProfileForm {
-  schemaVersion: string;
-  name: string;
-  description: string | null;
-  preset: 'RECOMMENDED' | 'PROMO' | 'SERVICE' | 'WINBACK';
-  scope: PushProfileScope;
-  allowances: {
-    emojiAllowed: boolean;
-    discountsAllowed: boolean;
-    freeDeliveryAllowed: boolean;
-    limitedUrgencyAllowed: boolean;
-  };
-  evaluatorBindings: PushProfileEvaluatorBinding[];
-}
-
-export interface PushProfileCatalog {
-  contractVersion: string;
-  catalogVersion: string;
-  formSchemaVersion: string;
-  profileSchemaVersion: string;
-  locale: string;
-  readOnly: boolean;
-  arbitraryJsonAccepted: false;
-}
-
-export type PushProfileOperationCode =
-  | 'READ_CATALOG'
-  | 'EDIT_PROFILE'
-  | 'PUBLISH_PROFILE'
-  | 'EDIT_PROJECT_DICTIONARIES';
-
-export interface PushProfileCapabilities {
-  projectId: string;
-  contractVersion: string;
-  profileSchemaVersion: string;
-  readOnly: boolean;
-  operations: Array<{
-    code: PushProfileOperationCode;
-    implemented: boolean;
-    permissionRegistered: boolean;
-    authorized: boolean;
-    allowed: boolean;
-    requiredPermission: string;
-    reasonCode: string;
-  }>;
-}
-
-export interface PushProfileValidationIssue {
-  severity: 'ERROR' | 'WARNING';
-  code: string;
-  fieldPath: string;
-  message: string;
-  correction: string;
-}
-
-export interface PushProfileDraft {
-  id: string;
-  projectId: string;
-  profileFamilyId: string;
-  status: 'DRAFT' | 'PUBLISHED' | 'ABANDONED';
-  revision: number;
-  form: PushProfileForm;
-  validationState: 'DIRTY' | 'VALID' | 'INVALID';
-  validationIssues: PushProfileValidationIssue[];
-  configFingerprint: string | null;
-  createdBy: string;
-  createdAt: string;
-  updatedBy: string;
-  updatedAt: string;
-}
-
-export interface PushProfileFamily {
-  profileFamilyId: string;
-  name: string;
-  description: string | null;
-  status: 'DRAFT' | 'PUBLISHED' | 'RETIRED' | 'ABANDONED';
-  draftId: string | null;
-  draftRevision: number | null;
-  latestProfileId: string | null;
-  latestVersion: number | null;
-  defaultProfile: boolean;
-  updatedAt: string;
-  updatedBy: string;
-}
-
-export interface PushProfileVersion {
-  profileFamilyId: string;
-  profileId: string;
-  version: number;
-  name: string;
-  description: string | null;
-  availabilityStatus: 'PUBLISHED' | 'RETIRED';
-  defaultProfile: boolean;
-  configFingerprint: string;
-  policy: Record<string, unknown>;
-  score: {
-    definitionVersion: string;
-    reducerVersion: string;
-    formulaCode: string;
-    weights: Record<string, number>;
-    rowThreshold: number;
-    batchThreshold: number;
-    reaction: string;
-    requestedAiMode: string;
-  };
-  publishedBy: string;
-  publishedAt: string;
-  retiredBy: string | null;
-  retiredAt: string | null;
-  retirementReasonCode: string | null;
-}
-
-export interface PushProfileVersionDetail {
-  version: PushProfileVersion;
-  form: PushProfileForm;
-  formFingerprint: string;
-  centralReferences: Array<{
-    type: PushProfileReferenceType;
-    version: string;
-    referenceDigest: string;
-  }>;
-  projectReferences: Array<{
-    type: PushProfileReferenceType;
-    referenceVersionId: string;
-    version: number;
-    referenceDigest: string;
-  }>;
-}
+export type PushProfileScope = GeneratedPushProfileScope;
+export type PushProfileEvaluatorBinding = GeneratedPushProfileEvaluatorBinding;
+export type PushProfileForm = GeneratedPushProfileForm;
+export type PushProfileCatalog = GeneratedPushProfileCatalog;
+export type PushProfileOperationCode = GeneratedPushProfileOperationCode;
+export type PushProfileCapabilities = GeneratedPushProfileCapabilities;
+export type PushProfileValidationIssue = GeneratedPushProfileValidationIssue;
+export type PushProfileDraft = GeneratedPushProfileDraft;
+export type PushProfileFamily = GeneratedPushProfileFamily;
+export type PushProfileVersion = GeneratedPushProfileVersion;
+export type PushProfileVersionDetail = GeneratedPushProfileVersionDetail;
 
 export interface PushProjectDictionaryEntry {
   entryId: string;

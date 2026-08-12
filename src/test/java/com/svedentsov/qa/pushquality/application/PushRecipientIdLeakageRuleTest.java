@@ -29,8 +29,6 @@ class PushRecipientIdLeakageRuleTest {
         assertThat(finding.ruleCode()).isEqualTo("RECIPIENT_ID_EXPOSED");
         assertThat(finding.severity()).isEqualTo(Severity.CRITICAL);
         assertThat(finding.hardGate()).isTrue();
-        assertThat(finding.remediationActionCode())
-                .isEqualTo("REMOVE_RECIPIENT_IDENTIFIER");
         assertThat(finding.evidence()).hasSize(2);
         assertThat(finding.evidence().getFirst().startCodePoint()).isEqualTo(2);
         assertThat(finding.toString()).doesNotContain(RAW_ID);

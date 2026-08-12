@@ -96,7 +96,7 @@ describe('PushDataTable presentation policy', () => {
     })).toBeTruthy();
   });
 
-  it('honors an explicitly configured initial page size', async () => {
+  it('keeps all rows as the section-wide default despite local pagination options', async () => {
     const compactColumns = columns(4);
     const rows = Array.from({ length: 25 }, (_, index) => ({
       id: `paged-row-${index + 1}`,
@@ -114,9 +114,11 @@ describe('PushDataTable presentation policy', () => {
       />,
     );
 
-    expect(await screen.findByText('Paged row 10')).toBeTruthy();
-    expect(screen.queryByText('Paged row 11')).toBeNull();
-    expect(screen.getAllByRole('row')).toHaveLength(11);
+    expect(await screen.findByText('Paged row 25')).toBeTruthy();
+    expect(screen.getAllByRole('row')).toHaveLength(26);
+    expect(screen.getByRole('button', {
+      name: /1–25.*25/,
+    })).toBeTruthy();
   });
 
   it('opens an interactive row with Enter or Space', async () => {

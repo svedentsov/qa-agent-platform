@@ -11,7 +11,9 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
-/** Persistence boundary for project-owned dictionary versions. */
+/**
+ * Persistence boundary for project-owned dictionary versions.
+ */
 public interface PushProjectDictionaryPort {
 
     Mono<ProjectDictionaryDraft> createDraft(CreateDictionaryDraftCommand command);
@@ -19,29 +21,29 @@ public interface PushProjectDictionaryPort {
     Mono<ProjectDictionaryDraft> findDraft(UUID projectId, UUID draftId);
 
     Mono<ProjectDictionaryDraft> findActiveDraft(
-            UUID projectId,
-            ReferenceType type
+        UUID projectId,
+        ReferenceType type
     );
 
     Mono<ProjectDictionaryDraft> updateDraft(UpdateDictionaryDraftCommand command);
 
     Mono<PublishedProjectDictionaryVersion> publishDraft(
-            PublishDictionaryDraftCommand command
+        PublishDictionaryDraftCommand command
     );
 
     Mono<PublishedProjectDictionaryVersion> findPublished(
-            UUID projectId,
-            ReferenceType type,
-            UUID versionId
+        UUID projectId,
+        ReferenceType type,
+        UUID versionId
     );
 
     Mono<PublishedProjectDictionaryVersion> findLatestPublished(
-            UUID projectId,
-            ReferenceType type
+        UUID projectId,
+        ReferenceType type
     );
 
     Flux<PublishedProjectDictionaryVersion> listPublished(
-            UUID projectId,
-            ReferenceType type
+        UUID projectId,
+        ReferenceType type
     );
 }

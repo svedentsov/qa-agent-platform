@@ -246,8 +246,7 @@ class PushRowEvaluationProcessorTest {
                                 .PushSemanticRubricContracts
                                 .REGISTRY_VERSION,
                         PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
-                        "c".repeat(64),
-                        "push-remediation-v1"
+                        "c".repeat(64)
                 );
         return new EvaluationContext(
                 RUN_ID,
@@ -386,7 +385,6 @@ class PushRowEvaluationProcessorTest {
                         .PushSemanticRubricContracts.REGISTRY_VERSION,
                 PushSemanticOllamaCapabilityProbe.PROFILE_VERSION,
                 "c".repeat(64),
-                "push-remediation-v1",
                 UUID.randomUUID(),
                 "PROMO",
                 "ru-RU",

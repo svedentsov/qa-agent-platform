@@ -15,6 +15,8 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -59,6 +61,7 @@ class ObservabilityControllerTest {
                         .path("/api/v1/agentops/observability/cost-performance")
                         .queryParam("start", "2026-04-01T00:00:00Z")
                         .queryParam("end", "2026-04-08T00:00:00Z")
+                        .queryParam("scope", "push-quality")
                         .build())
                 .exchange()
                 .expectStatus().isOk()
@@ -69,6 +72,9 @@ class ObservabilityControllerTest {
                 .jsonPath("$.costTrend").isArray()
                 .jsonPath("$.latencyTrend").isArray()
                 .jsonPath("$.runs").isArray();
+
+        verify(dashboardService).getCostPerformanceDashboard(argThat(query ->
+                "push-quality".equals(query.scope())));
     }
 
     @Test

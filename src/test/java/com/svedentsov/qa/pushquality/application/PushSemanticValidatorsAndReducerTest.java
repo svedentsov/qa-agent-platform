@@ -4,12 +4,8 @@ import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess
         .EvaluationSubjectType;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess
         .ExpectedReference;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticResultReducer.ReductionPolicy;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
         .Severity;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .GatingMode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ClaimCandidate;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
@@ -74,9 +70,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.RecordComponent;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -107,9 +101,6 @@ class PushSemanticValidatorsAndReducerTest {
             new PushSemanticOutputValidator();
     private final PushEvidenceGroundingValidator evidenceValidator =
             new PushEvidenceGroundingValidator();
-    private final PushSemanticResultReducer reducer =
-            new PushSemanticResultReducer();
-
     @Test
     void requiresExactlyOneExplicitResultForEveryServerReference() {
         SemanticContentItem first = item("item-1", hash(1), "20%");
@@ -502,162 +493,6 @@ class PushSemanticValidatorsAndReducerTest {
                 .isEqualTo(VerificationReason.INSUFFICIENT_CONTEXT);
     }
 
-    @Test
-    void acceptsOnlyFreshVerifierAcceptAndAuthorsBoundedFindingPolicy() {
-        SemanticContentItem item = item(
-                "item-1",
-                hash(1),
-                "Скидка 20%"
-        );
-        ClaimCandidate claim = new ClaimCandidate(
-                ClaimType.DISCOUNT,
-                new EvidenceSpan(
-                        SemanticContentField.TITLE,
-                        7,
-                        10,
-                        "20%"
-                ),
-                "20%",
-                RationaleCode.EXPLICIT_LITERAL
-        );
-        ClaimVerificationCandidate candidate =
-                new ClaimVerificationCandidate(
-                        "candidate-1",
-                        item.itemRef(),
-                        item.contentHash(),
-                        claim
-                );
-        var source = groundedSource(item, claim, 5);
-        var verification = groundedVerification(
-                item,
-                candidate,
-                VerificationDecision.ACCEPT,
-                VerificationReason.EVIDENCE_SUPPORTS_RULE,
-                6
-        );
-
-        var decision = reducer.reduce(
-                source,
-                verification,
-                candidate,
-                policy(Severity.HIGH, false)
-        );
-
-        assertThat(decision.accepted()).isTrue();
-        assertThat(decision.rejectionReason()).isNull();
-        assertThat(decision.acceptedCandidate().finding().ruleCode())
-                .isEqualTo("REQUIRES_FACT_CHECK");
-        assertThat(decision.acceptedCandidate().finding().severity())
-                .isEqualTo(Severity.HIGH);
-        assertThat(decision.acceptedCandidate().finding().hardGate())
-                .isFalse();
-        assertThat(decision.acceptedCandidate().finding()
-                .requiresHumanReview()).isTrue();
-        assertThat(decision.acceptedCandidate().finding().details())
-                .doesNotContainKeys("score", "verdict", "confidence");
-        assertThat(Arrays.stream(
-                ReductionPolicy.class.getRecordComponents()
-        ).map(RecordComponent::getName)).doesNotContain(
-                "score",
-                "verdict",
-                "confidence"
-        );
-    }
-
-    @Test
-    void verifierRejectAndAbstainNeverBecomeAcceptedFindings() {
-        SemanticContentItem item = item(
-                "item-1",
-                hash(1),
-                "Скидка 20%"
-        );
-        ClaimCandidate claim = claimAt20Percent();
-        ClaimVerificationCandidate candidate =
-                new ClaimVerificationCandidate(
-                        "candidate-1",
-                        item.itemRef(),
-                        item.contentHash(),
-                        claim
-                );
-        var source = groundedSource(item, claim, 7);
-
-        var rejected = reducer.reduce(
-                source,
-                groundedVerification(
-                        item,
-                        candidate,
-                        VerificationDecision.REJECT,
-                        VerificationReason
-                                .EVIDENCE_DOES_NOT_SUPPORT_RULE,
-                        8
-                ),
-                candidate,
-                policy(Severity.MEDIUM, false)
-        );
-        var abstained = reducer.reduce(
-                source,
-                groundedVerification(
-                        item,
-                        candidate,
-                        VerificationDecision.ABSTAIN,
-                        VerificationReason.INSUFFICIENT_CONTEXT,
-                        9
-                ),
-                candidate,
-                policy(Severity.MEDIUM, false)
-        );
-
-        assertThat(rejected.accepted()).isFalse();
-        assertThat(rejected.rejectionReason()).isEqualTo(
-                PushSemanticResultReducer.RejectionReason
-                        .VERIFIER_REJECTED
-        );
-        assertThat(abstained.accepted()).isFalse();
-        assertThat(abstained.rejectionReason()).isEqualTo(
-                PushSemanticResultReducer.RejectionReason
-                        .VERIFIER_ABSTAINED
-        );
-    }
-
-    @Test
-    void rejectsCriticalSeverityAndClaimWithUnhandledReferenceTruth() {
-        assertThatThrownBy(() -> policy(Severity.CRITICAL, false))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("cannot exceed HIGH");
-
-        SemanticContentItem item = item(
-                "item-1",
-                hash(1),
-                "Скидка 20%"
-        );
-        ClaimCandidate claim = claimAt20Percent();
-        ClaimVerificationCandidate candidate =
-                new ClaimVerificationCandidate(
-                        "candidate-1",
-                        item.itemRef(),
-                        item.contentHash(),
-                        claim
-                );
-        var decision = reducer.reduce(
-                groundedSource(item, claim, 10),
-                groundedVerification(
-                        item,
-                        candidate,
-                        VerificationDecision.ACCEPT,
-                        VerificationReason.EVIDENCE_SUPPORTS_RULE,
-                        11
-                ),
-                candidate,
-                policy(Severity.HIGH, true)
-        );
-
-        assertThat(decision.accepted()).isFalse();
-        assertThat(decision.rejectionReason()).isEqualTo(
-                PushSemanticResultReducer.RejectionReason
-                        .REFERENCE_VALIDATION_REQUIRED
-        );
-    }
-
     private void assertGroundingRejected(
             SemanticContentItem item,
             ClaimCandidate claim,
@@ -672,61 +507,6 @@ class PushSemanticValidatorsAndReducerTest {
         assertThatThrownBy(() -> evidenceValidator.validate(validated))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("exactly grounded");
-    }
-
-    private PushEvidenceGroundingValidator.GroundedOutput groundedSource(
-            SemanticContentItem item,
-            ClaimCandidate claim,
-            int sequence
-    ) {
-        ContentTaskInput input = claimInput(item);
-        return evidenceValidator.validate(outputValidator.validate(
-                access(input, sequence),
-                input,
-                claimOutput(item, claim)
-        ));
-    }
-
-    private PushEvidenceGroundingValidator.GroundedOutput
-    groundedVerification(
-            SemanticContentItem item,
-            ClaimVerificationCandidate candidate,
-            VerificationDecision decision,
-            VerificationReason reason,
-            int sequence
-    ) {
-        FindingVerifyTaskInput input = new FindingVerifyTaskInput(
-                item,
-                candidate
-        );
-        ItemResultStatus status = decision == VerificationDecision.ABSTAIN
-                ? ItemResultStatus.ABSTAIN
-                : ItemResultStatus.COMPLETED;
-        FindingVerifyOutput output = new FindingVerifyOutput(
-                "finding-verify-v1",
-                candidate.candidateRef(),
-                status,
-                decision,
-                reason
-        );
-        return evidenceValidator.validate(outputValidator.validate(
-                access(input, sequence),
-                input,
-                output
-        ));
-    }
-
-    private static ReductionPolicy policy(
-            Severity severity,
-            boolean referenceEvidence
-    ) {
-        return new ReductionPolicy(
-                "finding-1",
-                "semantic-rules-v1",
-                severity,
-                referenceEvidence,
-                GatingMode.ADVISORY_ONLY
-        );
     }
 
     private static ContentTaskInput claimInput(
@@ -766,20 +546,6 @@ class PushSemanticValidatorsAndReducerTest {
         );
     }
 
-    private static ClaimCandidate claimAt20Percent() {
-        return new ClaimCandidate(
-                ClaimType.DISCOUNT,
-                new EvidenceSpan(
-                        SemanticContentField.TITLE,
-                        7,
-                        10,
-                        "20%"
-                ),
-                "20%",
-                RationaleCode.EXPLICIT_LITERAL
-        );
-    }
-
     private static SemanticContentItem item(
             String itemRef,
             String contentHash,
@@ -813,7 +579,6 @@ class PushSemanticValidatorsAndReducerTest {
                         contract.outputSchema().schemaDigest(),
                         "gpt-oss-20b-local-v1",
                         "2".repeat(64),
-                        "push-remediation-v1",
                         PushSemanticBatchSanitizer.VERSION,
                         "content-only-v1"
                 );
@@ -859,13 +624,6 @@ class PushSemanticValidatorsAndReducerTest {
                             verification.candidate().candidateRef()
                     )
             );
-            case com.svedentsov.qa.pushquality.domain
-                    .PushSemanticPromptContracts.RemediationTaskInput
-                    remediation -> List.of(new ExpectedReference(
-                    remediation.item().itemRef(),
-                    remediation.item().contentHash(),
-                    remediation.validatedFinding().candidateRef()
-            ));
         };
     }
 

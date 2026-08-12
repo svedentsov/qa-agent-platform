@@ -191,6 +191,14 @@
   scrollbar-width: thin;
 }
 
+.embeddedEditor {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  overflow: visible;
+  box-shadow: none;
+}
+
 .editorHeader {
   flex: 0 0 auto;
   align-items: flex-start;
@@ -410,6 +418,48 @@
   border-radius: 8px;
   background: var(--colorNeutralBackground3);
   font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.embeddedEditor .editorHeader {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.embeddedEditor .formSection,
+.embeddedEditor .preview {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.embeddedEditor .exampleCard,
+.embeddedEditor .examplesEmpty,
+.embeddedEditor .rendererDetails,
+.embeddedEditor .subEditor {
+  border: 0;
+}
+
+.embeddedEditor .exampleCard {
+  padding: 14px;
+}
+
+.embeddedEditor .subEditor {
+  padding: 0;
+  border-radius: 0;
+}
+
+.embeddedEditor .subEditor legend {
+  padding-inline: 0;
+}
+
+.embeddedEditor .actions {
+  bottom: 0;
+  margin-inline: 0;
+  padding: 12px 0;
+  border: 0;
+  background: var(--colorNeutralBackground1);
+  backdrop-filter: none;
 }
 
 .promptDiff span {

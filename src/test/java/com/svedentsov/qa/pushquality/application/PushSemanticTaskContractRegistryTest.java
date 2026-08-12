@@ -13,8 +13,6 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .LanguageRelationOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationPlanOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ToneSafetyOutput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ConfigurableEvaluatorOutput;
@@ -48,7 +46,7 @@ class PushSemanticTaskContractRegistryTest {
             );
 
     @Test
-    void bindsAllSixTasksToDistinctCanonicalOutputTypes() {
+    void bindsAllCurrentTasksToDistinctCanonicalOutputTypes() {
         assertThat(registry.all())
                 .extracting(SemanticTaskContract::taskType)
                 .containsExactly(SemanticTaskType.values());
@@ -59,8 +57,7 @@ class PushSemanticTaskContractRegistryTest {
                         LanguageRelationOutput.class,
                         ToneSafetyOutput.class,
                         ConfigurableEvaluatorOutput.class,
-                        FindingVerifyOutput.class,
-                        RemediationPlanOutput.class
+                        FindingVerifyOutput.class
                 )
                 .doesNotHaveDuplicates();
         assertThat(registry.all())
@@ -122,8 +119,6 @@ class PushSemanticTaskContractRegistryTest {
                         ForbiddenCapability.SCORE,
                         ForbiddenCapability.SEVERITY,
                         ForbiddenCapability.ROW_VERDICT,
-                        ForbiddenCapability.FREE_TEXT_REMEDIATION,
-                        ForbiddenCapability.REWRITTEN_CONTENT,
                         ForbiddenCapability.INVENTED_FACT,
                         ForbiddenCapability.SELF_REPORTED_CONFIDENCE
                 );

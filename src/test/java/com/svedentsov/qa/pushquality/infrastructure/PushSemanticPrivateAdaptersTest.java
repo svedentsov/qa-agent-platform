@@ -21,7 +21,6 @@ import com.svedentsov.qa.pushquality.application.PushSemanticBatchService;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchService
         .CreateSemanticBatchCommand;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchVersions;
-import com.svedentsov.qa.pushquality.application.PushSemanticFindingPort;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
         .SemanticArtifactCoordinate;
@@ -178,6 +177,17 @@ class PushSemanticPrivateAdaptersTest {
                 write.stageAttemptId(),
                 first.outputFingerprint()
         ).block()).isEqualTo(output());
+        assertThat(reader.find(
+                access,
+                write.semanticExecutionId(),
+                write.stageAttemptId()
+        ).block()).satisfies(reference -> {
+            assertThat(reference.stageResultId())
+                    .isEqualTo(first.stageResultId());
+            assertThat(reference.outputFingerprint())
+                    .isEqualTo(first.outputFingerprint());
+            assertThat(reference.resultCount()).isEqualTo(1);
+        });
         int readsBeforeFingerprintMismatch = store.reads;
         assertThatThrownBy(() -> reader.read(
                 access,
@@ -191,12 +201,6 @@ class PushSemanticPrivateAdaptersTest {
         assertThat(store.reads).isEqualTo(
                 readsBeforeFingerprintMismatch
         );
-        assertThat(List.of(
-                PrivatePushSemanticStageResultAdapter.class
-                        .getDeclaredFields()
-        )).extracting(Field::getType)
-                .doesNotContain(PushSemanticFindingPort.class);
-
         int artifactsBeforeExpiry = store.artifacts.size();
         store.expire(access.semanticBatchId());
         ValidatedSemanticStageResultWrite rejected =
@@ -236,7 +240,6 @@ class PushSemanticPrivateAdaptersTest {
                 "3".repeat(64),
                 "gpt-oss-20b-local-v1",
                 "4".repeat(64),
-                "push-remediation-v1",
                 PushSemanticBatchSanitizer.VERSION,
                 "content-only-v1"
         );
@@ -310,6 +313,25 @@ class PushSemanticPrivateAdaptersTest {
             return result != null && result.projectId().equals(projectId)
                     ? Mono.just(result)
                     : Mono.empty();
+        }
+
+        @Override
+        public Mono<PersistedSemanticStageResult> findStageResultByAttempt(
+                UUID projectId,
+                UUID semanticBatchId,
+                UUID semanticExecutionId,
+                UUID stageAttemptId
+        ) {
+            return reactor.core.publisher.Flux.fromIterable(results.values())
+                    .filter(result -> result.projectId().equals(projectId)
+                            && result.semanticBatchId().equals(
+                            semanticBatchId
+                    )
+                            && result.semanticExecutionId().equals(
+                            semanticExecutionId
+                    )
+                            && result.stageAttemptId().equals(stageAttemptId))
+                    .next();
         }
 
         @Override

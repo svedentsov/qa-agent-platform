@@ -56,7 +56,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.SCORE_DEFINITION_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.THRESHOLD_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REMEDIATION_VERSION;
 
 /**
  * Full deterministic row evaluation. Raw recipient identifiers exist only inside
@@ -435,7 +434,6 @@ public final class PushDeterministicEvaluationService
                 "SCORE_DEFINITION", SCORE_DEFINITION_VERSION,
                 "THRESHOLDS", THRESHOLD_VERSION,
                 "HARD_GATE_POLICY", HARD_GATE_POLICY_VERSION,
-                "REMEDIATION_POLICY", REMEDIATION_VERSION,
                 "REFERENCE_SNAPSHOT",
                 referenceSnapshot
                     .map(value -> value.snapshot().payloadHash())
@@ -499,7 +497,6 @@ public final class PushDeterministicEvaluationService
                 versions.rubricVersion(),
                 versions.modelCapabilityProfileVersion(),
                 versions.modelFingerprint(),
-                versions.recommendationPolicyVersion(),
                 semantic.approvalId(),
                 semantic.campaignType(),
                 semantic.locale(),
@@ -606,7 +603,6 @@ public final class PushDeterministicEvaluationService
                     0,
                     signal.exactContentGroupFingerprint()
                 )),
-                null,
                 Map.of(
                     "groupFingerprint",
                     signal.exactContentGroupFingerprint(),
@@ -631,7 +627,6 @@ public final class PushDeterministicEvaluationService
                     0,
                     signal.recipientGroupFingerprint()
                 )),
-                null,
                 Map.of(
                     "groupFingerprint",
                     signal.recipientGroupFingerprint(),

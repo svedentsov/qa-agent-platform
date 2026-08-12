@@ -10,94 +10,118 @@ import java.time.Duration;
  */
 public interface PushQualityMetricsPort {
 
-    default void recordRunStatus(RunMetricStatus status) { }
+    default void recordRunStatus(RunMetricStatus status) {
+    }
 
     default void recordUploadPreflight(
-            Duration duration,
-            UploadPreflightStatus status
-    ) { }
+        Duration duration,
+        UploadPreflightStatus status
+    ) {
+    }
 
-    default void recordUploadDraft(UploadDraftStatus status) { }
+    default void recordUploadDraft(UploadDraftStatus status) {
+    }
 
-    default void recordAbandonedUpload(AbandonedReason reason) { }
+    default void recordAbandonedUpload(AbandonedReason reason) {
+    }
 
-    default void recordRowsProcessed(long rows) { }
+    default void recordRowsProcessed(long rows) {
+    }
 
     default void recordEvaluationDuration(
-            EvaluationStage stage,
-            OperationStatus status,
-            Duration duration
-    ) { }
+        EvaluationStage stage,
+        OperationStatus status,
+        Duration duration
+    ) {
+    }
 
     default void recordFinding(
-            FindingSeverity severity,
-            RuleFamily family,
-            long count
-    ) { }
+        FindingSeverity severity,
+        RuleFamily family,
+        long count
+    ) {
+    }
 
     default void recordLlmCall(
-            OperationStatus status,
-            ModelFamily modelFamily
-    ) { }
+        OperationStatus status,
+        ModelFamily modelFamily
+    ) {
+    }
 
     default void recordSemanticStageAttempt(
-            SemanticTaskType taskType,
-            OperationStatus status
-    ) { }
+        SemanticTaskType taskType,
+        OperationStatus status
+    ) {
+    }
 
     default void recordSemanticCandidate(
-            SemanticTaskType taskType,
-            CandidateOutcome outcome
-    ) { }
+        SemanticTaskType taskType,
+        CandidateOutcome outcome
+    ) {
+    }
 
-    default void recordSemanticBudgetExhaustion(BudgetType budgetType) { }
+    default void recordSemanticBudgetExhaustion(BudgetType budgetType) {
+    }
 
-    default void recordLlmCacheEvent(CacheStatus status) { }
+    default void recordLlmCacheEvent(CacheStatus status) {
+    }
 
     default void recordLlmCost(
-            Currency currency,
-            ModelFamily modelFamily,
-            long minimalUnits
-    ) { }
+        Currency currency,
+        ModelFamily modelFamily,
+        long minimalUnits
+    ) {
+    }
 
-    default void recordManualReview(ManualReviewAction action) { }
+    default void recordManualReview(ManualReviewAction action) {
+    }
 
-    default void recordBatchVerdict(BatchVerdict verdict) { }
+    default void recordBatchVerdict(BatchVerdict verdict) {
+    }
 
     default void recordRowEvaluation(
-            RowEvaluationTrigger trigger,
-            OperationStatus status,
-            CacheStatus cacheStatus
-    ) { }
+        RowEvaluationTrigger trigger,
+        OperationStatus status,
+        CacheStatus cacheStatus
+    ) {
+    }
 
     default void recordRowEvaluationDuration(
-            RowEvaluationTrigger trigger,
-            OperationStatus status,
-            Duration duration
-    ) { }
+        RowEvaluationTrigger trigger,
+        OperationStatus status,
+        Duration duration
+    ) {
+    }
 
-    default void recordRowEvaluationConflict(RowConflictReason reason) { }
+    default void recordRowEvaluationConflict(RowConflictReason reason) {
+    }
 
-    default void recordCorrectedChildRun(RunMetricStatus status) { }
+    default void recordCorrectedChildRun(RunMetricStatus status) {
+    }
 
-    default void recordDashboardQuery(OperationStatus status) { }
+    default void recordDashboardQuery(OperationStatus status) {
+    }
 
     default void recordDashboardQueryDuration(
-            OperationStatus status,
-            Duration duration
-    ) { }
+        OperationStatus status,
+        Duration duration
+    ) {
+    }
 
-    default void recordDashboardCacheEvent(DashboardCacheStatus status) { }
+    default void recordDashboardCacheEvent(DashboardCacheStatus status) {
+    }
 
-    default void recordDashboardSnapshotStale(SnapshotStaleReason reason) { }
+    default void recordDashboardSnapshotStale(SnapshotStaleReason reason) {
+    }
 
     static PushQualityMetricsPort noop() {
-        return new PushQualityMetricsPort() { };
+        return new PushQualityMetricsPort() {
+        };
     }
 
     static Duration elapsed(long startedNanos) {
         return Duration.ofNanos(
-                Math.max(0, System.nanoTime() - startedNanos)
+            Math.max(0, System.nanoTime() - startedNanos)
         );
     }
 
@@ -170,7 +194,6 @@ public interface PushQualityMetricsPort {
         TONE_SAFETY_CLASSIFY,
         CONFIGURABLE_EVALUATOR_EXECUTE,
         FINDING_VERIFY,
-        REMEDIATION_PLAN,
         OTHER,
         UNKNOWN
     }
@@ -186,7 +209,6 @@ public interface PushQualityMetricsPort {
         RUN_TOKENS,
         QUEUE_CONCURRENCY,
         VERIFIER_CALLS,
-        REMEDIATION_CALLS,
         CONFIGURABLE_EVALUATOR_CALLS,
         CONFIGURABLE_EVALUATOR_ADMISSION,
         WALL_TIME,

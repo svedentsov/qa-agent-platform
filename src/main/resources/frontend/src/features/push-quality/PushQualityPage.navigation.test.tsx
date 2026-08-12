@@ -10,6 +10,7 @@ import type {
   PushEvaluationHistoryItem,
   PushEvaluationResponse,
 } from './types';
+import { PUSH_QUALITY_PAGE_LIMITS } from './pushQualityApiContract.generated';
 import {
   cancelled,
   completed,
@@ -30,11 +31,41 @@ import {
 } from './PushQualityPage.testHarness';
 const pushApi = getPushApi();
 describe('PushQualityPage navigation and history', () => {
+  it('shows files from every accessible project in the global scope', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/ai-agent-testing/push-quality/audits?scope=all',
+    );
+
+    renderPage();
+
+    expect(await screen.findByText('Все проекты')).toBeTruthy();
+    const table = await screen.findByRole('table', {
+      name: 'История проверок push-контента по всем проектам',
+    });
+    expect(within(table).getByRole('columnheader', { name: /Проект/ }))
+      .toBeTruthy();
+    expect(within(table).getByText(project.name)).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get('scope')).toBe('all');
+    expect(new URLSearchParams(window.location.search).has('projectId')).toBe(false);
+    expect(pushApi.listPushEvaluationHistoryAcrossProjects)
+      .toHaveBeenCalledWith(
+        [project],
+        0,
+        PUSH_QUALITY_PAGE_LIMITS.history.max,
+      );
+    expect(pushApi.listPushEvaluationHistory).not.toHaveBeenCalled();
+    expect((screen.getByRole('button', {
+      name: 'Загрузить файлы',
+    }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('renders shared ToggleGroup-style section tabs above the table and keeps project context', async () => {
     window.history.replaceState(
       {},
       '',
-      `/ai-agent-testing/push-quality?projectId=${project.id}`,
+      `/ai-agent-testing/push-quality/audits?projectId=${project.id}`,
     );
     const { container } = renderPage();
     const historyHeading = await screen.findByRole('heading', {
@@ -44,6 +75,7 @@ describe('PushQualityPage navigation and history', () => {
       name: 'Разделы аудита push-контента',
     });
     const tabList = within(sectionNav).getByRole('tablist');
+    const overviewTab = within(tabList).getByRole('tab', { name: 'Обзор' });
     const auditsTab = within(tabList).getByRole('tab', { name: 'Аудиты' });
     const profilesTab = within(tabList).getByRole('tab', {
       name: 'Профили проверки',
@@ -67,11 +99,26 @@ describe('PushQualityPage navigation and history', () => {
     const sidebarToggle = screen.getByRole('button', {
       name: /список проектов/,
     });
+    const breadcrumbs = within(pageHeader).getByRole('navigation', {
+      name: 'Хлебные крошки',
+    });
+    const rootBreadcrumb = within(breadcrumbs).getByRole('button', {
+      name: 'Аудит push-контента',
+    });
+    const auditsBreadcrumb = within(breadcrumbs).getByRole('button', {
+      name: 'Аудиты',
+      current: 'page',
+    });
 
     expect(container.querySelector(
       '[data-push-quality-page][data-history-view="true"]',
     )).toBeTruthy();
     expect(within(tabList).getAllByRole('tab')).toHaveLength(7);
+    expect(within(tabList).queryByRole('tab', {
+      name: 'Шаблоны проверок',
+    })).toBeNull();
+    expect(overviewTab.compareDocumentPosition(auditsTab)
+      & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(referencesTab.compareDocumentPosition(dictionariesTab)
       & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(profilesTab.getAttribute('aria-selected')).toBe('false');
@@ -82,11 +129,12 @@ describe('PushQualityPage navigation and history', () => {
       .toBe(false);
     expect(within(pageHeader).getAllByRole('button')).toEqual([
       sidebarToggle,
-      screen.getByRole('button', {
-        name: 'Аудит push-контента',
-        current: 'page',
-      }),
+      rootBreadcrumb,
+      auditsBreadcrumb,
     ]);
+    expect(rootBreadcrumb.getAttribute('aria-current')).toBeNull();
+    expect(rootBreadcrumb.compareDocumentPosition(auditsBreadcrumb)
+      & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(within(pageHeader).queryAllByRole('link')).toHaveLength(0);
     expect(
       sectionNav.compareDocumentPosition(historyHeading)
@@ -102,6 +150,16 @@ describe('PushQualityPage navigation and history', () => {
       & Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
 
+    fireEvent.click(overviewTab);
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(
+        '/ai-agent-testing/push-quality',
+      );
+      expect(new URLSearchParams(window.location.search).get('projectId'))
+        .toBe(project.id);
+    });
+
     fireEvent.click(referencesTab);
 
     await waitFor(() => {
@@ -113,11 +171,11 @@ describe('PushQualityPage navigation and history', () => {
     });
   });
 
-  it('marks the shared 24px gutter contract and a persisted run workspace', () => {
+  it('marks the shared 16px gutter contract and a persisted run workspace', () => {
     const { container } = renderPage(started.runId);
 
     expect(container.querySelector('[data-push-quality-section-shell="true"]')
-      ?.getAttribute('data-push-quality-content-gutter')).toBe('24px');
+      ?.getAttribute('data-push-quality-content-gutter')).toBe('16px');
     expect(container.querySelector('[data-run-detail="true"]')).toBeTruthy();
   });
 
@@ -162,11 +220,13 @@ describe('PushQualityPage navigation and history', () => {
     const runNavigation = await screen.findByRole('navigation', {
       name: 'Разделы выбранного файла',
     });
-    expect(within(runNavigation).getAllByRole('tab')).toHaveLength(4);
-    expect(within(runNavigation).getByRole('tab', {
+    expect(within(runNavigation).getAllByRole('link')).toHaveLength(4);
+    const overviewLink = within(runNavigation).getByRole('link', {
       name: 'Итоги',
-      selected: true,
-    })).toBeTruthy();
+    });
+    expect(overviewLink.getAttribute('aria-current')).toBe('location');
+    expect(overviewLink.getAttribute('href'))
+      .toBe('#push-quality-section-overview');
 
     expect(await screen.findByRole('heading', {
       name: 'Строки файла и статусы обработки',
@@ -222,10 +282,9 @@ describe('PushQualityPage navigation and history', () => {
         name: 'Разделы выбранного файла',
       });
 
-      expect(within(runNavigation).getByRole('tab', {
+      expect(within(runNavigation).getByRole('link', {
         name: label,
-        selected: true,
-      })).toBeTruthy();
+      }).getAttribute('aria-current')).toBe('location');
       expect(container.querySelector(`[data-run-tab="${view}"]`)).toBeTruthy();
     },
   );
@@ -243,10 +302,9 @@ describe('PushQualityPage navigation and history', () => {
     const runNavigation = await screen.findByRole('navigation', {
       name: 'Разделы выбранного файла',
     });
-    expect(within(runNavigation).getByRole('tab', {
+    expect(within(runNavigation).getByRole('link', {
       name: 'Итоги',
-      selected: true,
-    })).toBeTruthy();
+    }).getAttribute('aria-current')).toBe('location');
 
     await act(async () => {
       window.history.pushState(
@@ -258,10 +316,9 @@ describe('PushQualityPage navigation and history', () => {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
 
-    expect(within(runNavigation).getByRole('tab', {
+    expect(within(runNavigation).getByRole('link', {
       name: 'Расчёт оценки',
-      selected: true,
-    })).toBeTruthy();
+    }).getAttribute('aria-current')).toBe('location');
   });
 
   it('keeps the unified report navigation free of unrelated actions', async () => {
@@ -275,9 +332,9 @@ describe('PushQualityPage navigation and history', () => {
 
     renderPage(completed.runId);
 
-    expect((await screen.findByRole('tab', {
+    expect((await screen.findByRole('link', {
       name: 'Расчёт оценки',
-    })).getAttribute('aria-selected')).toBe('true');
+    })).getAttribute('aria-current')).toBe('location');
     expect(screen.queryByRole('link', {
       name: 'Открыть карточку показателей в AgentOps',
     })).toBeNull();
@@ -395,6 +452,22 @@ describe('PushQualityPage navigation and history', () => {
   });
 
   it('shows prior project checks and opens a persisted result', async () => {
+    localStorage.setItem('table-settings-push-quality-history', JSON.stringify({
+      columns: [
+        ['sourceSha256', true, 0],
+        ['sourceFileType', false, 1],
+        ['runType', true, 2],
+        ['runId', true, 3],
+        ['createdAt', true, 4],
+        ['updatedAt', true, 5],
+        ['status', true, 6],
+        ['verdict', true, 7],
+        ['totalRows', true, 8],
+        ['totalTokens', true, 9],
+        ['durationMillis', true, 10],
+        ['totalScore', true, 11],
+      ].map(([key, visible, order]) => ({ key, visible, order })),
+    }));
     const tooltipRoot = document.createElement('div');
     tooltipRoot.id = 'tooltip-root';
     document.body.append(tooltipRoot);
@@ -471,8 +544,27 @@ describe('PushQualityPage navigation and history', () => {
     expect(screen.getByRole('columnheader', { name: 'Создано' })).toBeTruthy();
     const historyHeaders = screen.getAllByRole('columnheader')
       .map(header => header.textContent?.trim());
+    expect(historyHeaders.filter(Boolean)).toEqual([
+      'Файл',
+      'Тип проверки',
+      'Статус',
+      'Итог',
+      'Оценка',
+      'Токены',
+      'Время',
+      'Строки',
+      'Создано',
+      'Обновлено',
+      'ID запуска',
+    ]);
     expect(historyHeaders.indexOf('Обновлено'))
       .toBe(historyHeaders.indexOf('Создано') + 1);
+    await waitFor(() => {
+      const storedSettings = JSON.parse(
+        localStorage.getItem('table-settings-push-quality-history') ?? '{}',
+      ) as { columnOrderRevision?: number };
+      expect(storedSettings.columnOrderRevision).toBe(1);
+    });
     expect(screen.queryByRole('columnheader', {
       name: 'Проверка',
     })).toBeNull();
@@ -482,7 +574,11 @@ describe('PushQualityPage navigation and history', () => {
       }`,
     })).toBeNull();
     expect(pushApi.listPushEvaluationHistory)
-      .toHaveBeenCalledWith(project.id, 0, 50);
+      .toHaveBeenCalledWith(
+        project.id,
+        0,
+        PUSH_QUALITY_PAGE_LIMITS.history.max,
+      );
 
     const contextRow = document.querySelector(
       `[data-table-row="true"][data-row-id="${historyItem.runId}"]`,
@@ -513,7 +609,7 @@ describe('PushQualityPage navigation and history', () => {
     window.history.replaceState(
       {},
       '',
-      `/ai-agent-testing/push-quality?projectId=${project.id}`,
+      `/ai-agent-testing/push-quality/audits?projectId=${project.id}`,
     );
     renderPage();
 
@@ -564,10 +660,9 @@ describe('PushQualityPage navigation and history', () => {
     expect(screen.queryByText('Tone of Voice')).toBeNull();
     expect(within(screen.getByRole('navigation', {
       name: 'Разделы выбранного файла',
-    })).getByRole('tab', {
+    })).getByRole('link', {
       name: 'Расчёт оценки',
-      selected: true,
-    })).toBeTruthy();
+    }).getAttribute('aria-current')).toBe('location');
     expect(pushApi.getPushScoreExplanation)
       .toHaveBeenCalledWith(completed.runId);
   });

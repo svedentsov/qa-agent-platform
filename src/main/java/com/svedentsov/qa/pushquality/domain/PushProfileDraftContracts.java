@@ -18,10 +18,10 @@ public final class PushProfileDraftContracts {
 
     private static final Pattern SHA_256 = Pattern.compile("[0-9a-f]{64}");
     private static final Pattern MACHINE_CODE = Pattern.compile(
-            "[A-Z][A-Z0-9_]{0,99}"
+        "[A-Z][A-Z0-9_]{0,99}"
     );
     private static final Pattern FIELD_PATH = Pattern.compile(
-            "[A-Za-z][A-Za-z0-9_.\\[\\]-]{0,239}"
+        "[A-Za-z][A-Za-z0-9_.\\[\\]-]{0,239}"
     );
 
     private PushProfileDraftContracts() {
@@ -45,11 +45,11 @@ public final class PushProfileDraftContracts {
     }
 
     public record ValidationIssue(
-            IssueSeverity severity,
-            String code,
-            String fieldPath,
-            String message,
-            String correction
+        IssueSeverity severity,
+        String code,
+        String fieldPath,
+        String message,
+        String correction
     ) {
 
         public ValidationIssue {
@@ -60,31 +60,31 @@ public final class PushProfileDraftContracts {
             correction = bounded(correction, "correction", 1_000);
             if (!MACHINE_CODE.matcher(code).matches()) {
                 throw new IllegalArgumentException(
-                        "Validation issue code must be a machine code"
+                    "Validation issue code must be a machine code"
                 );
             }
             if (!FIELD_PATH.matcher(fieldPath).matches()) {
                 throw new IllegalArgumentException(
-                        "Validation issue fieldPath is invalid"
+                    "Validation issue fieldPath is invalid"
                 );
             }
         }
     }
 
     public record ProfileDraft(
-            UUID id,
-            UUID projectId,
-            UUID profileFamilyId,
-            DraftStatus status,
-            long revision,
-            ConfigurableProfileForm form,
-            ValidationState validationState,
-            List<ValidationIssue> validationIssues,
-            String configFingerprint,
-            String createdBy,
-            Instant createdAt,
-            String updatedBy,
-            Instant updatedAt
+        UUID id,
+        UUID projectId,
+        UUID profileFamilyId,
+        DraftStatus status,
+        long revision,
+        ConfigurableProfileForm form,
+        ValidationState validationState,
+        List<ValidationIssue> validationIssues,
+        String configFingerprint,
+        String createdBy,
+        Instant createdAt,
+        String updatedBy,
+        Instant updatedAt
     ) {
 
         public ProfileDraft {
@@ -94,53 +94,53 @@ public final class PushProfileDraftContracts {
             status = Objects.requireNonNull(status, "status");
             if (revision < 1) {
                 throw new IllegalArgumentException(
-                        "Draft revision must be positive"
+                    "Draft revision must be positive"
                 );
             }
             form = Objects.requireNonNull(form, "form");
             validationState = Objects.requireNonNull(
-                    validationState,
-                    "validationState"
+                validationState,
+                "validationState"
             );
             validationIssues = List.copyOf(Objects.requireNonNull(
-                    validationIssues,
-                    "validationIssues"
+                validationIssues,
+                "validationIssues"
             ));
             if (validationIssues.size() > 100) {
                 throw new IllegalArgumentException(
-                        "A draft cannot contain more than 100 issues"
+                    "A draft cannot contain more than 100 issues"
                 );
             }
             if (configFingerprint != null
-                    && !SHA_256.matcher(configFingerprint).matches()) {
+                && !SHA_256.matcher(configFingerprint).matches()) {
                 throw new IllegalArgumentException(
-                        "Config fingerprint must be canonical SHA-256"
+                    "Config fingerprint must be canonical SHA-256"
                 );
             }
             if (validationState != ValidationState.VALID
-                    && configFingerprint != null) {
+                && configFingerprint != null) {
                 throw new IllegalArgumentException(
-                        "Only a valid draft can have a fingerprint"
+                    "Only a valid draft can have a fingerprint"
                 );
             }
             boolean hasError = validationIssues.stream().anyMatch(
-                    issue -> issue.severity() == IssueSeverity.ERROR
+                issue -> issue.severity() == IssueSeverity.ERROR
             );
             if (validationState == ValidationState.DIRTY
-                    && !validationIssues.isEmpty()) {
+                && !validationIssues.isEmpty()) {
                 throw new IllegalArgumentException(
-                        "Dirty draft cannot retain validation issues"
+                    "Dirty draft cannot retain validation issues"
                 );
             }
             if (validationState == ValidationState.VALID
-                    && (configFingerprint == null || hasError)) {
+                && (configFingerprint == null || hasError)) {
                 throw new IllegalArgumentException(
-                        "Valid draft requires a fingerprint and no errors"
+                    "Valid draft requires a fingerprint and no errors"
                 );
             }
             if (validationState == ValidationState.INVALID && !hasError) {
                 throw new IllegalArgumentException(
-                        "Invalid draft requires an error issue"
+                    "Invalid draft requires an error issue"
                 );
             }
             createdBy = bounded(createdBy, "createdBy", 255);
@@ -149,7 +149,7 @@ public final class PushProfileDraftContracts {
             Objects.requireNonNull(updatedAt, "updatedAt");
             if (updatedAt.isBefore(createdAt)) {
                 throw new IllegalArgumentException(
-                        "Draft update cannot precede creation"
+                    "Draft update cannot precede creation"
                 );
             }
         }
@@ -160,14 +160,14 @@ public final class PushProfileDraftContracts {
     }
 
     public record CreateDraftCommand(
-            UUID draftId,
-            UUID projectId,
-            UUID profileFamilyId,
-            String familyStableKey,
-            ConfigurableProfileForm form,
-            String idempotencyKeyHash,
-            String actorId,
-            Instant occurredAt
+        UUID draftId,
+        UUID projectId,
+        UUID profileFamilyId,
+        String familyStableKey,
+        ConfigurableProfileForm form,
+        String idempotencyKeyHash,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public CreateDraftCommand {
@@ -175,32 +175,34 @@ public final class PushProfileDraftContracts {
             Objects.requireNonNull(projectId, "projectId");
             Objects.requireNonNull(profileFamilyId, "profileFamilyId");
             familyStableKey = bounded(
-                    familyStableKey,
-                    "familyStableKey",
-                    200
+                familyStableKey,
+                "familyStableKey",
+                200
             );
             form = Objects.requireNonNull(form, "form");
             idempotencyKeyHash = hash(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             actorId = bounded(actorId, "actorId", 255);
             Objects.requireNonNull(occurredAt, "occurredAt");
         }
     }
 
-    /** Creates a mutable successor from one immutable published version. */
+    /**
+     * Creates a mutable successor from one immutable published version.
+     */
     public record CreateVersionDraftCommand(
-            UUID draftId,
-            UUID projectId,
-            UUID profileFamilyId,
-            UUID baseProfileId,
-            int baseProfileVersion,
-            ConfigurableProfileForm form,
-            String idempotencyKeyHash,
-            String requestFingerprint,
-            String actorId,
-            Instant occurredAt
+        UUID draftId,
+        UUID projectId,
+        UUID profileFamilyId,
+        UUID baseProfileId,
+        int baseProfileVersion,
+        ConfigurableProfileForm form,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public CreateVersionDraftCommand {
@@ -210,17 +212,17 @@ public final class PushProfileDraftContracts {
             Objects.requireNonNull(baseProfileId, "baseProfileId");
             if (baseProfileVersion < 1) {
                 throw new IllegalArgumentException(
-                        "Base profile version must be positive"
+                    "Base profile version must be positive"
                 );
             }
             form = Objects.requireNonNull(form, "form");
             idempotencyKeyHash = hash(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             requestFingerprint = hash(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
             actorId = bounded(actorId, "actorId", 255);
             Objects.requireNonNull(occurredAt, "occurredAt");
@@ -228,137 +230,137 @@ public final class PushProfileDraftContracts {
     }
 
     public record UpdateDraftCommand(
-            UUID projectId,
-            UUID draftId,
-            long expectedRevision,
-            ConfigurableProfileForm form,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        ConfigurableProfileForm form,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public UpdateDraftCommand {
             actorId = commonMutation(
-                    projectId,
-                    draftId,
-                    expectedRevision,
-                    actorId,
-                    occurredAt
+                projectId,
+                draftId,
+                expectedRevision,
+                actorId,
+                occurredAt
             );
             form = Objects.requireNonNull(form, "form");
         }
     }
 
     public record ValidateDraftCommand(
-            UUID projectId,
-            UUID draftId,
-            long expectedRevision,
-            ValidationState validationState,
-            List<ValidationIssue> issues,
-            String configFingerprint,
-            String idempotencyKeyHash,
-            String requestFingerprint,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        ValidationState validationState,
+        List<ValidationIssue> issues,
+        String configFingerprint,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public ValidateDraftCommand {
             actorId = commonMutation(
-                    projectId,
-                    draftId,
-                    expectedRevision,
-                    actorId,
-                    occurredAt
+                projectId,
+                draftId,
+                expectedRevision,
+                actorId,
+                occurredAt
             );
             validationState = Objects.requireNonNull(
-                    validationState,
-                    "validationState"
+                validationState,
+                "validationState"
             );
             if (validationState == ValidationState.DIRTY) {
                 throw new IllegalArgumentException(
-                        "Validation command cannot persist DIRTY"
+                    "Validation command cannot persist DIRTY"
                 );
             }
             issues = List.copyOf(Objects.requireNonNull(issues, "issues"));
             if (issues.size() > 100) {
                 throw new IllegalArgumentException(
-                        "A validation cannot contain more than 100 issues"
+                    "A validation cannot contain more than 100 issues"
                 );
             }
             boolean hasError = issues.stream().anyMatch(
-                    issue -> issue.severity() == IssueSeverity.ERROR
+                issue -> issue.severity() == IssueSeverity.ERROR
             );
             if (validationState == ValidationState.VALID && hasError) {
                 throw new IllegalArgumentException(
-                        "Valid command cannot contain error issues"
+                    "Valid command cannot contain error issues"
                 );
             }
             if (validationState == ValidationState.INVALID && !hasError) {
                 throw new IllegalArgumentException(
-                        "Invalid command requires an error issue"
+                    "Invalid command requires an error issue"
                 );
             }
             if (validationState == ValidationState.VALID) {
                 configFingerprint = hash(
-                        configFingerprint,
-                        "configFingerprint"
+                    configFingerprint,
+                    "configFingerprint"
                 );
             } else if (configFingerprint != null) {
                 throw new IllegalArgumentException(
-                        "Invalid draft cannot have a fingerprint"
+                    "Invalid draft cannot have a fingerprint"
                 );
             }
             idempotencyKeyHash = hash(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             requestFingerprint = hash(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
         }
     }
 
     public record AbandonDraftCommand(
-            UUID projectId,
-            UUID draftId,
-            long expectedRevision,
-            String idempotencyKeyHash,
-            String requestFingerprint,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String actorId,
+        Instant occurredAt
     ) {
 
         public AbandonDraftCommand {
             actorId = commonMutation(
-                    projectId,
-                    draftId,
-                    expectedRevision,
-                    actorId,
-                    occurredAt
+                projectId,
+                draftId,
+                expectedRevision,
+                actorId,
+                occurredAt
             );
             idempotencyKeyHash = hash(
-                    idempotencyKeyHash,
-                    "idempotencyKeyHash"
+                idempotencyKeyHash,
+                "idempotencyKeyHash"
             );
             requestFingerprint = hash(
-                    requestFingerprint,
-                    "requestFingerprint"
+                requestFingerprint,
+                "requestFingerprint"
             );
         }
     }
 
     private static String commonMutation(
-            UUID projectId,
-            UUID draftId,
-            long expectedRevision,
-            String actorId,
-            Instant occurredAt
+        UUID projectId,
+        UUID draftId,
+        long expectedRevision,
+        String actorId,
+        Instant occurredAt
     ) {
         Objects.requireNonNull(projectId, "projectId");
         Objects.requireNonNull(draftId, "draftId");
         if (expectedRevision < 1) {
             throw new IllegalArgumentException(
-                    "Expected revision must be positive"
+                "Expected revision must be positive"
             );
         }
         Objects.requireNonNull(occurredAt, "occurredAt");
@@ -373,9 +375,9 @@ public final class PushProfileDraftContracts {
     }
 
     private static String bounded(
-            String value,
-            String field,
-            int maximumLength
+        String value,
+        String field,
+        int maximumLength
     ) {
         String normalized = required(value, field);
         if (normalized.length() > maximumLength) {

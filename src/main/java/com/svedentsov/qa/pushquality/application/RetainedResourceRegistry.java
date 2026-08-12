@@ -23,8 +23,8 @@ public final class RetainedResourceRegistry {
 
     public static Descriptor require(ResourceKind kind) {
         return Objects.requireNonNull(
-                BY_KIND.get(Objects.requireNonNull(kind, "kind")),
-                "retained resource descriptor"
+            BY_KIND.get(Objects.requireNonNull(kind, "kind")),
+            "retained resource descriptor"
         );
     }
 
@@ -69,11 +69,11 @@ public final class RetainedResourceRegistry {
     }
 
     public record Descriptor(
-            ResourceKind kind,
-            StorageOwner owner,
-            DeadlineOwner deadline,
-            DeletionOwner deleter,
-            OrphanScanner orphanScanner
+        ResourceKind kind,
+        StorageOwner owner,
+        DeadlineOwner deadline,
+        DeletionOwner deleter,
+        OrphanScanner orphanScanner
     ) {
 
         public Descriptor {
@@ -87,78 +87,78 @@ public final class RetainedResourceRegistry {
 
     private static Map<ResourceKind, Descriptor> registry() {
         EnumMap<ResourceKind, Descriptor> result =
-                new EnumMap<>(ResourceKind.class);
+            new EnumMap<>(ResourceKind.class);
         register(result, new Descriptor(
-                ResourceKind.SOURCE_UPLOAD_PARTIAL,
-                StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
-                DeadlineOwner.RUN_RETENTION_POLICY,
-                DeletionOwner.PUSH_RETENTION_PROCESSOR,
-                OrphanScanner.RUN_NAMESPACE_SCANNER
+            ResourceKind.SOURCE_UPLOAD_PARTIAL,
+            StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
+            DeadlineOwner.RUN_RETENTION_POLICY,
+            DeletionOwner.PUSH_RETENTION_PROCESSOR,
+            OrphanScanner.RUN_NAMESPACE_SCANNER
         ));
         register(result, new Descriptor(
-                ResourceKind.SOURCE_COMMITTED,
-                StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
-                DeadlineOwner.RUN_RETENTION_POLICY,
-                DeletionOwner.PUSH_RETENTION_PROCESSOR,
-                OrphanScanner.RUN_NAMESPACE_SCANNER
+            ResourceKind.SOURCE_COMMITTED,
+            StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
+            DeadlineOwner.RUN_RETENTION_POLICY,
+            DeletionOwner.PUSH_RETENTION_PROCESSOR,
+            OrphanScanner.RUN_NAMESPACE_SCANNER
         ));
         register(result, new Descriptor(
-                ResourceKind.NORMALIZED_ROW_COMMITTED,
-                StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
-                DeadlineOwner.RUN_RETENTION_POLICY,
-                DeletionOwner.PUSH_RETENTION_PROCESSOR,
-                OrphanScanner.RUN_NAMESPACE_SCANNER
+            ResourceKind.NORMALIZED_ROW_COMMITTED,
+            StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
+            DeadlineOwner.RUN_RETENTION_POLICY,
+            DeletionOwner.PUSH_RETENTION_PROCESSOR,
+            OrphanScanner.RUN_NAMESPACE_SCANNER
         ));
         register(result, new Descriptor(
-                ResourceKind.NORMALIZED_ROW_STAGED,
-                StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
-                DeadlineOwner.INGESTION_LEASE,
-                DeletionOwner.INGESTION_COMPENSATION,
-                OrphanScanner.STAGING_NAMESPACE_SCANNER
+            ResourceKind.NORMALIZED_ROW_STAGED,
+            StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
+            DeadlineOwner.INGESTION_LEASE,
+            DeletionOwner.INGESTION_COMPENSATION,
+            OrphanScanner.STAGING_NAMESPACE_SCANNER
         ));
         register(result, new Descriptor(
-                ResourceKind.EXPORT_DURABLE,
-                StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
-                DeadlineOwner.EXPORT_RETENTION_POLICY,
-                DeletionOwner.EXPORT_RETENTION_PROCESSOR,
-                OrphanScanner.EXPORT_JOB_RECONCILER
+            ResourceKind.EXPORT_DURABLE,
+            StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
+            DeadlineOwner.EXPORT_RETENTION_POLICY,
+            DeletionOwner.EXPORT_RETENTION_PROCESSOR,
+            OrphanScanner.EXPORT_JOB_RECONCILER
         ));
         register(result, new Descriptor(
-                ResourceKind.EXPORT_EPHEMERAL,
-                StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
-                DeadlineOwner.EPHEMERAL_EXPORT_GRACE,
-                DeletionOwner.EPHEMERAL_EXPORT_SWEEPER,
-                OrphanScanner.EPHEMERAL_EXPORT_NAMESPACE_SWEEPER
+            ResourceKind.EXPORT_EPHEMERAL,
+            StorageOwner.PUSH_QUALITY_PRIVATE_STORE,
+            DeadlineOwner.EPHEMERAL_EXPORT_GRACE,
+            DeletionOwner.EPHEMERAL_EXPORT_SWEEPER,
+            OrphanScanner.EPHEMERAL_EXPORT_NAMESPACE_SWEEPER
         ));
         register(result, new Descriptor(
-                ResourceKind.SEMANTIC_BATCH_INPUT,
-                StorageOwner.PUSH_SEMANTIC_PRIVATE_STORE,
-                DeadlineOwner.SEMANTIC_ARTIFACT_MANIFEST,
-                DeletionOwner.SEMANTIC_RETENTION_PROCESSOR,
-                OrphanScanner.SEMANTIC_NAMESPACE_SCANNER
+            ResourceKind.SEMANTIC_BATCH_INPUT,
+            StorageOwner.PUSH_SEMANTIC_PRIVATE_STORE,
+            DeadlineOwner.SEMANTIC_ARTIFACT_MANIFEST,
+            DeletionOwner.SEMANTIC_RETENTION_PROCESSOR,
+            OrphanScanner.SEMANTIC_NAMESPACE_SCANNER
         ));
         register(result, new Descriptor(
-                ResourceKind.SEMANTIC_STAGE_RESULT,
-                StorageOwner.PUSH_SEMANTIC_PRIVATE_STORE,
-                DeadlineOwner.SEMANTIC_ARTIFACT_MANIFEST,
-                DeletionOwner.SEMANTIC_RETENTION_PROCESSOR,
-                OrphanScanner.SEMANTIC_NAMESPACE_SCANNER
+            ResourceKind.SEMANTIC_STAGE_RESULT,
+            StorageOwner.PUSH_SEMANTIC_PRIVATE_STORE,
+            DeadlineOwner.SEMANTIC_ARTIFACT_MANIFEST,
+            DeletionOwner.SEMANTIC_RETENTION_PROCESSOR,
+            OrphanScanner.SEMANTIC_NAMESPACE_SCANNER
         ));
         if (result.size() != ResourceKind.values().length) {
             throw new ExceptionInInitializerError(
-                    "Every retained resource kind requires one descriptor"
+                "Every retained resource kind requires one descriptor"
             );
         }
         return Map.copyOf(result);
     }
 
     private static void register(
-            Map<ResourceKind, Descriptor> registry,
-            Descriptor descriptor
+        Map<ResourceKind, Descriptor> registry,
+        Descriptor descriptor
     ) {
         if (registry.putIfAbsent(descriptor.kind(), descriptor) != null) {
             throw new ExceptionInInitializerError(
-                    "Duplicate retained resource owner: " + descriptor.kind()
+                "Duplicate retained resource owner: " + descriptor.kind()
             );
         }
     }

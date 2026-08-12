@@ -3,8 +3,6 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort;
-import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort.ScoreAggregate;
-import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort.SemanticAttemptBinding;
 import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.Row;
 import org.springframework.r2dbc.core.DatabaseClient;
@@ -19,9 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.SCORE_DEFINITION_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.THRESHOLD_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.*;
 
 /**
  * PostgreSQL read model that mirrors the production batch aggregation set.

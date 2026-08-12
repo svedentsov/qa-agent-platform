@@ -555,6 +555,24 @@ describe('PushOperationalDashboardPage', () => {
     }).getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('reveals a group addressed by a drill-down hash', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/operations?projectId=${projectId}`
+        + '&windowDays=7#push-ops-THROUGHPUT',
+    );
+
+    renderPage();
+    await screen.findByText('11 из 11');
+
+    await waitFor(() => expect(screen.getByRole('button', {
+      name: 'Скрыть группы метрик',
+    }).getAttribute('aria-expanded')).toBe('true'));
+    expect(document.getElementById('push-operational-groups')
+      ?.getAttribute('data-mobile-expanded')).toBe('true');
+  });
+
   it('shows a useful empty state when no push projects exist', async () => {
     window.history.replaceState(
       {},

@@ -5,11 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.svedentsov.qa.pushquality.application.PushDeterministicRuleEngine;
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.EvaluationBatchStageCommand;
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.EvaluationBatchStagingStore;
 import com.svedentsov.qa.pushquality.application.PushEvaluationBatchPorts.FencedBatchCommitter;
-import com.svedentsov.qa.pushquality.application.PushImprovementPlanAssembler;
-import com.svedentsov.qa.pushquality.application.PushDeterministicRuleEngine;
+import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ProviderLimitProfile;
 import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.BatchRow;
@@ -20,22 +20,16 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.B
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.BatchSemanticContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.EvaluationContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer.CorpusRow;
-import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.ImprovementPlan;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.PreparedPlan;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.Remediation;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticCompletion;
 import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticVersionSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushStableIds;
+import com.svedentsov.qa.pushquality.infrastructure.PushEvaluationFindingIndex.IndexedFinding;
+import com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushEvaluationContextRowMapper;
 import com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushR2dbcJsonCodec;
 import com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushR2dbcRowReaders;
-import com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushEvaluationContextRowMapper;
-import com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushStoredPlanFindingRowMapper;
-import com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushStoredPlanFindingRowMapper.StoredPlanFinding;
-import com.svedentsov.qa.pushquality.infrastructure.PushEvaluationFindingIndex.IndexedFinding;
 import org.springframework.r2dbc.core.DatabaseClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -43,27 +37,15 @@ import reactor.core.publisher.Mono;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.SCORE_DEFINITION_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.THRESHOLD_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.METRIC_CATALOG_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushMetricContracts.METRIC_DEFINITION_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REMEDIATION_VERSION;
-import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationPersistenceStores.CompletionFactWriter;
-import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationPersistenceStores.ContextReadStore;
-import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationPersistenceStores.ProjectionReadStore;
 import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationFindingIndex.findingId;
 import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationFindingIndex.indexedFindings;
-import static com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushR2dbcBinder.timestamp;
+import static com.svedentsov.qa.pushquality.infrastructure.PushEvaluationPersistenceStores.*;
 import static com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushQualitySqlPolicy.liveLeaseStatement;
+import static com.svedentsov.qa.pushquality.infrastructure.r2dbc.PushR2dbcBinder.timestamp;
 
 final class PostgresPushEvaluationPersistence implements
     ContextReadStore,
@@ -76,15 +58,12 @@ final class PostgresPushEvaluationPersistence implements
     private final PushR2dbcJsonCodec jsonCodec;
     private final PushR2dbcRowReaders rowReaders;
     private final PushEvaluationContextRowMapper evaluationContexts;
-    private final PushStoredPlanFindingRowMapper storedPlanFindings;
-    private final PushImprovementPlanAssembler improvementPlans;
     private final EvaluationBatchStagingStore batchStaging;
     private final FencedBatchCommitter batchCommitter;
 
     PostgresPushEvaluationPersistence(
         DatabaseClient database,
         ObjectMapper objectMapper,
-        PushImprovementPlanAssembler improvementPlans,
         EvaluationBatchStagingStore batchStaging,
         FencedBatchCommitter batchCommitter
     ) {
@@ -98,13 +77,6 @@ final class PostgresPushEvaluationPersistence implements
         this.evaluationContexts = new PushEvaluationContextRowMapper(
             this.objectMapper,
             rowReaders
-        );
-        this.storedPlanFindings = new PushStoredPlanFindingRowMapper(
-            rowReaders
-        );
-        this.improvementPlans = java.util.Objects.requireNonNull(
-            improvementPlans,
-            "improvementPlans"
         );
         this.batchStaging = java.util.Objects.requireNonNull(
             batchStaging,
@@ -463,12 +435,7 @@ final class PostgresPushEvaluationPersistence implements
         }
         List<Map<String, Object>> rows = new ArrayList<>(evaluations.size());
         for (PersistedRowEvaluation evaluation : evaluations) {
-            PreparedPlan remediation = improvementPlans.assemble(
-                evaluation.rowEvaluationId(),
-                evaluation.findings(),
-                Locale.forLanguageTag("ru")
-            );
-            rows.add(stagedRow(context, evaluation, remediation));
+            rows.add(stagedRow(context, evaluation));
         }
 
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -535,7 +502,6 @@ final class PostgresPushEvaluationPersistence implements
             "ruleVersion",
             PushDeterministicRuleEngine.RULE_SET_VERSION
         );
-        result.put("recommendationPolicyVersion", REMEDIATION_VERSION);
         result.put("metricCatalogVersion", METRIC_CATALOG_VERSION);
         result.put("metricDefinitionVersion", METRIC_DEFINITION_VERSION);
         return Collections.unmodifiableMap(result);
@@ -543,8 +509,7 @@ final class PostgresPushEvaluationPersistence implements
 
     private Map<String, Object> stagedRow(
         EvaluationContext context,
-        PersistedRowEvaluation evaluation,
-        PreparedPlan remediation
+        PersistedRowEvaluation evaluation
     ) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("rowId", evaluation.rowId().toString());
@@ -602,7 +567,6 @@ final class PostgresPushEvaluationPersistence implements
             evaluation.decision().requiresHumanReview()
         );
         result.put("displayMetrics", displayMetrics(evaluation));
-        result.put("improvementPlan", remediation.improvementPlan());
         result.put(
             "populationFingerprint",
             rowPopulationFingerprint(context, evaluation)
@@ -610,21 +574,19 @@ final class PostgresPushEvaluationPersistence implements
         result.put("evaluatedAt", evaluation.evaluatedAt().toString());
         result.put(
             "findings",
-            stagedFindings(evaluation, remediation)
+            stagedFindings(evaluation)
         );
         result.put("metrics", rowMetrics(context, evaluation));
         return Collections.unmodifiableMap(result);
     }
 
     private List<Map<String, Object>> stagedFindings(
-        PersistedRowEvaluation evaluation,
-        PreparedPlan prepared
+        PersistedRowEvaluation evaluation
     ) {
         List<Map<String, Object>> result = new ArrayList<>();
         for (IndexedFinding indexed : indexedFindings(evaluation)) {
             RuleFinding finding = indexed.finding();
             UUID id = findingId(evaluation, indexed);
-            Remediation remediation = prepared.remediation(id);
             Map<String, Object> value = new LinkedHashMap<>();
             value.put("id", id.toString());
             value.put("ruleCode", finding.ruleCode());
@@ -638,41 +600,6 @@ final class PostgresPushEvaluationPersistence implements
             );
             value.put("evidence", finding.evidence());
             value.put("details", finding.details());
-            value.put("remediationStatus", remediation.status().name());
-            value.put(
-                "remediationReasonCode",
-                remediation.reasonCode() == null
-                    ? null
-                    : remediation.reasonCode().name()
-            );
-            value.put(
-                "remediationActionCode",
-                remediation.actionCode() == null
-                    ? null
-                    : remediation.actionCode().name()
-            );
-            value.put(
-                "remediationTargetFields",
-                remediation.targetFields()
-            );
-            value.put("remediationGuidance", remediation.guidance());
-            value.put(
-                "remediationConstraints",
-                remediation.constraints()
-            );
-            value.put(
-                "requiresExternalFact",
-                remediation.requiresExternalFact()
-            );
-            value.put("remediationSource", remediation.source().name());
-            value.put(
-                "remediationValidationStatus",
-                remediation.validationStatus().name()
-            );
-            value.put(
-                "remediationDefinitionVersion",
-                remediation.definitionVersion()
-            );
             result.add(Collections.unmodifiableMap(value));
         }
         return List.copyOf(result);
@@ -715,16 +642,7 @@ final class PostgresPushEvaluationPersistence implements
     ) {
         return Flux.fromIterable(evaluations)
             .concatMap(evaluation -> {
-                PreparedPlan remediation = improvementPlans.assemble(
-                    evaluation.rowEvaluationId(),
-                    evaluation.findings(),
-                    Locale.forLanguageTag("ru")
-                );
-                return verifyRowEvaluation(
-                    context,
-                    evaluation,
-                    remediation
-                )
+                return verifyRowEvaluation(context, evaluation)
                     .then(verifyReviewProjection(context, evaluation))
                     .then(verifyAttempt(evaluation))
                     .thenMany(Flux.fromIterable(
@@ -732,8 +650,7 @@ final class PostgresPushEvaluationPersistence implements
                     ).concatMap(indexed -> verifyFinding(
                         context,
                         evaluation,
-                        indexed,
-                        remediation
+                        indexed
                     ), 1))
                     .then(verifyFindingCount(evaluation))
                     .then(verifyRowMetrics(context, evaluation))
@@ -773,33 +690,19 @@ final class PostgresPushEvaluationPersistence implements
         );
         Mono<Void> work = lockWritableRun(context)
             .then(lockWritableClaim(job, checkpoint))
-            .then(loadSemanticImprovementPlan(
+            .then(verifySemanticFindingProjection(
                 context,
                 evaluation,
                 semantic
-            ).flatMap(improvementPlan ->
-                completeSemanticRowEvaluation(
-                    context,
-                    evaluation,
-                    semantic,
-                    improvementPlan
-                )
-                    .then(projectRow(
-                        context,
-                        evaluation,
-                        semantic
-                    ))
-                    .then(projectSemanticRow(
-                        context,
-                        evaluation,
-                        semantic
-                    ))
-                    .then(projectSemanticReview(
-                        context,
-                        evaluation,
-                        semantic
-                    ))
             ))
+            .then(completeSemanticRowEvaluation(
+                context,
+                evaluation,
+                semantic
+            ))
+            .then(projectRow(context, evaluation, semantic))
+            .then(projectSemanticRow(context, evaluation, semantic))
+            .then(projectSemanticReview(context, evaluation, semantic))
             .then(fenceCheckpoint(job, checkpoint));
         return work;
     }
@@ -1092,17 +995,8 @@ final class PostgresPushEvaluationPersistence implements
         PersistedRowEvaluation evaluation,
         boolean project
     ) {
-        PreparedPlan remediation = improvementPlans.assemble(
-            evaluation.rowEvaluationId(),
-            evaluation.findings(),
-            Locale.forLanguageTag("ru")
-        );
-        return insertRowEvaluation(context, evaluation, remediation)
-            .then(verifyRowEvaluation(
-                context,
-                evaluation,
-                remediation
-            ))
+        return insertRowEvaluation(context, evaluation)
+            .then(verifyRowEvaluation(context, evaluation))
             .then(insertReviewProjection(context, evaluation))
             .then(verifyReviewProjection(context, evaluation))
             .then(insertAttempt(evaluation))
@@ -1111,14 +1005,12 @@ final class PostgresPushEvaluationPersistence implements
                 .concatMap(indexed -> insertFinding(
                     context,
                     evaluation,
-                    indexed,
-                    remediation
+                    indexed
                 )
                     .then(verifyFinding(
                         context,
                         evaluation,
-                        indexed,
-                        remediation
+                        indexed
                     )), 1))
             .then(verifyFindingCount(evaluation))
             .then(insertRowMetrics(context, evaluation))
@@ -1131,8 +1023,7 @@ final class PostgresPushEvaluationPersistence implements
     private Mono<Void> completeSemanticRowEvaluation(
         EvaluationContext context,
         PersistedRowEvaluation evaluation,
-        SemanticCompletion semantic,
-        ImprovementPlan improvementPlan
+        SemanticCompletion semantic
     ) {
         DatabaseClient.GenericExecuteSpec spec = database.sql("""
                 UPDATE push_row_evaluations
@@ -1147,8 +1038,6 @@ final class PostgresPushEvaluationPersistence implements
                            :latestSemanticExecutionId,
                        cache_status = :cacheStatus,
                        failure_code = :failureCode,
-                       improvement_plan_json =
-                           CAST(:improvementPlan AS jsonb),
                        requires_human_review =
                            requires_human_review
                            OR :semanticReviewRequired,
@@ -1182,13 +1071,6 @@ final class PostgresPushEvaluationPersistence implements
                 )
             )
             .bind("cacheStatus", semantic.cacheStatus().name())
-            .bind(
-                "improvementPlan",
-                jsonCodec.write(
-                    improvementPlan,
-                    "semantic improvement plan"
-                )
-            )
             .bind(
                 "semanticReviewRequired",
                 semantic.reviewRequired()
@@ -1224,23 +1106,13 @@ final class PostgresPushEvaluationPersistence implements
             )));
     }
 
-    private Mono<ImprovementPlan> loadSemanticImprovementPlan(
+    private Mono<Void> verifySemanticFindingProjection(
         EvaluationContext context,
         PersistedRowEvaluation evaluation,
         SemanticCompletion semantic
     ) {
         return database.sql("""
-                SELECT id, rule_code, severity, source,
-                       remediation_status,
-                       remediation_reason_code,
-                       remediation_action_code,
-                       remediation_target_fields,
-                       remediation_guidance,
-                       remediation_constraints_json,
-                       requires_external_fact,
-                       remediation_source,
-                       remediation_validation_status,
-                       remediation_definition_version
+                SELECT source
                   FROM push_evaluation_findings
                  WHERE project_id = :projectId
                    AND run_id = :runId
@@ -1252,26 +1124,21 @@ final class PostgresPushEvaluationPersistence implements
             .bind("runId", context.runId())
             .bind("rowId", evaluation.rowId())
             .bind("rowEvaluationId", evaluation.rowEvaluationId())
-            .map((row, metadata) -> storedPlanFindings.map(row))
+            .map((row, metadata) -> rowReaders.read(row)
+                .requiredText("source", "finding source"))
             .all()
             .collectList()
             .map(findings -> {
                 long deterministicCount = findings.stream()
-                    .filter(item -> "DETERMINISTIC".equals(
-                        item.source()
-                    ))
+                    .filter("DETERMINISTIC"::equals)
                     .count();
                 long semanticCount = findings.stream()
-                    .filter(item -> "SEMANTIC".equals(
-                        item.source()
-                    ))
+                    .filter("SEMANTIC"::equals)
                     .count();
                 boolean unsupportedSource = findings.stream()
                     .anyMatch(item ->
-                        !"DETERMINISTIC".equals(item.source())
-                            && !"SEMANTIC".equals(
-                            item.source()
-                        ));
+                        !"DETERMINISTIC".equals(item)
+                            && !"SEMANTIC".equals(item));
                 if (unsupportedSource
                     || deterministicCount
                     != evaluation.findings().size()
@@ -1282,13 +1149,9 @@ final class PostgresPushEvaluationPersistence implements
                             + "was lost"
                     );
                 }
-                return improvementPlans.assembleStored(
-                    findings.stream()
-                        .map(StoredPlanFinding::finding)
-                        .toList(),
-                    Locale.forLanguageTag("ru")
-                );
-            });
+                return true;
+            })
+            .then();
     }
 
     private Mono<Void> projectSemanticRow(
@@ -1907,8 +1770,7 @@ final class PostgresPushEvaluationPersistence implements
 
     private Mono<Long> insertRowEvaluation(
         EvaluationContext context,
-        PersistedRowEvaluation evaluation,
-        PreparedPlan remediation
+        PersistedRowEvaluation evaluation
     ) {
         var decision = evaluation.decision();
         BatchSemanticContext semantic = context.batchSemantic();
@@ -1962,8 +1824,7 @@ final class PostgresPushEvaluationPersistence implements
                     prompt_version, rubric_version,
                     model_capability_profile_version,
                     model_fingerprint,
-                    recommendation_policy_version,
-                    improvement_plan_json, evaluation_fingerprint,
+                    evaluation_fingerprint,
                     semantic_cache_policy, cache_status, attempt_count,
                     approval_id,
                     idempotency_key_hash, created_by,
@@ -1991,8 +1852,7 @@ final class PostgresPushEvaluationPersistence implements
                     :promptVersion, :rubricVersion,
                     :modelCapabilityProfileVersion,
                     :modelFingerprint,
-                    :recommendationPolicyVersion,
-                    CAST(:improvementPlan AS jsonb), :evaluationFingerprint,
+                    :evaluationFingerprint,
                     :semanticCachePolicy, :cacheStatus, 1,
                     :approvalId,
                     :idempotencyKeyHash, :createdBy,
@@ -2032,7 +1892,6 @@ final class PostgresPushEvaluationPersistence implements
             )
             .bind("profileVersion", context.profileVersion())
             .bind("ruleVersion", PushDeterministicRuleEngine.RULE_SET_VERSION)
-            .bind("recommendationPolicyVersion", REMEDIATION_VERSION)
             .bind(
                 "semanticCachePolicy",
                 semanticDraft
@@ -2042,13 +1901,6 @@ final class PostgresPushEvaluationPersistence implements
             .bind(
                 "cacheStatus",
                 semanticDraft ? "MISS" : "BYPASSED"
-            )
-            .bind(
-                "improvementPlan",
-                jsonCodec.write(
-                    remediation.improvementPlan(),
-                    "evaluation improvement plan"
-                )
             )
             .bind("evaluationFingerprint", evaluation.evaluationFingerprint())
             .bind("idempotencyKeyHash", evaluation.evaluationFingerprint())
@@ -2114,8 +1966,7 @@ final class PostgresPushEvaluationPersistence implements
 
     private Mono<Void> verifyRowEvaluation(
         EvaluationContext context,
-        PersistedRowEvaluation evaluation,
-        PreparedPlan remediation
+        PersistedRowEvaluation evaluation
     ) {
         BatchSemanticContext semantic = context.batchSemantic();
         boolean semanticDraft = semantic != null
@@ -2189,8 +2040,6 @@ final class PostgresPushEvaluationPersistence implements
                        CAST(:modelCapabilityProfileVersion AS varchar)
                    AND model_fingerprint IS NOT DISTINCT FROM
                        CAST(:modelFingerprint AS varchar)
-                   AND recommendation_policy_version = :recommendationPolicyVersion
-                   AND improvement_plan_json = CAST(:improvementPlan AS jsonb)
                    AND evaluation_fingerprint = :fingerprint
                    AND semantic_cache_policy =
                        :semanticCachePolicy
@@ -2239,7 +2088,6 @@ final class PostgresPushEvaluationPersistence implements
             )
             .bind("profileVersion", context.profileVersion())
             .bind("ruleVersion", PushDeterministicRuleEngine.RULE_SET_VERSION)
-            .bind("recommendationPolicyVersion", REMEDIATION_VERSION)
             .bind(
                 "semanticCachePolicy",
                 semanticDraft
@@ -2249,13 +2097,6 @@ final class PostgresPushEvaluationPersistence implements
             .bind(
                 "cacheStatus",
                 semanticDraft ? "MISS" : "BYPASSED"
-            )
-            .bind(
-                "improvementPlan",
-                jsonCodec.write(
-                    remediation.improvementPlan(),
-                    "semantic improvement plan"
-                )
             )
             .bind("fingerprint", evaluation.evaluationFingerprint())
             .bind("createdBy", context.ownerId())
@@ -2357,36 +2198,22 @@ final class PostgresPushEvaluationPersistence implements
     private Mono<Long> insertFinding(
         EvaluationContext context,
         PersistedRowEvaluation evaluation,
-        IndexedFinding indexed,
-        PreparedPlan prepared
+        IndexedFinding indexed
     ) {
         RuleFinding finding = indexed.finding();
         UUID findingId = findingId(evaluation, indexed);
-        Remediation remediation = prepared.remediation(findingId);
         DatabaseClient.GenericExecuteSpec spec = database.sql("""
                 INSERT INTO push_evaluation_findings (
                     id, project_id, run_id, row_id, row_evaluation_id,
                     rule_code, severity, verification_status,
                     evidence, details_json,
-                    source, rule_version, remediation_status,
-                    remediation_reason_code,
-                    remediation_action_code, remediation_target_fields,
-                    remediation_guidance,
-                    remediation_constraints_json, requires_external_fact,
-                    remediation_source, remediation_validation_status,
-                    remediation_definition_version, created_at
+                    source, rule_version, created_at
                 ) VALUES (
                     :id, :projectId, :runId, :rowId, :rowEvaluationId,
                     :ruleCode, :severity, :verificationStatus,
                     CAST(:evidence AS jsonb),
                     CAST(:details AS jsonb), 'DETERMINISTIC', :ruleVersion,
-                    :remediationStatus, :remediationReasonCode,
-                    :remediationActionCode,
-                    CAST(:targetFields AS jsonb),
-                    :remediationGuidance,
-                    CAST(:constraints AS jsonb), :requiresExternalFact,
-                    :remediationSource, :remediationValidationStatus,
-                    :remediationDefinitionVersion, :createdAt
+                    :createdAt
                 )
                 ON CONFLICT (id) DO NOTHING
                 """)
@@ -2411,20 +2238,16 @@ final class PostgresPushEvaluationPersistence implements
             )
             .bind("ruleVersion", finding.ruleVersion())
             .bind("createdAt", timestamp(evaluation.evaluatedAt()));
-        return bindRemediation(spec, remediation)
-            .fetch()
-            .rowsUpdated();
+        return spec.fetch().rowsUpdated();
     }
 
     private Mono<Void> verifyFinding(
         EvaluationContext context,
         PersistedRowEvaluation evaluation,
-        IndexedFinding indexed,
-        PreparedPlan prepared
+        IndexedFinding indexed
     ) {
         RuleFinding finding = indexed.finding();
         UUID findingId = findingId(evaluation, indexed);
-        Remediation remediation = prepared.remediation(findingId);
         DatabaseClient.GenericExecuteSpec spec = database.sql("""
                 SELECT count(*) AS matching
                   FROM push_evaluation_findings
@@ -2440,24 +2263,6 @@ final class PostgresPushEvaluationPersistence implements
                    AND details_json = CAST(:details AS jsonb)
                    AND source = 'DETERMINISTIC'
                    AND rule_version = :ruleVersion
-                   AND remediation_status = :remediationStatus
-                   AND remediation_reason_code
-                       IS NOT DISTINCT FROM :remediationReasonCode
-                   AND remediation_action_code
-                       IS NOT DISTINCT FROM :remediationActionCode
-                   AND remediation_target_fields
-                       = CAST(:targetFields AS jsonb)
-                   AND remediation_guidance
-                       IS NOT DISTINCT FROM :remediationGuidance
-                   AND remediation_constraints_json
-                       = CAST(:constraints AS jsonb)
-                   AND requires_external_fact
-                       = :requiresExternalFact
-                   AND remediation_source = :remediationSource
-                   AND remediation_validation_status
-                       = :remediationValidationStatus
-                   AND remediation_definition_version
-                       = :remediationDefinitionVersion
                    AND created_at = :createdAt
                 """)
             .bind("id", findingId)
@@ -2481,7 +2286,7 @@ final class PostgresPushEvaluationPersistence implements
             )
             .bind("ruleVersion", finding.ruleVersion())
             .bind("createdAt", timestamp(evaluation.evaluatedAt()));
-        return bindRemediation(spec, remediation)
+        return spec
             .map((row, metadata) -> rowReaders.read(row)
                 .requiredLong("matching"))
             .one()
@@ -2490,59 +2295,6 @@ final class PostgresPushEvaluationPersistence implements
                 : Mono.error(new IllegalStateException(
                 "Row finding idempotency mismatch"
             )));
-    }
-
-    private DatabaseClient.GenericExecuteSpec bindRemediation(
-        DatabaseClient.GenericExecuteSpec spec,
-        Remediation remediation
-    ) {
-        spec = spec
-            .bind("remediationStatus", remediation.status().name())
-            .bind(
-                "targetFields",
-                jsonCodec.write(
-                    remediation.targetFields(),
-                    "remediation target fields"
-                )
-            )
-            .bind(
-                "constraints",
-                jsonCodec.write(
-                    remediation.constraints(),
-                    "remediation constraints"
-                )
-            )
-            .bind(
-                "requiresExternalFact",
-                remediation.requiresExternalFact()
-            )
-            .bind("remediationSource", remediation.source().name())
-            .bind(
-                "remediationValidationStatus",
-                remediation.validationStatus().name()
-            )
-            .bind(
-                "remediationDefinitionVersion",
-                remediation.definitionVersion()
-            );
-        spec = remediation.reasonCode() == null
-            ? spec.bindNull("remediationReasonCode", String.class)
-            : spec.bind(
-            "remediationReasonCode",
-            remediation.reasonCode().name()
-        );
-        spec = remediation.actionCode() == null
-            ? spec.bindNull("remediationActionCode", String.class)
-            : spec.bind(
-            "remediationActionCode",
-            remediation.actionCode().name()
-        );
-        return remediation.guidance() == null
-            ? spec.bindNull("remediationGuidance", String.class)
-            : spec.bind(
-            "remediationGuidance",
-            remediation.guidance()
-        );
     }
 
     private Mono<Void> verifyFindingCount(PersistedRowEvaluation evaluation) {

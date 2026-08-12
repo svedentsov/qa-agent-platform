@@ -1123,42 +1123,6 @@ class PushEvaluationControllerTest {
     }
 
     @Test
-    void structuredRemediationExportUsesDedicatedJsonContract() {
-        when(exports.structuredJson(
-                eq(RUN_ID),
-                any(SnapshotSelection.class),
-                any()
-        ))
-                .thenReturn(Mono.just(new GeneratedExport(
-                        "a".repeat(64),
-                        "push-structured-remediation-json-v1",
-                        "not-applicable-v1",
-                        "push-quality-" + RUN_ID
-                                + "-remediations.json",
-                        Flux.just(DefaultDataBufferFactory.sharedInstance
-                                .wrap("{\"rows\":[]}".getBytes(
-                                        StandardCharsets.UTF_8
-                                )))
-                )));
-
-        client.get()
-                .uri("/api/v1/push-evaluations/{runId}"
-                                + "/export/structured-remediations",
-                        RUN_ID)
-                .exchange()
-                .expectStatus().isOk()
-                .expectHeader().contentType(
-                        MediaType.APPLICATION_JSON
-                )
-                .expectHeader().valueEquals(
-                        "X-Export-Schema-Version",
-                        "push-structured-remediation-json-v1"
-                )
-                .expectBody()
-                .jsonPath("$.rows").isArray();
-    }
-
-    @Test
     void humanSummaryExportUsesUtf8PlainTextContract() {
         when(exports.humanSummary(
                 eq(RUN_ID),

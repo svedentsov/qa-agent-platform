@@ -13,16 +13,16 @@ import java.util.UUID;
 public interface PushRowDetailPort {
 
     Mono<RowDetailSnapshot> find(
-            UUID projectId,
-            UUID runId,
-            UUID rowId,
-            UUID rowEvaluationId
+        UUID projectId,
+        UUID runId,
+        UUID rowId,
+        UUID rowEvaluationId
     );
 
     Mono<ReviewResult> review(ReviewCommand command);
 
     Mono<Void> rebuildProjection(
-            UUID projectId,
-            UUID rowEvaluationId
+        UUID projectId,
+        UUID rowEvaluationId
     );
 }
