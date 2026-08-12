@@ -59,6 +59,7 @@ class PushEvaluationLifecycleServiceTest {
     private PushRunRepositoryPort runs;
     private PushEvaluationQueryPort queries;
     private PushEvaluationCommandPort commands;
+    private PushEvaluationControlPort controls;
     private PushEvaluationLifecycleService service;
 
     @BeforeEach
@@ -67,11 +68,13 @@ class PushEvaluationLifecycleServiceTest {
         runs = mock(PushRunRepositoryPort.class);
         queries = mock(PushEvaluationQueryPort.class);
         commands = mock(PushEvaluationCommandPort.class);
+        controls = mock(PushEvaluationControlPort.class);
         service = new PushEvaluationLifecycleService(
                 authorizer,
                 runs,
                 queries,
                 commands,
+                controls,
                 Clock.fixed(NOW.minusSeconds(86_400), ZoneOffset.UTC)
         );
         when(runs.findById(RUN_ID)).thenReturn(Mono.just(run()));
@@ -163,6 +166,32 @@ class PushEvaluationLifecycleServiceTest {
         verify(commands).cancel(command.capture());
         assertThat(command.getValue().actorId()).isEqualTo("auth0|owner-1");
         assertThat(command.getValue().reasonCode()).isEqualTo("USER_CANCELLED");
+    }
+
+    @Test
+    void pauseAndResumeUseTrustedActorAndReturnFreshStatus() {
+        StatusProjection evaluating = status(
+                RunStatus.EVALUATING,
+                SourceState.AVAILABLE,
+                NOW.plusSeconds(10)
+        );
+        when(controls.requestPause(any())).thenReturn(Mono.empty());
+        when(controls.resume(any())).thenReturn(Mono.empty());
+        when(queries.findStatus(PROJECT_ID, RUN_ID))
+                .thenReturn(Mono.just(evaluating));
+
+        assertThat(service.pause(RUN_ID).block()).isEqualTo(evaluating);
+        assertThat(service.resume(RUN_ID).block()).isEqualTo(evaluating);
+
+        ArgumentCaptor<PushEvaluationControlPort.ControlCommand> command =
+                ArgumentCaptor.forClass(
+                        PushEvaluationControlPort.ControlCommand.class
+                );
+        verify(controls).requestPause(command.capture());
+        verify(controls).resume(any());
+        assertThat(command.getValue().actorId()).isEqualTo("auth0|owner-1");
+        assertThat(command.getValue().projectId()).isEqualTo(PROJECT_ID);
+        assertThat(command.getValue().runId()).isEqualTo(RUN_ID);
     }
 
     @Test

@@ -630,7 +630,7 @@ export const DataTable = <T,>({
           isAllSelected={paginationEnabled ? pageIsAllSelected : isAllSelected}
           isIndeterminate={paginationEnabled ? pageIsIndeterminate : isIndeterminate}
           onSelectAll={handleSelectDisplayed}
-          onSort={handleSort}
+          onSort={onSort ? handleSort : undefined}
           sortState={activeSortState}
           renderColumnSettings={renderColumnSettings}
         />

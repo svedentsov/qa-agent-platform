@@ -121,7 +121,7 @@ export const PushDataTable = <T,>({
         onRowClick={onRowClick}
         pagination={pagination === false
           ? false
-          : { ...pagination, initialPageSize: 'all' }}
+          : pagination}
         routeVerticalWheelToAncestor={routeVerticalWheelToAncestor}
         columnSettings={!toolbar && configurable ? {
           allColumns: columns,

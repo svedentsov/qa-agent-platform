@@ -67,7 +67,9 @@ import {
     PushOperationsOverviewPage,
     PushPersonalizationLabPage,
     PushQualityPage,
+    PushQualityRunV2Page,
     PushQualityRowPage,
+    PushQualityRowV2Page,
     PushReferenceSnapshotsPage,
     RagEvaluationDashboardPage,
     RawSignalRegistryPage,
@@ -97,6 +99,8 @@ import {
     WelcomePage,
 } from './routing/lazyPages';
 import {getScenarioBuilderPath} from './features/ai-agent-testing/testingNavigation';
+import {matchPushQualityRunRoute} from './features/push-quality/pushQualityRunRoute';
+import {matchPushQualityRowRoute} from './features/push-quality/pushQualityRowRoute';
 
 import {RootSidebar} from './components/RootSidebar';
 import {ThemeApplier} from './components/ThemeApplier';
@@ -338,15 +342,16 @@ const PageRouter = () => {
         return <WelcomePage/>;
     }
 
-    const pushRowMatch = pathname.match(
-        /^\/ai-agent-testing\/push-quality\/([^/]+)\/rows\/([^/]+)(?:\/evaluations\/([^/]+))?$/,
-    );
-    if (pushRowMatch) {
+    const pushRowRoute = matchPushQualityRowRoute(pathname);
+    if (pushRowRoute) {
+        const PushRowPage = pushRowRoute.version === 'v2'
+            ? PushQualityRowV2Page
+            : PushQualityRowPage;
         return (
-            <PushQualityRowPage
-                runId={decodeURIComponent(pushRowMatch[1])}
-                rowId={decodeURIComponent(pushRowMatch[2])}
-                rowEvaluationId={pushRowMatch[3] ? decodeURIComponent(pushRowMatch[3]) : undefined}
+            <PushRowPage
+                runId={pushRowRoute.runId}
+                rowId={pushRowRoute.rowId}
+                rowEvaluationId={pushRowRoute.rowEvaluationId}
             />
         );
     }
@@ -374,15 +379,11 @@ const PageRouter = () => {
         );
     }
 
-    const pushRunMatch = pathname.match(
-        /^\/ai-agent-testing\/push-quality\/(?!(?:audits|dictionaries|evaluators|operations|overview|personalization|profiles|references|templates)$)([^/]+)$/,
-    );
-    if (pushRunMatch) {
-        return (
-            <PushQualityPage
-                initialRunId={decodeURIComponent(pushRunMatch[1])}
-            />
-        );
+    const pushRunRoute = matchPushQualityRunRoute(pathname);
+    if (pushRunRoute) {
+        return pushRunRoute.version === 'v2'
+            ? <PushQualityRunV2Page runId={pushRunRoute.runId}/>
+            : <PushQualityPage initialRunId={pushRunRoute.runId}/>;
     }
 
     if (pathname === '/agent-runtime/task-workspaces') {

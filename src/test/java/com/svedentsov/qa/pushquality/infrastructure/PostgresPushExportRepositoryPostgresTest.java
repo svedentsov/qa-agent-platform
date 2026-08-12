@@ -538,8 +538,12 @@ class PostgresPushExportRepositoryPostgresTest {
                 true
         );
 
+        var metricRows = metricRepository.findRows(selection, 0, 20).block();
         var rows = repository.loadRowPage(selection, 0, 250).block();
 
+        assertThat(metricRows).isNotNull();
+        assertThat(metricRows.items()).hasSize(1);
+        assertThat(metricRows.items().getFirst().rowId()).isEqualTo(seed.rowId());
         assertThat(rows).hasSize(1);
         assertThat(rows.getFirst().rowId()).isEqualTo(seed.rowId());
         assertThat(rows.getFirst().systemVerdict()).isEqualTo("PASS");

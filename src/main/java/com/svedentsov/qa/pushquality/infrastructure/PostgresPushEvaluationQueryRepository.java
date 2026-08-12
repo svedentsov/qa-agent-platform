@@ -68,6 +68,7 @@ public class PostgresPushEvaluationQueryRepository
                j.checkpoint_row_number,
                j.attempt_count AS job_attempt_count,
                j.next_attempt_at,
+               j.pause_requested_at,
                j.failure_code AS job_failure_code,
                e.sequence_number AS event_sequence,
                e.previous_status,
@@ -89,7 +90,18 @@ public class PostgresPushEvaluationQueryRepository
 
     private static final String ROWS_SQL = """
         WITH scoped_run AS (
-            SELECT id, effective_source_state
+            SELECT id,
+                   effective_source_state,
+                   COALESCE(
+                       jsonb_array_length(
+                           input_snapshot_json #> ARRAY[
+                               'profileRuntime',
+                               'evaluatorPublication',
+                               'bindings'
+                           ]
+                       ),
+                       0
+                   ) AS total_checks
               FROM push_quality_product_runs_v1
              WHERE project_id = :projectId
                AND id = :runId
@@ -144,6 +156,26 @@ public class PostgresPushEvaluationQueryRepository
                    latest.id AS latest_row_evaluation_id,
                    latest.revision_number AS latest_revision_number,
                    latest.status AS latest_revision_status,
+                   COALESCE(progress.input_tokens, 0)::bigint
+                       AS input_tokens,
+                   COALESCE(progress.output_tokens, 0)::bigint
+                       AS output_tokens,
+                   COALESCE(progress.duration_millis, 0)::bigint
+                       AS processing_duration_millis,
+                   LEAST(
+                       s.total_checks,
+                       GREATEST(
+                           COALESCE(
+                               jsonb_array_length(
+                                   r.display_metrics_json
+                                       -> 'evaluatorResults'
+                               ),
+                               0
+                           ),
+                           COALESCE(progress.completed_checks, 0)
+                       )
+                   )::integer AS completed_checks,
+                   s.total_checks::integer AS total_checks,
                    r.updated_at AS row_updated_at
               FROM push_evaluation_rows r
               JOIN scoped_run s ON s.id = r.run_id
@@ -157,6 +189,42 @@ public class PostgresPushEvaluationQueryRepository
                AND latest.project_id = r.project_id
                AND latest.source_run_id = r.run_id
                AND latest.source_row_id = r.id
+              LEFT JOIN LATERAL (
+                  SELECT candidate.id
+                    FROM push_row_evaluations candidate
+                   WHERE candidate.project_id = r.project_id
+                     AND candidate.source_run_id = r.run_id
+                     AND candidate.source_row_id = r.id
+                   ORDER BY candidate.revision_number DESC,
+                            candidate.created_at DESC,
+                            candidate.id DESC
+                   LIMIT 1
+              ) progress_evaluation ON TRUE
+              LEFT JOIN LATERAL (
+                  SELECT COALESCE(sum(attempt.input_tokens), 0)::bigint
+                             AS input_tokens,
+                         COALESCE(sum(attempt.output_tokens), 0)::bigint
+                             AS output_tokens,
+                         COALESCE(sum(attempt.latency_millis), 0)::bigint
+                             AS duration_millis,
+                         count(DISTINCT attempt.semantic_batch_id) FILTER (
+                             WHERE attempt.semantic_task_type =
+                                   'CONFIGURABLE_EVALUATOR_EXECUTE'
+                               AND attempt.status IN (
+                                   'COMPLETED',
+                                   'ABSTAINED',
+                                   'INVALID_OUTPUT',
+                                   'REJECTED_BY_VALIDATOR',
+                                   'RETRYABLE_FAILURE',
+                                   'FAILED'
+                               )
+                         )::integer AS completed_checks
+                    FROM push_semantic_stage_attempts attempt
+                   WHERE attempt.project_id = r.project_id
+                     AND attempt.run_id = r.run_id
+                     AND attempt.row_evaluation_id =
+                         progress_evaluation.id
+              ) progress ON TRUE
              WHERE r.project_id = :projectId
              ORDER BY r.row_number ASC, r.id ASC
              LIMIT :limit
@@ -184,6 +252,11 @@ public class PostgresPushEvaluationQueryRepository
                p.latest_row_evaluation_id,
                p.latest_revision_number,
                p.latest_revision_status,
+               p.input_tokens,
+               p.output_tokens,
+               p.processing_duration_millis,
+               p.completed_checks,
+               p.total_checks,
                p.row_updated_at
           FROM scoped_run s
           CROSS JOIN row_count c
@@ -391,6 +464,7 @@ public class PostgresPushEvaluationQueryRepository
             requiredInt(row, "checkpoint_row_number"),
             requiredInt(row, "job_attempt_count"),
             requiredInstant(row, "next_attempt_at"),
+            nullableInstant(row.get("pause_requested_at")),
             row.get("job_failure_code", String.class)
         );
         StateTransition transition = row.get("event_sequence") == null
@@ -509,6 +583,11 @@ public class PostgresPushEvaluationQueryRepository
                 row.get("latest_revision_status", String.class),
                 RowEvaluationStatus.class
             ),
+            requiredLong(row, "input_tokens"),
+            requiredLong(row, "output_tokens"),
+            requiredLong(row, "processing_duration_millis"),
+            requiredInt(row, "completed_checks"),
+            requiredInt(row, "total_checks"),
             requiredInstant(row, "row_updated_at")
         );
         return new PageQueryRow(

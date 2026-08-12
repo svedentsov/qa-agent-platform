@@ -1135,7 +1135,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     {
       key: 'label',
       label: 'Проверка',
-      width: 'minmax(300px, 2.4fr)',
+      width: 'minmax(220px, 1.8fr)',
       sortable: true,
       visible: true,
       order: 1,
@@ -1159,7 +1159,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     {
       key: 'evaluatorCode',
       label: 'Код',
-      width: 'minmax(190px, 1.3fr)',
+      width: 'minmax(176px, 1.25fr)',
       sortable: true,
       visible: true,
       order: 2,
@@ -1168,7 +1168,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     {
       key: 'familyCode',
       label: 'Категория',
-      width: 'minmax(190px, 1.2fr)',
+      width: 'minmax(128px, 0.9fr)',
       sortable: true,
       visible: true,
       order: 3,
@@ -1177,7 +1177,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     ...(showTemplateMode ? [{
       key: 'templateRelation',
       label: 'Шаблон',
-      width: 'minmax(180px, 1fr)',
+      width: 'minmax(136px, 0.85fr)',
       sortable: true,
       visible: true,
       order: 4,
@@ -1196,7 +1196,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     {
       key: 'mechanisms',
       label: 'Механизм',
-      width: 'minmax(152px, .8fr)',
+      width: '104px',
       sortable: true,
       visible: true,
       order: 5,
@@ -1216,7 +1216,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     {
       key: 'authority',
       label: 'Роль результата',
-      width: 'minmax(190px, 1.15fr)',
+      width: '148px',
       sortable: true,
       visible: true,
       order: 6,
@@ -1229,7 +1229,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     {
       key: 'projectLifecycleState',
       label: 'Статус проекта',
-      width: 'minmax(144px, .78fr)',
+      width: '124px',
       sortable: true,
       visible: true,
       order: 7,
@@ -1242,7 +1242,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
     ...(showTemplateMode ? [{
       key: 'templateLifecycleState',
       label: 'Статус шаблона',
-      width: 'minmax(152px, .8fr)',
+      width: '128px',
       sortable: true,
       visible: true,
       order: 8,
@@ -1344,7 +1344,6 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
       <div
         className={styles.workspace}
         data-push-evaluator-library="true"
-        data-drawer-visible={Boolean(selectedCode && !peekExpanded)}
       >
         {!projectId || (projects.isLoading && !projects.data) ? (
           <AppPageState kind="loading" title="Загружаем проекты…" />
@@ -1365,7 +1364,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
             data={catalogItems}
             defaultColumns={columns}
             configurable
-            pagination={{ initialPageSize: 20, pageSizeOptions: [20, 50, 100] }}
+            pagination={{ initialPageSize: 'all', pageSizeOptions: [20, 50, 100] }}
             getItemId={item => item.evaluatorCode}
             sortState={sortState}
             onSort={sortCatalog}

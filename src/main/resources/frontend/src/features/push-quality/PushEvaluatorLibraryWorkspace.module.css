@@ -1,5 +1,4 @@
 .workspace {
-  --density-gap: 8px;
   --page-side-padding: 16px;
 
   display: flex;
@@ -15,16 +14,6 @@
   width: auto;
   max-width: none;
   margin-inline: var(--page-side-padding);
-}
-
-@media (min-width: 960px) {
-  .workspace[data-drawer-visible='true'] :global(.data-table-frame) {
-    margin-inline-end: calc(
-      var(--page-side-padding)
-      + clamp(520px, 50vw, 880px)
-      + var(--density-gap)
-    );
-  }
 }
 
 .workspace :global([data-suppress-restored-focus-ring='true']:focus-visible) {

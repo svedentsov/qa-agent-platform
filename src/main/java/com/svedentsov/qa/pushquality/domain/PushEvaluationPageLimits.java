@@ -8,11 +8,11 @@ public final class PushEvaluationPageLimits {
 
     public static final int HISTORY_DEFAULT_PAGE_SIZE = 20;
     public static final int HISTORY_MAX_PAGE_SIZE = 200;
-    public static final int ROWS_DEFAULT_PAGE_SIZE = 50;
+    public static final int ROWS_DEFAULT_PAGE_SIZE = 20;
     public static final int ROWS_MAX_PAGE_SIZE = 200;
 
     public static final String HISTORY_DEFAULT_PAGE_SIZE_TEXT = "20";
-    public static final String ROWS_DEFAULT_PAGE_SIZE_TEXT = "50";
+    public static final String ROWS_DEFAULT_PAGE_SIZE_TEXT = "20";
 
     private PushEvaluationPageLimits() {
     }

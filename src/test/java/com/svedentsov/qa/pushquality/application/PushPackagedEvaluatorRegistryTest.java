@@ -23,6 +23,10 @@ class PushPackagedEvaluatorRegistryTest {
                 "DELIVERY_SLA_QUALIFIER_MISSING"
         ).doesNotHaveDuplicates();
         assertThat(system).allSatisfy(definition -> {
+            assertThat(definition.label())
+                .containsPattern("[А-Яа-яЁё]");
+            assertThat(definition.description())
+                .containsPattern("[А-Яа-яЁё]");
             assertThat(definition.definitionDigest()).matches("[0-9a-f]{64}");
             assertThat(PushPackagedEvaluatorRegistry.findSystem(
                     definition.evaluatorCode()

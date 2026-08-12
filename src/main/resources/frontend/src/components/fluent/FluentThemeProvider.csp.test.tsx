@@ -1,13 +1,18 @@
-import { render, waitFor } from '@testing-library/react';
 import {
   Accordion,
   AccordionHeader,
   AccordionItem,
   AccordionPanel,
+  Menu,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
   ProgressBar,
   Tab,
   TabList,
 } from '@fluentui/react-components';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { FluentThemeProvider } from './FluentThemeProvider';
 
@@ -52,5 +57,41 @@ describe('FluentThemeProvider CSP style adapter', () => {
       expect(dummy.classList.contains('qa-tabster-dummy')).toBe(true);
       expect(dummy.hasAttribute('style')).toBe(false);
     });
+  });
+
+  it('does not copy the full-page layout class onto portal content', async () => {
+    const { container } = render(
+      <FluentThemeProvider className="fluent-migration-scope">
+        <Menu>
+          <MenuTrigger>
+            <button type="button">Экспорт</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Скачать CSV</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+      </FluentThemeProvider>,
+    );
+
+    const rootProvider = container.querySelector<HTMLElement>('.fluent-migration-scope');
+    expect(rootProvider).not.toBeNull();
+    const rootLayoutClass = Array.from(rootProvider!.classList).find((className) =>
+      className.startsWith('qa-csp-ds-'),
+    );
+    expect(rootLayoutClass).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Экспорт' }));
+
+    const menu = await screen.findByRole('menu');
+    const nestedPortalProviders = Array.from(
+      rootProvider!.querySelectorAll<HTMLElement>('.fui-FluentProvider'),
+    ).filter((provider) => provider.contains(menu));
+    expect(nestedPortalProviders).toHaveLength(0);
+
+    const menuPopover = menu.parentElement;
+    expect(menuPopover?.classList.contains('fluent-migration-scope')).toBe(false);
+    expect(menuPopover?.classList.contains(rootLayoutClass!)).toBe(false);
   });
 });

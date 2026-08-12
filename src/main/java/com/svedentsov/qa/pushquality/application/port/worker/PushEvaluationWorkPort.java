@@ -30,6 +30,8 @@ public interface PushEvaluationWorkPort {
         Duration leaseDuration
     );
 
+    Mono<Boolean> pause(ClaimedJob job);
+
     Mono<Boolean> advance(
         ClaimedJob job,
         StageOutcome outcome,

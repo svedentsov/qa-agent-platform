@@ -103,6 +103,7 @@ public final class PushSemanticCacheContracts {
         ROW_TOKEN_BUDGET(FingerprintValueKind.UNSIGNED_INTEGER),
         RUN_TOKEN_BUDGET(FingerprintValueKind.UNSIGNED_INTEGER),
         RUN_WALL_TIME_MILLIS(FingerprintValueKind.UNSIGNED_INTEGER),
+        RUN_BUDGET_POLICY_VERSION(FingerprintValueKind.VERSION),
         QUEUE_CONCURRENCY(FingerprintValueKind.UNSIGNED_INTEGER),
         QUEUE_HIGH_WATERMARK(FingerprintValueKind.UNSIGNED_INTEGER),
         QUEUE_LOW_WATERMARK(FingerprintValueKind.UNSIGNED_INTEGER),

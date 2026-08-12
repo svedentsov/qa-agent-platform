@@ -54,6 +54,7 @@ type Props = {
     projectId: string;
     runId: string;
     sourceState: string;
+    expectedTotalChecks?: number;
     view?: 'all' | 'metrics' | 'findings' | 'sourceRows' | 'unified';
     onOpenFindings?: () => void;
     onSnapshotContextChange?: (
@@ -660,6 +661,7 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                                          projectId,
                                                          runId,
                                                          sourceState,
+                                                         expectedTotalChecks,
                                                          view = 'all',
                                                          onOpenFindings,
                                                          onSnapshotContextChange,
@@ -1263,19 +1265,21 @@ export const PushMetricDashboard: React.FC<Props> = ({
                     runId={runId}
                     live={false}
                     sourceState={sourceState}
+                    expectedTotalChecks={expectedTotalChecks}
                     snapshotToken={data.snapshotToken}
                 />
             )}
             {view === 'unified' && data && (
                 <section
                     id={sourceRowsSectionId}
-                    className={styles.runReportSection}
+                    className={styles.runReportPanel}
                     aria-label="Строки файла"
                 >
                     <PushSourceRowsTable
                         runId={runId}
                         live={false}
                         sourceState={sourceState}
+                        expectedTotalChecks={expectedTotalChecks}
                         snapshotToken={data.snapshotToken}
                         filters={filters}
                         onFiltersChange={setFilters}

@@ -66,11 +66,17 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
     private static final UUID CONTENT_ONE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000041"
     );
+    private static final UUID CONTENT_TWO_ID = UUID.fromString(
+            "68000000-0000-0000-0000-000000000042"
+    );
     private static final UUID CONTENT_THREE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000043"
     );
     private static final UUID ARTIFACT_ONE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000051"
+    );
+    private static final UUID ARTIFACT_TWO_ID = UUID.fromString(
+            "68000000-0000-0000-0000-000000000052"
     );
     private static final UUID ARTIFACT_THREE_ID = UUID.fromString(
             "68000000-0000-0000-0000-000000000053"
@@ -133,7 +139,10 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
         assertThat(result).extracting(StoredSourceRowSummary::rowId)
                 .containsExactly(ROW_TWO_ID, ROW_ONE_ID);
         assertThat(result.getFirst().rowEvaluationId()).isNull();
-        assertThat(result.getFirst().contentArtifactId()).isNull();
+        assertThat(result.getFirst().contentArtifactRunId()).isEqualTo(RUN_ID);
+        assertThat(result.getFirst().contentArtifactId())
+                .isEqualTo(ARTIFACT_TWO_ID);
+        assertThat(result.getFirst().contentHash()).isEqualTo("b".repeat(64));
         StoredSourceRowSummary evaluated = result.get(1);
         assertThat(evaluated.rowEvaluationId())
                 .isEqualTo(EVALUATION_ONE_ID);
@@ -252,6 +261,7 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
                     run_id UUID NOT NULL,
                     origin_row_id UUID NOT NULL,
                     user_id_hmac VARCHAR(64) NOT NULL,
+                    content_hash VARCHAR(64) NOT NULL,
                     source_state VARCHAR(24) NOT NULL,
                     content_visibility VARCHAR(24) NOT NULL
                 )
@@ -306,23 +316,33 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
         statement.executeUpdate(rowInsert(
                 ROW_ONE_ID,
                 ORIGIN_ONE_ID,
-                "1".repeat(64)
+                "1".repeat(64),
+                "a".repeat(64)
         ));
         statement.executeUpdate(rowInsert(
                 ROW_TWO_ID,
                 ORIGIN_TWO_ID,
-                "2".repeat(64)
+                "2".repeat(64),
+                "b".repeat(64)
         ));
         statement.executeUpdate(rowInsert(
                 ROW_THREE_ID,
                 ORIGIN_THREE_ID,
-                "3".repeat(64)
+                "3".repeat(64),
+                "c".repeat(64)
         ));
         statement.executeUpdate(contentInsert(
                 CONTENT_ONE_ID,
                 ORIGIN_ONE_ID,
                 ARTIFACT_ONE_ID,
                 "a".repeat(64),
+                "statement_timestamp() + interval '1 day'"
+        ));
+        statement.executeUpdate(contentInsert(
+                CONTENT_TWO_ID,
+                ORIGIN_TWO_ID,
+                ARTIFACT_TWO_ID,
+                "b".repeat(64),
                 "statement_timestamp() + interval '1 day'"
         ));
         statement.executeUpdate(contentInsert(
@@ -360,14 +380,16 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
     private static String rowInsert(
             UUID rowId,
             UUID originRowId,
-            String userIdHmac
+            String userIdHmac,
+            String contentHash
     ) {
         return """
                 INSERT INTO push_evaluation_rows (
                     id, project_id, run_id, origin_row_id,
-                    user_id_hmac, source_state, content_visibility
+                    user_id_hmac, content_hash,
+                    source_state, content_visibility
                 ) VALUES (
-                    '%s', '%s', '%s', '%s', '%s',
+                    '%s', '%s', '%s', '%s', '%s', '%s',
                     'AVAILABLE', 'AVAILABLE'
                 )
                 """.formatted(
@@ -375,7 +397,8 @@ class PostgresPushSourceRowSummaryRepositoryPostgresTest {
                 PROJECT_ID,
                 RUN_ID,
                 originRowId,
-                userIdHmac
+                userIdHmac,
+                contentHash
         );
     }
 

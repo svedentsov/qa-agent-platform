@@ -1,7 +1,5 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticPlanningBudget
-        .BudgetRejection;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationProfileSchemaCatalog;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
@@ -23,10 +21,14 @@ class PushToneOfVoiceBudgetSoakTest {
     private static final int OUTPUT_TOKENS = 256;
 
     @Test
-    void oneHundredThousandRowsRemainInsideRunCallAndTokenBudgets() {
+    void oneHundredThousandRowsWithOneEvaluatorRemainInsidePlanBoundBudget() {
         Instant startedAt = Instant.parse("2026-08-04T03:00:00Z");
         PushSemanticPlanningBudget budget =
-                PushSemanticPlanningBudget.startAt(startedAt);
+                PushSemanticPlanningBudget.forProfileRun(
+                        startedAt,
+                        TOTAL_ROWS,
+                        1
+                );
         AtomicInteger accepted = new AtomicInteger();
         AtomicInteger rejected = new AtomicInteger();
         long started = System.nanoTime();
@@ -44,35 +46,61 @@ class PushToneOfVoiceBudgetSoakTest {
                 accepted.incrementAndGet();
             } else {
                 rejected.incrementAndGet();
-                assertThat(decision.rejection()).isEqualTo(
-                        BudgetRejection.RUN_CALL_BUDGET_EXHAUSTED
-                );
+                assertThat(decision.rejection()).isNull();
             }
         }
 
         var snapshot = budget.snapshot();
         Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
-        assertThat(accepted).hasValue(
-                PushSemanticPlanningBudget.MAX_CALLS_PER_RUN
-        );
-        assertThat(rejected).hasValue(
-                TOTAL_ROWS - PushSemanticPlanningBudget.MAX_CALLS_PER_RUN
-        );
-        assertThat(snapshot.runCalls()).isEqualTo(
-                PushSemanticPlanningBudget.MAX_CALLS_PER_RUN
-        );
+        assertThat(accepted).hasValue(TOTAL_ROWS);
+        assertThat(rejected).hasValue(0);
+        assertThat(snapshot.runCalls()).isEqualTo(TOTAL_ROWS);
         assertThat(snapshot.configurableEvaluatorCalls()).isEqualTo(
-                PushSemanticPlanningBudget.MAX_CALLS_PER_RUN
+                TOTAL_ROWS
         );
-        assertThat(snapshot.rows()).isEqualTo(
-                PushSemanticPlanningBudget.MAX_CALLS_PER_RUN
-        );
+        assertThat(snapshot.rows()).isEqualTo(TOTAL_ROWS);
         assertThat(snapshot.runTokens()).isEqualTo(
-                (long) PushSemanticPlanningBudget.MAX_CALLS_PER_RUN
+                (long) TOTAL_ROWS
                         * (INPUT_TOKENS + OUTPUT_TOKENS)
-        ).isLessThanOrEqualTo(
-                PushSemanticPlanningBudget.MAX_TOKENS_PER_RUN
         );
         assertThat(elapsed).isLessThan(Duration.ofSeconds(10));
+    }
+
+    @Test
+    void uploadedFileCanRunEveryOneOfFiftyOneChecksForAllRows() {
+        Instant startedAt = Instant.parse("2026-08-12T04:00:00Z");
+        int rows = 76;
+        int evaluators = 51;
+        var limits = PushSemanticPlanningBudget.runLimits(
+                rows,
+                evaluators
+        );
+        PushSemanticPlanningBudget budget =
+                PushSemanticPlanningBudget.forProfileRun(
+                        startedAt,
+                        rows,
+                        evaluators
+                );
+
+        for (int row = 1; row <= rows; row++) {
+            for (int evaluator = 1; evaluator <= evaluators; evaluator++) {
+                assertThat(budget.tryReserve(
+                        PushEvaluationProfileSchemaCatalog.CURRENT,
+                        SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
+                        Set.of("row-" + row),
+                        INPUT_TOKENS,
+                        OUTPUT_TOKENS,
+                        startedAt
+                ).accepted()).isTrue();
+            }
+        }
+
+        assertThat(budget.snapshot().runCalls()).isEqualTo(rows * evaluators);
+        assertThat(budget.snapshot().rows()).isEqualTo(rows);
+        assertThat(limits.calls()).isEqualTo(7_752);
+        assertThat(limits.tokens()).isEqualTo(190_513_152L);
+        assertThat(limits.wallTime()).isEqualTo(
+                Duration.ofSeconds(697_680)
+        );
     }
 }

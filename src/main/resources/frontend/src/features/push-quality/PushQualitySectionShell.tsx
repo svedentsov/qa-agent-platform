@@ -37,6 +37,7 @@ export type PushQualitySection =
 
 export interface PushQualitySectionShellProps {
   activeSection: PushQualitySection;
+  layout?: 'standard' | 'detail-first';
   title?: ReactNode;
   projectId: string;
   onProjectChange: (projectId: string) => void;
@@ -130,6 +131,7 @@ const sectionHref = (
 
 export const PushQualitySectionShell = ({
   activeSection,
+  layout = 'standard',
   title = ROOT_BREADCRUMB_LABEL,
   projectId,
   onProjectChange,
@@ -404,10 +406,14 @@ export const PushQualitySectionShell = ({
       <SidebarLayoutShell
         data-push-quality-section-shell="true"
         data-push-quality-content-gutter="16px"
+        data-push-quality-layout={layout}
         className={styles.shell}
         workspaceClassName={styles.workspace}
         contentClassName={contentClasses}
-        persistenceKey="push-quality-project-list"
+        defaultSidebarVisible={layout !== 'detail-first'}
+        persistenceKey={layout === 'detail-first'
+          ? 'push-quality-row-project-list'
+          : 'push-quality-project-list'}
         header={(
           <SectionHeader
             isPageHeader

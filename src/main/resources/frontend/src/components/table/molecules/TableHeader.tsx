@@ -23,6 +23,7 @@ export const TableHeader = <T,>({
 
   return (
     <div
+      data-table-header="true"
       className={styles.headerGrid}
       style={{ gridTemplateColumns, width: minTableWidth }}
       role="row"
@@ -59,17 +60,19 @@ export const TableHeader = <T,>({
           );
         }
 
+        const isSortable = col.sortable && Boolean(onSort);
+
         return (
           <TableHeaderCell
             key={col.key}
             width={col.width}
             align={col.align}
-            sortable={col.sortable}
+            sortable={isSortable}
             sorted={sortState?.field === col.key}
             desc={sortState?.field === col.key ? sortState.desc : true}
             isFirst={hasCheckboxColumn && col.key === firstDataColumnKey}
             hideSortIcon={col.hideSortIcon}
-            onSort={() => onSort?.(col.key)}
+            onSort={isSortable ? () => onSort?.(col.key) : undefined}
           >
             {col.renderHeader ? col.renderHeader(col) : col.label}
           </TableHeaderCell>

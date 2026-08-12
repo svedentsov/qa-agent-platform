@@ -529,7 +529,7 @@ describe('PushQualityPage workflow lifecycle', () => {
     expect(within(rail).getByText('Требует проверки')).toBeTruthy();
     expect(within(rail).getByText('Проверено строк')).toBeTruthy();
     expect(within(rail).getByText('Версия решения')).toBeTruthy();
-    expect(within(rail).getAllByRole('separator')).toHaveLength(3);
+    expect(within(rail).queryAllByRole('separator')).toHaveLength(0);
     const provenanceToggle = within(rail).getByRole('button', {
       name: 'Показать доказательства запуска',
     });
@@ -618,7 +618,7 @@ describe('PushQualityPage workflow lifecycle', () => {
       retryable.runId,
       {},
       0,
-        200,
+        20,
         undefined,
         true,
       ));
@@ -648,6 +648,8 @@ describe('PushQualityPage workflow lifecycle', () => {
     const cancelButton = await screen.findByRole('button', {
       name: 'Отменить аудит',
     });
+    expect(cancelButton.closest('[data-push-quality-navigation-row="true"]'))
+      .toBeTruthy();
     fireEvent.click(cancelButton);
 
     expect(confirmActionMock).toHaveBeenCalledTimes(1);
@@ -659,6 +661,57 @@ describe('PushQualityPage workflow lifecycle', () => {
     })).toBeTruthy();
     expect(screen.getAllByText('DETERMINISTIC_TIMEOUT').length)
       .toBeGreaterThan(0);
+  });
+
+  it('pauses after the current row and resumes the same run checkpoint', async () => {
+    const active: PushEvaluationResponse = {
+      ...retryable,
+      allowedActions: ['PAUSE', 'CANCEL'],
+      job: {
+        ...retryable.job!,
+        status: 'CLAIMED',
+        pauseRequestedAt: null,
+      },
+    };
+    const paused: PushEvaluationResponse = {
+      ...active,
+      allowedActions: ['RESUME', 'CANCEL'],
+      job: {
+        ...active.job,
+        status: 'PAUSED',
+        pauseRequestedAt: '2026-07-28T00:03:30Z',
+      },
+    };
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(active);
+    vi.mocked(pushApi.pausePushEvaluation).mockResolvedValue(paused);
+    vi.mocked(pushApi.resumePushEvaluation).mockResolvedValue(active);
+    const view = renderPage(active.runId);
+
+    const pauseButton = await screen.findByRole('button', {
+      name: 'Поставить на паузу',
+    });
+    expect(pauseButton.closest('[data-push-quality-navigation-row="true"]'))
+      .toBeTruthy();
+    expect(screen.getByRole('button', {
+      name: 'Отменить аудит',
+    }).closest('[data-push-quality-navigation-row="true"]')).toBeTruthy();
+    fireEvent.click(pauseButton);
+    await waitFor(() => expect(pushApi.pausePushEvaluation)
+      .toHaveBeenCalledWith(active.runId));
+    expect(await screen.findByText('Аудит приостановлен')).toBeTruthy();
+    expect(screen.getByText('На паузе')).toBeTruthy();
+    const resumeButton = screen.getByRole('button', {
+      name: 'Возобновить аудит',
+    });
+    expect(resumeButton.closest('[data-push-quality-navigation-row="true"]'))
+      .toBeTruthy();
+    fireEvent.click(resumeButton);
+    await waitFor(() => expect(pushApi.resumePushEvaluation)
+      .toHaveBeenCalledWith(active.runId));
+    expect(await screen.findByRole('button', {
+      name: 'Поставить на паузу',
+    })).toBeTruthy();
+    expect(view.container.textContent).toContain('1 из 3 строк');
   });
 
   it('creates a new immutable full-batch run from a cancelled run', async () => {

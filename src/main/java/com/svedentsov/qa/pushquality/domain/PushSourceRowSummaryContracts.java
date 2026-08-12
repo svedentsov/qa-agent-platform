@@ -70,26 +70,30 @@ public final class PushSourceRowSummaryContracts {
             sensitiveFields = Set.copyOf(
                 sensitiveFields == null ? Set.of() : sensitiveFields
             );
-            if (rowEvaluationId == null) {
-                if (contentArtifactRunId != null
-                    || contentArtifactId != null
-                    || contentHash != null
-                    || hasSensitiveFinding
-                    || !sensitiveFields.isEmpty()) {
+            boolean hasAnyArtifactCoordinate = contentArtifactRunId != null
+                || contentArtifactId != null
+                || contentHash != null;
+            if (hasAnyArtifactCoordinate) {
+                if (contentArtifactRunId == null
+                    || contentArtifactId == null) {
                     throw new IllegalArgumentException(
-                        "unprocessed row must not expose revision data"
+                        "source content artifact coordinate is incomplete"
                     );
                 }
-            } else {
-                Objects.requireNonNull(
-                    contentArtifactRunId,
-                    "contentArtifactRunId"
-                );
-                Objects.requireNonNull(
-                    contentArtifactId,
-                    "contentArtifactId"
-                );
                 requireHash(contentHash, "contentHash");
+            }
+            if (sourceState == SourceState.AVAILABLE
+                && contentVisibility == ContentVisibility.AVAILABLE
+                && !hasAnyArtifactCoordinate) {
+                throw new IllegalArgumentException(
+                    "available source content requires its artifact"
+                );
+            }
+            if (rowEvaluationId == null
+                && (hasSensitiveFinding || !sensitiveFields.isEmpty())) {
+                throw new IllegalArgumentException(
+                    "unprocessed source content has no evaluation findings"
+                );
             }
             if (!hasSensitiveFinding && !sensitiveFields.isEmpty()) {
                 throw new IllegalArgumentException(
@@ -136,11 +140,6 @@ public final class PushSourceRowSummaryContracts {
                 && content != null) {
                 throw new IllegalArgumentException(
                     "expired content must not be projected"
-                );
-            }
-            if (rowEvaluationId == null && content != null) {
-                throw new IllegalArgumentException(
-                    "unprocessed row must not project content"
                 );
             }
         }

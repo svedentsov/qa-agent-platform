@@ -823,15 +823,51 @@ public class PostgresPushMetricQueryRepository
         """;
 
     private static final String ROWS_SQL = FILTERED_CTE + """
-        , row_count AS (
+        , run_plan AS (
+            SELECT COALESCE(
+                       jsonb_array_length(
+                           input_snapshot_json #> ARRAY[
+                               'profileRuntime',
+                               'evaluatorPublication',
+                               'bindings'
+                           ]
+                       ),
+                       0
+                   )::integer AS total_checks
+              FROM push_evaluation_runs
+             WHERE project_id = :projectId
+               AND id = :runId
+        ),
+        row_count AS (
             SELECT count(*) AS total_items FROM filtered
         ),
         row_page AS (
             SELECT filtered.*,
                    latest.id AS selected_latest_evaluation_id,
                    latest.revision_number AS latest_revision_number,
-                   latest.status AS latest_revision_status
+                   latest.status AS latest_revision_status,
+                   COALESCE(progress.input_tokens, 0)::bigint
+                       AS input_tokens,
+                   COALESCE(progress.output_tokens, 0)::bigint
+                       AS output_tokens,
+                   COALESCE(progress.duration_millis, 0)::bigint
+                       AS processing_duration_millis,
+                   LEAST(
+                       run_plan.total_checks,
+                       GREATEST(
+                           COALESCE(
+                               jsonb_array_length(
+                                   filtered.display_metrics_json
+                                       -> 'evaluatorResults'
+                               ),
+                               0
+                           ),
+                           COALESCE(progress.completed_checks, 0)
+                       )
+                   )::integer AS completed_checks,
+                   run_plan.total_checks
               FROM filtered
+              CROSS JOIN run_plan
               LEFT JOIN LATERAL (
                   SELECT candidate.id,
                          candidate.revision_number,
@@ -846,6 +882,30 @@ public class PostgresPushMetricQueryRepository
                             candidate.id DESC
                    LIMIT 1
               ) latest ON TRUE
+              LEFT JOIN LATERAL (
+                  SELECT COALESCE(sum(attempt.input_tokens), 0)::bigint
+                             AS input_tokens,
+                         COALESCE(sum(attempt.output_tokens), 0)::bigint
+                             AS output_tokens,
+                         COALESCE(sum(attempt.latency_millis), 0)::bigint
+                             AS duration_millis,
+                         count(DISTINCT attempt.semantic_batch_id) FILTER (
+                             WHERE attempt.semantic_task_type =
+                                   'CONFIGURABLE_EVALUATOR_EXECUTE'
+                               AND attempt.status IN (
+                                   'COMPLETED',
+                                   'ABSTAINED',
+                                   'INVALID_OUTPUT',
+                                   'REJECTED_BY_VALIDATOR',
+                                   'RETRYABLE_FAILURE',
+                                   'FAILED'
+                               )
+                         )::integer AS completed_checks
+                    FROM push_semantic_stage_attempts attempt
+                   WHERE attempt.project_id = :projectId
+                     AND attempt.run_id = :runId
+                     AND attempt.row_evaluation_id = latest.id
+              ) progress ON TRUE
              ORDER BY filtered.row_number, filtered.row_id
              LIMIT :limit OFFSET :offset
         )
@@ -1526,6 +1586,11 @@ public class PostgresPushMetricQueryRepository
                 row.get("latest_revision_status", String.class),
                 RowEvaluationStatus.class
             ),
+            requiredLong(row, "input_tokens"),
+            requiredLong(row, "output_tokens"),
+            requiredLong(row, "processing_duration_millis"),
+            requiredInt(row, "completed_checks"),
+            requiredInt(row, "total_checks"),
             requiredInstant(row, "updated_at")
         );
     }

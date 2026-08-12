@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import pushQualityAuditOpenApi from '../../../../openapi/push-quality-audit.json';
+import pushQualityOpenApi from '../../../../openapi/push-quality-v1.json';
 import {
   PUSH_QUALITY_API_VERSION,
   PUSH_QUALITY_OPERATIONS,
@@ -9,14 +11,15 @@ import {
   type PushEvaluationRow,
   type PushQualityTransport,
   type PushQualityTransportRequest,
+  type PushSemanticExchange,
 } from './pushQualityApiContract.generated';
 
 describe('generated Push Quality API contract', () => {
   it('publishes every split-controller operation and canonical limits', () => {
-    expect(PUSH_QUALITY_API_VERSION).toBe('1.11.0');
-    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(43);
+    expect(PUSH_QUALITY_API_VERSION).toBe('1.13.0');
+    expect(Object.keys(PUSH_QUALITY_OPERATIONS)).toHaveLength(45);
     expect(new Set(Object.values(PUSH_QUALITY_OPERATIONS)
-      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(43);
+      .map(operation => `${operation.method} ${operation.path}`)).size).toBe(45);
     expect(PUSH_QUALITY_OPERATIONS.getPushEvaluationProfileV1Capabilities)
       .toMatchObject({ method: 'GET' });
     expect(PUSH_QUALITY_OPERATIONS.createPushProfileV1VersionDraft)
@@ -46,10 +49,10 @@ describe('generated Push Quality API contract', () => {
         options: [50, 100, 200],
       },
       rows: {
-        serverDefault: 50,
-        uiDefault: 50,
+        serverDefault: 20,
+        uiDefault: 20,
         max: 200,
-        options: [50, 100, 200],
+        options: [20, 50, 100, 200],
       },
       profileFamilies: {
         serverDefault: 200,
@@ -133,10 +136,75 @@ describe('generated Push Quality API contract', () => {
       latestRowEvaluationId: null,
       latestRevisionNumber: null,
       latestRevisionStatus: null,
+      inputTokens: 0,
+      outputTokens: 0,
+      processingDurationMillis: 0,
+      completedChecks: 0,
+      totalChecks: 51,
       updatedAt: '2026-08-02T00:00:00Z',
       detailUrl: '/api/v1/push-evaluations/run/rows/row',
     };
 
     expect(row.content).toBeNull();
+  });
+
+  it('keeps exact LLM text independent from normalized snapshots', () => {
+    const exchange: PushSemanticExchange = {
+      contractVersion: 'push-score-explanation-v1',
+      runId: '20000000-0000-0000-0000-000000000001',
+      rowId: '30000000-0000-0000-0000-000000000001',
+      rowEvaluationId: '40000000-0000-0000-0000-000000000001',
+      stageAttemptId: '50000000-0000-0000-0000-000000000001',
+      taskType: 'CLAIM_EXTRACT',
+      attemptNumber: 1,
+      attemptStatus: 'COMPLETED',
+      failureReasonCode: null,
+      startedAt: '2026-08-12T00:00:00Z',
+      completedAt: '2026-08-12T00:00:01Z',
+      retentionDeadline: '2026-08-12T01:00:00Z',
+      requestState: 'AVAILABLE',
+      requestReasonCode: null,
+      request: null,
+      llmRequestText: '[system]\nexact request',
+      responseState: 'AVAILABLE',
+      responseReasonCode: null,
+      response: null,
+      llmResponseText: '{"exact":true}',
+      llmResponseUnavailableReason: null,
+      rawProviderResponseStored: false,
+      reasoningStored: false,
+    };
+    const canonicalSchema = pushQualityOpenApi.components.schemas
+      .PushSemanticExchange;
+    const auditSchema = pushQualityAuditOpenApi.components.schemas
+      .PushSemanticExchangeV1;
+
+    expect(exchange).toMatchObject({
+      contractVersion: 'push-score-explanation-v1',
+      request: null,
+      llmRequestText: '[system]\nexact request',
+      response: null,
+      llmResponseText: '{"exact":true}',
+    });
+    expect(canonicalSchema.properties.contractVersion.enum)
+      .toEqual(['push-score-explanation-v1']);
+    expect(auditSchema.properties.contractVersion.enum)
+      .toEqual(['push-score-explanation-v1']);
+    for (const schema of [canonicalSchema, auditSchema]) {
+      expect(schema.required).toEqual(expect.arrayContaining([
+        'request',
+        'llmRequestText',
+        'response',
+        'llmResponseText',
+        'llmResponseUnavailableReason',
+      ]));
+      expect(schema.properties.request.nullable).toBe(true);
+      expect(schema.properties.llmRequestText.nullable).toBe(true);
+      expect(schema.properties.response.nullable).toBe(true);
+      expect(schema.properties.llmResponseText.nullable).toBe(true);
+      expect(schema.properties.rawProviderResponseStored.enum)
+        .toEqual([false]);
+      expect(schema.properties.reasoningStored.enum).toEqual([false]);
+    }
   });
 });

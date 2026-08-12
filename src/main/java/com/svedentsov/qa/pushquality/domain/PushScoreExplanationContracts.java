@@ -154,9 +154,12 @@ public final class PushScoreExplanationContracts {
         TraceContentState requestState,
         String requestReasonCode,
         LlmRequestSnapshot request,
+        String llmRequestText,
         TraceContentState responseState,
         String responseReasonCode,
         LlmResponseSnapshot response,
+        String llmResponseText,
+        String llmResponseUnavailableReason,
         boolean rawProviderResponseStored,
         boolean reasoningStored
     ) {
@@ -182,15 +185,22 @@ public final class PushScoreExplanationContracts {
                 "requestState"
             );
             requestReasonCode = nullable(requestReasonCode);
+            llmRequestText = exactNullable(llmRequestText);
             responseState = Objects.requireNonNull(
                 responseState,
                 "responseState"
             );
             responseReasonCode = nullable(responseReasonCode);
+            llmResponseText = exactNullable(llmResponseText);
+            llmResponseUnavailableReason = nullable(
+                llmResponseUnavailableReason
+            );
             if ((requestState == TraceContentState.AVAILABLE)
                 != (request != null)
                 || (responseState == TraceContentState.AVAILABLE)
                 != (response != null)
+                || (llmResponseText != null
+                    && llmResponseUnavailableReason != null)
                 || rawProviderResponseStored
                 || reasoningStored) {
                 throw new IllegalArgumentException(
@@ -206,7 +216,9 @@ public final class PushScoreExplanationContracts {
                 + ", rowEvaluationId=" + rowEvaluationId
                 + ", stageAttemptId=" + stageAttemptId
                 + ", request=[PRIVATE_TRACE]"
-                + ", response=[PRIVATE_TRACE]]";
+                + ", llmRequestText=[PRIVATE_TRACE]"
+                + ", response=[PRIVATE_TRACE]"
+                + ", llmResponseText=[PRIVATE_TRACE]]";
         }
     }
 
@@ -227,6 +239,7 @@ public final class PushScoreExplanationContracts {
         String provider,
         String model,
         List<LlmMessage> messages,
+        JsonNode body,
         int maximumOutputTokens,
         String responseSchemaName,
         JsonNode responseSchema,
@@ -242,6 +255,7 @@ public final class PushScoreExplanationContracts {
             provider = required(provider, "provider");
             model = required(model, "model");
             messages = List.copyOf(messages);
+            Objects.requireNonNull(body, "body");
             if (messages.size() != 2 || maximumOutputTokens < 1) {
                 throw new IllegalArgumentException(
                     "LLM request snapshot is invalid"
@@ -306,6 +320,10 @@ public final class PushScoreExplanationContracts {
 
     private static String nullable(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static String exactNullable(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     private static String hash(String value, String field) {

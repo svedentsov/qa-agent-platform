@@ -20,6 +20,7 @@ import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Sever
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.RowInput;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.CsvRow;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPaused;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.ContentMeasurements;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.BatchSemanticContext;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.EvaluationContext;
@@ -43,6 +44,7 @@ import reactor.core.publisher.Mono;
 
 import java.text.Normalizer;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -77,6 +79,7 @@ public final class PushDeterministicEvaluationService
     private final PushEvaluationContextReader contexts;
     private final PushEvaluationFactWriter facts;
     private final PushEvaluationProjectionReader projections;
+    private final PushEvaluationControlPort controls;
     private final PushRecipientHasher recipientHasher;
     private final PushDeterministicRuleEngine ruleEngine;
     private final PushEvaluationAggregator aggregator;
@@ -93,6 +96,7 @@ public final class PushDeterministicEvaluationService
         PushEvaluationContextReader contexts,
         PushEvaluationFactWriter facts,
         PushEvaluationProjectionReader projections,
+        PushEvaluationControlPort controls,
         PushRecipientHasher recipientHasher,
         PushDeterministicRuleEngine ruleEngine,
         PushEvaluationAggregator aggregator,
@@ -105,6 +109,7 @@ public final class PushDeterministicEvaluationService
         this.contexts = contexts;
         this.facts = facts;
         this.projections = projections;
+        this.controls = controls;
         this.recipientHasher = recipientHasher;
         this.ruleEngine = ruleEngine;
         this.aggregator = aggregator;
@@ -130,6 +135,7 @@ public final class PushDeterministicEvaluationService
             repository,
             repository,
             repository,
+            PushEvaluationControlPort.noop(),
             recipientHasher,
             ruleEngine,
             aggregator,
@@ -216,7 +222,8 @@ public final class PushDeterministicEvaluationService
                 error -> new StageFailure(error.code(), false)
             )
             .onErrorMap(
-                error -> !(error instanceof StageFailure),
+                error -> !(error instanceof StageFailure)
+                    && !(error instanceof PushEvaluationPaused),
                 error -> new StageFailure(
                     "DETERMINISTIC_EVALUATION_FAILED",
                     true
@@ -248,8 +255,9 @@ public final class PushDeterministicEvaluationService
         Map<String, Long> findingCounts = normalizedFindingCounts(
             persistedFindingCounts
         );
-        PushSemanticPlanningBudget semanticBudget =
-            PushSemanticPlanningBudget.startAt(context.startedAt());
+        PushSemanticPlanningBudget semanticBudget = semanticEnabled(context)
+            ? semanticBudget(context)
+            : null;
         AtomicBoolean correctionApplied = new AtomicBoolean(
             correctionCoveredByCheckpoint(job, context)
         );
@@ -276,12 +284,14 @@ public final class PushDeterministicEvaluationService
                 correctionApplied
             ));
         Mono<Void> persistence = semanticEnabled(context)
-            ? evaluated.concatMap(row -> persistSemantic(
-                job,
-                context,
-                row,
-                semanticBudget
-            ), 1)
+            ? evaluated.concatMap(row -> pauseCheckpoint(job)
+                .then(persistSemantic(
+                    job,
+                    context,
+                    row,
+                    semanticBudget
+                ))
+                .then(pauseCheckpoint(job)), 1)
             .then()
             : evaluated
             .map(EvaluatedRow::evaluation)
@@ -289,11 +299,13 @@ public final class PushDeterministicEvaluationService
                 PERSIST_BATCH_SIZE,
                 CHECKPOINT_INTERVAL
             )
-            .concatMap(batch -> facts.persistEvaluations(
-                job,
-                context,
-                List.copyOf(batch)
-            ), 1)
+            .concatMap(batch -> pauseCheckpoint(job)
+                .then(facts.persistEvaluations(
+                    job,
+                    context,
+                    List.copyOf(batch)
+                ))
+                .then(pauseCheckpoint(job)), 1)
             .then();
         return persistence
             .then(Mono.defer(() -> Mono.zip(
@@ -474,6 +486,24 @@ public final class PushDeterministicEvaluationService
             && context.batchSemantic().versions().available();
     }
 
+    private static PushSemanticPlanningBudget semanticBudget(
+        EvaluationContext context
+    ) {
+        BatchSemanticContext semantic = context.batchSemantic();
+        if (semantic == null || semantic.profileRuntime() == null) {
+            return PushSemanticPlanningBudget.startAt(Instant.now());
+        }
+        int evaluatorBindings = semantic.profileRuntime()
+            .evaluatorPublication()
+            .bindings()
+            .size();
+        return PushSemanticPlanningBudget.forProfileRun(
+            Instant.now(),
+            context.expectedRows(),
+            evaluatorBindings
+        );
+    }
+
     private Mono<Void> persistSemantic(
         ClaimedJob job,
         EvaluationContext context,
@@ -535,6 +565,13 @@ public final class PushDeterministicEvaluationService
                     completion
                 );
             });
+    }
+
+    private Mono<Void> pauseCheckpoint(ClaimedJob job) {
+        return controls.pauseRequested(job)
+            .flatMap(requested -> requested
+                ? Mono.error(new PushEvaluationPaused())
+                : Mono.empty());
     }
 
     private record EvaluatedRow(

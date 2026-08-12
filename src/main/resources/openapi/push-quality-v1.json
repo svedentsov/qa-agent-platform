@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "QA Agent Platform Push Content Offline Quality Gate API",
-    "version": "1.11.0",
+    "version": "1.13.0",
     "description": "Versioned Run, Row, Export, Metrics and Profile Builder HTTP contract.",
     "x-push-quality-contract-version": 1
   },
@@ -1864,6 +1864,126 @@
         }
       }
     },
+    "/api/v1/push-evaluations/{runId}/pause": {
+      "post": {
+        "operationId": "pausePushEvaluation",
+        "tags": [
+          "Push Quality Runs"
+        ],
+        "summary": "pausePushEvaluation",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "Evaluation run identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluations/{runId}/resume": {
+      "post": {
+        "operationId": "resumePushEvaluation",
+        "tags": [
+          "Push Quality Runs"
+        ],
+        "summary": "resumePushEvaluation",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "Evaluation run identifier.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
     "/api/v1/push-evaluations/{runId}/rescore": {
       "post": {
         "operationId": "rescorePushEvaluation",
@@ -2101,10 +2221,11 @@
               "format": "int32",
               "minimum": 1,
               "maximum": 200,
-              "default": 50
+              "default": 20
             },
-            "x-ui-default": 50,
+            "x-ui-default": 20,
             "x-ui-page-size-options": [
+              20,
               50,
               100,
               200
@@ -3971,10 +4092,11 @@
           "format": "int32",
           "minimum": 1,
           "maximum": 200,
-          "default": 50
+          "default": 20
         },
-        "x-ui-default": 50,
+        "x-ui-default": 20,
         "x-ui-page-size-options": [
+          20,
           50,
           100,
           200
@@ -5140,6 +5262,31 @@
             "type": "string",
             "nullable": true
           },
+          "inputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "processingDurationMillis": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "completedChecks": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "totalChecks": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -5171,6 +5318,11 @@
           "latestRowEvaluationId",
           "latestRevisionNumber",
           "latestRevisionStatus",
+          "inputTokens",
+          "outputTokens",
+          "processingDurationMillis",
+          "completedChecks",
+          "totalChecks",
           "updatedAt",
           "detailUrl"
         ],
@@ -6087,6 +6239,10 @@
               "$ref": "#/components/schemas/PushLlmMessage"
             }
           },
+          "body": {
+            "type": "object",
+            "additionalProperties": true
+          },
           "maximumOutputTokens": {
             "type": "integer",
             "format": "int32",
@@ -6123,6 +6279,7 @@
           "provider",
           "model",
           "messages",
+          "body",
           "maximumOutputTokens",
           "responseSchemaName",
           "responseSchema",
@@ -6227,6 +6384,10 @@
             "$ref": "#/components/schemas/PushLlmRequestSnapshot",
             "nullable": true
           },
+          "llmRequestText": {
+            "type": "string",
+            "nullable": true
+          },
           "responseState": {
             "$ref": "#/components/schemas/PushTraceContentState"
           },
@@ -6238,11 +6399,25 @@
             "$ref": "#/components/schemas/PushLlmResponseSnapshot",
             "nullable": true
           },
+          "llmResponseText": {
+            "type": "string",
+            "nullable": true
+          },
+          "llmResponseUnavailableReason": {
+            "type": "string",
+            "nullable": true
+          },
           "rawProviderResponseStored": {
-            "type": "boolean"
+            "type": "boolean",
+            "enum": [
+              false
+            ]
           },
           "reasoningStored": {
-            "type": "boolean"
+            "type": "boolean",
+            "enum": [
+              false
+            ]
           }
         },
         "required": [
@@ -6261,9 +6436,12 @@
           "requestState",
           "requestReasonCode",
           "request",
+          "llmRequestText",
           "responseState",
           "responseReasonCode",
           "response",
+          "llmResponseText",
+          "llmResponseUnavailableReason",
           "rawProviderResponseStored",
           "reasoningStored"
         ],

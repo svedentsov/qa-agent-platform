@@ -245,13 +245,13 @@ test('DOD-MVP-03 keeps a deterministic hard gate immutable in the 8080 UI', asyn
     ));
     await expect(page.getByRole('heading', { name: /^Строка #/ }))
       .toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', {
+      name: 'Строка заблокирована',
+    })).toBeVisible();
     await expect(page.getByText(
-      'Блокировка — высокая оценка качества не отменяет блокирующее правило.',
-      { exact: true },
+      /блокирующ.*замечани.*независимо от балла качества/i,
     )).toBeVisible();
-    const decision = page.getByRole('region', { name: 'Решение' });
-    await expect(decision).toContainText('Системный вердикт');
-    await expect(decision).toContainText('Заблокировано');
+    const decision = page.locator('#push-quality-row-section-overview');
     await expect(decision).toContainText('Максимальная критичность');
     await expect(decision).toContainText('Критическая');
 
@@ -267,7 +267,7 @@ test('DOD-MVP-03 keeps a deterministic hard gate immutable in the 8080 UI', asyn
     await expect(immutableFinding.locator('pre')).not.toHaveText('{}');
 
     const reviewReason = page.getByLabel(
-      'Причина действия ручной проверки',
+      'Обоснование решения',
     );
     await reviewReason.fill(
       'DOD-MVP-03: попытка изменить deterministic CRITICAL запрещена.',
@@ -276,17 +276,17 @@ test('DOD-MVP-03 keeps a deterministic hard gate immutable in the 8080 UI', asyn
       name: 'Отклонить замечание',
     });
     const approveRowButton = page.getByRole('button', {
-      name: 'Подтвердить строку',
+      name: 'Одобрить строку',
     });
     await expect(dismissButton).toBeDisabled();
     await expect(dismissButton).toHaveAttribute(
       'title',
-      /DETERMINISTIC_BLOCK_IMMUTABLE/,
+      /Детерминированное блокирующее правило нельзя отменить вручную/,
     );
     await expect(approveRowButton).toBeDisabled();
     await expect(approveRowButton).toHaveAttribute(
       'title',
-      /DETERMINISTIC_BLOCK_IMMUTABLE/,
+      /Детерминированное блокирующее правило нельзя отменить вручную/,
     );
     await expect(page.getByRole('main').getByText(
       /отправить push|dispatch/i,

@@ -169,6 +169,7 @@ class PushSemanticCacheContractsTest {
                         FingerprintComponent.TAXONOMY_DIGEST,
                         FingerprintComponent.RUNTIME_CONTAINER_IMAGE_DIGEST,
                         FingerprintComponent.RUNTIME_PARALLELISM,
+                        FingerprintComponent.RUN_BUDGET_POLICY_VERSION,
                         FingerprintComponent.SCHEMA_VALIDATOR_VERSION,
                         FingerprintComponent.OUTPUT_VALIDATOR_VERSION
                 );
@@ -182,8 +183,8 @@ class PushSemanticCacheContractsTest {
                 SemanticTaskType.CLAIM_EXTRACT,
                 components()
         ).digest()).isEqualTo(
-                "2c1768742bc9edab67f41fa6895e57fea"
-                        + "998454d8ffa544032a9cf52d02c913e"
+                "481b7a49a17eaace196b1369fb8f91a1"
+                        + "7879b156dc556364096d06a294a149c5"
         );
     }
 

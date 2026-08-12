@@ -1916,7 +1916,52 @@ button.metricDistributionBucket:focus-visible {
 
 .sourceRowsToolbar.sourceRowsToolbar {
   flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 8px;
   margin: 0;
+}
+
+.sourceRowsToolbar > :first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+}
+
+.sourceRowsToolbar > :last-child {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+.sourceRowsToolbarButtonLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sourceRowsSearch {
+  min-width: 200px;
+  flex: 1 1 360px;
+}
+
+.sourceRowsSearch input {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .sourceRowsToolbar.sourceRowsToolbar,
+  .sourceRowsToolbar > :first-child,
+  .sourceRowsToolbar > :last-child {
+    flex-wrap: wrap;
+  }
+
+  .sourceRowsToolbar.sourceRowsToolbar {
+    align-items: stretch;
+  }
+
+  .sourceRowsToolbar > :first-child,
+  .sourceRowsToolbar > :last-child {
+    width: 100%;
+  }
 }
 
 .sourceRowsTableRegion {
@@ -2051,10 +2096,9 @@ button.metricDistributionBucket:focus-visible {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.runReportSection {
+.runReportPanel {
   min-width: 0;
-  padding-top: 24px;
-  border-top: 1px solid hsl(var(--border-subtle));
+  padding-top: 0;
   scroll-margin-top: 8px;
   display: grid;
   gap: 24px;

@@ -181,6 +181,67 @@ class PushSourceRowSummaryServiceTest {
     }
 
     @Test
+    void unprocessedRowProjectsOriginalSourceContentWithItsPendingStatus() {
+        RowItem pending = new RowItem(
+                UUID.fromString("67000000-0000-0000-0000-000000000099"),
+                1,
+                null,
+                null,
+                null,
+                null,
+                false,
+                SemanticState.NOT_REQUESTED,
+                ReviewState.UNREVIEWED,
+                SourceState.AVAILABLE,
+                ContentVisibility.AVAILABLE,
+                0,
+                0,
+                null,
+                null,
+                null,
+                null,
+                NOW
+        );
+        RowsPage page = new RowsPage(
+                RUN_ID,
+                0,
+                20,
+                1,
+                1,
+                List.of(pending)
+        );
+        when(summaries.find(
+                eq(PROJECT_ID),
+                eq(RUN_ID),
+                anyList(),
+                eq(WATERMARK)
+        )).thenReturn(Mono.just(List.of(stored(
+                pending.rowId(),
+                null,
+                SourceState.AVAILABLE,
+                ContentVisibility.AVAILABLE,
+                false,
+                Set.of()
+        ))));
+        when(artifacts.readContentRevision(
+                eq(PROJECT_ID),
+                eq(RUN_ID),
+                anyString()
+        )).thenReturn(Mono.just(CONTENT));
+
+        var result = service.load(page, WATERMARK).block();
+
+        assertThat(result).isNotNull();
+        assertThat(result.summaries().getFirst().rowEvaluationId()).isNull();
+        assertThat(result.summaries().getFirst().contentVisibility())
+                .isEqualTo(DetailContentVisibility.FULL);
+        assertThat(result.summaries().getFirst().content().title())
+                .isEqualTo(CONTENT.title());
+        assertThat(result.summaries().getFirst().content().description())
+                .isEqualTo(CONTENT.description());
+    }
+
+    @Test
     void appliesDetailMaskingFallbackAndSkipsExpiredArtifacts() {
         RowsPage page = page(3);
         RowItem titleMasked = page.items().get(0);
@@ -261,9 +322,9 @@ class PushSourceRowSummaryServiceTest {
                 "a".repeat(64),
                 SourceState.AVAILABLE,
                 ContentVisibility.AVAILABLE,
-                null,
-                null,
-                null,
+                RUN_ID,
+                row.rowId(),
+                CONTENT_HASH,
                 false,
                 Set.of()
         ))));

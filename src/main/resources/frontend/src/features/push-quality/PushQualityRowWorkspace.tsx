@@ -1,8 +1,14 @@
 import {
   MessageBar,
   MessageBarBody,
+  Popover,
+  PopoverSurface,
+  PopoverTrigger,
   Spinner,
 } from '@fluentui/react-components';
+import {
+  ChevronRight16Regular,
+} from '@fluentui/react-icons';
 import {
   useMutation,
   useQuery,
@@ -15,7 +21,7 @@ import React, {
   useState,
 } from 'react';
 import { ApiError } from '../../api';
-import { Button } from '../../components/elements';
+import { Button, Textarea } from '../../components/elements';
 import type { ColumnDef } from '../../components/table';
 import {
   AppDetailsDrawer,
@@ -101,14 +107,14 @@ const ROW_DETAIL_SECTIONS = [
     panelId: 'push-quality-row-section-review',
   },
   {
-    id: 'exchanges',
-    label: 'Промпты и ответы',
-    panelId: 'llm-exchanges',
-  },
-  {
     id: 'versions',
     label: 'Версии',
     panelId: 'push-quality-row-section-versions',
+  },
+  {
+    id: 'exchanges',
+    label: 'Технические данные',
+    panelId: 'llm-exchanges',
   },
 ] as const;
 
@@ -139,6 +145,10 @@ const shortFingerprint = (value: string | null): string => (
 );
 
 const reasonText = (value: string | null | undefined): string => (
+  value ? pushReasonLabel(value) : 'Причина не указана'
+);
+
+const technicalReasonText = (value: string | null | undefined): string => (
   value ? `${pushReasonLabel(value)} (${value})` : 'Причина не указана'
 );
 
@@ -148,6 +158,16 @@ const traceStateText = (state: string): string => ({
   EXPIRED: 'Срок хранения истёк',
   UNAVAILABLE: 'Недоступно',
 }[state] ?? pushMachineValueLabel(state));
+
+const exactLlmResponseState = (exchange: {
+  llmResponseText: string | null;
+  responseState: string;
+}): string => {
+  if (exchange.llmResponseText !== null) return 'AVAILABLE';
+  return exchange.responseState === 'AVAILABLE'
+    ? 'UNAVAILABLE'
+    : exchange.responseState;
+};
 
 const metricNumber = (value: unknown): number | null => (
   typeof value === 'number' && Number.isFinite(value) ? value : null
@@ -231,6 +251,13 @@ const profileNumberText = (value: number | null): string => value == null
   ? 'Не участвует'
   : value.toLocaleString('ru-RU', { maximumFractionDigits: 3 });
 
+const evaluatorScoreText = (result: PushEvaluatorResult): string => {
+  if (result.score != null) return profileNumberText(result.score);
+  return !result.applicable || result.status === 'SKIPPED'
+    ? 'Не участвует'
+    : 'Не рассчитан';
+};
+
 const EVALUATOR_RESULT_STATUS_LABELS: Record<PushEvaluatorResult['status'], string> = {
   COMPLETED: 'Рассчитано',
   ABSTAINED: 'Модель воздержалась',
@@ -238,6 +265,218 @@ const EVALUATOR_RESULT_STATUS_LABELS: Record<PushEvaluatorResult['status'], stri
   UNAVAILABLE: 'Нет результата',
   FAILED: 'Ошибка выполнения',
 };
+
+type RowVerdictTone = 'ready' | 'limited' | 'attention' | 'empty';
+
+type RowVerdictPresentation = {
+  title: string;
+  tone: RowVerdictTone;
+  summary: string;
+  nextStep: string;
+};
+
+const findingCountText = (count: number): string => {
+  const mod100 = count % 100;
+  const mod10 = count % 10;
+  if (mod100 >= 11 && mod100 <= 14) return `${count} замечаний`;
+  if (mod10 === 1) return `${count} замечание`;
+  if (mod10 >= 2 && mod10 <= 4) return `${count} замечания`;
+  return `${count} замечаний`;
+};
+
+const rowVerdictPresentation = (
+  detail: PushRowDetail | null | undefined,
+): RowVerdictPresentation => {
+  if (!detail) {
+    return {
+      title: 'Решение по строке ещё не готово',
+      tone: 'empty',
+      summary: 'Данные оценки ещё загружаются.',
+      nextStep: 'Дождитесь завершения загрузки.',
+    };
+  }
+  const batchImpact = detail.contributesToBatchVerdict
+    ? 'Результат учитывается в итоговой оценке файла.'
+    : 'Эта отдельная версия не меняет вердикт исходного файла.';
+  const blockingFindingCount = detail.findings.filter(
+    (finding) => finding.blocksRelease,
+  ).length;
+  const canEdit = action(detail, 'EDIT_AND_REEVALUATE')?.enabled === true;
+  const canReview = action(detail, 'APPROVE_ROW')?.enabled === true
+    || action(detail, 'BLOCK_ROW')?.enabled === true;
+  const evaluationStatus = detail.evaluationStatus.toUpperCase();
+  const effectiveVerdict = (detail.effectiveVerdict ?? '').toUpperCase();
+  const needsManualReview = effectiveVerdict === 'REVIEW'
+    || detail.requiresManualReview;
+
+  if (evaluationStatus === 'FAILED') {
+    return {
+      title: 'Оценку строки не удалось завершить',
+      tone: 'attention',
+      summary: `Технический этап завершился с ошибкой. ${batchImpact}`,
+      nextStep: action(detail, 'RETRY_TECHNICAL_FAILURE')?.enabled
+        ? 'Повторите технический этап.'
+        : 'Просмотрите причину ошибки и доступные действия ниже.',
+    };
+  }
+  if (evaluationStatus === 'CANCELLED') {
+    return {
+      title: 'Оценка строки отменена',
+      tone: 'empty',
+      summary: `Расчёт для этой версии остановлен. ${batchImpact}`,
+      nextStep: canEdit
+        ? 'Создайте новую версию оценки, если строку нужно проверить снова.'
+        : 'Просмотрите доступные действия ниже.',
+    };
+  }
+  if (evaluationStatus !== 'COMPLETED') {
+    return {
+      title: 'Оценка строки ещё выполняется',
+      tone: 'empty',
+      summary: `Итоговый вердикт появится после завершения расчёта. ${batchImpact}`,
+      nextStep: 'Дождитесь завершения оценки.',
+    };
+  }
+  if (['BLOCK', 'BLOCKED', 'FAIL'].includes(effectiveVerdict)) {
+    const blockingSummary = blockingFindingCount === 1
+      ? 'Обнаружено 1 блокирующее замечание. Оно действует независимо от балла качества.'
+      : blockingFindingCount > 1
+        ? `Обнаружены ${findingCountText(blockingFindingCount)}. Они действуют независимо от балла качества.`
+        : 'Система вынесла блокирующий вердикт.';
+    return {
+      title: 'Строка заблокирована',
+      tone: 'attention',
+      summary: `${blockingSummary} ${batchImpact}`,
+      nextStep: canEdit
+        ? 'Просмотрите причины ниже. Чтобы исправить результат, измените текст и создайте новую версию оценки.'
+        : detail.sourceState === 'EXPIRED'
+          ? 'Просмотрите сохранённые результаты и историю аудита: исходный текст уже удалён, поэтому новая оценка недоступна.'
+          : 'Просмотрите результаты проверок и замечания ниже.',
+    };
+  }
+  if (needsManualReview) {
+    const reviewSummary = detail.findings.length === 0
+      ? 'Отдельных замечаний правил нет, но для этой версии требуется ручное решение. Балл качества и количество замечаний — разные показатели.'
+      : detail.findings.length === 1
+        ? 'Ручного решения ожидает 1 замечание.'
+        : `Ручного решения ожидают ${findingCountText(detail.findings.length)}.`;
+    return {
+      title: 'Строка требует ручной проверки',
+      tone: 'limited',
+      summary: `${reviewSummary} ${batchImpact}`,
+      nextStep: canReview
+        ? 'Проверьте результаты ниже, укажите обоснование и одобрите или заблокируйте строку.'
+        : 'Проверьте результаты и причины недоступности действий ниже.',
+    };
+  }
+
+  switch (effectiveVerdict) {
+    case 'PASS':
+    case 'READY':
+    case 'APPROVED':
+      return {
+        title: 'Строка прошла проверку',
+        tone: 'ready',
+        summary: `Проверка завершена без блокировки этой версии. ${batchImpact}`,
+        nextStep: 'Дополнительных действий по этой версии не требуется.',
+      };
+    case 'WARN':
+      return {
+        title: 'В строке есть предупреждения',
+        tone: 'limited',
+        summary: `Проверка завершена без блокировки, но есть результаты, требующие внимания. ${batchImpact}`,
+        nextStep: 'Просмотрите результаты проверок и замечания ниже.',
+      };
+    default:
+      return {
+        title: 'Итоговый вердикт не сформирован',
+        tone: 'empty',
+        summary: `Расчёт завершён без итогового решения. ${batchImpact}`,
+        nextStep: 'Просмотрите результаты и доступные действия ниже.',
+      };
+  }
+};
+
+const evaluatorSummaryText = (result: PushEvaluatorResult): string => {
+  const summary = pushReasonLabel(result.safeSummaryCode);
+  if (summary !== 'Диагностическая причина') return summary;
+  return result.outcomeCode
+    ? `Результат: ${pushMachineValueLabel(result.outcomeCode)}`
+    : 'Открыть детали результата';
+};
+
+const EvaluatorAuditPopover: React.FC<{ result: PushEvaluatorResult }> = ({
+  result,
+}) => (
+  <Popover
+    inline
+    positioning={{ position: 'below', align: 'end', strategy: 'fixed' }}
+  >
+    <PopoverTrigger disableButtonEnhancement>
+      <button
+        type="button"
+        className={styles.evaluatorAuditTrigger}
+        aria-label={`Детали результата ${result.evaluatorCode}: ${
+          evaluatorSummaryText(result)
+        }`}
+      >
+        <ChevronRight16Regular aria-hidden="true" />
+        <span>{evaluatorSummaryText(result)}</span>
+      </button>
+    </PopoverTrigger>
+    <PopoverSurface
+      className={styles.evaluatorAuditPopover}
+      aria-label={`Детали результата ${result.evaluatorCode}`}
+    >
+      <dl className={styles.evaluatorAuditFacts}>
+        <div>
+          <dt>Тип проверки</dt>
+          <dd>{pushMachineValueLabel(result.taskType)}</dd>
+        </div>
+        <div>
+          <dt>Результат</dt>
+          <dd>
+            {result.outcomeCode
+              ? pushMachineValueLabel(result.outcomeCode)
+              : 'Нет ответа'}
+          </dd>
+        </div>
+        <div>
+          <dt>Участвует в оценке</dt>
+          <dd>{result.applicable ? 'Да' : 'Нет'}</dd>
+        </div>
+        <div>
+          <dt>Семейство / версия</dt>
+          <dd>{result.familyCode} · v{result.evaluatorVersion}</dd>
+        </div>
+        <div>
+          <dt>Вклад / штраф</dt>
+          <dd>
+            {profileNumberText(result.scoreContribution)} / {
+              profileNumberText(result.penaltyContribution)
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Роль в итоговом решении</dt>
+          <dd>{pushMachineValueLabel(result.decisionAuthority)}</dd>
+        </div>
+        <div>
+          <dt>Версия определения</dt>
+          <dd><code>{shortFingerprint(result.definitionDigest)}</code></dd>
+        </div>
+        <div>
+          <dt>Идентификатор версии</dt>
+          <dd><code>{result.evaluatorVersionId}</code></dd>
+        </div>
+        <div>
+          <dt>Код краткого итога</dt>
+          <dd><code>{result.safeSummaryCode}</code></dd>
+        </div>
+      </dl>
+    </PopoverSurface>
+  </Popover>
+);
 
 const EvaluatorResultBreakdown: React.FC<{
   detail: PushRowDetail;
@@ -247,85 +486,69 @@ const EvaluatorResultBreakdown: React.FC<{
   if (results.length === 0) return null;
   return (
     <section
-      className={styles.panel}
+      className={`${styles.panel} ${styles.tableSection}`}
       aria-labelledby="evaluator-result-breakdown-title"
       data-evaluator-result-breakdown
     >
       <div className={styles.panelHeading}>
         <div>
-          <span>Конфигурируемые проверки</span>
           <h2 id="evaluator-result-breakdown-title">
-            Результаты закреплённого набора evaluators
+            Результаты закреплённого набора проверок
           </h2>
         </div>
         <strong>{results.length}</strong>
       </div>
-      <MessageBar intent="info">
-        <MessageBarBody>
-          Показаны только evaluator-версии из неизменяемого снимка запуска.
-          Отсутствующий runtime не заменяется legacy-проверкой.
-        </MessageBarBody>
-      </MessageBar>
+      <p className={styles.sectionNote}>
+        Версии проверок зафиксированы при запуске; отсутствующие результаты
+        не заменяются.
+      </p>
       <PushDataTable<PushEvaluatorResult>
         ariaLabel="Результаты конфигурируемых проверок"
         tableId="push-quality-evaluator-results"
-        configurable
-        compact={false}
+        configurable={false}
+        compact
+        framed={false}
+        className={`${styles.embeddedDataTable} ${styles.evaluatorResultsTable}`}
         data={results}
         getItemId={(result) => result.evaluatorCode}
+        pagination={false}
         defaultColumns={[
           {
-            key: 'evaluator', label: 'Проверка', width: 'minmax(230px, 1.4fr)',
+            key: 'evaluator', label: 'Проверка', width: 'minmax(250px, 1.4fr)',
             sortable: false, visible: true, order: 0,
-            render: (result) => <div
-              data-evaluator-result={result.evaluatorCode}
-              data-evaluator-result-status={result.status}
-              data-evaluator-version={result.evaluatorVersion}
-            >
-              <button
-                type="button"
-                className={styles.evaluatorRuleLink}
-                aria-label={`Открыть определение ${result.evaluatorCode}`}
-                onClick={() => onOpenEvaluator(result.evaluatorCode)}
+            render: (result) => (
+              <div
+                className={styles.evaluatorCell}
+                data-evaluator-result={result.evaluatorCode}
+                data-evaluator-result-status={result.status}
+                data-evaluator-version={result.evaluatorVersion}
               >
-                {result.evaluatorCode}
-              </button>
-            </div>,
+                <button
+                  type="button"
+                  className={styles.evaluatorRuleLink}
+                  aria-label={`Открыть проверку ${result.evaluatorCode}`}
+                  onClick={() => onOpenEvaluator(result.evaluatorCode)}
+                >
+                  {result.evaluatorCode}
+                </button>
+                <small>{result.familyCode} · v{result.evaluatorVersion}</small>
+              </div>
+            ),
           },
           {
-            key: 'family', label: 'Семейство / версия', width: '180px',
+            key: 'status', label: 'Статус', width: '140px',
             sortable: false, visible: true, order: 1,
-            render: (result) => `${result.familyCode} · v${result.evaluatorVersion}`,
-          },
-          {
-            key: 'status', label: 'Статус', width: '150px',
-            sortable: false, visible: true, order: 2,
             render: (result) => EVALUATOR_RESULT_STATUS_LABELS[result.status],
           },
           {
-            key: 'score', label: 'Оценка', width: '100px', align: 'right',
+            key: 'score', label: 'Балл', width: '90px', align: 'right',
+            sortable: false, visible: true, order: 2,
+            render: evaluatorScoreText,
+          },
+          {
+            key: 'details', label: 'Итог', width: 'minmax(210px, 1.2fr)',
             sortable: false, visible: true, order: 3,
-            render: (result) => profileNumberText(result.score),
-          },
-          {
-            key: 'contribution', label: 'Вклад / штраф', width: '140px', align: 'right',
-            sortable: false, visible: true, order: 4,
-            render: (result) => `${profileNumberText(result.scoreContribution)} / ${profileNumberText(result.penaltyContribution)}`,
-          },
-          {
-            key: 'details', label: 'Линия аудита', width: 'minmax(280px, 1.8fr)',
-            sortable: false, visible: true, order: 5,
-            render: (result) => <details>
-              <summary>{pushReasonLabel(result.safeSummaryCode)}</summary>
-              <dl>
-                <div><dt>Тип проверки</dt><dd>{pushMachineValueLabel(result.taskType)}</dd></div>
-                <div><dt>Результат</dt><dd>{result.outcomeCode ? pushMachineValueLabel(result.outcomeCode) : 'Нет ответа'}</dd></div>
-                <div><dt>Допуск к оценке</dt><dd>{result.applicable ? 'Да' : 'Нет'}</dd></div>
-                <div><dt>Полномочие</dt><dd><code>{result.decisionAuthority}</code></dd></div>
-                <div><dt>Версия definition</dt><dd><code>{shortFingerprint(result.definitionDigest)}</code></dd></div>
-                <div><dt>Идентификатор версии</dt><dd><code>{result.evaluatorVersionId}</code></dd></div>
-              </dl>
-            </details>,
+            render: (result) => <EvaluatorAuditPopover result={result} />,
           },
         ]}
       />
@@ -493,12 +716,22 @@ const SEMANTIC_STAGE_COLUMNS: ColumnDef<PushSemanticStageDetail>[] = [
       </code>
     ),
   },
+  {
+    key: 'actions',
+    label: 'Действие',
+    width: '104px',
+    sortable: false,
+    visible: true,
+    order: 14,
+  },
 ];
 
-const errorText = (error: unknown): string => pushErrorText(
-  error,
-  'Не удалось выполнить запрос',
-);
+const errorText = (error: unknown): string => {
+  const text = pushErrorText(error, 'Не удалось выполнить запрос');
+  return text.includes('Техническая причина:')
+    ? 'Не удалось выполнить запрос. Обновите данные и повторите попытку.'
+    : text;
+};
 
 const idempotencyKey = (): string => (
   typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -546,19 +779,18 @@ const commandErrorText = (error: unknown): string => {
   const code = commandErrorCode(error);
   if (status === 409) {
     return code === 'IDEMPOTENCY_CONFLICT'
-      ? 'Сохранённая команда отличается от запроса. Обновите карточку '
-        + 'перед новой попыткой (IDEMPOTENCY_CONFLICT).'
-      : 'Для этой строки уже существует конфликтующая или активная '
-        + 'переоценка. Обновите карточку: последняя версия останется '
-        + 'единственным источником состояния.';
+      ? 'Параметры повторной команды отличаются от сохранённых. Обновите '
+        + 'данные и повторите действие.'
+      : 'Для этой строки уже выполняется или завершилась другая переоценка. '
+        + 'Обновите данные, чтобы увидеть актуальную версию.';
   }
   if (status === 410) {
-    return 'Срок хранения исходника истёк: защищённая копия больше '
-      + 'недоступна для переоценки (SOURCE_EXPIRED).';
+    return 'Исходный текст удалён по политике хранения, поэтому переоценка '
+      + 'недоступна.';
   }
   if (status === 412) {
-    return 'Строка изменилась после открытия карточки. Обновите данные '
-      + 'и повторите осознанное действие (REVISION_MISMATCH).';
+    return 'После открытия страницы строка изменилась. Обновите данные и '
+      + 'повторите действие.';
   }
   return errorText(error);
 };
@@ -575,7 +807,7 @@ const CachePolicySelector: React.FC<{
   onChange,
 }) => (
   <fieldset className={styles.cachePolicy}>
-    <legend>Кеш семантической оценки</legend>
+    <legend>Использование результата семантической проверки</legend>
     <label>
       <input
         type="radio"
@@ -586,11 +818,10 @@ const CachePolicySelector: React.FC<{
         onChange={() => onChange('ALLOW_REUSE')}
       />
       <span>
-        <strong>Разрешить семантический кеш</strong>
+        <strong>Использовать совместимый результат из кеша</strong>
         <small>
-          Режим <code>ALLOW_REUSE</code> использует только существующий
-          полностью совместимый семантический результат; иначе будет
-          выполнен новый расчёт.
+          Существующий результат будет использован только при полном
+          совпадении конфигурации; иначе система выполнит новый расчёт.
         </small>
       </span>
     </label>
@@ -604,20 +835,18 @@ const CachePolicySelector: React.FC<{
         onChange={() => onChange('BYPASS')}
       />
       <span>
-        <strong>Не использовать семантический кеш</strong>
+        <strong>Выполнить новый семантический расчёт</strong>
         <small>
-          Режим <code>BYPASS</code> не читает семантический кеш и выполняет
-          новый доступный расчёт.
+          Система не будет читать кеш и выполнит новый доступный расчёт.
         </small>
       </span>
     </label>
     {value === 'BYPASS' && (
       <MessageBar intent="warning">
         <MessageBarBody>
-          Если семантическая оценка не требуется
-          (<code>NOT_REQUIRED</code>), вызов модели для этой версии не
-          выполняется. <code>BYPASS</code> не обходит очистку данных,
-          авторизацию проекта или проверку применимости этапа.
+          Если семантическая оценка для строки не требуется, обращение к
+          модели не выполняется. Отключение кеша не обходит очистку данных,
+          права доступа к проекту или проверку применимости этапа.
         </MessageBarBody>
       </MessageBar>
     )}
@@ -638,7 +867,7 @@ const CommandError: React.FC<{
           <span>{commandErrorText(error)}</span>
           {recoverable && (
             <Button appearance="secondary" onClick={onRecover}>
-              Обновить карточку
+              Обновить данные
             </Button>
           )}
         </div>
@@ -652,6 +881,8 @@ const FindingCard: React.FC<{
   finding: PushFindingDetail;
   reasonReady: boolean;
   pending: boolean;
+  pendingActionCode: PushReviewAction | null;
+  pendingFindingId: string | null;
   onReview: (
     actionCode: PushReviewAction,
     findingId: string | null,
@@ -661,10 +892,34 @@ const FindingCard: React.FC<{
   finding,
   reasonReady,
   pending,
+  pendingActionCode,
+  pendingFindingId,
   onReview,
 }) => {
   const accept = action(detail, 'ACCEPT_FINDING');
   const dismiss = action(detail, 'DISMISS_FINDING');
+  const actionAvailabilityId = `finding-actions-${finding.id}`;
+  const actionAvailability = [
+    !accept?.enabled
+      ? `Подтверждение замечания недоступно: ${reasonText(
+        accept?.disabledReason,
+      )}.`
+      : null,
+    !dismiss?.enabled
+      ? `Отклонение замечания недоступно: ${reasonText(
+        dismiss?.disabledReason,
+      )}.`
+      : null,
+  ].filter(Boolean).join(' ');
+  const reviewDescription = !reasonReady
+    ? 'row-review-reason-help'
+    : undefined;
+  const acceptPending = pending
+    && pendingActionCode === 'ACCEPT_FINDING'
+    && pendingFindingId === finding.id;
+  const dismissPending = pending
+    && pendingActionCode === 'DISMISS_FINDING'
+    && pendingFindingId === finding.id;
   return (
     <article className={styles.findingCard}>
       <div className={styles.findingHeading}>
@@ -688,32 +943,47 @@ const FindingCard: React.FC<{
       {finding.rationaleCode && (
         <p>Причина: {reasonText(finding.rationaleCode)}</p>
       )}
-      <details open>
+      <details>
         <summary>Доказательства</summary>
         <pre>{jsonText(finding.evidence)}</pre>
       </details>
-      <div className={styles.inlineActions}>
-        <Button
-          appearance="secondary"
-          disabled={!accept?.enabled || !reasonReady || pending}
-          title={accept?.disabledReason
-            ? reasonText(accept.disabledReason)
-            : undefined}
-          onClick={() => onReview('ACCEPT_FINDING', finding.id)}
-        >
-          Подтвердить замечание
-        </Button>
-        <Button
-          appearance="secondary"
-          disabled={!dismiss?.enabled || !reasonReady || pending}
-          title={dismiss?.disabledReason
-            ? reasonText(dismiss.disabledReason)
-            : undefined}
-          onClick={() => onReview('DISMISS_FINDING', finding.id)}
-        >
-          Отклонить замечание
-        </Button>
-      </div>
+      {(accept?.enabled || dismiss?.enabled) && (
+        <div className={styles.inlineActions}>
+          {accept?.enabled && (
+            <Button
+              appearance="secondary"
+              loading={acceptPending}
+              disabled={!reasonReady || pending}
+              aria-label={acceptPending
+                ? 'Сохраняем подтверждение замечания'
+                : 'Подтвердить замечание'}
+              aria-describedby={reviewDescription}
+              onClick={() => onReview('ACCEPT_FINDING', finding.id)}
+            >
+              Подтвердить замечание
+            </Button>
+          )}
+          {dismiss?.enabled && (
+            <Button
+              appearance="secondary"
+              loading={dismissPending}
+              disabled={!reasonReady || pending}
+              aria-label={dismissPending
+                ? 'Сохраняем отклонение замечания'
+                : 'Отклонить замечание'}
+              aria-describedby={reviewDescription}
+              onClick={() => onReview('DISMISS_FINDING', finding.id)}
+            >
+              Отклонить замечание
+            </Button>
+          )}
+        </div>
+      )}
+      {actionAvailability && (
+        <p id={actionAvailabilityId} className={styles.actionAvailability}>
+          {actionAvailability}
+        </p>
+      )}
     </article>
   );
 };
@@ -722,7 +992,7 @@ const SemanticExchangeContent: React.FC<{
   exchange: PushSemanticExchange | PushSemanticExchangeV1;
   stage: PushSemanticStageDetail | null;
 }> = ({ exchange, stage }) => (
-  <section className={styles.traceViewer} aria-live="polite">
+  <section className={styles.traceViewer}>
     <div className={styles.traceHeading}>
       <div>
         <span>
@@ -737,12 +1007,12 @@ const SemanticExchangeContent: React.FC<{
       <strong>{pushMachineValueLabel(exchange.attemptStatus)}</strong>
     </div>
 
-    <MessageBar intent="warning">
+    <MessageBar intent="info">
       <MessageBarBody>
-        Необработанный HTTP-ответ провайдера и скрытые внутренние
-        рассуждения модели не хранятся. Ниже показаны сформированный
-        платформой запрос и нормализованный структурированный результат,
-        принятый платформой.
+        Ниже показаны точные сохранённые system/user-сообщения запроса и
+        финальное видимое содержимое ответа модели. HTTP-заголовки, секреты
+        подключения, служебный конверт провайдера и внутреннее reasoning не
+        сохраняются.
       </MessageBarBody>
     </MessageBar>
 
@@ -768,13 +1038,39 @@ const SemanticExchangeContent: React.FC<{
     <div className={styles.traceColumns}>
       <section className={styles.tracePayload}>
         <div className={styles.tracePayloadHeading}>
-          <h3>Отправленный промпт (полный запрос)</h3>
+          <h3>Тело запроса к LLM</h3>
           <strong data-trace-state={exchange.requestState}>
             {traceStateText(exchange.requestState)}
           </strong>
         </div>
         {exchange.request ? (
-          <>
+          <pre
+            role="region"
+            tabIndex={0}
+            aria-label="Тело запроса к LLM"
+          >
+            {jsonText(exchange.request.body)}
+          </pre>
+        ) : exchange.llmRequestText !== null ? (
+          <pre
+            role="region"
+            tabIndex={0}
+            aria-label="Сохранённые сообщения запроса к LLM"
+          >
+            {exchange.llmRequestText}
+          </pre>
+        ) : (
+          <MessageBar intent="warning">
+            <MessageBarBody>
+              {exchange.requestReasonCode
+                ? technicalReasonText(exchange.requestReasonCode)
+                : 'Тело запроса и сохранённые сообщения недоступны.'}
+            </MessageBarBody>
+          </MessageBar>
+        )}
+        {exchange.request && (
+          <details>
+            <summary>Метаданные запроса</summary>
             <dl className={styles.traceMetadata}>
               <div>
                 <dt>Провайдер / модель</dt>
@@ -793,57 +1089,51 @@ const SemanticExchangeContent: React.FC<{
                 <dd>{exchange.request.providerStorageEnabled ? 'включено' : 'выключено'}</dd>
               </div>
             </dl>
-            {exchange.request.messages.map((message, index) => (
-              <details key={`${message.role}:${index}`} open>
-                <summary>
-                  {message.role === 'system'
-                    ? 'Системная инструкция'
-                    : 'Данные пользователя'}
-                </summary>
-                <pre>{message.content}</pre>
-              </details>
-            ))}
-            <details>
-              <summary>Схема ответа и параметры</summary>
-              <pre>{jsonText({
-                responseSchema: exchange.request.responseSchema,
-                runtimeOptions: exchange.request.runtimeOptions,
-                toolsEnabled: exchange.request.toolsEnabled,
-              })}</pre>
-            </details>
-            <details>
-              <summary>Контрольные отпечатки</summary>
-              <pre>{jsonText({
-                inputDigest: exchange.request.inputDigest,
-                envelopeDigest: exchange.request.envelopeDigest,
-                securedRequestDigest: exchange.request.securedRequestDigest,
-              })}</pre>
-            </details>
-          </>
-        ) : (
-          <MessageBar intent="warning">
-            <MessageBarBody>
-              {exchange.requestReasonCode
-                ? reasonText(exchange.requestReasonCode)
-                : 'Содержимое запроса недоступно.'}
-            </MessageBarBody>
-          </MessageBar>
+            <pre>{jsonText({
+              responseSchema: exchange.request.responseSchema,
+              runtimeOptions: exchange.request.runtimeOptions,
+              toolsEnabled: exchange.request.toolsEnabled,
+              inputDigest: exchange.request.inputDigest,
+              envelopeDigest: exchange.request.envelopeDigest,
+              securedRequestDigest: exchange.request.securedRequestDigest,
+            })}</pre>
+          </details>
         )}
       </section>
 
       <section className={styles.tracePayload}>
         <div className={styles.tracePayloadHeading}>
-          <h3>Принятый ответ LLM</h3>
-          <strong data-trace-state={exchange.responseState}>
-            {traceStateText(exchange.responseState)}
+          <h3>Тело ответа LLM</h3>
+          <strong data-trace-state={exactLlmResponseState(exchange)}>
+            {traceStateText(exactLlmResponseState(exchange))}
           </strong>
         </div>
-        {exchange.response ? (
-          <>
+        {exchange.llmResponseText !== null ? (
+          <pre
+            role="region"
+            tabIndex={0}
+            aria-label="Тело ответа LLM"
+          >
+            {exchange.llmResponseText}
+          </pre>
+        ) : (
+          <MessageBar intent="warning">
+            <MessageBarBody>
+              {exchange.llmResponseUnavailableReason
+                ? technicalReasonText(exchange.llmResponseUnavailableReason)
+                : exchange.responseReasonCode
+                  ? technicalReasonText(exchange.responseReasonCode)
+                  : 'Точное сохранённое тело ответа недоступно.'}
+            </MessageBarBody>
+          </MessageBar>
+        )}
+        {exchange.response && (
+          <details>
+            <summary>Нормализованный результат</summary>
             <MessageBar intent="info">
               <MessageBarBody>
-                Это не HTTP-ответ провайдера, а прошедший проверку
-                типизированный результат схемы{' '}
+                Этот дополнительный объект прошёл проверку типизированной
+                схемы{' '}
                 <code>{exchange.response.schemaVersion}</code>.
               </MessageBarBody>
             </MessageBar>
@@ -858,15 +1148,7 @@ const SemanticExchangeContent: React.FC<{
                 <dd><code>{exchange.response.outputFingerprint}</code></dd>
               </div>
             </dl>
-          </>
-        ) : (
-          <MessageBar intent="warning">
-            <MessageBarBody>
-              {exchange.responseReasonCode
-                ? reasonText(exchange.responseReasonCode)
-                : 'Принятый результат недоступен.'}
-            </MessageBarBody>
-          </MessageBar>
+          </details>
         )}
       </section>
     </div>
@@ -877,8 +1159,17 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
   detail,
 }) => {
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(
-    null,
+    () => detail.semanticStages[0]?.stageAttemptId ?? null,
   );
+  useEffect(() => {
+    setSelectedAttemptId((current) => (
+      current != null && detail.semanticStages.some(
+        stage => stage.stageAttemptId === current,
+      )
+        ? current
+        : detail.semanticStages[0]?.stageAttemptId ?? null
+    ));
+  }, [detail.rowEvaluationId, detail.semanticStages]);
   const exchangeQuery = useQuery({
     queryKey: pushQualityKeys.semanticExchange(
       detail.runId,
@@ -894,17 +1185,17 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
     ),
     enabled: Boolean(selectedAttemptId),
     retry: false,
-    ...pushIdentityQuery,
+    placeholderData: undefined,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
   });
   const selectedStage = detail.semanticStages.find(
     stage => stage.stageAttemptId === selectedAttemptId,
   ) ?? null;
 
   return (
-  <article
-    className={`${styles.panel} ${styles.sectionAnchor}`}
-    id="llm-exchanges"
-  >
+  <section className={styles.technicalSection}>
     <div className={styles.panelHeading}>
       <div>
         <span>LLM-проверки этой строки</span>
@@ -914,14 +1205,11 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
         {pushMachineValueLabel(detail.semanticState)}
       </strong>
     </div>
-    <MessageBar intent="info">
-      <MessageBarBody>
-        Каждый LLM-вызов использует отдельный промпт. Выберите вызов ниже,
-        чтобы увидеть полный отправленный запрос и принятый ответ. Содержимое
-        открывается только по запросу и при наличии отдельного права.
-        Несколько попыток одной модели не считаются независимыми экспертами.
-      </MessageBarBody>
-    </MessageBar>
+    <p className={styles.sectionNote}>
+      Первый вызов открыт автоматически. Выберите другую попытку в таблице,
+      чтобы сравнить её запрос и ответ. Повторные попытки одной модели не
+      считаются независимыми экспертами.
+    </p>
     <dl className={styles.definitionList}>
       <div>
         <dt>Профиль возможностей</dt>
@@ -959,42 +1247,29 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
         <PushDataTable<PushSemanticStageDetail>
           tableId="push-quality-row-semantic-stages-v2"
           ariaLabel="Попытки семантических задач"
+          className={`${styles.embeddedDataTable} ${styles.semanticStageTable}`}
           data={detail.semanticStages}
           defaultColumns={SEMANTIC_STAGE_COLUMNS}
+          framed={false}
           getItemId={stage => stage.stageAttemptId}
           pagination={false}
+          renderActions={(stage) => (
+            <Button
+              appearance="subtle"
+              aria-pressed={selectedAttemptId === stage.stageAttemptId}
+              aria-label={`Показать промпт и ответ: ${
+                semanticStageLabel(stage)
+              } · попытка №${stage.attemptNumber} · версия промпта ${
+                semanticStagePromptVersion(stage)
+              }`}
+              onClick={() => setSelectedAttemptId(stage.stageAttemptId)}
+            >
+              {selectedAttemptId === stage.stageAttemptId
+                ? 'Открыт'
+                : 'Открыть'}
+            </Button>
+          )}
         />
-      )}
-      {detail.semanticStages.length > 0 && (
-        <div className={styles.traceAttemptActions}>
-          <p>
-            Нажмите на вызов, чтобы открыть использованный промпт и ответ:
-          </p>
-          <div className={styles.inlineActions}>
-            {detail.semanticStages.map((stage) => (
-              <Button
-                key={stage.stageAttemptId}
-                appearance={selectedAttemptId === stage.stageAttemptId
-                  ? 'primary'
-                  : 'secondary'}
-                aria-pressed={selectedAttemptId === stage.stageAttemptId}
-                aria-label={`Показать промпт и ответ: ${
-                  semanticStageLabel(stage)
-                } · попытка №${stage.attemptNumber} · версия промпта ${
-                  semanticStagePromptVersion(stage)
-                }`}
-                onClick={() => setSelectedAttemptId(stage.stageAttemptId)}
-              >
-                <span className={styles.traceAttemptButtonContent}>
-                  <span>{semanticStageLabel(stage)} · №{stage.attemptNumber}</span>
-                  <small>
-                    Промпт: {semanticStagePromptVersion(stage)}
-                  </small>
-                </span>
-              </Button>
-            ))}
-          </div>
-        </div>
       )}
       {exchangeQuery.isLoading && (
         <Spinner label="Расшифровываем запрос и результат…" />
@@ -1005,11 +1280,20 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
           : 'error'}>
           <MessageBarBody>
             {commandErrorStatus(exchangeQuery.error) === 403
-              ? 'Нет права на просмотр чувствительной LLM-трассировки. Обратитесь к администратору.'
+              ? 'Нет доступа к данным этого проекта.'
               : pushErrorText(
                 exchangeQuery.error,
                 'Не удалось загрузить LLM-трассировку',
               )}
+            {commandErrorStatus(exchangeQuery.error) !== 403 && (
+              <Button
+                appearance="secondary"
+                size="small"
+                onClick={() => void exchangeQuery.refetch()}
+              >
+                Повторить загрузку
+              </Button>
+            )}
           </MessageBarBody>
         </MessageBar>
       )}
@@ -1020,7 +1304,7 @@ const SemanticProvenance: React.FC<{ detail: PushRowDetail }> = ({
         />
       )}
     </div>
-  </article>
+  </section>
   );
 };
 
@@ -1102,6 +1386,12 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
     },
   });
   const detail = detailQuery.data;
+  const pendingReviewActionCode = reviewMutation.isPending
+    ? reviewMutation.variables?.actionCode ?? null
+    : null;
+  const pendingReviewFindingId = reviewMutation.isPending
+    ? reviewMutation.variables?.findingId ?? null
+    : null;
   const correctedExportOperation = useIdempotentOperation(
     'corrected-export',
     [
@@ -1499,6 +1789,38 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
   const technicalRetryAction = detail
     ? action(detail, 'RETRY_TECHNICAL_FAILURE')
     : undefined;
+  const hasEnabledReviewAction = detail
+    ? [
+      'ACCEPT_FINDING',
+      'DISMISS_FINDING',
+      'APPROVE_ROW',
+      'BLOCK_ROW',
+    ].some((code) => action(detail, code)?.enabled)
+    : false;
+  const hasRowReviewAction = detail
+    ? ['APPROVE_ROW', 'BLOCK_ROW'].some(
+      (code) => action(detail, code)?.enabled,
+    )
+    : false;
+  const verdictPresentation = rowVerdictPresentation(detail);
+  const showAutomaticVerdict = Boolean(
+    detail && detail.systemVerdict !== detail.effectiveVerdict,
+  );
+  const primaryRevisionAction = detail?.evaluationStatus === 'FAILED'
+    && technicalRetryAction?.enabled
+    ? 'technical'
+    : detail?.trigger === 'EDITED_CONTENT' && correctedRunAction?.enabled
+      ? 'corrected-run'
+      : ['BLOCK', 'BLOCKED', 'FAIL'].includes(
+        (detail?.effectiveVerdict ?? '').toUpperCase(),
+      ) && editContentAction?.enabled
+        ? 'edit'
+        : null;
+  const secondaryRevisionActionCount = [
+    sameContentAction?.enabled,
+    editContentAction?.enabled && primaryRevisionAction !== 'edit',
+    correctedRunAction?.enabled && primaryRevisionAction !== 'corrected-run',
+  ].filter(Boolean).length;
 
   const selectRowDetailSection = useCallback((sectionId: string) => {
     const section = ROW_DETAIL_SECTIONS.find((item) => item.id === sectionId);
@@ -1508,8 +1830,12 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
       `${window.location.pathname}${window.location.search}#${section.panelId}`,
     );
     window.requestAnimationFrame(() => {
-      document.getElementById(section.panelId)?.scrollIntoView?.({
-        behavior: 'smooth',
+      const target = document.getElementById(section.panelId);
+      if (target instanceof HTMLDetailsElement) target.open = true;
+      target?.scrollIntoView?.({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
         block: 'start',
       });
     });
@@ -1525,8 +1851,12 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
       )?.panelId;
       window.requestAnimationFrame(() => {
         if (panelId) {
-          document.getElementById(panelId)?.scrollIntoView?.({
-            behavior: 'smooth',
+          const target = document.getElementById(panelId);
+          if (target instanceof HTMLDetailsElement) target.open = true;
+          target?.scrollIntoView?.({
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+              ? 'auto'
+              : 'smooth',
             block: 'start',
           });
         }
@@ -1540,6 +1870,7 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
   return (
     <PushQualitySectionShell
       activeSection="audits"
+      layout="detail-first"
       title={detail
         ? `Строка #${detail.rowNumber} · ${detail.maskedUserId}`
         : 'Оценка push-сообщения'}
@@ -1569,7 +1900,7 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
               : ''
           }#push-quality-section-score`}
         >
-          К общей оценке
+          Вернуться к оценке файла
         </a>
       )}
       contextNavigation={{
@@ -1592,78 +1923,99 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
         )}
         {detailQuery.isError && (
           <MessageBar intent="error">
-            <MessageBarBody>{errorText(detailQuery.error)}</MessageBarBody>
+            <MessageBarBody>
+              <div className={styles.commandError}>
+                <span>{errorText(detailQuery.error)}</span>
+                <Button
+                  appearance="secondary"
+                  onClick={() => void detailQuery.refetch()}
+                >
+                  Повторить загрузку
+                </Button>
+              </div>
+            </MessageBarBody>
           </MessageBar>
         )}
 
         {detail && (
           <>
-            {!detail.contributesToBatchVerdict && (
-              <MessageBar intent="info">
-                <MessageBarBody>
-                  Проверка отдельной копии не влияет на вердикт выпуска
-                  исходной партии.
-                </MessageBarBody>
-              </MessageBar>
+            <section
+              className={`${styles.verdictBand} ${styles.sectionAnchor}`}
+              id="push-quality-row-section-overview"
+              data-tone={verdictPresentation.tone}
+              aria-labelledby="push-quality-row-verdict-title"
+            >
+              <div className={styles.verdictCopy}>
+                <h2 id="push-quality-row-verdict-title">
+                  {verdictPresentation.title}
+                </h2>
+                <p className={styles.verdictSummary}>
+                  {verdictPresentation.summary}
+                </p>
+                <p className={styles.verdictNextStep}>
+                  {verdictPresentation.nextStep}
+                </p>
+              </div>
+              <dl className={styles.verdictMetrics}>
+                <div>
+                  <dt>Балл качества</dt>
+                  <dd>
+                    {detail.qualityScore == null
+                      ? 'Не рассчитан'
+                      : <>{detail.qualityScore}<span>/100</span></>}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Максимальная критичность</dt>
+                  <dd>
+                    {detail.maxSeverity
+                      ? pushMachineValueLabel(detail.maxSeverity)
+                      : 'Не определена'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Статус ручной проверки</dt>
+                  <dd>{pushMachineValueLabel(detail.reviewState)}</dd>
+                </div>
+              </dl>
+            </section>
+
+            {showAutomaticVerdict && (
+              <p className={styles.automaticVerdict}>
+                Автоматический вердикт: <strong>{
+                  pushMachineValueLabel(detail.systemVerdict)
+                }</strong>
+              </p>
             )}
+
             {detail.sourceState === 'EXPIRED' && (
               <MessageBar intent="warning">
                 <MessageBarBody>
-                  Срок хранения исходника истёк: текст и предпросмотр
-                  удалены согласно политике хранения. Замечания и разрешённая
-                  история аудита сохранены (<code>SOURCE_EXPIRED</code>).
-                </MessageBarBody>
-              </MessageBar>
-            )}
-            {detail.effectiveVerdict === 'BLOCK' && (
-              <MessageBar intent="error">
-                <MessageBarBody>
-                  Блокировка — высокая оценка качества не отменяет
-                  блокирующее правило.
+                  Срок хранения исходника истёк: текст и предпросмотр удалены.
+                  Замечания и разрешённая история аудита сохранены.
                 </MessageBarBody>
               </MessageBar>
             )}
 
-            <section
-              className={`${styles.decisionGrid} ${styles.sectionAnchor}`}
-              id="push-quality-row-section-overview"
-              aria-label="Решение по этой строке"
-            >
-              <article>
-                <span>Системный вердикт</span>
-                <strong>
-                  {pushMachineValueLabel(detail.systemVerdict)}
-                </strong>
-              </article>
-              <article>
-                <span>Итоговый вердикт</span>
-                <strong>
-                  {pushMachineValueLabel(detail.effectiveVerdict)}
-                </strong>
-              </article>
-              <article>
-                <span>Оценка этой строки</span>
-                <strong>
-                  {detail.qualityScore == null
-                    ? 'Нет данных'
-                    : `${detail.qualityScore} из 100`}
-                </strong>
-              </article>
-              <article>
-                <span>Максимальная критичность</span>
-                <strong>{pushMachineValueLabel(detail.maxSeverity)}</strong>
-              </article>
-              <article>
-                <span>Семантическая оценка</span>
-                <strong>
-                  {pushMachineValueLabel(detail.semanticState)}
-                </strong>
-              </article>
-              <article>
-                <span>Ручная проверка</span>
-                <strong>{pushMachineValueLabel(detail.reviewState)}</strong>
-              </article>
-            </section>
+            {detail.content && detail.sourceState !== 'EXPIRED' && (
+              <section
+                className={`${styles.panel} ${styles.messagePanel}`}
+                aria-labelledby="push-quality-row-content-title"
+              >
+                <div className={styles.panelHeading}>
+                  <div>
+                    <span>Оцениваемое сообщение</span>
+                    <h2 id="push-quality-row-content-title">{detail.content.title}</h2>
+                  </div>
+                  <span>
+                    {pushMachineValueLabel(detail.contentVisibility)}
+                  </span>
+                </div>
+                <p className={styles.messageBody}>
+                  {detail.content.description}
+                </p>
+              </section>
+            )}
 
             <section
               className={`${styles.sectionStack} ${styles.sectionAnchor}`}
@@ -1682,50 +2034,104 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
               />
             </section>
 
-            {detail.content && detail.sourceState !== 'EXPIRED' && (
-              <section className={styles.panel}>
-                <div className={styles.panelHeading}>
-                  <div>
-                    <span>Сообщение</span>
-                    <h2>{detail.content.title}</h2>
-                  </div>
-                  <span>
-                    {pushMachineValueLabel(detail.contentVisibility)}
-                  </span>
-                </div>
-                <p className={styles.messageBody}>
-                  {detail.content.description}
-                </p>
-              </section>
-            )}
-
             <section
               className={`${styles.panel} ${styles.sectionAnchor}`}
               id="push-quality-row-section-review"
-              aria-labelledby="row-actions-title"
+              aria-labelledby="row-review-title"
             >
               <div className={styles.panelHeading}>
                 <div>
-                  <span>Действия, разрешённые сервером</span>
-                  <h2 id="row-actions-title">Действия с версией</h2>
+                  <h2 id="row-review-title">
+                    {detail.findings.length > 0
+                      ? `Замечания по строке · ${detail.findings.length}`
+                      : 'Решение по строке'}
+                  </h2>
                 </div>
-                <span>ETag {detail.etag}</span>
               </div>
-              <MessageBar intent="info">
-                <MessageBarBody>
-                  Отдельная оценка создаёт неизменяемую версию, не влияющую
-                  на выпуск. Исходная партия, CSV, оценка качества и карточка
-                  показателей AgentOps не меняются.
-                </MessageBarBody>
-              </MessageBar>
+              {hasEnabledReviewAction && (
+                <label className={styles.reasonField}>
+                  <span>Обоснование решения</span>
+                  <small id="row-review-reason-help">
+                    Обязательно перед одобрением, блокировкой или изменением
+                    статуса замечания.
+                  </small>
+                  <Textarea
+                    className={styles.reviewReasonInput}
+                    aria-label="Обоснование решения"
+                    aria-describedby="row-review-reason-help"
+                    value={reason}
+                    maxLength={2000}
+                    disabled={reviewMutation.isPending}
+                    onChange={(event) => setReason(event.target.value)}
+                    placeholder="Например: результат проверен по политике проекта"
+                  />
+                </label>
+              )}
+              {reviewMutation.isError && (
+                <MessageBar intent="error">
+                  <MessageBarBody>
+                    {errorText(reviewMutation.error)}
+                  </MessageBarBody>
+                </MessageBar>
+              )}
+              {detail.findings.length > 0 && (
+                <div className={styles.findingsList}>
+                {detail.findings.map((finding) => (
+                  <FindingCard
+                    key={finding.id}
+                    detail={detail}
+                    finding={finding}
+                    reasonReady={Boolean(reason.trim())}
+                    pending={reviewMutation.isPending}
+                    pendingActionCode={pendingReviewActionCode}
+                    pendingFindingId={pendingReviewFindingId}
+                    onReview={submitReview}
+                  />
+                ))}
+                </div>
+              )}
+
+              {hasRowReviewAction && (
+                <div className={styles.rowReviewActions}>
+                {(['APPROVE_ROW', 'BLOCK_ROW'] as const).flatMap((code) => {
+                  const allowed = action(detail, code);
+                  if (!allowed?.enabled) return [];
+                  const describedBy = [
+                    !reason.trim() ? 'row-review-reason-help' : null,
+                  ].filter(Boolean).join(' ') || undefined;
+                  return [(
+                    <div key={code} className={styles.reviewAction}>
+                      <Button
+                        appearance="secondary"
+                        loading={reviewMutation.isPending
+                          && pendingReviewActionCode === code
+                          && pendingReviewFindingId == null}
+                        disabled={!reason.trim()
+                          || reviewMutation.isPending}
+                        aria-label={reviewMutation.isPending
+                          && pendingReviewActionCode === code
+                          && pendingReviewFindingId == null
+                          ? 'Сохраняем решение по строке'
+                          : code === 'APPROVE_ROW'
+                            ? 'Одобрить строку'
+                            : 'Заблокировать строку'}
+                        aria-describedby={describedBy}
+                        onClick={() => submitReview(code, null)}
+                      >
+                        {code === 'APPROVE_ROW'
+                          ? 'Одобрить строку'
+                          : 'Заблокировать строку'}
+                      </Button>
+                    </div>
+                  )];
+                })}
+                </div>
+              )}
               {hasPendingCommand && (
                 <MessageBar intent="warning">
                   <MessageBarBody>
-                    Найдена незавершённая команда. Последняя версия запрошена
-                    повторно. Если сервер не создал её, введите значения
-                    заново: сохранённый ключ идемпотентности будет
-                    переиспользован только при совпадении отпечатка SHA-256
-                    запроса.
+                    Предыдущая команда могла не завершиться. Данные обновлены;
+                    повторный ввод не создаст дубликат.
                   </MessageBarBody>
                 </MessageBar>
               )}
@@ -1738,82 +2144,36 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
                   }}
                 />
               )}
-              <div className={styles.revisionActions}>
-                {(detail.evaluationStatus === 'FAILED'
-                  || technicalRetryAction?.enabled) && (
-                  <div>
-                    <Button
-                      appearance="primary"
-                      disabled={!technicalRetryAction?.enabled
-                        || retryEvaluationMutation.isPending}
-                      title={technicalRetryAction?.disabledReason
-                        ? reasonText(technicalRetryAction.disabledReason)
-                        : undefined}
-                      onClick={() => retryEvaluationMutation.mutate(detail)}
-                    >
-                      {retryEvaluationMutation.isPending
-                        ? 'Повторяем технический этап…'
-                        : 'Повторить после технической ошибки'}
-                    </Button>
-                    {!technicalRetryAction?.enabled && (
-                      <small>
-                        {technicalRetryAction?.disabledReason
-                          ? reasonText(technicalRetryAction.disabledReason)
-                          : 'Доступно только для отдельной версии с ошибкой'}
-                      </small>
-                    )}
-                  </div>
-                )}
-                <div>
+              {primaryRevisionAction === 'technical' && (
+                <div className={styles.primaryAction}>
                   <Button
                     appearance="primary"
-                    disabled={!sameContentAction?.enabled
-                      || evaluationMutation.isPending}
-                    title={sameContentAction?.disabledReason
-                      ? reasonText(sameContentAction.disabledReason)
-                      : undefined}
-                    onClick={openSameDialog}
+                    disabled={retryEvaluationMutation.isPending}
+                    onClick={() => retryEvaluationMutation.mutate(detail)}
                   >
-                    Повторить оценку
+                    {retryEvaluationMutation.isPending
+                      ? 'Повторяем технический этап…'
+                      : 'Повторить технический этап'}
                   </Button>
-                  {!sameContentAction?.enabled && (
-                    <small>
-                      {sameContentAction?.disabledReason
-                        ? reasonText(sameContentAction.disabledReason)
-                        : 'Действие не разрешено сервером'}
-                    </small>
-                  )}
                 </div>
-                <div>
+              )}
+              {primaryRevisionAction === 'edit' && (
+                <div className={styles.primaryAction}>
                   <Button
-                    appearance="secondary"
-                    disabled={!editContentAction?.enabled
-                      || !detail.content
-                      || evaluationMutation.isPending}
-                    title={editContentAction?.disabledReason
-                      ? reasonText(editContentAction.disabledReason)
-                      : undefined}
+                    appearance="primary"
+                    disabled={evaluationMutation.isPending}
                     onClick={openEditDrawer}
                   >
-                    Изменить копию и оценить
+                    Изменить текст и оценить новую версию
                   </Button>
-                  {!editContentAction?.enabled && (
-                    <small>
-                      {editContentAction?.disabledReason
-                        ? reasonText(editContentAction.disabledReason)
-                        : 'Действие не разрешено сервером'}
-                    </small>
-                  )}
                 </div>
-                <div>
+              )}
+              {primaryRevisionAction === 'corrected-run' && (
+                <div className={styles.primaryAction}>
                   <Button
-                    appearance="secondary"
-                    disabled={!correctedRunAction?.enabled
-                      || runStatusQuery.isLoading
+                    appearance="primary"
+                    disabled={runStatusQuery.isLoading
                       || correctedRunMutation.isPending}
-                    title={correctedRunAction?.disabledReason
-                      ? reasonText(correctedRunAction.disabledReason)
-                      : undefined}
                     onClick={() => {
                       correctedRunMutation.reset();
                       setCorrectedRunReason('');
@@ -1821,91 +2181,76 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
                       setCorrectedRunDialogOpen(true);
                     }}
                   >
-                    Создать исправленный пакетный запуск
+                    Проверить весь файл с этой версией
                   </Button>
-                  {!correctedRunAction?.enabled && (
-                    <small>
-                      {reasonText(correctedRunAction?.disabledReason
-                        ?? 'CORRECTED_RUN_NOT_AVAILABLE')}
-                    </small>
-                  )}
                 </div>
-              </div>
-            </section>
-
-            <section className={styles.panel}>
-              <div className={styles.panelHeading}>
-                <div>
-                  <span>Почему такой результат?</span>
-                  <h2>Замечания · {detail.findings.length}</h2>
-                </div>
-                <span>Версия № {detail.revisionNumber}</span>
-              </div>
-              <label className={styles.reasonField}>
-                <span>Причина действия ручной проверки</span>
-                <textarea
-                  value={reason}
-                  maxLength={2000}
-                  onChange={(event) => setReason(event.target.value)}
-                  placeholder="Обязательное обоснование для журнала аудита"
-                />
-              </label>
-              {reviewMutation.isError && (
-                <MessageBar intent="error">
-                  <MessageBarBody>
-                    {errorText(reviewMutation.error)}
-                  </MessageBarBody>
-                </MessageBar>
               )}
-              <div className={styles.findingsList}>
-                {detail.findings.map((finding) => (
-                  <FindingCard
-                    key={finding.id}
-                    detail={detail}
-                    finding={finding}
-                    reasonReady={Boolean(reason.trim())}
-                    pending={reviewMutation.isPending}
-                    onReview={submitReview}
-                  />
-                ))}
-                {detail.findings.length === 0 && (
-                  <p className={styles.empty}>Замечания не обнаружены.</p>
-                )}
-              </div>
-
-              <div className={styles.rowReviewActions}>
-                {(['APPROVE_ROW', 'BLOCK_ROW'] as const).map((code) => {
-                  const allowed = action(detail, code);
-                  return (
-                    <Button
-                      key={code}
-                      appearance={code === 'BLOCK_ROW'
-                        ? 'primary'
-                        : 'secondary'}
-                      disabled={!allowed?.enabled
-                        || !reason.trim()
-                        || reviewMutation.isPending}
-                      title={allowed?.disabledReason
-                        ? reasonText(allowed.disabledReason)
-                        : undefined}
-                      onClick={() => submitReview(code, null)}
-                    >
-                      {code === 'APPROVE_ROW'
-                        ? 'Подтвердить строку'
-                        : 'Заблокировать строку'}
-                    </Button>
-                  );
-                })}
-              </div>
-            </section>
-
-            <section className={styles.contentRichColumns}>
-              <SemanticProvenance detail={detail} />
+              {secondaryRevisionActionCount > 0 && (
+                <details className={styles.secondaryActions}>
+                  <summary>Другие действия с версией</summary>
+                  <p className={styles.sectionNote}>
+                    Эти действия создают новую версию строки, не меняя
+                    исходный файл.
+                  </p>
+                  <div className={styles.revisionActions}>
+                    {sameContentAction?.enabled && (
+                      <Button
+                        appearance="secondary"
+                        disabled={evaluationMutation.isPending}
+                        onClick={openSameDialog}
+                      >
+                        Повторно оценить тот же текст
+                      </Button>
+                    )}
+                    {editContentAction?.enabled
+                      && primaryRevisionAction !== 'edit' && (
+                      <Button
+                        appearance="secondary"
+                        disabled={!detail.content || evaluationMutation.isPending}
+                        onClick={openEditDrawer}
+                      >
+                        Изменить текст и оценить новую версию
+                      </Button>
+                    )}
+                    {correctedRunAction?.enabled
+                      && primaryRevisionAction !== 'corrected-run' && (
+                      <Button
+                        appearance="secondary"
+                        disabled={runStatusQuery.isLoading
+                          || correctedRunMutation.isPending}
+                        onClick={() => {
+                          correctedRunMutation.reset();
+                          setCorrectedRunReason('');
+                          void runStatusQuery.refetch();
+                          setCorrectedRunDialogOpen(true);
+                        }}
+                      >
+                        Проверить весь файл с этой версией
+                      </Button>
+                    )}
+                  </div>
+                </details>
+              )}
+              {detail.allowedActions.some((allowed) => !allowed.enabled) && (
+                <details className={styles.secondaryActions}>
+                  <summary>Почему другие действия недоступны</summary>
+                  <ul className={styles.actionPolicyList}>
+                    {detail.allowedActions.filter((allowed) => (
+                      !allowed.enabled
+                    )).map((allowed) => (
+                      <li key={allowed.code}>
+                        <code>{allowed.code}</code>
+                        <span>{reasonText(allowed.disabledReason)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </section>
 
             {parentEvaluationId && (
               <section
-                className={styles.panel}
+                className={`${styles.panel} ${styles.quietPanel}`}
                 aria-labelledby="parent-comparison-title"
               >
                 <div className={styles.panelHeading}>
@@ -2022,74 +2367,8 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
               </section>
             )}
 
-            <details className={styles.panel}>
-              <summary>Показатели отображения и политика проверки</summary>
-              <pre>{jsonText(detail.displayMetrics)}</pre>
-              <ul className={styles.actionPolicyList}>
-                {detail.allowedActions.map((allowed) => (
-                  <li key={allowed.code}>
-                    <code>{allowed.code}</code>
-                    <span>
-                      {allowed.enabled
-                        ? 'доступно'
-                        : allowed.disabledReason
-                          ? reasonText(allowed.disabledReason)
-                          : 'недоступно'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-
-            <section className={styles.twoColumns}>
-              <article className={styles.panel}>
-                <div className={styles.panelHeading}>
-                  <h2>Измерения</h2>
-                </div>
-                <pre>{jsonText(detail.dimensions)}</pre>
-              </article>
-              <article className={styles.panel}>
-                <div className={styles.panelHeading}>
-                  <h2>Корпус</h2>
-                </div>
-                <dl className={styles.definitionList}>
-                  <div>
-                    <dt>Статус</dt>
-                    <dd>{pushMachineValueLabel(detail.corpus.status)}</dd>
-                  </div>
-                  <div>
-                    <dt>Дубликат</dt>
-                    <dd>
-                      {detail.corpus.duplicateType
-                        ? pushMachineValueLabel(detail.corpus.duplicateType)
-                        : 'нет'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Кластер</dt>
-                    <dd>
-                      {detail.corpus.clusterId == null
-                        ? 'нет'
-                        : `${detail.corpus.clusterId} · ${
-                          detail.corpus.clusterSize
-                        }`}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Семантический дубликат</dt>
-                    <dd
-                      data-semantic-near-duplicate={
-                        detail.corpus.semanticNearDuplicate
-                      }
-                    >
-                      {detail.corpus.semanticNearDuplicate ? 'да' : 'нет'}
-                    </dd>
-                  </div>
-                </dl>
-              </article>
-            </section>
-
-            <section className={styles.panel}>
+            {detail.trigger === 'EDITED_CONTENT' && (
+              <section className={styles.panel}>
               <div className={styles.panelHeading}>
                 <div>
                   <span>Без изменения исходной партии</span>
@@ -2105,12 +2384,6 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
                   </strong>
                 )}
               </div>
-              {detail.trigger !== 'EDITED_CONTENT' && (
-                <p className={styles.empty}>
-                  Выгрузка доступна только для завершённой неизменяемой
-                  версии, созданной через ручное редактирование текста.
-                </p>
-              )}
               {detail.trigger === 'EDITED_CONTENT'
                 && detail.evaluationStatus !== 'COMPLETED' && (
                   <p className={styles.empty}>
@@ -2119,9 +2392,9 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
                 )}
               {detail.trigger === 'EDITED_CONTENT'
                 && detail.sourceState === 'EXPIRED' && (
-                  <p className={styles.empty}>
-                    Срок хранения исходника истёк: защищённое содержимое уже
-                    недоступно для экспорта (<code>SOURCE_EXPIRED</code>).
+                <p className={styles.empty}>
+                  Срок хранения исходника истёк: защищённое содержимое уже
+                  недоступно для экспорта.
                   </p>
                 )}
               {(correctedExportMutation.isError
@@ -2158,10 +2431,11 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
                   Скачать исправленный CSV
                 </Button>
               </div>
-            </section>
+              </section>
+            )}
 
             <section
-              className={`${styles.panel} ${styles.sectionAnchor}`}
+              className={`${styles.panel} ${styles.quietPanel} ${styles.sectionAnchor}`}
               id="push-quality-row-section-versions"
             >
               <div className={styles.panelHeading}>
@@ -2207,34 +2481,102 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
               </ol>
             </section>
 
-            <details className={styles.panel}>
-              <summary>Происхождение и версии</summary>
-              <dl className={styles.definitionList}>
-                <div>
-                  <dt>Профиль / правила</dt>
-                  <dd>
-                    {detail.lineage.profileVersion ?? 'Нет данных'}
-                    {' / '}{detail.lineage.ruleVersion ?? 'Нет данных'}
-                  </dd>
+            <details
+              className={`${styles.panel} ${styles.quietPanel} ${styles.technicalDisclosure} ${styles.sectionAnchor}`}
+              id="llm-exchanges"
+              open
+            >
+              <summary>Технические данные оценки</summary>
+              <div className={styles.technicalStack}>
+                <SemanticProvenance detail={detail} />
+                <details>
+                  <summary>Показатели и политика действий</summary>
+                  <pre>{jsonText(detail.displayMetrics)}</pre>
+                  <ul className={styles.actionPolicyList}>
+                    {detail.allowedActions.map((allowed) => (
+                      <li key={allowed.code}>
+                        <code>{allowed.code}</code>
+                        <span>
+                          {allowed.enabled
+                            ? 'доступно'
+                            : allowed.disabledReason
+                              ? reasonText(allowed.disabledReason)
+                              : 'недоступно'}
+                          {!allowed.enabled && allowed.disabledReason && (
+                            <code>{allowed.disabledReason}</code>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+                <div className={styles.twoColumns}>
+                  <article className={styles.technicalSection}>
+                    <div className={styles.panelHeading}>
+                      <h2>Измерения</h2>
+                    </div>
+                    <pre>{jsonText(detail.dimensions)}</pre>
+                  </article>
+                  <article className={styles.technicalSection}>
+                    <div className={styles.panelHeading}>
+                      <h2>Корпус</h2>
+                    </div>
+                    <dl className={styles.definitionList}>
+                      <div>
+                        <dt>Статус</dt>
+                        <dd>{pushMachineValueLabel(detail.corpus.status)}</dd>
+                      </div>
+                      <div>
+                        <dt>Дубликат</dt>
+                        <dd>{detail.corpus.duplicateType
+                          ? pushMachineValueLabel(detail.corpus.duplicateType)
+                          : 'нет'}</dd>
+                      </div>
+                      <div>
+                        <dt>Кластер</dt>
+                        <dd>{detail.corpus.clusterId == null
+                          ? 'нет'
+                          : `${detail.corpus.clusterId} · ${detail.corpus.clusterSize}`}</dd>
+                      </div>
+                      <div>
+                        <dt>Семантический дубликат</dt>
+                        <dd data-semantic-near-duplicate={
+                          detail.corpus.semanticNearDuplicate
+                        }>
+                          {detail.corpus.semanticNearDuplicate ? 'да' : 'нет'}
+                        </dd>
+                      </div>
+                    </dl>
+                  </article>
                 </div>
-                <div>
-                  <dt>Промпт / рубрика</dt>
-                  <dd>
-                    {detail.lineage.promptVersion ?? 'Нет данных'}
-                    {' / '}{detail.lineage.rubricVersion ?? 'Нет данных'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Отпечаток модели</dt>
-                  <dd>
-                    {detail.lineage.modelFingerprint ?? 'Нет данных'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Оценено</dt>
-                  <dd>{formatPushDateTime(detail.lineage.evaluatedAt)}</dd>
-                </div>
-              </dl>
+                <details>
+                  <summary>Происхождение и версии</summary>
+                  <dl className={styles.definitionList}>
+                    <div>
+                      <dt>Профиль / правила</dt>
+                      <dd>{detail.lineage.profileVersion ?? 'Нет данных'}
+                        {' / '}{detail.lineage.ruleVersion ?? 'Нет данных'}</dd>
+                    </div>
+                    <div>
+                      <dt>Промпт / рубрика</dt>
+                      <dd>{detail.lineage.promptVersion ?? 'Нет данных'}
+                        {' / '}{detail.lineage.rubricVersion ?? 'Нет данных'}</dd>
+                    </div>
+                    <div>
+                      <dt>Отпечаток модели</dt>
+                      <dd>{detail.lineage.modelFingerprint ?? 'Нет данных'}</dd>
+                    </div>
+                    <div>
+                      <dt>Оценено</dt>
+                      <dd>{formatPushDateTime(detail.lineage.evaluatedAt)}</dd>
+                    </div>
+                    <div>
+                      <dt>Маркер версии данных</dt>
+                      <dd><code>{detail.etag}</code></dd>
+                    </div>
+                  </dl>
+                </details>
+              </div>
             </details>
           </>
         )}
@@ -2246,7 +2588,7 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
             setCorrectedRunDialogOpen(false);
           }
         }}
-        title="Создать исправленный пакетный запуск"
+        title="Проверить весь файл с этой версией"
         width={720}
         actions={(
           <>
@@ -2265,8 +2607,8 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
                 || correctedRunMutation.isPending}
             >
               {correctedRunMutation.isPending
-                ? 'Создаём дочерний запуск…'
-                : 'Проверить всю партию'}
+                ? 'Создаём запуск и проверяем файл…'
+                : 'Создать запуск и проверить файл'}
             </Button>
           </>
         )}
@@ -2281,9 +2623,8 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
         >
           <MessageBar intent="info">
             <MessageBarBody>
-              Выбранная ручная версия заменит ровно одну строку в новом
-              полном снимке. Исходный запуск, CSV, вердикт и карточка
-              показателей не изменятся.
+              В новом запуске выбранная версия заменит только эту строку.
+              Исходный запуск, CSV, вердикт и показатели не изменятся.
             </MessageBarBody>
           </MessageBar>
           <label className={styles.reasonField}>
@@ -2293,7 +2634,7 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
               value={correctedRunReason}
               maxLength={500}
               disabled={correctedRunMutation.isPending}
-              placeholder="Обязательное обоснование для журнала аудита"
+              placeholder="Например: исправление готово к проверке всего файла"
               onChange={(event) => setCorrectedRunReason(
                 event.target.value,
               )}
@@ -2331,7 +2672,7 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
         onOpenChange={(open) => {
           if (!open) closeSameDialog();
         }}
-        title="Повторить оценку того же текста"
+        title="Повторно оценить тот же текст"
         width={720}
         actions={(
           <>
@@ -2351,7 +2692,7 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
             >
               {evaluationMutation.isPending
                 ? 'Создаём версию…'
-                : 'Создать неизменяемую версию'}
+                : 'Повторно оценить текст'}
             </Button>
           </>
         )}
@@ -2367,9 +2708,8 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
           <MessageBar intent="info">
             <MessageBarBody>
               Детерминированные правила выполнятся заново. Профиль, правила,
-              рубрика и исходная партия останутся неизменными. В
-              долговременном аудите сохраняется только SHA-256-ссылка на
-              причину, а не её текст.
+              рубрика и исходный файл останутся прежними. В журнале аудита
+              сохранится только цифровой отпечаток причины, а не её текст.
             </MessageBarBody>
           </MessageBar>
           <CachePolicySelector
@@ -2385,7 +2725,7 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
               value={sameReason}
               maxLength={500}
               disabled={evaluationMutation.isPending}
-              placeholder="Обязательное обоснование для журнала аудита"
+              placeholder="Например: проверить после обновления правил"
               onChange={(event) => setSameReason(event.target.value)}
             />
           </label>
@@ -2403,9 +2743,9 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
         onOpenChange={(open) => {
           if (!open) closeEditDrawer();
         }}
-        title="Изменить защищённую копию и оценить"
+        title="Изменить текст и оценить новую версию"
         size="large"
-        ariaLabel="Редактирование защищённой копии push"
+        ariaLabel="Редактирование копии push-сообщения"
         actions={(
           <>
             <Button
@@ -2424,7 +2764,7 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
             >
               {evaluationMutation.isPending
                 ? 'Создаём версию…'
-                : 'Оценить ручную копию'}
+                : 'Оценить изменённый текст'}
             </Button>
           </>
         )}
@@ -2439,10 +2779,10 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
         >
           <MessageBar intent="warning">
             <MessageBarBody>
-              Поля заполнены только выбранной защищённой копией.
-              Рекомендации не применяются автоматически, а исходный CSV и
-              родительская версия не изменяются. В долговременном аудите
-              сохраняется только SHA-256-ссылка на причину.
+              Поля заполнены текстом текущей версии. Рекомендации не
+              применяются автоматически; исходный CSV и предыдущая версия не
+              изменятся. В журнале аудита сохранится только цифровой отпечаток
+              причины.
             </MessageBarBody>
           </MessageBar>
           <label className={styles.editField}>

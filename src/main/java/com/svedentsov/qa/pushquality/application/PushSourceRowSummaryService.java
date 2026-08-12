@@ -118,16 +118,6 @@ public final class PushSourceRowSummaryService {
         String maskedUserId = PushRowPrivacyProjection.maskedUserId(
             stored.userIdHmac()
         );
-        if (stored.rowEvaluationId() == null) {
-            return Mono.just(new SourceRowSummary(
-                stored.rowId(),
-                null,
-                maskedUserId,
-                stored.sourceState(),
-                unprocessedVisibility(stored),
-                null
-            ));
-        }
         if (stored.sourceState() != SourceState.AVAILABLE
             || stored.contentVisibility()
             != ContentVisibility.AVAILABLE) {
@@ -205,17 +195,6 @@ public final class PushSourceRowSummaryService {
                 throw notFound();
             }
         }
-    }
-
-    private static DetailContentVisibility unprocessedVisibility(
-        StoredSourceRowSummary stored
-    ) {
-        if (stored.sourceState() != SourceState.AVAILABLE
-            || stored.contentVisibility()
-            != ContentVisibility.AVAILABLE) {
-            return DetailContentVisibility.EXPIRED;
-        }
-        return DetailContentVisibility.FULL;
     }
 
     private static NotFoundException notFound() {

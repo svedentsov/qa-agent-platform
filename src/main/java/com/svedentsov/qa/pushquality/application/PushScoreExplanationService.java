@@ -2,7 +2,6 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort.ScoreAggregate;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort.SemanticAttemptBinding;
 import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityGuard.SecuredRequest;
@@ -35,7 +34,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_LLM_TRACE_READ;
 import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.CONTRACT_VERSION;
 import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
 
@@ -52,7 +50,6 @@ public final class PushScoreExplanationService {
     private static final int ROUNDING_SCALE = 3;
 
     private final PushProjectScopeAuthorizer authorizer;
-    private final PermissionDecisionService permissions;
     private final PushRunRepositoryPort runs;
     private final PushScoreExplanationPort explanations;
     private final PushSoftScoringAdapter scoring;
@@ -67,7 +64,6 @@ public final class PushScoreExplanationService {
 
     public PushScoreExplanationService(
         PushProjectScopeAuthorizer authorizer,
-        PermissionDecisionService permissions,
         PushRunRepositoryPort runs,
         PushScoreExplanationPort explanations,
         PushSoftScoringAdapter scoring,
@@ -81,7 +77,6 @@ public final class PushScoreExplanationService {
         Clock clock
     ) {
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
-        this.permissions = Objects.requireNonNull(permissions, "permissions");
         this.runs = Objects.requireNonNull(runs, "runs");
         this.explanations = Objects.requireNonNull(
             explanations,
@@ -118,12 +113,10 @@ public final class PushScoreExplanationService {
 
     public Mono<ScoreExplanation> explain(UUID runId) {
         return authorized(runId)
-            .flatMap(run -> Mono.zip(
-                explanations.aggregate(run.projectId(), run.id())
-                    .switchIfEmpty(Mono.error(notFound())),
-                permissions.can(PUSH_QUALITY_LLM_TRACE_READ)
-            ))
-            .map(tuple -> explanation(tuple.getT1(), tuple.getT2()));
+            .flatMap(run -> explanations
+                .aggregate(run.projectId(), run.id())
+                .switchIfEmpty(Mono.error(notFound())))
+            .map(aggregate -> explanation(aggregate, true));
     }
 
     public Mono<SemanticExchange> exchange(
@@ -153,15 +146,13 @@ public final class PushScoreExplanationService {
             return Mono.error(notFound());
         }
         return authorized(runId)
-            .flatMap(run -> permissions
-                .require(PUSH_QUALITY_LLM_TRACE_READ)
-                .then(Mono.defer(() -> explanations.findAttempt(
+            .flatMap(run -> explanations.findAttempt(
                     run.projectId(),
                     run.id(),
                     rowId,
                     rowEvaluationId,
                     stageAttemptId
-                ))))
+                ))
             .switchIfEmpty(Mono.error(notFound()));
     }
 
@@ -267,6 +258,9 @@ public final class PushScoreExplanationService {
         UUID routeRunId,
         SemanticAttemptBinding binding
     ) {
+        Mono<PushSemanticLlmExchangePort.Exchange> storedExchange =
+            storedExchange(binding)
+                .cache();
         if (!"READY".equals(binding.batchStatus())
             || !clock.instant().isBefore(binding.retentionDeadline())) {
             TraceContentState state = "EXPIRED".equals(binding.batchStatus())
@@ -276,56 +270,82 @@ public final class PushScoreExplanationService {
             String reason = state == TraceContentState.EXPIRED
                 ? "PRIVATE_ARTIFACT_EXPIRED"
                 : "PRIVATE_BATCH_NOT_READY";
-            return Mono.just(exchange(
-                routeRunId,
-                binding,
-                TracePart.unavailable(state, reason),
-                binding.stageResultId() == null
-                    && state != TraceContentState.EXPIRED
-                    ? TracePart.unavailable(
-                    TraceContentState.NOT_PRODUCED,
-                    "MODEL_RESULT_NOT_ACCEPTED"
-                )
-                    : TracePart.unavailable(state, reason)
-            ));
+            return storedExchange
+                .map(stored -> exchange(
+                    routeRunId,
+                    binding,
+                    TracePart.unavailable(state, reason),
+                    stored.requestText(),
+                    unavailableResponse(binding, state, reason),
+                    stored.responseText(),
+                    stored.unavailableReason()
+                ))
+                .switchIfEmpty(Mono.just(exchange(
+                    routeRunId,
+                    binding,
+                    TracePart.unavailable(state, reason),
+                    null,
+                    unavailableResponse(binding, state, reason),
+                    null,
+                    null
+                )));
         }
-        return batches.loadBatchAccess(
-                binding.projectId(),
-                binding.semanticBatchId()
-            )
-            .flatMap(access -> Mono.zip(
-                requestPart(access, binding),
-                responsePart(access, binding)
-            ))
-            .map(parts -> exchange(
-                routeRunId,
-                binding,
-                parts.getT1(),
-                parts.getT2()
-            ))
-            .onErrorResume(error -> Mono.just(exchange(
-                routeRunId,
-                binding,
-                TracePart.unavailable(
-                    TraceContentState.UNAVAILABLE,
-                    traceFailureReason(error)
-                ),
-                binding.stageResultId() == null
-                    ? TracePart.unavailable(
-                    TraceContentState.NOT_PRODUCED,
-                    "MODEL_RESULT_NOT_ACCEPTED"
+        return storedExchange
+            .map(Optional::of)
+            .defaultIfEmpty(Optional.empty())
+            .flatMap(stored -> batches.loadBatchAccess(
+                    binding.projectId(),
+                    binding.semanticBatchId()
                 )
-                    : TracePart.unavailable(
-                    TraceContentState.UNAVAILABLE,
-                    traceFailureReason(error)
-                )
-            )));
+                .flatMap(access -> Mono.zip(
+                    requestPart(access, binding, stored),
+                    responsePart(access, binding)
+                ))
+                .map(parts -> {
+                    TracePart<LlmResponseSnapshot> response = parts.getT2();
+                    return exchange(
+                        routeRunId,
+                        binding,
+                        parts.getT1(),
+                        stored.map(PushSemanticLlmExchangePort.Exchange::requestText)
+                            .orElse(null),
+                        response,
+                        stored.map(PushSemanticLlmExchangePort.Exchange::responseText)
+                            .orElse(null),
+                        exactResponseUnavailableReason(stored, response)
+                    );
+                }));
+    }
+
+    private Mono<PushSemanticLlmExchangePort.Exchange> storedExchange(
+        SemanticAttemptBinding binding
+    ) {
+        UUID exchangeId = requestAttemptId(binding);
+        return llmExchanges.find(
+            binding.projectId(),
+            binding.semanticRunId(),
+            binding.semanticBatchId(),
+            exchangeId
+        );
+    }
+
+    private static UUID requestAttemptId(SemanticAttemptBinding binding) {
+        return binding.semanticExecutionId() == null
+            ? binding.stageAttemptId()
+            : binding.semanticExecutionId();
     }
 
     private Mono<TracePart<LlmRequestSnapshot>> requestPart(
         PushSemanticBatchAccess access,
-        SemanticAttemptBinding binding
+        SemanticAttemptBinding binding,
+        Optional<PushSemanticLlmExchangePort.Exchange> stored
     ) {
+        if (stored.isEmpty()) {
+            return Mono.just(TracePart.unavailable(
+                TraceContentState.UNAVAILABLE,
+                "EXACT_LLM_REQUEST_NOT_RECORDED"
+            ));
+        }
         return batchReader.read(access)
             .flatMap(batch -> promptMaterials.resolveOptional(
                     access,
@@ -335,21 +355,26 @@ public final class PushScoreExplanationService {
                     access,
                     binding,
                     batch,
-                    instruction
+                    instruction,
+                    stored.orElseThrow()
                 )))
             .map(this::requestSnapshot)
             .map(TracePart::available)
-            .onErrorResume(error -> Mono.just(TracePart.unavailable(
-                TraceContentState.UNAVAILABLE,
-                traceFailureReason(error)
-            )));
+            .onErrorResume(
+                HistoricalPromptVersionUnavailableException.class,
+                error -> Mono.just(TracePart.unavailable(
+                    TraceContentState.UNAVAILABLE,
+                    traceFailureReason(error)
+                ))
+            );
     }
 
     private Mono<SecuredRequest> exactReplayRequest(
         PushSemanticBatchAccess access,
         SemanticAttemptBinding binding,
         PrivateSemanticBatch batch,
-        Optional<ProfileTaskInstruction> profileInstruction
+        Optional<ProfileTaskInstruction> profileInstruction,
+        PushSemanticLlmExchangePort.Exchange stored
     ) {
         var input = batch.taskInput();
         if (profileInstruction.isEmpty()) {
@@ -358,44 +383,29 @@ public final class PushScoreExplanationService {
             );
         }
         var instruction = profileInstruction.orElseThrow();
-        if (requestFactory.canReconstructExactRequest(
+        if (!requestFactory.canReconstructExactRequest(
             access.versions(),
             input.taskType(),
             instruction
         )) {
-            return Mono.fromCallable(() -> requestFactory.create(
-                binding.stageAttemptId(),
+            return Mono.error(
+                new HistoricalPromptVersionUnavailableException()
+            );
+        }
+        return Mono.fromCallable(() -> requestFactory.create(
+                requestAttemptId(binding),
                 input,
                 instruction
-            ));
-        }
-        UUID exchangeId = binding.semanticExecutionId() == null
-            ? binding.stageAttemptId()
-            : binding.semanticExecutionId();
-        return llmExchanges.find(
-                access.projectId(),
-                access.runId(),
-                access.semanticBatchId(),
-                exchangeId
-            )
+            ))
+            .filter(request -> exactRecordedRequest(
+                access,
+                instruction,
+                request,
+                stored
+            ))
             .switchIfEmpty(Mono.error(
                 new HistoricalPromptVersionUnavailableException()
-            ))
-            .flatMap(stored -> Mono.fromCallable(() -> requestFactory
-                    .create(
-                        binding.stageAttemptId(),
-                        input,
-                        instruction
-                    ))
-                .filter(request -> exactRecordedRequest(
-                    access,
-                    instruction,
-                    request,
-                    stored
-                ))
-                .switchIfEmpty(Mono.error(
-                    new HistoricalPromptVersionUnavailableException()
-                )));
+            ));
     }
 
     private static boolean exactRecordedRequest(
@@ -436,11 +446,7 @@ public final class PushScoreExplanationService {
                 output,
                 binding.outputFingerprint()
             ))
-            .map(TracePart::available)
-            .onErrorResume(error -> Mono.just(TracePart.unavailable(
-                TraceContentState.UNAVAILABLE,
-                traceFailureReason(error)
-            )));
+            .map(TracePart::available);
     }
 
     private LlmRequestSnapshot requestSnapshot(SecuredRequest request) {
@@ -458,6 +464,9 @@ public final class PushScoreExplanationService {
             List.of(
                 new LlmMessage("system", prompt.systemMessage()),
                 new LlmMessage("user", prompt.userMessage())
+            ),
+            objectMapper.valueToTree(
+                PushSemanticProviderRequestBody.from(request)
             ),
             Objects.requireNonNull(options.maxOutputTokens()),
             options.structuredOutputSchema().name(),
@@ -487,7 +496,10 @@ public final class PushScoreExplanationService {
         UUID routeRunId,
         SemanticAttemptBinding binding,
         TracePart<LlmRequestSnapshot> request,
-        TracePart<LlmResponseSnapshot> response
+        String requestText,
+        TracePart<LlmResponseSnapshot> response,
+        String responseText,
+        String responseUnavailableReason
     ) {
         return new SemanticExchange(
             CONTRACT_VERSION,
@@ -505,12 +517,41 @@ public final class PushScoreExplanationService {
             request.state(),
             request.reasonCode(),
             request.value(),
+            requestText,
             response.state(),
             response.reasonCode(),
             response.value(),
+            responseText,
+            responseUnavailableReason,
             false,
             false
         );
+    }
+
+    private static TracePart<LlmResponseSnapshot> unavailableResponse(
+        SemanticAttemptBinding binding,
+        TraceContentState state,
+        String reason
+    ) {
+        return binding.stageResultId() == null
+            && state != TraceContentState.EXPIRED
+            ? TracePart.unavailable(
+                TraceContentState.NOT_PRODUCED,
+                "MODEL_RESULT_NOT_ACCEPTED"
+            )
+            : TracePart.unavailable(state, reason);
+    }
+
+    private static String exactResponseUnavailableReason(
+        Optional<PushSemanticLlmExchangePort.Exchange> stored,
+        TracePart<LlmResponseSnapshot> response
+    ) {
+        if (stored.isPresent()) {
+            return stored.orElseThrow().unavailableReason();
+        }
+        return response.state() == TraceContentState.AVAILABLE
+            ? "EXACT_LLM_RESPONSE_NOT_RECORDED"
+            : null;
     }
 
     private Mono<Run> authorized(UUID runId) {

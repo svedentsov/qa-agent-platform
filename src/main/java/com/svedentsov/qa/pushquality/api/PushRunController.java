@@ -260,6 +260,42 @@ public final class PushRunController {
             });
     }
 
+    @Operation(operationId = "pausePushEvaluation")
+    @PostMapping(
+        value = "/push-evaluations/{runId}/pause",
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<EvaluationResponse>> pause(
+        @PathVariable UUID runId
+    ) {
+        return versions.requireRun(runId, V1)
+            .then(lifecycle.pause(runId))
+            .map(status -> {
+                EvaluationResponse response = EvaluationResponse.from(status);
+                return ResponseEntity.ok()
+                    .eTag(response.etag())
+                    .body(response);
+            });
+    }
+
+    @Operation(operationId = "resumePushEvaluation")
+    @PostMapping(
+        value = "/push-evaluations/{runId}/resume",
+        produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public Mono<ResponseEntity<EvaluationResponse>> resume(
+        @PathVariable UUID runId
+    ) {
+        return versions.requireRun(runId, V1)
+            .then(lifecycle.resume(runId))
+            .map(status -> {
+                EvaluationResponse response = EvaluationResponse.from(status);
+                return ResponseEntity.ok()
+                    .eTag(response.etag())
+                    .body(response);
+            });
+    }
+
     @Operation(operationId = "deletePushEvaluation")
     @DeleteMapping("/push-evaluations/{runId}")
     public Mono<ResponseEntity<Void>> delete(@PathVariable UUID runId) {

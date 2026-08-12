@@ -117,6 +117,8 @@ const auditOperations = [
     ['GET', '/api/v1/push-evaluations/{runId}/preview', 'getPushEvaluationDraftPreviewV1'],
     ['GET', '/api/v1/push-evaluations/{runId}/source', 'downloadPushEvaluationSourceV1'],
     ['POST', '/api/v1/push-evaluations/{runId}/cancel', 'cancelPushEvaluationV1'],
+    ['POST', '/api/v1/push-evaluations/{runId}/pause', 'pausePushEvaluationV1'],
+    ['POST', '/api/v1/push-evaluations/{runId}/resume', 'resumePushEvaluationV1'],
     ['DELETE', '/api/v1/push-evaluations/{runId}', 'deletePushEvaluationV1'],
     ['POST', '/api/v1/push-evaluations/{runId}/rescore', 'rescorePushEvaluationV1'],
     ['POST', '/api/v1/push-evaluations/{runId}/retry', 'retryPushEvaluationV1'],
@@ -227,7 +229,7 @@ const installAuditSchemas = (v1, audit) => {
     score.properties.contractVersion.enum = ['push-score-explanation-v1'];
 
     const exchange = target.PushSemanticExchangeV1;
-    exchange.properties.contractVersion.enum = ['push-semantic-exchange-v1'];
+    exchange.properties.contractVersion.enum = ['push-score-explanation-v1'];
     exchange.properties.taskType = ref('PushSemanticTaskTypeV1');
     target.PushSemanticTaskTypeV1.enum = [
         'CLAIM_EXTRACT',
@@ -1664,6 +1666,22 @@ const installAuditPaths = v1 => {
         '/api/v1/push-evaluations/{runId}/cancel': {
             post: operation({
                 operationId: 'cancelPushEvaluationV1',
+                tag: runs,
+                parameters: [runId],
+                response: ref('PushEvaluationResponseV1'),
+            }),
+        },
+        '/api/v1/push-evaluations/{runId}/pause': {
+            post: operation({
+                operationId: 'pausePushEvaluationV1',
+                tag: runs,
+                parameters: [runId],
+                response: ref('PushEvaluationResponseV1'),
+            }),
+        },
+        '/api/v1/push-evaluations/{runId}/resume': {
+            post: operation({
+                operationId: 'resumePushEvaluationV1',
                 tag: runs,
                 parameters: [runId],
                 response: ref('PushEvaluationResponseV1'),

@@ -20,7 +20,9 @@ import {
   getPushRowDetailV1,
   getPushScoreExplanationV1,
   getPushSemanticExchangeV1,
+  pausePushEvaluationV1,
   rescorePushEvaluationV1,
+  resumePushEvaluationV1,
   retryPushEvaluationV1,
   retryPushRowEvaluationV1,
   reviewPushRowV1,
@@ -727,14 +729,11 @@ export type PushAnnotatedExportDownload = {
 export const downloadPushAnnotatedExport = async (
   runId: string,
   filters: PushRowFilters,
-  snapshotToken: string,
+  snapshotToken?: string,
 ): Promise<PushAnnotatedExportDownload> => {
-  const options = {
-    headers: {
-      Accept: 'text/csv',
-      'X-Push-Snapshot-Token': snapshotToken,
-    },
-  };
+  const headers: Record<string, string> = { Accept: 'text/csv' };
+  if (snapshotToken) headers['X-Push-Snapshot-Token'] = snapshotToken;
+  const options = { headers };
   const response = await fetch(getPushAnnotatedExportUrl(runId, filters), options);
   if (!response.ok) throw new Error(await errorMessage(response));
   return {
@@ -748,22 +747,20 @@ export const downloadPushAnnotatedExport = async (
 
 export const downloadPushDocumentExport = async (
   url: string,
-  snapshotToken: string,
+  snapshotToken: string | undefined,
   accept: 'application/json' | 'text/plain',
+  fallbackFilename = 'push-quality-export',
 ): Promise<PushAnnotatedExportDownload> => {
-  const options = {
-    headers: {
-      Accept: accept,
-      'X-Push-Snapshot-Token': snapshotToken,
-    },
-  };
+  const headers: Record<string, string> = { Accept: accept };
+  if (snapshotToken) headers['X-Push-Snapshot-Token'] = snapshotToken;
+  const options = { headers };
   const response = await fetch(url, options);
   if (!response.ok) throw new Error(await errorMessage(response));
   return {
     blob: await response.blob(),
     filename: responseFilename(
       response.headers.get('Content-Disposition'),
-      'push-quality-export',
+      fallbackFilename,
     ),
   };
 };
@@ -886,6 +883,18 @@ export const cancelPushEvaluation = async (
   runId: string,
 ): Promise<PushEvaluationResponse> => {
   return cancelPushEvaluationV1(runId);
+};
+
+export const pausePushEvaluation = async (
+  runId: string,
+): Promise<PushEvaluationResponse> => {
+  return pausePushEvaluationV1(runId);
+};
+
+export const resumePushEvaluation = async (
+  runId: string,
+): Promise<PushEvaluationResponse> => {
+  return resumePushEvaluationV1(runId);
 };
 
 export const deletePushEvaluation = async (

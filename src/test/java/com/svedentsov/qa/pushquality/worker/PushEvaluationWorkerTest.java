@@ -3,6 +3,7 @@ package com.svedentsov.qa.pushquality.worker;
 import com.svedentsov.qa.pushquality.application.port.worker.PushEvaluationStageProcessor;
 import com.svedentsov.qa.pushquality.application.port.worker.PushEvaluationWorkPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPaused;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageFailure;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageOutcome;
@@ -67,6 +68,26 @@ class PushEvaluationWorkerTest {
 
         verify(jobs).advance(job, outcome, RunStatus.EVALUATING, NOW);
         verify(jobs, never()).retry(any(), any(), any());
+    }
+
+    @Test
+    void cooperativePauseParksTheClaimWithoutRetryOrFailure() {
+        ClaimedJob job = job(RunStatus.EVALUATING, 1);
+        when(jobs.claimNext("worker-1", NOW, Duration.ofMinutes(2)))
+                .thenReturn(Mono.just(job));
+        when(stages.process(job)).thenReturn(Mono.error(
+                new PushEvaluationPaused()
+        ));
+        when(jobs.pause(job)).thenReturn(Mono.just(true));
+
+        StepVerifier.create(worker.processNext())
+                .expectNext(true)
+                .verifyComplete();
+
+        verify(jobs).pause(job);
+        verify(jobs, never()).retry(any(), any(), any());
+        verify(jobs, never()).fail(any(), any(), any());
+        verify(jobs, never()).advance(any(), any(), any(), any());
     }
 
     @Test

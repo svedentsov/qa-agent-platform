@@ -313,7 +313,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       { effectiveVerdict: 'REVIEW' },
       0,
-      200,
+      20,
       'filtered-token',
       false,
     ));
@@ -398,6 +398,11 @@ describe('PushQualityPage results and exports', () => {
           '50000000-0000-0000-0000-000000000002',
         latestRevisionNumber: 2,
         latestRevisionStatus: 'COMPLETED',
+        inputTokens: 1_200,
+        outputTokens: 300,
+        processingDurationMillis: 65_000,
+        completedChecks: 51,
+        totalChecks: 51,
         updatedAt: '2026-07-28T00:05:00Z',
         detailUrl: `${draft.rowsUrl}/40000000-0000-0000-0000-000000000001`,
       }],
@@ -604,7 +609,7 @@ describe('PushQualityPage results and exports', () => {
       async (_runId, _filters, page) => ({
         runId: completed.runId,
         page,
-        size: 200,
+        size: 20,
         totalItems: 250,
         totalPages: 2,
         runDecisionVersion: 3,
@@ -631,7 +636,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      200,
+      20,
       'opaque-token',
       false,
     ));
@@ -642,7 +647,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       1,
-      200,
+      20,
       'opaque-token',
       false,
     ));
@@ -658,7 +663,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      200,
+      20,
       'opaque-token',
       false,
     );
@@ -710,7 +715,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      200,
+      20,
       staleDashboard.snapshotToken,
       false,
     ));
@@ -736,7 +741,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      200,
+      20,
       'fresh-after-edit-token',
       false,
     ));
@@ -744,7 +749,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      200,
+      20,
       staleDashboard.snapshotToken,
       false,
     );

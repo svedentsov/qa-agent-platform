@@ -50,7 +50,8 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
         String owner = bounded(leaseOwner, "leaseOwner", 160);
         Objects.requireNonNull(now, "now");
         long leaseSeconds = leaseSeconds(leaseDuration);
-        return database.sql("""
+        return parkExpiredPauseRequests()
+            .then(database.sql("""
                         WITH candidate AS (
                             SELECT job.run_id
                               FROM push_evaluation_jobs job
@@ -101,7 +102,7 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                 number(row.get("profile_version")),
                 instant(row.get("started_at"))
             ))
-            .one();
+            .one());
     }
 
     @Override
@@ -137,6 +138,7 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                            )
                            OR (
                                job.status = 'CLAIMED'
+                               AND job.pause_requested_at IS NULL
                                AND job.lease_expires_at <= observed.now
                            )
                        )
@@ -205,6 +207,35 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                 """)
             .bind("leaseSeconds", seconds)
             .bind("runStatus", job.runStatus().name())
+            .bind("runId", job.runId())
+            .bind("projectId", job.projectId())
+            .bind("leaseOwner", job.leaseOwner())
+            .bind("leaseToken", job.leaseToken())
+            .fetch()
+            .rowsUpdated()
+            .map(updated -> updated == 1);
+    }
+
+    @Override
+    public Mono<Boolean> pause(ClaimedJob job) {
+        Objects.requireNonNull(job, "job");
+        return database.sql("""
+                UPDATE push_evaluation_jobs
+                   SET status = 'PAUSED',
+                       lease_owner = NULL,
+                       lease_token = NULL,
+                       lease_expires_at = NULL,
+                       next_attempt_at = clock_timestamp(),
+                       failure_code = NULL,
+                       updated_at = clock_timestamp()
+                 WHERE run_id = :runId
+                   AND project_id = :projectId
+                   AND status = 'CLAIMED'
+                   AND lease_owner = :leaseOwner
+                   AND lease_token = :leaseToken
+                   AND lease_expires_at > clock_timestamp()
+                   AND pause_requested_at IS NOT NULL
+                """)
             .bind("runId", job.runId())
             .bind("projectId", job.projectId())
             .bind("leaseOwner", job.leaseOwner())
@@ -292,13 +323,21 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                 }
                 return database.sql("""
                         UPDATE push_evaluation_jobs
-                           SET status = 'RETRY_WAIT',
+                           SET status = CASE
+                                   WHEN pause_requested_at IS NOT NULL
+                                   THEN 'PAUSED'
+                                   ELSE 'RETRY_WAIT'
+                               END,
                                lease_owner = NULL,
                                lease_token = NULL,
                                lease_expires_at = NULL,
                                next_attempt_at = clock_timestamp()
                                    + (:retryDelaySeconds * interval '1 second'),
-                               failure_code = :failureCode,
+                               failure_code = CASE
+                                   WHEN pause_requested_at IS NOT NULL
+                                   THEN NULL
+                                   ELSE :failureCode
+                               END,
                                updated_at = clock_timestamp()
                          WHERE run_id = :runId
                            AND project_id = :projectId
@@ -406,6 +445,7 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                         UPDATE push_evaluation_jobs
                            SET status = 'FAILED',
                                failure_code = :failureCode,
+                               pause_requested_at = NULL,
                                lease_owner = NULL,
                                lease_token = NULL,
                                lease_expires_at = NULL,
@@ -487,6 +527,7 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                    AND lease_owner = :leaseOwner
                    AND lease_token = :leaseToken
                    AND lease_expires_at > clock_timestamp()
+                   AND pause_requested_at IS NULL
                  FOR UPDATE
                 """)
             .bind("runId", job.runId())
@@ -678,6 +719,7 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
                        lease_expires_at = NULL,
                        next_attempt_at = :transitionedAt,
                        failure_code = NULL,
+                       pause_requested_at = NULL,
                        updated_at = :transitionedAt
                  WHERE run_id = :runId
                    AND project_id = :projectId
@@ -696,6 +738,28 @@ public class PostgresPushEvaluationWorkRepository implements PushEvaluationWorkP
             .bind("leaseToken", job.leaseToken())
             .fetch()
             .rowsUpdated();
+    }
+
+    private Mono<Void> parkExpiredPauseRequests() {
+        return database.sql("""
+                UPDATE push_evaluation_jobs job
+                   SET status = 'PAUSED',
+                       lease_owner = NULL,
+                       lease_token = NULL,
+                       lease_expires_at = NULL,
+                       next_attempt_at = clock_timestamp(),
+                       updated_at = clock_timestamp()
+                  FROM push_evaluation_runs run
+                 WHERE run.id = job.run_id
+                   AND run.project_id = job.project_id
+                   AND run.status = 'EVALUATING'
+                   AND job.status = 'CLAIMED'
+                   AND job.pause_requested_at IS NOT NULL
+                   AND job.lease_expires_at <= clock_timestamp()
+                """)
+            .fetch()
+            .rowsUpdated()
+            .then();
     }
 
     private Mono<Long> appendEvent(

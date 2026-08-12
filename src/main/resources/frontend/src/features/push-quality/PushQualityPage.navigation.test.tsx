@@ -403,7 +403,7 @@ describe('PushQualityPage navigation and history', () => {
     renderPage(completed.runId);
 
     await openRunTab('Строки файла');
-    expect(await screen.findByText('#7')).toBeTruthy();
+    expect(await screen.findByRole('cell', { name: '7' })).toBeTruthy();
     expect(screen.queryByRole('table', {
       name: 'Результаты проверки push-сообщений',
     })).toBeNull();

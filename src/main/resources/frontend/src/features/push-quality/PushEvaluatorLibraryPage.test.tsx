@@ -575,6 +575,15 @@ describe('PushEvaluatorLibraryPage', () => {
         </>);
 
         const evaluatorTable = await screen.findByRole('table', {name: 'Проверки'});
+        const catalogHeaderBeforeDrawer = within(evaluatorTable)
+            .getAllByRole('row')[0] as HTMLElement;
+        const gridBeforeDrawer = getComputedStyle(catalogHeaderBeforeDrawer)
+            .gridTemplateColumns;
+        expect(gridBeforeDrawer).toContain('minmax(220px, 1.8fr)');
+        expect(gridBeforeDrawer).toContain('minmax(176px, 1.25fr)');
+        expect(gridBeforeDrawer).toContain('minmax(128px, 0.9fr)');
+        expect(gridBeforeDrawer).toContain('minmax(136px, 0.85fr)');
+        expect(gridBeforeDrawer).toContain('104px 148px 124px 128px');
         expect(within(evaluatorTable).getAllByRole('link', {name: summary.label}))
             .toHaveLength(1);
         const templateOnlyLink = within(evaluatorTable).getByRole('link', {
@@ -596,7 +605,11 @@ describe('PushEvaluatorLibraryPage', () => {
             evaluatorStyles.evaluatorWorkspaceDrawer,
         )).toBe(true);
         expect(document.querySelector('[data-push-evaluator-library="true"]')
-            ?.getAttribute('data-drawer-visible')).toBe('true');
+            ?.hasAttribute('data-drawer-visible')).toBe(false);
+        const catalogHeaderWithDrawer = within(evaluatorTable)
+            .getAllByRole('row')[0] as HTMLElement;
+        expect(getComputedStyle(catalogHeaderWithDrawer).gridTemplateColumns)
+            .toBe(gridBeforeDrawer);
         expect(screen.getByLabelText('Параметры шаблона проверки')).toBeTruthy();
         expect(within(templateDialog).getByRole('tab', {
             name: 'Шаблон для новых проектов',
@@ -651,7 +664,7 @@ describe('PushEvaluatorLibraryPage', () => {
             evaluatorStyles.evaluatorWorkspaceDrawer,
         )).toBe(true);
         expect(document.querySelector('[data-push-evaluator-library="true"]')
-            ?.getAttribute('data-drawer-visible')).toBe('true');
+            ?.hasAttribute('data-drawer-visible')).toBe(false);
         expect(within(evaluatorDialog).getByText(summary.evaluatorCode, {
             exact: true,
         })).toBeTruthy();
@@ -695,6 +708,41 @@ describe('PushEvaluatorLibraryPage', () => {
             projectId,
             'TOV_TITLE_LENGTH',
         );
+    });
+
+    it('shows every evaluator row on the first page by default', async () => {
+        const items = Array.from({length: 25}, (_, index) => {
+            const position = index + 1;
+            const evaluatorCode = `CHECK_${String(position).padStart(2, '0')}`;
+            return {
+                ...summary,
+                evaluatorCode,
+                label: `Проверка ${String(position).padStart(2, '0')}`,
+                versionRef: {
+                    ...summary.versionRef,
+                    evaluatorCode,
+                    definitionDigest: position.toString(16).padStart(64, '0'),
+                },
+            };
+        });
+        mocks.listEvaluators.mockResolvedValue({
+            ...catalog,
+            total: items.length,
+            filteredTotal: items.length,
+            items,
+        });
+
+        renderPushQualityTest(<PushEvaluatorLibraryPage/>);
+
+        const table = await screen.findByRole('table', {name: 'Проверки'});
+        expect(within(table).getByRole('link', {name: 'Проверка 25'}))
+            .toBeTruthy();
+        expect(within(table).getAllByRole('row')).toHaveLength(items.length + 1);
+        expect(screen.getByRole('button', {
+            name: 'Изменить количество отображаемых строк: '
+                + '1–25 из 25 строк показано',
+        })).toBeTruthy();
+        expect(screen.getByText('Страница 1 из 1')).toBeTruthy();
     });
 
     it('sorts the catalog in both directions from accessible column headers', async () => {

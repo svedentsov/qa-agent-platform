@@ -77,7 +77,9 @@ vi.mock('./api', () => ({
   listPushEvaluationHistoryAcrossProjects: vi.fn(),
   listPushEvaluationProjects: vi.fn(),
   listPushEvaluationProfiles: vi.fn(),
+  pausePushEvaluation: vi.fn(),
   rescorePushEvaluation: vi.fn(),
+  resumePushEvaluation: vi.fn(),
   retryPushEvaluation: vi.fn(),
   startPushEvaluation: vi.fn(),
   uploadPushEvaluationCsv: vi.fn(),
@@ -283,6 +285,11 @@ const sourceRow: PushEvaluationRow = {
   latestRowEvaluationId: '50000000-0000-0000-0000-000000000002',
   latestRevisionNumber: 2,
   latestRevisionStatus: 'COMPLETED',
+  inputTokens: 1_200,
+  outputTokens: 300,
+  processingDurationMillis: 65_000,
+  completedChecks: 51,
+  totalChecks: 51,
   updatedAt: '2026-07-28T00:05:00Z',
   detailUrl: `${draft.rowsUrl}/40000000-0000-0000-0000-000000000001`,
 };
@@ -290,7 +297,7 @@ const sourceRow: PushEvaluationRow = {
 const sourceRowsPage = {
   runId: completed.runId,
   page: 0,
-  size: 50,
+  size: 20,
   totalItems: 1,
   totalPages: 1,
   runDecisionVersion: 3,
@@ -550,6 +557,24 @@ beforeEach(() => {
   vi.mocked(pushApi.deletePushEvaluation).mockResolvedValue(undefined);
   vi.mocked(pushApi.startPushEvaluation).mockResolvedValue(started);
   vi.mocked(pushApi.cancelPushEvaluation).mockResolvedValue(cancelled);
+  vi.mocked(pushApi.pausePushEvaluation).mockResolvedValue({
+    ...retryable,
+    allowedActions: ['RESUME', 'CANCEL'],
+    job: {
+      ...retryable.job!,
+      status: 'CLAIMED',
+      pauseRequestedAt: '2026-07-28T00:03:30Z',
+    },
+  });
+  vi.mocked(pushApi.resumePushEvaluation).mockResolvedValue({
+    ...retryable,
+    allowedActions: ['PAUSE', 'CANCEL'],
+    job: {
+      ...retryable.job!,
+      status: 'QUEUED',
+      pauseRequestedAt: null,
+    },
+  });
   vi.mocked(pushApi.rescorePushEvaluation).mockResolvedValue({
     ...started,
     runId: '20000000-0000-0000-0000-000000000002',

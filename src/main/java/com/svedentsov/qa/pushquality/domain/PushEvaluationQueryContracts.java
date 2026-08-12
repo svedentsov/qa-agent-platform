@@ -40,6 +40,7 @@ public final class PushEvaluationQueryContracts {
         QUEUED,
         CLAIMED,
         RETRY_WAIT,
+        PAUSED,
         COMPLETED,
         FAILED,
         CANCELLED
@@ -78,8 +79,26 @@ public final class PushEvaluationQueryContracts {
         int checkpointRowNumber,
         int attemptCount,
         Instant nextAttemptAt,
+        Instant pauseRequestedAt,
         String failureCode
     ) {
+
+        public JobDiagnostic(
+            JobStatus status,
+            int checkpointRowNumber,
+            int attemptCount,
+            Instant nextAttemptAt,
+            String failureCode
+        ) {
+            this(
+                status,
+                checkpointRowNumber,
+                attemptCount,
+                nextAttemptAt,
+                null,
+                failureCode
+            );
+        }
 
         public JobDiagnostic {
             status = Objects.requireNonNull(status, "status");
@@ -87,6 +106,11 @@ public final class PushEvaluationQueryContracts {
                 throw new IllegalArgumentException("job counters must not be negative");
             }
             nextAttemptAt = Objects.requireNonNull(nextAttemptAt, "nextAttemptAt");
+            if (status == JobStatus.PAUSED && pauseRequestedAt == null) {
+                throw new IllegalArgumentException(
+                    "paused job requires pauseRequestedAt"
+                );
+            }
             failureCode = normalized(failureCode, "failureCode", 80);
         }
     }
@@ -523,6 +547,11 @@ public final class PushEvaluationQueryContracts {
         UUID latestRowEvaluationId,
         Integer latestRevisionNumber,
         RowEvaluationStatus latestRevisionStatus,
+        long inputTokens,
+        long outputTokens,
+        long processingDurationMillis,
+        int completedChecks,
+        int totalChecks,
         Instant updatedAt
     ) {
 
@@ -578,7 +607,76 @@ public final class PushEvaluationQueryContracts {
                     "latest evaluation pointer requires revision and status"
                 );
             }
+            if (inputTokens < 0 || outputTokens < 0
+                || processingDurationMillis < 0) {
+                throw new IllegalArgumentException(
+                    "row execution usage must not be negative"
+                );
+            }
+            if (completedChecks < 0 || totalChecks < 0
+                || completedChecks > totalChecks) {
+                throw new IllegalArgumentException(
+                    "row check progress must be within the execution plan"
+                );
+            }
             updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
+        }
+
+        public long totalTokens() {
+            return Math.addExact(inputTokens, outputTokens);
+        }
+
+        public RowItem(
+            UUID rowId,
+            int rowNumber,
+            Verdict systemVerdict,
+            Verdict effectiveVerdict,
+            BigDecimal qualityScore,
+            Severity maxSeverity,
+            boolean requiresHumanReview,
+            UUID clusterId,
+            int clusterSize,
+            boolean semanticNearDuplicate,
+            SemanticState semanticState,
+            ReviewState reviewState,
+            SourceState sourceState,
+            ContentVisibility contentVisibility,
+            long rowVersion,
+            long reviewVersion,
+            UUID initialRowEvaluationId,
+            UUID latestRowEvaluationId,
+            Integer latestRevisionNumber,
+            RowEvaluationStatus latestRevisionStatus,
+            Instant updatedAt
+        ) {
+            this(
+                rowId,
+                rowNumber,
+                systemVerdict,
+                effectiveVerdict,
+                qualityScore,
+                maxSeverity,
+                requiresHumanReview,
+                clusterId,
+                clusterSize,
+                semanticNearDuplicate,
+                semanticState,
+                reviewState,
+                sourceState,
+                contentVisibility,
+                rowVersion,
+                reviewVersion,
+                initialRowEvaluationId,
+                latestRowEvaluationId,
+                latestRevisionNumber,
+                latestRevisionStatus,
+                0,
+                0,
+                0,
+                0,
+                0,
+                updatedAt
+            );
         }
 
         public RowItem(
@@ -622,6 +720,11 @@ public final class PushEvaluationQueryContracts {
                 latestRowEvaluationId,
                 latestRevisionNumber,
                 latestRevisionStatus,
+                0,
+                0,
+                0,
+                0,
+                0,
                 updatedAt
             );
         }

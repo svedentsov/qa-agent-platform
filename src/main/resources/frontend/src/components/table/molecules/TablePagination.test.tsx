@@ -111,6 +111,30 @@ describe('TablePagination', () => {
     expect(screen.queryByRole('combobox')).toBeNull();
   });
 
+  it('keeps a configured page size selected for a short table', () => {
+    render(
+      <TablePagination
+        currentPage={1}
+        totalPages={1}
+        pageSize={50}
+        pageSizeOptions={[50, 100, 200]}
+        selectedRowCount={0}
+        totalRowCount={29}
+        onPageChange={vi.fn()}
+        onPageSizeChange={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Изменить количество отображаемых строк: 1–29 из 29 строк показано',
+    }));
+
+    expect(screen.getByRole('menuitem', { name: '50 строк' }).className)
+      .toContain('rangeMenuItemSelected');
+    expect(screen.getByRole('menuitem', { name: 'Все строки' }).className)
+      .not.toContain('rangeMenuItemSelected');
+  });
+
   it('can hide the all-rows option when the backend has a page-size limit', () => {
     render(
       <TablePagination

@@ -53,7 +53,8 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
   const shownRowsRange = safeTotalRowCount === 0
     ? '0'
     : `${firstShownRow}–${lastShownRow}`;
-  const isAllRowsShown = pageSize >= Math.max(1, safeTotalRowCount);
+  const isAllRowsShown = !pageSizeOptions.includes(pageSize)
+    && pageSize >= Math.max(1, safeTotalRowCount);
 
   const goToPage = useCallback((page: number) => {
     onPageChange(Math.min(Math.max(1, page), safeTotalPages));

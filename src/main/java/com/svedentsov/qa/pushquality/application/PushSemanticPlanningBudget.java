@@ -20,6 +20,9 @@ import java.util.Set;
  */
 public final class PushSemanticPlanningBudget {
 
+    public static final String RUN_BUDGET_POLICY_VERSION =
+        "profile-snapshot-run-budget-v1";
+
     public static final int MAX_CALLS_PER_ROW = 19;
     public static final int MAX_TOKENS_PER_ROW = 32_000;
     /**
@@ -38,17 +41,116 @@ public final class PushSemanticPlanningBudget {
     public static final Duration MAX_WALL_TIME = Duration.ofHours(2);
 
     private final Instant startedAt;
+    private final int runCallLimit;
+    private final long runTokenLimit;
+    private final Duration wallTimeLimit;
     private final Map<String, RowUsage> rowUsage = new HashMap<>();
     private int runCalls;
     private long runTokens;
     private int runConfigurableEvaluatorCalls;
 
-    private PushSemanticPlanningBudget(Instant startedAt) {
+    private PushSemanticPlanningBudget(
+        Instant startedAt,
+        int runCallLimit,
+        long runTokenLimit,
+        Duration wallTimeLimit
+    ) {
         this.startedAt = Objects.requireNonNull(startedAt, "startedAt");
+        if (runCallLimit < 1 || runTokenLimit < 1) {
+            throw new IllegalArgumentException(
+                "semantic run budget limits must be positive"
+            );
+        }
+        this.runCallLimit = runCallLimit;
+        this.runTokenLimit = runTokenLimit;
+        this.wallTimeLimit = Objects.requireNonNull(
+            wallTimeLimit,
+            "wallTimeLimit"
+        );
+        if (wallTimeLimit.isZero() || wallTimeLimit.isNegative()) {
+            throw new IllegalArgumentException(
+                "semantic run wall-time limit must be positive"
+            );
+        }
     }
 
     public static PushSemanticPlanningBudget startAt(Instant startedAt) {
-        return new PushSemanticPlanningBudget(startedAt);
+        return new PushSemanticPlanningBudget(
+            startedAt,
+            MAX_CALLS_PER_RUN,
+            MAX_TOKENS_PER_RUN,
+            MAX_WALL_TIME
+        );
+    }
+
+    /**
+     * Creates a plan-bounded budget from the immutable run snapshot.
+     *
+     * <p>Each configured evaluator is executed independently and can consume
+     * one bounded retry. Multiplying that exact evaluator cardinality by the
+     * frozen row count prevents a legitimate full-file audit from being
+     * starved by a fixed global constant while preserving per-row, token and
+     * provider-timeout bounds.</p>
+     */
+    public static PushSemanticPlanningBudget forProfileRun(
+        Instant activeStartedAt,
+        int expectedRows,
+        int evaluatorBindings
+    ) {
+        RunLimits limits = runLimits(expectedRows, evaluatorBindings);
+        return new PushSemanticPlanningBudget(
+            activeStartedAt,
+            limits.calls(),
+            limits.tokens(),
+            limits.wallTime()
+        );
+    }
+
+    public static RunLimits runLimits(
+        int expectedRows,
+        int evaluatorBindings
+    ) {
+        if (expectedRows < 1 || evaluatorBindings < 1
+            || evaluatorBindings
+            > MAX_CONFIGURABLE_EVALUATOR_CALLS_PER_ROW) {
+            throw new IllegalArgumentException(
+                "semantic run snapshot cardinality is invalid"
+            );
+        }
+        int attemptsPerRow = Math.min(
+            MAX_CONFIGURABLE_EVALUATOR_CALLS_PER_ROW,
+            Math.multiplyExact(
+                evaluatorBindings,
+                PushSemanticRetryPolicy.MAX_ATTEMPTS
+            )
+        );
+        int calls = Math.multiplyExact(expectedRows, attemptsPerRow);
+        long tokensPerRow = Math.min(
+            (long) MAX_TOKENS_PER_CONFIGURABLE_ROW,
+            Math.multiplyExact(
+                Math.multiplyExact(
+                    (long) evaluatorBindings,
+                    PushSemanticRetryPolicy.MAX_ATTEMPTS
+                ),
+                PushSemanticTaskRuntimePolicy
+                    .CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS
+            )
+        );
+        long tokens = Math.multiplyExact(
+            (long) expectedRows,
+            tokensPerRow
+        );
+        Duration providerBound = Duration.ofMillis(Math.multiplyExact(
+            (long) calls,
+            PushSemanticTaskRuntimePolicy.PROVIDER_TIMEOUT_MILLIS
+        ));
+        return new RunLimits(
+            calls,
+            tokens,
+            providerBound.compareTo(MAX_WALL_TIME) > 0
+                ? providerBound
+                : MAX_WALL_TIME
+        );
     }
 
     public synchronized ReservationDecision tryReserve(
@@ -98,7 +200,7 @@ public final class PushSemanticPlanningBudget {
             (long) inputTokens,
             outputTokens
         );
-        if (now.isAfter(startedAt.plus(MAX_WALL_TIME))) {
+        if (now.isAfter(startedAt.plus(wallTimeLimit))) {
             return ReservationDecision.rejected(
                 BudgetRejection.WALL_TIME_EXHAUSTED
             );
@@ -109,12 +211,12 @@ public final class PushSemanticPlanningBudget {
                 BudgetRejection.CONFIGURABLE_EVALUATOR_TASK_NOT_ADMITTED
             );
         }
-        if (runCalls >= MAX_CALLS_PER_RUN) {
+        if (runCalls >= runCallLimit) {
             return ReservationDecision.rejected(
                 BudgetRejection.RUN_CALL_BUDGET_EXHAUSTED
             );
         }
-        if (runTokens + callTokens > MAX_TOKENS_PER_RUN) {
+        if (runTokens + callTokens > runTokenLimit) {
             return ReservationDecision.rejected(
                 BudgetRejection.RUN_TOKEN_BUDGET_EXHAUSTED
             );
@@ -293,6 +395,27 @@ public final class PushSemanticPlanningBudget {
 
         public BudgetSnapshot(int runCalls, long runTokens, int rows) {
             this(runCalls, runTokens, rows, 0);
+        }
+    }
+
+    public record RunLimits(
+        int calls,
+        long tokens,
+        Duration wallTime
+    ) {
+
+        public RunLimits {
+            if (calls < 1 || tokens < 1) {
+                throw new IllegalArgumentException(
+                    "semantic run limits must be positive"
+                );
+            }
+            wallTime = Objects.requireNonNull(wallTime, "wallTime");
+            if (wallTime.isZero() || wallTime.isNegative()) {
+                throw new IllegalArgumentException(
+                    "semantic run wall time must be positive"
+                );
+            }
         }
     }
 

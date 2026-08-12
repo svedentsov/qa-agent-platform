@@ -11,6 +11,7 @@ import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.Work
 import com.svedentsov.qa.pushquality.application.port.worker.PushEvaluationStageProcessor;
 import com.svedentsov.qa.pushquality.application.port.worker.PushEvaluationWorkPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPaused;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationStateMachine;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationStateMachine.Event;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
@@ -240,29 +241,34 @@ public final class PushEvaluationWorker {
             return Mono.empty();
         }
         StageOutcome stageOutcome = outcome.value();
-        RunStatus nextStatus = stateMachine.next(
-            job.runStatus(),
-            Event.STAGE_SUCCEEDED
-        );
-        Instant completedAt = clock.instant();
-        return jobs.advance(
-            job,
-            stageOutcome,
-            nextStatus,
-            completedAt
-        ).flatMap(advanced -> {
-            if (!advanced) {
-                return Mono.just(false);
+        return parkPause(job).flatMap(paused -> {
+            if (paused) {
+                return Mono.just(true);
             }
-            return databaseTimeOr(completedAt)
-                .doOnNext(databaseCompletedAt -> recordStageSuccess(
-                    job,
-                    stageOutcome,
-                    nextStatus,
-                    databaseCompletedAt,
-                    startedNanos
-                ))
-                .thenReturn(true);
+            RunStatus nextStatus = stateMachine.next(
+                job.runStatus(),
+                Event.STAGE_SUCCEEDED
+            );
+            Instant completedAt = clock.instant();
+            return jobs.advance(
+                job,
+                stageOutcome,
+                nextStatus,
+                completedAt
+            ).flatMap(advanced -> {
+                if (!advanced) {
+                    return Mono.just(false);
+                }
+                return databaseTimeOr(completedAt)
+                    .doOnNext(databaseCompletedAt -> recordStageSuccess(
+                        job,
+                        stageOutcome,
+                        nextStatus,
+                        databaseCompletedAt,
+                        startedNanos
+                    ))
+                    .thenReturn(true);
+            });
         });
     }
 
@@ -283,6 +289,15 @@ public final class PushEvaluationWorker {
         Throwable error,
         long startedNanos
     ) {
+        if (error instanceof PushEvaluationPaused) {
+            return parkPause(job).flatMap(paused -> paused
+                ? Mono.just(true)
+                : jobs.retry(
+                    job,
+                    "PAUSE_WITHDRAWN",
+                    Duration.ofSeconds(1)
+                ));
+        }
         String failureCode = "STAGE_EXECUTION_FAILED";
         boolean retryable = true;
         if (error instanceof StageFailure stageFailure) {
@@ -343,6 +358,18 @@ public final class PushEvaluationWorker {
             WorkerKind.EVALUATION,
             jobs::queueSnapshot
         );
+    }
+
+    private Mono<Boolean> parkPause(ClaimedJob job) {
+        if (job.runStatus() != RunStatus.EVALUATING) {
+            return Mono.just(false);
+        }
+        return Mono.defer(() -> {
+            Mono<Boolean> pause = jobs.pause(job);
+            return pause == null
+                ? Mono.just(false)
+                : pause.defaultIfEmpty(false);
+        });
     }
 
     private Mono<Instant> databaseTimeOr(Instant fallback) {

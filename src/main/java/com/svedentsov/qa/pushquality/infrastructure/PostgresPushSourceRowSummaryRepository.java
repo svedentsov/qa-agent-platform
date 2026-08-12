@@ -54,6 +54,7 @@ public class PostgresPushSourceRowSummaryRepository
                        AS route_source_state,
                    route_row.origin_row_id,
                    route_row.user_id_hmac,
+                   route_row.content_hash AS route_content_hash,
                    route_row.source_state AS row_source_state,
                    route_row.content_visibility
                        AS row_content_visibility
@@ -71,6 +72,11 @@ public class PostgresPushSourceRowSummaryRepository
                evaluation.id AS row_evaluation_id,
                routed.user_id_hmac,
                CASE
+                   WHEN content.id IS NULL
+                     OR content.content_visibility <> 'AVAILABLE'
+                     OR content.retention_deadline
+                        <= statement_timestamp()
+                   THEN 'EXPIRED'
                    WHEN evaluation.id IS NULL THEN
                        CASE
                            WHEN routed.route_source_state
@@ -100,10 +106,6 @@ public class PostgresPushSourceRowSummaryRepository
                            THEN 'EXPIRED'
                            ELSE routed.row_content_visibility
                        END
-                   WHEN content.content_visibility <> 'AVAILABLE'
-                     OR content.retention_deadline
-                        <= statement_timestamp()
-                   THEN 'EXPIRED'
                    ELSE 'AVAILABLE'
                END AS effective_content_visibility,
                content.content_hash,
@@ -127,9 +129,18 @@ public class PostgresPushSourceRowSummaryRepository
             ON source_run.project_id = evaluation.project_id
            AND source_run.id = evaluation.source_run_id
           LEFT JOIN push_content_revisions content
-            ON content.project_id = evaluation.project_id
-           AND content.id = evaluation.content_revision_id
-           AND content.origin_row_id = evaluation.origin_row_id
+            ON content.project_id = routed.project_id
+           AND content.origin_row_id = routed.origin_row_id
+           AND (
+               (
+                   evaluation.id IS NOT NULL
+                   AND content.id = evaluation.content_revision_id
+               )
+               OR (
+                   evaluation.id IS NULL
+                   AND content.content_hash = routed.route_content_hash
+               )
+           )
           LEFT JOIN LATERAL (
               SELECT COALESCE(bool_or(TRUE), FALSE)
                          AS has_sensitive_finding,
@@ -209,14 +220,15 @@ public class PostgresPushSourceRowSummaryRepository
 
     private StoredSourceRowSummary map(UUID projectId, Row row) {
         UUID evaluationId = row.get("row_evaluation_id", UUID.class);
-        ArtifactCoordinate artifact = evaluationId == null
+        String locator = row.get(
+            "encrypted_artifact_locator",
+            String.class
+        );
+        ArtifactCoordinate artifact = locator == null
             ? null
             : artifactCoordinate(
             projectId,
-            row.get(
-                "encrypted_artifact_locator",
-                String.class
-            )
+            locator
         );
         boolean hasSensitive = requiredBoolean(
             row,
@@ -245,9 +257,7 @@ public class PostgresPushSourceRowSummaryRepository
             ),
             artifact == null ? null : artifact.runId(),
             artifact == null ? null : artifact.artifactId(),
-            evaluationId == null
-                ? null
-                : row.get("content_hash", String.class),
+            row.get("content_hash", String.class),
             hasSensitive,
             fields
         );

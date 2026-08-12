@@ -378,7 +378,7 @@ test(
       await expect(reviewPage.getByRole('heading', { name: /^Строка #15/ }))
         .toBeVisible();
       await reviewPage.getByRole('textbox', {
-        name: 'Причина действия ручной проверки',
+        name: 'Обоснование решения',
         exact: true,
       }).fill(
         'DOD-MVP-18: блокировка REVIEW-строки для проверки версии снимка.',

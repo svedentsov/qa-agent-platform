@@ -27,6 +27,21 @@ const columns: ColumnDef<Item>[] = [
 afterEach(cleanup);
 
 describe('TableRow context actions', () => {
+  it('exposes column metadata for responsive row layouts', () => {
+    const { container } = render(
+      <TableRow
+        item={items[0]}
+        columns={columns}
+        gridTemplateColumns="1fr"
+        getItemId={item => item.id}
+      />
+    );
+
+    const cell = container.querySelector('[role="cell"]');
+    expect(cell?.getAttribute('data-column-key')).toBe('title');
+    expect(cell?.getAttribute('data-label')).toBe('Title');
+  });
+
   it('adds table-specific actions for the current multi-selection', () => {
     const onAdditionalAction = vi.fn();
     const getAdditionalContextMenuItems = vi.fn((_item: Item, actionItems: Item[]) => [

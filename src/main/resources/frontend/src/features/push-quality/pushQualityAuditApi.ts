@@ -241,6 +241,26 @@ export const cancelPushEvaluationV1 = async (
   return { ...body, apiVersion: 'v1' };
 };
 
+export const pausePushEvaluationV1 = async (
+  runId: string,
+): Promise<PushEvaluationResponse> => {
+  const body = await request<PushEvaluationResponse>(
+    pushQualityAuditOperationPath('pausePushEvaluationV1', { runId }),
+    { method: 'POST' },
+  );
+  return { ...body, apiVersion: 'v1' };
+};
+
+export const resumePushEvaluationV1 = async (
+  runId: string,
+): Promise<PushEvaluationResponse> => {
+  const body = await request<PushEvaluationResponse>(
+    pushQualityAuditOperationPath('resumePushEvaluationV1', { runId }),
+    { method: 'POST' },
+  );
+  return { ...body, apiVersion: 'v1' };
+};
+
 export const deletePushEvaluationV1 = (
   runId: string,
 ): Promise<void> => request<void>(

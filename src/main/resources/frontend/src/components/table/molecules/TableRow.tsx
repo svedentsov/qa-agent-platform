@@ -206,6 +206,8 @@ export const TableRow = <T,>({
             return (
               <div
                 key={col.key}
+                data-column-key={col.key}
+                data-label={col.label}
                 data-row-id={getItemId(item)}
                 className={`${styles.cell} ${styles.checkboxCell}`}
                 role="cell"
@@ -228,6 +230,8 @@ export const TableRow = <T,>({
             return (
               <div
                 key={col.key}
+                data-column-key={col.key}
+                data-label={col.label}
                 data-row-id={getItemId(item)}
                 className={`${styles.cell} ${styles.cellCenter}`}
                 role="cell"
@@ -250,6 +254,8 @@ export const TableRow = <T,>({
           return (
             <div
               key={col.key}
+              data-column-key={col.key}
+              data-label={col.label}
               data-row-id={getItemId(item)}
               className={`${styles.cell} ${hasCheckboxColumn && col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.align === 'right' ? styles.cellRight : col.align === 'center' ? styles.cellCenter : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
               role="cell"

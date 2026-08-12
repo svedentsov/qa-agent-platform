@@ -1,6 +1,5 @@
 import {
   Button,
-  Divider,
   MessageBar,
   MessageBarBody,
   ProgressBar,
@@ -10,6 +9,7 @@ import {
 import {
   ArrowClockwise20Regular,
   CheckmarkCircle20Regular,
+  Pause20Regular,
   Play20Regular,
 } from '@fluentui/react-icons';
 import {
@@ -41,7 +41,9 @@ import {
   listPushEvaluationProjects,
   listPushEvaluationProfiles,
   listPushReferenceSnapshots,
+  pausePushEvaluation,
   rescorePushEvaluation,
+  resumePushEvaluation,
   retryPushEvaluation,
   startPushEvaluation,
   uploadPushEvaluationCsv,
@@ -152,6 +154,7 @@ const humanJobStatus = (status: string): string => ({
   CLAIMED: 'Выполняется',
   RUNNING: 'Выполняется',
   RETRY_WAIT: 'Ожидает повтора',
+  PAUSED: 'На паузе',
   COMPLETED: 'Завершено',
   FAILED: 'Ошибка',
   CANCELLED: 'Отменено',
@@ -228,11 +231,21 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
     : 'Решение ещё не принято';
   const filename = pushRunFilename(run);
   const provenanceId = `push-run-provenance-${run.runId}`;
-  const statusTone: AppStatusTone = run.status === 'COMPLETED'
+  const pausePending = run.job?.pauseRequestedAt != null
+    && run.job.status !== 'PAUSED';
+  const paused = run.job?.status === 'PAUSED';
+  const statusTone: AppStatusTone = paused || pausePending
+    ? 'warning'
+    : run.status === 'COMPLETED'
     ? 'success'
     : run.status === 'FAILED' || run.status === 'CANCELLED'
       ? 'danger'
       : 'informative';
+  const statusLabel = paused
+    ? 'Аудит приостановлен'
+    : pausePending
+      ? 'Пауза после текущей строки'
+      : humanStatus(run.status);
   const verdictTone: AppStatusTone = run.verdict === 'READY' || run.verdict === 'PASS'
     ? 'success'
     : run.verdict === 'REVIEW'
@@ -262,11 +275,10 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
           {filename}
         </Text>
         <AppStatusBadge tone={statusTone}>
-          {humanStatus(run.status)}
+          {statusLabel}
         </AppStatusBadge>
       </div>
 
-      <Divider />
       <section
         className={styles.runSummaryScore}
         aria-label="Итог аудита"
@@ -297,7 +309,6 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
         className={styles.runSummaryProvenance}
         data-mobile-expanded={mobileProvenanceOpen ? 'true' : 'false'}
       >
-        <Divider />
       {evaluatorPlan && (
         <>
           <section
@@ -350,7 +361,6 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
               ))}
             </ul>
           </section>
-          <Divider />
         </>
       )}
       <section className={styles.runSummarySection}>
@@ -375,7 +385,6 @@ const PushRunSummaryRail: React.FC<PushRunSummaryRailProps> = ({
         </dl>
       </section>
 
-      <Divider />
       <section className={styles.runSummarySection}>
         <Text as="h3" weight="semibold">Информация о запуске</Text>
         <dl className={styles.runSummaryMetadata}>
@@ -792,6 +801,16 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     onSuccess: syncRun,
   });
 
+  const pauseMutation = useMutation({
+    mutationFn: (runId: string) => pausePushEvaluation(runId),
+    onSuccess: syncRun,
+  });
+
+  const resumeMutation = useMutation({
+    mutationFn: (runId: string) => resumePushEvaluation(runId),
+    onSuccess: syncRun,
+  });
+
   const retryMutation = useMutation({
     mutationFn: async (source: PushEvaluationResponse) => {
       const operation = await retryOperation.prepare(
@@ -906,6 +925,8 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     uploadMutation.reset();
     startMutation.reset();
     cancelMutation.reset();
+    pauseMutation.reset();
+    resumeMutation.reset();
     retryMutation.reset();
     rescoreMutation.reset();
     return nextSequence;
@@ -1110,6 +1131,24 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
     }
   };
 
+  const cancelCurrentRun = async () => {
+    if (!run) return;
+    if (await confirmAction({
+      title: 'Отменить аудит?',
+      message: 'Уже сохранённые диагностические данные останутся доступны.',
+      confirmLabel: 'Отменить аудит',
+      tone: 'warning',
+    })) {
+      cancelMutation.mutate(run.runId);
+    }
+  };
+
+  const hasRunNavigationActions = Boolean(run && (
+    run.allowedActions.includes('PAUSE')
+    || run.allowedActions.includes('RESUME')
+    || run.allowedActions.includes('CANCEL')
+  ));
+
   return (
     <PushQualitySectionShell
       activeSection="audits"
@@ -1130,74 +1169,143 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
             : ''
           }`);
       }}
-      navigationActions={rescoreAvailable ? (
-        <Button
-          appearance="secondary"
-          aria-label="Повторить весь аудит"
-          icon={rescoreMutation.isPending
-            ? <Spinner size="tiny" />
-            : <ArrowClockwise20Regular />}
-          disabled={rescoreMutation.isPending
-            || retryMutation.isPending
-            || cancelMutation.isPending}
-          onClick={() => { void startFullAuditAgain(); }}
-        >
-          Повторить аудит
-        </Button>
-      ) : !run && !initialRunId ? (
-        <div
-          className={styles.uploadAction}
-          aria-labelledby="upload-title"
-          aria-busy={uploadMutation.isPending}
-        >
-          <h2 id="upload-title" className={styles.visuallyHidden}>
-            Загрузите CSV с push-сообщениями
-          </h2>
-          <input
-            ref={fileInput}
-            type="file"
-            aria-label="CSV-файл с push-сообщениями"
-            accept=".csv,text/csv"
-            disabled={
-              !projectId
-              || projectsQuery.isLoading
-              || uploadMutation.isPending
-            }
-            hidden
-            onChange={(event) => chooseAndUploadFile(
-              event.target.files?.[0] ?? null,
-            )}
-          />
-          <ThemeButton
-            variant="primary"
-            icon={<Upload size={16} />}
-            loading={uploadMutation.isPending}
-            disabled={
-              !projectId
-              || projectsQuery.isLoading
-            }
-            title={!projectId
-              ? 'Выберите проект в списке слева'
-              : undefined}
-            onClick={() => {
-              if (fileInput.current) {
-                fileInput.current.value = '';
-                fileInput.current.click();
-              }
-            }}
-          >
-            Загрузить файлы
-          </ThemeButton>
-          <span
-            className={styles.visuallyHidden}
-            role="status"
-            aria-live="polite"
-          >
-            {uploadMutation.isPending
-              ? 'Загружаем и проверяем CSV-файл'
-              : ''}
-          </span>
-        </div>
+      navigationActions={(
+        rescoreAvailable
+        || (!run && !initialRunId)
+        || hasRunNavigationActions
+        || Boolean(initialRunId)
+      ) ? (
+        <>
+          {initialRunId && (
+            <Button
+              appearance="secondary"
+              onClick={() => navigate(
+                `/ai-agent-testing/push-quality/${encodeURIComponent(initialRunId)}`
+                + `/v2${projectId
+                  ? `?projectId=${encodeURIComponent(projectId)}`
+                  : ''}${window.location.hash || '#push-quality-section-overview'}`,
+              )}
+            >
+              Версия 2
+            </Button>
+          )}
+          {rescoreAvailable ? (
+            <Button
+              appearance="secondary"
+              aria-label="Повторить весь аудит"
+              icon={rescoreMutation.isPending
+                ? <Spinner size="tiny" />
+                : <ArrowClockwise20Regular />}
+              disabled={rescoreMutation.isPending
+                || retryMutation.isPending
+                || cancelMutation.isPending
+                || pauseMutation.isPending
+                || resumeMutation.isPending}
+              onClick={() => { void startFullAuditAgain(); }}
+            >
+              Повторить аудит
+            </Button>
+          ) : !run && !initialRunId ? (
+            <div
+              className={styles.uploadAction}
+              aria-labelledby="upload-title"
+              aria-busy={uploadMutation.isPending}
+            >
+              <h2 id="upload-title" className={styles.visuallyHidden}>
+                Загрузите CSV с push-сообщениями
+              </h2>
+              <input
+                ref={fileInput}
+                type="file"
+                aria-label="CSV-файл с push-сообщениями"
+                accept=".csv,text/csv"
+                disabled={
+                  !projectId
+                  || projectsQuery.isLoading
+                  || uploadMutation.isPending
+                }
+                hidden
+                onChange={(event) => chooseAndUploadFile(
+                  event.target.files?.[0] ?? null,
+                )}
+              />
+              <ThemeButton
+                variant="primary"
+                icon={<Upload size={16} />}
+                loading={uploadMutation.isPending}
+                disabled={
+                  !projectId
+                  || projectsQuery.isLoading
+                }
+                title={!projectId
+                  ? 'Выберите проект в списке слева'
+                  : undefined}
+                onClick={() => {
+                  if (fileInput.current) {
+                    fileInput.current.value = '';
+                    fileInput.current.click();
+                  }
+                }}
+              >
+                Загрузить файлы
+              </ThemeButton>
+              <span
+                className={styles.visuallyHidden}
+                role="status"
+                aria-live="polite"
+              >
+                {uploadMutation.isPending
+                  ? 'Загружаем и проверяем CSV-файл'
+                  : ''}
+              </span>
+            </div>
+          ) : null}
+          {run?.allowedActions.includes('PAUSE') && (
+            <Button
+              appearance="secondary"
+              icon={pauseMutation.isPending
+                ? <Spinner size="tiny" />
+                : <Pause20Regular />}
+              disabled={pauseMutation.isPending
+                || resumeMutation.isPending
+                || cancelMutation.isPending
+                || retryMutation.isPending
+                || rescoreMutation.isPending}
+              onClick={() => pauseMutation.mutate(run.runId)}
+            >
+              Поставить на паузу
+            </Button>
+          )}
+          {run?.allowedActions.includes('RESUME') && (
+            <Button
+              appearance="secondary"
+              icon={resumeMutation.isPending
+                ? <Spinner size="tiny" />
+                : <Play20Regular />}
+              disabled={resumeMutation.isPending
+                || pauseMutation.isPending
+                || cancelMutation.isPending
+                || retryMutation.isPending
+                || rescoreMutation.isPending}
+              onClick={() => resumeMutation.mutate(run.runId)}
+            >
+              Возобновить аудит
+            </Button>
+          )}
+          {run?.allowedActions.includes('CANCEL') && (
+            <Button
+              appearance="secondary"
+              disabled={cancelMutation.isPending
+                || retryMutation.isPending
+                || rescoreMutation.isPending
+                || pauseMutation.isPending
+                || resumeMutation.isPending}
+              onClick={() => { void cancelCurrentRun(); }}
+            >
+              Отменить аудит
+            </Button>
+          )}
+        </>
       ) : undefined}
       contextNavigation={initialRunId ? {
         kind: 'anchors',
@@ -1621,6 +1729,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
               className={`${styles.card} ${styles.runStatusCard}`}
               data-status={run.status}
               aria-live="polite"
+              aria-busy={statusQuery.isFetching}
             >
               <div className={styles.runStatusHeader}>
                 <div className={styles.runStatusIdentity}>
@@ -1676,7 +1785,13 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                     </p>
                   </div>
                 </div>
-                {statusQuery.isFetching && <Spinner size="small" />}
+                <span
+                  className={styles.visuallyHidden}
+                  role="status"
+                  aria-live="polite"
+                >
+                  {statusQuery.isFetching ? 'Обновляем прогресс в фоне' : ''}
+                </span>
               </div>
               <div className={styles.progressMeta}>
                 <strong>{Math.round(visibleProgress.progress * 100)}%</strong>
@@ -1741,7 +1856,12 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                   >
                     <div className={styles.diagnosticItem}>
                       <span>Состояние задания</span>
-                      <strong>{humanJobStatus(run.job.status)}</strong>
+                      <strong>
+                        {run.job.pauseRequestedAt
+                          && run.job.status !== 'PAUSED'
+                          ? 'Пауза после текущей строки'
+                          : humanJobStatus(run.job.status)}
+                      </strong>
                     </div>
                     <div className={styles.diagnosticItem}>
                       <span>Контрольная точка</span>
@@ -1764,53 +1884,35 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                   </div>
                 </details>
               )}
-              {(run.allowedActions.includes('CANCEL')
-                || run.allowedActions.includes('RETRY')) && (
+              {run.allowedActions.includes('RETRY') && (
                 <div className={styles.runActions}>
-                  {run.allowedActions.includes('RETRY') && (
-                    <Button
-                      appearance="secondary"
-                      icon={retryMutation.isPending
-                        ? <Spinner size="tiny" />
-                        : <ArrowClockwise20Regular />}
-                      disabled={retryMutation.isPending
-                        || cancelMutation.isPending
-                        || rescoreMutation.isPending}
-                      onClick={() => retryMutation.mutate(run)}
-                    >
-                      Повторить этап
-                    </Button>
-                  )}
-                  {run.allowedActions.includes('CANCEL') && (
-                    <Button
-                      appearance="secondary"
-                      disabled={cancelMutation.isPending
-                        || retryMutation.isPending
-                        || rescoreMutation.isPending}
-                      onClick={async () => {
-                        if (await confirmAction({
-                          title: 'Отменить аудит?',
-                          message: 'Уже сохранённые диагностические данные '
-                            + 'останутся доступны.',
-                          confirmLabel: 'Отменить аудит',
-                          tone: 'warning',
-                        })) {
-                          cancelMutation.mutate(run.runId);
-                        }
-                      }}
-                    >
-                      Отменить аудит
-                    </Button>
-                  )}
+                  <Button
+                    appearance="secondary"
+                    icon={retryMutation.isPending
+                      ? <Spinner size="tiny" />
+                      : <ArrowClockwise20Regular />}
+                    disabled={retryMutation.isPending
+                      || cancelMutation.isPending
+                      || rescoreMutation.isPending
+                      || pauseMutation.isPending
+                      || resumeMutation.isPending}
+                    onClick={() => retryMutation.mutate(run)}
+                  >
+                    Повторить этап
+                  </Button>
                 </div>
               )}
               {(cancelMutation.isError
+                || pauseMutation.isError
+                || resumeMutation.isError
                 || retryMutation.isError
                 || rescoreMutation.isError) && (
                 <MessageBar intent="error">
                   <MessageBarBody>
                     {errorText(
                       cancelMutation.error
+                        ?? pauseMutation.error
+                        ?? resumeMutation.error
                         ?? retryMutation.error
                         ?? rescoreMutation.error,
                     )}
@@ -1861,13 +1963,14 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
             && initialRunId && (
               <section
                 id={runSectionId('sourceRows')}
-                className={styles.runReportSection}
+                className={styles.runReportPanel}
                 aria-label="Строки файла"
               >
                 <PushSourceRowsTable
                   runId={run.runId}
                   live
                   sourceState={run.sourceState}
+                  expectedTotalChecks={run.evaluatorPlan?.bindings.length}
                 />
               </section>
           )}
@@ -1879,6 +1982,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                 runId={run.runId}
                 live
                 sourceState={run.sourceState}
+                expectedTotalChecks={run.evaluatorPlan?.bindings.length}
               />
           )}
           {run?.status === 'COMPLETED' && !initialRunId && (
@@ -1887,6 +1991,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                 projectId={projectId}
                 runId={run.runId}
                 sourceState={run.sourceState}
+                expectedTotalChecks={run.evaluatorPlan?.bindings.length}
                 onSnapshotContextChange={setMetricSnapshotContext}
               />
               <PushRunComparison
@@ -1901,6 +2006,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
                 projectId={projectId}
                 runId={run.runId}
                 sourceState={run.sourceState}
+                expectedTotalChecks={run.evaluatorPlan?.bindings.length}
                 view="unified"
                 onOpenFindings={() => selectRunTab('sourceRows')}
                 onSnapshotContextChange={setMetricSnapshotContext}
@@ -1912,7 +2018,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
             && run.totalScore != null && (
               <section
                 id={runSectionId('score')}
-                className={styles.runReportSection}
+                className={styles.runReportPanel}
                 aria-label="Расчёт оценки"
               >
                 <PushScoreExplanation
@@ -1923,7 +2029,7 @@ export const PushQualityWorkspace: React.FC<Props> = ({ initialRunId }) => {
           {run?.status === 'COMPLETED' && initialRunId && (
             <section
               id={runSectionId('comparison')}
-              className={styles.runReportSection}
+              className={styles.runReportPanel}
               aria-label="Сравнение"
             >
               <PushRunComparison

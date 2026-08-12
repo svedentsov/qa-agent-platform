@@ -167,8 +167,17 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
         assertThat(first.items().getFirst().latestRevisionNumber()).isEqualTo(2);
         assertThat(first.items().getFirst().latestRevisionStatus())
                 .isEqualTo(RowEvaluationStatus.COMPLETED);
+        assertThat(first.items().getFirst().inputTokens()).isEqualTo(200);
+        assertThat(first.items().getFirst().outputTokens()).isEqualTo(142);
+        assertThat(first.items().getFirst().totalTokens()).isEqualTo(342);
+        assertThat(first.items().getFirst().processingDurationMillis())
+                .isEqualTo(900);
+        assertThat(first.items().getFirst().completedChecks()).isEqualTo(1);
+        assertThat(first.items().getFirst().totalChecks()).isEqualTo(1);
         assertThat(first.items().get(1).latestRowEvaluationId()).isNull();
         assertThat(first.items().get(1).latestRevisionStatus()).isNull();
+        assertThat(first.items().get(1).completedChecks()).isZero();
+        assertThat(first.items().get(1).totalChecks()).isEqualTo(1);
 
         assertThat(second).isNotNull();
         assertThat(second.items()).extracting(RowItem::rowId)
@@ -365,15 +374,22 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                     source_run_id UUID NOT NULL,
                     source_row_id UUID NOT NULL,
                     revision_number INTEGER NOT NULL,
-                    status VARCHAR(24) NOT NULL
+                    status VARCHAR(24) NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL
                 )
                 """);
         statement.execute("""
                 CREATE TABLE push_semantic_stage_attempts (
                     id UUID PRIMARY KEY,
+                    project_id UUID NOT NULL,
+                    run_id UUID NOT NULL,
                     row_evaluation_id UUID NOT NULL,
+                    semantic_batch_id UUID NOT NULL,
+                    semantic_task_type VARCHAR(80) NOT NULL,
+                    status VARCHAR(32) NOT NULL,
                     input_tokens INTEGER NOT NULL,
-                    output_tokens INTEGER NOT NULL
+                    output_tokens INTEGER NOT NULL,
+                    latency_millis BIGINT NOT NULL
                 )
                 """);
         statement.execute("""
@@ -535,16 +551,19 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
         statement.executeUpdate("""
                 INSERT INTO push_row_evaluations (
                     id, project_id, source_run_id, source_row_id,
-                    revision_number, status
+                    revision_number, status, created_at
                 ) VALUES
                 (
-                    '%s', '%s', '%s', '%s', 1, 'COMPLETED'
+                    '%s', '%s', '%s', '%s', 1, 'COMPLETED',
+                    '2026-07-28T08:01:10Z'
                 ),
                 (
-                    '%s', '%s', '%s', '%s', 2, 'COMPLETED'
+                    '%s', '%s', '%s', '%s', 2, 'COMPLETED',
+                    '2026-07-28T08:01:20Z'
                 ),
                 (
-                    '%s', '%s', '%s', '%s', 3, 'FAILED'
+                    '%s', '%s', '%s', '%s', 3, 'FAILED',
+                    '2026-07-28T08:01:30Z'
                 )
                 """.formatted(
                         INITIAL_EVALUATION_ID,
@@ -594,12 +613,28 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
         ));
         statement.executeUpdate("""
                 INSERT INTO push_semantic_stage_attempts (
-                    id, row_evaluation_id, input_tokens, output_tokens
+                    id, project_id, run_id, row_evaluation_id,
+                    semantic_batch_id, semantic_task_type, status,
+                    input_tokens, output_tokens, latency_millis
                 ) VALUES
-                    (gen_random_uuid(), '%s', 1000, 500),
-                    (gen_random_uuid(), '%s', 200, 142)
+                    (
+                        gen_random_uuid(), '%s', '%s', '%s',
+                        gen_random_uuid(),
+                        'CONFIGURABLE_EVALUATOR_EXECUTE', 'COMPLETED',
+                        1000, 500, 800
+                    ),
+                    (
+                        gen_random_uuid(), '%s', '%s', '%s',
+                        gen_random_uuid(),
+                        'CONFIGURABLE_EVALUATOR_EXECUTE', 'COMPLETED',
+                        200, 142, 900
+                    )
                 """.formatted(
+                        PROJECT_ID,
+                        RUN_ID,
                         INITIAL_EVALUATION_ID,
+                        PROJECT_ID,
+                        RUN_ID,
                         LATEST_EVALUATION_ID
                 ));
     }

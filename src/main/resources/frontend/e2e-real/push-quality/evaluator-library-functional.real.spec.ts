@@ -753,7 +753,7 @@ test('a generic profile publishes, becomes default, runs and exposes exact v1 hi
     name: /Открыть оценку строки #1:/,
   }).click();
   await expect(page.getByRole('heading', {
-    name: 'Результаты закреплённого набора evaluators',
+    name: 'Результаты закреплённого набора проверок',
   })).toBeVisible();
   const evaluatorResult = page.locator('[data-evaluator-result]').filter({
     hasText: evaluator.evaluatorCode,

@@ -3452,6 +3452,116 @@
         }
       }
     },
+    "/api/v1/push-evaluations/{runId}/pause": {
+      "post": {
+        "operationId": "pausePushEvaluationV1",
+        "tags": [
+          "Push Quality Runs V1"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RunId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluationResponseV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
+    "/api/v1/push-evaluations/{runId}/resume": {
+      "post": {
+        "operationId": "resumePushEvaluationV1",
+        "tags": [
+          "Push Quality Runs V1"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RunId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful version-isolated V1 audit response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushEvaluationResponseV1"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "404": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "409": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "422": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "429": {
+            "$ref": "#/components/responses/PushQualityError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PushQualityError"
+          }
+        }
+      }
+    },
     "/api/v1/projects/{projectId}/push-evaluators": {
       "get": {
         "operationId": "listPushEvaluators",
@@ -6317,6 +6427,31 @@
             "type": "string",
             "nullable": true
           },
+          "inputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "processingDurationMillis": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "completedChecks": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "totalChecks": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -6348,6 +6483,11 @@
           "latestRowEvaluationId",
           "latestRevisionNumber",
           "latestRevisionStatus",
+          "inputTokens",
+          "outputTokens",
+          "processingDurationMillis",
+          "completedChecks",
+          "totalChecks",
           "updatedAt",
           "detailUrl"
         ],
@@ -6751,6 +6891,10 @@
               "$ref": "#/components/schemas/PushLlmMessageV1"
             }
           },
+          "body": {
+            "type": "object",
+            "additionalProperties": true
+          },
           "maximumOutputTokens": {
             "type": "integer",
             "format": "int32",
@@ -6787,6 +6931,7 @@
           "provider",
           "model",
           "messages",
+          "body",
           "maximumOutputTokens",
           "responseSchemaName",
           "responseSchema",
@@ -6833,7 +6978,7 @@
           "contractVersion": {
             "type": "string",
             "enum": [
-              "push-semantic-exchange-v1"
+              "push-score-explanation-v1"
             ]
           },
           "runId": {
@@ -6891,6 +7036,10 @@
             "$ref": "#/components/schemas/PushLlmRequestSnapshotV1",
             "nullable": true
           },
+          "llmRequestText": {
+            "type": "string",
+            "nullable": true
+          },
           "responseState": {
             "$ref": "#/components/schemas/PushTraceContentStateV1"
           },
@@ -6902,11 +7051,25 @@
             "$ref": "#/components/schemas/PushLlmResponseSnapshotV1",
             "nullable": true
           },
+          "llmResponseText": {
+            "type": "string",
+            "nullable": true
+          },
+          "llmResponseUnavailableReason": {
+            "type": "string",
+            "nullable": true
+          },
           "rawProviderResponseStored": {
-            "type": "boolean"
+            "type": "boolean",
+            "enum": [
+              false
+            ]
           },
           "reasoningStored": {
-            "type": "boolean"
+            "type": "boolean",
+            "enum": [
+              false
+            ]
           }
         },
         "required": [
@@ -6925,9 +7088,12 @@
           "requestState",
           "requestReasonCode",
           "request",
+          "llmRequestText",
           "responseState",
           "responseReasonCode",
           "response",
+          "llmResponseText",
+          "llmResponseUnavailableReason",
           "rawProviderResponseStored",
           "reasoningStored"
         ],

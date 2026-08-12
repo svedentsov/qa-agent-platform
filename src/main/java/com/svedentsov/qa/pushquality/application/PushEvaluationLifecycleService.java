@@ -1,6 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.application.PushEvaluationCommandPort.DeleteTarget;
+import com.svedentsov.qa.pushquality.application.PushEvaluationControlPort.ControlCommand;
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.CancelRun;
@@ -55,6 +56,7 @@ public final class PushEvaluationLifecycleService {
     private final PushRunRepositoryPort runs;
     private final PushEvaluationQueryPort queries;
     private final PushEvaluationCommandPort commands;
+    private final PushEvaluationControlPort controls;
     private final Clock clock;
     private final PushQualityMetricsPort metrics;
     private final PushQualityTelemetryPort telemetry;
@@ -65,6 +67,7 @@ public final class PushEvaluationLifecycleService {
         PushRunRepositoryPort runs,
         PushEvaluationQueryPort queries,
         PushEvaluationCommandPort commands,
+        PushEvaluationControlPort controls,
         Clock clock,
         PushQualityMetricsPort metrics,
         PushQualityTelemetryPort telemetry
@@ -73,9 +76,30 @@ public final class PushEvaluationLifecycleService {
         this.runs = runs;
         this.queries = queries;
         this.commands = commands;
+        this.controls = controls;
         this.clock = clock;
         this.metrics = metrics;
         this.telemetry = telemetry;
+    }
+
+    public PushEvaluationLifecycleService(
+        PushProjectScopeAuthorizer authorizer,
+        PushRunRepositoryPort runs,
+        PushEvaluationQueryPort queries,
+        PushEvaluationCommandPort commands,
+        PushEvaluationControlPort controls,
+        Clock clock
+    ) {
+        this(
+            authorizer,
+            runs,
+            queries,
+            commands,
+            controls,
+            clock,
+            PushQualityMetricsPort.noop(),
+            PushQualityTelemetryPort.noop()
+        );
     }
 
     public PushEvaluationLifecycleService(
@@ -90,6 +114,7 @@ public final class PushEvaluationLifecycleService {
             runs,
             queries,
             commands,
+            PushEvaluationControlPort.noop(),
             clock,
             PushQualityMetricsPort.noop(),
             PushQualityTelemetryPort.noop()
@@ -170,6 +195,38 @@ public final class PushEvaluationLifecycleService {
                     .then(findStatus(scope))
             ).doOnNext(status ->
                 recordCancellation(scope.run(), status)))
+            .onErrorMap(NotFoundException.class, ignored -> runNotFound());
+    }
+
+    public Mono<StatusProjection> pause(UUID runId) {
+        return control(runId, true);
+    }
+
+    public Mono<StatusProjection> resume(UUID runId) {
+        return control(runId, false);
+    }
+
+    private Mono<StatusProjection> control(UUID runId, boolean pause) {
+        Instant occurredAt = clock.instant();
+        return authorized(runId)
+            .flatMap(scope -> telemetry.observe(
+                Operation.LIFECYCLE_COMMAND,
+                diagnostic(scope, Stage.START),
+                (pause
+                    ? controls.requestPause(new ControlCommand(
+                        scope.run().projectId(),
+                        scope.run().id(),
+                        scope.actorId(),
+                        occurredAt
+                    ))
+                    : controls.resume(new ControlCommand(
+                        scope.run().projectId(),
+                        scope.run().id(),
+                        scope.actorId(),
+                        occurredAt
+                    )))
+                    .then(findStatus(scope))
+            ))
             .onErrorMap(NotFoundException.class, ignored -> runNotFound());
     }
 

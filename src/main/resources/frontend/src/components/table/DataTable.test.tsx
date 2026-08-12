@@ -43,6 +43,22 @@ describe('DataTable shared controls', () => {
     expect(screen.getByRole('cell')).toBeTruthy();
   });
 
+  it('does not advertise sorting when no sort handler is connected', () => {
+    render(
+      <DataTable
+        ariaLabel="Таблица без сортировки"
+        data={[{ id: '1', name: 'Строка 1' }]}
+        columns={[{ ...columns[0], sortable: true }]}
+        getItemId={row => row.id}
+        pagination={false}
+      />,
+    );
+
+    const header = screen.getByRole('columnheader', { name: 'Название' });
+    expect(header.querySelector('button')).toBeNull();
+    expect(header.querySelector('svg')).toBeNull();
+  });
+
   it('paginates rows with the shared navigation by default', () => {
     const rows = Array.from({ length: 75 }, (_, index) => ({
       id: String(index + 1),

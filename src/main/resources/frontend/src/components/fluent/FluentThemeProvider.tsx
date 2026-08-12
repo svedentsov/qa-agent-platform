@@ -228,6 +228,7 @@ export const FluentThemeProvider = ({
     <FluentProvider
       ref={setPortalMountNode}
       theme={fluentTheme}
+      applyStylesToPortals={false}
       customStyleHooks_unstable={fluentCspStyleHooks}
       className={cspClassName({
         display: 'flex',

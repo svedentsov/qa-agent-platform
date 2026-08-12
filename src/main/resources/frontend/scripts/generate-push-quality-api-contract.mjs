@@ -11,7 +11,7 @@ const TYPESCRIPT_PATH = new URL(
 const CHECK_ONLY = process.argv.includes('--check');
 
 const API_PREFIX = '/api/v1';
-const CONTRACT_VERSION = '1.11.0';
+const CONTRACT_VERSION = '1.13.0';
 const RUN_STATUSES = [
   'UPLOADED',
   'VALIDATING',
@@ -85,12 +85,12 @@ const rowPage = queryParameter(
 );
 const rowSize = queryParameter(
   'size',
-  integer({ minimum: 1, maximum: 200, default: 50 }),
+  integer({ minimum: 1, maximum: 200, default: 20 }),
   false,
   'Snapshot row page size.',
 );
-rowSize['x-ui-default'] = 50;
-rowSize['x-ui-page-size-options'] = [50, 100, 200];
+rowSize['x-ui-default'] = 20;
+rowSize['x-ui-page-size-options'] = [20, 50, 100, 200];
 
 const filterParameters = [
   'systemVerdict',
@@ -447,6 +447,22 @@ const operations = [
     operationId: 'cancelPushEvaluation',
     method: 'post',
     path: '/push-evaluations/{runId}/cancel',
+    tag: 'Push Quality Runs',
+    parameters: [pathParameter('runId', 'Evaluation run identifier.')],
+    response: ref('PushEvaluationResponse'),
+  },
+  {
+    operationId: 'pausePushEvaluation',
+    method: 'post',
+    path: '/push-evaluations/{runId}/pause',
+    tag: 'Push Quality Runs',
+    parameters: [pathParameter('runId', 'Evaluation run identifier.')],
+    response: ref('PushEvaluationResponse'),
+  },
+  {
+    operationId: 'resumePushEvaluation',
+    method: 'post',
+    path: '/push-evaluations/{runId}/resume',
     tag: 'Push Quality Runs',
     parameters: [pathParameter('runId', 'Evaluation run identifier.')],
     response: ref('PushEvaluationResponse'),
@@ -1030,6 +1046,11 @@ const schemas = {
     latestRowEvaluationId: nullable(uuid()),
     latestRevisionNumber: nullable(integer()),
     latestRevisionStatus: nullable(string()),
+    inputTokens: long({ minimum: 0 }),
+    outputTokens: long({ minimum: 0 }),
+    processingDurationMillis: long({ minimum: 0 }),
+    completedChecks: integer({ minimum: 0 }),
+    totalChecks: integer({ minimum: 0 }),
     updatedAt: instant(),
     detailUrl: string(),
   }, [
@@ -1039,7 +1060,9 @@ const schemas = {
     'sourceState', 'contentVisibility', 'maskedUserId', 'content',
     'rowVersion', 'reviewVersion',
     'initialRowEvaluationId', 'latestRowEvaluationId',
-    'latestRevisionNumber', 'latestRevisionStatus', 'updatedAt', 'detailUrl',
+    'latestRevisionNumber', 'latestRevisionStatus',
+    'inputTokens', 'outputTokens', 'processingDurationMillis',
+    'completedChecks', 'totalChecks', 'updatedAt', 'detailUrl',
   ]),
   PushEvaluationRowsResponse: object({
     runId: uuid(),
@@ -1279,6 +1302,7 @@ const schemas = {
     provider: string(),
     model: string(),
     messages: arrayOf(ref('PushLlmMessage')),
+    body: { type: 'object', additionalProperties: true },
     maximumOutputTokens: integer({ minimum: 1 }),
     responseSchemaName: string(),
     responseSchema: { type: 'object', additionalProperties: true },
@@ -1289,7 +1313,7 @@ const schemas = {
     envelopeDigest: string(),
     securedRequestDigest: string(),
   }, [
-    'provider', 'model', 'messages', 'maximumOutputTokens',
+    'provider', 'model', 'messages', 'body', 'maximumOutputTokens',
     'responseSchemaName', 'responseSchema', 'runtimeOptions', 'toolsEnabled',
     'providerStorageEnabled', 'inputDigest', 'envelopeDigest',
     'securedRequestDigest',
@@ -1318,17 +1342,21 @@ const schemas = {
     requestState: ref('PushTraceContentState'),
     requestReasonCode: nullable(string()),
     request: nullable(ref('PushLlmRequestSnapshot')),
+    llmRequestText: nullable(string()),
     responseState: ref('PushTraceContentState'),
     responseReasonCode: nullable(string()),
     response: nullable(ref('PushLlmResponseSnapshot')),
-    rawProviderResponseStored: boolean(),
-    reasoningStored: boolean(),
+    llmResponseText: nullable(string()),
+    llmResponseUnavailableReason: nullable(string()),
+    rawProviderResponseStored: boolean({ enum: [false] }),
+    reasoningStored: boolean({ enum: [false] }),
   }, [
     'contractVersion', 'runId', 'rowId', 'rowEvaluationId',
     'stageAttemptId', 'taskType', 'attemptNumber', 'attemptStatus',
     'failureReasonCode', 'startedAt', 'completedAt', 'retentionDeadline',
-    'requestState', 'requestReasonCode', 'request', 'responseState',
-    'responseReasonCode', 'response', 'rawProviderResponseStored',
+    'requestState', 'requestReasonCode', 'request', 'llmRequestText',
+    'responseState', 'responseReasonCode', 'response', 'llmResponseText',
+    'llmResponseUnavailableReason', 'rawProviderResponseStored',
     'reasoningStored',
   ]),
   PushRowDetail: object({}, [], { additionalProperties: true }),
@@ -1704,8 +1732,8 @@ const verifyOrWrite = async (path, expected, label) => {
 
 const openApi = buildOpenApi();
 const operationIds = operations.map(operation => operation.operationId);
-if (operations.length !== 43 || new Set(operationIds).size !== operations.length) {
-  throw new Error('Push Quality contract must contain exactly 43 unique operations');
+if (operations.length !== 45 || new Set(operationIds).size !== operations.length) {
+  throw new Error('Push Quality contract must contain exactly 45 unique operations');
 }
 const openApiText = `${JSON.stringify(openApi, null, 2)}\n`;
 const typescriptText = generateTypeScript(openApi);

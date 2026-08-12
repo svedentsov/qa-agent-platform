@@ -861,6 +861,7 @@ public class PostgresPushEvaluationCommandRepository
         return database.sql("""
                 UPDATE push_evaluation_jobs
                    SET status = 'CANCELLED',
+                       pause_requested_at = NULL,
                        lease_owner = NULL,
                        lease_token = NULL,
                        lease_expires_at = NULL,
@@ -912,6 +913,7 @@ public class PostgresPushEvaluationCommandRepository
         return database.sql("""
                 UPDATE push_evaluation_jobs
                    SET status = 'QUEUED',
+                       pause_requested_at = NULL,
                        lease_owner = NULL,
                        lease_token = NULL,
                        lease_expires_at = NULL,
@@ -1178,7 +1180,8 @@ public class PostgresPushEvaluationCommandRepository
         if (job.isEmpty()
             || !("QUEUED".equals(job.get().status())
             || "CLAIMED".equals(job.get().status())
-            || "RETRY_WAIT".equals(job.get().status()))) {
+            || "RETRY_WAIT".equals(job.get().status())
+            || "PAUSED".equals(job.get().status()))) {
             throw new IllegalStateException(
                 "Working Push Quality run does not have cancellable durable work"
             );

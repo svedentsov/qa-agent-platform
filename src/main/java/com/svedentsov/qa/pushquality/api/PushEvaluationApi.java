@@ -367,6 +367,19 @@ public final class PushEvaluationApi {
                 RunStatus.EVALUATING,
                 RunStatus.AGGREGATING
             ).contains(projection.status())) {
+                if (projection.status() == RunStatus.EVALUATING
+                    && projection.job() != null) {
+                    if (projection.job().status() == JobStatus.PAUSED) {
+                        return List.of("RESUME", "CANCEL");
+                    }
+                    if (projection.job().pauseRequestedAt() != null) {
+                        return List.of("RESUME", "CANCEL");
+                    }
+                    if (projection.job().status() == JobStatus.RETRY_WAIT) {
+                        return List.of("RETRY", "PAUSE", "CANCEL");
+                    }
+                    return List.of("PAUSE", "CANCEL");
+                }
                 if (projection.job() != null
                     && projection.job().status()
                     == JobStatus.RETRY_WAIT) {
@@ -455,6 +468,8 @@ public final class PushEvaluationApi {
         int attemptCount,
         @JsonFormat(shape = JsonFormat.Shape.STRING)
         Instant nextAttemptAt,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant pauseRequestedAt,
         String failureCode
     ) {
 
@@ -464,6 +479,7 @@ public final class PushEvaluationApi {
                 value.checkpointRowNumber(),
                 value.attemptCount(),
                 value.nextAttemptAt(),
+                value.pauseRequestedAt(),
                 value.failureCode()
             );
         }
@@ -638,6 +654,11 @@ public final class PushEvaluationApi {
         UUID latestRowEvaluationId,
         Integer latestRevisionNumber,
         String latestRevisionStatus,
+        long inputTokens,
+        long outputTokens,
+        long processingDurationMillis,
+        int completedChecks,
+        int totalChecks,
         @JsonFormat(shape = JsonFormat.Shape.STRING)
         Instant updatedAt,
         String detailUrl
@@ -681,6 +702,11 @@ public final class PushEvaluationApi {
                 value.latestRowEvaluationId(),
                 value.latestRevisionNumber(),
                 enumName(value.latestRevisionStatus()),
+                value.inputTokens(),
+                value.outputTokens(),
+                value.processingDurationMillis(),
+                value.completedChecks(),
+                value.totalChecks(),
                 value.updatedAt(),
                 apiPrefix + "/push-evaluations/" + runId + "/rows/"
                     + value.rowId()

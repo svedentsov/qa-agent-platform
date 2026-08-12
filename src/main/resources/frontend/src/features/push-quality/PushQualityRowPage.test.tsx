@@ -218,6 +218,9 @@ const renderPage = () => {
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.removeItem(
+    'qa-agent-platform:sidebar-visibility:push-quality-row-project-list',
+  );
   vi.mocked(pushApi.listPushEvaluationProjects).mockResolvedValue([]);
   vi.mocked(pushApi.getPushRowDetail).mockResolvedValue(detail);
   vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue({
@@ -251,6 +254,20 @@ beforeEach(() => {
         role: 'user',
         content: '{"title":"Скидка для клиента"}',
       }],
+      body: {
+        model: 'gpt-oss-20b',
+        messages: [{
+          role: 'system',
+          content: 'Проверь push-сообщение по заданной рубрике.',
+        }, {
+          role: 'user',
+          content: '{"title":"Скидка для клиента"}',
+        }],
+        stream: false,
+        format: { type: 'object' },
+        options: { temperature: 0, num_predict: 512 },
+        think: 'low',
+      },
       maximumOutputTokens: 512,
       responseSchemaName: 'claim-extract-v1',
       responseSchema: { type: 'object' },
@@ -261,6 +278,8 @@ beforeEach(() => {
       envelopeDigest: 'b'.repeat(64),
       securedRequestDigest: 'c'.repeat(64),
     },
+    llmRequestText: '[system]\nПроверь push-сообщение по заданной рубрике.'
+      + '\n\n[user]\n{"title":"Скидка для клиента"}',
     responseState: 'AVAILABLE',
     responseReasonCode: null,
     response: {
@@ -272,6 +291,8 @@ beforeEach(() => {
       },
       outputFingerprint: 'd'.repeat(64),
     },
+    llmResponseText: '{"schemaVersion":"claim-extract-v1","claims":[]}',
+    llmResponseUnavailableReason: null,
     rawProviderResponseStored: false,
     reasoningStored: false,
   });
@@ -356,6 +377,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.sessionStorage.clear();
+  window.localStorage.removeItem(
+    'qa-agent-platform:sidebar-visibility:push-quality-row-project-list',
+  );
   vi.clearAllMocks();
 });
 
@@ -367,6 +391,28 @@ describe('PushQualityRowPage', () => {
       name: 'Разделы строки аудита',
     });
     expect(navigation).toBeTruthy();
+    const shell = container.querySelector(
+      '[data-push-quality-section-shell="true"]',
+    );
+    expect(shell?.getAttribute('data-push-quality-layout'))
+      .toBe('detail-first');
+    expect(shell?.getAttribute('data-sidebar-layout-persistence-key'))
+      .toBe('push-quality-row-project-list');
+    expect(shell?.getAttribute('data-sidebar-layout-sidebar-visible'))
+      .toBe('false');
+    const sidebarToggle = container.querySelector(
+      '[data-sidebar-layout-toggle="true"]',
+    );
+    expect(sidebarToggle).toBeTruthy();
+    fireEvent.click(sidebarToggle as HTMLElement);
+    expect(shell?.getAttribute('data-sidebar-layout-sidebar-visible'))
+      .toBe('true');
+    expect(window.localStorage.getItem(
+      'qa-agent-platform:sidebar-visibility:push-quality-row-project-list',
+    )).toBe('true');
+    expect(window.localStorage.getItem(
+      'qa-agent-platform:sidebar-visibility:push-quality-project-list',
+    )).toBeNull();
     expect(within(navigation).getByRole('tab', { name: 'Решение' })
       .getAttribute('aria-selected')).toBe('true');
     expect(within(navigation).getByRole('tab', {
@@ -376,7 +422,7 @@ describe('PushQualityRowPage', () => {
       name: 'Действия и замечания',
     })).toBeTruthy();
     expect(within(navigation).getByRole('tab', {
-      name: 'Промпты и ответы',
+      name: 'Технические данные',
     })).toBeTruthy();
     expect(within(navigation).getByRole('tab', { name: 'Версии' })).toBeTruthy();
 
@@ -392,14 +438,14 @@ describe('PushQualityRowPage', () => {
 
     navigateMock.mockClear();
     fireEvent.click(within(navigation).getByRole('tab', {
-      name: 'Промпты и ответы',
+      name: 'Технические данные',
     }));
 
     expect(navigateMock).toHaveBeenCalledWith(expect.stringMatching(
       /#llm-exchanges$/,
     ));
     expect(within(navigation).getByRole('tab', {
-      name: 'Промпты и ответы',
+      name: 'Технические данные',
     }).getAttribute('aria-selected')).toBe('true');
   });
 
@@ -410,9 +456,10 @@ describe('PushQualityRowPage', () => {
     renderPage();
 
     expect(await screen.findByText(
-      'Не удалось выполнить запрос. Техническая причина: '
-      + 'ROW_DETAIL_UNAVAILABLE',
+      'Не удалось выполнить запрос. Обновите данные и повторите попытку.',
     )).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Повторить загрузку' }))
+      .toBeTruthy();
     expect(screen.queryByRole('progressbar')).toBeNull();
 
     await new Promise((resolve) => window.setTimeout(resolve, 2100));
@@ -428,10 +475,15 @@ describe('PushQualityRowPage', () => {
     expect(screen.getAllByText(/PII_CONFIRMED/).length).toBeGreaterThan(0);
     expect(screen.getByText('cluster-1 · 2')).toBeTruthy();
     expect(screen.getByText('Семантический дубликат')).toBeTruthy();
+    const blockedHeading = screen.getByRole('heading', {
+      name: 'Строка заблокирована',
+    });
+    const blockedVerdict = blockedHeading.closest('section');
+    expect(blockedVerdict?.getAttribute('data-tone')).toBe('attention');
+    expect(blockedVerdict?.querySelector(':scope > svg')).toBeNull();
     expect(screen.getByText(
-      'Блокировка — высокая оценка качества не отменяет блокирующее правило.',
-    ))
-      .toBeTruthy();
+      /Обнаружено 1 блокирующее замечание.*независимо от балла качества/,
+    )).toBeTruthy();
     expect(screen.queryByRole('region', {
       name: 'Предпросмотр на устройстве',
     }))
@@ -450,46 +502,205 @@ describe('PushQualityRowPage', () => {
       .toBeTruthy();
     expect(screen.queryByText(/Готовый переписанный текст не генерируется/))
       .toBeNull();
-    expect(screen.getByRole('link', { name: 'К общей оценке' })
+    expect(screen.getByRole('link', { name: 'Вернуться к оценке файла' })
       .getAttribute('href')).toBe(
       `/ai-agent-testing/push-quality/${detail.runId}?projectId=${
         projectId
       }#push-quality-section-score`,
     );
     expect(screen.queryByText('REMOVE_OR_MASK_PII')).toBeNull();
-    expect(screen.getAllByText(/DETERMINISTIC_BLOCK_IMMUTABLE/).length)
-      .toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Отклонить замечание' }))
-      .toHaveProperty('disabled', true);
-    expect(screen.getByRole('button', { name: 'Подтвердить строку' }))
-      .toHaveProperty('disabled', true);
+    expect(screen.getAllByText(
+      /Детерминированное блокирующее правило нельзя отменить вручную/,
+    ).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Отклонить замечание' }))
+      .toBeNull();
+    expect(screen.queryByRole('button', { name: 'Одобрить строку' }))
+      .toBeNull();
   });
 
-  it('loads the protected request and accepted LLM result on demand', async () => {
+  it('explains why a high-scoring row without findings still needs review', async () => {
+    vi.mocked(pushApi.getPushRowDetail).mockResolvedValue({
+      ...detail,
+      systemVerdict: 'PASS',
+      effectiveVerdict: 'PASS',
+      qualityScore: 96,
+      maxSeverity: null,
+      requiresManualReview: true,
+      findings: [],
+      allowedActions: [
+        { code: 'APPROVE_ROW', enabled: true, disabledReason: null },
+        { code: 'BLOCK_ROW', enabled: true, disabledReason: null },
+      ],
+    });
     renderPage();
 
-    await screen.findByRole('heading', {
-      name: 'Какие промпты и ответы использовались',
+    const reviewHeading = await screen.findByRole('heading', {
+      name: 'Строка требует ручной проверки',
     });
-    fireEvent.click(screen.getByRole('button', {
-      name: 'Показать промпт и ответ: Извлечение утверждений · попытка №1 · версия промпта prompt-v1',
-    }));
+    expect(reviewHeading.closest('section')?.getAttribute('data-tone'))
+      .toBe('limited');
+    expect(screen.getByText(
+      /Отдельных замечаний правил нет.*Балл качества и количество замечаний/,
+    )).toBeTruthy();
+    expect(screen.getAllByText(/Отдельных замечаний правил нет/))
+      .toHaveLength(1);
+    expect(screen.queryByRole('heading', {
+      name: 'Строка прошла проверку',
+    })).toBeNull();
+  });
+
+  it('prioritizes a technical failure over a stale blocking verdict', async () => {
+    vi.mocked(pushApi.getPushRowDetail).mockResolvedValue({
+      ...detail,
+      evaluationStatus: 'FAILED',
+      contributesToBatchVerdict: false,
+      allowedActions: [{
+        code: 'RETRY_TECHNICAL_FAILURE',
+        enabled: true,
+        disabledReason: null,
+      }],
+    });
+    renderPage();
 
     expect(await screen.findByRole('heading', {
-      name: 'Промпт и ответ LLM',
+      name: 'Оценку строки не удалось завершить',
     })).toBeTruthy();
-    expect(screen.getByText('Системная инструкция')).toBeTruthy();
-    expect(screen.getByText(/push-сообщение по заданной рубрике/))
-      .toBeTruthy();
-    expect(screen.getByText(/"claims": \[\]/)).toBeTruthy();
-    expect(screen.getByText(/^Необработанный HTTP-ответ провайдера/))
-      .toBeTruthy();
+    expect(screen.queryByRole('heading', {
+      name: 'Строка заблокирована',
+    })).toBeNull();
+    expect(screen.getByRole('button', {
+      name: 'Повторить технический этап',
+    })).toBeTruthy();
+  });
+
+  it('shows the automatic verdict only when it differs from the final one', async () => {
+    vi.mocked(pushApi.getPushRowDetail).mockResolvedValue({
+      ...detail,
+      systemVerdict: 'REVIEW',
+      effectiveVerdict: 'PASS',
+      requiresManualReview: false,
+      reviewState: 'APPROVED',
+      findings: [],
+      allowedActions: [],
+    });
+    renderPage();
+
+    const readyHeading = await screen.findByRole('heading', {
+      name: 'Строка прошла проверку',
+    });
+    expect(readyHeading.closest('section')?.getAttribute('data-tone'))
+      .toBe('ready');
+    expect(screen.getByText(/Автоматический вердикт:/)).toBeTruthy();
+    expect(screen.getByText('Требует проверки')).toBeTruthy();
+    expect(screen.queryByText('Статус оценки')).toBeNull();
+  });
+
+  it('shows the exact LLM request and response without an extra reveal', async () => {
+    renderPage();
+
+    const exchangeHeading = await screen.findByRole('heading', {
+      name: 'Промпт и ответ LLM',
+    });
+    expect(exchangeHeading).toBeTruthy();
+    expect(exchangeHeading.closest('section')?.getAttribute('aria-live'))
+      .toBeNull();
+    const requestBody = screen.getByRole('region', {
+      name: 'Тело запроса к LLM',
+    });
+    const responseBody = screen.getByRole('region', {
+      name: 'Тело ответа LLM',
+    });
+    expect(requestBody.getAttribute('tabindex')).toBe('0');
+    expect(responseBody.getAttribute('tabindex')).toBe('0');
+    expect(requestBody.textContent)
+      .toContain('"model": "gpt-oss-20b"');
+    expect(requestBody.textContent)
+      .toContain('"stream": false');
+    expect(responseBody.textContent)
+      .toBe('{"schemaVersion":"claim-extract-v1","claims":[]}');
+    expect(screen.getByText('Нормализованный результат')).toBeTruthy();
+    expect(screen.queryByText(/^Необработанный HTTP-ответ провайдера/))
+      .toBeNull();
+    expect(screen.getByRole('button', {
+      name: 'Показать промпт и ответ: Извлечение утверждений · попытка №1 · версия промпта prompt-v1',
+    }).textContent).toBe('Открыт');
     expect(pushApi.getPushSemanticExchange).toHaveBeenCalledWith(
       detail.runId,
       detail.rowId,
       detail.rowEvaluationId,
       detail.semanticStages[0].stageAttemptId,
     );
+  });
+
+  it('does not show the previous LLM body while another attempt loads', async () => {
+    const secondStage = {
+      ...detail.semanticStages[0],
+      stageAttemptId: '52000000-0000-0000-0000-000000000002',
+      semanticExecutionId: '51000000-0000-0000-0000-000000000002',
+      attemptNumber: 2,
+    };
+    vi.mocked(pushApi.getPushRowDetail).mockResolvedValue({
+      ...detail,
+      semanticStages: [...detail.semanticStages, secondStage],
+    });
+    renderPage();
+
+    expect((await screen.findByRole('region', {
+      name: 'Тело ответа LLM',
+    })).textContent).toContain('claim-extract-v1');
+
+    vi.mocked(pushApi.getPushSemanticExchange).mockImplementation(
+      () => new Promise(() => undefined),
+    );
+    fireEvent.click(screen.getByRole('button', {
+      name: /Показать промпт и ответ: .*попытка №2/,
+    }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('region', {
+        name: 'Тело ответа LLM',
+      })).toBeNull();
+    });
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+  });
+
+  it('allows retrying a failed LLM exchange request', async () => {
+    vi.mocked(pushApi.getPushSemanticExchange)
+      .mockRejectedValueOnce(new Error('TRACE_TEMPORARILY_UNAVAILABLE'))
+      .mockImplementation(() => new Promise(() => undefined));
+    renderPage();
+
+    const retry = await screen.findByRole('button', {
+      name: 'Повторить загрузку',
+    });
+    fireEvent.click(retry);
+
+    await waitFor(() => {
+      expect(pushApi.getPushSemanticExchange).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('marks an unavailable exact response independently of normalized data', async () => {
+    const exchange = await pushApi.getPushSemanticExchange(
+      detail.runId,
+      detail.rowId,
+      detail.rowEvaluationId,
+      detail.semanticStages[0].stageAttemptId,
+    );
+    vi.mocked(pushApi.getPushSemanticExchange).mockClear();
+    vi.mocked(pushApi.getPushSemanticExchange).mockResolvedValue({
+      ...exchange,
+      llmResponseText: null,
+      llmResponseUnavailableReason: 'EXACT_LLM_RESPONSE_NOT_RECORDED',
+    });
+    renderPage();
+
+    const heading = await screen.findByRole('heading', {
+      name: 'Тело ответа LLM',
+    });
+    expect(heading.parentElement?.querySelector('strong')?.textContent)
+      .toBe('Недоступно');
+    expect(screen.getByText(/EXACT_LLM_RESPONSE_NOT_RECORDED/)).toBeTruthy();
   });
 
   it('labels configurable LLM calls with exact evaluator identity', async () => {
@@ -569,7 +780,7 @@ describe('PushQualityRowPage', () => {
     expect(accept.disabled).toBe(true);
 
     fireEvent.change(screen.getByLabelText(
-      'Причина действия ручной проверки',
+      'Обоснование решения',
     ), {
       target: { value: 'Подтверждено владельцем кампании' },
     });
@@ -729,7 +940,7 @@ describe('PushQualityRowPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', {
-      name: /исправленный пакетный запуск/i,
+      name: 'Проверить весь файл с этой версией',
     }));
     fireEvent.change(screen.getByLabelText(
       'Причина создания исправленного запуска',
@@ -737,7 +948,7 @@ describe('PushQualityRowPage', () => {
       target: { value: 'Исправление готово к полной проверке' },
     });
     fireEvent.click(screen.getByRole('button', {
-      name: 'Проверить всю партию',
+      name: 'Создать запуск и проверить файл',
     }));
 
     await waitFor(() => expect(
@@ -762,16 +973,17 @@ describe('PushQualityRowPage', () => {
       .mockResolvedValue(detailWithEvaluationActions);
     renderPage();
 
+    fireEvent.click(await screen.findByText('Другие действия с версией'));
     fireEvent.click(await screen.findByRole('button', {
-      name: 'Повторить оценку',
+      name: 'Повторно оценить тот же текст',
     }));
     const submit = screen.getByRole('button', {
-      name: 'Создать неизменяемую версию',
+      name: 'Повторно оценить текст',
     }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
 
     fireEvent.click(screen.getByRole('radio', {
-      name: /Разрешить семантический кеш/,
+      name: /Использовать совместимый результат из кеша/,
     }));
     fireEvent.change(screen.getByLabelText(
       'Причина повторной оценки',
@@ -810,8 +1022,9 @@ describe('PushQualityRowPage', () => {
       .mockResolvedValue(detailWithEvaluationActions);
     renderPage();
 
+    fireEvent.click(await screen.findByText('Другие действия с версией'));
     fireEvent.click(await screen.findByRole('button', {
-      name: 'Изменить копию и оценить',
+      name: 'Изменить текст и оценить новую версию',
     }));
     const title = screen.getByLabelText(
       'Заголовок исправленной копии',
@@ -828,9 +1041,11 @@ describe('PushQualityRowPage', () => {
       target: { value: 'Безопасный заголовок' },
     });
     fireEvent.click(screen.getByRole('radio', {
-      name: /Не использовать семантический кеш/,
+      name: /Выполнить новый семантический расчёт/,
     }));
-    expect(screen.getByText(/Если семантическая оценка не требуется/))
+    expect(screen.getByText(
+      /Если семантическая оценка для строки не требуется/,
+    ))
       .toBeTruthy();
     fireEvent.change(screen.getByLabelText(
       'Причина изменения копии',
@@ -838,7 +1053,7 @@ describe('PushQualityRowPage', () => {
       target: { value: 'Удалили персональные данные' },
     });
     fireEvent.click(screen.getByRole('button', {
-      name: 'Оценить ручную копию',
+      name: 'Оценить изменённый текст',
     }));
 
     await waitFor(() => expect(
@@ -891,7 +1106,7 @@ describe('PushQualityRowPage', () => {
     renderPage();
 
     const retry = await screen.findByRole('button', {
-      name: 'Повторить после технической ошибки',
+      name: 'Повторить технический этап',
     });
     fireEvent.click(retry);
     await waitFor(() => expect(
@@ -919,7 +1134,7 @@ describe('PushQualityRowPage', () => {
       applicable: true,
       resultSchemaVersion: 'push-evaluator-result-envelope-v1',
       safeSummaryCode: 'TOV_CALCULATED',
-      score: 100,
+      score: null,
       scoreContribution: 12.5,
       penaltyContribution: 0,
       decisionAuthority: 'DECISION_ELIGIBLE',
@@ -931,7 +1146,7 @@ describe('PushQualityRowPage', () => {
     renderPage();
 
     expect(await screen.findByRole('heading', {
-      name: 'Результаты закреплённого набора evaluators',
+      name: 'Результаты закреплённого набора проверок',
     })).toBeTruthy();
     expect(document.querySelector(
       '[data-profile-evaluation-breakdown]',
@@ -940,14 +1155,45 @@ describe('PushQualityRowPage', () => {
       '[data-evaluator-result="TOV_TITLE_LENGTH"]',
     );
     expect(evaluator).toBeTruthy();
+    const evaluatorRow = evaluator?.closest('[data-table-row="true"]');
+    expect(Array.from(
+      evaluatorRow?.querySelectorAll('[role="cell"]') ?? [],
+      cell => cell.getAttribute('data-label'),
+    )).toEqual([
+      '\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430',
+      '\u0421\u0442\u0430\u0442\u0443\u0441',
+      '\u0411\u0430\u043b\u043b',
+      '\u0418\u0442\u043e\u0433',
+    ]);
     expect(within(evaluator as HTMLElement).getByText(
       'TOV_TITLE_LENGTH',
     )).toBeTruthy();
     expect(screen.getByText(
       'TONE_OF_VOICE · v1',
     )).toBeTruthy();
+    expect(screen.getByText('Не рассчитан')).toBeTruthy();
+    expect(document.querySelector(
+      '[data-evaluator-result-breakdown] .data-table-frame',
+    )).toBeNull();
+    const auditTrigger = screen.getByRole('button', {
+      name: /Детали результата TOV_TITLE_LENGTH:/,
+    });
+    fireEvent.click(auditTrigger);
+    const auditSurface = await screen.findByRole('group', {
+      name: 'Детали результата TOV_TITLE_LENGTH',
+    });
+    expect(auditSurface).toBeTruthy();
+    expect(within(auditSurface).getByText('Влияет на решение')).toBeTruthy();
+    expect(within(auditSurface).getByText('TOV_CALCULATED')).toBeTruthy();
+    expect(document.querySelector(
+      '[data-evaluator-result-breakdown]',
+    )?.contains(auditSurface)).toBe(true);
+    fireEvent.click(auditTrigger);
+    await waitFor(() => expect(screen.queryByRole('group', {
+      name: 'Детали результата TOV_TITLE_LENGTH',
+    })).toBeNull());
     fireEvent.click(within(evaluator as HTMLElement).getByRole('button', {
-      name: 'Открыть определение TOV_TITLE_LENGTH',
+      name: 'Открыть проверку TOV_TITLE_LENGTH',
     }));
     expect(navigateMock).toHaveBeenCalledWith(
       '/ai-agent-testing/push-quality/evaluators?'
@@ -957,9 +1203,9 @@ describe('PushQualityRowPage', () => {
   });
 
   it.each([
-    [409, 'ACTIVE_EVALUATION', /конфликтующая или активная переоценка/],
-    [410, 'SOURCE_EXPIRED', /SOURCE_EXPIRED/],
-    [412, 'REVISION_MISMATCH', /REVISION_MISMATCH/],
+    [409, 'ACTIVE_EVALUATION', /выполняется или завершилась другая переоценка/],
+    [410, 'SOURCE_EXPIRED', /удалён по политике хранения/],
+    [412, 'REVISION_MISMATCH', /После открытия страницы строка изменилась/],
   ])('renders a recoverable command guard for HTTP %s', async (
     status,
     code,
@@ -971,11 +1217,12 @@ describe('PushQualityRowPage', () => {
       new ApiError(status, { reasonCode: code }),
     );
     renderPage();
+    fireEvent.click(await screen.findByText('Другие действия с версией'));
     fireEvent.click(await screen.findByRole('button', {
-      name: 'Повторить оценку',
+      name: 'Повторно оценить тот же текст',
     }));
     fireEvent.click(screen.getByRole('radio', {
-      name: /Разрешить семантический кеш/,
+      name: /Использовать совместимый результат из кеша/,
     }));
     fireEvent.change(screen.getByLabelText(
       'Причина повторной оценки',
@@ -983,13 +1230,13 @@ describe('PushQualityRowPage', () => {
       target: { value: 'Проверка concurrency guard' },
     });
     fireEvent.click(screen.getByRole('button', {
-      name: 'Создать неизменяемую версию',
+      name: 'Повторно оценить текст',
     }));
 
     const commandError = await screen.findByText(expectedText);
     expect(commandError).toBeTruthy();
     fireEvent.click(within(commandError.parentElement!).getByRole('button', {
-      name: 'Обновить карточку',
+      name: 'Обновить данные',
       hidden: true,
     }));
     await waitFor(() => expect(

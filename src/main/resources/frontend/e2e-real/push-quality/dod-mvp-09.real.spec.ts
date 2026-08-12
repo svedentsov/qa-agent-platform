@@ -342,14 +342,14 @@ test(
       })).toBeDisabled();
 
       await page.getByRole('button', {
-        name: 'Изменить копию и оценить',
+        name: 'Изменить текст и оценить новую версию',
       }).click();
       await page.getByLabel('Заголовок исправленной копии')
         .fill(correction!.title);
       await page.getByLabel('Описание исправленной копии')
         .fill(correction!.description);
       await page.getByRole('radio', {
-        name: /Не использовать семантический кеш/,
+        name: /Выполнить новый семантический расчёт/,
       }).click();
       await page.getByLabel('Причина изменения копии').fill(
         'DOD-MVP-09: точная ручная коррекция из versioned fixture manifest',
@@ -362,7 +362,7 @@ test(
         )
       ));
       await page.getByRole('button', {
-        name: 'Оценить ручную копию',
+        name: 'Оценить изменённый текст',
       }).click();
       const evaluationResponse = await evaluationResponsePromise;
       expect(evaluationResponse.status()).toBe(202);

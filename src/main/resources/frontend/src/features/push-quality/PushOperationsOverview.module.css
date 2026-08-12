@@ -83,12 +83,14 @@
 
 .verdictBand {
   display: grid;
+  box-sizing: border-box;
+  height: 64px;
   min-width: 0;
-  grid-template-columns: auto minmax(220px, 1fr) minmax(380px, auto);
+  grid-template-columns: auto minmax(0, 1fr) minmax(380px, auto);
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   margin-bottom: 12px;
-  padding: 14px 16px;
+  padding: 8px 16px;
   border: 1px solid hsl(var(--border));
   border-radius: 8px;
   background: hsl(var(--background));
@@ -132,6 +134,13 @@
   color: color-mix(in srgb, currentColor 72%, transparent);
   font-size: 13px;
   line-height: 1.5;
+}
+
+.verdictBand[data-scope='all-projects'] .verdictCopy p {
+  max-width: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .verdictMetrics {
@@ -1391,6 +1400,7 @@
 
 @media (max-width: 980px) {
   .verdictBand {
+    height: auto;
     grid-template-columns: auto minmax(0, 1fr);
   }
 

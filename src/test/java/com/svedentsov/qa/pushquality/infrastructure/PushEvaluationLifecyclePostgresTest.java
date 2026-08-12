@@ -15,6 +15,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.StartCommit;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJob;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageOutcome;
 import com.svedentsov.qa.pushquality.application.PushBatchAggregationService;
+import com.svedentsov.qa.pushquality.application.PushEvaluationControlPort.ControlCommand;
 import com.svedentsov.qa.pushquality.application.PushEvaluationAggregator;
 import com.svedentsov.qa.pushquality.application.PushSemanticClusteringService;
 import com.svedentsov.qa.pushquality.application.PushEvaluationPorts.IngestionArtifactBatch;
@@ -112,6 +113,7 @@ class PushEvaluationLifecyclePostgresTest {
     private static PostgresPushEvaluationRunRepository repository;
     private static PostgresPushEvaluationCommandRepository commandRepository;
     private static PostgresPushEvaluationWorkRepository workRepository;
+    private static PostgresPushEvaluationControlRepository controlRepository;
     private static PostgresPushCsvIngestionRepository ingestionRepository;
     private static PostgresPushEvaluationRepository evaluationRepository;
     private static PushQualityAuditPort audit;
@@ -229,6 +231,10 @@ class PushEvaluationLifecyclePostgresTest {
                 DatabaseClient.create(connectionFactory),
                 new R2dbcTransactionManager(connectionFactory),
                 new ObjectMapper().findAndRegisterModules()
+        );
+        controlRepository = new PostgresPushEvaluationControlRepository(
+                DatabaseClient.create(connectionFactory),
+                new R2dbcTransactionManager(connectionFactory)
         );
         ingestionRepository = new PostgresPushCsvIngestionRepository(
                 DatabaseClient.create(connectionFactory),
@@ -1259,6 +1265,107 @@ class PushEvaluationLifecyclePostgresTest {
                   FROM push_evaluation_jobs
                  WHERE run_id = '%s'
                 """.formatted(runId))).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    void cooperativePauseResumesTheSameRunFromItsDurableCheckpoint()
+            throws SQLException {
+        fenceOutstandingWorkerJobs();
+        UUID runId = UUID.randomUUID();
+        Instant uploadedAt = databaseClock().minusSeconds(60);
+        repository.insertDraft(draft(runId, uploadedAt), 48L).block();
+        repository.start(startCommit(
+                runId,
+                uploadedAt.plusSeconds(10),
+                "a",
+                "b",
+                "c"
+        )).block();
+
+        ClaimedJob validating = workRepository.claimNext(
+                "worker-pause-validation",
+                uploadedAt.plusSeconds(11),
+                Duration.ofMinutes(2)
+        ).block();
+        assertThat(validating).isNotNull();
+        assertThat(workRepository.advance(
+                validating,
+                StageOutcome.progressed(3, 3, 0, 0, "CSV_VALIDATED"),
+                RunStatus.EVALUATING,
+                databaseClock()
+        ).block()).isTrue();
+
+        ClaimedJob evaluating = workRepository.claimNext(
+                "worker-pause-evaluation",
+                uploadedAt.plusSeconds(13),
+                Duration.ofMinutes(2)
+        ).block();
+        assertThat(evaluating).isNotNull();
+        assertThat(evaluating.runStatus()).isEqualTo(RunStatus.EVALUATING);
+        execute("""
+                UPDATE push_evaluation_jobs
+                   SET checkpoint_row_number = 1
+                 WHERE run_id = '%s'
+                   AND status = 'CLAIMED'
+                """.formatted(runId));
+
+        ControlCommand pause = new ControlCommand(
+                PROJECT_ID,
+                runId,
+                "owner-1",
+                databaseClock()
+        );
+        controlRepository.requestPause(pause).block();
+        assertThat(controlRepository.pauseRequested(evaluating).block()).isTrue();
+        assertThat(text("""
+                SELECT status || ':' || checkpoint_row_number
+                  FROM push_evaluation_jobs
+                 WHERE run_id = '%s'
+                """.formatted(runId))).isEqualTo("CLAIMED:1");
+
+        assertThat(workRepository.pause(evaluating).block()).isTrue();
+        assertThat(text("""
+                SELECT status || ':' || checkpoint_row_number
+                  FROM push_evaluation_jobs
+                 WHERE run_id = '%s'
+                """.formatted(runId))).isEqualTo("PAUSED:1");
+        assertThat(workRepository.claimNext(
+                "worker-must-not-claim-paused",
+                databaseClock(),
+                Duration.ofMinutes(2)
+        ).block()).isNull();
+
+        ControlCommand resume = new ControlCommand(
+                PROJECT_ID,
+                runId,
+                "owner-1",
+                databaseClock()
+        );
+        controlRepository.resume(resume).block();
+        ClaimedJob resumed = workRepository.claimNext(
+                "worker-resumed-evaluation",
+                databaseClock(),
+                Duration.ofMinutes(2)
+        ).block();
+        assertThat(resumed).isNotNull();
+        assertThat(resumed.runId()).isEqualTo(runId);
+        assertThat(resumed.runStatus()).isEqualTo(RunStatus.EVALUATING);
+        assertThat(resumed.checkpointRowNumber()).isEqualTo(1);
+        assertThat(text("""
+                SELECT count(*)::text
+                  FROM push_evaluation_state_events
+                 WHERE run_id = '%s'
+                   AND reason_code IN (
+                       'USER_PAUSE_REQUESTED',
+                       'USER_RESUMED'
+                   )
+                """.formatted(runId))).isEqualTo("2");
+
+        assertThat(workRepository.fail(
+                resumed,
+                "TEST_CLEANUP",
+                databaseClock()
+        ).block()).isTrue();
     }
 
     @Test

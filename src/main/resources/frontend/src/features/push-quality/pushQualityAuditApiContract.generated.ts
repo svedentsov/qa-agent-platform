@@ -206,6 +206,11 @@ export type PushEvaluationRowV1 = {
   latestRowEvaluationId: string | null;
   latestRevisionNumber: number | null;
   latestRevisionStatus: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  processingDurationMillis: number;
+  completedChecks: number;
+  totalChecks: number;
   updatedAt: string;
   detailUrl: string;
 };
@@ -294,6 +299,9 @@ export type PushLlmRequestSnapshotV1 = {
   provider: string;
   model: string;
   messages: Array<PushLlmMessageV1>;
+  body: {
+  [key: string]: unknown;
+};
   maximumOutputTokens: number;
   responseSchemaName: string;
   responseSchema: {
@@ -319,7 +327,7 @@ export type PushLlmResponseSnapshotV1 = {
 };
 
 export type PushSemanticExchangeV1 = {
-  contractVersion: "push-semantic-exchange-v1";
+  contractVersion: "push-score-explanation-v1";
   runId: string;
   rowId: string;
   rowEvaluationId: string;
@@ -334,11 +342,14 @@ export type PushSemanticExchangeV1 = {
   requestState: PushTraceContentStateV1;
   requestReasonCode: string | null;
   request: PushLlmRequestSnapshotV1 | null;
+  llmRequestText: string | null;
   responseState: PushTraceContentStateV1;
   responseReasonCode: string | null;
   response: PushLlmResponseSnapshotV1 | null;
-  rawProviderResponseStored: boolean;
-  reasoningStored: boolean;
+  llmResponseText: string | null;
+  llmResponseUnavailableReason: string | null;
+  rawProviderResponseStored: false;
+  reasoningStored: false;
 };
 
 export type PushRunCommandResponseV1 = {
@@ -1484,6 +1495,12 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
     "requestMediaType": "application/json",
     "responseMediaType": "application/json"
   },
+  "pausePushEvaluationV1": {
+    "method": "POST",
+    "path": "/api/v1/push-evaluations/{runId}/pause",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
   "rescorePushEvaluationV1": {
     "method": "POST",
     "path": "/api/v1/push-evaluations/{runId}/rescore",
@@ -1493,6 +1510,12 @@ export const PUSH_QUALITY_AUDIT_OPERATIONS = {
   "restorePushEvaluatorDefinition": {
     "method": "POST",
     "path": "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}/restore",
+    "requestMediaType": null,
+    "responseMediaType": "application/json"
+  },
+  "resumePushEvaluationV1": {
+    "method": "POST",
+    "path": "/api/v1/push-evaluations/{runId}/resume",
     "requestMediaType": null,
     "responseMediaType": "application/json"
   },

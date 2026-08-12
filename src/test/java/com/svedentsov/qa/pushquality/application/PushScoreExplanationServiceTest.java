@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort
         .ScoreAggregate;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort
@@ -13,6 +12,12 @@ import com.svedentsov.qa.pushquality.application.port.evaluation
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
 import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
         .TraceContentState;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ClaimExtractOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ClaimItemResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ItemResultStatus;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
@@ -36,8 +41,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_LLM_TRACE_READ;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -51,6 +54,9 @@ class PushScoreExplanationServiceTest {
     );
     private static final UUID RUN_ID = UUID.fromString(
             "fe27011f-aaaf-4f61-9641-e084c32cd4cd"
+    );
+    private static final UUID SOURCE_RUN_ID = UUID.fromString(
+            "e0505895-90c1-494f-b850-0d2afffc318f"
     );
     private static final UUID ROW_ID = UUID.fromString(
             "3af23d5c-f6e5-4b5c-9370-b157e8e39822"
@@ -68,8 +74,6 @@ class PushScoreExplanationServiceTest {
     @Test
     void canonicalV1RetainsTheFullGenericEvaluatorAggregate() {
         Fixture fixture = fixture();
-        when(fixture.permissions.can(PUSH_QUALITY_LLM_TRACE_READ))
-                .thenReturn(Mono.just(true));
         when(fixture.explanations.aggregate(PROJECT_ID, RUN_ID))
                 .thenReturn(Mono.just(evaluatorAggregate()));
 
@@ -90,6 +94,7 @@ class PushScoreExplanationServiceTest {
                             .isEqualTo(4);
                     assertThat(result.semanticUsage().completedAttemptCount())
                             .isEqualTo(3);
+                    assertThat(result.llmTraceAccess()).isTrue();
                 })
                 .verifyComplete();
     }
@@ -97,9 +102,6 @@ class PushScoreExplanationServiceTest {
     @Test
     void aggregateWithoutEvaluatorDimensionKeepsItsStoredDimensions() {
         Fixture fixture = fixture();
-        when(fixture.permissions.can(PUSH_QUALITY_LLM_TRACE_READ))
-                .thenReturn(Mono.just(false));
-
         StepVerifier.create(fixture.service.explain(RUN_ID))
                 .assertNext(result -> {
                     assertThat(result.contractVersion())
@@ -112,10 +114,15 @@ class PushScoreExplanationServiceTest {
     }
 
     @Test
-    void doesNotResolvePrivateAttemptWhenTracePermissionIsDenied() {
+    void resolvesAttemptForEveryProjectAuthorizedUser() {
         Fixture fixture = fixture();
-        when(fixture.permissions.require(PUSH_QUALITY_LLM_TRACE_READ))
-                .thenReturn(Mono.error(new IllegalStateException("denied")));
+        when(fixture.explanations.findAttempt(
+                PROJECT_ID,
+                RUN_ID,
+                ROW_ID,
+                ROW_EVALUATION_ID,
+                ATTEMPT_ID
+        )).thenReturn(Mono.empty());
 
         StepVerifier.create(fixture.service.exchange(
                         RUN_ID,
@@ -123,12 +130,11 @@ class PushScoreExplanationServiceTest {
                         ROW_EVALUATION_ID,
                         ATTEMPT_ID
                 ))
-                .expectErrorMatches(error -> "denied".equals(
-                        error.getMessage()
-                ))
+                .expectError(com.svedentsov.qa.shared.exception
+                        .NotFoundException.class)
                 .verify();
 
-        verify(fixture.explanations, never()).findAttempt(
+        verify(fixture.explanations).findAttempt(
                 PROJECT_ID,
                 RUN_ID,
                 ROW_ID,
@@ -141,10 +147,8 @@ class PushScoreExplanationServiceTest {
     }
 
     @Test
-    void reportsExpiredPrivateArtifactsWithoutTryingToDecryptThem() {
+    void returnsStoredExchangeForHistoricalRouteAfterArtifactsExpire() {
         Fixture fixture = fixture();
-        when(fixture.permissions.require(PUSH_QUALITY_LLM_TRACE_READ))
-                .thenReturn(Mono.empty());
         UUID batchId = UUID.fromString(
                 "2acc76f8-a14f-485b-a776-c785add93290"
         );
@@ -164,6 +168,7 @@ class PushScoreExplanationServiceTest {
                 ROW_EVALUATION_ID,
                 ATTEMPT_ID,
                 batchId,
+                SOURCE_RUN_ID,
                 "QUALITY_TASK",
                 1,
                 "COMPLETED",
@@ -177,6 +182,26 @@ class PushScoreExplanationServiceTest {
                 NOW.minusSeconds(20)
         )));
 
+        String storedRequest = "[system]\nold\n\n[user]\nrow";
+        String storedResponse = "{\"verdict\":\"BLOCK\"}";
+        when(fixture.llmExchanges.find(
+                PROJECT_ID,
+                SOURCE_RUN_ID,
+                batchId,
+                executionId
+        )).thenReturn(Mono.just(new PushSemanticLlmExchangePort.Exchange(
+                executionId,
+                PROJECT_ID,
+                SOURCE_RUN_ID,
+                batchId,
+                "QUALITY_TASK",
+                "gpt-oss-20b",
+                "prompt-v1",
+                storedRequest,
+                storedResponse,
+                null
+        )));
+
         StepVerifier.create(fixture.service.exchange(
                         RUN_ID,
                         ROW_ID,
@@ -184,16 +209,34 @@ class PushScoreExplanationServiceTest {
                         ATTEMPT_ID
                 ))
                 .assertNext(exchange -> {
+                    assertThat(exchange.runId()).isEqualTo(RUN_ID);
                     assertThat(exchange.requestState())
                             .isEqualTo(TraceContentState.EXPIRED);
                     assertThat(exchange.responseState())
                             .isEqualTo(TraceContentState.EXPIRED);
                     assertThat(exchange.request()).isNull();
                     assertThat(exchange.response()).isNull();
+                    assertThat(exchange.llmRequestText())
+                            .isEqualTo(storedRequest);
+                    assertThat(exchange.llmResponseText())
+                            .isEqualTo(storedResponse);
                     assertThat(exchange.rawProviderResponseStored()).isFalse();
                     assertThat(exchange.reasoningStored()).isFalse();
                 })
                 .verifyComplete();
+
+        verify(fixture.llmExchanges).find(
+                PROJECT_ID,
+                SOURCE_RUN_ID,
+                batchId,
+                executionId
+        );
+        verify(fixture.llmExchanges, never()).find(
+                PROJECT_ID,
+                RUN_ID,
+                batchId,
+                executionId
+        );
 
         verify(fixture.batches, never()).loadBatchAccess(
                 PROJECT_ID,
@@ -204,8 +247,6 @@ class PushScoreExplanationServiceTest {
     @Test
     void displaysARecordedExactRequestForCompositeEvaluatorLineage() {
         Fixture fixture = fixture();
-        when(fixture.permissions.require(PUSH_QUALITY_LLM_TRACE_READ))
-                .thenReturn(Mono.empty());
         UUID batchId = UUID.fromString(
                 "2acc76f8-a14f-485b-a776-c785add93290"
         );
@@ -253,7 +294,7 @@ class PushScoreExplanationServiceTest {
         var actualRequest = new PushSemanticProviderRequestFactory(
                 prompts,
                 new PushSemanticLlmRequestSecurityGuard(contracts, prompts)
-        ).create(ATTEMPT_ID, input, instruction);
+        ).create(executionId, input, instruction);
         PushSemanticBatchAccess access = mock(
                 PushSemanticBatchAccess.class
         );
@@ -279,6 +320,7 @@ class PushScoreExplanationServiceTest {
                 ROW_EVALUATION_ID,
                 ATTEMPT_ID,
                 batchId,
+                RUN_ID,
                 "CLAIM_EXTRACT",
                 1,
                 "COMPLETED",
@@ -300,9 +342,9 @@ class PushScoreExplanationServiceTest {
                 versions,
                 SemanticTaskType.CLAIM_EXTRACT,
                 instruction
-        )).thenReturn(false);
+        )).thenReturn(true);
         when(fixture.requestFactory.create(
-                ATTEMPT_ID,
+                executionId,
                 input,
                 instruction
         ))
@@ -337,17 +379,160 @@ class PushScoreExplanationServiceTest {
                     assertThat(exchange.request().messages())
                             .extracting(message -> message.role())
                             .containsExactly("system", "user");
+                    assertThat(exchange.request().body().path("model").asText())
+                            .isEqualTo(actualRequest.requestOptions()
+                                    .modelName());
+                    assertThat(exchange.request().body().path("messages"))
+                            .hasSize(2);
+                    assertThat(exchange.request().body().path("stream").asBoolean())
+                            .isFalse();
                     assertThat(exchange.responseState())
                             .isEqualTo(TraceContentState.NOT_PRODUCED);
+                    assertThat(exchange.response()).isNull();
+                    assertThat(exchange.llmRequestText()).isEqualTo(
+                            PushSemanticLlmExchangePort.visibleRequest(
+                                    actualRequest
+                            )
+                    );
+                    assertThat(exchange.llmResponseText()).isEqualTo("{}");
                 })
                 .verifyComplete();
     }
 
     @Test
-    void neverDisplaysCurrentPromptAsHistoricalRequest() {
+    void keepsRecordedMessagesButDoesNotInventAnInexactRequestBody() {
         Fixture fixture = fixture();
-        when(fixture.permissions.require(PUSH_QUALITY_LLM_TRACE_READ))
-                .thenReturn(Mono.empty());
+        UUID batchId = UUID.fromString(
+                "2acc76f8-a14f-485b-a776-c785add93290"
+        );
+        UUID executionId = UUID.fromString(
+                "5026bfac-11a4-41ee-9991-96b5dcf69715"
+        );
+        PushSemanticBatchVersions versions = new PushSemanticBatchVersions(
+                "push-content-v1",
+                "evaluator-set:" + "a".repeat(64),
+                "b".repeat(64),
+                "claim-extract-rubric-v16",
+                "c".repeat(64),
+                "claim-extract-v1",
+                "d".repeat(64),
+                "model-cap-v1",
+                "e".repeat(64),
+                "sanitizer-v1",
+                "reference-v1"
+        );
+        SemanticTaskInput input = new ContentTaskInput(
+                SemanticTaskType.CLAIM_EXTRACT,
+                List.of(new SemanticContentItem(
+                        "item-1",
+                        "f".repeat(64),
+                        "ru-RU",
+                        "promo",
+                        "android-v1",
+                        "Заголовок",
+                        "Описание",
+                        List.of()
+                ))
+        );
+        ProfileTaskInstruction instruction = new ProfileTaskInstruction(
+                SemanticTaskType.CLAIM_EXTRACT,
+                versions.promptVersion(),
+                "Сохранённая инструкция",
+                versions.promptDigest()
+        );
+        PushSemanticBatchAccess access = mock(
+                PushSemanticBatchAccess.class
+        );
+        PrivateSemanticBatch batch = mock(PrivateSemanticBatch.class);
+        when(access.versions()).thenReturn(versions);
+        when(batch.taskInput()).thenReturn(input);
+        when(fixture.explanations.findAttempt(
+                PROJECT_ID,
+                RUN_ID,
+                ROW_ID,
+                ROW_EVALUATION_ID,
+                ATTEMPT_ID
+        )).thenReturn(Mono.just(new SemanticAttemptBinding(
+                PROJECT_ID,
+                RUN_ID,
+                ROW_ID,
+                ROW_EVALUATION_ID,
+                ATTEMPT_ID,
+                batchId,
+                RUN_ID,
+                "CLAIM_EXTRACT",
+                1,
+                "COMPLETED",
+                null,
+                executionId,
+                null,
+                null,
+                "READY",
+                NOW.plusSeconds(3_600),
+                NOW.minusSeconds(30),
+                NOW.minusSeconds(20)
+        )));
+        when(fixture.batches.loadBatchAccess(PROJECT_ID, batchId))
+                .thenReturn(Mono.just(access));
+        when(fixture.batchReader.read(access)).thenReturn(Mono.just(batch));
+        when(fixture.promptMaterials.resolveOptional(access, batch))
+                .thenReturn(Mono.just(Optional.of(instruction)));
+        when(fixture.requestFactory.canReconstructExactRequest(
+                versions,
+                SemanticTaskType.CLAIM_EXTRACT,
+                instruction
+        )).thenReturn(false);
+        String storedRequest = "[system]\nold\n\n[user]\nrow";
+        when(fixture.llmExchanges.find(
+                PROJECT_ID,
+                RUN_ID,
+                batchId,
+                executionId
+        )).thenReturn(Mono.just(new PushSemanticLlmExchangePort.Exchange(
+                executionId,
+                PROJECT_ID,
+                RUN_ID,
+                batchId,
+                "CLAIM_EXTRACT",
+                "gpt-oss-20b",
+                versions.promptVersion(),
+                storedRequest,
+                "{}",
+                null
+        )));
+
+        StepVerifier.create(fixture.service.exchange(
+                        RUN_ID,
+                        ROW_ID,
+                        ROW_EVALUATION_ID,
+                        ATTEMPT_ID
+                ))
+                .assertNext(exchange -> {
+                    assertThat(exchange.requestState())
+                            .isEqualTo(TraceContentState.UNAVAILABLE);
+                    assertThat(exchange.requestReasonCode()).isEqualTo(
+                            "HISTORICAL_PROMPT_VERSION_UNAVAILABLE"
+                    );
+                    assertThat(exchange.request()).isNull();
+                    assertThat(exchange.llmRequestText())
+                            .isEqualTo(storedRequest);
+                    assertThat(exchange.responseState())
+                            .isEqualTo(TraceContentState.NOT_PRODUCED);
+                    assertThat(exchange.response()).isNull();
+                    assertThat(exchange.llmResponseText()).isEqualTo("{}");
+                })
+                .verifyComplete();
+
+        verify(fixture.requestFactory, never()).create(
+                executionId,
+                input,
+                instruction
+        );
+    }
+
+    @Test
+    void doesNotReconstructRequestWhenExactExchangeWasNotRecorded() {
+        Fixture fixture = fixture();
         UUID batchId = UUID.fromString(
                 "2acc76f8-a14f-485b-a776-c785add93290"
         );
@@ -399,6 +584,7 @@ class PushScoreExplanationServiceTest {
                 ROW_EVALUATION_ID,
                 ATTEMPT_ID,
                 batchId,
+                RUN_ID,
                 "CLAIM_EXTRACT",
                 1,
                 "COMPLETED",
@@ -432,7 +618,7 @@ class PushScoreExplanationServiceTest {
                     assertThat(exchange.requestState())
                             .isEqualTo(TraceContentState.UNAVAILABLE);
                     assertThat(exchange.requestReasonCode()).isEqualTo(
-                            "HISTORICAL_PROMPT_VERSION_UNAVAILABLE"
+                            "EXACT_LLM_REQUEST_NOT_RECORDED"
                     );
                     assertThat(exchange.request()).isNull();
                     assertThat(exchange.responseState())
@@ -441,18 +627,156 @@ class PushScoreExplanationServiceTest {
                 .verifyComplete();
 
         verify(fixture.requestFactory, never()).create(
-                ATTEMPT_ID,
+                executionId,
                 input,
                 null
         );
+        verify(fixture.batchReader, never()).read(access);
+    }
+
+    @Test
+    void propagatesStoredExchangeRepositoryFailure() {
+        Fixture fixture = fixture();
+        UUID batchId = UUID.fromString(
+                "2acc76f8-a14f-485b-a776-c785add93290"
+        );
+        UUID executionId = UUID.fromString(
+                "5026bfac-11a4-41ee-9991-96b5dcf69715"
+        );
+        when(fixture.explanations.findAttempt(
+                PROJECT_ID,
+                RUN_ID,
+                ROW_ID,
+                ROW_EVALUATION_ID,
+                ATTEMPT_ID
+        )).thenReturn(Mono.just(new SemanticAttemptBinding(
+                PROJECT_ID,
+                RUN_ID,
+                ROW_ID,
+                ROW_EVALUATION_ID,
+                ATTEMPT_ID,
+                batchId,
+                RUN_ID,
+                "CLAIM_EXTRACT",
+                1,
+                "COMPLETED",
+                null,
+                executionId,
+                null,
+                null,
+                "READY",
+                NOW.plusSeconds(3_600),
+                NOW.minusSeconds(30),
+                NOW.minusSeconds(20)
+        )));
+        when(fixture.llmExchanges.find(
+                PROJECT_ID,
+                RUN_ID,
+                batchId,
+                executionId
+        )).thenReturn(Mono.error(new IllegalStateException("db down")));
+
+        StepVerifier.create(fixture.service.exchange(
+                        RUN_ID,
+                        ROW_ID,
+                        ROW_EVALUATION_ID,
+                        ATTEMPT_ID
+                ))
+                .expectErrorMatches(error -> error instanceof IllegalStateException
+                        && "db down".equals(error.getMessage()))
+                .verify();
+
+        verify(fixture.batches, never()).loadBatchAccess(
+                PROJECT_ID,
+                batchId
+        );
+    }
+
+    @Test
+    void marksExactResponseMissingWhenOnlyNormalizedResponseExists() {
+        Fixture fixture = fixture();
+        UUID batchId = UUID.fromString(
+                "2acc76f8-a14f-485b-a776-c785add93290"
+        );
+        UUID executionId = UUID.fromString(
+                "5026bfac-11a4-41ee-9991-96b5dcf69715"
+        );
+        UUID resultId = UUID.fromString(
+                "ef833a5f-625b-4f04-8859-78bcba82d420"
+        );
+        String outputFingerprint = "a".repeat(64);
+        PushSemanticBatchAccess access = mock(
+                PushSemanticBatchAccess.class
+        );
+        ClaimExtractOutput output = new ClaimExtractOutput(
+                "claim-extract-v1",
+                List.of(new ClaimItemResult(
+                        "item-1",
+                        "b".repeat(64),
+                        ItemResultStatus.NO_FINDINGS,
+                        List.of(),
+                        null
+                ))
+        );
+        when(fixture.explanations.findAttempt(
+                PROJECT_ID,
+                RUN_ID,
+                ROW_ID,
+                ROW_EVALUATION_ID,
+                ATTEMPT_ID
+        )).thenReturn(Mono.just(new SemanticAttemptBinding(
+                PROJECT_ID,
+                RUN_ID,
+                ROW_ID,
+                ROW_EVALUATION_ID,
+                ATTEMPT_ID,
+                batchId,
+                RUN_ID,
+                "CLAIM_EXTRACT",
+                1,
+                "COMPLETED",
+                null,
+                executionId,
+                resultId,
+                outputFingerprint,
+                "READY",
+                NOW.plusSeconds(3_600),
+                NOW.minusSeconds(30),
+                NOW.minusSeconds(20)
+        )));
+        when(fixture.batches.loadBatchAccess(PROJECT_ID, batchId))
+                .thenReturn(Mono.just(access));
+        when(fixture.resultReader.read(
+                access,
+                resultId,
+                executionId,
+                ATTEMPT_ID,
+                outputFingerprint
+        )).thenReturn(Mono.just(output));
+
+        StepVerifier.create(fixture.service.exchange(
+                        RUN_ID,
+                        ROW_ID,
+                        ROW_EVALUATION_ID,
+                        ATTEMPT_ID
+                ))
+                .assertNext(exchange -> {
+                    assertThat(exchange.requestState())
+                            .isEqualTo(TraceContentState.UNAVAILABLE);
+                    assertThat(exchange.request()).isNull();
+                    assertThat(exchange.responseState())
+                            .isEqualTo(TraceContentState.AVAILABLE);
+                    assertThat(exchange.response()).isNotNull();
+                    assertThat(exchange.llmResponseText()).isNull();
+                    assertThat(exchange.llmResponseUnavailableReason())
+                            .isEqualTo("EXACT_LLM_RESPONSE_NOT_RECORDED");
+                })
+                .verifyComplete();
     }
 
     private static Fixture fixture() {
         PushProjectScopeAuthorizer authorizer = mock(
                 PushProjectScopeAuthorizer.class
-        );
-        PermissionDecisionService permissions = mock(
-                PermissionDecisionService.class
         );
         PushRunRepositoryPort runs = mock(PushRunRepositoryPort.class);
         PushScoreExplanationPort explanations = mock(
@@ -495,7 +819,6 @@ class PushScoreExplanationServiceTest {
         )).thenReturn(Mono.empty());
         PushScoreExplanationService service = new PushScoreExplanationService(
                 authorizer,
-                permissions,
                 runs,
                 explanations,
                 scoring,
@@ -511,11 +834,11 @@ class PushScoreExplanationServiceTest {
         return new Fixture(
                 service,
                 authorizer,
-                permissions,
                 explanations,
                 scoring,
                 batches,
                 batchReader,
+                resultReader,
                 promptMaterials,
                 requestFactory,
                 llmExchanges
@@ -609,11 +932,11 @@ class PushScoreExplanationServiceTest {
     private record Fixture(
             PushScoreExplanationService service,
             PushProjectScopeAuthorizer authorizer,
-            PermissionDecisionService permissions,
             PushScoreExplanationPort explanations,
             PushSoftScoringAdapter scoring,
             PushSemanticBatchService batches,
             PushSemanticBatchReadPort batchReader,
+            PushSemanticStageResultReadPort resultReader,
             PushProfileRunPromptMaterialResolver promptMaterials,
             PushSemanticProviderRequestFactory requestFactory,
             PushSemanticLlmExchangePort llmExchanges

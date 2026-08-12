@@ -1,19 +1,25 @@
 import {
   MessageBar,
   MessageBarBody,
+  Menu,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
   Spinner,
 } from '@fluentui/react-components';
 import {
   ArrowClockwise20Regular,
   ArrowDownload20Regular,
   Open20Regular,
-  Settings20Regular,
 } from '@fluentui/react-icons';
 import { useQuery } from '@tanstack/react-query';
+import { ChevronDownIcon } from 'lucide-react';
 import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -34,12 +40,18 @@ import {
 import type { ContextMenuItem } from '../../components/menu/molecules';
 import { useRouter } from '../../hooks/useRouter';
 import {
-  getPushAnnotatedExportUrl,
+  downloadPushAnnotatedExport,
+  downloadPushDocumentExport,
   getPushDashboardJsonUrl,
   getPushEvaluationRows,
   getPushHumanSummaryUrl,
 } from './api';
-import type { PushEvaluationRow, PushRowFilters } from './types';
+import { savePushDownload } from './pushQualityDownloads';
+import type {
+  PushEvaluationRow,
+  PushEvaluationRowsResponse,
+  PushRowFilters,
+} from './types';
 import {
   PUSH_STALE_DATA_MESSAGE,
   pushErrorText,
@@ -49,7 +61,7 @@ import { pushIdentityQuery, pushQualityKeys } from './pushQualityQueryKeys';
 import { PUSH_QUALITY_PAGE_LIMITS } from './pushQualityApiContract.generated';
 import styles from './PushQualityPage.module.css';
 
-const DEFAULT_PAGE_SIZE = PUSH_QUALITY_PAGE_LIMITS.rows.max;
+const DEFAULT_PAGE_SIZE = PUSH_QUALITY_PAGE_LIMITS.rows.uiDefault;
 const PAGE_SIZE_OPTIONS = [...PUSH_QUALITY_PAGE_LIMITS.rows.options];
 const ACTIVE_POLL_INTERVAL_MS = 2_000;
 const HIDDEN_POLL_INTERVAL_MS = 15_000;
@@ -58,6 +70,7 @@ type Props = {
   runId: string;
   live: boolean;
   sourceState: string;
+  expectedTotalChecks?: number;
   snapshotToken?: string;
   filters?: PushRowFilters;
   onFiltersChange?: (filters: PushRowFilters) => void;
@@ -70,6 +83,10 @@ type SourceRowTableItem = {
   title: string;
   description: string;
   processingStatus: string;
+  checks: string;
+  tokens: string;
+  tokensTitle: string;
+  duration: string;
   revision: string;
   systemVerdict: string;
   effectiveVerdict: string;
@@ -92,6 +109,7 @@ const textCell = (
   emphasized = false,
   href?: string,
   ariaLabel?: string,
+  title = value,
 ) => {
   const className = `${styles.sourceCellText} ${
     emphasized ? styles.sourceCellTextStrong : ''
@@ -101,13 +119,13 @@ const textCell = (
     <a
       className={className}
       href={href}
-      title={value}
+      title={title}
       aria-label={ariaLabel}
     >
       {value}
     </a>
   ) : (
-    <span className={className} title={value}>
+    <span className={className} title={title}>
       {value}
     </span>
   );
@@ -116,21 +134,12 @@ const textCell = (
 const SOURCE_ROW_COLUMNS: ColumnDef<SourceRowTableItem>[] = [
   {
     key: 'rowNumber',
-    label: 'Строка',
-    width: '56px',
-    sortable: true,
+    label: '№',
+    width: '40px',
+    sortable: false,
     visible: true,
     order: 0,
     render: (item) => textCell(item.rowNumber, true),
-  },
-  {
-    key: 'recipient',
-    label: 'Получатель',
-    width: '100px',
-    sortable: true,
-    visible: true,
-    order: 1,
-    render: (item) => textCell(item.recipient),
   },
   {
     key: 'title',
@@ -138,7 +147,7 @@ const SOURCE_ROW_COLUMNS: ColumnDef<SourceRowTableItem>[] = [
     width: 'minmax(160px, 1.1fr)',
     sortable: true,
     visible: true,
-    order: 2,
+    order: 1,
     render: (item) => textCell(item.title, true, item.detailHref),
   },
   {
@@ -147,53 +156,44 @@ const SOURCE_ROW_COLUMNS: ColumnDef<SourceRowTableItem>[] = [
     width: 'minmax(220px, 1.7fr)',
     sortable: true,
     visible: true,
-    order: 3,
+    order: 2,
     render: (item) => textCell(item.description),
   },
   {
     key: 'processingStatus',
     label: 'Статус обработки',
-    width: '160px',
+    width: '136px',
     sortable: true,
     visible: true,
-    order: 4,
+    order: 3,
     render: (item) => textCell(item.processingStatus),
   },
   {
-    key: 'revision',
-    label: 'Ревизия',
-    width: '100px',
+    key: 'checks',
+    label: 'Проверок',
+    width: '88px',
     sortable: true,
     visible: true,
-    order: 5,
+    order: 4,
     align: 'right',
-    render: (item) => textCell(item.revision),
-  },
-  {
-    key: 'systemVerdict',
-    label: 'Системный вердикт',
-    width: '168px',
-    sortable: true,
-    visible: false,
-    order: 6,
-    render: (item) => textCell(item.systemVerdict),
+    render: (item) => textCell(item.checks, true),
   },
   {
     key: 'effectiveVerdict',
     label: 'Итоговый вердикт',
-    width: '168px',
+    width: '144px',
     sortable: true,
     visible: true,
-    order: 7,
+    order: 5,
     render: (item) => textCell(item.effectiveVerdict),
   },
   {
     key: 'qualityScore',
     label: 'Оценка строки',
-    width: '132px',
+    width: '112px',
     sortable: true,
     visible: true,
-    order: 8,
+    order: 6,
     align: 'right',
     render: (item) => textCell(
       item.qualityScore,
@@ -205,11 +205,69 @@ const SOURCE_ROW_COLUMNS: ColumnDef<SourceRowTableItem>[] = [
   {
     key: 'maxSeverity',
     label: 'Критичность',
-    width: '128px',
+    width: '112px',
+    sortable: true,
+    visible: true,
+    order: 7,
+    render: (item) => textCell(item.maxSeverity),
+  },
+  {
+    key: 'tokens',
+    label: 'Токены',
+    width: '96px',
+    sortable: true,
+    visible: true,
+    order: 8,
+    align: 'right',
+    render: (item) => textCell(
+      item.tokens,
+      false,
+      undefined,
+      undefined,
+      item.tokensTitle,
+    ),
+  },
+  {
+    key: 'duration',
+    label: 'Время',
+    width: '88px',
     sortable: true,
     visible: true,
     order: 9,
-    render: (item) => textCell(item.maxSeverity),
+    align: 'right',
+    render: (item) => textCell(item.duration),
+  },
+  {
+    key: 'recipient',
+    label: 'Получатель',
+    width: '96px',
+    sortable: true,
+    visible: true,
+    order: 10,
+    render: (item) => textCell(item.recipient),
+  },
+  {
+    key: 'revision',
+    label: 'Ревизия',
+    width: '72px',
+    sortable: true,
+    visible: true,
+    order: 11,
+    align: 'right',
+    render: (item) => textCell(item.revision),
+  },
+  {
+    key: 'requiresHumanReview', label: 'Ручная проверка', width: '132px', sortable: true,
+    visible: true, order: 12, render: (item) => textCell(item.requiresHumanReview),
+  },
+  {
+    key: 'systemVerdict',
+    label: 'Системный вердикт',
+    width: '168px',
+    sortable: true,
+    visible: false,
+    order: 13,
+    render: (item) => textCell(item.systemVerdict),
   },
   {
     key: 'semanticState',
@@ -217,7 +275,7 @@ const SOURCE_ROW_COLUMNS: ColumnDef<SourceRowTableItem>[] = [
     width: '104px',
     sortable: true,
     visible: false,
-    order: 10,
+    order: 14,
     render: (item) => textCell(item.semanticState),
   },
   {
@@ -226,41 +284,47 @@ const SOURCE_ROW_COLUMNS: ColumnDef<SourceRowTableItem>[] = [
     width: '120px',
     sortable: true,
     visible: false,
-    order: 11,
+    order: 15,
     render: (item) => textCell(item.reviewState),
   },
   {
     key: 'clusterId', label: 'ID кластера', width: 'minmax(180px, 1.2fr)', sortable: true,
-    visible: false, order: 12, render: (item) => textCell(item.clusterId),
+    visible: false, order: 16, render: (item) => textCell(item.clusterId),
   },
   {
     key: 'clusterSize', label: 'Размер кластера', width: '128px', sortable: true,
-    visible: false, order: 13, align: 'right', render: (item) => textCell(item.clusterSize),
+    visible: false, order: 17, align: 'right', render: (item) => textCell(item.clusterSize),
   },
   {
     key: 'semanticNearDuplicate', label: 'Семантический дубликат', width: '190px', sortable: true,
-    visible: false, order: 14, render: (item) => textCell(item.semanticNearDuplicate),
-  },
-  {
-    key: 'requiresHumanReview', label: 'Ручная проверка', width: '152px', sortable: true,
-    visible: true, order: 15, render: (item) => textCell(item.requiresHumanReview),
+    visible: false, order: 18, render: (item) => textCell(item.semanticNearDuplicate),
   },
   {
     key: 'latestRevisionStatus', label: 'Статус ревизии', width: '152px', sortable: true,
-    visible: false, order: 16, render: (item) => textCell(item.latestRevisionStatus),
+    visible: false, order: 19, render: (item) => textCell(item.latestRevisionStatus),
   },
   {
     key: 'updatedAt', label: 'Обновлено', width: '168px', sortable: true,
-    visible: false, order: 17, render: (item) => textCell(item.updatedAt),
+    visible: false, order: 20, render: (item) => textCell(item.updatedAt),
   },
 ];
 
-const summaryCell = (
-  row: PushEvaluationRow,
-  value: string | null | undefined,
-): string => {
-  if (!row.latestRowEvaluationId) return 'Ещё не обработано';
-  return value?.trim() || '—';
+const sourceValue = (value: string | null | undefined): string => (
+  value?.trim() || '—'
+);
+
+const integerFormat = new Intl.NumberFormat('ru-RU');
+
+const formatDuration = (durationMillis: number): string => {
+  if (durationMillis <= 0) return '0 с';
+  if (durationMillis < 1_000) return '<1 с';
+  const seconds = Math.round(durationMillis / 1_000);
+  if (seconds < 60) return `${seconds} с`;
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return remainingSeconds === 0
+    ? `${minutes} мин`
+    : `${minutes} мин ${remainingSeconds} с`;
 };
 
 const subscribeToVisibility = (onChange: () => void) => {
@@ -283,8 +347,22 @@ export const pushSourceRowsPollInterval = (
     : HIDDEN_POLL_INTERVAL_MS;
 };
 
-const processingStatus = (row: PushEvaluationRow): string => (
-  row.latestRevisionStatus
+const nonNegativeNumber = (value: unknown): number | null => (
+  typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? value
+    : null
+);
+
+const processingStatus = (
+  row: PushEvaluationRow,
+  completedChecks: number,
+  totalChecks: number,
+): string => (
+  totalChecks > 0
+    && completedChecks > 0
+    && completedChecks < totalChecks
+    ? 'Выполняется'
+    : row.latestRevisionStatus
     ? pushMachineValueLabel(row.latestRevisionStatus)
     : 'Ещё не обработано'
 );
@@ -293,6 +371,7 @@ export const PushSourceRowsTable: React.FC<Props> = ({
   runId,
   live,
   sourceState,
+  expectedTotalChecks,
   snapshotToken,
   filters,
   onFiltersChange,
@@ -301,6 +380,8 @@ export const PushSourceRowsTable: React.FC<Props> = ({
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
+  const [downloadBusy, setDownloadBusy] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [effectiveVerdictFilter, setEffectiveVerdictFilter] = useState<
     string | null
   >(null);
@@ -316,8 +397,49 @@ export const PushSourceRowsTable: React.FC<Props> = ({
       : {}),
     ...(severityFilter ? { severity: severityFilter } : {}),
   }), [effectiveVerdictFilter, severityFilter]);
+  const downloadExport = useCallback(async (
+    format: 'csv' | 'json' | 'text',
+  ) => {
+    if (downloadBusy) return;
+    setDownloadBusy(true);
+    setDownloadError(null);
+    try {
+      const download = format === 'csv'
+        ? await downloadPushAnnotatedExport(
+            runId,
+            rowFilters,
+            snapshotToken,
+          )
+        : await downloadPushDocumentExport(
+            format === 'json'
+              ? getPushDashboardJsonUrl(runId, rowFilters)
+              : getPushHumanSummaryUrl(runId, rowFilters),
+            snapshotToken,
+            format === 'json' ? 'application/json' : 'text/plain',
+            `push-quality-${runId}-summary.${format === 'json' ? 'json' : 'txt'}`,
+          );
+      savePushDownload(download.blob, download.filename);
+    } catch (error) {
+      setDownloadError(pushErrorText(error, 'Не удалось скачать экспорт'));
+    } finally {
+      setDownloadBusy(false);
+    }
+  }, [downloadBusy, rowFilters, runId, snapshotToken]);
   const activeFilters = Number(Boolean(effectiveVerdictFilter))
     + Number(Boolean(severityFilter));
+  const rowsScopeKey = [
+    runId,
+    page,
+    pageSize,
+    snapshotToken ?? '',
+    live ? 'live' : 'snapshot',
+    effectiveVerdictFilter ?? '',
+    severityFilter ?? '',
+  ].join('|');
+  const retainedRows = useRef<{
+    scopeKey: string;
+    data: PushEvaluationRowsResponse;
+  } | null>(null);
   const visibility = useSyncExternalStore(
     subscribeToVisibility,
     currentVisibility,
@@ -347,27 +469,62 @@ export const PushSourceRowsTable: React.FC<Props> = ({
     refetchIntervalInBackground: true,
     ...pushIdentityQuery,
   });
-  const items = rowsQuery.data?.items ?? [];
+  useEffect(() => {
+    if (!rowsQuery.data) return;
+    retainedRows.current = {
+      scopeKey: rowsScopeKey,
+      data: rowsQuery.data,
+    };
+  }, [rowsQuery.data, rowsScopeKey]);
+  const rows = rowsQuery.data ?? (
+    retainedRows.current?.scopeKey === rowsScopeKey
+      ? retainedRows.current.data
+      : undefined
+  );
+  const items = rows?.items ?? [];
   const tableItems = useMemo<SourceRowTableItem[]>(
-    () => items.map((row) => ({
+    () => items.map((row) => {
+      const totalChecks = nonNegativeNumber(row.totalChecks)
+        ?? nonNegativeNumber(expectedTotalChecks)
+        ?? 0;
+      const completedChecks = Math.min(
+        totalChecks,
+        nonNegativeNumber(row.completedChecks)
+          ?? (row.latestRevisionStatus === 'COMPLETED' ? totalChecks : 0),
+      );
+      const inputTokens = nonNegativeNumber(row.inputTokens);
+      const outputTokens = nonNegativeNumber(row.outputTokens);
+      const processingDurationMillis = nonNegativeNumber(
+        row.processingDurationMillis,
+      );
+      const tokensAvailable = inputTokens != null && outputTokens != null;
+
+      return {
         id: row.rowId,
-        rowNumber: `#${row.rowNumber}`,
-        recipient: summaryCell(
+        rowNumber: String(row.rowNumber),
+        recipient: sourceValue(row.maskedUserId),
+        title: sourceValue(row.content?.title),
+        description: sourceValue(row.content?.description),
+        processingStatus: processingStatus(
           row,
-          row.maskedUserId,
+          completedChecks,
+          totalChecks,
         ),
-        title: summaryCell(
-          row,
-          row.content?.title,
-        ),
-        description: summaryCell(
-          row,
-          row.content?.description,
-        ),
-        processingStatus: processingStatus(row),
+        checks: `${completedChecks}/${totalChecks}`,
+        tokens: tokensAvailable
+          ? integerFormat.format(inputTokens + outputTokens)
+          : '—',
+        tokensTitle: tokensAvailable
+          ? `Входные: ${integerFormat.format(inputTokens)} · выходные: ${
+            integerFormat.format(outputTokens)
+          }`
+          : 'Данные о токенах ещё не доступны',
+        duration: processingDurationMillis == null
+          ? '—'
+          : formatDuration(processingDurationMillis),
         revision: row.latestRevisionNumber == null
           ? '—'
-          : `№ ${row.latestRevisionNumber}`,
+          : String(row.latestRevisionNumber),
         systemVerdict: pushMachineValueLabel(row.systemVerdict),
         effectiveVerdict: pushMachineValueLabel(row.effectiveVerdict),
         qualityScore: row.qualityScore == null
@@ -387,13 +544,14 @@ export const PushSourceRowsTable: React.FC<Props> = ({
         detailHref: `/ai-agent-testing/push-quality/${
           encodeURIComponent(runId)
         }/rows/${encodeURIComponent(row.rowId)}`,
-        scoreAriaLabel: `Открыть оценку строки #${row.rowNumber}: ${
+        scoreAriaLabel: `Открыть оценку строки ${row.rowNumber}: ${
           row.qualityScore == null
             ? 'нет данных'
             : row.qualityScore.toLocaleString('ru-RU')
         }`,
-      })),
-    [items, runId],
+      };
+    }),
+    [expectedTotalChecks, items, runId],
   );
   const filteredTableItems = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLocaleLowerCase('ru-RU');
@@ -405,6 +563,9 @@ export const PushSourceRowsTable: React.FC<Props> = ({
       item.title,
       item.description,
       item.processingStatus,
+      item.checks,
+      item.tokens,
+      item.duration,
       item.effectiveVerdict,
       item.maxSeverity,
     ].some((value) => (
@@ -418,7 +579,7 @@ export const PushSourceRowsTable: React.FC<Props> = ({
     moveColumn,
     resetSettings,
   } = useTableSettings<SourceRowTableItem>(
-    'push-quality-source-rows-v2',
+    'push-quality-source-rows-v3',
     SOURCE_ROW_COLUMNS,
   );
   const configurableColumns = useMemo(
@@ -431,7 +592,6 @@ export const PushSourceRowsTable: React.FC<Props> = ({
     () => configurableColumns.filter((column) => column.visible).length,
     [configurableColumns],
   );
-  const rows = rowsQuery.data;
   const openRow = useCallback((item: SourceRowTableItem) => {
     navigate(item.detailHref);
   }, [navigate]);
@@ -451,6 +611,7 @@ export const PushSourceRowsTable: React.FC<Props> = ({
     <section
       className={`${styles.card} ${styles.sourceRowsCard}`}
       aria-labelledby="push-source-rows-title"
+      aria-busy={rowsQuery.isFetching}
     >
       <div className={styles.sectionHeading}>
         <div>
@@ -458,9 +619,15 @@ export const PushSourceRowsTable: React.FC<Props> = ({
             Строки файла и статусы обработки
           </h2>
         </div>
-        {rowsQuery.isFetching && (
-          <Spinner size="small" label="Обновление строк" />
-        )}
+        <span
+          className={styles.visuallyHidden}
+          role="status"
+          aria-live="polite"
+        >
+          {rowsQuery.isFetching && rows
+            ? 'Обновляем строки в фоне'
+            : ''}
+        </span>
       </div>
 
       {sourceState === 'EXPIRED' && (
@@ -494,6 +661,7 @@ export const PushSourceRowsTable: React.FC<Props> = ({
             left={(
               <>
                 <SearchInput
+                  className={styles.sourceRowsSearch}
                   aria-label="Поиск по строкам на текущей странице"
                   placeholder="Поиск на текущей странице..."
                   value={searchQuery}
@@ -569,36 +737,48 @@ export const PushSourceRowsTable: React.FC<Props> = ({
             )}
             right={(
               <>
-                <TableToolbarButton
-                  type="button"
-                  icon={<ArrowDownload20Regular />}
-                  iconOnly={false}
-                  tooltip="Скачать CSV"
-                  aria-label="Скачать CSV строк файла"
-                  onClick={() => { window.location.href = getPushAnnotatedExportUrl(runId, rowFilters); }}
-                >
-                  Экспорт CSV
-                </TableToolbarButton>
-                <TableToolbarButton
-                  type="button"
-                  icon={<ArrowDownload20Regular />}
-                  iconOnly={false}
-                  tooltip="Скачать JSON"
-                  aria-label="Скачать JSON оценки"
-                  onClick={() => { window.location.href = getPushDashboardJsonUrl(runId, rowFilters); }}
-                >
-                  Экспорт JSON
-                </TableToolbarButton>
-                <TableToolbarButton
-                  type="button"
-                  icon={<ArrowDownload20Regular />}
-                  iconOnly={false}
-                  tooltip="Скачать текстовый отчёт"
-                  aria-label="Скачать текстовый отчёт"
-                  onClick={() => { window.location.href = getPushHumanSummaryUrl(runId, rowFilters); }}
-                >
-                  Текстовый отчёт
-                </TableToolbarButton>
+                <Menu positioning="below-end">
+                  <MenuTrigger disableButtonEnhancement>
+                    <TableToolbarButton
+                      type="button"
+                      iconOnly={false}
+                      tooltip="Выбрать формат экспорта"
+                      aria-label="Экспорт строк файла"
+                      aria-busy={downloadBusy}
+                      disabled={downloadBusy}
+                    >
+                      <span className={styles.sourceRowsToolbarButtonLabel}>
+                        Экспорт
+                        <ChevronDownIcon size={14} aria-hidden="true" />
+                      </span>
+                    </TableToolbarButton>
+                  </MenuTrigger>
+                  <MenuPopover>
+                    <MenuList>
+                      <MenuItem
+                        icon={<ArrowDownload20Regular />}
+                        disabled={downloadBusy}
+                        onClick={() => void downloadExport('csv')}
+                      >
+                        CSV с результатами
+                      </MenuItem>
+                      <MenuItem
+                        icon={<ArrowDownload20Regular />}
+                        disabled={downloadBusy}
+                        onClick={() => void downloadExport('json')}
+                      >
+                        JSON оценки
+                      </MenuItem>
+                      <MenuItem
+                        icon={<ArrowDownload20Regular />}
+                        disabled={downloadBusy}
+                        onClick={() => void downloadExport('text')}
+                      >
+                        Текстовый отчёт
+                      </MenuItem>
+                    </MenuList>
+                  </MenuPopover>
+                </Menu>
                 {areColumnSettingsLoaded && (
                   <TableColumnSettings
                     columns={columns}
@@ -608,7 +788,6 @@ export const PushSourceRowsTable: React.FC<Props> = ({
                     trigger={(
                       <TableToolbarButton
                         type="button"
-                        icon={<Settings20Regular />}
                         iconOnly={false}
                         tooltip="Настройка колонок"
                         aria-label={`Настройка колонок: ${
@@ -622,17 +801,22 @@ export const PushSourceRowsTable: React.FC<Props> = ({
                 )}
                 <TableToolbarButton
                   type="button"
-                  icon={rowsQuery.isFetching
-                    ? <Spinner size="tiny" />
-                    : <ArrowClockwise20Regular />}
+                  icon={<ArrowClockwise20Regular />}
                   tooltip="Обновить"
                   aria-label="Обновить строки файла"
+                  aria-busy={rowsQuery.isFetching}
                   disabled={rowsQuery.isFetching}
                   onClick={() => rowsQuery.refetch()}
                 />
               </>
             )}
           />
+
+          {downloadError && (
+            <MessageBar intent="error">
+              <MessageBarBody>{downloadError}</MessageBarBody>
+            </MessageBar>
+          )}
 
           <div className={styles.sourceRowsTableRegion}>
             {areColumnSettingsLoaded ? (
@@ -648,7 +832,7 @@ export const PushSourceRowsTable: React.FC<Props> = ({
                 routeVerticalWheelToAncestor
                 emptyMessage={searchQuery.trim()
                   ? 'На текущей странице строки не найдены'
-                  : 'Обработанных строк пока нет'}
+                  : 'Строк пока нет'}
                 className={`data-table-frame ${styles.sourceRowsDataTable}`}
               />
             ) : (

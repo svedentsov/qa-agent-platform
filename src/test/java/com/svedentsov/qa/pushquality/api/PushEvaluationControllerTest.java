@@ -661,7 +661,8 @@ class PushEvaluationControllerTest {
                 .jsonPath("$.job.status").isEqualTo("RETRY_WAIT")
                 .jsonPath("$.job.checkpointRowNumber").isEqualTo(17)
                 .jsonPath("$.allowedActions[0]").isEqualTo("RETRY")
-                .jsonPath("$.allowedActions[1]").isEqualTo("CANCEL");
+                .jsonPath("$.allowedActions[1]").isEqualTo("PAUSE")
+                .jsonPath("$.allowedActions[2]").isEqualTo("CANCEL");
     }
 
     @Test
@@ -761,7 +762,7 @@ class PushEvaluationControllerTest {
         RowsPage page = new RowsPage(
                 RUN_ID,
                 0,
-                50,
+                20,
                 1,
                 1,
                 List.of(new RowItem(
@@ -785,6 +786,11 @@ class PushEvaluationControllerTest {
                         ROW_EVALUATION_ID,
                         1,
                         RowEvaluationStatus.COMPLETED,
+                        1_200,
+                        300,
+                        65_000,
+                        51,
+                        51,
                         Instant.parse("2026-07-28T05:30:00Z")
                 ))
         );
@@ -803,7 +809,7 @@ class PushEvaluationControllerTest {
                 isNull(),
                 any(),
                 eq(0),
-                eq(50)
+                eq(20)
         )).thenReturn(Mono.just(snapshot));
 
         client.get()
@@ -824,6 +830,12 @@ class PushEvaluationControllerTest {
                 .jsonPath("$.items[0].clusterSize").isEqualTo(3)
                 .jsonPath("$.items[0].semanticNearDuplicate")
                 .isEqualTo(true)
+                .jsonPath("$.items[0].inputTokens").isEqualTo(1_200)
+                .jsonPath("$.items[0].outputTokens").isEqualTo(300)
+                .jsonPath("$.items[0].processingDurationMillis")
+                .isEqualTo(65_000)
+                .jsonPath("$.items[0].completedChecks").isEqualTo(51)
+                .jsonPath("$.items[0].totalChecks").isEqualTo(51)
                 .jsonPath("$.items[0].userId").doesNotExist()
                 .jsonPath("$.items[0].contentHash").doesNotExist()
                 .jsonPath("$.items[0].detailUrl")
@@ -904,6 +916,67 @@ class PushEvaluationControllerTest {
                 .jsonPath("$.rowsUrl").isEqualTo(
                         "/api/v1/push-evaluations/" + RUN_ID + "/rows"
                 );
+    }
+
+    @Test
+    void pauseAndResumeExposeTheDurableJobCheckpoint() {
+        Instant startedAt = Instant.parse("2026-07-28T05:25:00Z");
+        Instant pausedAt = Instant.parse("2026-07-28T05:29:00Z");
+        StatusProjection paused = statusProjection(
+                RunStatus.EVALUATING,
+                startedAt,
+                SourceState.AVAILABLE,
+                new JobDiagnostic(
+                        JobStatus.PAUSED,
+                        17,
+                        1,
+                        pausedAt,
+                        pausedAt,
+                        null
+                )
+        );
+        StatusProjection resumed = statusProjection(
+                RunStatus.EVALUATING,
+                startedAt,
+                SourceState.AVAILABLE,
+                new JobDiagnostic(
+                        JobStatus.CLAIMED,
+                        17,
+                        1,
+                        pausedAt.plusSeconds(1),
+                        null
+                )
+        );
+        when(lifecycle.pause(RUN_ID)).thenReturn(Mono.just(paused));
+        when(lifecycle.resume(RUN_ID)).thenReturn(Mono.just(resumed));
+
+        client.post()
+                .uri("/api/v1/push-evaluations/{runId}/pause", RUN_ID)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("EVALUATING")
+                .jsonPath("$.job.status").isEqualTo("PAUSED")
+                .jsonPath("$.job.checkpointRowNumber").isEqualTo(17)
+                .jsonPath("$.job.pauseRequestedAt")
+                .isEqualTo(pausedAt.toString())
+                .jsonPath("$.allowedActions[0]").isEqualTo("RESUME")
+                .jsonPath("$.allowedActions[1]").isEqualTo("CANCEL");
+
+        client.post()
+                .uri("/api/v1/push-evaluations/{runId}/resume", RUN_ID)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("EVALUATING")
+                .jsonPath("$.job.status").isEqualTo("CLAIMED")
+                .jsonPath("$.job.checkpointRowNumber").isEqualTo(17)
+                .jsonPath("$.job.pauseRequestedAt").doesNotExist()
+                .jsonPath("$.allowedActions[0]").isEqualTo("PAUSE")
+                .jsonPath("$.allowedActions[1]").isEqualTo("CANCEL");
+
+        verify(lifecycle).pause(RUN_ID);
+        verify(lifecycle).resume(RUN_ID);
     }
 
     @Test

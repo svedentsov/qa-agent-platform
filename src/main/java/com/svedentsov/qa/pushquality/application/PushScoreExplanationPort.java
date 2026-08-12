@@ -72,6 +72,7 @@ public interface PushScoreExplanationPort {
         UUID rowEvaluationId,
         UUID stageAttemptId,
         UUID semanticBatchId,
+        UUID semanticRunId,
         String taskType,
         int attemptNumber,
         String status,

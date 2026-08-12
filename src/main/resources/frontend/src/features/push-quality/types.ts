@@ -40,6 +40,7 @@ export type PushJobDiagnostic = {
   checkpointRowNumber: number;
   attemptCount: number;
   nextAttemptAt: string | null;
+  pauseRequestedAt?: string | null;
   failureCode: string | null;
 };
 

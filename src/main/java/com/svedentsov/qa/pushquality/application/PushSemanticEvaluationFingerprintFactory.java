@@ -187,6 +187,8 @@ public final class PushSemanticEvaluationFingerprintFactory {
         put(values, FingerprintComponent.RUN_WALL_TIME_MILLIS,
             Long.toString(PushSemanticPlanningBudget.MAX_WALL_TIME
                 .toMillis()));
+        put(values, FingerprintComponent.RUN_BUDGET_POLICY_VERSION,
+            PushSemanticPlanningBudget.RUN_BUDGET_POLICY_VERSION);
         put(values, FingerprintComponent.QUEUE_CONCURRENCY,
             Integer.toString(
                 PushSemanticExecutionQueue.MAX_CONCURRENCY

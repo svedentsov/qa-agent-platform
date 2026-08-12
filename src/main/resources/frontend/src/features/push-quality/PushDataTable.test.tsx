@@ -72,7 +72,7 @@ describe('PushDataTable presentation policy', () => {
     expect(screen.queryByRole('button', { name: /Колонки:/ })).toBeNull();
   });
 
-  it('shows every loaded row by default', async () => {
+  it('shows 50 loaded rows by default', async () => {
     const compactColumns = columns(4);
     const rows = Array.from({ length: 75 }, (_, index) => ({
       id: `row-${index + 1}`,
@@ -89,14 +89,15 @@ describe('PushDataTable presentation policy', () => {
       />,
     );
 
-    expect(await screen.findByText('Row 75')).toBeTruthy();
-    expect(screen.getAllByRole('row')).toHaveLength(76);
+    expect(await screen.findByText('Row 50')).toBeTruthy();
+    expect(screen.queryByText('Row 51')).toBeNull();
+    expect(screen.getAllByRole('row')).toHaveLength(51);
     expect(screen.getByRole('button', {
-      name: /75.*75/,
+      name: /1–50.*75/,
     })).toBeTruthy();
   });
 
-  it('keeps all rows as the section-wide default despite local pagination options', async () => {
+  it('respects a table-specific initial page size', async () => {
     const compactColumns = columns(4);
     const rows = Array.from({ length: 25 }, (_, index) => ({
       id: `paged-row-${index + 1}`,
@@ -114,10 +115,11 @@ describe('PushDataTable presentation policy', () => {
       />,
     );
 
-    expect(await screen.findByText('Paged row 25')).toBeTruthy();
-    expect(screen.getAllByRole('row')).toHaveLength(26);
+    expect(await screen.findByText('Paged row 10')).toBeTruthy();
+    expect(screen.queryByText('Paged row 11')).toBeNull();
+    expect(screen.getAllByRole('row')).toHaveLength(11);
     expect(screen.getByRole('button', {
-      name: /1–25.*25/,
+      name: /1–10.*25/,
     })).toBeTruthy();
   });
 

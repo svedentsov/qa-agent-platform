@@ -100,6 +100,7 @@ const MACHINE_VALUE_LABELS: Record<string, string> = {
   ACCEPT: 'Принять',
   REJECT: 'Отклонить',
   AUTOMATIC_GATE_ELIGIBLE: 'Допустимо для автоматического решения',
+  DECISION_ELIGIBLE: 'Влияет на решение',
   ADVISORY_ONLY: 'Только рекомендация',
   CLAIM_EXTRACT: 'Извлечение утверждений',
   LANGUAGE_RELATION_EVALUATE: 'Проверка языка',
@@ -199,6 +200,32 @@ const REASON_LABELS: Record<string, string> = {
     'Стоимость локальной модели не настроена',
   SOURCE_EXPIRED:
     'Исходный текст удалён по политике хранения',
+  HISTORICAL_REVISION_IMMUTABLE:
+    'Действие доступно только для последней версии оценки',
+  TECHNICAL_RETRY_REQUIRED:
+    'Сначала повторите технический этап с ошибкой',
+  ROW_EVALUATION_ACTIVE:
+    'Дождитесь завершения текущей оценки',
+  INDIVIDUAL_REVISION_REQUIRED:
+    'Технический повтор доступен только для отдельной версии строки',
+  FAILED_REVISION_REQUIRED:
+    'Технический повтор доступен только для версии с ошибкой',
+  EDITED_COMPLETED_REVISION_REQUIRED:
+    'Сначала создайте и завершите оценку исправленного текста',
+  FINDING_REQUIRED:
+    'Для этого действия нужно хотя бы одно замечание',
+  ROW_EVALUATION_NOT_COMPLETED:
+    'Дождитесь завершения оценки строки',
+  DETERMINISTIC_BLOCK_IMMUTABLE:
+    'Детерминированное блокирующее правило нельзя отменить вручную',
+  ALREADY_BLOCKED:
+    'Строка уже заблокирована',
+  CORRECTED_RUN_UI_NOT_AVAILABLE:
+    'Проверка исправления во всём файле сейчас недоступна',
+  CORRECTED_RUN_NOT_AVAILABLE:
+    'Проверка исправления во всём файле сейчас недоступна',
+  CONFIRMED_PERSONAL_IDENTIFIER:
+    'В тексте подтверждён персональный идентификатор',
   REFERENCE_SOURCE_MISSING:
     'Не найден обязательный справочный источник',
   SENSITIVE_CONTEXT_REQUIRED:
