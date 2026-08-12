@@ -1,26 +1,20 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi
-        .CorrectedRunRequest;
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi
-        .CorrectedRunResponse;
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi
-        .RowEvaluationRequest;
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi
-        .RowEvaluationResponse;
+import com.svedentsov.qa.pushquality.api.PushEvaluationApi.CorrectedRunRequest;
+import com.svedentsov.qa.pushquality.api.PushEvaluationApi.CorrectedRunResponse;
+import com.svedentsov.qa.pushquality.api.PushEvaluationApi.RowEvaluationRequest;
+import com.svedentsov.qa.pushquality.api.PushEvaluationApi.RowEvaluationResponse;
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi.RowReviewRequest;
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi.RowsResponse;
 import com.svedentsov.qa.pushquality.application.PushCorrectedRunService;
-import com.svedentsov.qa.pushquality.application
-        .PushAuditTransportVersionService;
+import com.svedentsov.qa.pushquality.application.PushAuditTransportVersionService;
 import com.svedentsov.qa.pushquality.application.PushEvaluationLifecycleService;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPageLimits;
 import com.svedentsov.qa.pushquality.application.PushMetricQueryService;
 import com.svedentsov.qa.pushquality.application.PushRowDetailService;
 import com.svedentsov.qa.pushquality.application.PushRowEvaluationService;
 import com.svedentsov.qa.pushquality.application.PushSourceRowSummaryService;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .ReviewResult;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.ReviewResult;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.RowDetail;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -46,8 +40,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.application
-        .PushAuditTransportVersionService.ApiVersion.V1;
+import static com.svedentsov.qa.pushquality.application.PushAuditTransportVersionService.ApiVersion.V1;
 
 /** Row list, immutable evaluation revisions, review and correction resources. */
 @RestController

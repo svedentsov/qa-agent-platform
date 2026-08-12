@@ -99,3 +99,4 @@ uploads/
 .codex/
 .codex-chrome-agentops/
 /.codex-tmp/
+/.agents/

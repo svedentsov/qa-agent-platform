@@ -1,13 +1,9 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ProfileRuntimeSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .PublishedProfile;
-import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationPort
-        .StoredPublication;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .SemanticVersionSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRuntimeSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PublishedProfile;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorProfilePublicationPort.StoredPublication;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticVersionSnapshot;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;

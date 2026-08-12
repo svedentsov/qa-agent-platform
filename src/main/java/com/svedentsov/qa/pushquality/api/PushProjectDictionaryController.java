@@ -1,19 +1,12 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.application
-        .PushProjectDictionaryService;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ReferenceType;
+import com.svedentsov.qa.pushquality.application.PushProjectDictionaryService;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 import com.svedentsov.qa.pushquality.domain.StrictJsonInput;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.ProjectDictionaryDraft;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts
-        .PublishedProjectDictionaryVersion;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.DictionaryEntry;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.DictionaryTypeState;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.ProjectDictionaryDraft;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishedProjectDictionaryVersion;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryEntry;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryTypeState;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;

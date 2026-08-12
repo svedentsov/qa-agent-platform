@@ -2,17 +2,12 @@ package com.svedentsov.qa.pushquality.agent;
 
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.orchestration.security.WorkflowAclGrant;
-import com.svedentsov.qa.agent.orchestration.security
-        .WorkflowSecurityContext;
-import com.svedentsov.qa.agent.orchestration.execution
-        .StepIdempotencyGuard;
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
-        .Command;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContext;
+import com.svedentsov.qa.agent.orchestration.execution.StepIdempotencyGuard;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.Command;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticExecutionApprovalPort;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .SemanticCachePolicy;
+import com.svedentsov.qa.pushquality.application.PushSemanticExecutionApprovalPort;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;

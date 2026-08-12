@@ -1,13 +1,9 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain
-        .PushReferenceContracts.BoundReferenceSnapshot;
-import com.svedentsov.qa.pushquality.domain
-        .PushReferenceContracts.PublishReferenceSnapshotCommand;
-import com.svedentsov.qa.pushquality.domain
-        .PushReferenceContracts.ReferenceSnapshot;
-import com.svedentsov.qa.pushquality.domain
-        .PushReferenceContracts.ReferenceSnapshotSummary;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.BoundReferenceSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.PublishReferenceSnapshotCommand;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ReferenceSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ReferenceSnapshotSummary;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 

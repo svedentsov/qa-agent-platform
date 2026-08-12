@@ -1,18 +1,11 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ReferenceType;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.CreateDictionaryDraftCommand;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.ProjectDictionaryDraft;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.PublishDictionaryDraftCommand;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts
-        .PublishedProjectDictionaryVersion;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.UpdateDictionaryDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.CreateDictionaryDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.ProjectDictionaryDraft;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishDictionaryDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishedProjectDictionaryVersion;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.UpdateDictionaryDraftCommand;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 

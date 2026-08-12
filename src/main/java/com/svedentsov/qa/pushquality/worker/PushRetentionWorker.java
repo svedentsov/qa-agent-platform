@@ -7,8 +7,7 @@ import com.svedentsov.qa.pushquality.application.FencedLeaseRunner;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceOutcome;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceStatus;
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort;
-import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort
-        .WorkerKind;
+import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.WorkerKind;
 import com.svedentsov.qa.pushquality.domain.PushRetentionContracts.ClaimedWork;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

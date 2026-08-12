@@ -1,9 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
-        .LifecycleState;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
-        .OwnershipKind;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.OwnershipKind;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -11,20 +9,22 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Persistence boundary for project-scoped evaluator definition lifecycle. */
+/**
+ * Persistence boundary for project-scoped evaluator definition lifecycle.
+ */
 public interface PushEvaluatorDefinitionPort
-        extends PushEvaluatorDefinitionCatalogPort {
+    extends PushEvaluatorDefinitionCatalogPort {
 
     Flux<StoredEvaluatorDefinition> findAll(UUID projectId);
 
     Mono<StoredEvaluatorDefinition> find(
-            UUID projectId,
-            String evaluatorCode
+        UUID projectId,
+        String evaluatorCode
     );
 
     Mono<Boolean> hasPromptDefinition(
-            UUID projectId,
-            String evaluatorCode
+        UUID projectId,
+        String evaluatorCode
     );
 
     Mono<StoredEvaluatorDefinition> create(CreateDefinitionCommand command);
@@ -40,29 +40,29 @@ public interface PushEvaluatorDefinitionPort
     Mono<DeletedEvaluatorDefinition> delete(DeleteDefinitionCommand command);
 
     Mono<Void> recordDeleteRejected(
-            DeleteDefinitionCommand command,
-            StoredEvaluatorDefinition definition
+        DeleteDefinitionCommand command,
+        StoredEvaluatorDefinition definition
     );
 
     record StoredEvaluatorDefinition(
-            UUID projectId,
-            String evaluatorCode,
-            String familyCode,
-            OwnershipKind ownership,
-            LifecycleState lifecycleState,
-            LifecycleState restoreState,
-            String label,
-            String description,
-            long definitionRevision,
-            boolean everBound,
-            boolean everExecuted,
-            String createdBy,
-            Instant createdAt,
-            String updatedBy,
-            Instant updatedAt,
-            String archivedBy,
-            Instant archivedAt,
-            String archiveReason
+        UUID projectId,
+        String evaluatorCode,
+        String familyCode,
+        OwnershipKind ownership,
+        LifecycleState lifecycleState,
+        LifecycleState restoreState,
+        String label,
+        String description,
+        long definitionRevision,
+        boolean everBound,
+        boolean everExecuted,
+        String createdBy,
+        Instant createdAt,
+        String updatedBy,
+        Instant updatedAt,
+        String archivedBy,
+        Instant archivedAt,
+        String archiveReason
     ) {
 
         public StoredEvaluatorDefinition {
@@ -75,7 +75,7 @@ public interface PushEvaluatorDefinitionPort
             Objects.requireNonNull(description, "description");
             if (definitionRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Definition revision must be positive"
+                    "Definition revision must be positive"
                 );
             }
             Objects.requireNonNull(createdBy, "createdBy");
@@ -92,7 +92,7 @@ public interface PushEvaluatorDefinitionPort
 
         private static String familyCode(String value) {
             String normalized = Objects.requireNonNull(value, "familyCode")
-                    .trim().toUpperCase(java.util.Locale.ROOT);
+                .trim().toUpperCase(java.util.Locale.ROOT);
             if (!normalized.matches("[A-Z][A-Z0-9_]{1,79}")) {
                 throw new IllegalArgumentException("Evaluator family is invalid");
             }
@@ -101,13 +101,13 @@ public interface PushEvaluatorDefinitionPort
     }
 
     record MutationMetadata(
-            UUID eventId,
-            UUID correlationId,
-            String actorId,
-            Instant occurredAt,
-            String idempotencyKeyHash,
-            String requestFingerprint,
-            String reason
+        UUID eventId,
+        UUID correlationId,
+        String actorId,
+        Instant occurredAt,
+        String idempotencyKeyHash,
+        String requestFingerprint,
+        String reason
     ) {
 
         public MutationMetadata {
@@ -121,8 +121,8 @@ public interface PushEvaluatorDefinitionPort
     }
 
     record CreateDefinitionCommand(
-            StoredEvaluatorDefinition definition,
-            MutationMetadata metadata
+        StoredEvaluatorDefinition definition,
+        MutationMetadata metadata
     ) {
 
         public CreateDefinitionCommand {
@@ -132,13 +132,13 @@ public interface PushEvaluatorDefinitionPort
     }
 
     record UpdateDefinitionCommand(
-            UUID projectId,
-            String evaluatorCode,
-            long expectedRevision,
-            String label,
-            String description,
-            StoredEvaluatorDefinition virtualPackagedDefinition,
-            MutationMetadata metadata
+        UUID projectId,
+        String evaluatorCode,
+        long expectedRevision,
+        String label,
+        String description,
+        StoredEvaluatorDefinition virtualPackagedDefinition,
+        MutationMetadata metadata
     ) {
 
         public UpdateDefinitionCommand {
@@ -146,7 +146,7 @@ public interface PushEvaluatorDefinitionPort
             Objects.requireNonNull(evaluatorCode, "evaluatorCode");
             if (expectedRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Expected revision must be positive"
+                    "Expected revision must be positive"
                 );
             }
             Objects.requireNonNull(label, "label");
@@ -156,11 +156,11 @@ public interface PushEvaluatorDefinitionPort
     }
 
     record ArchiveDefinitionCommand(
-            UUID projectId,
-            String evaluatorCode,
-            long expectedRevision,
-            StoredEvaluatorDefinition virtualPackagedDefinition,
-            MutationMetadata metadata
+        UUID projectId,
+        String evaluatorCode,
+        long expectedRevision,
+        StoredEvaluatorDefinition virtualPackagedDefinition,
+        MutationMetadata metadata
     ) {
 
         public ArchiveDefinitionCommand {
@@ -168,7 +168,7 @@ public interface PushEvaluatorDefinitionPort
             Objects.requireNonNull(evaluatorCode, "evaluatorCode");
             if (expectedRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Expected revision must be positive"
+                    "Expected revision must be positive"
                 );
             }
             Objects.requireNonNull(metadata, "metadata");
@@ -176,11 +176,11 @@ public interface PushEvaluatorDefinitionPort
     }
 
     record ActivateDefinitionCommand(
-            UUID projectId,
-            String evaluatorCode,
-            long expectedRevision,
-            UUID evaluatorVersionId,
-            MutationMetadata metadata
+        UUID projectId,
+        String evaluatorCode,
+        long expectedRevision,
+        UUID evaluatorVersionId,
+        MutationMetadata metadata
     ) {
 
         public ActivateDefinitionCommand {
@@ -188,7 +188,7 @@ public interface PushEvaluatorDefinitionPort
             Objects.requireNonNull(evaluatorCode, "evaluatorCode");
             if (expectedRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Expected revision must be positive"
+                    "Expected revision must be positive"
                 );
             }
             Objects.requireNonNull(evaluatorVersionId, "evaluatorVersionId");
@@ -197,10 +197,10 @@ public interface PushEvaluatorDefinitionPort
     }
 
     record RestoreDefinitionCommand(
-            UUID projectId,
-            String evaluatorCode,
-            long expectedRevision,
-            MutationMetadata metadata
+        UUID projectId,
+        String evaluatorCode,
+        long expectedRevision,
+        MutationMetadata metadata
     ) {
 
         public RestoreDefinitionCommand {
@@ -208,7 +208,7 @@ public interface PushEvaluatorDefinitionPort
             Objects.requireNonNull(evaluatorCode, "evaluatorCode");
             if (expectedRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Expected revision must be positive"
+                    "Expected revision must be positive"
                 );
             }
             Objects.requireNonNull(metadata, "metadata");
@@ -216,10 +216,10 @@ public interface PushEvaluatorDefinitionPort
     }
 
     record DeleteDefinitionCommand(
-            UUID projectId,
-            String evaluatorCode,
-            long expectedRevision,
-            MutationMetadata metadata
+        UUID projectId,
+        String evaluatorCode,
+        long expectedRevision,
+        MutationMetadata metadata
     ) {
 
         public DeleteDefinitionCommand {
@@ -227,7 +227,7 @@ public interface PushEvaluatorDefinitionPort
             Objects.requireNonNull(evaluatorCode, "evaluatorCode");
             if (expectedRevision < 1) {
                 throw new IllegalArgumentException(
-                        "Expected revision must be positive"
+                    "Expected revision must be positive"
                 );
             }
             Objects.requireNonNull(metadata, "metadata");
@@ -235,10 +235,10 @@ public interface PushEvaluatorDefinitionPort
     }
 
     record DeletedEvaluatorDefinition(
-            UUID projectId,
-            String evaluatorCode,
-            UUID eventId,
-            Instant occurredAt
+        UUID projectId,
+        String evaluatorCode,
+        UUID eventId,
+        Instant occurredAt
     ) {
 
         public DeletedEvaluatorDefinition {

@@ -8,12 +8,9 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.B
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.RowDecision;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.RowInput;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.Verdict;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ProfileScorePolicy;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .EvaluatorResultStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileScorePolicy;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultEnvelope;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultStatus;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -44,17 +41,17 @@ public final class PushEvaluationAggregator {
     public RowDecision aggregateRow(RowInput input) {
         var softScore = scoring.calculate(input.dimensionScores());
         return aggregateRow(
-                input,
-                softScore,
-                REVIEW_THRESHOLD,
-                PASS_THRESHOLD,
-                false
+            input,
+            softScore,
+            REVIEW_THRESHOLD,
+            PASS_THRESHOLD,
+            false
         );
     }
 
     public RowDecision aggregateEvaluatorRow(
-            RowInput input,
-            List<EvaluatorResultEnvelope> evaluatorResults
+        RowInput input,
+        List<EvaluatorResultEnvelope> evaluatorResults
     ) {
         return aggregateEvaluatorRow(input, evaluatorResults, null);
     }
@@ -65,42 +62,42 @@ public final class PushEvaluationAggregator {
      * compatibility; a saved row threshold is the single release boundary.
      */
     public RowDecision aggregateEvaluatorRow(
-            RowInput input,
-            List<EvaluatorResultEnvelope> evaluatorResults,
-            ProfileScorePolicy policy
+        RowInput input,
+        List<EvaluatorResultEnvelope> evaluatorResults,
+        ProfileScorePolicy policy
     ) {
         List<EvaluatorResultEnvelope> results = List.copyOf(
-                evaluatorResults == null
-                        ? List.of()
-                        : evaluatorResults
+            evaluatorResults == null
+                ? List.of()
+                : evaluatorResults
         );
         if (policy != null) {
             Set<String> resultCodes = new HashSet<>();
             boolean duplicate = results.stream().map(
-                            EvaluatorResultEnvelope::evaluatorCode
-                    )
-                    .anyMatch(code -> !resultCodes.add(code));
+                    EvaluatorResultEnvelope::evaluatorCode
+                )
+                .anyMatch(code -> !resultCodes.add(code));
             if (duplicate || !resultCodes.equals(policy.weights().keySet())) {
                 throw new IllegalArgumentException(
-                        "evaluator result coverage must match score policy"
+                    "evaluator result coverage must match score policy"
                 );
             }
         }
         var softScore = scoring.calculateEvaluators(results);
         BigDecimal reviewThreshold = policy == null
-                ? REVIEW_THRESHOLD
-                : BigDecimal.valueOf(policy.rowThreshold());
+            ? REVIEW_THRESHOLD
+            : BigDecimal.valueOf(policy.rowThreshold());
         BigDecimal passThreshold = policy == null
-                ? PASS_THRESHOLD
-                : BigDecimal.valueOf(policy.rowThreshold());
+            ? PASS_THRESHOLD
+            : BigDecimal.valueOf(policy.rowThreshold());
         boolean evaluatorReviewRequired = results.stream()
-                .anyMatch(PushEvaluationAggregator::requiresEvaluatorReview);
+            .anyMatch(PushEvaluationAggregator::requiresEvaluatorReview);
         return aggregateRow(
-                input,
-                softScore,
-                reviewThreshold,
-                passThreshold,
-                evaluatorReviewRequired
+            input,
+            softScore,
+            reviewThreshold,
+            passThreshold,
+            evaluatorReviewRequired
         );
     }
 
@@ -110,89 +107,89 @@ public final class PushEvaluationAggregator {
      * pass. Non-applicable evaluations are explicitly excluded.
      */
     static boolean requiresEvaluatorReview(
-            EvaluatorResultEnvelope result
+        EvaluatorResultEnvelope result
     ) {
         return result.applicable()
-                && (result.status() != EvaluatorResultStatus.COMPLETED
-                || result.score() == null
-                || result.score().signum() == 0);
+            && (result.status() != EvaluatorResultStatus.COMPLETED
+            || result.score() == null
+            || result.score().signum() == 0);
     }
 
     RowDecision requireReview(RowDecision decision) {
         Verdict verdict = Verdict.worst(decision.verdict(), Verdict.REVIEW);
         if (verdict == decision.verdict()
-                && decision.requiresHumanReview()) {
+            && decision.requiresHumanReview()) {
             return decision;
         }
         return new RowDecision(
-                decision.rowId(),
-                decision.softScore(),
-                verdict,
-                decision.maximumSeverity(),
-                true,
-                decision.deterministicHardGateCount(),
-                decision.thresholdVersion(),
-                decision.hardGatePolicyVersion()
+            decision.rowId(),
+            decision.softScore(),
+            verdict,
+            decision.maximumSeverity(),
+            true,
+            decision.deterministicHardGateCount(),
+            decision.thresholdVersion(),
+            decision.hardGatePolicyVersion()
         );
     }
 
     private RowDecision aggregateRow(
-            RowInput input,
-            com.svedentsov.qa.pushquality.domain
-                    .PushEvaluationAggregationContracts.SoftScore softScore,
-            BigDecimal reviewThreshold,
-            BigDecimal passThreshold,
-            boolean evaluatorReviewRequired
+        RowInput input,
+        com.svedentsov.qa.pushquality.domain
+            .PushEvaluationAggregationContracts.SoftScore softScore,
+        BigDecimal reviewThreshold,
+        BigDecimal passThreshold,
+        boolean evaluatorReviewRequired
     ) {
         List<RuleFinding> findings = input.findings();
         long hardGateCount = findings.stream()
-                .filter(RuleFinding::hardGate)
-                .filter(finding -> finding.severity() == Severity.CRITICAL)
-                .count();
+            .filter(RuleFinding::hardGate)
+            .filter(finding -> finding.severity() == Severity.CRITICAL)
+            .count();
         boolean invalidHardGate = findings.stream()
-                .anyMatch(finding -> finding.hardGate()
-                        && finding.severity() != Severity.CRITICAL);
+            .anyMatch(finding -> finding.hardGate()
+                && finding.severity() != Severity.CRITICAL);
         boolean criticalWithoutHardGate = findings.stream()
-                .anyMatch(finding -> finding.severity() == Severity.CRITICAL
-                        && !finding.hardGate());
+            .anyMatch(finding -> finding.severity() == Severity.CRITICAL
+                && !finding.hardGate());
         if (invalidHardGate || criticalWithoutHardGate) {
             throw new IllegalArgumentException(
-                    "deterministic CRITICAL findings and hard gates must coincide"
+                "deterministic CRITICAL findings and hard gates must coincide"
             );
         }
 
         Severity maximumSeverity = findings.stream()
-                .map(RuleFinding::severity)
-                .max(Comparator.comparingInt(Enum::ordinal))
-                .orElse(null);
+            .map(RuleFinding::severity)
+            .max(Comparator.comparingInt(Enum::ordinal))
+            .orElse(null);
         boolean requiresReview = evaluatorReviewRequired
-                || input.semanticIncomplete()
-                || findings.stream().anyMatch(RuleFinding::requiresHumanReview);
+            || input.semanticIncomplete()
+            || findings.stream().anyMatch(RuleFinding::requiresHumanReview);
 
         Verdict verdict;
         if (hardGateCount > 0) {
             verdict = Verdict.BLOCK;
         } else if (input.semanticIncomplete()
-                || maximumSeverity == Severity.HIGH
-                || requiresReview
-                || softScore.total().compareTo(reviewThreshold) < 0) {
+            || maximumSeverity == Severity.HIGH
+            || requiresReview
+            || softScore.total().compareTo(reviewThreshold) < 0) {
             verdict = Verdict.REVIEW;
         } else if (maximumSeverity == Severity.MEDIUM
-                || maximumSeverity == Severity.LOW
-                || softScore.total().compareTo(passThreshold) < 0) {
+            || maximumSeverity == Severity.LOW
+            || softScore.total().compareTo(passThreshold) < 0) {
             verdict = Verdict.WARN;
         } else {
             verdict = Verdict.PASS;
         }
         return new RowDecision(
-                input.rowId(),
-                softScore,
-                verdict,
-                maximumSeverity,
-                requiresReview || verdict == Verdict.REVIEW,
-                Math.toIntExact(hardGateCount),
-                THRESHOLD_VERSION,
-                HARD_GATE_POLICY_VERSION
+            input.rowId(),
+            softScore,
+            verdict,
+            maximumSeverity,
+            requiresReview || verdict == Verdict.REVIEW,
+            Math.toIntExact(hardGateCount),
+            THRESHOLD_VERSION,
+            HARD_GATE_POLICY_VERSION
         );
     }
 
@@ -201,17 +198,17 @@ public final class PushEvaluationAggregator {
     }
 
     public BatchDecision aggregateBatch(
-            BatchInput input,
-            int batchThreshold
+        BatchInput input,
+        int batchThreshold
     ) {
         if (batchThreshold < 0 || batchThreshold > 100) {
             throw new IllegalArgumentException(
-                    "batch threshold must be within [0, 100]"
+                "batch threshold must be within [0, 100]"
             );
         }
         Verdict verdict = input.partialFailureCount() > 0
-                ? Verdict.REVIEW
-                : Verdict.PASS;
+            ? Verdict.REVIEW
+            : Verdict.PASS;
         BigDecimal scoreTotal = BigDecimal.ZERO;
         int blocked = 0;
         int review = 0;
@@ -228,24 +225,24 @@ public final class PushEvaluationAggregator {
             }
         }
         BigDecimal totalScore = scoreTotal.divide(
-                BigDecimal.valueOf(input.rows().size()),
-                3,
-                RoundingMode.HALF_UP
+            BigDecimal.valueOf(input.rows().size()),
+            3,
+            RoundingMode.HALF_UP
         );
         if (totalScore.compareTo(BigDecimal.valueOf(batchThreshold)) < 0) {
             verdict = Verdict.worst(verdict, Verdict.REVIEW);
         }
         return new BatchDecision(
-                totalScore,
-                verdict,
-                input.rows().size(),
-                blocked,
-                review,
-                warning,
-                passed,
-                input.partialFailureCount(),
-                THRESHOLD_VERSION,
-                HARD_GATE_POLICY_VERSION
+            totalScore,
+            verdict,
+            input.rows().size(),
+            blocked,
+            review,
+            warning,
+            passed,
+            input.partialFailureCount(),
+            THRESHOLD_VERSION,
+            HARD_GATE_POLICY_VERSION
         );
     }
 }

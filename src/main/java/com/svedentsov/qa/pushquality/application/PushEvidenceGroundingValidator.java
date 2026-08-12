@@ -1,37 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticOutputValidator.ValidatedOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ClaimCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ClaimExtractOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .EvidenceSpan;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .FindingVerifyOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .LanguageRelationOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationPlanOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ToneSafetyOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ConfigurableEvaluatorOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ClaimVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ContentTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .FindingVerifyTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .RemediationTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticContentItem;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ConfigurableEvaluatorItem;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.application.PushSemanticOutputValidator.ValidatedOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.*;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.*;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
@@ -46,60 +17,58 @@ import java.util.stream.Collectors;
 @Component
 public final class PushEvidenceGroundingValidator {
 
-    public static final String VERSION =
-            "evidence-validator-v1";
+    public static final String VERSION = "evidence-validator-v1";
 
     public GroundedOutput validate(ValidatedOutput validated) {
         Objects.requireNonNull(validated, "validated");
         switch (validated.input()) {
             case ContentTaskInput content -> validateContent(
-                    content,
-                    validated.output()
+                content,
+                validated.output()
             );
             case ConfigurableEvaluatorTaskInput evaluator -> validateEvaluator(
-                    evaluator,
-                    validated.output()
+                evaluator,
+                validated.output()
             );
-            case FindingVerifyTaskInput verification ->
-                    validateVerificationInput(verification);
+            case FindingVerifyTaskInput verification -> validateVerificationInput(verification);
             case RemediationTaskInput remediation -> validateSpan(
-                    remediation.item(),
-                    remediation.validatedFinding().evidence()
+                remediation.item(),
+                remediation.validatedFinding().evidence()
             );
         }
         return new GroundedOutput(validated);
     }
 
     private static void validateContent(
-            ContentTaskInput input,
-            com.svedentsov.qa.pushquality.domain
-                    .PushSemanticOutputContracts.PushSemanticTaskOutput output
+        ContentTaskInput input,
+        com.svedentsov.qa.pushquality.domain
+            .PushSemanticOutputContracts.PushSemanticTaskOutput output
     ) {
         Map<String, SemanticContentItem> items = input.items().stream()
-                .collect(Collectors.toUnmodifiableMap(
-                        SemanticContentItem::itemRef,
-                        Function.identity()
-                ));
+            .collect(Collectors.toUnmodifiableMap(
+                SemanticContentItem::itemRef,
+                Function.identity()
+            ));
         switch (output) {
             case ClaimExtractOutput claims -> claims.results()
-                    .forEach(result -> result.claimCandidates()
-                            .forEach(candidate -> validateClaim(
-                                    requiredItem(items, result.itemRef()),
-                                    candidate
-                            )));
+                .forEach(result -> result.claimCandidates()
+                    .forEach(candidate -> validateClaim(
+                        requiredItem(items, result.itemRef()),
+                        candidate
+                    )));
             case LanguageRelationOutput language -> language.results()
-                    .forEach(result -> result.signals().stream()
-                            .filter(signal -> signal.evidence() != null)
-                            .forEach(signal -> validateSpan(
-                                    requiredItem(items, result.itemRef()),
-                                    signal.evidence()
-                            )));
+                .forEach(result -> result.signals().stream()
+                    .filter(signal -> signal.evidence() != null)
+                    .forEach(signal -> validateSpan(
+                        requiredItem(items, result.itemRef()),
+                        signal.evidence()
+                    )));
             case ToneSafetyOutput tone -> tone.results()
-                    .forEach(result -> result.candidates()
-                            .forEach(candidate -> validateSpan(
-                                    requiredItem(items, result.itemRef()),
-                                    candidate.evidence()
-                            )));
+                .forEach(result -> result.candidates()
+                    .forEach(candidate -> validateSpan(
+                        requiredItem(items, result.itemRef()),
+                        candidate.evidence()
+                    )));
             case ConfigurableEvaluatorOutput ignored -> throw rejected();
             case FindingVerifyOutput ignored -> throw rejected();
             case RemediationPlanOutput ignored -> throw rejected();
@@ -107,18 +76,18 @@ public final class PushEvidenceGroundingValidator {
     }
 
     private static void validateEvaluator(
-            ConfigurableEvaluatorTaskInput input,
-            com.svedentsov.qa.pushquality.domain
-                    .PushSemanticOutputContracts.PushSemanticTaskOutput output
+        ConfigurableEvaluatorTaskInput input,
+        com.svedentsov.qa.pushquality.domain
+            .PushSemanticOutputContracts.PushSemanticTaskOutput output
     ) {
         if (!(output instanceof ConfigurableEvaluatorOutput evaluator)) {
             throw rejected();
         }
         Map<String, ConfigurableEvaluatorItem> items = input.items().stream()
-                .collect(Collectors.toUnmodifiableMap(
-                        ConfigurableEvaluatorItem::itemRef,
-                        Function.identity()
-                ));
+            .collect(Collectors.toUnmodifiableMap(
+                ConfigurableEvaluatorItem::itemRef,
+                Function.identity()
+            ));
         evaluator.results().forEach(result -> {
             ConfigurableEvaluatorItem item = items.get(result.itemRef());
             if (item == null) {
@@ -131,7 +100,7 @@ public final class PushEvidenceGroundingValidator {
     }
 
     private static void validateVerificationInput(
-            FindingVerifyTaskInput input
+        FindingVerifyTaskInput input
     ) {
         validateSpan(input.item(), input.candidate().evidence());
         if (input.candidate() instanceof ClaimVerificationCandidate claim) {
@@ -140,8 +109,8 @@ public final class PushEvidenceGroundingValidator {
     }
 
     private static void validateClaim(
-            SemanticContentItem item,
-            ClaimCandidate candidate
+        SemanticContentItem item,
+        ClaimCandidate candidate
     ) {
         validateSpan(item, candidate.evidence());
         String literal = candidate.normalizedLiteral();
@@ -150,79 +119,79 @@ public final class PushEvidenceGroundingValidator {
         }
         if (!Normalizer.isNormalized(literal, Normalizer.Form.NFC)) {
             throw rejected(
-                    GroundingViolation.LITERAL_NOT_NFC,
-                    "N" + literal.codePointCount(0, literal.length())
+                GroundingViolation.LITERAL_NOT_NFC,
+                "N" + literal.codePointCount(0, literal.length())
             );
         }
         if (!candidate.evidence().excerpt().contains(literal)) {
             throw rejected(
-                    GroundingViolation.LITERAL_OUTSIDE_EVIDENCE,
-                    "L" + literal.codePointCount(0, literal.length())
-                            + "_X" + candidate.evidence().excerpt()
-                            .codePointCount(
-                                    0,
-                                    candidate.evidence().excerpt().length()
-                            )
+                GroundingViolation.LITERAL_OUTSIDE_EVIDENCE,
+                "L" + literal.codePointCount(0, literal.length())
+                    + "_X" + candidate.evidence().excerpt()
+                    .codePointCount(
+                        0,
+                        candidate.evidence().excerpt().length()
+                    )
             );
         }
     }
 
     private static void validateSpan(
-            SemanticContentItem item,
-            EvidenceSpan evidence
+        SemanticContentItem item,
+        EvidenceSpan evidence
     ) {
         String source = switch (evidence.field()) {
             case TITLE -> item.title();
             case DESCRIPTION -> item.description();
         };
         String normalized = Normalizer.normalize(
-                source,
-                Normalizer.Form.NFC
+            source,
+            Normalizer.Form.NFC
         );
         String excerpt = evidence.excerpt();
         if (!Normalizer.isNormalized(excerpt, Normalizer.Form.NFC)) {
             throw rejected(
-                    GroundingViolation.EXCERPT_NOT_NFC,
-                    "X" + excerpt.codePointCount(0, excerpt.length())
+                GroundingViolation.EXCERPT_NOT_NFC,
+                "X" + excerpt.codePointCount(0, excerpt.length())
             );
         }
         int codePoints = normalized.codePointCount(0, normalized.length());
         if (evidence.endCodePoint() > codePoints) {
             throw rejected(
-                    GroundingViolation.RANGE_OUT_OF_BOUNDS,
-                    spanDiagnostic(evidence, excerpt, codePoints)
+                GroundingViolation.RANGE_OUT_OF_BOUNDS,
+                spanDiagnostic(evidence, excerpt, codePoints)
             );
         }
         int start = normalized.offsetByCodePoints(
-                0,
-                evidence.startCodePoint()
+            0,
+            evidence.startCodePoint()
         );
         int end = normalized.offsetByCodePoints(
-                0,
-                evidence.endCodePoint()
+            0,
+            evidence.endCodePoint()
         );
         if (!normalized.substring(start, end).equals(excerpt)) {
             throw rejected(
-                    GroundingViolation.SPAN_EXCERPT_MISMATCH,
-                    spanDiagnostic(evidence, excerpt, codePoints)
+                GroundingViolation.SPAN_EXCERPT_MISMATCH,
+                spanDiagnostic(evidence, excerpt, codePoints)
             );
         }
     }
 
     private static String spanDiagnostic(
-            EvidenceSpan evidence,
-            String excerpt,
-            int sourceCodePoints
+        EvidenceSpan evidence,
+        String excerpt,
+        int sourceCodePoints
     ) {
         return "S" + evidence.startCodePoint()
-                + "_E" + evidence.endCodePoint()
-                + "_X" + excerpt.codePointCount(0, excerpt.length())
-                + "_L" + sourceCodePoints;
+            + "_E" + evidence.endCodePoint()
+            + "_X" + excerpt.codePointCount(0, excerpt.length())
+            + "_L" + sourceCodePoints;
     }
 
     private static SemanticContentItem requiredItem(
-            Map<String, SemanticContentItem> items,
-            String itemRef
+        Map<String, SemanticContentItem> items,
+        String itemRef
     ) {
         SemanticContentItem item = items.get(itemRef);
         if (item == null) {
@@ -236,18 +205,18 @@ public final class PushEvidenceGroundingValidator {
     }
 
     private static GroundingRejectedException rejected(
-            GroundingViolation violation
+        GroundingViolation violation
     ) {
         return rejected(violation, "NONE");
     }
 
     private static GroundingRejectedException rejected(
-            GroundingViolation violation,
-            String safeDiagnostic
+        GroundingViolation violation,
+        String safeDiagnostic
     ) {
         return new GroundingRejectedException(
-                violation,
-                safeDiagnostic
+            violation,
+            safeDiagnostic
         );
     }
 
@@ -262,25 +231,25 @@ public final class PushEvidenceGroundingValidator {
     }
 
     public static final class GroundingRejectedException
-            extends IllegalArgumentException {
+        extends IllegalArgumentException {
 
         private final GroundingViolation violation;
         private final String diagnosticCode;
 
         private GroundingRejectedException(
-                GroundingViolation violation,
-                String safeDiagnostic
+            GroundingViolation violation,
+            String safeDiagnostic
         ) {
             super("semantic evidence is not exactly grounded in NFC source text"
-                    + " [" + diagnosticCode(violation, safeDiagnostic)
-                    + "]");
+                + " [" + diagnosticCode(violation, safeDiagnostic)
+                + "]");
             this.violation = Objects.requireNonNull(
-                    violation,
-                    "violation"
+                violation,
+                "violation"
             );
             this.diagnosticCode = diagnosticCode(
-                    violation,
-                    safeDiagnostic
+                violation,
+                safeDiagnostic
             );
         }
 
@@ -293,19 +262,19 @@ public final class PushEvidenceGroundingValidator {
         }
 
         private static String diagnosticCode(
-                GroundingViolation violation,
-                String safeDiagnostic
+            GroundingViolation violation,
+            String safeDiagnostic
         ) {
             String value = Objects.requireNonNull(
-                    violation,
-                    "violation"
+                violation,
+                "violation"
             ).name() + "_" + Objects.requireNonNull(
-                    safeDiagnostic,
-                    "safeDiagnostic"
+                safeDiagnostic,
+                "safeDiagnostic"
             );
             if (!value.matches("[A-Z][A-Z0-9_]{1,95}")) {
                 throw new IllegalArgumentException(
-                        "grounding diagnostic code is invalid"
+                    "grounding diagnostic code is invalid"
                 );
             }
             return value;
@@ -330,9 +299,9 @@ public final class PushEvidenceGroundingValidator {
         @Override
         public String toString() {
             return "GroundedOutput[semanticBatchId="
-                    + validated.access().semanticBatchId()
-                    + ", taskType=" + validated.access().taskType()
-                    + ", evidence=[REDACTED_VALIDATED_SPANS]]";
+                + validated.access().semanticBatchId()
+                + ", taskType=" + validated.access().taskType()
+                + ", evidence=[REDACTED_VALIDATED_SPANS]]";
         }
     }
 }

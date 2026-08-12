@@ -27,17 +27,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PushConfigurableEvaluatorArchitectureTest {
 
     private static final Path INVENTORY = Path.of(
-            "src/test/resources/pushquality/"
-                    + "configurable-evaluator-inventory-v1.json"
+        "src/test/resources/pushquality/"
+            + "configurable-evaluator-inventory-v1.json"
     );
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> LAYERS = Set.of(
-            "DOMAIN",
-            "APPLICATION",
-            "API",
-            "INFRASTRUCTURE",
-            "CONTRACT",
-            "FRONTEND"
+        "DOMAIN",
+        "APPLICATION",
+        "API",
+        "INFRASTRUCTURE",
+        "CONTRACT",
+        "FRONTEND"
     );
 
     @Test
@@ -48,7 +48,7 @@ class PushConfigurableEvaluatorArchitectureTest {
         Set<String> seenLayers = new HashSet<>();
 
         assertThat(inventory.path("schemaVersion").asText())
-                .isEqualTo("pcqg-configurable-evaluator-inventory-v1");
+            .isEqualTo("pcqg-configurable-evaluator-inventory-v1");
         assertThat(components.isArray()).isTrue();
         assertThat(components.size()).isGreaterThanOrEqualTo(13);
 
@@ -57,16 +57,16 @@ class PushConfigurableEvaluatorArchitectureTest {
             String layer = requiredText(component, "layer");
             Path path = relativePath(component, "path");
             List<String> symbols = textList(
-                    component.path("requiredSymbols")
+                component.path("requiredSymbols")
             );
 
             assertThat(ids.add(id)).as("unique component id %s", id).isTrue();
             assertThat(LAYERS).contains(layer);
             assertThat(path).as("component path for %s", id).isRegularFile();
             assertThat(symbols).as("required symbols for %s", id)
-                    .hasSizeGreaterThanOrEqualTo(2);
+                .hasSizeGreaterThanOrEqualTo(2);
             assertThat(read(path)).as("architecture symbols for %s", id)
-                    .contains(symbols.toArray(String[]::new));
+                .contains(symbols.toArray(String[]::new));
             seenLayers.add(layer);
         }
 
@@ -75,7 +75,7 @@ class PushConfigurableEvaluatorArchitectureTest {
 
     @Test
     void v1ContractPinsExactVersionsWithoutFixedEvaluatorCodes()
-            throws IOException {
+        throws IOException {
         JsonNode inventory = inventory();
         Path openApiPath = relativePath(inventory, "openApiPath");
         Path clientPath = relativePath(inventory, "generatedClientPath");
@@ -84,163 +84,163 @@ class PushConfigurableEvaluatorArchitectureTest {
         JsonNode openApi = JSON.readTree(openApiText);
         JsonNode schemas = openApi.at("/components/schemas");
         JsonNode requested = schemas.path(
-                "PushEvaluatorProfileV1RequestedBinding"
+            "PushEvaluatorProfileV1RequestedBinding"
         );
         JsonNode stored = schemas.path(
-                "PushEvaluatorProfileV1EvaluatorBinding"
+            "PushEvaluatorProfileV1EvaluatorBinding"
         );
         JsonNode publication = schemas.path(
-                "PushEvaluatorProfileV1Publication"
+            "PushEvaluatorProfileV1Publication"
         );
 
         assertThat(textList(requested.path("required"))).containsExactly(
-                "evaluatorCode",
-                "evaluatorVersionId"
+            "evaluatorCode",
+            "evaluatorVersionId"
         );
         assertThat(fieldNames(requested.path("properties")))
-                .containsExactlyInAnyOrder(
-                        "evaluatorCode",
-                        "evaluatorVersionId"
-                );
+            .containsExactlyInAnyOrder(
+                "evaluatorCode",
+                "evaluatorVersionId"
+            );
         assertThat(requested.at("/properties/evaluatorCode/type").asText())
-                .isEqualTo("string");
+            .isEqualTo("string");
         assertThat(requested.at("/properties/evaluatorCode/enum")
-                .isMissingNode()).isTrue();
+            .isMissingNode()).isTrue();
         assertThat(requested.at("/properties/evaluatorVersionId/format")
-                .asText()).isEqualTo("uuid");
+            .asText()).isEqualTo("uuid");
         assertThat(requested.path("additionalProperties").asBoolean(true))
-                .isFalse();
+            .isFalse();
 
         assertThat(textList(stored.path("required"))).contains(
-                "evaluatorCode",
-                "familyCode",
-                "evaluatorVersionId",
-                "evaluatorVersion",
-                "definitionDigest",
-                "executionConfiguration"
+            "evaluatorCode",
+            "familyCode",
+            "evaluatorVersionId",
+            "evaluatorVersion",
+            "definitionDigest",
+            "executionConfiguration"
         );
         assertThat(stored.at("/properties/evaluatorCode/enum")
-                .isMissingNode()).isTrue();
+            .isMissingNode()).isTrue();
         assertThat(stored.at("/properties/familyCode/enum")
-                .isMissingNode()).isTrue();
+            .isMissingNode()).isTrue();
         assertThat(stored.at("/properties/evaluatorVersionId/format")
-                .asText()).isEqualTo("uuid");
+            .asText()).isEqualTo("uuid");
         assertThat(stored.at("/properties/evaluatorVersion/minimum").asInt())
-                .isEqualTo(1);
+            .isEqualTo(1);
         assertThat(stored.at("/properties/definitionDigest/pattern").asText())
-                .isEqualTo("^[0-9a-f]{64}$");
+            .isEqualTo("^[0-9a-f]{64}$");
 
         JsonNode bindings = publication.at("/properties/bindings");
         assertThat(bindings.path("type").asText()).isEqualTo("array");
         assertThat(bindings.path("minItems").asInt()).isEqualTo(1);
         assertThat(bindings.at("/items/$ref").asText()).isEqualTo(
-                "#/components/schemas/PushEvaluatorProfileV1EvaluatorBinding"
+            "#/components/schemas/PushEvaluatorProfileV1EvaluatorBinding"
         );
         assertThat(publication.at("/properties/executionPlanDigest/pattern")
-                .asText()).isEqualTo("^[0-9a-f]{64}$");
+            .asText()).isEqualTo("^[0-9a-f]{64}$");
 
         List<String> paths = fieldNames(openApi.path("paths"));
         assertThat(paths).isNotEmpty()
-                .allMatch(path -> path.startsWith("/api/v1/"));
+            .allMatch(path -> path.startsWith("/api/v1/"));
         assertThat(openApiText).doesNotContain(
-                "/api/v3",
-                "/api/v4",
-                "TOV_",
-                "PushProfileCheckType"
+            "/api/v3",
+            "/api/v4",
+            "TOV_",
+            "PushProfileCheckType"
         );
         assertThat(client).contains(
-                        "evaluatorCode: string;",
-                        "evaluatorVersionId: string;",
-                        "evaluatorVersion: number;",
-                        "familyCode: string;",
-                        "bindings: Array<PushEvaluatorProfileV1EvaluatorBinding>;"
-                )
-                .doesNotContain(
-                        "TOV_",
-                        "PushProfileCheckType",
-                        "/api/v3",
-                        "/api/v4",
-                        "V3_CATALOG_DRIVEN",
-                        "V1_V2_FIXED_FIVE"
-                );
+                "evaluatorCode: string;",
+                "evaluatorVersionId: string;",
+                "evaluatorVersion: number;",
+                "familyCode: string;",
+                "bindings: Array<PushEvaluatorProfileV1EvaluatorBinding>;"
+            )
+            .doesNotContain(
+                "TOV_",
+                "PushProfileCheckType",
+                "/api/v3",
+                "/api/v4",
+                "V3_CATALOG_DRIVEN",
+                "V1_V2_FIXED_FIVE"
+            );
     }
 
     @Test
     void exactBindingsBecomeIndependentSequentialModelCalls()
-            throws IOException {
+        throws IOException {
         String selector = read(Path.of(
-                "src/main/java/com/svedentsov/qa/pushquality/application/"
-                        + "PushConfigurableEvaluatorSelector.java"
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                + "PushConfigurableEvaluatorSelector.java"
         ));
         String executor = read(Path.of(
-                "src/main/java/com/svedentsov/qa/pushquality/application/"
-                        + "PushConfigurableEvaluatorExecutionService.java"
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                + "PushConfigurableEvaluatorExecutionService.java"
         ));
         String planner = read(Path.of(
-                "src/main/java/com/svedentsov/qa/pushquality/application/"
-                        + "PushSemanticStagePlanner.java"
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                + "PushSemanticStagePlanner.java"
         ));
         String compiler = read(Path.of(
-                "src/main/java/com/svedentsov/qa/pushquality/application/"
-                        + "PushEvaluatorProfilePublicationCompiler.java"
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                + "PushEvaluatorProfilePublicationCompiler.java"
         ));
         String runtimeSelector = read(Path.of(
-                "src/main/java/com/svedentsov/qa/pushquality/application/"
-                        + "PushEvaluatorProfileRuntimeSelector.java"
+            "src/main/java/com/svedentsov/qa/pushquality/application/"
+                + "PushEvaluatorProfileRuntimeSelector.java"
         ));
 
         assertThat(compiler)
-                .contains(
-                        "PushEvaluatorExecutionPlan plan = PushEvaluatorExecutionPlan",
-                        ".compileBindings(bindings)",
-                        "orderedBindings",
-                        "plan.digest()"
-                )
-                .doesNotContain("findLatest", "workingVersion");
+            .contains(
+                "PushEvaluatorExecutionPlan plan = PushEvaluatorExecutionPlan",
+                ".compileBindings(bindings)",
+                "orderedBindings",
+                "plan.digest()"
+            )
+            .doesNotContain("findLatest", "workingVersion");
         assertThat(runtimeSelector).contains(
-                ".flatMap(event -> publications.findById(",
-                "event.publicationId()",
-                ".hasStandaloneRuntimeConfiguration()"
+            ".flatMap(event -> publications.findById(",
+            "event.publicationId()",
+            ".hasStandaloneRuntimeConfiguration()"
         );
         assertThat(selector).contains(
-                        ".sorted(Comparator.comparing(EvaluatorBinding::evaluatorCode))",
-                        "\"evaluator-version:\" + binding.evaluatorVersionId()",
-                        "+ \":\" + binding.evaluatorVersion()",
-                        "calls.add(new ConfigurableEvaluatorTaskInput(",
-                        "One evaluator call must contain exactly one check"
-                )
-                .doesNotContain("grouped call", "combined prompt");
+                ".sorted(Comparator.comparing(EvaluatorBinding::evaluatorCode))",
+                "\"evaluator-version:\" + binding.evaluatorVersionId()",
+                "+ \":\" + binding.evaluatorVersion()",
+                "calls.add(new ConfigurableEvaluatorTaskInput(",
+                "One evaluator call must contain exactly one check"
+            )
+            .doesNotContain("grouped call", "combined prompt");
         assertThat(planner).contains(
-                "canonicalEvaluatorInputs(",
-                "MAX_CONFIGURABLE_EVALUATOR_CALLS_PER_ROW",
-                "StageDependency.CONFIGURABLE_EVALUATOR_CHECK"
+            "canonicalEvaluatorInputs(",
+            "MAX_CONFIGURABLE_EVALUATOR_CALLS_PER_ROW",
+            "StageDependency.CONFIGURABLE_EVALUATOR_CHECK"
         );
         assertThat(executor).contains(
-                        "Flux.range(0, materialized.stagePlan().calls().size())",
-                        ".concatMap(index -> attempts.execute("
-                )
-                .doesNotContain(".flatMap(index -> attempts.execute(");
+                "Flux.range(0, materialized.stagePlan().calls().size())",
+                ".concatMap(index -> attempts.execute("
+            )
+            .doesNotContain(".flatMap(index -> attempts.execute(");
     }
 
     @Test
     void genericRuntimeAndMetadataUiCannotAddLegacyFamilyBranches()
-            throws IOException {
+        throws IOException {
         JsonNode inventory = inventory();
         List<Path> guardedPaths = new ArrayList<>();
         inventory.path("guardedRuntimePaths").forEach(node ->
-                guardedPaths.add(relativePath(node.asText())));
+            guardedPaths.add(relativePath(node.asText())));
         inventory.path("guardedFrontendPaths").forEach(node ->
-                guardedPaths.add(relativePath(node.asText())));
+            guardedPaths.add(relativePath(node.asText())));
         assertThat(guardedPaths).hasSizeGreaterThanOrEqualTo(8);
 
         guardedPaths.forEach(path -> assertThat(path)
-                .as("guarded configurable-runtime path")
-                .isRegularFile());
+            .as("guarded configurable-runtime path")
+            .isRegularFile());
         inventory.path("forbiddenPatterns").forEach(rule -> {
             String id = requiredText(rule, "id");
             Pattern pattern = Pattern.compile(
-                    requiredText(rule, "regex"),
-                    Pattern.MULTILINE | Pattern.UNICODE_CASE
+                requiredText(rule, "regex"),
+                Pattern.MULTILINE | Pattern.UNICODE_CASE
             );
             guardedPaths.forEach(path -> {
                 String source;
@@ -250,94 +250,336 @@ class PushConfigurableEvaluatorArchitectureTest {
                     throw new AssertionError(error);
                 }
                 assertThat(pattern.matcher(source).find())
-                        .as("forbidden %s in %s", id, path)
-                        .isFalse();
+                    .as("forbidden %s in %s", id, path)
+                    .isFalse();
             });
         });
 
         String profileWorkspace = read(Path.of(
-                "src/main/resources/frontend/src/features/push-quality/"
-                        + "PushProfileWorkspace.tsx"
+            "src/main/resources/frontend/src/features/push-quality/"
+                + "PushProfileWorkspace.tsx"
         ));
         String libraryWorkspace = read(Path.of(
-                "src/main/resources/frontend/src/features/push-quality/"
-                        + "PushEvaluatorLibraryWorkspace.tsx"
+            "src/main/resources/frontend/src/features/push-quality/"
+                + "PushEvaluatorLibraryWorkspace.tsx"
         ));
         assertThat(profileWorkspace).contains(
-                        "listPushEvaluators(projectId",
-                        "form.evaluatorBindings.map(binding =>",
-                        "evaluator.versionRef.evaluatorVersionId",
-                        "evaluator.familyCode"
-                )
-                .doesNotContain("const CHECK_TYPES", "TOV_");
+                "listPushEvaluators(projectId",
+                "form.evaluatorBindings.map(binding =>",
+                "evaluator.versionRef.evaluatorVersionId",
+                "evaluator.familyCode"
+            )
+            .doesNotContain("const CHECK_TYPES", "TOV_");
         assertThat(libraryWorkspace).contains(
-                        "catalog.data?.items",
-                        "catalog.data?.facets.families",
-                        "catalog.data?.facets.mechanisms"
-                )
-                .doesNotContain("const TOV", "TOV_");
+                "catalog.data?.items",
+                "catalog.data?.facets.families",
+                "catalog.data?.facets.mechanisms"
+            )
+            .doesNotContain("const TOV", "TOV_");
     }
 
     @Test
     void retiredStandaloneProfileScreenAndToneOfVoiceCssCannotReturn()
-            throws IOException {
+        throws IOException {
         Path frontend = Path.of(
-                "src/main/resources/frontend/src/features/push-quality"
+            "src/main/resources/frontend/src/features/push-quality"
         );
         Path standaloneScreen = frontend.resolve(
-                "PushProfileVersionDetail.tsx"
+            "PushProfileVersionDetail.tsx"
         );
         Path standaloneStyles = frontend.resolve(
-                "PushProfileBuilderWorkspace.module.css"
+            "PushProfileBuilderWorkspace.module.css"
         );
 
         assertThat(standaloneScreen)
-                .as("retired standalone fixed-form profile screen")
-                .doesNotExist();
+            .as("retired standalone fixed-form profile screen")
+            .doesNotExist();
         assertThat(standaloneStyles)
-                .as("styles reachable only from the retired screen")
-                .doesNotExist();
+            .as("styles reachable only from the retired screen")
+            .doesNotExist();
 
         String main = read(Path.of(
-                "src/main/resources/frontend/src/main.tsx"
+            "src/main/resources/frontend/src/main.tsx"
         ));
         String lazyPages = read(Path.of(
-                "src/main/resources/frontend/src/routing/lazyPages.ts"
+            "src/main/resources/frontend/src/routing/lazyPages.ts"
         ));
         String profilePage = read(frontend.resolve(
-                "PushProfileBuilderPage.tsx"
+            "PushProfileBuilderPage.tsx"
         ));
         assertThat(main).contains(
-                "path: '/ai-agent-testing/push-quality/profiles', "
-                        + "PageComponent: PushProfileBuilderPage"
+            "path: '/ai-agent-testing/push-quality/profiles', "
+                + "PageComponent: PushProfileBuilderPage"
         );
         assertThat(lazyPages).contains(
-                "import('../features/push-quality/PushProfileBuilderPage')"
+            "import('../features/push-quality/PushProfileBuilderPage')"
         );
         assertThat(profilePage)
-                .contains(
-                        "import { PushProfileWorkspace } "
-                                + "from './PushProfileWorkspace'",
-                        "<PushProfileWorkspace />"
-                )
-                .doesNotContain(
-                        "./PushProfileVersionDetail",
-                        "./PushProfileBuilderWorkspace.module.css"
-                );
+            .contains(
+                "import { PushProfileWorkspace } "
+                    + "from './PushProfileWorkspace'",
+                "<PushProfileWorkspace />"
+            )
+            .doesNotContain(
+                "./PushProfileVersionDetail",
+                "./PushProfileBuilderWorkspace.module.css"
+            );
 
         try (var paths = Files.walk(frontend)) {
             for (Path css : paths
-                    .filter(Files::isRegularFile)
-                    .filter(path -> path.getFileName().toString()
-                            .endsWith(".module.css"))
-                    .toList()) {
+                .filter(Files::isRegularFile)
+                .filter(path -> path.getFileName().toString()
+                    .endsWith(".module.css"))
+                .toList()) {
                 assertThat(read(css))
-                        .as("family-agnostic profile CSS in %s", css)
-                        .doesNotContainPattern(
-                                "(?m)\\.toneOfVoice[A-Za-z0-9_-]*\\b"
-                        );
+                    .as("family-agnostic profile CSS in %s", css)
+                    .doesNotContainPattern(
+                        "(?m)\\.toneOfVoice[A-Za-z0-9_-]*\\b"
+                    );
             }
         }
+    }
+
+    @Test
+    void evaluatorBusinessPromptsComeOnlyFromDatabaseTemplateVersions()
+        throws IOException {
+        Path application = Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/application"
+        );
+        Path domain = Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/domain"
+        );
+        Path resources = Path.of(
+            "src/main/resources/pushquality/evaluators"
+        );
+        Path tests = Path.of(
+            "src/test/java/com/svedentsov/qa/pushquality"
+        );
+
+        assertThat(tests.resolve(
+            "PushEvaluatorTemplateTestFixtures.java"
+        )).doesNotExist();
+        assertThat(tests.resolve(
+            "domain/PushEvaluatorPromptCompilerFixture.java"
+        )).doesNotExist();
+        try (var paths = Files.walk(tests)) {
+            for (Path fixture : paths
+                .filter(Files::isRegularFile)
+                .filter(path -> path.getFileName().toString()
+                    .contains("Fixture"))
+                .toList()) {
+                assertThat(fixture.getFileName().toString())
+                    .as("prompt/template fixture class %s", fixture)
+                    .doesNotMatch(
+                        "(?i).*(prompt|template).*fixture.*\\.java"
+                    );
+                assertThat(read(fixture))
+                    .as("fixture must not own evaluator prompt data %s", fixture)
+                    .doesNotContain(
+                        "new RendererConfiguration(",
+                        "PushEvaluatorTemplateContracts.RendererConfiguration"
+                    );
+            }
+        }
+
+        assertThat(application.resolve(
+            "PushSemanticRulePromptCardRegistry.java"
+        )).doesNotExist();
+        assertThat(application.resolve(
+            "PushEvaluatorSeedCatalog.java"
+        )).doesNotExist();
+        assertThat(application.resolve(
+            "PushEvaluatorPolicyRegistry.java"
+        )).doesNotExist();
+        List.of(
+            "PushRowSemanticInitialEvaluationService.java",
+            "PushSemanticInitialStageOrchestrator.java",
+            "PushSemanticVerificationStageOrchestrator.java",
+            "PushSemanticRemediationStageOrchestrator.java",
+            "PushRowSemanticInitialResultValidator.java",
+            "PushRowSemanticVerificationResultValidator.java",
+            "PushRowSemanticRemediationResultValidator.java",
+            "PushRowSemanticReductionService.java",
+            "PushRowSemanticFindingPersistenceService.java",
+            "PushRowSemanticCacheCoordinator.java",
+            "PushSemanticCandidateExtractor.java"
+        ).forEach(retired -> assertThat(application.resolve(retired))
+            .as("retired grouped semantic path %s", retired)
+            .doesNotExist());
+        assertThat(domain.resolve(
+            "PushSemanticRulePromptCardContracts.java"
+        )).doesNotExist();
+        assertThat(resources.resolve(
+            "evaluator-seed-catalog-ru-v1.json"
+        )).doesNotExist();
+        assertThat(resources.resolve(
+            "bootstrap/ru-v1/tov-policy-ru-RU-rollout-v1.json"
+        )).doesNotExist();
+        assertThat(resources.resolve(
+            "bootstrap/ru-v1/tov-source-clause-catalog-ru-v1.json"
+        )).doesNotExist();
+        assertThat(resources.resolve(
+            "bootstrap/ru-v1/tov-visible-text-clause-catalog-ru-v1.json"
+        )).doesNotExist();
+
+        String provisioner = read(application.resolve(
+            "PushEvaluatorSeedProvisioner.java"
+        ));
+        assertThat(application.resolve(
+            "PushProfilePromptCompiler.java"
+        )).doesNotExist();
+        String promptLint = read(application.resolve(
+            "PushEvaluatorPromptLintValidator.java"
+        ));
+        String promptEnvelope = read(application.resolve(
+            "PushSemanticPromptEnvelopeFactory.java"
+        ));
+        String requestFactory = read(application.resolve(
+            "PushSemanticProviderRequestFactory.java"
+        ));
+        String stagePlanner = read(application.resolve(
+            "PushSemanticStagePlanner.java"
+        ));
+        String stageAttemptExecutor = read(application.resolve(
+            "PushSemanticStageAttemptExecutor.java"
+        ));
+        String runtimeAgent = read(Path.of(
+            "src/main/java/com/svedentsov/qa/pushquality/agent/"
+                + "PushMessageSemanticEvaluatorAgent.java"
+        ));
+        String rubricRegistry = read(application.resolve(
+            "PushSemanticRubricRegistry.java"
+        ));
+        String taskContractRegistry = read(application.resolve(
+            "PushSemanticTaskContractRegistry.java"
+        ));
+        String rubricContracts = read(domain.resolve(
+            "PushSemanticRubricContracts.java"
+        ));
+        String renderer = read(application.resolve(
+            "PushEvaluatorTemplateRenderer.java"
+        ));
+        String templateStorageMigration = read(Path.of(
+            "src/main/resources/db/migration/"
+                + "V587__Create_database_managed_evaluator_templates.sql"
+        ));
+        String rendererConfigurationMigration = read(Path.of(
+            "src/main/resources/db/migration/"
+                + "V588__Version_evaluator_template_renderer_"
+                + "configuration.sql"
+        ));
+
+        assertThat(provisioner).contains(
+                "templates.listDefinitions()",
+                ".findProduction(",
+                "sourceTemplateVersionId"
+            )
+            .doesNotContain(
+                "PushSemanticRulePromptCardRegistry",
+                "PushEvaluatorSeedCatalog",
+                "builtInPrompt"
+            );
+        assertThat(promptLint)
+            .contains("Server-owned structural and security lint")
+            .doesNotContain(
+                "builtInPrompt",
+                "BUILT_IN_PROMPT_VERSION",
+                "TOV_",
+                "compiledPrompt(",
+                "profileSystemInstruction(",
+                "ProfileTaskInstruction"
+            );
+        assertThat(promptEnvelope)
+            .contains(
+                "ProfileTaskInstruction requiredInstruction",
+                "requiredInstruction.rawInstruction()",
+                "requiredInstruction.versionBinding()"
+            )
+            .doesNotContain(
+                "EXACT_STORED_PROMPT_REQUIRED",
+                "\"BUILT_IN\"",
+                "return create(stageAttemptRef, taskInput, null)",
+                "profileSystemInstruction("
+            );
+        assertThat(requestFactory).doesNotContain(
+            "return create(stageAttemptId, taskInput, null)",
+            "profileInstruction == null"
+        );
+        assertThat(stagePlanner)
+            .contains("promptEnvelopes.planningProjection(input)")
+            .doesNotContain("promptEnvelopes.create(attemptRef, input)");
+        assertThat(stageAttemptExecutor)
+            .contains("PushConfigurableEvaluatorExecutionContext.validAccess")
+            .doesNotContain("PushRowSemanticInitialEvaluationService");
+        assertThat(runtimeAgent)
+            .contains(
+                "Exact stored evaluator prompt is unavailable",
+                "profilePrompts != null",
+                "profileInstruction.versionBinding()"
+            )
+            .doesNotContain(
+                ".switchIfEmpty(Mono.defer(() ->",
+                "? access.versions().promptVersion()"
+            );
+        assertThat(rubricRegistry)
+            .contains(
+                "Prompt-free semantic contract registry",
+                "allowedOutputConcepts",
+                "COMMON_FORBIDDEN"
+            )
+            .doesNotContain(
+                "systemInstruction",
+                "rawPrompt",
+                "\"\"\"",
+                "Цель проверки",
+                "Верни только",
+                "Не додумывай"
+            );
+        assertThat(rubricContracts)
+            .contains(
+                "List<String> allowedOutputConcepts",
+                "List<ForbiddenCapability> forbiddenCapabilities",
+                "String rubricDigest"
+            )
+            .doesNotContain(
+                "String systemInstruction",
+                "String rawPrompt"
+            );
+        assertThat(taskContractRegistry)
+            .contains(
+                "ForbiddenCapability.TOOL_CALL",
+                "ForbiddenCapability.CHAIN_OF_THOUGHT",
+                "ForbiddenCapability.POLICY_LOOKUP",
+                "ForbiddenCapability.INVENTED_FACT"
+            )
+            .doesNotContain(
+                "systemInstruction()",
+                "toLowerCase(Locale"
+            );
+        assertThat(renderer)
+            .contains(
+                "content.rendererConfiguration()",
+                "substitute(configuration.promptTemplate(), values)"
+            )
+            .doesNotContain(
+                "Цель проверки",
+                "Решение при отсутствии обязательного контекста",
+                "Точный фрагмент",
+                "— Нет."
+            );
+        assertThat(templateStorageMigration).contains(
+            "CREATE TABLE push_evaluator_template_definitions",
+            "CREATE TABLE push_evaluator_template_versions",
+            "source_template_version_id"
+        );
+        assertThat(rendererConfigurationMigration).contains(
+            "push-evaluator-template-content-v2",
+            "rendererConfiguration",
+            "replacement_content_json",
+            "Historical v1 rows stay byte-for-byte unchanged"
+        ).doesNotContain(
+            "UPDATE push_evaluator_template_versions"
+        );
     }
 
     private static List<String> fieldNames(JsonNode object) {
@@ -365,7 +607,7 @@ class PushConfigurableEvaluatorArchitectureTest {
     private static Path relativePath(String value) {
         Path path = Path.of(value);
         assertThat(path.isAbsolute()).as("repository-relative path %s", value)
-                .isFalse();
+            .isFalse();
         assertThat(value).doesNotContain("\\");
         return path;
     }

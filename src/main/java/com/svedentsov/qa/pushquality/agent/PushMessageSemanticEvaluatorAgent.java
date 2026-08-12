@@ -6,59 +6,38 @@ import com.svedentsov.qa.agent.AgentLevel;
 import com.svedentsov.qa.agent.AgentMetadata;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.QaAgent;
-import com.svedentsov.qa.agent.orchestration.execution
-        .StepIdempotencyGuard;
-import com.svedentsov.qa.agent.orchestration.security
-        .WorkflowSecurityContextKeys;
+import com.svedentsov.qa.agent.orchestration.execution.StepIdempotencyGuard;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContextKeys;
 import com.svedentsov.qa.pushquality.application.PrivateSemanticBatch;
-import com.svedentsov.qa.pushquality.application
-        .PushProfileRunPromptMaterialResolver;
+import com.svedentsov.qa.pushquality.application.PushProfileRunPromptMaterialResolver;
 import com.svedentsov.qa.pushquality.application.SemanticBudgetLedgerPort;
-import com.svedentsov.qa.pushquality.application.SemanticBudgetLedgerPort
-        .UsageTelemetry;
+import com.svedentsov.qa.pushquality.application.SemanticBudgetLedgerPort.UsageTelemetry;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchReadPort;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchService;
 import com.svedentsov.qa.pushquality.application.PushSemanticCacheEntry;
 import com.svedentsov.qa.pushquality.application.PushSemanticCacheService;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticEvaluationFingerprintFactory;
-import com.svedentsov.qa.pushquality.agent
-        .PushSemanticExecutionApprovalGuard.ExecutionAuthority;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticLlmRequestSecurityGuard.SecuredRequest;
+import com.svedentsov.qa.pushquality.application.PushSemanticEvaluationFingerprintFactory;
+import com.svedentsov.qa.pushquality.agent.PushSemanticExecutionApprovalGuard.ExecutionAuthority;
+import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityGuard.SecuredRequest;
 import com.svedentsov.qa.pushquality.application.PushSemanticOutputValidator;
 import com.svedentsov.qa.pushquality.application.PushSemanticLlmExchangePort;
 import com.svedentsov.qa.pushquality.application.PushSemanticProviderPort;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticProviderPort.ProviderCallException;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticProviderRequestFactory;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticProviderResponseGuard;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticProviderResponseGuard.GuardedStructuredOutput;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticProviderResponseGuard.ProviderUsageTelemetry;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticPromptEnvelopeFactory;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderPort.ProviderCallException;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderRequestFactory;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderResponseGuard;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderResponseGuard.GuardedStructuredOutput;
+import com.svedentsov.qa.pushquality.application.PushSemanticProviderResponseGuard.ProviderUsageTelemetry;
+import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory;
 import com.svedentsov.qa.pushquality.application.PushSemanticStageResultPort;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticStageResultPort.StageResultWriteResult;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticTaskOutputDecoder;
-import com.svedentsov.qa.pushquality.application
-        .ValidatedSemanticStageResultWrite;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .PushSemanticTaskOutput;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .CacheStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushSemanticCacheContracts
-        .FullEvaluationFingerprint;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageResultPort.StageResultWriteResult;
+import com.svedentsov.qa.pushquality.application.PushSemanticTaskOutputDecoder;
+import com.svedentsov.qa.pushquality.application.ValidatedSemanticStageResultWrite;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
+import com.svedentsov.qa.pushquality.domain.PushSemanticCacheContracts.FullEvaluationFingerprint;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.slf4j.Logger;
@@ -83,88 +62,88 @@ import java.util.UUID;
  */
 @Component
 @AgentMetadata(
-        name = PushMessageSemanticEvaluatorAgent.AGENT_NAME,
-        description = PushMessageSemanticEvaluatorAgent.DESCRIPTION,
-        level = AgentLevel.L3,
-        category = AgentCategory.ANALYTICS,
-        tags = {
-                "push-quality",
-                "semantic-evaluation",
-                "weak-model",
-                "bounded-candidates"
-        },
-        version = "1.1.0",
-        owner = "pushquality",
-        requiresApproval = true,
-        permissions = {
-                PushMessageSemanticEvaluatorAgent.EXECUTE_PERMISSION
-        },
-        tools = {},
-        readScopes = {
-                PushMessageSemanticEvaluatorAgent.BATCH_READ_SCOPE
-        },
-        writeScopes = {
-                PushMessageSemanticEvaluatorAgent.STAGE_WRITE_SCOPE
-        },
-        externalIntegrations = {
-                PushMessageSemanticEvaluatorAgent.LLM_INTEGRATION
-        },
-        riskLevel = "HIGH",
-        contractId = PushMessageSemanticEvaluatorAgent.INPUT_CONTRACT_ID
+    name = PushMessageSemanticEvaluatorAgent.AGENT_NAME,
+    description = PushMessageSemanticEvaluatorAgent.DESCRIPTION,
+    level = AgentLevel.L3,
+    category = AgentCategory.ANALYTICS,
+    tags = {
+        "push-quality",
+        "semantic-evaluation",
+        "weak-model",
+        "bounded-candidates"
+    },
+    version = "1.1.0",
+    owner = "pushquality",
+    requiresApproval = true,
+    permissions = {
+        PushMessageSemanticEvaluatorAgent.EXECUTE_PERMISSION
+    },
+    tools = {},
+    readScopes = {
+        PushMessageSemanticEvaluatorAgent.BATCH_READ_SCOPE
+    },
+    writeScopes = {
+        PushMessageSemanticEvaluatorAgent.STAGE_WRITE_SCOPE
+    },
+    externalIntegrations = {
+        PushMessageSemanticEvaluatorAgent.LLM_INTEGRATION
+    },
+    riskLevel = "HIGH",
+    contractId = PushMessageSemanticEvaluatorAgent.INPUT_CONTRACT_ID
 )
 public class PushMessageSemanticEvaluatorAgent implements QaAgent {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(
-            PushMessageSemanticEvaluatorAgent.class
+        PushMessageSemanticEvaluatorAgent.class
     );
 
     public static final String AGENT_NAME =
-            "push-message-semantic-evaluator";
+        "push-message-semantic-evaluator";
     public static final String DESCRIPTION =
-            "Executes one server-selected narrow push semantic task "
-                    + "and returns only untrusted bounded candidates.";
+        "Executes one server-selected narrow push semantic task "
+            + "and returns only untrusted bounded candidates.";
     public static final String EXECUTE_PERMISSION =
-            "PUSHQUALITY_SEMANTIC_EVALUATE";
+        "PUSHQUALITY_SEMANTIC_EVALUATE";
     public static final String BATCH_READ_SCOPE =
-            "PUSHQUALITY_SEMANTIC_BATCH_READ";
+        "PUSHQUALITY_SEMANTIC_BATCH_READ";
     public static final String STAGE_WRITE_SCOPE =
-            "PUSHQUALITY_SEMANTIC_STAGE_RESULTS_WRITE";
+        "PUSHQUALITY_SEMANTIC_STAGE_RESULTS_WRITE";
     public static final String LLM_INTEGRATION = "LLM_JUDGE";
     public static final String INPUT_CONTRACT_ID =
-            AGENT_NAME + "@context-v1";
+        AGENT_NAME + "@context-v1";
 
     private static final String SCHEMA_DIALECT =
-            "https://json-schema.org/draft/2020-12/schema";
+        "https://json-schema.org/draft/2020-12/schema";
     private static final String VERSION_PATTERN =
-            "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$";
+        "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$";
     private static final String SHA_256_PATTERN = "^[0-9a-f]{64}$";
     private static final List<String> REQUIRED_FIELDS = List.of(
-            "runId",
-            "projectId",
-            "semanticBatchId",
-            "semanticTaskType",
-            "evaluationSubjectType",
-            "evaluationSubjectId",
-            "evaluationProfileVersion",
-            "configFingerprint",
-            PushSemanticExecutionApprovalGuard
-                    .SEMANTIC_CACHE_POLICY_KEY
+        "runId",
+        "projectId",
+        "semanticBatchId",
+        "semanticTaskType",
+        "evaluationSubjectType",
+        "evaluationSubjectId",
+        "evaluationProfileVersion",
+        "configFingerprint",
+        PushSemanticExecutionApprovalGuard
+            .SEMANTIC_CACHE_POLICY_KEY
     );
     private static final Set<String> BUSINESS_FIELDS =
-            Set.copyOf(REQUIRED_FIELDS);
+        Set.copyOf(REQUIRED_FIELDS);
     private static final Set<String> SERVER_ENVELOPE_FIELDS = Set.of(
-            "mode",
-            PushSemanticExecutionApprovalGuard.APPROVAL_ID_KEY,
-            StepIdempotencyGuard.IDEMPOTENCY_KEY,
-            StepIdempotencyGuard.WORKFLOW_STEP_IDEMPOTENCY_KEY,
-            "workflowStepId",
-            WorkflowSecurityContextKeys.REQUEST_IDENTITY,
-            WorkflowSecurityContextKeys.AUTHORIZED_PROJECT_IDS,
-            WorkflowSecurityContextKeys.AUTHORIZED_READ_SCOPES,
-            WorkflowSecurityContextKeys.AUTHORIZED_WRITE_SCOPES
+        "mode",
+        PushSemanticExecutionApprovalGuard.APPROVAL_ID_KEY,
+        StepIdempotencyGuard.IDEMPOTENCY_KEY,
+        StepIdempotencyGuard.WORKFLOW_STEP_IDEMPOTENCY_KEY,
+        "workflowStepId",
+        WorkflowSecurityContextKeys.REQUEST_IDENTITY,
+        WorkflowSecurityContextKeys.AUTHORIZED_PROJECT_IDS,
+        WorkflowSecurityContextKeys.AUTHORIZED_READ_SCOPES,
+        WorkflowSecurityContextKeys.AUTHORIZED_WRITE_SCOPES
     );
     private static final Map<String, Object> INPUT_SCHEMA =
-            createInputSchema();
+        createInputSchema();
 
     private final PushSemanticBatchService batches;
     private final PushSemanticExecutionApprovalGuard approvals;
@@ -187,39 +166,39 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
      */
     public PushMessageSemanticEvaluatorAgent() {
         this(
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                PushSemanticLlmExchangePort.noOp()
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            PushSemanticLlmExchangePort.noOp()
         );
     }
 
     @Autowired
     public PushMessageSemanticEvaluatorAgent(
-            PushSemanticBatchService batches,
-            PushSemanticExecutionApprovalGuard approvals,
-            PushSemanticBatchReadPort batchReader,
-            PushSemanticProviderRequestFactory requests,
-            PushSemanticProviderPort provider,
-            PushSemanticProviderResponseGuard responses,
-            PushSemanticTaskOutputDecoder decoder,
-            PushSemanticOutputValidator outputValidator,
-            PushSemanticStageResultPort stageResults,
-            PushSemanticCacheService semanticCache,
-            PushSemanticEvaluationFingerprintFactory fingerprints,
-            SemanticBudgetLedgerPort budgets,
-            PushProfileRunPromptMaterialResolver profilePrompts,
-            PushSemanticLlmExchangePort llmExchanges
+        PushSemanticBatchService batches,
+        PushSemanticExecutionApprovalGuard approvals,
+        PushSemanticBatchReadPort batchReader,
+        PushSemanticProviderRequestFactory requests,
+        PushSemanticProviderPort provider,
+        PushSemanticProviderResponseGuard responses,
+        PushSemanticTaskOutputDecoder decoder,
+        PushSemanticOutputValidator outputValidator,
+        PushSemanticStageResultPort stageResults,
+        PushSemanticCacheService semanticCache,
+        PushSemanticEvaluationFingerprintFactory fingerprints,
+        SemanticBudgetLedgerPort budgets,
+        PushProfileRunPromptMaterialResolver profilePrompts,
+        PushSemanticLlmExchangePort llmExchanges
     ) {
         this.batches = batches;
         this.approvals = approvals;
@@ -235,73 +214,73 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         this.budgets = budgets;
         this.profilePrompts = profilePrompts;
         this.llmExchanges = Objects.requireNonNull(
-                llmExchanges,
-                "llmExchanges"
+            llmExchanges,
+            "llmExchanges"
         );
     }
 
     public PushMessageSemanticEvaluatorAgent(
-            PushSemanticBatchService batches,
-            PushSemanticExecutionApprovalGuard approvals,
-            PushSemanticBatchReadPort batchReader,
-            PushSemanticProviderRequestFactory requests,
-            PushSemanticProviderPort provider,
-            PushSemanticProviderResponseGuard responses,
-            PushSemanticTaskOutputDecoder decoder,
-            PushSemanticOutputValidator outputValidator,
-            PushSemanticStageResultPort stageResults,
-            PushSemanticCacheService semanticCache,
-            PushSemanticEvaluationFingerprintFactory fingerprints,
-            SemanticBudgetLedgerPort budgets
+        PushSemanticBatchService batches,
+        PushSemanticExecutionApprovalGuard approvals,
+        PushSemanticBatchReadPort batchReader,
+        PushSemanticProviderRequestFactory requests,
+        PushSemanticProviderPort provider,
+        PushSemanticProviderResponseGuard responses,
+        PushSemanticTaskOutputDecoder decoder,
+        PushSemanticOutputValidator outputValidator,
+        PushSemanticStageResultPort stageResults,
+        PushSemanticCacheService semanticCache,
+        PushSemanticEvaluationFingerprintFactory fingerprints,
+        SemanticBudgetLedgerPort budgets
     ) {
         this(
-                batches,
-                approvals,
-                batchReader,
-                requests,
-                provider,
-                responses,
-                decoder,
-                outputValidator,
-                stageResults,
-                semanticCache,
-                fingerprints,
-                budgets,
-                null,
-                PushSemanticLlmExchangePort.noOp()
+            batches,
+            approvals,
+            batchReader,
+            requests,
+            provider,
+            responses,
+            decoder,
+            outputValidator,
+            stageResults,
+            semanticCache,
+            fingerprints,
+            budgets,
+            null,
+            PushSemanticLlmExchangePort.noOp()
         );
     }
 
     public PushMessageSemanticEvaluatorAgent(
-            PushSemanticBatchService batches,
-            PushSemanticExecutionApprovalGuard approvals,
-            PushSemanticBatchReadPort batchReader,
-            PushSemanticProviderRequestFactory requests,
-            PushSemanticProviderPort provider,
-            PushSemanticProviderResponseGuard responses,
-            PushSemanticTaskOutputDecoder decoder,
-            PushSemanticOutputValidator outputValidator,
-            PushSemanticStageResultPort stageResults,
-            PushSemanticCacheService semanticCache,
-            PushSemanticEvaluationFingerprintFactory fingerprints,
-            SemanticBudgetLedgerPort budgets,
-            PushProfileRunPromptMaterialResolver profilePrompts
+        PushSemanticBatchService batches,
+        PushSemanticExecutionApprovalGuard approvals,
+        PushSemanticBatchReadPort batchReader,
+        PushSemanticProviderRequestFactory requests,
+        PushSemanticProviderPort provider,
+        PushSemanticProviderResponseGuard responses,
+        PushSemanticTaskOutputDecoder decoder,
+        PushSemanticOutputValidator outputValidator,
+        PushSemanticStageResultPort stageResults,
+        PushSemanticCacheService semanticCache,
+        PushSemanticEvaluationFingerprintFactory fingerprints,
+        SemanticBudgetLedgerPort budgets,
+        PushProfileRunPromptMaterialResolver profilePrompts
     ) {
         this(
-                batches,
-                approvals,
-                batchReader,
-                requests,
-                provider,
-                responses,
-                decoder,
-                outputValidator,
-                stageResults,
-                semanticCache,
-                fingerprints,
-                budgets,
-                profilePrompts,
-                PushSemanticLlmExchangePort.noOp()
+            batches,
+            approvals,
+            batchReader,
+            requests,
+            provider,
+            responses,
+            decoder,
+            outputValidator,
+            stageResults,
+            semanticCache,
+            fingerprints,
+            budgets,
+            profilePrompts,
+            PushSemanticLlmExchangePort.noOp()
         );
     }
 
@@ -327,7 +306,7 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         }
         Map<String, Object> payload = context.payload();
         if (!payload.keySet().stream().allMatch(
-                PushMessageSemanticEvaluatorAgent::isAllowedContextKey
+            PushMessageSemanticEvaluatorAgent::isAllowedContextKey
         )) {
             return false;
         }
@@ -335,61 +314,61 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         String projectId = canonicalUuid(payload.get("projectId"));
         String batchId = canonicalUuid(payload.get("semanticBatchId"));
         String subjectId = canonicalUuid(
-                payload.get("evaluationSubjectId")
+            payload.get("evaluationSubjectId")
         );
         String taskType = exactText(payload.get("semanticTaskType"));
         String subjectType = exactText(
-                payload.get("evaluationSubjectType")
+            payload.get("evaluationSubjectType")
         );
         String profileVersion = exactText(
-                payload.get("evaluationProfileVersion")
+            payload.get("evaluationProfileVersion")
         );
         String configFingerprint = exactText(
-                payload.get("configFingerprint")
+            payload.get("configFingerprint")
         );
         String cachePolicy = exactText(payload.get(
-                PushSemanticExecutionApprovalGuard
-                        .SEMANTIC_CACHE_POLICY_KEY
+            PushSemanticExecutionApprovalGuard
+                .SEMANTIC_CACHE_POLICY_KEY
         ));
         String approvalId = payload.containsKey(
-                PushSemanticExecutionApprovalGuard.APPROVAL_ID_KEY
+            PushSemanticExecutionApprovalGuard.APPROVAL_ID_KEY
         )
-                ? canonicalUuid(payload.get(
-                PushSemanticExecutionApprovalGuard.APPROVAL_ID_KEY
+            ? canonicalUuid(payload.get(
+            PushSemanticExecutionApprovalGuard.APPROVAL_ID_KEY
         ))
-                : null;
+            : null;
         if (runId == null
-                || projectId == null
-                || batchId == null
-                || subjectId == null
-                || !validTaskType(taskType)
-                || !validSubjectType(subjectType)
-                || profileVersion == null
-                || !profileVersion.matches(VERSION_PATTERN)
-                || configFingerprint == null
-                || !configFingerprint.matches(SHA_256_PATTERN)
-                || !validCachePolicy(cachePolicy)
-                || payload.containsKey(
-                PushSemanticExecutionApprovalGuard.APPROVAL_ID_KEY
+            || projectId == null
+            || batchId == null
+            || subjectId == null
+            || !validTaskType(taskType)
+            || !validSubjectType(subjectType)
+            || profileVersion == null
+            || !profileVersion.matches(VERSION_PATTERN)
+            || configFingerprint == null
+            || !configFingerprint.matches(SHA_256_PATTERN)
+            || !validCachePolicy(cachePolicy)
+            || payload.containsKey(
+            PushSemanticExecutionApprovalGuard.APPROVAL_ID_KEY
         ) && approvalId == null) {
             return false;
         }
         return !"BATCH_RUN".equals(subjectType)
-                || runId.equals(subjectId);
+            || runId.equals(subjectId);
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         if (!canHandle(context)) {
             return Mono.just(failure(
-                    "SEMANTIC_AGENT_CONTEXT_INVALID",
-                    false
+                "SEMANTIC_AGENT_CONTEXT_INVALID",
+                false
             ));
         }
         if (!runtimeAvailable()) {
             return Mono.just(failure(
-                    "SEMANTIC_EXECUTION_GUARD_UNAVAILABLE",
-                    false
+                "SEMANTIC_EXECUTION_GUARD_UNAVAILABLE",
+                false
             ));
         }
         ContextReference reference;
@@ -397,255 +376,254 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
             reference = ContextReference.from(context);
         } catch (IllegalArgumentException exception) {
             return Mono.just(failure(
-                    "SEMANTIC_AGENT_CONTEXT_INVALID",
-                    false
+                "SEMANTIC_AGENT_CONTEXT_INVALID",
+                false
             ));
         }
         return batches.loadBatchAccess(
-                        reference.projectId(),
-                        reference.semanticBatchId()
+                reference.projectId(),
+                reference.semanticBatchId()
+            )
+            .map(access -> requireBinding(reference, access))
+            .flatMap(access -> approvals.reauthorize(
+                context,
+                access
+            ))
+            .flatMap(authority -> batchReader.read(
+                    authority.batchAccess()
                 )
-                .map(access -> requireBinding(reference, access))
-                .flatMap(access -> approvals.reauthorize(
-                        context,
-                        access
-                ))
-                .flatMap(authority -> batchReader.read(
-                                authority.batchAccess()
+                .flatMap(batch -> profileInstruction(
+                    authority.batchAccess(),
+                    batch
+                )
+                    .flatMap(instruction -> executeApproved(
+                        authority,
+                        batch,
+                        instruction
+                    ))
+                    .switchIfEmpty(Mono.error(
+                        new SemanticExecutionRejectedException(
+                            new IllegalStateException(
+                                "Exact stored evaluator prompt is unavailable"
+                            )
                         )
-                        .flatMap(batch -> profileInstruction(
-                                        authority.batchAccess(),
-                                        batch
-                                )
-                                .flatMap(instruction -> executeApproved(
-                                        authority,
-                                        batch,
-                                        instruction
-                                ))
-                                .switchIfEmpty(Mono.defer(() ->
-                                        executeApproved(
-                                                authority,
-                                                batch,
-                                                null
-                                        )))))
-                .map(PushMessageSemanticEvaluatorAgent::success)
-                .onErrorResume(error -> {
-                    LOGGER.warn(
-                            "Push semantic evaluation failed for task {}",
-                            reference.taskType(),
-                            error
-                    );
-                    return Mono.just(failure(error));
-                });
+                    ))))
+            .map(PushMessageSemanticEvaluatorAgent::success)
+            .onErrorResume(error -> {
+                LOGGER.warn(
+                    "Push semantic evaluation failed for task {}",
+                    reference.taskType(),
+                    error
+                );
+                return Mono.just(failure(error));
+            });
     }
 
     private Mono<ExecutionCompletion> executeApproved(
-            ExecutionAuthority authority,
-            PrivateSemanticBatch batch,
-            PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction
-                    profileInstruction
+        ExecutionAuthority authority,
+        PrivateSemanticBatch batch,
+        PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction
+            profileInstruction
     ) {
         UUID stageAttemptId = authority.semanticExecutionId();
         SecuredRequest securedRequest;
         FullEvaluationFingerprint fingerprint;
         try {
             securedRequest = requests.create(
-                    stageAttemptId,
-                    batch.taskInput(),
-                    profileInstruction
+                stageAttemptId,
+                batch.taskInput(),
+                profileInstruction
             );
             fingerprint = fingerprints.create(
-                    authority.batchAccess(),
-                    batch.taskInput()
+                authority.batchAccess(),
+                batch.taskInput()
             );
         } catch (RuntimeException exception) {
             return Mono.error(new SemanticExecutionRejectedException(
-                    exception
+                exception
             ));
         }
         PushSemanticCacheService.CacheLookup lookup =
-                semanticCache.lookup(
-                        authority.semanticCachePolicy(),
-                        fingerprint
-                );
+            semanticCache.lookup(
+                authority.semanticCachePolicy(),
+                fingerprint
+            );
         if (lookup.status() == CacheStatus.REUSED) {
             return materializeCached(
-                    authority,
-                    stageAttemptId,
-                    batch,
-                    securedRequest,
-                    fingerprint,
-                    lookup.entry()
+                authority,
+                stageAttemptId,
+                batch,
+                securedRequest,
+                fingerprint,
+                lookup.entry()
             );
         }
         return provider.execute(securedRequest)
-                .flatMap(raw -> captureUsageAndInspect(
-                        stageAttemptId,
-                        securedRequest,
-                        raw
-                ))
-                .flatMap(inspected -> recordLlmExchange(
-                                authority,
-                                securedRequest,
-                                inspected.guarded().structuredOutput(),
-                                null,
-                                profileInstruction
-                        ).then(Mono.fromCallable(() -> decode(inspected))))
-                .map(decoded -> validateAndPrepare(
-                        authority,
-                        stageAttemptId,
-                        batch,
-                        decoded,
-                        securedRequest,
-                        fingerprint,
-                        lookup.status()
-                ))
-                .flatMap(prepared -> storePrepared(
-                        authority,
-                        securedRequest,
-                        prepared
-                ))
-                .onErrorResume(error -> recordLlmExchange(
-                                authority,
-                                securedRequest,
-                                null,
-                                "SEMANTIC_LLM_RESPONSE_UNAVAILABLE",
-                                profileInstruction
-                        )
-                        .onErrorResume(ignored -> Mono.empty())
-                        .then(Mono.error(error)));
+            .flatMap(raw -> captureUsageAndInspect(
+                stageAttemptId,
+                securedRequest,
+                raw
+            ))
+            .flatMap(inspected -> recordLlmExchange(
+                authority,
+                securedRequest,
+                inspected.guarded().structuredOutput(),
+                null,
+                profileInstruction
+            ).then(Mono.fromCallable(() -> decode(inspected))))
+            .map(decoded -> validateAndPrepare(
+                authority,
+                stageAttemptId,
+                batch,
+                decoded,
+                securedRequest,
+                fingerprint,
+                lookup.status()
+            ))
+            .flatMap(prepared -> storePrepared(
+                authority,
+                securedRequest,
+                prepared
+            ))
+            .onErrorResume(error -> recordLlmExchange(
+                authority,
+                securedRequest,
+                null,
+                "SEMANTIC_LLM_RESPONSE_UNAVAILABLE",
+                profileInstruction
+            )
+                .onErrorResume(ignored -> Mono.empty())
+                .then(Mono.error(error)));
     }
 
     private Mono<Void> recordLlmExchange(
-            ExecutionAuthority authority,
-            SecuredRequest request,
-            String responseText,
-            String unavailableReason,
-            PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction
-                    profileInstruction
+        ExecutionAuthority authority,
+        SecuredRequest request,
+        String responseText,
+        String unavailableReason,
+        PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction
+            profileInstruction
     ) {
         PushSemanticBatchAccess access = authority.batchAccess();
         return llmExchanges.record(new PushSemanticLlmExchangePort.Exchange(
-                authority.semanticExecutionId(),
-                access.projectId(),
-                access.runId(),
-                access.semanticBatchId(),
-                access.taskType().name(),
-                request.requestOptions().modelName(),
-                profileInstruction == null
-                        ? access.versions().promptVersion()
-                        : profileInstruction.versionBinding(),
-                PushSemanticLlmExchangePort.visibleRequest(request),
-                responseText,
-                unavailableReason
+            authority.semanticExecutionId(),
+            access.projectId(),
+            access.runId(),
+            access.semanticBatchId(),
+            access.taskType().name(),
+            request.requestOptions().modelName(),
+            profileInstruction.versionBinding(),
+            PushSemanticLlmExchangePort.visibleRequest(request),
+            responseText,
+            unavailableReason
         ));
     }
 
     private Mono<PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction>
     profileInstruction(
-            PushSemanticBatchAccess access,
-            PrivateSemanticBatch batch
+        PushSemanticBatchAccess access,
+        PrivateSemanticBatch batch
     ) {
         return profilePrompts == null
-                ? Mono.empty()
-                : profilePrompts.resolve(access, batch);
+            ? Mono.empty()
+            : profilePrompts.resolve(access, batch);
     }
 
     private Mono<ExecutionCompletion> materializeCached(
-            ExecutionAuthority authority,
-            UUID stageAttemptId,
-            PrivateSemanticBatch batch,
-            SecuredRequest securedRequest,
-            FullEvaluationFingerprint fingerprint,
-            PushSemanticCacheEntry entry
+        ExecutionAuthority authority,
+        UUID stageAttemptId,
+        PrivateSemanticBatch batch,
+        SecuredRequest securedRequest,
+        FullEvaluationFingerprint fingerprint,
+        PushSemanticCacheEntry entry
     ) {
         PreparedStageResult prepared;
         try {
             if (entry == null
-                    || !fingerprint.equals(
-                    entry.evaluationFingerprint()
+                || !fingerprint.equals(
+                entry.evaluationFingerprint()
             )) {
                 throw new IllegalArgumentException(
-                        "semantic cache entry binding is invalid"
+                    "semantic cache entry binding is invalid"
                 );
             }
             PushSemanticTaskOutput output = outputValidator.validate(
-                    authority.batchAccess(),
-                    batch.taskInput(),
-                    entry.output()
+                authority.batchAccess(),
+                batch.taskInput(),
+                entry.output()
             ).output();
             ValidatedSemanticStageResultWrite write =
-                    batches.validateStageResult(
-                            authority.batchAccess(),
-                            authority.semanticExecutionId(),
-                            stageAttemptId,
-                            output
-                    );
+                batches.validateStageResult(
+                    authority.batchAccess(),
+                    authority.semanticExecutionId(),
+                    stageAttemptId,
+                    output
+                );
             prepared = new PreparedStageResult(
-                    write,
-                    CacheStatus.REUSED,
-                    fingerprint.digest(),
-                    entry.validationReceipt()
-                            .sourceSecuredRequestDigest(),
-                    entry.validationReceipt()
-                            .sourceProviderOutputDigest(),
-                    entry.validationReceipt()
-                            .sourceProviderReasoningDiscarded(),
-                    0,
-                    0,
-                    false,
-                    entry.sourceExecutionRef(),
-                    entry.sourceStageAttemptRef()
+                write,
+                CacheStatus.REUSED,
+                fingerprint.digest(),
+                entry.validationReceipt()
+                    .sourceSecuredRequestDigest(),
+                entry.validationReceipt()
+                    .sourceProviderOutputDigest(),
+                entry.validationReceipt()
+                    .sourceProviderReasoningDiscarded(),
+                0,
+                0,
+                false,
+                entry.sourceExecutionRef(),
+                entry.sourceStageAttemptRef()
             );
         } catch (RuntimeException exception) {
             return Mono.error(new SemanticOutputRejectedException(
-                    exception
+                exception
             ));
         }
         return storePrepared(
-                authority,
-                securedRequest,
-                prepared
+            authority,
+            securedRequest,
+            prepared
         );
     }
 
     private Mono<InspectedProviderOutput> captureUsageAndInspect(
-            UUID stageAttemptId,
-            SecuredRequest request,
-            String rawProviderEnvelope
+        UUID stageAttemptId,
+        SecuredRequest request,
+        String rawProviderEnvelope
     ) {
         ProviderUsageTelemetry usage = responses.captureUsage(
-                rawProviderEnvelope
+            rawProviderEnvelope
         );
         Mono<Void> persistence = usage.confirmed()
-                ? budgets.recordUsage(new UsageTelemetry(
-                        stageAttemptId,
-                        usage.inputTokens(),
-                        usage.outputTokens()
-                )).then()
-                .onErrorMap(error ->
+            ? budgets.recordUsage(new UsageTelemetry(
+                stageAttemptId,
+                usage.inputTokens(),
+                usage.outputTokens()
+            )).then()
+            .onErrorMap(error ->
                         new SemanticUsagePersistenceException(
-                                error,
-                                usage
+                            error,
+                            usage
                         ))
-                : Mono.empty();
+            : Mono.empty();
         return persistence.then(Mono.fromCallable(() -> inspect(
-                request,
-                rawProviderEnvelope,
-                usage
+            request,
+            rawProviderEnvelope,
+            usage
         )));
     }
 
     private InspectedProviderOutput inspect(
-            SecuredRequest request,
-            String rawProviderEnvelope,
-            ProviderUsageTelemetry usage
+        SecuredRequest request,
+        String rawProviderEnvelope,
+        ProviderUsageTelemetry usage
     ) {
         GuardedStructuredOutput guarded;
         try {
             guarded = responses.inspectPinnedOllama(
-                    request,
-                    rawProviderEnvelope
+                request,
+                rawProviderEnvelope
             );
         } catch (RuntimeException exception) {
             throw new SemanticOutputRejectedException(exception, usage);
@@ -656,184 +634,184 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
     private DecodedProviderOutput decode(InspectedProviderOutput inspected) {
         try {
             PushSemanticTaskOutput output = decoder.decodeGuarded(
-                    inspected.guarded()
+                inspected.guarded()
             );
             return new DecodedProviderOutput(
-                    inspected.guarded(),
-                    output,
-                    inspected.usage()
+                inspected.guarded(),
+                output,
+                inspected.usage()
             );
         } catch (RuntimeException exception) {
             throw new SemanticOutputRejectedException(
-                    exception,
-                    inspected.usage()
+                exception,
+                inspected.usage()
             );
         }
     }
 
     private PreparedStageResult validateAndPrepare(
-            ExecutionAuthority authority,
-            UUID stageAttemptId,
-            PrivateSemanticBatch batch,
-            DecodedProviderOutput decoded,
-            SecuredRequest securedRequest,
-            FullEvaluationFingerprint fingerprint,
-            CacheStatus cacheStatus
+        ExecutionAuthority authority,
+        UUID stageAttemptId,
+        PrivateSemanticBatch batch,
+        DecodedProviderOutput decoded,
+        SecuredRequest securedRequest,
+        FullEvaluationFingerprint fingerprint,
+        CacheStatus cacheStatus
     ) {
         try {
             PushSemanticTaskOutput output = outputValidator.validate(
-                    authority.batchAccess(),
-                    batch.taskInput(),
-                    decoded.output()
+                authority.batchAccess(),
+                batch.taskInput(),
+                decoded.output()
             ).output();
             ValidatedSemanticStageResultWrite write =
-                    batches.validateStageResult(
-                            authority.batchAccess(),
-                            authority.semanticExecutionId(),
-                            stageAttemptId,
-                            output
-                    );
+                batches.validateStageResult(
+                    authority.batchAccess(),
+                    authority.semanticExecutionId(),
+                    stageAttemptId,
+                    output
+                );
             return new PreparedStageResult(
-                    write,
-                    cacheStatus,
-                    fingerprint.digest(),
-                    securedRequest.securedRequestDigest(),
-                    decoded.guarded().outputDigest(),
-                    decoded.guarded().providerReasoningDiscarded(),
-                    decoded.usage().inputTokens(),
-                    decoded.usage().outputTokens(),
-                    decoded.usage().confirmed(),
-                    null,
-                    null
+                write,
+                cacheStatus,
+                fingerprint.digest(),
+                securedRequest.securedRequestDigest(),
+                decoded.guarded().outputDigest(),
+                decoded.guarded().providerReasoningDiscarded(),
+                decoded.usage().inputTokens(),
+                decoded.usage().outputTokens(),
+                decoded.usage().confirmed(),
+                null,
+                null
             );
         } catch (RuntimeException exception) {
             throw new SemanticOutputRejectedException(
-                    exception,
-                    decoded.usage()
+                exception,
+                decoded.usage()
             );
         }
     }
 
     private Mono<ExecutionCompletion> storePrepared(
-            ExecutionAuthority authority,
-            SecuredRequest request,
-            PreparedStageResult prepared
+        ExecutionAuthority authority,
+        SecuredRequest request,
+        PreparedStageResult prepared
     ) {
         return Mono.defer(() -> stageResults.putIfAbsent(
-                        prepared.write()
-                ))
-                .map(result -> completion(
-                        authority,
-                        request,
-                        prepared,
-                        result
-                ))
-                .onErrorMap(
-                        error -> !(error
-                                instanceof SemanticStageWriteException),
-                        error -> new SemanticStageWriteException(
-                                error,
-                                prepared.inputTokens(),
-                                prepared.outputTokens(),
-                                prepared.usageConfirmed()
-                        )
-                );
+                prepared.write()
+            ))
+            .map(result -> completion(
+                authority,
+                request,
+                prepared,
+                result
+            ))
+            .onErrorMap(
+                error -> !(error
+                    instanceof SemanticStageWriteException),
+                error -> new SemanticStageWriteException(
+                    error,
+                    prepared.inputTokens(),
+                    prepared.outputTokens(),
+                    prepared.usageConfirmed()
+                )
+            );
     }
 
     private static ExecutionCompletion completion(
-            ExecutionAuthority authority,
-            SecuredRequest request,
-            PreparedStageResult prepared,
-            StageResultWriteResult result
+        ExecutionAuthority authority,
+        SecuredRequest request,
+        PreparedStageResult prepared,
+        StageResultWriteResult result
     ) {
         return new ExecutionCompletion(
-                authority.semanticExecutionId(),
-                authority.batchAccess().semanticBatchId(),
-                authority.batchAccess().taskType(),
-                result.stageResultId(),
-                result.outputFingerprint(),
-                prepared.write().resultCount(),
-                result.replay(),
-                request.securedRequestDigest(),
-                prepared.sourceSecuredRequestDigest(),
-                prepared.providerOutputDigest(),
-                prepared.providerReasoningDiscarded(),
-                prepared.inputTokens(),
-                prepared.outputTokens(),
-                prepared.usageConfirmed(),
-                prepared.cacheStatus(),
-                prepared.evaluationFingerprint(),
-                prepared.cacheSourceExecutionId(),
-                prepared.cacheSourceStageAttemptId()
+            authority.semanticExecutionId(),
+            authority.batchAccess().semanticBatchId(),
+            authority.batchAccess().taskType(),
+            result.stageResultId(),
+            result.outputFingerprint(),
+            prepared.write().resultCount(),
+            result.replay(),
+            request.securedRequestDigest(),
+            prepared.sourceSecuredRequestDigest(),
+            prepared.providerOutputDigest(),
+            prepared.providerReasoningDiscarded(),
+            prepared.inputTokens(),
+            prepared.outputTokens(),
+            prepared.usageConfirmed(),
+            prepared.cacheStatus(),
+            prepared.evaluationFingerprint(),
+            prepared.cacheSourceExecutionId(),
+            prepared.cacheSourceStageAttemptId()
         );
     }
 
     private static AgentResult success(ExecutionCompletion completion) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put(
-                "semanticExecutionId",
-                completion.semanticExecutionId().toString()
+            "semanticExecutionId",
+            completion.semanticExecutionId().toString()
         );
         details.put(
-                "semanticBatchId",
-                completion.semanticBatchId().toString()
+            "semanticBatchId",
+            completion.semanticBatchId().toString()
         );
         details.put(
-                "semanticTaskType",
-                completion.taskType().name()
+            "semanticTaskType",
+            completion.taskType().name()
         );
         details.put(
-                "stageResultId",
-                completion.stageResultId().toString()
+            "stageResultId",
+            completion.stageResultId().toString()
         );
         details.put(
-                "outputFingerprint",
-                completion.outputFingerprint()
+            "outputFingerprint",
+            completion.outputFingerprint()
         );
         details.put("resultCount", completion.resultCount());
         details.put("replay", completion.replay());
         details.put(
-                "securedRequestDigest",
-                completion.securedRequestDigest()
+            "securedRequestDigest",
+            completion.securedRequestDigest()
         );
         details.put(
-                "providerOutputDigest",
-                completion.providerOutputDigest()
+            "providerOutputDigest",
+            completion.providerOutputDigest()
         );
         details.put(
-                "providerReasoningDiscarded",
-                completion.providerReasoningDiscarded()
+            "providerReasoningDiscarded",
+            completion.providerReasoningDiscarded()
         );
         details.put("inputTokens", completion.inputTokens());
         details.put("outputTokens", completion.outputTokens());
         details.put("usageConfirmed", completion.usageConfirmed());
         details.put(
-                "sourceSecuredRequestDigest",
-                completion.sourceSecuredRequestDigest()
+            "sourceSecuredRequestDigest",
+            completion.sourceSecuredRequestDigest()
         );
         details.put("cacheStatus", completion.cacheStatus().name());
         details.put(
-                "evaluationFingerprint",
-                completion.evaluationFingerprint()
+            "evaluationFingerprint",
+            completion.evaluationFingerprint()
         );
         details.put(
-                "cacheSourceExecutionId",
-                completion.cacheSourceExecutionId() == null
-                        ? null
-                        : completion.cacheSourceExecutionId().toString()
+            "cacheSourceExecutionId",
+            completion.cacheSourceExecutionId() == null
+                ? null
+                : completion.cacheSourceExecutionId().toString()
         );
         details.put(
-                "cacheSourceStageAttemptId",
-                completion.cacheSourceStageAttemptId() == null
-                        ? null
-                        : completion.cacheSourceStageAttemptId()
-                        .toString()
+            "cacheSourceStageAttemptId",
+            completion.cacheSourceStageAttemptId() == null
+                ? null
+                : completion.cacheSourceStageAttemptId()
+                .toString()
         );
         return new AgentResult(
-                AGENT_NAME,
-                AgentResult.Status.SUCCESS,
-                "Semantic stage result validated and stored.",
-                details
+            AGENT_NAME,
+            AgentResult.Status.SUCCESS,
+            "Semantic stage result validated and stored.",
+            details
         );
     }
 
@@ -841,71 +819,71 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         if (error instanceof ProviderCallException providerFailure) {
             return switch (providerFailure.failure()) {
                 case TIMEOUT -> failure(
-                        "SEMANTIC_PROVIDER_TIMEOUT",
-                        true
+                    "SEMANTIC_PROVIDER_TIMEOUT",
+                    true
                 );
                 case RESPONSE_TOO_LARGE -> failure(
-                        "SEMANTIC_PROVIDER_RESPONSE_TOO_LARGE",
-                        false
+                    "SEMANTIC_PROVIDER_RESPONSE_TOO_LARGE",
+                    false
                 );
                 case UNAVAILABLE, HTTP_ERROR -> failure(
-                        "SEMANTIC_PROVIDER_UNAVAILABLE",
-                        true
+                    "SEMANTIC_PROVIDER_UNAVAILABLE",
+                    true
                 );
             };
         }
         if (error instanceof SemanticOutputRejectedException) {
             SemanticOutputRejectedException rejected =
-                    (SemanticOutputRejectedException) error;
+                (SemanticOutputRejectedException) error;
             return failure(
-                    rejected.failureCode(),
-                    false,
-                    rejected.inputTokens(),
-                    rejected.outputTokens(),
-                    rejected.usageConfirmed()
+                rejected.failureCode(),
+                false,
+                rejected.inputTokens(),
+                rejected.outputTokens(),
+                rejected.usageConfirmed()
             );
         }
         if (error instanceof SemanticStageWriteException rejected) {
             return failure(
-                    "SEMANTIC_STAGE_RESULT_WRITE_FAILED",
-                    true,
-                    rejected.inputTokens(),
-                    rejected.outputTokens(),
-                    rejected.usageConfirmed()
+                "SEMANTIC_STAGE_RESULT_WRITE_FAILED",
+                true,
+                rejected.inputTokens(),
+                rejected.outputTokens(),
+                rejected.usageConfirmed()
             );
         }
         if (error instanceof SemanticUsagePersistenceException rejected) {
             return failure(
-                    "SEMANTIC_USAGE_PERSISTENCE_FAILED",
-                    true,
-                    rejected.inputTokens(),
-                    rejected.outputTokens(),
-                    true
+                "SEMANTIC_USAGE_PERSISTENCE_FAILED",
+                true,
+                rejected.inputTokens(),
+                rejected.outputTokens(),
+                true
             );
         }
         return failure("SEMANTIC_EXECUTION_REJECTED", false);
     }
 
     private static AgentResult failure(
-            String failureCode,
-            boolean retryable
+        String failureCode,
+        boolean retryable
     ) {
         return failure(failureCode, retryable, 0, 0, false);
     }
 
     private static AgentResult failure(
-            String failureCode,
-            boolean retryable,
-            int inputTokens,
-            int outputTokens,
-            boolean usageConfirmed
+        String failureCode,
+        boolean retryable,
+        int inputTokens,
+        int outputTokens,
+        boolean usageConfirmed
     ) {
         if (inputTokens < 0
-                || outputTokens < 0
-                || !usageConfirmed
-                && (inputTokens != 0 || outputTokens != 0)) {
+            || outputTokens < 0
+            || !usageConfirmed
+            && (inputTokens != 0 || outputTokens != 0)) {
             throw new IllegalArgumentException(
-                    "semantic failure token usage is invalid"
+                "semantic failure token usage is invalid"
             );
         }
         Map<String, Object> details = new LinkedHashMap<>();
@@ -915,174 +893,175 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         details.put("inputTokens", inputTokens);
         details.put("outputTokens", outputTokens);
         return new AgentResult(
-                AGENT_NAME,
-                AgentResult.Status.FAILURE,
-                "Semantic evaluation did not produce a stage result.",
-                details
+            AGENT_NAME,
+            AgentResult.Status.FAILURE,
+            "Semantic evaluation did not produce a stage result.",
+            details
         );
     }
 
     private boolean runtimeAvailable() {
         return batches != null
-                && approvals != null
-                && batchReader != null
-                && requests != null
-                && provider != null
-                && responses != null
-                && decoder != null
-                && outputValidator != null
-                && stageResults != null
-                && semanticCache != null
-                && fingerprints != null
-                && budgets != null;
+            && approvals != null
+            && batchReader != null
+            && requests != null
+            && provider != null
+            && responses != null
+            && decoder != null
+            && outputValidator != null
+            && stageResults != null
+            && semanticCache != null
+            && fingerprints != null
+            && budgets != null
+            && profilePrompts != null;
     }
 
     private static PushSemanticBatchAccess requireBinding(
-            ContextReference reference,
-            PushSemanticBatchAccess access
+        ContextReference reference,
+        PushSemanticBatchAccess access
     ) {
         if (!reference.projectId().equals(access.projectId())
-                || !reference.runId().equals(access.runId())
-                || !reference.semanticBatchId().equals(
-                access.semanticBatchId()
+            || !reference.runId().equals(access.runId())
+            || !reference.semanticBatchId().equals(
+            access.semanticBatchId()
         )
-                || reference.taskType() != access.taskType()
-                || reference.subjectType()
-                != access.evaluationSubjectType()
-                || !reference.subjectId().equals(
-                access.evaluationSubjectId()
+            || reference.taskType() != access.taskType()
+            || reference.subjectType()
+            != access.evaluationSubjectType()
+            || !reference.subjectId().equals(
+            access.evaluationSubjectId()
         )
-                || !reference.profileVersion().equals(
-                access.versions().evaluationProfileVersion()
+            || !reference.profileVersion().equals(
+            access.versions().evaluationProfileVersion()
         )
-                || !reference.configFingerprint().equals(
-                access.configFingerprint()
+            || !reference.configFingerprint().equals(
+            access.configFingerprint()
         )) {
             throw new IllegalArgumentException(
-                    "semantic execution context does not match its batch"
+                "semantic execution context does not match its batch"
             );
         }
         return access;
     }
 
     private record ContextReference(
-            UUID projectId,
-            UUID runId,
-            UUID semanticBatchId,
-            SemanticTaskType taskType,
-            PushSemanticBatchAccess.EvaluationSubjectType subjectType,
-            UUID subjectId,
-            String profileVersion,
-            String configFingerprint
+        UUID projectId,
+        UUID runId,
+        UUID semanticBatchId,
+        SemanticTaskType taskType,
+        PushSemanticBatchAccess.EvaluationSubjectType subjectType,
+        UUID subjectId,
+        String profileVersion,
+        String configFingerprint
     ) {
 
         private static ContextReference from(AgentContext context) {
             Map<String, Object> payload = context.payload();
             return new ContextReference(
-                    UUID.fromString((String) payload.get("projectId")),
-                    UUID.fromString((String) payload.get("runId")),
-                    UUID.fromString(
-                            (String) payload.get("semanticBatchId")
-                    ),
-                    SemanticTaskType.valueOf(
-                            (String) payload.get("semanticTaskType")
-                    ),
-                    PushSemanticBatchAccess.EvaluationSubjectType
-                            .valueOf((String) payload.get(
-                                    "evaluationSubjectType"
-                            )),
-                    UUID.fromString(
-                            (String) payload.get("evaluationSubjectId")
-                    ),
-                    (String) payload.get("evaluationProfileVersion"),
-                    (String) payload.get("configFingerprint")
+                UUID.fromString((String) payload.get("projectId")),
+                UUID.fromString((String) payload.get("runId")),
+                UUID.fromString(
+                    (String) payload.get("semanticBatchId")
+                ),
+                SemanticTaskType.valueOf(
+                    (String) payload.get("semanticTaskType")
+                ),
+                PushSemanticBatchAccess.EvaluationSubjectType
+                    .valueOf((String) payload.get(
+                        "evaluationSubjectType"
+                    )),
+                UUID.fromString(
+                    (String) payload.get("evaluationSubjectId")
+                ),
+                (String) payload.get("evaluationProfileVersion"),
+                (String) payload.get("configFingerprint")
             );
         }
     }
 
     private record DecodedProviderOutput(
-            GuardedStructuredOutput guarded,
-            PushSemanticTaskOutput output,
-            ProviderUsageTelemetry usage
+        GuardedStructuredOutput guarded,
+        PushSemanticTaskOutput output,
+        ProviderUsageTelemetry usage
     ) {
     }
 
     private record InspectedProviderOutput(
-            GuardedStructuredOutput guarded,
-            ProviderUsageTelemetry usage
+        GuardedStructuredOutput guarded,
+        ProviderUsageTelemetry usage
     ) {
     }
 
     private record PreparedStageResult(
-            ValidatedSemanticStageResultWrite write,
-            CacheStatus cacheStatus,
-            String evaluationFingerprint,
-            String sourceSecuredRequestDigest,
-            String providerOutputDigest,
-            boolean providerReasoningDiscarded,
-            int inputTokens,
-            int outputTokens,
-            boolean usageConfirmed,
-            UUID cacheSourceExecutionId,
-            UUID cacheSourceStageAttemptId
+        ValidatedSemanticStageResultWrite write,
+        CacheStatus cacheStatus,
+        String evaluationFingerprint,
+        String sourceSecuredRequestDigest,
+        String providerOutputDigest,
+        boolean providerReasoningDiscarded,
+        int inputTokens,
+        int outputTokens,
+        boolean usageConfirmed,
+        UUID cacheSourceExecutionId,
+        UUID cacheSourceStageAttemptId
     ) {
 
         private PreparedStageResult {
             boolean reused = cacheStatus == CacheStatus.REUSED;
             if (write == null
-                    || cacheStatus == null
-                    || evaluationFingerprint == null
-                    || sourceSecuredRequestDigest == null
-                    || providerOutputDigest == null
-                    || inputTokens < 0
-                    || outputTokens < 0
-                    || !usageConfirmed
-                    && (inputTokens != 0 || outputTokens != 0)
-                    || (reused && (inputTokens != 0 || outputTokens != 0))
-                    || reused && usageConfirmed
-                    || reused != (cacheSourceExecutionId != null)
-                    || reused != (cacheSourceStageAttemptId != null)) {
+                || cacheStatus == null
+                || evaluationFingerprint == null
+                || sourceSecuredRequestDigest == null
+                || providerOutputDigest == null
+                || inputTokens < 0
+                || outputTokens < 0
+                || !usageConfirmed
+                && (inputTokens != 0 || outputTokens != 0)
+                || (reused && (inputTokens != 0 || outputTokens != 0))
+                || reused && usageConfirmed
+                || reused != (cacheSourceExecutionId != null)
+                || reused != (cacheSourceStageAttemptId != null)) {
                 throw new IllegalArgumentException(
-                        "semantic prepared result provenance is invalid"
+                    "semantic prepared result provenance is invalid"
                 );
             }
         }
     }
 
     private record ExecutionCompletion(
-            UUID semanticExecutionId,
-            UUID semanticBatchId,
-            SemanticTaskType taskType,
-            UUID stageResultId,
-            String outputFingerprint,
-            int resultCount,
-            boolean replay,
-            String securedRequestDigest,
-            String sourceSecuredRequestDigest,
-            String providerOutputDigest,
-            boolean providerReasoningDiscarded,
-            int inputTokens,
-            int outputTokens,
-            boolean usageConfirmed,
-            CacheStatus cacheStatus,
-            String evaluationFingerprint,
-            UUID cacheSourceExecutionId,
-            UUID cacheSourceStageAttemptId
+        UUID semanticExecutionId,
+        UUID semanticBatchId,
+        SemanticTaskType taskType,
+        UUID stageResultId,
+        String outputFingerprint,
+        int resultCount,
+        boolean replay,
+        String securedRequestDigest,
+        String sourceSecuredRequestDigest,
+        String providerOutputDigest,
+        boolean providerReasoningDiscarded,
+        int inputTokens,
+        int outputTokens,
+        boolean usageConfirmed,
+        CacheStatus cacheStatus,
+        String evaluationFingerprint,
+        UUID cacheSourceExecutionId,
+        UUID cacheSourceStageAttemptId
     ) {
     }
 
     private static final class SemanticExecutionRejectedException
-            extends RuntimeException {
+        extends RuntimeException {
 
         private SemanticExecutionRejectedException(
-                RuntimeException ignored
+            RuntimeException ignored
         ) {
             super("semantic execution contract rejected");
         }
     }
 
     private static final class SemanticOutputRejectedException
-            extends RuntimeException {
+        extends RuntimeException {
 
         private final String failureCode;
         private final int inputTokens;
@@ -1094,13 +1073,13 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         }
 
         private SemanticOutputRejectedException(
-                RuntimeException cause,
-                ProviderUsageTelemetry usage
+            RuntimeException cause,
+            ProviderUsageTelemetry usage
         ) {
             super("semantic provider output rejected", cause);
             this.failureCode = outputRejectionCode(cause);
             ProviderUsageTelemetry required = java.util.Objects
-                    .requireNonNull(usage, "usage");
+                .requireNonNull(usage, "usage");
             this.inputTokens = required.inputTokens();
             this.outputTokens = required.outputTokens();
             this.usageConfirmed = required.confirmed();
@@ -1123,42 +1102,42 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         }
 
         private static String outputRejectionCode(
-                RuntimeException cause
+            RuntimeException cause
         ) {
             if (cause instanceof PushSemanticProviderResponseGuard
-                    .ProviderResponseRejectedException rejected) {
+                .ProviderResponseRejectedException rejected) {
                 return "SEMANTIC_PROVIDER_RESPONSE_REJECTED_"
-                        + rejected.violation().name();
+                    + rejected.violation().name();
             }
             if (cause instanceof PushSemanticTaskOutputDecoder
-                    .DecodeRejectedException rejected) {
+                .DecodeRejectedException rejected) {
                 return "SEMANTIC_PROVIDER_OUTPUT_REJECTED_"
-                        + rejected.violation().name();
+                    + rejected.violation().name();
             }
             return "SEMANTIC_PROVIDER_OUTPUT_REJECTED_VALIDATION";
         }
     }
 
     private static final class SemanticStageWriteException
-            extends RuntimeException {
+        extends RuntimeException {
 
         private final int inputTokens;
         private final int outputTokens;
         private final boolean usageConfirmed;
 
         private SemanticStageWriteException(
-                Throwable ignored,
-                int inputTokens,
-                int outputTokens,
-                boolean usageConfirmed
+            Throwable ignored,
+            int inputTokens,
+            int outputTokens,
+            boolean usageConfirmed
         ) {
             super("semantic stage result write failed");
             if (inputTokens < 0
-                    || outputTokens < 0
-                    || !usageConfirmed
-                    && (inputTokens != 0 || outputTokens != 0)) {
+                || outputTokens < 0
+                || !usageConfirmed
+                && (inputTokens != 0 || outputTokens != 0)) {
                 throw new IllegalArgumentException(
-                        "semantic stage write token usage is invalid"
+                    "semantic stage write token usage is invalid"
                 );
             }
             this.inputTokens = inputTokens;
@@ -1180,21 +1159,21 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
     }
 
     private static final class SemanticUsagePersistenceException
-            extends RuntimeException {
+        extends RuntimeException {
 
         private final int inputTokens;
         private final int outputTokens;
 
         private SemanticUsagePersistenceException(
-                Throwable cause,
-                ProviderUsageTelemetry usage
+            Throwable cause,
+            ProviderUsageTelemetry usage
         ) {
             super("semantic usage persistence failed", cause);
             ProviderUsageTelemetry required = java.util.Objects
-                    .requireNonNull(usage, "usage");
+                .requireNonNull(usage, "usage");
             if (!required.confirmed()) {
                 throw new IllegalArgumentException(
-                        "only confirmed semantic usage can fail persistence"
+                    "only confirmed semantic usage can fail persistence"
                 );
             }
             this.inputTokens = required.inputTokens();
@@ -1213,94 +1192,94 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
     private static Map<String, Object> createInputSchema() {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("runId", uuidReference(
-                "Immutable evaluation run reference."
+            "Immutable evaluation run reference."
         ));
         properties.put("projectId", uuidReference(
-                "Authorized project reference."
+            "Authorized project reference."
         ));
         properties.put("semanticBatchId", uuidReference(
-                "Server-authored semantic batch reference."
+            "Server-authored semantic batch reference."
         ));
         properties.put("semanticTaskType", Map.of(
-                "type", "string",
-                "enum", List.of(
-                        SemanticTaskType.CLAIM_EXTRACT.name(),
-                        SemanticTaskType
-                                .LANGUAGE_RELATION_EVALUATE
-                                .name(),
-                        SemanticTaskType.TONE_SAFETY_CLASSIFY.name(),
-                        SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE.name(),
-                        SemanticTaskType.FINDING_VERIFY.name(),
-                        SemanticTaskType.REMEDIATION_PLAN.name()
-                )
+            "type", "string",
+            "enum", List.of(
+                SemanticTaskType.CLAIM_EXTRACT.name(),
+                SemanticTaskType
+                    .LANGUAGE_RELATION_EVALUATE
+                    .name(),
+                SemanticTaskType.TONE_SAFETY_CLASSIFY.name(),
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE.name(),
+                SemanticTaskType.FINDING_VERIFY.name(),
+                SemanticTaskType.REMEDIATION_PLAN.name()
+            )
         ));
         properties.put("evaluationSubjectType", Map.of(
-                "type", "string",
-                "enum", List.of("BATCH_RUN", "ROW_REVISION")
+            "type", "string",
+            "enum", List.of("BATCH_RUN", "ROW_REVISION")
         ));
         properties.put("evaluationSubjectId", uuidReference(
-                "Run or row-evaluation subject reference."
+            "Run or row-evaluation subject reference."
         ));
         properties.put("evaluationProfileVersion", Map.of(
-                "type", "string",
-                "pattern", VERSION_PATTERN,
-                "maxLength", 160
+            "type", "string",
+            "pattern", VERSION_PATTERN,
+            "maxLength", 160
         ));
         properties.put("configFingerprint", Map.of(
-                "type", "string",
-                "pattern", SHA_256_PATTERN,
-                "minLength", 64,
-                "maxLength", 64
+            "type", "string",
+            "pattern", SHA_256_PATTERN,
+            "minLength", 64,
+            "maxLength", 64
         ));
         properties.put(
-                PushSemanticExecutionApprovalGuard
-                        .SEMANTIC_CACHE_POLICY_KEY,
-                Map.of(
-                        "type", "string",
-                        "enum", List.of(
-                                SemanticCachePolicy.ALLOW_REUSE.name(),
-                                SemanticCachePolicy.BYPASS.name()
-                        )
+            PushSemanticExecutionApprovalGuard
+                .SEMANTIC_CACHE_POLICY_KEY,
+            Map.of(
+                "type", "string",
+                "enum", List.of(
+                    SemanticCachePolicy.ALLOW_REUSE.name(),
+                    SemanticCachePolicy.BYPASS.name()
                 )
+            )
         );
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("$schema", SCHEMA_DIALECT);
         schema.put(
-                "$id",
-                "urn:qa-agent-platform:"
-                        + INPUT_CONTRACT_ID
+            "$id",
+            "urn:qa-agent-platform:"
+                + INPUT_CONTRACT_ID
         );
         schema.put("type", "object");
         schema.put("additionalProperties", false);
         schema.put("required", REQUIRED_FIELDS);
         schema.put(
-                "properties",
-                Collections.unmodifiableMap(properties)
+            "properties",
+            Collections.unmodifiableMap(properties)
         );
         return Collections.unmodifiableMap(schema);
     }
 
     private static Map<String, Object> uuidReference(
-            String description
+        String description
     ) {
         return Map.of(
-                "type", "string",
-                "format", "uuid",
-                "minLength", 36,
-                "maxLength", 36,
-                "description", description
+            "type", "string",
+            "format", "uuid",
+            "minLength", 36,
+            "maxLength", 36,
+            "description", description
         );
     }
 
     private static boolean isAllowedContextKey(String key) {
         return BUSINESS_FIELDS.contains(key)
-                || SERVER_ENVELOPE_FIELDS.contains(key);
+            || SERVER_ENVELOPE_FIELDS.contains(key);
     }
 
     private static String exactText(Object value) {
         if (!(value instanceof String text)
-                || text.isBlank()
-                || !text.equals(text.trim())) {
+            || text.isBlank()
+            || !text.equals(text.trim())) {
             return null;
         }
         return text;
@@ -1314,8 +1293,8 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         try {
             UUID parsed = UUID.fromString(text);
             return parsed.toString().equalsIgnoreCase(text)
-                    ? parsed.toString()
-                    : null;
+                ? parsed.toString()
+                : null;
         } catch (IllegalArgumentException exception) {
             return null;
         }
@@ -1335,7 +1314,7 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
 
     private static boolean validSubjectType(String value) {
         return "BATCH_RUN".equals(value)
-                || "ROW_REVISION".equals(value);
+            || "ROW_REVISION".equals(value);
     }
 
     private static boolean validCachePolicy(String value) {

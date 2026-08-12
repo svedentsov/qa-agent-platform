@@ -111,6 +111,64 @@ describe('PushQualityPage results and exports', () => {
     })).toBeTruthy();
   });
 
+  it('explains a low file-quality verdict from server metrics', async () => {
+    vi.mocked(pushApi.getPushEvaluationStatus)
+      .mockResolvedValue(completed);
+    const dashboard = await vi.mocked(pushApi.getPushDashboard)(
+      completed.runId,
+      {},
+    );
+    const scalar = (metricKey: string, value: number) => ({
+      ...dashboard.metrics[0],
+      metricKey,
+      valueType: 'SCALAR' as const,
+      grain: 'RUN' as const,
+      unit: 'COUNT',
+      status: 'AVAILABLE' as const,
+      totalPopulation: 76,
+      eligiblePopulation: 76,
+      evaluatedPopulation: 76,
+      value,
+    });
+    vi.mocked(pushApi.getPushDashboard).mockResolvedValue({
+      ...dashboard,
+      runId: completed.runId,
+      registeredMetricCount: 6,
+      systemBatchVerdict: 'REVIEW',
+      effectiveBatchVerdict: 'REVIEW',
+      totalPopulation: 76,
+      filteredPopulation: 76,
+      metrics: [
+        scalar('batch_quality_score', 38.4),
+        scalar('review_rows', 62),
+        scalar('blocked_rows', 4),
+        { ...scalar('exact_duplicate_rate', 0.08), valueType: 'RATE' },
+        { ...scalar('near_duplicate_rate', 0.64), valueType: 'RATE' },
+        scalar('effective_variant_count', 17.5),
+      ],
+    });
+
+    renderPage(completed.runId, 1_000 * 60 * 5, true);
+
+    const title = await screen.findByText(
+      'Система видит низкое качество файла — нужна доработка.',
+    );
+    const summary = title.closest('[data-push-file-quality-summary]');
+    expect(summary).toBeTruthy();
+    expect(summary?.textContent).toContain('средняя оценка 38,4 из 100');
+    expect(summary?.textContent).toContain(
+      'редакторская проверка нужна для 62 из 76 строк',
+    );
+    expect(summary?.textContent).toContain('заблокировано 4 строк');
+    expect(summary?.textContent).toContain('точные повторы: 8%');
+    expect(summary?.textContent).toContain(
+      'близкие по смыслу повторы: 64%',
+    );
+    expect(summary?.textContent).toContain(
+      'эффективно различных вариантов: 17,5',
+    );
+  });
+
   it('renders every distribution metric as one compact table row', async () => {
     vi.mocked(pushApi.getPushEvaluationStatus)
       .mockResolvedValue(completed);

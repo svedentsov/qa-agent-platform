@@ -3,41 +3,24 @@ package com.svedentsov.qa.pushquality.application;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort
-        .ScoreAggregate;
-import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort
-        .SemanticAttemptBinding;
-import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityGuard
-        .SecuredRequest;
-import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory
-        .PromptEnvelope;
-import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory
-        .ProfileTaskInstruction;
-import com.svedentsov.qa.pushquality.application.port.evaluation
-        .PushRunRepositoryPort;
+import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort.ScoreAggregate;
+import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort.SemanticAttemptBinding;
+import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityGuard.SecuredRequest;
+import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.PromptEnvelope;
+import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
+import com.svedentsov.qa.pushquality.application.port.evaluation.PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
-        .DimensionBreakdown;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
-        .LlmMessage;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
-        .LlmRequestSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
-        .LlmResponseSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
-        .ScoreExplanation;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
-        .SemanticExchange;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
-        .SemanticUsage;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
-        .TraceContentState;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
-        .VerdictBreakdown;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .PushSemanticTaskOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.DimensionBreakdown;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.LlmMessage;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.LlmRequestSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.LlmResponseSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.ScoreExplanation;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.SemanticExchange;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.SemanticUsage;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.TraceContentState;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.VerdictBreakdown;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
 import com.svedentsov.qa.shared.exception.NotFoundException;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -52,12 +35,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_LLM_TRACE_READ;
-import static com.svedentsov.qa.pushquality.domain
-        .PushScoreExplanationContracts.CONTRACT_VERSION;
-import static com.svedentsov.qa.pushquality.application.PushQualityFailure
-        .FailureKind.CONFLICT;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_LLM_TRACE_READ;
+import static com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.CONTRACT_VERSION;
+import static com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind.CONFLICT;
 
 /** Authorized facade for reproducible score and private semantic provenance. */
 @Service
@@ -370,7 +350,12 @@ public final class PushScoreExplanationService {
             Optional<ProfileTaskInstruction> profileInstruction
     ) {
         var input = batch.taskInput();
-        var instruction = profileInstruction.orElse(null);
+        if (profileInstruction.isEmpty()) {
+            return Mono.error(
+                    new HistoricalPromptVersionUnavailableException()
+            );
+        }
+        var instruction = profileInstruction.orElseThrow();
         if (requestFactory.canReconstructExactRequest(
                 access.versions(),
                 input.taskType(),
@@ -417,9 +402,7 @@ public final class PushScoreExplanationService {
             SecuredRequest request,
             PushSemanticLlmExchangePort.Exchange stored
     ) {
-        String promptVersion = instruction == null
-                ? access.versions().promptVersion()
-                : instruction.versionBinding();
+        String promptVersion = instruction.versionBinding();
         return stored.taskType().equals(access.taskType().name())
                 && stored.modelName().equals(
                 request.requestOptions().modelName())

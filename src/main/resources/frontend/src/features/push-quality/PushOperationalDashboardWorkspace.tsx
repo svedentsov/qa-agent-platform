@@ -4,7 +4,16 @@ import {
   MessageBarBody,
   Spinner,
 } from '@fluentui/react-components';
-import { ArrowClockwise20Regular } from '@fluentui/react-icons';
+import {
+  ArrowClockwise20Regular,
+  ArrowRight20Regular,
+  ArrowTrending20Regular,
+  ArrowTrendingDown20Regular,
+  CheckmarkCircle20Regular,
+  ErrorCircle20Regular,
+  Open20Regular,
+  Warning20Regular,
+} from '@fluentui/react-icons';
 import { useQuery } from '@tanstack/react-query';
 import React, {
   useCallback,
@@ -18,16 +27,28 @@ import {
   FilterSelect,
 } from '../../components/table-toolbar';
 import { useRouter } from '../../hooks/useRouter';
+import { agentOpsGovernanceMetricRiskDashboardApi } from '../agentops/governance/api/agentOpsGovernanceMetricRiskDashboardApi';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import {
   getPushOperationalDashboard,
   listPushEvaluationProjects,
 } from './api';
 import { PushDataTable } from './PushDataTable';
+import { PushAgentOpsInsightCharts } from './PushAgentOpsInsightCharts';
 import type {
+  PushOperationalDashboardResponse,
   PushOperationalGroup,
   PushOperationalObservation,
 } from './types';
+import {
+  buildPushOperationalSummary,
+  formatOperationalDate,
+  formatOperationalDateTime,
+  operationalObservationCount,
+  russianCount,
+  summarizePushOperationalTrend,
+  type PushOperationalSummaryModel,
+} from './pushOperationalPresentation';
 import {
   PUSH_STALE_DATA_MESSAGE,
   pushErrorText,
@@ -64,7 +85,8 @@ const displayStatus = (status: string): string => (
 
 const displayValue = (observation: PushOperationalObservation): string => {
   if (observation.status !== 'AVAILABLE'
-      || observation.value == null) {
+      || observation.value == null
+      || !Number.isFinite(observation.value)) {
     return 'Нет данных';
   }
   if (observation.unit === 'ratio') {
@@ -75,6 +97,23 @@ const displayValue = (observation: PushOperationalObservation): string => {
   return observation.value.toLocaleString('ru-RU', {
     maximumFractionDigits: 3,
   });
+};
+
+const displayDelta = (
+  observation: PushOperationalObservation,
+  delta: number,
+): string => {
+  if (observation.unit === 'ratio') {
+    const value = delta * 100;
+    const sign = value > 0 ? '+' : '';
+    return `${sign}${value.toLocaleString('ru-RU', {
+      maximumFractionDigits: 2,
+    })} п. п.`;
+  }
+  const sign = delta > 0 ? '+' : '';
+  return `${sign}${delta.toLocaleString('ru-RU', {
+    maximumFractionDigits: 3,
+  })}`;
 };
 
 const grouped = (
@@ -128,7 +167,7 @@ const OBSERVATION_COLUMNS: ColumnDef<PushOperationalObservation>[] = [
     render: observation => observation.category
       ? pushMachineValueLabel(observation.category)
       : (observation.bucketStart
-        ? new Date(observation.bucketStart).toLocaleDateString('ru-RU')
+        ? formatOperationalDate(observation.bucketStart)
         : '—'),
   },
   {
@@ -214,6 +253,202 @@ const ObservationTable: React.FC<{
   />
 );
 
+const SummaryStatusIcon = ({
+  tone,
+}: {
+  tone: PushOperationalSummaryModel['tone'];
+}) => {
+  if (tone === 'ready') return <CheckmarkCircle20Regular />;
+  if (tone === 'attention') return <ErrorCircle20Regular />;
+  return <Warning20Regular />;
+};
+
+const OperationalSummary: React.FC<{
+  dashboard: PushOperationalDashboardResponse;
+  model: PushOperationalSummaryModel;
+  showAllExceptions: boolean;
+  onShowAllExceptions: () => void;
+  onNavigateToGroup: (groupKey: string) => void;
+}> = ({
+  dashboard,
+  model,
+  showAllExceptions,
+  onShowAllExceptions,
+  onNavigateToGroup,
+}) => {
+  const visibleExceptions = showAllExceptions
+    ? model.exceptions
+    : model.exceptions.slice(0, 5);
+  const hiddenExceptionCount = model.exceptions.length - visibleExceptions.length;
+
+  return (
+    <section
+      className={styles.operationalOverview}
+      data-tone={model.tone}
+      aria-labelledby="push-operational-overview-title"
+    >
+      <div className={styles.operationalVerdict}>
+        <span className={styles.operationalVerdictIcon} aria-hidden="true">
+          <SummaryStatusIcon tone={model.tone} />
+        </span>
+        <div>
+          <h2 id="push-operational-overview-title">{model.title}</h2>
+          <p>{model.description}</p>
+        </div>
+      </div>
+
+      <dl className={styles.operationalFacts}>
+        <div>
+          <dt>Группы метрик</dt>
+          <dd>{dashboard.presentedGroupCount} из {dashboard.registeredGroupCount}</dd>
+        </div>
+        <div>
+          <dt>С неполными данными</dt>
+          <dd>{model.partialGroupCount}</dd>
+        </div>
+        <div>
+          <dt>Недоступные группы</dt>
+          <dd>{model.unavailableGroupCount}</dd>
+        </div>
+        <div>
+          <dt>Без наблюдений</dt>
+          <dd>{model.emptyGroupCount}</dd>
+        </div>
+        <div className={styles.operationalFreshness}>
+          <dt>Актуально на</dt>
+          <dd>
+            <time dateTime={dashboard.asOf}>
+              {formatOperationalDateTime(dashboard.asOf)}
+            </time>
+          </dd>
+        </div>
+      </dl>
+
+      {visibleExceptions.length > 0 && (
+        <div className={styles.exceptionQueue}>
+          <div className={styles.exceptionQueueHeading}>
+            <h3>Требуют внимания</h3>
+            <span>{russianCount(model.exceptions.length, [
+              'группа',
+              'группы',
+              'групп',
+            ])}</span>
+          </div>
+          <ul>
+            {visibleExceptions.map(exception => (
+              <li key={exception.groupKey} data-status={exception.status}>
+                <button
+                  type="button"
+                  onClick={() => onNavigateToGroup(exception.groupKey)}
+                >
+                  <span>
+                    <strong>{exception.groupLabel}</strong>
+                    <small>{exception.reason}</small>
+                  </span>
+                  <ArrowRight20Regular aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {hiddenExceptionCount > 0 && (
+            <Button appearance="subtle" onClick={onShowAllExceptions}>
+              Показать ещё {russianCount(hiddenExceptionCount, [
+                'группу',
+                'группы',
+                'групп',
+              ])}
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+};
+
+const TrendSummary: React.FC<{
+  metricKey: string;
+  observations: PushOperationalObservation[];
+}> = ({ metricKey, observations }) => {
+  const trend = summarizePushOperationalTrend(observations);
+  if (!trend) return null;
+  const metricLabel = pushOperationalMetricLabel(
+    metricKey,
+    observations[0]?.label,
+  );
+  const TrendIcon = trend.direction === 'down'
+    ? ArrowTrendingDown20Regular
+    : ArrowTrending20Regular;
+  const directionLabel = trend.direction === 'up'
+    ? 'рост'
+    : trend.direction === 'down'
+      ? 'снижение'
+      : 'без изменений';
+  const firstDate = formatOperationalDate(trend.first.bucketStart);
+  const lastDate = formatOperationalDate(trend.last.bucketStart);
+  const changeLabel = trend.direction === 'flat'
+    ? directionLabel
+    : `${directionLabel}: ${displayDelta(trend.last, trend.delta)}`;
+
+  return (
+    <div className={styles.operationalTrend}>
+      <span className={styles.operationalTrendIcon} aria-hidden="true">
+        <TrendIcon />
+      </span>
+      <div>
+        <strong>{metricLabel}</strong>
+        <span>
+          {displayValue(trend.first)} → {displayValue(trend.last)}
+          {' · '}
+          {changeLabel}
+        </span>
+      </div>
+      <small>
+        {firstDate === lastDate ? (
+          <time dateTime={trend.last.bucketStart ?? undefined}>{lastDate}</time>
+        ) : (
+          <>
+            <time dateTime={trend.first.bucketStart ?? undefined}>{firstDate}</time>
+            {' — '}
+            <time dateTime={trend.last.bucketStart ?? undefined}>{lastDate}</time>
+          </>
+        )}
+      </small>
+    </div>
+  );
+};
+
+const TechnicalDetails: React.FC<{
+  dashboard: PushOperationalDashboardResponse;
+}> = ({ dashboard }) => (
+  <details className={styles.operationalTechnicalDetails}>
+    <summary>Версии и период сводки</summary>
+    <dl>
+      <div><dt>Каталог</dt><dd><code>{dashboard.operationalCatalogVersion}</code></dd></div>
+      <div><dt>Версия сводки</dt><dd><code>{dashboard.rollupVersion}</code></dd></div>
+      <div><dt>Модель чтения</dt><dd><code>{dashboard.readModelVersion}</code></dd></div>
+      <div><dt>Схема</dt><dd><code>{dashboard.schemaVersion}</code></dd></div>
+      <div>
+        <dt>Период</dt>
+        <dd>
+          <time dateTime={dashboard.from}>
+            {formatOperationalDateTime(dashboard.from)}
+          </time>
+          {' — '}
+          <time dateTime={dashboard.to}>
+            {formatOperationalDateTime(dashboard.to)}
+          </time>
+        </dd>
+      </div>
+      <div>
+        <dt>Сформировано</dt>
+        <dd><time dateTime={dashboard.generatedAt}>{
+          formatOperationalDateTime(dashboard.generatedAt)
+        }</time></dd>
+      </div>
+    </dl>
+  </details>
+);
+
 const OperationalGroupCard: React.FC<{
   group: PushOperationalGroup;
 }> = ({ group }) => {
@@ -227,62 +462,82 @@ const OperationalGroupCard: React.FC<{
     (observation) => observation.status !== 'AVAILABLE',
   );
   const detailGroupCount = percentiles.size + categories.size + series.size;
+  const detailLabels = [
+    series.size > 0
+      ? russianCount(series.size, ['тренд', 'тренда', 'трендов'])
+      : null,
+    percentiles.size > 0
+      ? russianCount(percentiles.size, ['набор процентилей', 'набора процентилей', 'наборов процентилей'])
+      : null,
+    categories.size > 0
+      ? russianCount(categories.size, ['разбивка', 'разбивки', 'разбивок'])
+      : null,
+  ].filter(Boolean).join(' · ');
+  const reasonCodes = [...new Set(group.observations
+    .map(observation => observation.reasonCode)
+    .filter((reasonCode): reasonCode is string => Boolean(reasonCode))
+  )];
 
   return (
     <section
-      className={styles.card}
+      className={`${styles.card} ${styles.operationalGroup}`}
       aria-labelledby={`push-ops-${group.groupKey}`}
+      data-operational-status={group.status}
     >
       <div className={styles.sectionHeading}>
-        <div>
-          {group.status !== 'AVAILABLE' && (
-            <span className={styles.eyebrow}>
-              {displayStatus(group.status)}
-            </span>
-          )}
-          <h2 id={`push-ops-${group.groupKey}`}>
-            {pushOperationalGroupLabel(group.groupKey, group.label)}
-          </h2>
-        </div>
+        <h2 id={`push-ops-${group.groupKey}`} tabIndex={-1}>
+          {pushOperationalGroupLabel(group.groupKey, group.label)}
+        </h2>
+        <span className={styles.operationalStatus} data-status={group.status}>
+          {displayStatus(group.status)}
+        </span>
       </div>
 
       {kpis.length > 0 && (
-        <div className={styles.metricKpiGrid}>
+        <dl className={styles.metricKpiGrid}>
           {kpis.map((observation) => (
-            <article
+            <div
               className={styles.metricKpi}
               key={observation.metricKey}
             >
-              <span>
+              <dt>
                 {pushOperationalMetricLabel(
                   observation.metricKey,
                   observation.label,
                 )}
-              </span>
-              <strong>{displayValue(observation)}</strong>
-              <small>
-                {pushUnitLabel(observation.unit)}
+              </dt>
+              <dd><strong>{displayValue(observation)}</strong></dd>
+              <dd className={styles.metricKpiUnit}>
+                {pushUnitLabel(observation.unit, observation.value)}
                 {observation.status !== 'AVAILABLE'
                   ? ` · ${displayStatus(observation.status)}`
                   : ''}
-              </small>
+              </dd>
               {observation.reasonCode && (
-                <small>
+                <dd className={styles.metricKpiReason}>
                   {pushReasonLabel(observation.reasonCode)}
-                  {' '}
-                  <code>{observation.reasonCode}</code>
-                </small>
+                </dd>
               )}
-            </article>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {series.size > 0 && (
+        <div className={styles.operationalTrendList} aria-label="Динамика метрик">
+          {[...series.entries()].map(([key, observations]) => (
+            <TrendSummary
+              key={key}
+              metricKey={key}
+              observations={observations}
+            />
           ))}
         </div>
       )}
 
       {detailGroupCount > 0 && (
         <details className={styles.metricDetails}>
-          <summary>
-            Подробные данные · {detailGroupCount}
-          </summary>
+          <summary>{detailLabels || `Подробные данные · ${detailGroupCount}`}</summary>
           <div className={styles.metricDetailsBody}>
             {[...percentiles.entries()].map(([key, observations]) => (
               <ObservationTable
@@ -326,20 +581,34 @@ const OperationalGroupCard: React.FC<{
       )}
 
       {unavailable.length > 0 && (
-        <MessageBar intent="warning">
+        <MessageBar intent="warning" className={styles.operationalMessage}>
           <MessageBarBody>
-            {unavailable.length} наблюдений явно недоступны; причина
-            показана в карточке показателя или резервной таблице и не
-            заменена нулём.
+            {operationalObservationCount(unavailable.length)}
+            {unavailable.length === 1 ? ' недоступно' : ' недоступны'}.
+            Причина указана в карточке или таблице; отсутствующие данные не
+            заменены нулём.
           </MessageBarBody>
         </MessageBar>
       )}
       {group.observations.length === 0 && (
-        <MessageBar intent="info">
+        <MessageBar intent="info" className={styles.operationalMessage}>
           <MessageBarBody>
-            В выбранном периоде нет сохранённых наблюдений.
+            За выбранный период наблюдений нет.
           </MessageBarBody>
         </MessageBar>
+      )}
+      {reasonCodes.length > 0 && (
+        <details className={styles.operationalReasonCodes}>
+          <summary>Причины и коды</summary>
+          <ul>
+            {reasonCodes.map(reasonCode => (
+              <li key={reasonCode}>
+                <span>{pushReasonLabel(reasonCode)}</span>
+                <code>{reasonCode}</code>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   );
@@ -369,12 +638,20 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
   const [windowTo, setWindowTo] = useState(
     () => new Date().toISOString(),
   );
+  const [showAllExceptions, setShowAllExceptions] = useState(false);
+  const [showAllGroups, setShowAllGroups] = useState(false);
   const window = useMemo(() => {
     const to = new Date(windowTo);
     const from = new Date(to);
     from.setUTCDate(from.getUTCDate() - windowDays);
     return { from: from.toISOString(), to: to.toISOString() };
   }, [windowDays, windowTo]);
+  const compareWindow = useMemo(() => {
+    const duration = Date.parse(window.to) - Date.parse(window.from);
+    const to = new Date(window.from);
+    const from = new Date(to.getTime() - duration);
+    return { from: from.toISOString(), to: to.toISOString() };
+  }, [window.from, window.to]);
   const replaceFilters = useCallback((
     nextProjectId: string,
     nextWindowDays: WindowDays,
@@ -407,11 +684,46 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
     enabled: Boolean(projectId),
     ...pushIdentityQuery,
   });
+  const canonicalRisk = useQuery({
+    queryKey: [
+      'push-quality-agentops-risk',
+      'push_content_canonical_score',
+      projectId,
+      window.from,
+      window.to,
+    ],
+    queryFn: () => (
+      agentOpsGovernanceMetricRiskDashboardApi.getMetricRiskDashboard(
+        'push_content_canonical_score',
+        {
+          projectId,
+          agentName: 'push-content-quality-gate',
+          start: window.from,
+          end: window.to,
+          compareStart: compareWindow.from,
+          compareEnd: compareWindow.to,
+          granularity: '1d',
+          limit: 20,
+        },
+      )
+    ),
+    enabled: Boolean(projectId),
+    ...pushIdentityQuery,
+  });
   const displayedDashboard = dashboard.data?.projectId === projectId
     && Date.parse(dashboard.data.from) === Date.parse(window.from)
     && Date.parse(dashboard.data.to) === Date.parse(window.to)
     ? dashboard.data
     : undefined;
+  const displayedCanonicalRisk = !canonicalRisk.data?.headerMeta?.projectId
+    || canonicalRisk.data.headerMeta.projectId === projectId
+    ? canonicalRisk.data
+    : undefined;
+  const summary = useMemo(() => (
+    displayedDashboard
+      ? buildPushOperationalSummary(displayedDashboard)
+      : null
+  ), [displayedDashboard]);
 
   useEffect(() => {
     if (!projects.data?.length) return;
@@ -453,7 +765,10 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
   const refresh = () => {
     const nextWindowTo = new Date().toISOString();
     if (nextWindowTo === windowTo) {
-      void dashboard.refetch();
+      void Promise.all([
+        dashboard.refetch(),
+        canonicalRisk.refetch(),
+      ]);
       return;
     }
     setWindowTo(nextWindowTo);
@@ -465,134 +780,204 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
     setWindowTo(new Date().toISOString());
   }, [requestedWindowDays, windowDays]);
 
+  useEffect(() => {
+    setShowAllExceptions(false);
+    setShowAllGroups(false);
+  }, [projectId, windowDays]);
+
+  const navigateToGroup = useCallback((groupKey: string) => {
+    setShowAllGroups(true);
+    globalThis.requestAnimationFrame(() => {
+      const heading = document.getElementById(`push-ops-${groupKey}`);
+      heading?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      heading?.focus({ preventScroll: true });
+    });
+  }, []);
+
+  const controls = (
+    <section className={styles.operationalToolbar} aria-label="Управление сводкой">
+      <FilterField label="Период">
+        <FilterSelect
+          aria-label="Период"
+          value={windowDays}
+          onChange={(event) => changeWindow(
+            Number(event.target.value) as WindowDays,
+          )}
+        >
+          {WINDOWS.map((days) => (
+            <option key={days} value={days}>
+              Последние {days} дней
+            </option>
+          ))}
+        </FilterSelect>
+      </FilterField>
+      <div className={styles.operationalToolbarActions}>
+        <Button
+          appearance="secondary"
+          icon={<ArrowClockwise20Regular />}
+          disabled={!projectId || dashboard.isFetching || canonicalRisk.isFetching}
+          onClick={refresh}
+        >
+          {dashboard.isFetching || canonicalRisk.isFetching
+            ? 'Обновляем…'
+            : 'Обновить сводку'}
+        </Button>
+        {projectId && (
+          <Button
+            as="a"
+            appearance="subtle"
+            icon={<Open20Regular />}
+            href={`/agentops/metrics-hub?source=push-quality&projectId=${
+              encodeURIComponent(projectId)
+            }`}
+          >
+            Расширенный анализ в AgentOps
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+
   return (
     <PushQualitySectionShell
       activeSection="operations"
-      title="Метрики"
+      title="Метрики push-аудита"
       projectId={projectId}
       onProjectChange={changeProject}
-      actions={projectId ? (
-        <Button
-          as="a"
-          appearance="secondary"
-          href={`/agentops/metrics-hub?source=push-quality&projectId=${
-            encodeURIComponent(projectId)
-          }`}
-        >
-          Центр метрик AgentOps
-        </Button>
-      ) : undefined}
     >
       <div className={styles.page} data-push-operational-dashboard>
         <div className={styles.content}>
         <div className={styles.body}>
-          <section className={styles.card}>
-            <div className={styles.formGrid}>
-              <FilterField label="Окно">
-                <FilterSelect
-                  aria-label="Окно"
-                  value={windowDays}
-                  onChange={(event) => changeWindow(
-                    Number(event.target.value) as WindowDays,
-                  )}
-                >
-                  {WINDOWS.map((days) => (
-                    <option key={days} value={days}>
-                      Последние {days} дней
-                    </option>
-                  ))}
-                </FilterSelect>
-              </FilterField>
-            </div>
-            <div className={styles.actions}>
-              <Button
-                appearance="secondary"
-                icon={<ArrowClockwise20Regular />}
-                disabled={!projectId || dashboard.isFetching}
-                onClick={refresh}
-              >
-                Обновить сводку
-              </Button>
-            </div>
-          </section>
-
-          {dashboard.isFetching && !displayedDashboard && (
-            <Spinner label="Загрузка операционной сводки" />
+          {displayedDashboard && summary && (
+            <OperationalSummary
+              dashboard={displayedDashboard}
+              model={summary}
+              showAllExceptions={showAllExceptions}
+              onShowAllExceptions={() => setShowAllExceptions(true)}
+              onNavigateToGroup={navigateToGroup}
+            />
           )}
-          {dashboard.isError && (
-            <MessageBar intent={displayedDashboard ? 'warning' : 'error'}>
+
+          {projectId && controls}
+
+          {!projectId && projects.isFetching && (
+            <div
+              className={styles.operationalState}
+              aria-live="polite"
+              aria-busy="true"
+            >
+              <Spinner label="Загружаем список проектов…" />
+            </div>
+          )}
+          {!projectId && projects.isError && (
+            <MessageBar
+              className={styles.operationalState}
+              intent="error"
+              aria-live="assertive"
+            >
+              <MessageBarBody>
+                {pushErrorText(
+                  projects.error,
+                  'Не удалось загрузить список проектов',
+                )}
+                <Button
+                  appearance="transparent"
+                  disabled={projects.isFetching}
+                  onClick={() => void projects.refetch()}
+                >
+                  {projects.isFetching ? 'Повторяем…' : 'Повторить загрузку'}
+                </Button>
+              </MessageBarBody>
+            </MessageBar>
+          )}
+          {!projectId
+            && projects.isSuccess
+            && projects.data.length === 0 && (
+            <MessageBar
+              className={styles.operationalState}
+              intent="info"
+              aria-live="polite"
+            >
+              <MessageBarBody>
+                Проектов для push-аудита пока нет. Создайте проект, затем
+                вернитесь к метрикам.
+                <Button as="a" appearance="transparent" href="/projects">
+                  Открыть проекты
+                </Button>
+              </MessageBarBody>
+            </MessageBar>
+          )}
+          {projectId && dashboard.isFetching && !displayedDashboard && (
+            <div
+              className={styles.operationalState}
+              aria-live="polite"
+              aria-busy="true"
+            >
+              <Spinner label="Загружаем метрики…" />
+            </div>
+          )}
+          {projectId && dashboard.isError && (
+            <MessageBar
+              className={styles.operationalState}
+              intent={displayedDashboard ? 'warning' : 'error'}
+              aria-live={displayedDashboard ? 'polite' : 'assertive'}
+            >
               <MessageBarBody>
                 {displayedDashboard
                   ? PUSH_STALE_DATA_MESSAGE
                   : `${errorText(dashboard.error)} Запрошенный период: ${
-                    new Date(window.from).toLocaleString('ru-RU')
-                  } — ${new Date(window.to).toLocaleString('ru-RU')}.`}
+                    formatOperationalDateTime(window.from)
+                  } — ${formatOperationalDateTime(window.to)}.`}
                 <Button
                   appearance="transparent"
+                  disabled={dashboard.isFetching}
                   onClick={() => void dashboard.refetch()}
                 >
-                  Повторить загрузку
+                  {dashboard.isFetching ? 'Повторяем…' : 'Повторить загрузку'}
                 </Button>
               </MessageBarBody>
             </MessageBar>
           )}
           {displayedDashboard && (
             <>
-              <section className={styles.card}>
-                <div className={styles.metricSnapshotMeta}>
-                  <span>
-                    Покрытие <strong>{
-                      displayedDashboard.presentedGroupCount
-                    }/{displayedDashboard.registeredGroupCount}</strong>
-                  </span>
-                  <span>
-                    Каталог <code>{
-                      displayedDashboard.operationalCatalogVersion
-                    }</code>
-                  </span>
-                  <span>
-                    Версия сводки <code>{
-                      displayedDashboard.rollupVersion
-                    }</code>
-                  </span>
-                  <span>
-                    Период{' '}
-                    <time dateTime={displayedDashboard.from}>
-                      {new Date(
-                        displayedDashboard.from,
-                      ).toLocaleString('ru-RU')}
-                    </time>
-                    {' — '}
-                    <time dateTime={displayedDashboard.to}>
-                      {new Date(
-                        displayedDashboard.to,
-                      ).toLocaleString('ru-RU')}
-                    </time>
-                  </span>
-                  <span>
-                    Снимок БД{' '}
-                    <time dateTime={displayedDashboard.asOf}>
-                      {new Date(
-                        displayedDashboard.asOf,
-                      ).toLocaleString('ru-RU')}
-                    </time>
-                  </span>
-                  <span>
-                    Сформировано{' '}
-                    <time dateTime={displayedDashboard.generatedAt}>
-                      {new Date(
-                        displayedDashboard.generatedAt,
-                      ).toLocaleString('ru-RU')}
-                    </time>
-                  </span>
-                </div>
-              </section>
-              {displayedDashboard.groups.map((group) => (
-                <OperationalGroupCard
-                  group={group}
-                  key={group.groupKey}
-                />
-              ))}
+              <PushAgentOpsInsightCharts
+                dashboard={displayedDashboard}
+                riskData={displayedCanonicalRisk}
+                riskLoading={canonicalRisk.isLoading}
+                riskError={canonicalRisk.error}
+                onRetryRisk={() => void canonicalRisk.refetch()}
+              />
+              {displayedDashboard.groups.length > 0 && (
+                <>
+                  <div className={styles.mobileOperationalCatalogControl}>
+                    <Button
+                      appearance="secondary"
+                      aria-expanded={showAllGroups}
+                      aria-controls="push-operational-groups"
+                      onClick={() => setShowAllGroups(value => !value)}
+                    >
+                      {showAllGroups
+                        ? 'Скрыть группы метрик'
+                        : 'Показать все группы метрик'}
+                    </Button>
+                  </div>
+                  <div
+                    id="push-operational-groups"
+                    className={styles.operationalGroups}
+                    data-mobile-expanded={showAllGroups}
+                  >
+                    {(summary?.orderedGroups ?? displayedDashboard.groups).map(
+                      group => (
+                        <OperationalGroupCard
+                          group={group}
+                          key={group.groupKey}
+                        />
+                      ),
+                    )}
+                  </div>
+                </>
+              )}
+              <TechnicalDetails dashboard={displayedDashboard} />
             </>
           )}
         </div>

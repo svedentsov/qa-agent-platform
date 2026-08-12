@@ -1,9 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.shared.llm.OllamaRuntimeOptions;
 
 import java.util.Objects;

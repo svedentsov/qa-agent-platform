@@ -1,35 +1,18 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .ProviderLimitProfile;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .RuleFinding;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .Severity;
-import com.svedentsov.qa.pushquality.domain.PushIngestionContracts
-        .NormalizedContent;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ProviderLimitProfile;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
+import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushUnicodeTextMetrics;
 
 import java.math.BigDecimal;
 import java.text.Normalizer;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.BREVITY;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.CLARITY;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.LANGUAGE_STYLE;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.TITLE_BODY_COMPLEMENTARITY;
-import static com.svedentsov.qa.pushquality.application
-        .PushSoftScoringAdapter.TITLE_BODY_CONSISTENCY;
+import static com.svedentsov.qa.pushquality.application.PushSoftScoringAdapter.*;
 
 /**
  * Backend-owned calculation of every Push Quality soft dimension.
@@ -46,94 +29,94 @@ public final class PushSoftDimensionCalculator {
     private static final int DEFAULT_TITLE_SOFT_MAX = 50;
     private static final int DEFAULT_DESCRIPTION_SOFT_MAX = 120;
     private static final Pattern UNRESOLVED_DEMONSTRATIVE = Pattern.compile(
-            "(?iu)(?<!\\p{L})(?:сдела(?:й|йте)|выполн(?:и|ите)|"
-                    + "проверь(?:те)?|выбер(?:и|ите)|открой(?:те)?|"
-                    + "получ(?:и|ите))\\s+это(?!\\p{L})"
+        "(?iu)(?<!\\p{L})(?:сдела(?:й|йте)|выполн(?:и|ите)|"
+            + "проверь(?:те)?|выбер(?:и|ите)|открой(?:те)?|"
+            + "получ(?:и|ите))\\s+это(?!\\p{L})"
     );
     private static final Pattern GENERIC_TITLE = Pattern.compile(
-            "(?iu)^(?:это|важно|готово|смотрите|новость|предложение)"
-                    + "[!?.…]*$"
+        "(?iu)^(?:это|важно|готово|смотрите|новость|предложение)"
+            + "[!?.…]*$"
     );
     private static final Pattern PRESSURE = Pattern.compile(
-            "(?iu)(?:вы\\s+обязаны|\\bобязаны\\b|срочно|немедленно|"
-                    + "прямо\\s+сейчас|последн\\p{L}*\\s+шанс|"
-                    + "не\\s+упуст\\p{L}*|успей\\p{L}*|иначе)"
+        "(?iu)(?:вы\\s+обязаны|\\bобязаны\\b|срочно|немедленно|"
+            + "прямо\\s+сейчас|последн\\p{L}*\\s+шанс|"
+            + "не\\s+упуст\\p{L}*|успей\\p{L}*|иначе)"
     );
     private static final Pattern REPEATED_PUNCTUATION = Pattern.compile(
-            "[!?]{3,}"
+        "[!?]{3,}"
     );
     private static final Pattern FUTURE_TIME = Pattern.compile(
-            "(?iu)(?:начн[её]т(?:ся)?|стартует|будет\\s+доступн\\p{L}*|"
-                    + "завтра|скоро)"
+        "(?iu)(?:начн[её]т(?:ся)?|стартует|будет\\s+доступн\\p{L}*|"
+            + "завтра|скоро)"
     );
     private static final Pattern PAST_TIME = Pattern.compile(
-            "(?iu)(?:законч(?:илась|ился|илось|ились)|"
-                    + "заверш(?:илась|ился|илось|ились)|"
-                    + "истек(?:ла|ло|ли)|вчера|уже\\s+недоступн\\p{L}*)"
+        "(?iu)(?:законч(?:илась|ился|илось|ились)|"
+            + "заверш(?:илась|ился|илось|ились)|"
+            + "истек(?:ла|ло|ли)|вчера|уже\\s+недоступн\\p{L}*)"
     );
     private static final Pattern PERCENT = Pattern.compile(
-            "(?<!\\d)(\\d{1,3})\\s*%"
+        "(?<!\\d)(\\d{1,3})\\s*%"
     );
 
     private PushSoftDimensionCalculator() {
     }
 
     public static Map<String, BigDecimal> calculate(
-            NormalizedContent content,
-            ProviderLimitProfile providerLimits,
-            List<RuleFinding> findings
+        NormalizedContent content,
+        ProviderLimitProfile providerLimits,
+        List<RuleFinding> findings
     ) {
         NormalizedContent requiredContent = Objects.requireNonNull(
-                content,
-                "content"
+            content,
+            "content"
         );
         ProviderLimitProfile limits = providerLimits == null
-                ? ProviderLimitProfile.unbounded()
-                : providerLimits;
+            ? ProviderLimitProfile.unbounded()
+            : providerLimits;
         Map<String, BigDecimal> scores = perfectScores();
         cap(scores, CLARITY, clarity(requiredContent));
         cap(scores, BREVITY, brevity(requiredContent, limits));
         cap(
-                scores,
-                TITLE_BODY_CONSISTENCY,
-                consistency(requiredContent)
+            scores,
+            TITLE_BODY_CONSISTENCY,
+            consistency(requiredContent)
         );
         cap(
-                scores,
-                TITLE_BODY_COMPLEMENTARITY,
-                complementarity(requiredContent)
+            scores,
+            TITLE_BODY_COMPLEMENTARITY,
+            complementarity(requiredContent)
         );
         cap(scores, LANGUAGE_STYLE, languageStyle(requiredContent));
         return merge(scores, scoreCaps(findings));
     }
 
     public static Map<String, BigDecimal> merge(
-            Map<String, BigDecimal> baseline,
-            Map<String, BigDecimal> caps
+        Map<String, BigDecimal> baseline,
+        Map<String, BigDecimal> caps
     ) {
         Map<String, BigDecimal> values = new LinkedHashMap<>(
-                Objects.requireNonNull(baseline, "baseline")
+            Objects.requireNonNull(baseline, "baseline")
         );
         Objects.requireNonNull(caps, "caps")
-                .forEach((dimension, value) -> cap(
-                        values,
-                        dimension,
-                        Objects.requireNonNull(value, "score cap")
-                ));
+            .forEach((dimension, value) -> cap(
+                values,
+                dimension,
+                Objects.requireNonNull(value, "score cap")
+            ));
         return Map.copyOf(values);
     }
 
     public static Map<String, BigDecimal> scoreCaps(
-            List<RuleFinding> findings
+        List<RuleFinding> findings
     ) {
         Map<String, BigDecimal> caps = new LinkedHashMap<>();
         List.copyOf(findings == null ? List.of() : findings)
-                .forEach(finding -> dimension(finding.ruleCode())
-                        .ifPresent(dimension -> cap(
-                                caps,
-                                dimension,
-                                severityCap(finding.severity())
-                        )));
+            .forEach(finding -> dimension(finding.ruleCode())
+                .ifPresent(dimension -> cap(
+                    caps,
+                    dimension,
+                    severityCap(finding.severity())
+                )));
         return Map.copyOf(caps);
     }
 
@@ -150,8 +133,8 @@ public final class PushSoftDimensionCalculator {
     private static BigDecimal clarity(NormalizedContent content) {
         int score = 100;
         if (UNRESOLVED_DEMONSTRATIVE.matcher(content.title()).find()
-                || UNRESOLVED_DEMONSTRATIVE
-                .matcher(content.description()).find()) {
+            || UNRESOLVED_DEMONSTRATIVE
+            .matcher(content.description()).find()) {
             score = Math.min(score, 55);
         }
         if (GENERIC_TITLE.matcher(content.title().strip()).matches()) {
@@ -161,44 +144,44 @@ public final class PushSoftDimensionCalculator {
     }
 
     private static BigDecimal brevity(
-            NormalizedContent content,
-            ProviderLimitProfile limits
+        NormalizedContent content,
+        ProviderLimitProfile limits
     ) {
         int titleLength = PushUnicodeTextMetrics.measure(
-                content.title()
+            content.title()
         ).graphemes();
         int descriptionLength = PushUnicodeTextMetrics.measure(
-                content.description()
+            content.description()
         ).graphemes();
         int titleTarget = target(
-                limits.titleGraphemeSafeMax(),
-                DEFAULT_TITLE_SOFT_MAX
+            limits.titleGraphemeSafeMax(),
+            DEFAULT_TITLE_SOFT_MAX
         );
         int descriptionTarget = target(
-                limits.descriptionGraphemeSafeMax(),
-                DEFAULT_DESCRIPTION_SOFT_MAX
+            limits.descriptionGraphemeSafeMax(),
+            DEFAULT_DESCRIPTION_SOFT_MAX
         );
         long titlePenalty = Math.max(0L, (long) titleLength - titleTarget) * 2;
         long descriptionExcess = Math.max(
-                0,
-                (long) descriptionLength - descriptionTarget
+            0,
+            (long) descriptionLength - descriptionTarget
         );
         long descriptionPenalty = (descriptionExcess + 1) / 2;
         long penalty = Math.min(
-                85,
-                titlePenalty + descriptionPenalty
+            85,
+            titlePenalty + descriptionPenalty
         );
         return score((int) (100 - penalty));
     }
 
     private static BigDecimal consistency(NormalizedContent content) {
         boolean temporalConflict = FUTURE_TIME.matcher(content.title()).find()
-                && PAST_TIME.matcher(content.description()).find()
-                || PAST_TIME.matcher(content.title()).find()
-                && FUTURE_TIME.matcher(content.description()).find();
+            && PAST_TIME.matcher(content.description()).find()
+            || PAST_TIME.matcher(content.title()).find()
+            && FUTURE_TIME.matcher(content.description()).find();
         boolean percentageConflict = differentPercentages(
-                content.title(),
-                content.description()
+            content.title(),
+            content.description()
         );
         return score(temporalConflict || percentageConflict ? 40 : 100);
     }
@@ -245,20 +228,12 @@ public final class PushSoftDimensionCalculator {
 
     private static java.util.Optional<String> dimension(String ruleCode) {
         return switch (Objects.requireNonNull(ruleCode, "ruleCode")) {
-            case "UNRESOLVED_PLACEHOLDER", "UNCLEAR_MESSAGE",
-                 "AMBIGUOUS_MESSAGE" -> java.util.Optional.of(CLARITY);
-            case "PROVIDER_SAFE_ZONE_EXCEEDED",
-                 "PROVIDER_HARD_LIMIT_EXCEEDED" ->
-                    java.util.Optional.of(BREVITY);
-            case "TITLE_BODY_CONTRADICTION" ->
-                    java.util.Optional.of(TITLE_BODY_CONSISTENCY);
-            case "TITLE_BODY_REDUNDANCY" ->
-                    java.util.Optional.of(TITLE_BODY_COMPLEMENTARITY);
-            case "UNICODE_INTEGRITY_VIOLATION", "UNNATURAL_LANGUAGE",
-                 "ARTIFICIAL_URGENCY", "MANIPULATIVE_PRESSURE",
-                 "INTRUSIVE_PERSONALIZATION",
-                 "AMBIGUOUS_SEMANTIC_SAFETY_RISK" ->
-                    java.util.Optional.of(LANGUAGE_STYLE);
+            case "UNRESOLVED_PLACEHOLDER", "UNCLEAR_MESSAGE", "AMBIGUOUS_MESSAGE" -> java.util.Optional.of(CLARITY);
+            case "PROVIDER_SAFE_ZONE_EXCEEDED", "PROVIDER_HARD_LIMIT_EXCEEDED" -> java.util.Optional.of(BREVITY);
+            case "TITLE_BODY_CONTRADICTION" -> java.util.Optional.of(TITLE_BODY_CONSISTENCY);
+            case "TITLE_BODY_REDUNDANCY" -> java.util.Optional.of(TITLE_BODY_COMPLEMENTARITY);
+            case "UNICODE_INTEGRITY_VIOLATION", "UNNATURAL_LANGUAGE", "ARTIFICIAL_URGENCY", "MANIPULATIVE_PRESSURE",
+                 "INTRUSIVE_PERSONALIZATION", "AMBIGUOUS_SEMANTIC_SAFETY_RISK" -> java.util.Optional.of(LANGUAGE_STYLE);
             default -> java.util.Optional.empty();
         };
     }
@@ -274,22 +249,22 @@ public final class PushSoftDimensionCalculator {
     }
 
     private static boolean differentPercentages(
-            String title,
-            String description
+        String title,
+        String description
     ) {
         Matcher titleMatch = PERCENT.matcher(title);
         Matcher descriptionMatch = PERCENT.matcher(description);
         return titleMatch.find()
-                && descriptionMatch.find()
-                && !titleMatch.group(1).equals(descriptionMatch.group(1));
+            && descriptionMatch.find()
+            && !titleMatch.group(1).equals(descriptionMatch.group(1));
     }
 
     private static String canonical(String value) {
         return Normalizer.normalize(value, Normalizer.Form.NFC)
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("[^\\p{L}\\p{N}]+", " ")
-                .strip()
-                .replaceAll("\\s+", " ");
+            .toLowerCase(Locale.ROOT)
+            .replaceAll("[^\\p{L}\\p{N}]+", " ")
+            .strip()
+            .replaceAll("\\s+", " ");
     }
 
     private static int occurrences(String value, String fragment) {
@@ -312,16 +287,16 @@ public final class PushSoftDimensionCalculator {
             return 0.0d;
         }
         long uppercase = value.codePoints()
-                .filter(Character::isUpperCase)
-                .count();
+            .filter(Character::isUpperCase)
+            .count();
         return (double) uppercase / letters;
     }
 
     private static long symbolCount(String value) {
         return value.codePoints()
-                .filter(codePoint -> Character.getType(codePoint)
-                        == Character.OTHER_SYMBOL)
-                .count();
+            .filter(codePoint -> Character.getType(codePoint)
+                == Character.OTHER_SYMBOL)
+            .count();
     }
 
     private static int target(Integer configured, int fallback) {
@@ -329,9 +304,9 @@ public final class PushSoftDimensionCalculator {
     }
 
     private static void cap(
-            Map<String, BigDecimal> values,
-            String dimension,
-            BigDecimal cap
+        Map<String, BigDecimal> values,
+        String dimension,
+        BigDecimal cap
     ) {
         values.merge(dimension, cap, BigDecimal::min);
     }

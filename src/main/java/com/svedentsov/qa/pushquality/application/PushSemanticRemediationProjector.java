@@ -1,25 +1,15 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .Remediation;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .RemediationAction;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .RemediationReason;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .RemediationSource;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .RemediationStatus;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ItemResultStatus;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationItemResult;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationPlanOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationSelection;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.Remediation;
+import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.RemediationAction;
+import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.RemediationReason;
+import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.RemediationSource;
+import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.RemediationStatus;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ItemResultStatus;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.RemediationItemResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.RemediationPlanOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.RemediationSelection;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

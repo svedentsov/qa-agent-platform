@@ -1,12 +1,9 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.svedentsov.qa.pushquality.application.PushEvaluatorExecutionPlan;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ProfileScorePolicy;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .PublishedProfile;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileScorePolicy;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PublishedProfile;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 
 import java.time.Instant;
 import java.nio.charset.StandardCharsets;
@@ -20,30 +17,32 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
-/** Immutable evaluator-pinned profile publication contract. */
+/**
+ * Immutable evaluator-pinned profile publication contract.
+ */
 public final class PushEvaluatorProfileContracts {
 
     public static final String PROFILE_SCHEMA_VERSION =
-            "push-evaluation-profile-configurable-v1";
+        "push-evaluation-profile-configurable-v1";
     public static final String PUBLICATION_VERSION =
-            "push-evaluator-profile-v1-publication-v1";
+        "push-evaluator-profile-v1-publication-v1";
     public static final String RUNTIME_CONFIGURATION_VERSION =
-            "push-evaluator-profile-runtime-v1";
+        "push-evaluator-profile-runtime-v1";
 
     private PushEvaluatorProfileContracts() {
     }
 
     public record EvaluatorBinding(
-            String evaluatorCode,
-            String familyCode,
-            SemanticTaskType taskType,
-            UUID evaluatorVersionId,
-            int evaluatorVersion,
-            String definitionDigest,
-            String promptVersion,
-            String promptDigest,
-            PushEvaluatorPromptContracts.RuntimeConfiguration
-                    executionConfiguration
+        String evaluatorCode,
+        String familyCode,
+        SemanticTaskType taskType,
+        UUID evaluatorVersionId,
+        int evaluatorVersion,
+        String definitionDigest,
+        String promptVersion,
+        String promptDigest,
+        PushEvaluatorPromptContracts.RuntimeConfiguration
+        executionConfiguration
     ) {
 
         public EvaluatorBinding {
@@ -57,94 +56,96 @@ public final class PushEvaluatorProfileContracts {
             definitionDigest = digest(definitionDigest, "definitionDigest");
             if ((promptVersion == null) != (promptDigest == null)) {
                 throw new IllegalArgumentException(
-                        "evaluator prompt lineage must be complete"
+                    "evaluator prompt lineage must be complete"
                 );
             }
             if (promptVersion != null) {
                 promptVersion = Objects.requireNonNull(promptVersion).trim();
                 if (promptVersion.isEmpty()) {
                     throw new IllegalArgumentException(
-                            "promptVersion must not be blank"
+                        "promptVersion must not be blank"
                     );
                 }
                 promptDigest = digest(promptDigest, "promptDigest");
             }
             executionConfiguration = executionConfiguration == null
-                    ? (promptVersion == null
-                    ? PushEvaluatorPromptContracts.RuntimeConfiguration
-                            .DEFAULT_DETERMINISTIC
-                    : PushEvaluatorPromptContracts.RuntimeConfiguration
-                            .DEFAULT_LLM)
-                    : executionConfiguration;
+                ? (promptVersion == null
+                   ? PushEvaluatorPromptContracts.RuntimeConfiguration
+                     .DEFAULT_DETERMINISTIC
+                   : PushEvaluatorPromptContracts.RuntimeConfiguration
+                     .DEFAULT_LLM)
+                : executionConfiguration;
         }
 
         public EvaluatorBinding(
-                String evaluatorCode,
-                String familyCode,
-                SemanticTaskType taskType,
-                UUID evaluatorVersionId,
-                int evaluatorVersion,
-                String definitionDigest,
-                Map<String, String> variableMapping,
-                String promptVersion,
-                String promptDigest
+            String evaluatorCode,
+            String familyCode,
+            SemanticTaskType taskType,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            String definitionDigest,
+            Map<String, String> variableMapping,
+            String promptVersion,
+            String promptDigest
         ) {
             this(
-                    evaluatorCode, familyCode, taskType, evaluatorVersionId,
-                    evaluatorVersion, definitionDigest,
-                    promptVersion, promptDigest, null
+                evaluatorCode, familyCode, taskType, evaluatorVersionId,
+                evaluatorVersion, definitionDigest,
+                promptVersion, promptDigest, null
             );
         }
 
         public EvaluatorBinding(
-                String evaluatorCode,
-                String familyCode,
-                SemanticTaskType taskType,
-                UUID evaluatorVersionId,
-                int evaluatorVersion,
-                String definitionDigest,
-                Map<String, String> variableMapping
+            String evaluatorCode,
+            String familyCode,
+            SemanticTaskType taskType,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            String definitionDigest,
+            Map<String, String> variableMapping
         ) {
             this(
-                    evaluatorCode, familyCode, taskType, evaluatorVersionId,
-                    evaluatorVersion, definitionDigest,
-                    (String) null, null, null
+                evaluatorCode, familyCode, taskType, evaluatorVersionId,
+                evaluatorVersion, definitionDigest,
+                (String) null, null, null
             );
         }
 
         public EvaluatorBinding(
-                String evaluatorCode,
-                String familyCode,
-                SemanticTaskType taskType,
-                UUID evaluatorVersionId,
-                int evaluatorVersion,
-                String definitionDigest
+            String evaluatorCode,
+            String familyCode,
+            SemanticTaskType taskType,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            String definitionDigest
         ) {
             this(
-                    evaluatorCode, familyCode, taskType, evaluatorVersionId,
-                    evaluatorVersion, definitionDigest, (String) null, null,
-                    null
+                evaluatorCode, familyCode, taskType, evaluatorVersionId,
+                evaluatorVersion, definitionDigest, (String) null, null,
+                null
             );
         }
 
-        /** Inputs are owned by the evaluator version, not by the profile. */
+        /**
+         * Inputs are owned by the evaluator version, not by the profile.
+         */
         public EvaluatorBinding(
-                String evaluatorCode,
-                String familyCode,
-                SemanticTaskType taskType,
-                UUID evaluatorVersionId,
-                int evaluatorVersion,
-                String definitionDigest,
-                Map<String, String> ignoredVariableMapping,
-                String promptVersion,
-                String promptDigest,
-                PushEvaluatorPromptContracts.RuntimeConfiguration
-                        executionConfiguration
+            String evaluatorCode,
+            String familyCode,
+            SemanticTaskType taskType,
+            UUID evaluatorVersionId,
+            int evaluatorVersion,
+            String definitionDigest,
+            Map<String, String> ignoredVariableMapping,
+            String promptVersion,
+            String promptDigest,
+            PushEvaluatorPromptContracts.RuntimeConfiguration
+                executionConfiguration
         ) {
             this(
-                    evaluatorCode, familyCode, taskType, evaluatorVersionId,
-                    evaluatorVersion, definitionDigest, promptVersion,
-                    promptDigest, executionConfiguration
+                evaluatorCode, familyCode, taskType, evaluatorVersionId,
+                evaluatorVersion, definitionDigest, promptVersion,
+                promptDigest, executionConfiguration
             );
         }
 
@@ -161,51 +162,51 @@ public final class PushEvaluatorProfileContracts {
      * material compiled from those exact versions.
      */
     public record EvaluatorPromptLineage(
-            String lineageVersion,
-            String evaluatorBindingDigest,
-            String promptVersion,
-            String promptDigest,
-            boolean semanticMaterialRequired
+        String lineageVersion,
+        String evaluatorBindingDigest,
+        String promptVersion,
+        String promptDigest,
+        boolean semanticMaterialRequired
     ) {
 
         public static final String LINEAGE_VERSION =
-                "push-evaluator-composite-prompt-v1";
+            "push-evaluator-composite-prompt-v1";
         private static final String VERSION_PREFIX = "evaluator-set:";
 
         public EvaluatorPromptLineage {
             if (!LINEAGE_VERSION.equals(lineageVersion)) {
                 throw new IllegalArgumentException(
-                        "Unsupported evaluator prompt lineage"
+                    "Unsupported evaluator prompt lineage"
                 );
             }
             evaluatorBindingDigest = digest(
-                    evaluatorBindingDigest,
-                    "evaluatorBindingDigest"
+                evaluatorBindingDigest,
+                "evaluatorBindingDigest"
             );
             promptVersion = Objects.requireNonNull(
-                    promptVersion,
-                    "promptVersion"
+                promptVersion,
+                "promptVersion"
             ).trim();
             if (!promptVersion.equals(VERSION_PREFIX
-                    + evaluatorBindingDigest)) {
+                + evaluatorBindingDigest)) {
                 throw new IllegalArgumentException(
-                        "Evaluator prompt version is invalid"
+                    "Evaluator prompt version is invalid"
                 );
             }
             promptDigest = digest(promptDigest, "promptDigest");
         }
 
         public static EvaluatorPromptLineage materialized(
-                List<EvaluatorBinding> bindings,
-                String promptDigest
+            List<EvaluatorBinding> bindings,
+            String promptDigest
         ) {
             String bindingDigest = evaluatorBindingDigest(bindings);
             return new EvaluatorPromptLineage(
-                    LINEAGE_VERSION,
-                    bindingDigest,
-                    VERSION_PREFIX + bindingDigest,
-                    promptDigest,
-                    true
+                LINEAGE_VERSION,
+                bindingDigest,
+                VERSION_PREFIX + bindingDigest,
+                promptDigest,
+                true
             );
         }
 
@@ -214,72 +215,72 @@ public final class PushEvaluatorProfileContracts {
          * still needs a frozen task-version coordinate for its run snapshot.
          */
         public static EvaluatorPromptLineage noSemanticMaterial(
-                List<EvaluatorBinding> bindings
+            List<EvaluatorBinding> bindings
         ) {
             String bindingDigest = evaluatorBindingDigest(bindings);
             return new EvaluatorPromptLineage(
-                    LINEAGE_VERSION,
-                    bindingDigest,
-                    VERSION_PREFIX + bindingDigest,
-                    calculatedDigest(
-                            "push-evaluator-no-semantic-material-v1\n"
-                                    + bindingDigest
-                    ),
-                    false
+                LINEAGE_VERSION,
+                bindingDigest,
+                VERSION_PREFIX + bindingDigest,
+                calculatedDigest(
+                    "push-evaluator-no-semantic-material-v1\n"
+                        + bindingDigest
+                ),
+                false
             );
         }
 
         public boolean matchesBindings(List<EvaluatorBinding> bindings) {
             List<EvaluatorBinding> required = List.copyOf(
-                    Objects.requireNonNull(bindings, "bindings")
+                Objects.requireNonNull(bindings, "bindings")
             );
             return evaluatorBindingDigest.equals(
-                    evaluatorBindingDigest(required)
+                evaluatorBindingDigest(required)
             );
         }
 
         public static boolean hasConfigurableEvaluatorBindings(
-                List<EvaluatorBinding> bindings
+            List<EvaluatorBinding> bindings
         ) {
             return List.copyOf(Objects.requireNonNull(bindings, "bindings"))
-                    .stream()
-                    .anyMatch(binding -> binding.taskType()
-                            == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE);
+                .stream()
+                .anyMatch(binding -> binding.taskType()
+                    == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE);
         }
 
         private static String evaluatorBindingDigest(
-                List<EvaluatorBinding> bindings
+            List<EvaluatorBinding> bindings
         ) {
             List<EvaluatorBinding> configurableEvaluators = List.copyOf(
-                            Objects.requireNonNull(bindings, "bindings")
-                    ).stream()
-                    .filter(binding -> binding.taskType()
-                            == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE)
-                    .sorted(Comparator.comparing(
-                            EvaluatorBinding::evaluatorCode
-                    ))
-                    .toList();
+                    Objects.requireNonNull(bindings, "bindings")
+                ).stream()
+                .filter(binding -> binding.taskType()
+                    == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE)
+                .sorted(Comparator.comparing(
+                    EvaluatorBinding::evaluatorCode
+                ))
+                .toList();
             if (configurableEvaluators.isEmpty()) {
                 throw new IllegalArgumentException(
-                        "Evaluator prompt lineage requires a configurable evaluator binding"
+                    "Evaluator prompt lineage requires a configurable evaluator binding"
                 );
             }
             StringBuilder canonical = new StringBuilder(
-                    LINEAGE_VERSION.length()
-                            + configurableEvaluators.size() * 220
+                LINEAGE_VERSION.length()
+                    + configurableEvaluators.size() * 220
             );
             canonical.append(LINEAGE_VERSION).append('\n');
             for (EvaluatorBinding binding : configurableEvaluators) {
                 canonical.append(binding.evaluatorCode()).append('\n')
-                        .append(binding.familyCode()).append('\n')
-                        .append(binding.taskType().name()).append('\n')
-                        .append(binding.evaluatorVersionId()).append('\n')
-                        .append(binding.evaluatorVersion()).append('\n')
-                        .append(binding.definitionDigest()).append('\n')
-                        .append(executionConfigurationDigestMaterial(
-                                binding.executionConfiguration()
-                        ))
-                        .append('\n');
+                    .append(binding.familyCode()).append('\n')
+                    .append(binding.taskType().name()).append('\n')
+                    .append(binding.evaluatorVersionId()).append('\n')
+                    .append(binding.evaluatorVersion()).append('\n')
+                    .append(binding.definitionDigest()).append('\n')
+                    .append(executionConfigurationDigestMaterial(
+                        binding.executionConfiguration()
+                    ))
+                    .append('\n');
             }
             return calculatedDigest(canonical.toString());
         }
@@ -290,97 +291,97 @@ public final class PushEvaluatorProfileContracts {
          * set may have a different iteration order after JSON persistence.
          */
         private static String executionConfigurationDigestMaterial(
-                PushEvaluatorPromptContracts.RuntimeConfiguration configuration
+            PushEvaluatorPromptContracts.RuntimeConfiguration configuration
         ) {
             PushEvaluatorPromptContracts.RuntimeConfiguration required =
-                    Objects.requireNonNull(
-                            configuration,
-                            "executionConfiguration"
-                    );
+                Objects.requireNonNull(
+                    configuration,
+                    "executionConfiguration"
+                );
             StringBuilder canonical = new StringBuilder(512);
             appendCanonical(
-                    canonical,
-                    "configurationVersion",
-                    required.configurationVersion()
+                canonical,
+                "configurationVersion",
+                required.configurationVersion()
             );
             appendCanonical(
-                    canonical,
-                    "mechanism",
-                    required.mechanism().name()
+                canonical,
+                "mechanism",
+                required.mechanism().name()
             );
             appendCanonical(
-                    canonical,
-                    "inputCount",
-                    Integer.toString(required.inputs().size())
+                canonical,
+                "inputCount",
+                Integer.toString(required.inputs().size())
             );
             for (int index = 0; index < required.inputs().size(); index++) {
                 PushEvaluatorPromptContracts.InputVariable input =
-                        required.inputs().get(index);
+                    required.inputs().get(index);
                 String prefix = "input[" + index + "].";
                 appendCanonical(canonical, prefix + "name", input.name());
                 appendCanonical(
-                        canonical,
-                        prefix + "source",
-                        input.source().name()
+                    canonical,
+                    prefix + "source",
+                    input.source().name()
                 );
                 appendCanonical(
-                        canonical,
-                        prefix + "required",
-                        Boolean.toString(input.required())
+                    canonical,
+                    prefix + "required",
+                    Boolean.toString(input.required())
                 );
                 appendCanonical(
-                        canonical,
-                        prefix + "referenceType",
-                        input.referenceType() == null
-                                ? null
-                                : input.referenceType().name()
+                    canonical,
+                    prefix + "referenceType",
+                    input.referenceType() == null
+                        ? null
+                        : input.referenceType().name()
                 );
                 appendCanonical(
-                        canonical,
-                        prefix + "referenceVersionId",
-                        input.referenceVersionId() == null
-                                ? null
-                                : input.referenceVersionId().toString()
+                    canonical,
+                    prefix + "referenceVersionId",
+                    input.referenceVersionId() == null
+                        ? null
+                        : input.referenceVersionId().toString()
                 );
             }
             appendCanonical(
-                    canonical,
-                    "output.schemaVersion",
-                    required.output().schemaVersion()
+                canonical,
+                "output.schemaVersion",
+                required.output().schemaVersion()
             );
             List<String> outcomes = required.output().allowedOutcomes()
-                    .stream()
-                    .sorted()
-                    .toList();
+                .stream()
+                .sorted()
+                .toList();
             appendCanonical(
-                    canonical,
-                    "output.allowedOutcomeCount",
-                    Integer.toString(outcomes.size())
+                canonical,
+                "output.allowedOutcomeCount",
+                Integer.toString(outcomes.size())
             );
             for (int index = 0; index < outcomes.size(); index++) {
                 appendCanonical(
-                        canonical,
-                        "output.allowedOutcome[" + index + "]",
-                        outcomes.get(index)
+                    canonical,
+                    "output.allowedOutcome[" + index + "]",
+                    outcomes.get(index)
                 );
             }
             appendCanonical(
-                    canonical,
-                    "output.evidenceRequired",
-                    Boolean.toString(required.output().evidenceRequired())
+                canonical,
+                "output.evidenceRequired",
+                Boolean.toString(required.output().evidenceRequired())
             );
             appendCanonical(
-                    canonical,
-                    "failureAction",
-                    required.failureAction().name()
+                canonical,
+                "failureAction",
+                required.failureAction().name()
             );
             return canonical.toString();
         }
 
         private static void appendCanonical(
-                StringBuilder target,
-                String field,
-                String value
+            StringBuilder target,
+            String field,
+            String value
         ) {
             target.append(field).append('=');
             if (value == null) {
@@ -394,12 +395,12 @@ public final class PushEvaluatorProfileContracts {
         private static String calculatedDigest(String value) {
             try {
                 return HexFormat.of().formatHex(MessageDigest
-                        .getInstance("SHA-256")
-                        .digest(value.getBytes(StandardCharsets.UTF_8)));
+                    .getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
             } catch (Exception error) {
                 throw new IllegalStateException(
-                        "Could not digest evaluator prompt lineage",
-                        error
+                    "Could not digest evaluator prompt lineage",
+                    error
                 );
             }
         }
@@ -411,122 +412,122 @@ public final class PushEvaluatorProfileContracts {
      * publication bindings and prompt lineage, not in the profile.
      */
     public record RuntimeConfiguration(
-            String snapshotVersion,
-            UUID profileFamilyId,
-            String profileSchemaVersion,
-            String profileConfigFingerprint,
-            String requestedAiMode,
-            ProfileScorePolicy scorePolicy,
-            EvaluatorPromptLineage
-                    evaluatorPromptLineage
+        String snapshotVersion,
+        UUID profileFamilyId,
+        String profileSchemaVersion,
+        String profileConfigFingerprint,
+        String requestedAiMode,
+        ProfileScorePolicy scorePolicy,
+        EvaluatorPromptLineage
+        evaluatorPromptLineage
     ) {
 
         public RuntimeConfiguration {
             if (!RUNTIME_CONFIGURATION_VERSION.equals(snapshotVersion)) {
                 throw new IllegalArgumentException(
-                        "Unsupported evaluator runtime configuration version"
+                    "Unsupported evaluator runtime configuration version"
                 );
             }
             Objects.requireNonNull(profileFamilyId, "profileFamilyId");
             profileSchemaVersion = Objects.requireNonNull(
-                    profileSchemaVersion,
-                    "profileSchemaVersion"
+                profileSchemaVersion,
+                "profileSchemaVersion"
             ).trim();
             PushEvaluationProfileSchemaCatalog.Definition schema =
-                    PushEvaluationProfileSchemaCatalog.require(
-                            profileSchemaVersion
-                    );
+                PushEvaluationProfileSchemaCatalog.require(
+                    profileSchemaVersion
+                );
             if (!schema.managed()) {
                 throw new IllegalArgumentException(
-                        "evaluator runtime configuration requires a managed profile"
+                    "evaluator runtime configuration requires a managed profile"
                 );
             }
             profileConfigFingerprint = digest(
-                    profileConfigFingerprint,
-                    "profileConfigFingerprint"
+                profileConfigFingerprint,
+                "profileConfigFingerprint"
             );
             requestedAiMode = Objects.requireNonNull(
-                    requestedAiMode,
-                    "requestedAiMode"
+                requestedAiMode,
+                "requestedAiMode"
             ).trim().toUpperCase(java.util.Locale.ROOT);
             if (!List.of("ADVISORY", "DECISION").contains(
-                    requestedAiMode
+                requestedAiMode
             )) {
                 throw new IllegalArgumentException(
-                        "evaluator runtime configuration AI mode is invalid"
+                    "evaluator runtime configuration AI mode is invalid"
                 );
             }
             if (scorePolicy != null && !scorePolicy.supports(
-                    profileSchemaVersion
+                profileSchemaVersion
             )) {
                 throw new IllegalArgumentException(
-                        "evaluator runtime configuration score policy is incompatible"
+                    "evaluator runtime configuration score policy is incompatible"
                 );
             }
         }
 
         public static RuntimeConfiguration from(PublishedProfile profile) {
             PublishedProfile required = Objects.requireNonNull(
-                    profile,
-                    "profile"
+                profile,
+                "profile"
             );
             return new RuntimeConfiguration(
-                    RUNTIME_CONFIGURATION_VERSION,
-                    required.profileFamilyId(),
-                    required.profileSchemaVersion(),
-                    required.configFingerprint(),
-                    required.requestedAiMode(),
-                    required.scorePolicy(),
-                    null
+                RUNTIME_CONFIGURATION_VERSION,
+                required.profileFamilyId(),
+                required.profileSchemaVersion(),
+                required.configFingerprint(),
+                required.requestedAiMode(),
+                required.scorePolicy(),
+                null
             );
         }
 
         public RuntimeConfiguration withEvaluatorPromptLineage(
-                EvaluatorPromptLineage lineage
+            EvaluatorPromptLineage lineage
         ) {
             return new RuntimeConfiguration(
-                    snapshotVersion,
-                    profileFamilyId,
-                    profileSchemaVersion,
-                    profileConfigFingerprint,
-                    requestedAiMode,
-                    scorePolicy,
-                    Objects.requireNonNull(
-                            lineage,
-                            "evaluatorPromptLineage"
-                    )
+                snapshotVersion,
+                profileFamilyId,
+                profileSchemaVersion,
+                profileConfigFingerprint,
+                requestedAiMode,
+                scorePolicy,
+                Objects.requireNonNull(
+                    lineage,
+                    "evaluatorPromptLineage"
+                )
             );
         }
 
         public PublishedProfile materialize(
-                UUID projectId,
-                UUID profileId,
-                long profileVersion
+            UUID projectId,
+            UUID profileId,
+            long profileVersion
         ) {
             return new PublishedProfile(
-                    Objects.requireNonNull(profileId, "profileId"),
-                    Objects.requireNonNull(projectId, "projectId"),
-                    profileFamilyId,
-                    Math.toIntExact(profileVersion),
-                    "PUBLISHED",
-                    profileSchemaVersion,
-                    profileConfigFingerprint,
-                    requestedAiMode,
-                    true,
-                    scorePolicy
+                Objects.requireNonNull(profileId, "profileId"),
+                Objects.requireNonNull(projectId, "projectId"),
+                profileFamilyId,
+                Math.toIntExact(profileVersion),
+                "PUBLISHED",
+                profileSchemaVersion,
+                profileConfigFingerprint,
+                requestedAiMode,
+                true,
+                scorePolicy
             );
         }
     }
 
     public record Publication(
-            String publicationVersion,
-            UUID projectId,
-            UUID profileId,
-            long profileVersion,
-            List<EvaluatorBinding> bindings,
-            String executionPlanDigest,
-            Instant publishedAt,
-            RuntimeConfiguration runtimeConfiguration
+        String publicationVersion,
+        UUID projectId,
+        UUID profileId,
+        long profileVersion,
+        List<EvaluatorBinding> bindings,
+        String executionPlanDigest,
+        Instant publishedAt,
+        RuntimeConfiguration runtimeConfiguration
     ) {
 
         public Publication {
@@ -540,18 +541,18 @@ public final class PushEvaluatorProfileContracts {
             }
             bindings = List.copyOf(bindings);
             if (bindings.isEmpty()
-                    || bindings.stream().map(EvaluatorBinding::evaluatorCode)
-                    .distinct().count() != bindings.size()) {
+                || bindings.stream().map(EvaluatorBinding::evaluatorCode)
+                .distinct().count() != bindings.size()) {
                 throw new IllegalArgumentException(
-                        "Evaluator bindings must be non-empty and unique"
+                    "Evaluator bindings must be non-empty and unique"
                 );
             }
             executionPlanDigest = digest(executionPlanDigest,
-                    "executionPlanDigest");
+                "executionPlanDigest");
             publishedAt = Objects.requireNonNull(publishedAt, "publishedAt");
             runtimeConfiguration = Objects.requireNonNull(
-                    runtimeConfiguration,
-                    "runtimeConfiguration"
+                runtimeConfiguration,
+                "runtimeConfiguration"
             );
             assertExactPlan(bindings, executionPlanDigest);
         }
@@ -565,12 +566,12 @@ public final class PushEvaluatorProfileContracts {
          */
         public boolean hasStandaloneRuntimeConfiguration() {
             boolean hasConfigurableEvaluators = EvaluatorPromptLineage
-                    .hasConfigurableEvaluatorBindings(bindings);
+                .hasConfigurableEvaluatorBindings(bindings);
             EvaluatorPromptLineage lineage = runtimeConfiguration
-                    .evaluatorPromptLineage();
+                .evaluatorPromptLineage();
             return hasConfigurableEvaluators
-                    ? lineage != null && lineage.matchesBindings(bindings)
-                    : lineage == null;
+                ? lineage != null && lineage.matchesBindings(bindings)
+                : lineage == null;
         }
 
         /**
@@ -579,35 +580,35 @@ public final class PushEvaluatorProfileContracts {
          * modified.
          */
         public Publication withRuntimeConfiguration(
-                RuntimeConfiguration configuration
+            RuntimeConfiguration configuration
         ) {
             return new Publication(
-                    publicationVersion,
-                    projectId,
-                    profileId,
-                    profileVersion,
-                    bindings,
-                    executionPlanDigest,
-                    publishedAt,
-                    Objects.requireNonNull(configuration, "configuration")
+                publicationVersion,
+                projectId,
+                profileId,
+                profileVersion,
+                bindings,
+                executionPlanDigest,
+                publishedAt,
+                Objects.requireNonNull(configuration, "configuration")
             );
         }
 
         private static void assertExactPlan(
-                List<EvaluatorBinding> bindings,
-                String executionPlanDigest
+            List<EvaluatorBinding> bindings,
+            String executionPlanDigest
         ) {
             PushEvaluatorExecutionPlan plan = PushEvaluatorExecutionPlan
-                    .compileBindings(bindings);
+                .compileBindings(bindings);
             if (!plan.digest().equals(executionPlanDigest)
-                    || !Set.copyOf(plan.evaluatorCodes()).equals(bindings.stream()
-                    .map(EvaluatorBinding::evaluatorCode).collect(
-                            java.util.stream.Collectors.toSet()))
-                    || !Set.copyOf(plan.taskTypes()).equals(bindings.stream()
-                    .map(EvaluatorBinding::taskType).collect(
-                            java.util.stream.Collectors.toSet()))) {
+                || !Set.copyOf(plan.evaluatorCodes()).equals(bindings.stream()
+                .map(EvaluatorBinding::evaluatorCode).collect(
+                    java.util.stream.Collectors.toSet()))
+                || !Set.copyOf(plan.taskTypes()).equals(bindings.stream()
+                .map(EvaluatorBinding::taskType).collect(
+                    java.util.stream.Collectors.toSet()))) {
                 throw new IllegalArgumentException(
-                        "Evaluator bindings do not match execution plan"
+                    "Evaluator bindings do not match execution plan"
                 );
             }
         }
@@ -616,7 +617,7 @@ public final class PushEvaluatorProfileContracts {
     private static String machineCode(String value, String field, int maximum) {
         String normalized = Objects.requireNonNull(value, field).trim();
         if (!normalized.matches("[A-Z][A-Z0-9_]*")
-                || normalized.length() > maximum) {
+            || normalized.length() > maximum) {
             throw new IllegalArgumentException(field + " is invalid");
         }
         return normalized;

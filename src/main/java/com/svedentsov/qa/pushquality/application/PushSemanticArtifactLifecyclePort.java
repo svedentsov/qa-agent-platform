@@ -1,23 +1,14 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort
-        .BatchMetadataWriteResult;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort
-        .PersistedSemanticBatch;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort
-        .PersistedSemanticStageResult;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort
-        .StageMetadataWriteResult;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .SemanticArtifactCoordinate;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .SemanticArtifactOrphanCandidate;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .SemanticArtifactOrphanCursor;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .SemanticArtifactPathCoordinate;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .StoredSemanticArtifact;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.BatchMetadataWriteResult;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.PersistedSemanticBatch;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.PersistedSemanticStageResult;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.StageMetadataWriteResult;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactCoordinate;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactOrphanCandidate;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactOrphanCursor;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactPathCoordinate;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.StoredSemanticArtifact;
 import com.svedentsov.qa.pushquality.domain.PushRetentionContracts.ClaimedWork;
 import reactor.core.publisher.Mono;
 

@@ -1,11 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .CacheStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import reactor.core.publisher.Mono;
 
 import java.util.Objects;

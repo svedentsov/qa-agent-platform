@@ -1,31 +1,19 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application.PushQualityFailure
-        .FailureKind;
+import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ConfigurablePresetCode;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ConfigurableProfileForm;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .AbandonDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .CreateDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .CreateVersionDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .IssueSeverity;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ProfileDraft;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .UpdateDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ValidateDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ValidationIssue;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ValidationState;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurablePresetCode;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurableProfileForm;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.AbandonDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.CreateDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.CreateVersionDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.IssueSeverity;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDraft;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.UpdateDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidateDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidationIssue;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidationState;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -41,10 +29,8 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_PROFILE_EDIT;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_PROFILE_READ;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_EDIT;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
 
 /** Authorization and concurrency coordinator for profile drafts. */
 @Service

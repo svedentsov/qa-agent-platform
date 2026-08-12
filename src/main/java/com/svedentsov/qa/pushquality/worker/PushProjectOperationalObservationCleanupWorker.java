@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.worker;
 
-import com.svedentsov.qa.pushquality.application
-        .PushProjectOperationalObservationPort;
+import com.svedentsov.qa.pushquality.application.PushProjectOperationalObservationPort;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;

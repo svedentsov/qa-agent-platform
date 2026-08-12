@@ -64,7 +64,7 @@ class PushSemanticLlmRequestSecurityGuardTest {
                     .isEqualTo(PushSemanticTaskRuntimePolicy.PINNED_MODEL);
             assertThat(options.json()).isTrue();
             assertThat(options.applySystemPrompt()).isFalse();
-            assertThat(options.maxOutputTokens()).isEqualTo(1_000);
+            assertThat(options.maxOutputTokens()).isEqualTo(4_096);
             assertThat(options.structuredOutputSchema())
                     .isSameAs(envelope.responseFormat());
             assertThat(options.tools()).isEmpty();

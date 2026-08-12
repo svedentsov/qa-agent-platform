@@ -101,10 +101,10 @@ class PushEvaluatorPromptVersionServiceTest {
                 new PushSemanticRubricRegistry(),
                 new PushSemanticOutputSchemaRegistry()
         );
-        PushProfilePromptCompiler semanticCompiler =
-                new PushProfilePromptCompiler(contracts);
+        PushEvaluatorPromptLintValidator promptLint =
+                new PushEvaluatorPromptLintValidator();
         compiler = new PushEvaluatorPromptCompiler(
-                semanticCompiler,
+                promptLint,
                 contracts
         );
         service = new PushEvaluatorPromptVersionService(

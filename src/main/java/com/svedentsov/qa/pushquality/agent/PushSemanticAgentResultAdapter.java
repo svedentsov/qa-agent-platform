@@ -2,18 +2,12 @@ package com.svedentsov.qa.pushquality.agent;
 
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker;
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
-        .FailureDetails;
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
-        .Result;
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
-        .SuccessDetails;
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
-        .TokenUsage;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .CacheStatus;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.FailureDetails;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.Result;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.SuccessDetails;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.TokenUsage;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;

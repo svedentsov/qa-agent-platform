@@ -1,11 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts
-        .EmbeddedContent;
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts
-        .EmbeddingInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts
-        .RuntimeProfile;
+import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.EmbeddedContent;
+import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.EmbeddingInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.RuntimeProfile;
 import reactor.core.publisher.Mono;
 
 import java.util.List;

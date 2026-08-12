@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushExportPorts
-        .ExportRepository;
+import com.svedentsov.qa.pushquality.application.PushExportPorts.ExportRepository;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportRow;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSnapshot;
 import reactor.core.publisher.Flux;
@@ -23,60 +22,60 @@ final class PushExportRowSource {
 
     Flux<ExportRow> rows(ExportSnapshot snapshot) {
         return Mono.defer(() -> loadPage(snapshot, 0))
-                .expandDeep(page -> page.rows().isEmpty()
-                        ? Mono.empty()
-                        : loadPage(snapshot, page.afterRowNumber()))
-                .takeWhile(page -> !page.rows().isEmpty())
-                .concatMapIterable(Page::rows, 1);
+            .expandDeep(page -> page.rows().isEmpty()
+                ? Mono.empty()
+                : loadPage(snapshot, page.afterRowNumber()))
+            .takeWhile(page -> !page.rows().isEmpty())
+            .concatMapIterable(Page::rows, 1);
     }
 
     Mono<Void> requireCurrentSnapshot(ExportSnapshot snapshot) {
         return repository.findCompletedRun(snapshot.context().runId())
-                .filter(current -> snapshot.rowSelection() == null
-                        ? PushExportSnapshotService.sameSnapshot(
-                                snapshot.context(),
-                                current
-                        )
-                        : PushExportSnapshotService.sameSourceSnapshot(
-                                snapshot.context(),
-                                current
-                        ))
-                .switchIfEmpty(Mono.error(
-                        new PushExportSnapshotChangedException()
-                ))
-                .then();
+            .filter(current -> snapshot.rowSelection() == null
+                ? PushExportSnapshotService.sameSnapshot(
+                snapshot.context(),
+                current
+            )
+                : PushExportSnapshotService.sameSourceSnapshot(
+                snapshot.context(),
+                current
+            ))
+            .switchIfEmpty(Mono.error(
+                new PushExportSnapshotChangedException()
+            ))
+            .then();
     }
 
     Mono<List<ExportRow>> loadRows(
-            ExportSnapshot snapshot,
-            int afterRowNumber
+        ExportSnapshot snapshot,
+        int afterRowNumber
     ) {
         return loadPage(snapshot, afterRowNumber).map(Page::rows);
     }
 
     private Mono<Page> loadPage(
-            ExportSnapshot snapshot,
-            int afterRowNumber
+        ExportSnapshot snapshot,
+        int afterRowNumber
     ) {
         Mono<List<ExportRow>> source = snapshot.rowSelection() == null
-                ? repository.loadRowPage(
-                        snapshot.context().projectId(),
-                        snapshot.context().runId(),
-                        afterRowNumber,
-                        PushExportReportService.ROW_PAGE_SIZE
-                )
-                : repository.loadRowPage(
-                        snapshot.rowSelection(),
-                        afterRowNumber,
-                        PushExportReportService.ROW_PAGE_SIZE
-                );
+            ? repository.loadRowPage(
+            snapshot.context().projectId(),
+            snapshot.context().runId(),
+            afterRowNumber,
+            PushExportReportService.ROW_PAGE_SIZE
+        )
+            : repository.loadRowPage(
+            snapshot.rowSelection(),
+            afterRowNumber,
+            PushExportReportService.ROW_PAGE_SIZE
+        );
         return source.map(rows -> {
             List<ExportRow> copy = List.copyOf(rows);
             int previous = afterRowNumber;
             for (ExportRow row : copy) {
                 if (row.rowNumber() <= previous) {
                     throw new IllegalStateException(
-                            "Export repository returned an unstable row page"
+                        "Export repository returned an unstable row page"
                     );
                 }
                 previous = row.rowNumber();

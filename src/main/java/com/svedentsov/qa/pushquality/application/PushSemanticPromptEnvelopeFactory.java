@@ -4,47 +4,26 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticTaskContractRegistry.SemanticTaskContract;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticOutputSchemaRegistry.ScopedOutputSchema;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticDeterministicSignalEnricher
-        .DeterministicEvidenceHint;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .EvidenceSpan;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .SemanticContentField;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ClaimVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ContentTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .FindingVerifyTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .LanguageVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .RemediationTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ReferenceEvidence;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticContentItem;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ToneVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ConfigurableEvaluatorItem;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ConfigurableEvaluatorTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ValidatedFindingInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .VerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelConfiguration;
+import com.svedentsov.qa.pushquality.application.PushSemanticTaskContractRegistry.SemanticTaskContract;
+import com.svedentsov.qa.pushquality.application.PushSemanticOutputSchemaRegistry.ScopedOutputSchema;
+import com.svedentsov.qa.pushquality.application.PushSemanticDeterministicSignalEnricher.DeterministicEvidenceHint;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvidenceSpan;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ClaimVerificationCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.FindingVerifyTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.LanguageVerificationCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.RemediationTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ReferenceEvidence;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ToneVerificationCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ValidatedFindingInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.VerificationCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import com.svedentsov.qa.shared.llm.JsonSchemaResponseFormat;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -59,8 +38,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushSemanticPromptContracts.ENVELOPE_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ENVELOPE_VERSION;
 
 /**
  * Sends the exact stored evaluator prompt together with canonical typed input.
@@ -94,13 +72,6 @@ public final class PushSemanticPromptEnvelopeFactory {
         );
     }
 
-    public PromptEnvelope create(
-            UUID stageAttemptRef,
-            SemanticTaskInput taskInput
-    ) {
-        return create(stageAttemptRef, taskInput, null);
-    }
-
     /**
      * Creates an envelope with one exact stored evaluator prompt. The separate
      * user message contains data only and cannot add evaluation rules.
@@ -118,23 +89,19 @@ public final class PushSemanticPromptEnvelopeFactory {
                 taskInput,
                 "taskInput"
         );
+        ProfileTaskInstruction requiredInstruction = Objects.requireNonNull(
+                profileInstruction,
+                "profileInstruction"
+        );
         SemanticTaskContract contract = taskContracts.require(
                 requiredInput.taskType()
         );
         ScopedOutputSchema responseSchema = taskContracts.responseSchema(
                 requiredInput
         );
-        if (profileInstruction != null
-                && profileInstruction.taskType() != contract.taskType()) {
+        if (requiredInstruction.taskType() != contract.taskType()) {
             throw new IllegalArgumentException(
                     "Profile task instruction type does not match input"
-            );
-        }
-        if (contract.taskType()
-                == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
-                && profileInstruction == null) {
-            throw new IllegalArgumentException(
-                    "Configurable evaluator requires an exact stored prompt"
             );
         }
         PlanningProjection planning = planningProjection(
@@ -144,13 +111,8 @@ public final class PushSemanticPromptEnvelopeFactory {
         );
         String userMessage = planning.userMessage();
         String inputDigest = planning.inputDigest();
-        String baseSystemMessage = profileInstruction == null
-                ? contract.rubric().systemInstruction()
-                : profileInstruction.rawInstruction();
-        String systemMessage = baseSystemMessage;
-        String promptBindingDigest = profileInstruction == null
-                ? contract.rubric().rubricDigest()
-                : profileInstruction.promptDigest();
+        String systemMessage = requiredInstruction.rawInstruction();
+        String promptBindingDigest = requiredInstruction.promptDigest();
         String envelopeDigest = digest(
                 ENVELOPE_VERSION,
                 contract.taskType().name(),
@@ -158,9 +120,7 @@ public final class PushSemanticPromptEnvelopeFactory {
                 responseSchema.schemaDigest(),
                 contract.securityPolicy().policyDigest(),
                 systemMessage,
-                profileInstruction == null
-                        ? "BUILT_IN"
-                        : profileInstruction.versionBinding(),
+                requiredInstruction.versionBinding(),
                 promptBindingDigest,
                 requiredAttemptRef.toString(),
                 inputDigest
@@ -173,7 +133,7 @@ public final class PushSemanticPromptEnvelopeFactory {
                 inputDigest,
                 envelopeDigest,
                 responseSchema,
-                profileInstruction
+                requiredInstruction
         );
     }
 
@@ -234,7 +194,7 @@ public final class PushSemanticPromptEnvelopeFactory {
      * version binding captured with a historical semantic batch.
      *
      * <p>This guard is deliberately stricter than checking the task type. It
-     * prevents a newer built-in rubric or schema from being displayed as the
+     * prevents a newer server contract or schema from being displayed as the
      * request that was sent by an older attempt.</p>
      */
     boolean matchesHistoricalVersions(
@@ -249,16 +209,12 @@ public final class PushSemanticPromptEnvelopeFactory {
         SemanticTaskContract contract = taskContracts.require(
                 Objects.requireNonNull(taskType, "taskType")
         );
-        if (profileInstruction != null
-                && profileInstruction.taskType() != contract.taskType()) {
+        if (profileInstruction == null
+                || profileInstruction.taskType() != contract.taskType()) {
             return false;
         }
-        String promptVersion = profileInstruction == null
-                ? contract.rubric().promptVersion()
-                : profileInstruction.versionBinding();
-        String promptDigest = profileInstruction == null
-                ? contract.rubric().rubricDigest()
-                : profileInstruction.promptDigest();
+        String promptVersion = profileInstruction.versionBinding();
+        String promptDigest = profileInstruction.promptDigest();
         return required.promptVersion().equals(promptVersion)
                 && required.promptDigest().equals(promptDigest)
                 && required.rubricVersion().equals(
@@ -283,17 +239,12 @@ public final class PushSemanticPromptEnvelopeFactory {
                 envelope.taskType()
         );
         ProfileTaskInstruction instruction = envelope.profileInstruction();
-        if (instruction != null
-                && instruction.taskType() != canonical.taskType()) {
+        if (instruction == null
+                || instruction.taskType() != canonical.taskType()) {
             return false;
         }
-        String baseSystemMessage = instruction == null
-                ? canonical.rubric().systemInstruction()
-                : instruction.rawInstruction();
-        String expectedSystemMessage = baseSystemMessage;
-        String promptBindingDigest = instruction == null
-                ? canonical.rubric().rubricDigest()
-                : instruction.promptDigest();
+        String expectedSystemMessage = instruction.rawInstruction();
+        String promptBindingDigest = instruction.promptDigest();
         String expectedInputDigest = digest(envelope.userMessage());
         if (canonical.taskType()
                 != SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE) {
@@ -312,9 +263,7 @@ public final class PushSemanticPromptEnvelopeFactory {
                 envelope.responseSchema().schemaDigest(),
                 canonical.securityPolicy().policyDigest(),
                 expectedSystemMessage,
-                instruction == null
-                        ? "BUILT_IN"
-                        : instruction.versionBinding(),
+                instruction.versionBinding(),
                 promptBindingDigest,
                 envelope.stageAttemptRef().toString(),
                 expectedInputDigest
@@ -327,15 +276,6 @@ public final class PushSemanticPromptEnvelopeFactory {
                 && expectedEnvelopeDigest.equals(
                 envelope.envelopeDigest()
                 );
-    }
-
-    static String profileSystemInstruction(
-            SemanticTaskContract contract,
-            ProfileTaskInstruction instruction
-    ) {
-        Objects.requireNonNull(contract, "contract");
-        return Objects.requireNonNull(instruction, "instruction")
-                .rawInstruction();
     }
 
     private static Map<String, Object> serverContract(
@@ -990,7 +930,10 @@ public final class PushSemanticPromptEnvelopeFactory {
                     responseSchema,
                     "responseSchema"
             );
-            this.profileInstruction = profileInstruction;
+            this.profileInstruction = Objects.requireNonNull(
+                    profileInstruction,
+                    "profileInstruction"
+            );
         }
 
         public SemanticTaskType taskType() {
@@ -1115,7 +1058,7 @@ public final class PushSemanticPromptEnvelopeFactory {
             );
         }
 
-        /** Frozen v1/v2 compatibility constructor for one system slot. */
+        /** Convenience constructor for one exact stored system prompt. */
         public ProfileTaskInstruction(
                 SemanticTaskType taskType,
                 String versionBinding,

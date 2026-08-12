@@ -1,16 +1,11 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelBinding;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ConfigurableProfileForm;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .StrictnessCode;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
-        .ReferenceVersions;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
-        .RuleMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelBinding;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurableProfileForm;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.StrictnessCode;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.ReferenceVersions;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
 
 import java.time.Instant;
 import java.util.HashSet;
@@ -22,10 +17,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushProfileCatalogContracts.FORM_SCHEMA_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.FORM_SCHEMA_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION;
 
 /**
  * Immutable profile publication, history and runtime binding contracts.

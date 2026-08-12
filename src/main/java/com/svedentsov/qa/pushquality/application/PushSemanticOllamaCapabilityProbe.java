@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticRuntimeCapabilityPort.RuntimeFacts;
+import com.svedentsov.qa.pushquality.application.PushSemanticRuntimeCapabilityPort.RuntimeFacts;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 

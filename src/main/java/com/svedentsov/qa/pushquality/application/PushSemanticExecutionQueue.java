@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticStagePlanner.PlannedCall;
+import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner.PlannedCall;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;

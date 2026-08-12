@@ -2,10 +2,8 @@ package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.svedentsov.qa.pushquality.domain.reference.PushReferenceContractPolicy;
-import com.svedentsov.qa.pushquality.domain
-        .PushDeterministicRuleContracts.Severity;
-import com.svedentsov.qa.pushquality.domain
-        .PushSemanticOutputContracts.ClaimType;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimType;
 
 import java.math.BigDecimal;
 import java.time.Instant;

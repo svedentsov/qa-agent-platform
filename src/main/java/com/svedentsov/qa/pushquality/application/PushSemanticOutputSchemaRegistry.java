@@ -18,12 +18,9 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.Evaluato
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorReasonCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.VerificationDecision;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.VerificationReason;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ConfigurableEvaluatorItem;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import com.svedentsov.qa.shared.llm.JsonSchemaResponseFormat;
 import org.springframework.stereotype.Component;
@@ -623,25 +620,32 @@ public final class PushSemanticOutputSchemaRegistry {
             Map<String, Object> rationaleCode,
             Map<String, Object> abstainReason
     ) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        // Provider-side constrained decoding follows the property order in
+        // the schema. Ask for the semantic decision before optional evidence
+        // fields: otherwise a model can select an evidence-bearing branch
+        // merely because the input exposes phrase windows, and that early
+        // grammar choice then forces a false violation outcome. JSON object
+        // order is not part of the public contract; this ordering only makes
+        // the first constrained choice the evaluator's actual decision.
+        properties.put("outcome", constant(outcome.name()));
+        properties.put("reasonCode", reasonCode);
+        properties.put("evidence", evidenceSchema);
+        properties.put("rationaleCode", rationaleCode);
+        properties.put("abstainReason", abstainReason);
+        properties.put("itemRef", itemRef);
+        properties.put("contentHash", contentHash);
+        properties.put("ruleCode", ruleCode);
         return object(
-                Map.of(
-                        "itemRef", itemRef,
-                        "contentHash", contentHash,
-                        "ruleCode", ruleCode,
-                        "outcome", constant(outcome.name()),
-                        "reasonCode", reasonCode,
-                        "evidence", evidenceSchema,
-                        "rationaleCode", rationaleCode,
-                        "abstainReason", abstainReason
-                ),
-                "itemRef",
-                "contentHash",
-                "ruleCode",
+                properties,
                 "outcome",
                 "reasonCode",
                 "evidence",
                 "rationaleCode",
-                "abstainReason"
+                "abstainReason",
+                "itemRef",
+                "contentHash",
+                "ruleCode"
         );
     }
 

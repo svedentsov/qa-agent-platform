@@ -1,15 +1,10 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .ProfileFamilySummary;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .ProfileVersion;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .PublicationSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .PublishProfileCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .VersionCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileFamilySummary;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileVersion;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublicationSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublishProfileCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.VersionCommand;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 

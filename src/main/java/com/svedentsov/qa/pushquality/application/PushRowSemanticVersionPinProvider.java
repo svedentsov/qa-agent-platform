@@ -1,15 +1,13 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .SemanticVersionSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticVersionSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.Objects;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushRemediationContracts.REMEDIATION_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REMEDIATION_VERSION;
 
 /**
  * Captures the approved prompt-free runtime facts before row admission.

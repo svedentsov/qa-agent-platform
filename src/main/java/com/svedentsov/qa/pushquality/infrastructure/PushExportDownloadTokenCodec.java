@@ -15,12 +15,8 @@ import java.util.UUID;
 public final class PushExportDownloadTokenCodec implements ExportTokenCodec {
 
     private static final String VERSION = "push-export-download-token-v2";
-    private static final byte[] KEY_SALT =
-            "pushquality-export-token-hkdf-salt-v1"
-                    .getBytes(StandardCharsets.US_ASCII);
-    private static final byte[] KEY_INFO =
-            "pushquality/export-download-token/key/v1"
-                    .getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] KEY_SALT = "pushquality-export-token-hkdf-salt-v1".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] KEY_INFO = "pushquality/export-download-token/key/v1".getBytes(StandardCharsets.US_ASCII);
     private final PushQualityStorageProperties properties;
 
     public PushExportDownloadTokenCodec(PushQualityStorageProperties properties) {
@@ -29,33 +25,33 @@ public final class PushExportDownloadTokenCodec implements ExportTokenCodec {
 
     @Override
     public String token(
-            UUID projectId,
-            String requesterId,
-            String idempotencyKeyHash
+        UUID projectId,
+        String requesterId,
+        String idempotencyKeyHash
     ) {
         if (projectId == null
-                || requesterId == null
-                || requesterId.isBlank()
-                || idempotencyKeyHash == null
-                || !idempotencyKeyHash.matches("[0-9a-f]{64}")) {
+            || requesterId == null
+            || requesterId.isBlank()
+            || idempotencyKeyHash == null
+            || !idempotencyKeyHash.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException("invalid export token context");
         }
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(
-                    tokenSigningKey(),
-                    "HmacSHA256"
+                tokenSigningKey(),
+                "HmacSHA256"
             ));
             update(mac, VERSION);
             update(mac, projectId.toString());
             update(mac, requesterId);
             update(mac, idempotencyKeyHash);
             return Base64.getUrlEncoder().withoutPadding()
-                    .encodeToString(mac.doFinal());
+                .encodeToString(mac.doFinal());
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "Could not derive Push Quality export token",
-                    exception
+                "Could not derive Push Quality export token",
+                exception
             );
         }
     }
@@ -64,13 +60,13 @@ public final class PushExportDownloadTokenCodec implements ExportTokenCodec {
         Mac extract = Mac.getInstance("HmacSHA256");
         extract.init(new SecretKeySpec(KEY_SALT, "HmacSHA256"));
         byte[] pseudoRandomKey = extract.doFinal(
-                properties.requireEncryptionKey()
+            properties.requireEncryptionKey()
         );
         try {
             Mac expand = Mac.getInstance("HmacSHA256");
             expand.init(new SecretKeySpec(
-                    pseudoRandomKey,
-                    "HmacSHA256"
+                pseudoRandomKey,
+                "HmacSHA256"
             ));
             expand.update(KEY_INFO);
             expand.update((byte) 1);
@@ -87,8 +83,8 @@ public final class PushExportDownloadTokenCodec implements ExportTokenCodec {
         }
         try {
             return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256")
-                            .digest(rawToken.getBytes(StandardCharsets.US_ASCII))
+                MessageDigest.getInstance("SHA-256")
+                    .digest(rawToken.getBytes(StandardCharsets.US_ASCII))
             );
         } catch (Exception exception) {
             throw new IllegalStateException("SHA-256 is unavailable", exception);
@@ -98,8 +94,8 @@ public final class PushExportDownloadTokenCodec implements ExportTokenCodec {
     private static void update(Mac mac, String value) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         mac.update(java.nio.ByteBuffer.allocate(Integer.BYTES)
-                .putInt(bytes.length)
-                .array());
+            .putInt(bytes.length)
+            .array());
         mac.update(bytes);
     }
 }

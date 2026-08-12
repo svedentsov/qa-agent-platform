@@ -1,12 +1,9 @@
 package com.svedentsov.qa.pushquality.api;
 
 import com.svedentsov.qa.pushquality.application.PushProfilePublicationLifecycleService;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .ProfileFamilySummary;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .ProfileVersionDetail;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .ProfileVersion;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileFamilySummary;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileVersionDetail;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileVersion;
 import com.svedentsov.qa.pushquality.domain.StrictJsonInput;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,10 +27,8 @@ import reactor.core.publisher.Mono;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.application.PushProfilePageWindow
-        .FAMILY_DEFAULT_LIMIT;
-import static com.svedentsov.qa.pushquality.application.PushProfilePageWindow
-        .VERSION_DEFAULT_LIMIT;
+import static com.svedentsov.qa.pushquality.application.PushProfilePageWindow.FAMILY_DEFAULT_LIMIT;
+import static com.svedentsov.qa.pushquality.application.PushProfilePageWindow.VERSION_DEFAULT_LIMIT;
 
 /** Configurable profile publication, history and activation API. */
 @RestController

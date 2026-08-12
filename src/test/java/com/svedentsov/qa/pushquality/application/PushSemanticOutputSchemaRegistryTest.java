@@ -63,6 +63,26 @@ class PushSemanticOutputSchemaRegistryTest {
         assertThat(results.get("items"))
                 .asInstanceOf(InstanceOfAssertFactories.LIST)
                 .hasSize(1);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> resultTuple = (Map<String, Object>)
+                ((List<?>) results.get("items")).getFirst();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> compliantVariant = (Map<String, Object>)
+                ((List<?>) resultTuple.get("oneOf")).getFirst();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> resultProperties = (Map<String, Object>)
+                compliantVariant.get("properties");
+        assertThat(resultProperties.keySet()).containsExactly(
+                "outcome",
+                "reasonCode",
+                "evidence",
+                "rationaleCode",
+                "abstainReason",
+                "itemRef",
+                "contentHash",
+                "ruleCode"
+        );
     }
 
     @Test

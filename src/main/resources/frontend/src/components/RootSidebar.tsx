@@ -507,8 +507,15 @@ export const RootSidebar = () => {
     { href: '/pipelines', label: 'Пайплайны', icon: <GitBranch size={20} /> },
     { href: '/agent-history', label: 'История запусков', icon: <History size={20} /> },
     { href: '/prompts', label: 'Промпты', icon: <Terminal size={20} /> },
-    ...(canViewUsers ? [{ href: '/users', label: 'Пользователи', icon: <Users size={20} /> }] : []),
-    ...(canViewRoles ? [{ href: '/access', label: 'Права и роли', icon: <ShieldCheck size={20} /> }] : []),
+    ...(canViewUsers || canViewRoles ? [{
+      id: 'administration',
+      label: 'Управление',
+      icon: <SlidersHorizontal size={20} />,
+      children: [
+        ...(canViewUsers ? [{ href: '/users', label: 'Пользователи', icon: <Users size={18} /> }] : []),
+        ...(canViewRoles ? [{ href: '/access', label: 'Права и роли', icon: <ShieldCheck size={18} /> }] : []),
+      ],
+    }] : []),
     ...(canViewAudit ? [{ href: '/audit', label: 'Аудит', icon: <ScrollText size={20} /> }] : []),
     { href: '/projects', label: 'Проекты', icon: <FolderKanban size={20} /> },
   ], [canViewAudit, canViewRoles, canViewUsers]);

@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
-import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort
-        .QueueSnapshot;
+import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.QueueSnapshot;
 import io.r2dbc.spi.Row;
 
 import java.math.BigDecimal;
@@ -17,19 +16,19 @@ final class PostgresPushWorkerQueueSnapshotMapper {
 
     static QueueSnapshot map(Row row) {
         return new QueueSnapshot(
-                number(row.get("queue_depth")).longValue(),
-                age(row.get("oldest_ready_age_seconds")),
-                instant(row.get("observed_at"))
+            number(row.get("queue_depth")).longValue(),
+            age(row.get("oldest_ready_age_seconds")),
+            instant(row.get("observed_at"))
         );
     }
 
     private static Duration age(Object value) {
         BigDecimal seconds = value instanceof BigDecimal decimal
-                ? decimal
-                : BigDecimal.valueOf(number(value).doubleValue());
+            ? decimal
+            : BigDecimal.valueOf(number(value).doubleValue());
         long millis = seconds.max(BigDecimal.ZERO)
-                .movePointRight(3)
-                .longValue();
+            .movePointRight(3)
+            .longValue();
         return Duration.ofMillis(millis);
     }
 

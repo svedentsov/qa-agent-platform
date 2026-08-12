@@ -2,26 +2,16 @@ package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ClaimCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .EvidenceSpan;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .LanguageDimensionSignal;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ToneCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .EvaluatorRuleCode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .EvaluatorRuleGroup;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .ReferenceKind;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ReferenceType;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.DictionaryEntry;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvidenceSpan;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.LanguageDimensionSignal;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleCode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleGroup;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ReferenceKind;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryEntry;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;

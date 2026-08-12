@@ -1,15 +1,10 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
-        .ContentVisibility;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
-        .RowsPage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
-        .SourceState;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .ContentProjection;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .DetailContentVisibility;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.ContentVisibility;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowsPage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.ContentProjection;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.DetailContentVisibility;
 
 import java.util.List;
 import java.util.Objects;

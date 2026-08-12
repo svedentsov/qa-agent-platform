@@ -1,43 +1,24 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .ContentField;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .RuleEvidence;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .RuleFinding;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .Severity;
-import com.svedentsov.qa.pushquality.domain.PushIngestionContracts
-        .NormalizedContent;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .Availability;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .BoundReferenceSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .CampaignObjectiveRule;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .DeliverySlaRule;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .EligibilityRule;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .ProductCatalogEntry;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .ProductOffer;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .PromotionRule;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .ReferenceKind;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .ReferenceSnapshotPayload;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .TerminologyMode;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .TerminologyRule;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ClaimType;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ReferenceEvidence;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ContentField;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleEvidence;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
+import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.Availability;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.BoundReferenceSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.CampaignObjectiveRule;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.DeliverySlaRule;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.EligibilityRule;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ProductCatalogEntry;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ProductOffer;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.PromotionRule;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ReferenceKind;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ReferenceSnapshotPayload;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.TerminologyMode;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.TerminologyRule;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimType;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ReferenceEvidence;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -60,10 +41,8 @@ import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushReferenceContracts.EVALUATION_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushReferenceContracts.MAX_REFERENCE_EVIDENCE;
+import static com.svedentsov.qa.pushquality.domain.PushReferenceContracts.EVALUATION_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushReferenceContracts.MAX_REFERENCE_EVIDENCE;
 
 /**
  * High-precision deterministic validation against one run-pinned reference

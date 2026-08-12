@@ -44,7 +44,6 @@ public final class PushSemanticRubricContracts {
             String promptVersion,
             String rubricVersion,
             String outputContractVersion,
-            String systemInstruction,
             List<String> allowedOutputConcepts,
             List<ForbiddenCapability> forbiddenCapabilities,
             String rubricDigest
@@ -58,7 +57,6 @@ public final class PushSemanticRubricContracts {
                     outputContractVersion,
                     "outputContractVersion"
             );
-            systemInstruction = boundedInstruction(systemInstruction);
             allowedOutputConcepts = machineCodes(
                     allowedOutputConcepts,
                     "allowedOutputConcepts"
@@ -72,34 +70,29 @@ public final class PushSemanticRubricContracts {
                         "forbiddenCapabilities must be non-empty and unique"
                 );
             }
-            String expectedDigest = digest(
-                    taskType,
-                    promptVersion,
-                    rubricVersion,
-                    outputContractVersion,
-                    systemInstruction,
-                    allowedOutputConcepts,
-                    forbiddenCapabilities
-            );
-            if (!expectedDigest.equals(rubricDigest)) {
+            if (rubricDigest == null
+                    || !rubricDigest.matches("[0-9a-f]{64}")) {
                 throw new IllegalArgumentException(
-                        "rubric digest does not match its immutable content"
+                        "rubricDigest must identify persisted rubric lineage"
                 );
             }
         }
 
+        /**
+         * Restores prompt-free contract metadata with the immutable digest of
+         * the historical rubric version. The natural-language instruction is
+         * deliberately not retained in application code: executable prompt
+         * material is resolved from an exact stored version.
+         */
         public static RubricDefinition create(
                 SemanticTaskType taskType,
                 String promptVersion,
                 String rubricVersion,
                 String outputContractVersion,
-                String systemInstruction,
                 List<String> allowedOutputConcepts,
-                List<ForbiddenCapability> forbiddenCapabilities
+                List<ForbiddenCapability> forbiddenCapabilities,
+                String rubricDigest
         ) {
-            String normalizedInstruction = boundedInstruction(
-                    systemInstruction
-            );
             List<String> normalizedConcepts = machineCodes(
                     allowedOutputConcepts,
                     "allowedOutputConcepts"
@@ -111,18 +104,9 @@ public final class PushSemanticRubricContracts {
                     promptVersion,
                     rubricVersion,
                     outputContractVersion,
-                    normalizedInstruction,
                     normalizedConcepts,
                     normalizedForbidden,
-                    digest(
-                            taskType,
-                            promptVersion,
-                            rubricVersion,
-                            outputContractVersion,
-                            normalizedInstruction,
-                            normalizedConcepts,
-                            normalizedForbidden
-                    )
+                    rubricDigest
             );
         }
     }
@@ -192,38 +176,6 @@ public final class PushSemanticRubricContracts {
         }
     }
 
-    private static String digest(
-            SemanticTaskType taskType,
-            String promptVersion,
-            String rubricVersion,
-            String outputContractVersion,
-            String systemInstruction,
-            List<String> allowedOutputConcepts,
-            List<ForbiddenCapability> forbiddenCapabilities
-    ) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            update(digest, REGISTRY_VERSION);
-            update(digest, Objects.requireNonNull(taskType).name());
-            update(digest, promptVersion);
-            update(digest, rubricVersion);
-            update(digest, outputContractVersion);
-            update(digest, systemInstruction);
-            for (String concept : allowedOutputConcepts) {
-                update(digest, concept);
-            }
-            for (ForbiddenCapability capability : forbiddenCapabilities) {
-                update(digest, capability.name());
-            }
-            return HexFormat.of().formatHex(digest.digest());
-        } catch (Exception exception) {
-            throw new IllegalStateException(
-                    "Could not fingerprint semantic rubric",
-                    exception
-            );
-        }
-    }
-
     private static List<String> machineCodes(
             List<String> values,
             String field
@@ -239,19 +191,6 @@ public final class PushSemanticRubricContracts {
             );
         }
         return copy;
-    }
-
-    private static String boundedInstruction(String value) {
-        if (value == null
-                || value.isBlank()
-                || value.length() > 4_000
-                || value.chars().anyMatch(character ->
-                character == 0 || character == 0x7F)) {
-            throw new IllegalArgumentException(
-                    "systemInstruction must be bounded safe text"
-            );
-        }
-        return value.strip();
     }
 
     private static String version(String value, String field) {

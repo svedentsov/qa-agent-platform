@@ -3,12 +3,9 @@ package com.svedentsov.qa.pushquality.application;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ConfigurableProfileForm;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .IssueSeverity;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ValidationIssue;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurableProfileForm;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.IssueSeverity;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidationIssue;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 

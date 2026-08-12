@@ -1,13 +1,9 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess
-        .EvaluationSubjectType;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess
-        .ExpectedReference;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .StoredSemanticArtifact;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.EvaluationSubjectType;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.ExpectedReference;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.StoredSemanticArtifact;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;

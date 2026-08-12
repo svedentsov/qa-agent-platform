@@ -1,978 +1,995 @@
 import {
-  Button,
-  Field,
-  Input,
-  MessageBar,
-  MessageBarBody,
-  Select,
-  Spinner,
-  Text,
-  Textarea,
+    Button,
+    Field,
+    Input,
+    MessageBar,
+    MessageBarBody,
+    Select,
+    Spinner,
+    Text,
+    Textarea,
 } from '@fluentui/react-components';
-import { Save20Regular } from '@fluentui/react-icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {Save20Regular} from '@fluentui/react-icons';
+import {useQuery, useQueryClient} from '@tanstack/react-query';
+import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
-  createPushEvaluatorIdempotencyKey,
-  createInitialPushEvaluatorPromptVersion,
-  createPushEvaluatorPromptVersion,
-  getPushEvaluatorPromptVersion,
-  listPushEvaluatorPromptVersions,
-  movePushEvaluatorPromptVersionLabel,
-  type PushEvaluatorDetailV1,
-  type PushEvaluatorPromptVersionV1,
+    createPushEvaluatorIdempotencyKey,
+    createInitialPushEvaluatorPromptVersion,
+    createPushEvaluatorPromptVersion,
+    getPushEvaluatorPromptVersion,
+    listPushEvaluatorPromptVersions,
+    movePushEvaluatorPromptVersionLabel,
+    type PushEvaluatorDetailV1,
+    type PushEvaluatorPromptVersionV1,
 } from './pushEvaluatorApi';
 import type {
-  PushEvaluatorPromptModelBindingV1,
-  PushEvaluatorPromptModelConfigurationV1,
-  PushEvaluatorInputVariableV1,
-  PushEvaluatorRuntimeConfigurationV1,
+    PushEvaluatorPromptModelBindingV1,
+    PushEvaluatorPromptModelConfigurationV1,
+    PushEvaluatorInputVariableV1,
+    PushEvaluatorRuntimeConfigurationV1,
 } from './pushQualityAuditApiContract.generated';
 import {
-  listPushProjectDictionaryVersions,
-  type PushProjectDictionaryType,
+    listPushProjectDictionaryVersions,
+    type PushProjectDictionaryType,
 } from './pushProfileApi';
-import { pushProfileKeys } from './pushProfileQueryKeys';
-import { pushErrorText } from './pushQualityLabels';
-import { pushIdentityQuery, pushQualityKeys } from './pushQualityQueryKeys';
+import {pushProfileKeys} from './pushProfileQueryKeys';
+import {pushErrorText} from './pushQualityLabels';
+import {pushIdentityQuery, pushQualityKeys} from './pushQualityQueryKeys';
 import styles from './PushEvaluatorLibraryWorkspace.module.css';
 
 interface PushEvaluatorPromptEditorProps {
-  projectId: string;
-  detail: PushEvaluatorDetailV1;
-  editing: boolean;
-  canEditPrompt: boolean;
-  historicalDefinition: boolean;
-  onDirtyChange: (dirty: boolean) => void;
+    projectId: string;
+    detail: PushEvaluatorDetailV1;
+    editing: boolean;
+    canEditPrompt: boolean;
+    historicalDefinition: boolean;
+    onDirtyChange: (dirty: boolean) => void;
 }
 
 const emptyPrompt = '';
 
 const projectDictionaryTypes: PushProjectDictionaryType[] = [
-  'COUNTRY_POLICY',
-  'HOLIDAY_POLICY',
-  'LEGAL_REFERENCE',
-  'EMOJI_COMPATIBILITY_POLICY',
-  'PRODUCT_CATALOG',
-  'EDITORIAL_LEXICON',
-  'PAIN_WORD_LIST',
-  'BRAND_DICTIONARY',
-  'WORD_REPLACEMENTS',
-  'EXCEPTIONS',
-  'EMOJI_ALLOWLIST',
+    'COUNTRY_POLICY',
+    'HOLIDAY_POLICY',
+    'LEGAL_REFERENCE',
+    'EMOJI_COMPATIBILITY_POLICY',
+    'PRODUCT_CATALOG',
+    'EDITORIAL_LEXICON',
+    'PAIN_WORD_LIST',
+    'BRAND_DICTIONARY',
+    'WORD_REPLACEMENTS',
+    'EXCEPTIONS',
+    'EMOJI_ALLOWLIST',
 ];
 
 const projectDictionaryLabels: Record<PushProjectDictionaryType, string> = {
-  COUNTRY_POLICY: 'Политика стран',
-  HOLIDAY_POLICY: 'Политика праздников',
-  LEGAL_REFERENCE: 'Юридические справки',
-  EMOJI_COMPATIBILITY_POLICY: 'Совместимые emoji',
-  PRODUCT_CATALOG: 'Каталог продуктов',
-  EDITORIAL_LEXICON: 'Редакционный лексикон',
-  PAIN_WORD_LIST: 'Болевые слова',
-  BRAND_DICTIONARY: 'Словарь бренда',
-  WORD_REPLACEMENTS: 'Замены слов',
-  EXCEPTIONS: 'Исключения',
-  EMOJI_ALLOWLIST: 'Разрешённые эмодзи',
+    COUNTRY_POLICY: 'Политика стран',
+    HOLIDAY_POLICY: 'Политика праздников',
+    LEGAL_REFERENCE: 'Юридические справки',
+    EMOJI_COMPATIBILITY_POLICY: 'Совместимые emoji',
+    PRODUCT_CATALOG: 'Каталог продуктов',
+    EDITORIAL_LEXICON: 'Редакционный лексикон',
+    PAIN_WORD_LIST: 'Болевые слова',
+    BRAND_DICTIONARY: 'Словарь бренда',
+    WORD_REPLACEMENTS: 'Замены слов',
+    EXCEPTIONS: 'Исключения',
+    EMOJI_ALLOWLIST: 'Разрешённые эмодзи',
 };
 
 interface ProjectReferenceFieldsProps {
-  projectId: string;
-  input: PushEvaluatorInputVariableV1;
-  index: number;
-  editable: boolean;
-  saving: boolean;
-  onChange: (input: PushEvaluatorInputVariableV1) => void;
+    projectId: string;
+    input: PushEvaluatorInputVariableV1;
+    index: number;
+    editable: boolean;
+    saving: boolean;
+    onChange: (input: PushEvaluatorInputVariableV1) => void;
 }
 
 const ProjectReferenceFields: React.FC<ProjectReferenceFieldsProps> = ({
-  projectId,
-  input,
-  index,
-  editable,
-  saving,
-  onChange,
-}) => {
-  const selectedType = input.referenceType as PushProjectDictionaryType | undefined;
-  const versions = useQuery({
-    queryKey: pushProfileKeys.dictionaryVersions(
-      projectId,
-      selectedType ?? 'EDITORIAL_LEXICON',
-    ),
-    queryFn: () => listPushProjectDictionaryVersions(projectId, selectedType!),
-    enabled: Boolean(projectId && selectedType),
-    ...pushIdentityQuery,
-  });
-  const publishedVersions = (versions.data ?? []).filter(
-    version => version.status === 'PUBLISHED',
-  );
+                                                                           projectId,
+                                                                           input,
+                                                                           index,
+                                                                           editable,
+                                                                           saving,
+                                                                           onChange,
+                                                                       }) => {
+    const selectedType = input.referenceType as PushProjectDictionaryType | undefined;
+    const versions = useQuery({
+        queryKey: pushProfileKeys.dictionaryVersions(
+            projectId,
+            selectedType ?? 'EDITORIAL_LEXICON',
+        ),
+        queryFn: () => listPushProjectDictionaryVersions(projectId, selectedType!),
+        enabled: Boolean(projectId && selectedType),
+        ...pushIdentityQuery,
+    });
+    const publishedVersions = (versions.data ?? []).filter(
+        version => version.status === 'PUBLISHED',
+    );
 
-  return (
-    <>
-      <Field label="Тип справочника">
-        <Select
-          aria-label={`Тип справочника входной переменной ${index + 1}`}
-          value={selectedType ?? ''}
-          disabled={!editable || saving}
-          onChange={event => onChange({
-            ...input,
-            referenceType: event.target.value
-              ? event.target.value as PushProjectDictionaryType
-              : undefined,
-            referenceVersionId: undefined,
-          })}
-        >
-          <option value="">Выберите тип</option>
-          {projectDictionaryTypes.map(type => (
-            <option key={type} value={type}>{projectDictionaryLabels[type]}</option>
-          ))}
-        </Select>
-      </Field>
-      <Field label="Опубликованная версия">
-        <Select
-          aria-label={`Версия справочника входной переменной ${index + 1}`}
-          value={input.referenceVersionId ?? ''}
-          disabled={!editable || saving || !selectedType || versions.isLoading}
-          onChange={event => onChange({
-            ...input,
-            referenceVersionId: event.target.value || undefined,
-          })}
-        >
-          <option value="">
-            {versions.isLoading ? 'Загрузка…' : 'Выберите точную версию'}
-          </option>
-          {publishedVersions.map(version => (
-            <option key={version.id} value={version.id}>
-              {`Версия ${version.version} · ${version.id}`}
-            </option>
-          ))}
-        </Select>
-      </Field>
-    </>
-  );
+    return (
+        <>
+            <Field label="Тип справочника">
+                <Select
+                    aria-label={`Тип справочника входной переменной ${index + 1}`}
+                    value={selectedType ?? ''}
+                    disabled={!editable || saving}
+                    onChange={event => onChange({
+                        ...input,
+                        referenceType: event.target.value
+                            ? event.target.value as PushProjectDictionaryType
+                            : undefined,
+                        referenceVersionId: undefined,
+                    })}
+                >
+                    <option value="">Выберите тип</option>
+                    {projectDictionaryTypes.map(type => (
+                        <option key={type} value={type}>{projectDictionaryLabels[type]}</option>
+                    ))}
+                </Select>
+            </Field>
+            <Field label="Опубликованная версия">
+                <Select
+                    aria-label={`Версия справочника входной переменной ${index + 1}`}
+                    value={input.referenceVersionId ?? ''}
+                    disabled={!editable || saving || !selectedType || versions.isLoading}
+                    onChange={event => onChange({
+                        ...input,
+                        referenceVersionId: event.target.value || undefined,
+                    })}
+                >
+                    <option value="">
+                        {versions.isLoading ? 'Загрузка…' : 'Выберите точную версию'}
+                    </option>
+                    {publishedVersions.map(version => (
+                        <option key={version.id} value={version.id}>
+                            {`Версия ${version.version} · ${version.id}`}
+                        </option>
+                    ))}
+                </Select>
+            </Field>
+        </>
+    );
 };
 
 const defaultBinding: PushEvaluatorPromptModelBindingV1 = {
-  mode: 'PROJECT_DEFAULT',
-  modelRef: null,
-  bindingVersion: 'unresolved',
+    mode: 'PROJECT_DEFAULT',
+    modelRef: null,
+    bindingVersion: 'unresolved',
 };
 
 const defaultModelConfiguration: PushEvaluatorPromptModelConfigurationV1 = {
-  temperature: 0,
-  maxOutputTokens: 1_000,
+    temperature: 0,
+    maxOutputTokens: 4_096,
 };
 
 const defaultRuntimeConfiguration: PushEvaluatorRuntimeConfigurationV1 = {
-  configurationVersion: 'push-configurable-evaluator-runtime-v1',
-  mechanism: 'LLM',
-  inputs: [
-    { name: 'title', source: 'TITLE', required: true },
-    { name: 'description', source: 'DESCRIPTION', required: true },
-    { name: 'locale', source: 'LOCALE', required: true },
-    { name: 'campaign_type', source: 'CAMPAIGN_TYPE', required: false },
-  ],
-  output: {
-    schemaVersion: 'configurable-evaluator-v1',
-    allowedOutcomes: [
-      'COMPLIANT', 'MINOR_DEVIATION', 'MAJOR_DEVIATION',
-      'VIOLATION', 'REVIEW', 'ABSTAIN',
+    configurationVersion: 'push-configurable-evaluator-runtime-v1',
+    mechanism: 'LLM',
+    inputs: [
+        {name: 'title', source: 'TITLE', required: true},
+        {name: 'description', source: 'DESCRIPTION', required: true},
+        {name: 'locale', source: 'LOCALE', required: true},
+        {name: 'campaign_type', source: 'CAMPAIGN_TYPE', required: false},
     ],
-    evidenceRequired: true,
-  },
-  failureAction: 'MARK_FAILED',
+    output: {
+        schemaVersion: 'configurable-evaluator-v1',
+        allowedOutcomes: [
+            'COMPLIANT', 'MINOR_DEVIATION', 'MAJOR_DEVIATION',
+            'VIOLATION', 'REVIEW', 'ABSTAIN',
+        ],
+        evidenceRequired: true,
+    },
+    failureAction: 'MARK_FAILED',
 };
 
 const promptError = (error: unknown): string => pushErrorText(
-  error,
-  'Не удалось выполнить операцию с промптом проверки',
+    error,
+    'Не удалось выполнить операцию с промптом проверки',
 );
 
 const formatDate = (value: string): string => new Intl.DateTimeFormat('ru-RU', {
-  dateStyle: 'short',
-  timeStyle: 'short',
+    dateStyle: 'short',
+    timeStyle: 'short',
 }).format(new Date(value));
 
 export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps> = ({
-  projectId,
-  detail,
-  editing,
-  canEditPrompt,
-  historicalDefinition,
-  onDirtyChange,
-}) => {
-  const queryClient = useQueryClient();
-  const evaluatorCode = detail.summary.evaluatorCode;
-  const semantic = detail.implementation.mechanisms.some(
-    mechanism => mechanism === 'SEMANTIC' || mechanism === 'HYBRID',
-  );
-  const [selectedVersionId, setSelectedVersionId] = useState('');
-  const [promptTemplate, setPromptTemplate] = useState(emptyPrompt);
-  const promptTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const [modelBinding, setModelBinding] = useState<PushEvaluatorPromptModelBindingV1>(
-    defaultBinding,
-  );
-  const [modelConfiguration, setModelConfiguration] = useState<
-    PushEvaluatorPromptModelConfigurationV1
-  >(defaultModelConfiguration);
-  const [runtimeConfiguration, setRuntimeConfiguration] = useState<
-    PushEvaluatorRuntimeConfigurationV1
-  >(defaultRuntimeConfiguration);
-  const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [movingProduction, setMovingProduction] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const history = useQuery({
-    queryKey: pushQualityKeys.evaluatorPromptVersions(projectId, evaluatorCode),
-    queryFn: () => listPushEvaluatorPromptVersions(projectId, evaluatorCode),
-    enabled: Boolean(projectId && evaluatorCode && semantic),
-    ...pushIdentityQuery,
-  });
-  const versions = history.data?.resource.versions ?? [];
-  const currentVersion = versions.find(version => version.current);
-  const selectedVersion = versions.find(
-    version => version.evaluatorVersionId === selectedVersionId,
-  );
-
-  useEffect(() => {
-    setSelectedVersionId('');
-    setPromptTemplate(emptyPrompt);
-    setModelBinding(defaultBinding);
-    setModelConfiguration(defaultModelConfiguration);
-    setRuntimeConfiguration(defaultRuntimeConfiguration);
-    setDirty(false);
-    setNotice(null);
-    setError(null);
-    setMovingProduction(false);
-  }, [evaluatorCode, projectId]);
-
-  useEffect(() => {
-    if (!currentVersion || dirty) return;
-    if (!selectedVersionId || !versions.some(
-      version => version.evaluatorVersionId === selectedVersionId,
-    )) {
-      setSelectedVersionId(currentVersion.evaluatorVersionId);
-    }
-  }, [currentVersion, dirty, selectedVersionId, versions]);
-
-  const prompt = useQuery({
-    queryKey: pushQualityKeys.evaluatorPromptVersion(
-      projectId,
-      evaluatorCode,
-      selectedVersionId,
-    ),
-    queryFn: () => getPushEvaluatorPromptVersion(
-      projectId,
-      evaluatorCode,
-      selectedVersionId,
-    ),
-    enabled: Boolean(
-      projectId && evaluatorCode && selectedVersionId && semantic && canEditPrompt,
-    ),
-    ...pushIdentityQuery,
-  });
-
-  const currentPrompt = useQuery({
-    queryKey: pushQualityKeys.evaluatorPromptVersion(
-      projectId,
-      evaluatorCode,
-      currentVersion?.evaluatorVersionId ?? '',
-    ),
-    queryFn: () => getPushEvaluatorPromptVersion(
-      projectId,
-      evaluatorCode,
-      currentVersion!.evaluatorVersionId,
-    ),
-    enabled: Boolean(
-      canEditPrompt
-      && currentVersion
-      && selectedVersionId
-      && selectedVersionId !== currentVersion.evaluatorVersionId,
-    ),
-    ...pushIdentityQuery,
-  });
-
-  useEffect(() => {
-    if (!prompt.data || dirty) return;
-    setPromptTemplate(prompt.data.resource.promptTemplate);
-    setModelBinding(prompt.data.resource.modelBinding);
-    setModelConfiguration(prompt.data.resource.modelConfiguration);
-    setRuntimeConfiguration(prompt.data.resource.runtimeConfiguration);
-  }, [dirty, prompt.data]);
-
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
-
-  useLayoutEffect(() => {
-    const textarea = promptTextareaRef.current;
-    if (!textarea) return;
-    textarea.style.height = 'auto';
-    textarea.style.height = `${textarea.scrollHeight}px`;
-  }, [promptTemplate]);
-  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
-
-  const selectedPrompt = prompt.data?.resource;
-  const firstVersionMode = detail.summary.definitionOwnership === 'PROJECT'
-    && detail.summary.lifecycleState === 'DRAFT'
-    && !history.isLoading
-    && (!history.data || versions.length === 0);
-  const protection = selectedPrompt?.protection;
-  const maximumCharacters = protection?.maximumCharacters ?? 4_000;
-  const characters = promptTemplate.length;
-  const selectedIsCurrent = Boolean(selectedVersion?.current);
-  const editable = editing && canEditPrompt
-    && (selectedIsCurrent || firstVersionMode) && !historicalDefinition;
-  const promptInvalid = !promptTemplate.trim()
-    || characters > maximumCharacters
-    || (modelBinding.mode === 'PINNED' && !modelBinding.modelRef?.trim())
-    || modelConfiguration.temperature < 0
-    || modelConfiguration.temperature > 2
-    || modelConfiguration.maxOutputTokens < 64
-    || modelConfiguration.maxOutputTokens > 16_384
-    || runtimeConfiguration.mechanism !== 'LLM'
-    || runtimeConfiguration.inputs.length === 0
-    || new Set(runtimeConfiguration.inputs.map(input => input.name)).size
-      !== runtimeConfiguration.inputs.length
-    || runtimeConfiguration.inputs.some(input => !/^[a-z][a-z0-9_]{0,63}$/.test(input.name))
-    || runtimeConfiguration.inputs.some(input => (
-      input.source === 'PROJECT_REFERENCE'
-        ? !input.referenceType || !input.referenceVersionId
-        : Boolean(input.referenceType || input.referenceVersionId)
-    ))
-    || runtimeConfiguration.output.allowedOutcomes.length === 0;
-
-  const changePrompt = (value: string) => {
-    setPromptTemplate(value);
-    setDirty(true);
-    setNotice(null);
-    setError(null);
-  };
-
-  const save = async () => {
-    if ((!firstVersionMode && (!selectedVersionId || !history.data))
-      || promptInvalid || !editable) return;
-    setSaving(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const update = {
-        promptTemplate, modelBinding, modelConfiguration, runtimeConfiguration,
-      };
-      const updated = firstVersionMode
-        ? await createInitialPushEvaluatorPromptVersion(
-          projectId,
-          evaluatorCode,
-          detail.summary.definitionEtag,
-          createPushEvaluatorIdempotencyKey('initial-prompt-save'),
-          update,
-        )
-        : await createPushEvaluatorPromptVersion(
-          projectId,
-          evaluatorCode,
-          selectedVersionId,
-          history.data!.etag,
-          createPushEvaluatorIdempotencyKey('prompt-save'),
-          update,
-        );
-      queryClient.setQueryData(
-        pushQualityKeys.evaluatorPromptVersion(
-          projectId,
-          evaluatorCode,
-          updated.resource.evaluatorVersionId,
-        ),
-        updated,
-      );
-      setDirty(false);
-      await queryClient.invalidateQueries({
-        queryKey: pushQualityKeys.evaluatorPromptVersions(projectId, evaluatorCode),
-      });
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: pushQualityKeys.evaluatorDefinition(projectId, evaluatorCode),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: pushQualityKeys.evaluatorDetail(projectId, evaluatorCode),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['push-evaluator-catalog', projectId],
-        }),
-      ]);
-      setSelectedVersionId(updated.resource.evaluatorVersionId);
-      setNotice(firstVersionMode
-        ? 'Первая неизменяемая версия создана. Теперь проверку можно активировать.'
-        : `Создана неизменяемая версия ${updated.resource.version}. `
-          + 'Роль результата определяется настройками самой проверки.');
-    } catch (caught) {
-      setError(promptError(caught));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const reset = (value: PushEvaluatorPromptVersionV1) => {
-    setPromptTemplate(value.promptTemplate);
-    setModelBinding(value.modelBinding);
-    setModelConfiguration(value.modelConfiguration);
-    setRuntimeConfiguration(value.runtimeConfiguration);
-    setDirty(false);
-    setError(null);
-    setNotice(null);
-  };
-
-  useEffect(() => {
-    if (editing || !dirty || !selectedPrompt) return;
-    reset(selectedPrompt);
-  }, [dirty, editing, selectedPrompt]);
-
-  const makeProduction = async () => {
-    if (!selectedVersionId || !history.data || dirty || movingProduction) return;
-    setMovingProduction(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const updated = await movePushEvaluatorPromptVersionLabel(
-        projectId,
-        evaluatorCode,
-        'PRODUCTION',
-        history.data.etag,
-        { versionId: selectedVersionId },
-      );
-      queryClient.setQueryData(
-        pushQualityKeys.evaluatorPromptVersions(projectId, evaluatorCode),
-        updated,
-      );
-      await queryClient.invalidateQueries({
-        queryKey: pushQualityKeys.evaluatorPromptVersions(projectId, evaluatorCode),
-      });
-      setNotice(`Версия ${selectedVersion?.version ?? ''} назначена рабочей.`);
-    } catch (caught) {
-      setError(promptError(caught));
-    } finally {
-      setMovingProduction(false);
-    }
-  };
-
-  if (!semantic) {
-    return (
-      <section className={styles.peekCard} aria-labelledby="evaluator-prompt-title">
-        <Text as="h3" id="evaluator-prompt-title" size={500} weight="semibold">
-          Prompt и модель
-        </Text>
-        <Text as="p">
-          Эта проверка выполняется детерминированно. Модель и prompt для неё не используются.
-        </Text>
-      </section>
+                                                                                        projectId,
+                                                                                        detail,
+                                                                                        editing,
+                                                                                        canEditPrompt,
+                                                                                        historicalDefinition,
+                                                                                        onDirtyChange,
+                                                                                    }) => {
+    const queryClient = useQueryClient();
+    const evaluatorCode = detail.summary.evaluatorCode;
+    const semantic = detail.implementation.mechanisms.some(
+        mechanism => mechanism === 'SEMANTIC' || mechanism === 'HYBRID',
     );
-  }
+    const [selectedVersionId, setSelectedVersionId] = useState('');
+    const [promptTemplate, setPromptTemplate] = useState(emptyPrompt);
+    const promptTextareaRef = useRef<HTMLTextAreaElement>(null);
+    const [modelBinding, setModelBinding] = useState<PushEvaluatorPromptModelBindingV1>(
+        defaultBinding,
+    );
+    const [modelConfiguration, setModelConfiguration] = useState<
+        PushEvaluatorPromptModelConfigurationV1
+    >(defaultModelConfiguration);
+    const [runtimeConfiguration, setRuntimeConfiguration] = useState<
+        PushEvaluatorRuntimeConfigurationV1
+    >(defaultRuntimeConfiguration);
+    const [dirty, setDirty] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [movingProduction, setMovingProduction] = useState(false);
+    const [notice, setNotice] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
-  return (
-    <section className={styles.peekCard} aria-labelledby="evaluator-prompt-title">
-      <div className={styles.peekCardHeading}>
-        <div>
-          <Text as="h3" id="evaluator-prompt-title" size={500} weight="semibold">
-            Prompt и модель проверки
-          </Text>
-        </div>
-        {(selectedPrompt || firstVersionMode) && (
-          <Text size={200} className={styles.peekCounter}>
-            {characters} / {maximumCharacters}
-          </Text>
-        )}
-      </div>
+    const history = useQuery({
+        queryKey: pushQualityKeys.evaluatorPromptVersions(projectId, evaluatorCode),
+        queryFn: () => listPushEvaluatorPromptVersions(projectId, evaluatorCode),
+        enabled: Boolean(projectId && evaluatorCode && semantic),
+        ...pushIdentityQuery,
+    });
+    const versions = history.data?.resource.versions ?? [];
+    const currentVersion = versions.find(version => version.current);
+    const selectedVersion = versions.find(
+        version => version.evaluatorVersionId === selectedVersionId,
+    );
 
-      {history.isLoading && !history.data ? (
-        <Spinner size="small" label="Загружаем версии промпта…" />
-      ) : history.isError && !history.data && !firstVersionMode ? (
-        <MessageBar intent="error"><MessageBarBody>
-          {promptError(history.error)}
-        </MessageBarBody></MessageBar>
-      ) : (
-        <>
-          {(selectedPrompt || firstVersionMode) && (
-            <>
-              <Field
-                hint="Полный текст инструкции проверки. Сервер отправляет его модели без скрытого дополнения."
-              >
-                <Textarea
-                  ref={promptTextareaRef}
-                  aria-label="Prompt выбранной проверки"
-                  value={promptTemplate}
-                  readOnly={!editable}
-                  resize="none"
-                  onChange={(_, data) => changePrompt(data.value)}
-                />
-              </Field>
-              <div className={styles.promptVariables} aria-label="Доступные переменные промпта">
-                {(protection?.allowedVariables
-                  ?? runtimeConfiguration.inputs.map(input => input.name))
-                  .map(variable => (
-                  <code key={variable}>{`{{${variable}}}`}</code>
-                ))}
-              </div>
-            </>
-          )}
+    useEffect(() => {
+        setSelectedVersionId('');
+        setPromptTemplate(emptyPrompt);
+        setModelBinding(defaultBinding);
+        setModelConfiguration(defaultModelConfiguration);
+        setRuntimeConfiguration(defaultRuntimeConfiguration);
+        setDirty(false);
+        setNotice(null);
+        setError(null);
+        setMovingProduction(false);
+    }, [evaluatorCode, projectId]);
 
-          {versions.length > 0 && <Field
-            label="Версия evaluator"
-            hint="Исторические версии доступны для сверки; редактировать можно только текущую."
-          >
-            <Select
-              aria-label="Версия промпта проверки"
-              value={selectedVersionId}
-              disabled={saving || dirty}
-              onChange={event => {
-                setSelectedVersionId(event.target.value);
-                setDirty(false);
-                setNotice(null);
-                setError(null);
-              }}
-            >
-              {versions.map(version => (
-                <option
-                  key={version.evaluatorVersionId}
-                  value={version.evaluatorVersionId}
-                >
-                  {`Версия ${version.version}`}
-                  {version.labels.includes('LATEST') ? ' · самая новая' : ''}
-                  {version.labels.includes('PRODUCTION') ? ' · рабочая' : ''}
-                  {` · ${version.qualityState}`}
-                </option>
-              ))}
-            </Select>
-          </Field>}
+    useEffect(() => {
+        if (!currentVersion || dirty) return;
+        if (!selectedVersionId || !versions.some(
+            version => version.evaluatorVersionId === selectedVersionId,
+        )) {
+            setSelectedVersionId(currentVersion.evaluatorVersionId);
+        }
+    }, [currentVersion, dirty, selectedVersionId, versions]);
 
-          {selectedVersion && (
-            <dl className={styles.promptVersionMeta}>
-              <div><dt>Автор</dt><dd>{selectedVersion.createdBy}</dd></div>
-              <div><dt>Создана</dt><dd>{formatDate(selectedVersion.createdAt)}</dd></div>
-              <div><dt>Модель</dt><dd>{selectedVersion.modelBinding.mode}</dd></div>
-              <div><dt>Состояние</dt><dd>{selectedVersion.qualityState}</dd></div>
-              <div>
-                <dt>Метки</dt>
-                <dd>{selectedVersion.labels.length > 0
-                  ? selectedVersion.labels.map(label => (
-                    label === 'LATEST' ? 'Самая новая' : 'Рабочая'
-                  )).join(', ')
-                  : 'Нет'}</dd>
-              </div>
-            </dl>
-          )}
+    const prompt = useQuery({
+        queryKey: pushQualityKeys.evaluatorPromptVersion(
+            projectId,
+            evaluatorCode,
+            selectedVersionId,
+        ),
+        queryFn: () => getPushEvaluatorPromptVersion(
+            projectId,
+            evaluatorCode,
+            selectedVersionId,
+        ),
+        enabled: Boolean(
+            projectId && evaluatorCode && selectedVersionId && semantic && canEditPrompt,
+        ),
+        ...pushIdentityQuery,
+    });
 
-          {editing && selectedVersion && canEditPrompt && !historicalDefinition
-            && !selectedVersion.labels.includes('PRODUCTION') && (
-              <Button
-                disabled={dirty || movingProduction}
-                onClick={() => { void makeProduction(); }}
-              >
-                {movingProduction ? 'Назначаем…' : 'Назначить рабочей версией'}
-              </Button>
+    const currentPrompt = useQuery({
+        queryKey: pushQualityKeys.evaluatorPromptVersion(
+            projectId,
+            evaluatorCode,
+            currentVersion?.evaluatorVersionId ?? '',
+        ),
+        queryFn: () => getPushEvaluatorPromptVersion(
+            projectId,
+            evaluatorCode,
+            currentVersion!.evaluatorVersionId,
+        ),
+        enabled: Boolean(
+            canEditPrompt
+            && currentVersion
+            && selectedVersionId
+            && selectedVersionId !== currentVersion.evaluatorVersionId,
+        ),
+        ...pushIdentityQuery,
+    });
+
+    useEffect(() => {
+        if (!prompt.data || dirty) return;
+        setPromptTemplate(prompt.data.resource.promptTemplate);
+        setModelBinding(prompt.data.resource.modelBinding);
+        setModelConfiguration(prompt.data.resource.modelConfiguration);
+        setRuntimeConfiguration(prompt.data.resource.runtimeConfiguration);
+    }, [dirty, prompt.data]);
+
+    useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+
+    useLayoutEffect(() => {
+        const textarea = promptTextareaRef.current;
+        if (!textarea) return;
+        textarea.style.height = 'auto';
+        textarea.style.height = `${textarea.scrollHeight}px`;
+    }, [promptTemplate]);
+    useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+
+    const selectedPrompt = prompt.data?.resource;
+    const firstVersionMode = detail.summary.definitionOwnership === 'PROJECT'
+        && detail.summary.lifecycleState === 'DRAFT'
+        && !history.isLoading
+        && (!history.data || versions.length === 0);
+    const protection = selectedPrompt?.protection;
+    const maximumCharacters = protection?.maximumCharacters ?? 4_000;
+    const characters = promptTemplate.length;
+    const selectedIsCurrent = Boolean(selectedVersion?.current);
+    const editable = editing && canEditPrompt
+        && (selectedIsCurrent || firstVersionMode) && !historicalDefinition;
+    const promptInvalid = !promptTemplate.trim()
+        || characters > maximumCharacters
+        || (modelBinding.mode === 'PINNED' && !modelBinding.modelRef?.trim())
+        || modelConfiguration.temperature < 0
+        || modelConfiguration.temperature > 2
+        || modelConfiguration.maxOutputTokens < 64
+        || modelConfiguration.maxOutputTokens > 16_384
+        || runtimeConfiguration.mechanism !== 'LLM'
+        || runtimeConfiguration.inputs.length === 0
+        || new Set(runtimeConfiguration.inputs.map(input => input.name)).size
+        !== runtimeConfiguration.inputs.length
+        || runtimeConfiguration.inputs.some(input => !/^[a-z][a-z0-9_]{0,63}$/.test(input.name))
+        || runtimeConfiguration.inputs.some(input => (
+            input.source === 'PROJECT_REFERENCE'
+                ? !input.referenceType || !input.referenceVersionId
+                : Boolean(input.referenceType || input.referenceVersionId)
+        ))
+        || runtimeConfiguration.output.allowedOutcomes.length === 0;
+
+    const changePrompt = (value: string) => {
+        setPromptTemplate(value);
+        setDirty(true);
+        setNotice(null);
+        setError(null);
+    };
+
+    const save = async () => {
+        if ((!firstVersionMode && (!selectedVersionId || !history.data))
+            || promptInvalid || !editable) return;
+        setSaving(true);
+        setError(null);
+        setNotice(null);
+        try {
+            const update = {
+                promptTemplate, modelBinding, modelConfiguration, runtimeConfiguration,
+            };
+            const updated = firstVersionMode
+                ? await createInitialPushEvaluatorPromptVersion(
+                    projectId,
+                    evaluatorCode,
+                    detail.summary.definitionEtag,
+                    createPushEvaluatorIdempotencyKey('initial-prompt-save'),
+                    update,
+                )
+                : await createPushEvaluatorPromptVersion(
+                    projectId,
+                    evaluatorCode,
+                    selectedVersionId,
+                    history.data!.etag,
+                    createPushEvaluatorIdempotencyKey('prompt-save'),
+                    update,
+                );
+            queryClient.setQueryData(
+                pushQualityKeys.evaluatorPromptVersion(
+                    projectId,
+                    evaluatorCode,
+                    updated.resource.evaluatorVersionId,
+                ),
+                updated,
+            );
+            setDirty(false);
+            await queryClient.invalidateQueries({
+                queryKey: pushQualityKeys.evaluatorPromptVersions(projectId, evaluatorCode),
+            });
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: pushQualityKeys.evaluatorDefinition(projectId, evaluatorCode),
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: pushQualityKeys.evaluatorDetail(projectId, evaluatorCode),
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: ['push-evaluator-catalog', projectId],
+                }),
+            ]);
+            setSelectedVersionId(updated.resource.evaluatorVersionId);
+            setNotice(firstVersionMode
+                ? 'Первая неизменяемая версия создана. Теперь проверку можно активировать.'
+                : `Создана неизменяемая версия ${updated.resource.version}. `
+                + 'Роль результата определяется настройками самой проверки.');
+        } catch (caught) {
+            setError(promptError(caught));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const reset = (value: PushEvaluatorPromptVersionV1) => {
+        setPromptTemplate(value.promptTemplate);
+        setModelBinding(value.modelBinding);
+        setModelConfiguration(value.modelConfiguration);
+        setRuntimeConfiguration(value.runtimeConfiguration);
+        setDirty(false);
+        setError(null);
+        setNotice(null);
+    };
+
+    useEffect(() => {
+        if (editing || !dirty || !selectedPrompt) return;
+        reset(selectedPrompt);
+    }, [dirty, editing, selectedPrompt]);
+
+    const makeProduction = async () => {
+        if (!selectedVersionId || !history.data || dirty || movingProduction) return;
+        setMovingProduction(true);
+        setError(null);
+        setNotice(null);
+        try {
+            const updated = await movePushEvaluatorPromptVersionLabel(
+                projectId,
+                evaluatorCode,
+                'PRODUCTION',
+                history.data.etag,
+                {versionId: selectedVersionId},
+            );
+            queryClient.setQueryData(
+                pushQualityKeys.evaluatorPromptVersions(projectId, evaluatorCode),
+                updated,
+            );
+            await queryClient.invalidateQueries({
+                queryKey: pushQualityKeys.evaluatorPromptVersions(projectId, evaluatorCode),
+            });
+            setNotice(`Версия ${selectedVersion?.version ?? ''} назначена рабочей.`);
+        } catch (caught) {
+            setError(promptError(caught));
+        } finally {
+            setMovingProduction(false);
+        }
+    };
+
+    if (!semantic) {
+        return (
+            <section className={styles.peekCard} aria-labelledby="evaluator-prompt-title">
+                <Text as="h3" id="evaluator-prompt-title" size={500} weight="semibold">
+                    Prompt и модель
+                </Text>
+                <Text as="p">
+                    Эта проверка выполняется детерминированно. Модель и prompt для неё не используются.
+                </Text>
+            </section>
+        );
+    }
+
+    return (
+        <section className={styles.peekCard} aria-labelledby="evaluator-prompt-title">
+            <div className={styles.peekCardHeading}>
+                <div>
+                    <Text as="h3" id="evaluator-prompt-title" size={500} weight="semibold">
+                        Prompt и модель проверки
+                    </Text>
+                </div>
+                {(selectedPrompt || firstVersionMode) && (
+                    <Text size={200} className={styles.peekCounter}>
+                        {characters} / {maximumCharacters}
+                    </Text>
+                )}
+            </div>
+
+            {history.isLoading && !history.data ? (
+                <Spinner size="small" label="Загружаем версии промпта…"/>
+            ) : history.isError && !history.data && !firstVersionMode ? (
+                <MessageBar intent="error"><MessageBarBody>
+                    {promptError(history.error)}
+                </MessageBarBody></MessageBar>
+            ) : (
+                <>
+                    {(selectedPrompt || firstVersionMode) && (
+                        <>
+                            <Field
+                                hint="Полный текст инструкции проверки. Сервер отправляет его модели без скрытого дополнения."
+                            >
+                                <Textarea
+                                    ref={promptTextareaRef}
+                                    aria-label="Prompt выбранной проверки"
+                                    value={promptTemplate}
+                                    readOnly={!editable}
+                                    resize="none"
+                                    onChange={(_, data) => changePrompt(data.value)}
+                                />
+                            </Field>
+                            <div className={styles.promptVariables} aria-label="Доступные переменные промпта">
+                                {(protection?.allowedVariables
+                                    ?? runtimeConfiguration.inputs.map(input => input.name))
+                                    .map(variable => (
+                                        <code key={variable}>{`{{${variable}}}`}</code>
+                                    ))}
+                            </div>
+                        </>
+                    )}
+
+                    {versions.length > 0 && <Field
+                        label="Версия evaluator"
+                        hint="Исторические версии доступны для сверки; редактировать можно только текущую."
+                    >
+                        <Select
+                            aria-label="Версия промпта проверки"
+                            value={selectedVersionId}
+                            disabled={saving || dirty}
+                            onChange={event => {
+                                setSelectedVersionId(event.target.value);
+                                setDirty(false);
+                                setNotice(null);
+                                setError(null);
+                            }}
+                        >
+                            {versions.map(version => (
+                                <option
+                                    key={version.evaluatorVersionId}
+                                    value={version.evaluatorVersionId}
+                                >
+                                    {`Версия ${version.version}`}
+                                    {version.labels.includes('LATEST') ? ' · самая новая' : ''}
+                                    {version.labels.includes('PRODUCTION') ? ' · рабочая' : ''}
+                                    {` · ${version.qualityState}`}
+                                </option>
+                            ))}
+                        </Select>
+                    </Field>}
+
+                    {selectedVersion && (
+                        <dl className={styles.promptVersionMeta}>
+                            <div>
+                                <dt>Автор</dt>
+                                <dd>{selectedVersion.createdBy}</dd>
+                            </div>
+                            <div>
+                                <dt>Создана</dt>
+                                <dd>{formatDate(selectedVersion.createdAt)}</dd>
+                            </div>
+                            <div>
+                                <dt>Модель</dt>
+                                <dd>{selectedVersion.modelBinding.mode}</dd>
+                            </div>
+                            <div>
+                                <dt>Состояние</dt>
+                                <dd>{selectedVersion.qualityState}</dd>
+                            </div>
+                            <div>
+                                <dt>Метки</dt>
+                                <dd>{selectedVersion.labels.length > 0
+                                    ? selectedVersion.labels.map(label => (
+                                        label === 'LATEST' ? 'Самая новая' : 'Рабочая'
+                                    )).join(', ')
+                                    : 'Нет'}</dd>
+                            </div>
+                        </dl>
+                    )}
+
+                    {editing && selectedVersion && canEditPrompt && !historicalDefinition
+                        && !selectedVersion.labels.includes('PRODUCTION') && (
+                            <Button
+                                disabled={dirty || movingProduction}
+                                onClick={() => {
+                                    void makeProduction();
+                                }}
+                            >
+                                {movingProduction ? 'Назначаем…' : 'Назначить рабочей версией'}
+                            </Button>
+                        )}
+
+                    {!canEditPrompt ? (
+                        <MessageBar intent="info"><MessageBarBody>
+                            История версий доступна. Для просмотра исходного prompt и создания версии нужно право
+                            {' '}PUSH_QUALITY_PROMPT_EDIT.
+                        </MessageBarBody></MessageBar>
+                    ) : prompt.isLoading && !prompt.data ? (
+                        <Spinner size="small" label="Загружаем точную версию prompt…"/>
+                    ) : prompt.isError && !prompt.data ? (
+                        <MessageBar intent="error"><MessageBarBody>
+                            {promptError(prompt.error)}
+                        </MessageBarBody></MessageBar>
+                    ) : (selectedPrompt || firstVersionMode) && (
+                        <>
+                            {!selectedIsCurrent && (
+                                <MessageBar intent="info"><MessageBarBody>
+                                    Открыта историческая неизменяемая версия. Выберите текущую, чтобы создать новую.
+                                </MessageBarBody></MessageBar>
+                            )}
+                            {historicalDefinition && (
+                                <MessageBar intent="info"><MessageBarBody>
+                                    В исторической версии определения настройка доступна только для чтения.
+                                </MessageBarBody></MessageBar>
+                            )}
+
+                            <Field label="Привязка модели">
+                                <Select
+                                    aria-label="Привязка модели проверки"
+                                    value={modelBinding.mode}
+                                    disabled={!editable || saving}
+                                    onChange={event => {
+                                        const mode = event.target.value as PushEvaluatorPromptModelBindingV1['mode'];
+                                        setModelBinding(current => ({
+                                            ...current,
+                                            mode,
+                                            modelRef: mode === 'PROJECT_DEFAULT' ? null : (current.modelRef ?? ''),
+                                        }));
+                                        setDirty(true);
+                                        setNotice(null);
+                                    }}
+                                >
+                                    <option value="PROJECT_DEFAULT">Модель проекта по умолчанию</option>
+                                    <option value="PINNED">Зафиксированная модель</option>
+                                </Select>
+                            </Field>
+                            {modelBinding.mode === 'PINNED' && (
+                                <Field
+                                    label="Идентификатор модели"
+                                    hint="Идентификатор фиксируется внутри новой версии evaluator."
+                                >
+                                    <Input
+                                        aria-label="Идентификатор модели проверки"
+                                        value={modelBinding.modelRef ?? ''}
+                                        readOnly={!editable}
+                                        onChange={(_, data) => {
+                                            setModelBinding(current => ({...current, modelRef: data.value}));
+                                            setDirty(true);
+                                            setNotice(null);
+                                        }}
+                                    />
+                                </Field>
+                            )}
+                            <Text size={200} className={styles.peekMuted}>
+                                Версия подключения {modelBinding.bindingVersion}. Формат ответа задаётся
+                                {' '}отдельно и не изменяет текст промпта.
+                            </Text>
+
+                            <div className={styles.peekPromptActions}>
+                                <Field
+                                    label="Температура"
+                                    hint="От 0 до 2. Низкое значение делает результат проверки стабильнее."
+                                >
+                                    <Input
+                                        aria-label="Температура модели проверки"
+                                        type="number"
+                                        min={0}
+                                        max={2}
+                                        step={0.1}
+                                        value={String(modelConfiguration.temperature)}
+                                        readOnly={!editable}
+                                        onChange={(_, data) => {
+                                            setModelConfiguration(current => ({
+                                                ...current,
+                                                temperature: Number(data.value),
+                                            }));
+                                            setDirty(true);
+                                            setNotice(null);
+                                        }}
+                                    />
+                                </Field>
+                                <Field
+                                    label="Максимальная длина ответа"
+                                    hint="От 64 до 16 384 токенов."
+                                >
+                                    <Input
+                                        aria-label="Максимальная длина ответа модели"
+                                        type="number"
+                                        min={64}
+                                        max={16_384}
+                                        step={64}
+                                        value={String(modelConfiguration.maxOutputTokens)}
+                                        readOnly={!editable}
+                                        onChange={(_, data) => {
+                                            setModelConfiguration(current => ({
+                                                ...current,
+                                                maxOutputTokens: Number(data.value),
+                                            }));
+                                            setDirty(true);
+                                            setNotice(null);
+                                        }}
+                                    />
+                                </Field>
+                            </div>
+
+                            <Text as="h4" size={400} weight="semibold">
+                                Выполнение проверки
+                            </Text>
+                            <div className={styles.peekPromptActions}>
+                                <Field
+                                    label="Механизм"
+                                    hint="Определяет, вызывается ли модель или применяется детерминированная проверка."
+                                >
+                                    <Select
+                                        aria-label="Механизм выполнения проверки"
+                                        value={runtimeConfiguration.mechanism}
+                                        disabled={!editable || saving}
+                                        onChange={event => {
+                                            setRuntimeConfiguration(current => ({
+                                                ...current,
+                                                mechanism: event.target.value as PushEvaluatorRuntimeConfigurationV1['mechanism'],
+                                            }));
+                                            setDirty(true);
+                                            setNotice(null);
+                                        }}
+                                    >
+                                        <option value="LLM">Модель</option>
+                                    </Select>
+                                </Field>
+                                <Field
+                                    label="Если проверка не выполнена"
+                                    hint="Явное поведение сохраняется внутри версии проверки."
+                                >
+                                    <Select
+                                        aria-label="Действие при ошибке проверки"
+                                        value={runtimeConfiguration.failureAction}
+                                        disabled={!editable || saving}
+                                        onChange={event => {
+                                            setRuntimeConfiguration(current => ({
+                                                ...current,
+                                                failureAction: event.target.value as PushEvaluatorRuntimeConfigurationV1['failureAction'],
+                                            }));
+                                            setDirty(true);
+                                            setNotice(null);
+                                        }}
+                                    >
+                                        <option value="MARK_FAILED">Отметить ошибку выполнения</option>
+                                        <option value="REVIEW">Отправить на проверку человеком</option>
+                                        <option value="ABSTAIN">Не выносить оценку</option>
+                                    </Select>
+                                </Field>
+                            </div>
+
+                            <Field
+                                label="Допустимые результаты"
+                                hint="Коды через запятую. Ответ модели с другим кодом будет отклонён."
+                            >
+                                <Input
+                                    aria-label="Допустимые результаты проверки"
+                                    value={runtimeConfiguration.output.allowedOutcomes.join(', ')}
+                                    readOnly={!editable}
+                                    onChange={(_, data) => {
+                                        const allowedOutcomes = [...new Set(data.value
+                                            .split(',')
+                                            .map(value => value.trim().toUpperCase())
+                                            .filter(value => /^[A-Z][A-Z0-9_]{0,63}$/.test(value)))];
+                                        setRuntimeConfiguration(current => ({
+                                            ...current,
+                                            output: {...current.output, allowedOutcomes},
+                                        }));
+                                        setDirty(true);
+                                        setNotice(null);
+                                    }}
+                                />
+                            </Field>
+                            <Field label="Доказательство в ответе">
+                                <Select
+                                    aria-label="Обязательность доказательства"
+                                    value={runtimeConfiguration.output.evidenceRequired ? 'REQUIRED' : 'OPTIONAL'}
+                                    disabled={!editable || saving}
+                                    onChange={event => {
+                                        setRuntimeConfiguration(current => ({
+                                            ...current,
+                                            output: {
+                                                ...current.output,
+                                                evidenceRequired: event.target.value === 'REQUIRED',
+                                            },
+                                        }));
+                                        setDirty(true);
+                                        setNotice(null);
+                                    }}
+                                >
+                                    <option value="REQUIRED">Обязательно</option>
+                                    <option value="OPTIONAL">Необязательно</option>
+                                </Select>
+                            </Field>
+
+                            <Text as="h4" size={400} weight="semibold">
+                                Входные значения
+                            </Text>
+                            {runtimeConfiguration.inputs.map((input, index) => (
+                                <div className={styles.peekPromptActions} key={`${input.name}-${index}`}>
+                                    <Field label="Переменная">
+                                        <Input
+                                            aria-label={`Имя входной переменной ${index + 1}`}
+                                            value={input.name}
+                                            readOnly={!editable}
+                                            onChange={(_, data) => {
+                                                setRuntimeConfiguration(current => ({
+                                                    ...current,
+                                                    inputs: current.inputs.map((value, valueIndex) => (
+                                                        valueIndex === index ? {...value, name: data.value} : value
+                                                    )),
+                                                }));
+                                                setDirty(true);
+                                                setNotice(null);
+                                            }}
+                                        />
+                                    </Field>
+                                    <Field label="Источник">
+                                        <Select
+                                            aria-label={`Источник входной переменной ${index + 1}`}
+                                            value={input.source}
+                                            disabled={!editable || saving}
+                                            onChange={event => {
+                                                const source = event.target.value as typeof input.source;
+                                                setRuntimeConfiguration(current => ({
+                                                    ...current,
+                                                    inputs: current.inputs.map((value, valueIndex) => (
+                                                        valueIndex === index ? {
+                                                            name: value.name,
+                                                            source,
+                                                            required: value.required,
+                                                        } : value
+                                                    )),
+                                                }));
+                                                setDirty(true);
+                                                setNotice(null);
+                                            }}
+                                        >
+                                            <option value="TITLE">Заголовок</option>
+                                            <option value="DESCRIPTION">Текст сообщения</option>
+                                            <option value="LOCALE">Язык</option>
+                                            <option value="CAMPAIGN_TYPE">Тип кампании</option>
+                                            <option value="PROJECT_REFERENCE">Справочник проекта</option>
+                                        </Select>
+                                    </Field>
+                                    {input.source === 'PROJECT_REFERENCE' && (
+                                        <ProjectReferenceFields
+                                            projectId={projectId}
+                                            input={input}
+                                            index={index}
+                                            editable={editable}
+                                            saving={saving}
+                                            onChange={value => {
+                                                setRuntimeConfiguration(current => ({
+                                                    ...current,
+                                                    inputs: current.inputs.map((candidate, valueIndex) => (
+                                                        valueIndex === index ? value : candidate
+                                                    )),
+                                                }));
+                                                setDirty(true);
+                                                setNotice(null);
+                                            }}
+                                        />
+                                    )}
+                                    <Field label="Обязательность">
+                                        <Select
+                                            aria-label={`Обязательность входной переменной ${index + 1}`}
+                                            value={input.required ? 'REQUIRED' : 'OPTIONAL'}
+                                            disabled={!editable || saving}
+                                            onChange={event => {
+                                                setRuntimeConfiguration(current => ({
+                                                    ...current,
+                                                    inputs: current.inputs.map((value, valueIndex) => (
+                                                        valueIndex === index ? {
+                                                            ...value,
+                                                            required: event.target.value === 'REQUIRED',
+                                                        } : value
+                                                    )),
+                                                }));
+                                                setDirty(true);
+                                                setNotice(null);
+                                            }}
+                                        >
+                                            <option value="REQUIRED">Обязательно</option>
+                                            <option value="OPTIONAL">Необязательно</option>
+                                        </Select>
+                                    </Field>
+                                    <Button
+                                        disabled={!editable || saving || runtimeConfiguration.inputs.length === 1}
+                                        onClick={() => {
+                                            setRuntimeConfiguration(current => ({
+                                                ...current,
+                                                inputs: current.inputs.filter((_, valueIndex) => valueIndex !== index),
+                                            }));
+                                            setDirty(true);
+                                            setNotice(null);
+                                        }}
+                                    >
+                                        Удалить
+                                    </Button>
+                                </div>
+                            ))}
+                            <Button
+                                disabled={!editable || saving}
+                                onClick={() => {
+                                    setRuntimeConfiguration(current => ({
+                                        ...current,
+                                        inputs: [...current.inputs, {
+                                            name: `input_${current.inputs.length + 1}`,
+                                            source: 'DESCRIPTION',
+                                            required: false,
+                                        }],
+                                    }));
+                                    setDirty(true);
+                                    setNotice(null);
+                                }}
+                            >
+                                Добавить входное значение
+                            </Button>
+
+                            {(selectedPrompt?.lintIssues.length ?? 0) > 0 && (
+                                <div className={styles.peekLint} aria-live="polite">
+                                    <Text weight="semibold">Результат проверки prompt</Text>
+                                    <ul>
+                                        {selectedPrompt!.lintIssues.map((issue, index) => (
+                                            <li key={`${issue.slot}-${issue.code}-${index}`}>
+                                                <strong>
+                                                    Prompt, строка {issue.line}
+                                                </strong>
+                                                <span>{issue.message}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
+                            {editing && dirty && (
+                                <div className={styles.peekPromptActions}>
+                                    <Button
+                                        appearance="primary"
+                                        icon={<Save20Regular/>}
+                                        disabled={!editable || !dirty || saving || promptInvalid}
+                                        onClick={() => {
+                                            void save();
+                                        }}
+                                    >
+                                        {saving
+                                            ? 'Создаём версию…'
+                                            : firstVersionMode
+                                                ? 'Сохранить первую версию'
+                                                : 'Сохранить как новую версию'}
+                                    </Button>
+                                    <Button
+                                        disabled={saving}
+                                        onClick={() => {
+                                            if (selectedPrompt) reset(selectedPrompt);
+                                            else {
+                                                setPromptTemplate(emptyPrompt);
+                                                setModelBinding(defaultBinding);
+                                                setModelConfiguration(defaultModelConfiguration);
+                                                setRuntimeConfiguration(defaultRuntimeConfiguration);
+                                                setDirty(false);
+                                                setError(null);
+                                                setNotice(null);
+                                            }
+                                        }}
+                                    >
+                                        Отменить изменения
+                                    </Button>
+                                </div>
+                            )}
+
+                            {currentPrompt.data && !selectedIsCurrent && (
+                                <details className={styles.peekCompiled}>
+                                    <summary>Сравнить с текущей версией</summary>
+                                    <div className={styles.promptComparison}>
+                                        <div>
+                                            <Text weight="semibold">Выбранная · v{selectedPrompt.version}</Text>
+                                            <pre>{selectedPrompt.promptTemplate}</pre>
+                                        </div>
+                                        <div>
+                                            <Text weight="semibold">Текущая ·
+                                                v{currentPrompt.data.resource.version}</Text>
+                                            <pre>{currentPrompt.data.resource.promptTemplate}</pre>
+                                        </div>
+                                    </div>
+                                </details>
+                            )}
+
+                        </>
+                    )}
+
+                </>
             )}
 
-          {!canEditPrompt ? (
-            <MessageBar intent="info"><MessageBarBody>
-              История версий доступна. Для просмотра исходного prompt и создания версии нужно право
-              {' '}PUSH_QUALITY_PROMPT_EDIT.
-            </MessageBarBody></MessageBar>
-          ) : prompt.isLoading && !prompt.data ? (
-            <Spinner size="small" label="Загружаем точную версию prompt…" />
-          ) : prompt.isError && !prompt.data ? (
-            <MessageBar intent="error"><MessageBarBody>
-              {promptError(prompt.error)}
-            </MessageBarBody></MessageBar>
-          ) : (selectedPrompt || firstVersionMode) && (
-            <>
-              {!selectedIsCurrent && (
-                <MessageBar intent="info"><MessageBarBody>
-                  Открыта историческая неизменяемая версия. Выберите текущую, чтобы создать новую.
-                </MessageBarBody></MessageBar>
-              )}
-              {historicalDefinition && (
-                <MessageBar intent="info"><MessageBarBody>
-                  В исторической версии определения настройка доступна только для чтения.
-                </MessageBarBody></MessageBar>
-              )}
-
-              <Field label="Привязка модели">
-                <Select
-                  aria-label="Привязка модели проверки"
-                  value={modelBinding.mode}
-                  disabled={!editable || saving}
-                  onChange={event => {
-                    const mode = event.target.value as PushEvaluatorPromptModelBindingV1['mode'];
-                    setModelBinding(current => ({
-                      ...current,
-                      mode,
-                      modelRef: mode === 'PROJECT_DEFAULT' ? null : (current.modelRef ?? ''),
-                    }));
-                    setDirty(true);
-                    setNotice(null);
-                  }}
-                >
-                  <option value="PROJECT_DEFAULT">Модель проекта по умолчанию</option>
-                  <option value="PINNED">Зафиксированная модель</option>
-                </Select>
-              </Field>
-              {modelBinding.mode === 'PINNED' && (
-                <Field
-                  label="Идентификатор модели"
-                  hint="Идентификатор фиксируется внутри новой версии evaluator."
-                >
-                  <Input
-                    aria-label="Идентификатор модели проверки"
-                    value={modelBinding.modelRef ?? ''}
-                    readOnly={!editable}
-                    onChange={(_, data) => {
-                      setModelBinding(current => ({ ...current, modelRef: data.value }));
-                      setDirty(true);
-                      setNotice(null);
-                    }}
-                  />
-                </Field>
-              )}
-              <Text size={200} className={styles.peekMuted}>
-                Версия подключения {modelBinding.bindingVersion}. Формат ответа задаётся
-                {' '}отдельно и не изменяет текст промпта.
-              </Text>
-
-              <div className={styles.peekPromptActions}>
-                <Field
-                  label="Температура"
-                  hint="От 0 до 2. Низкое значение делает результат проверки стабильнее."
-                >
-                  <Input
-                    aria-label="Температура модели проверки"
-                    type="number"
-                    min={0}
-                    max={2}
-                    step={0.1}
-                    value={String(modelConfiguration.temperature)}
-                    readOnly={!editable}
-                    onChange={(_, data) => {
-                      setModelConfiguration(current => ({
-                        ...current,
-                        temperature: Number(data.value),
-                      }));
-                      setDirty(true);
-                      setNotice(null);
-                    }}
-                  />
-                </Field>
-                <Field
-                  label="Максимальная длина ответа"
-                  hint="От 64 до 16 384 токенов."
-                >
-                  <Input
-                    aria-label="Максимальная длина ответа модели"
-                    type="number"
-                    min={64}
-                    max={16_384}
-                    step={64}
-                    value={String(modelConfiguration.maxOutputTokens)}
-                    readOnly={!editable}
-                    onChange={(_, data) => {
-                      setModelConfiguration(current => ({
-                        ...current,
-                        maxOutputTokens: Number(data.value),
-                      }));
-                      setDirty(true);
-                      setNotice(null);
-                    }}
-                  />
-                </Field>
-              </div>
-
-              <Text as="h4" size={400} weight="semibold">
-                Выполнение проверки
-              </Text>
-              <div className={styles.peekPromptActions}>
-                <Field
-                  label="Механизм"
-                  hint="Определяет, вызывается ли модель или применяется детерминированная проверка."
-                >
-                  <Select
-                    aria-label="Механизм выполнения проверки"
-                    value={runtimeConfiguration.mechanism}
-                    disabled={!editable || saving}
-                    onChange={event => {
-                      setRuntimeConfiguration(current => ({
-                        ...current,
-                        mechanism: event.target.value as PushEvaluatorRuntimeConfigurationV1['mechanism'],
-                      }));
-                      setDirty(true);
-                      setNotice(null);
-                    }}
-                  >
-                    <option value="LLM">Модель</option>
-                  </Select>
-                </Field>
-                <Field
-                  label="Если проверка не выполнена"
-                  hint="Явное поведение сохраняется внутри версии проверки."
-                >
-                  <Select
-                    aria-label="Действие при ошибке проверки"
-                    value={runtimeConfiguration.failureAction}
-                    disabled={!editable || saving}
-                    onChange={event => {
-                      setRuntimeConfiguration(current => ({
-                        ...current,
-                        failureAction: event.target.value as PushEvaluatorRuntimeConfigurationV1['failureAction'],
-                      }));
-                      setDirty(true);
-                      setNotice(null);
-                    }}
-                  >
-                    <option value="MARK_FAILED">Отметить ошибку выполнения</option>
-                    <option value="REVIEW">Отправить на проверку человеком</option>
-                    <option value="ABSTAIN">Не выносить оценку</option>
-                  </Select>
-                </Field>
-              </div>
-
-              <Field
-                label="Допустимые результаты"
-                hint="Коды через запятую. Ответ модели с другим кодом будет отклонён."
-              >
-                <Input
-                  aria-label="Допустимые результаты проверки"
-                  value={runtimeConfiguration.output.allowedOutcomes.join(', ')}
-                  readOnly={!editable}
-                  onChange={(_, data) => {
-                    const allowedOutcomes = [...new Set(data.value
-                      .split(',')
-                      .map(value => value.trim().toUpperCase())
-                      .filter(value => /^[A-Z][A-Z0-9_]{0,63}$/.test(value)))];
-                    setRuntimeConfiguration(current => ({
-                      ...current,
-                      output: { ...current.output, allowedOutcomes },
-                    }));
-                    setDirty(true);
-                    setNotice(null);
-                  }}
-                />
-              </Field>
-              <Field label="Доказательство в ответе">
-                <Select
-                  aria-label="Обязательность доказательства"
-                  value={runtimeConfiguration.output.evidenceRequired ? 'REQUIRED' : 'OPTIONAL'}
-                  disabled={!editable || saving}
-                  onChange={event => {
-                    setRuntimeConfiguration(current => ({
-                      ...current,
-                      output: {
-                        ...current.output,
-                        evidenceRequired: event.target.value === 'REQUIRED',
-                      },
-                    }));
-                    setDirty(true);
-                    setNotice(null);
-                  }}
-                >
-                  <option value="REQUIRED">Обязательно</option>
-                  <option value="OPTIONAL">Необязательно</option>
-                </Select>
-              </Field>
-
-              <Text as="h4" size={400} weight="semibold">
-                Входные значения
-              </Text>
-              {runtimeConfiguration.inputs.map((input, index) => (
-                <div className={styles.peekPromptActions} key={`${input.name}-${index}`}>
-                  <Field label="Переменная">
-                    <Input
-                      aria-label={`Имя входной переменной ${index + 1}`}
-                      value={input.name}
-                      readOnly={!editable}
-                      onChange={(_, data) => {
-                        setRuntimeConfiguration(current => ({
-                          ...current,
-                          inputs: current.inputs.map((value, valueIndex) => (
-                            valueIndex === index ? { ...value, name: data.value } : value
-                          )),
-                        }));
-                        setDirty(true);
-                        setNotice(null);
-                      }}
-                    />
-                  </Field>
-                  <Field label="Источник">
-                    <Select
-                      aria-label={`Источник входной переменной ${index + 1}`}
-                      value={input.source}
-                      disabled={!editable || saving}
-                      onChange={event => {
-                        const source = event.target.value as typeof input.source;
-                        setRuntimeConfiguration(current => ({
-                          ...current,
-                          inputs: current.inputs.map((value, valueIndex) => (
-                            valueIndex === index ? {
-                              name: value.name,
-                              source,
-                              required: value.required,
-                            } : value
-                          )),
-                        }));
-                        setDirty(true);
-                        setNotice(null);
-                      }}
-                    >
-                      <option value="TITLE">Заголовок</option>
-                      <option value="DESCRIPTION">Текст сообщения</option>
-                      <option value="LOCALE">Язык</option>
-                      <option value="CAMPAIGN_TYPE">Тип кампании</option>
-                      <option value="PROJECT_REFERENCE">Справочник проекта</option>
-                    </Select>
-                  </Field>
-                  {input.source === 'PROJECT_REFERENCE' && (
-                    <ProjectReferenceFields
-                      projectId={projectId}
-                      input={input}
-                      index={index}
-                      editable={editable}
-                      saving={saving}
-                      onChange={value => {
-                        setRuntimeConfiguration(current => ({
-                          ...current,
-                          inputs: current.inputs.map((candidate, valueIndex) => (
-                            valueIndex === index ? value : candidate
-                          )),
-                        }));
-                        setDirty(true);
-                        setNotice(null);
-                      }}
-                    />
-                  )}
-                  <Field label="Обязательность">
-                    <Select
-                      aria-label={`Обязательность входной переменной ${index + 1}`}
-                      value={input.required ? 'REQUIRED' : 'OPTIONAL'}
-                      disabled={!editable || saving}
-                      onChange={event => {
-                        setRuntimeConfiguration(current => ({
-                          ...current,
-                          inputs: current.inputs.map((value, valueIndex) => (
-                            valueIndex === index ? {
-                              ...value,
-                              required: event.target.value === 'REQUIRED',
-                            } : value
-                          )),
-                        }));
-                        setDirty(true);
-                        setNotice(null);
-                      }}
-                    >
-                      <option value="REQUIRED">Обязательно</option>
-                      <option value="OPTIONAL">Необязательно</option>
-                    </Select>
-                  </Field>
-                  <Button
-                    disabled={!editable || saving || runtimeConfiguration.inputs.length === 1}
-                    onClick={() => {
-                      setRuntimeConfiguration(current => ({
-                        ...current,
-                        inputs: current.inputs.filter((_, valueIndex) => valueIndex !== index),
-                      }));
-                      setDirty(true);
-                      setNotice(null);
-                    }}
-                  >
-                    Удалить
-                  </Button>
-                </div>
-              ))}
-              <Button
-                disabled={!editable || saving}
-                onClick={() => {
-                  setRuntimeConfiguration(current => ({
-                    ...current,
-                    inputs: [...current.inputs, {
-                      name: `input_${current.inputs.length + 1}`,
-                      source: 'DESCRIPTION',
-                      required: false,
-                    }],
-                  }));
-                  setDirty(true);
-                  setNotice(null);
-                }}
-              >
-                Добавить входное значение
-              </Button>
-
-              {(selectedPrompt?.lintIssues.length ?? 0) > 0 && (
-                <div className={styles.peekLint} aria-live="polite">
-                  <Text weight="semibold">Результат проверки prompt</Text>
-                  <ul>
-                    {selectedPrompt!.lintIssues.map((issue, index) => (
-                      <li key={`${issue.slot}-${issue.code}-${index}`}>
-                        <strong>
-                          Prompt, строка {issue.line}
-                        </strong>
-                        <span>{issue.message}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {editing && dirty && (
-                <div className={styles.peekPromptActions}>
-                  <Button
-                    appearance="primary"
-                    icon={<Save20Regular />}
-                    disabled={!editable || !dirty || saving || promptInvalid}
-                    onClick={() => { void save(); }}
-                  >
-                    {saving
-                      ? 'Создаём версию…'
-                      : firstVersionMode
-                        ? 'Сохранить первую версию'
-                        : 'Сохранить как новую версию'}
-                  </Button>
-                  <Button
-                    disabled={saving}
-                    onClick={() => {
-                      if (selectedPrompt) reset(selectedPrompt);
-                      else {
-                        setPromptTemplate(emptyPrompt);
-                        setModelBinding(defaultBinding);
-                        setModelConfiguration(defaultModelConfiguration);
-                        setRuntimeConfiguration(defaultRuntimeConfiguration);
-                        setDirty(false);
-                        setError(null);
-                        setNotice(null);
-                      }
-                    }}
-                  >
-                    Отменить изменения
-                  </Button>
-                </div>
-              )}
-
-              {currentPrompt.data && !selectedIsCurrent && (
-                <details className={styles.peekCompiled}>
-                  <summary>Сравнить с текущей версией</summary>
-                  <div className={styles.promptComparison}>
-                    <div>
-                      <Text weight="semibold">Выбранная · v{selectedPrompt.version}</Text>
-                      <pre>{selectedPrompt.promptTemplate}</pre>
-                    </div>
-                    <div>
-                      <Text weight="semibold">Текущая · v{currentPrompt.data.resource.version}</Text>
-                      <pre>{currentPrompt.data.resource.promptTemplate}</pre>
-                    </div>
-                  </div>
-                </details>
-              )}
-
-            </>
-          )}
-
-        </>
-      )}
-
-      {notice && <MessageBar intent="success"><MessageBarBody>{notice}</MessageBarBody></MessageBar>}
-      {error && <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar>}
-    </section>
-  );
+            {notice && <MessageBar intent="success"><MessageBarBody>{notice}</MessageBarBody></MessageBar>}
+            {error && <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar>}
+        </section>
+    );
 };

@@ -1,9 +1,7 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.application
-        .PushOperationalDashboardService;
-import com.svedentsov.qa.pushquality.domain
-        .PushOperationalDashboardContracts.OperationalDashboardResponse;
+import com.svedentsov.qa.pushquality.application.PushOperationalDashboardService;
+import com.svedentsov.qa.pushquality.domain.PushOperationalDashboardContracts.OperationalDashboardResponse;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,23 +26,23 @@ public final class PushOperationalDashboardController {
     private final PushOperationalDashboardService service;
 
     public PushOperationalDashboardController(
-            PushOperationalDashboardService service
+        PushOperationalDashboardService service
     ) {
         this.service = service;
     }
 
     @GetMapping(
-            value = "/operations",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/operations",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<OperationalDashboardResponse>> dashboard(
-            @PathVariable UUID projectId,
-            @RequestParam(required = false) Instant from,
-            @RequestParam(required = false) Instant to
+        @PathVariable UUID projectId,
+        @RequestParam(required = false) Instant from,
+        @RequestParam(required = false) Instant to
     ) {
         return service.dashboard(projectId, from, to)
-                .map(response -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(response));
+            .map(response -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(response));
     }
 }

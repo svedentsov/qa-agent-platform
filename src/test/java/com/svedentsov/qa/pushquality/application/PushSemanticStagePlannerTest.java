@@ -150,9 +150,10 @@ class PushSemanticStagePlannerTest {
         );
         assertThatThrownBy(() -> prompts.create(
                 UUID.fromString("30000000-0000-4000-8000-000000000001"),
-                input
-        )).isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Configurable evaluator requires an exact stored prompt");
+                input,
+                null
+        )).isInstanceOf(NullPointerException.class)
+                .hasMessage("profileInstruction");
     }
 
     @Test

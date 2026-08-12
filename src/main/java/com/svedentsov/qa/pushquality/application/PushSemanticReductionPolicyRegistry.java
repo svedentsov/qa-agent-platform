@@ -1,19 +1,12 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticResultReducer.ReductionPolicy;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .Severity;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts
-        .GatingMode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ClaimVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .LanguageVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ToneVerificationCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .VerificationCandidate;
+import com.svedentsov.qa.pushquality.application.PushSemanticResultReducer.ReductionPolicy;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDecisionContracts.GatingMode;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ClaimVerificationCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.LanguageVerificationCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ToneVerificationCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.VerificationCandidate;
 import org.springframework.stereotype.Component;
 
 import java.util.Objects;

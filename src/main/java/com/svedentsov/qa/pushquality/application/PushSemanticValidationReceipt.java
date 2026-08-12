@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushSemanticCacheContracts
-        .SemanticTerminalOutcome;
+import com.svedentsov.qa.pushquality.domain.PushSemanticCacheContracts.SemanticTerminalOutcome;
 
 import java.util.HashSet;
 import java.util.List;

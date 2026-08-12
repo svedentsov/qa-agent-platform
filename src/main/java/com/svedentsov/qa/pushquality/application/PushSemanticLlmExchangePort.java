@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticLlmRequestSecurityGuard.SecuredRequest;
+import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityGuard.SecuredRequest;
 import reactor.core.publisher.Mono;
 
 import java.util.Objects;

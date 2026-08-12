@@ -2,12 +2,9 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreType;
-import com.svedentsov.qa.pushquality.domain.PushSemanticCacheContracts
-        .FingerprintComponent;
-import com.svedentsov.qa.pushquality.domain.PushSemanticCacheContracts
-        .FullEvaluationFingerprint;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .PushSemanticTaskOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticCacheContracts.FingerprintComponent;
+import com.svedentsov.qa.pushquality.domain.PushSemanticCacheContracts.FullEvaluationFingerprint;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
 
 import java.time.Instant;
 import java.util.Objects;

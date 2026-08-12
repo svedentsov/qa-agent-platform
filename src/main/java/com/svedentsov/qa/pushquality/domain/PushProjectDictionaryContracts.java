@@ -1,9 +1,7 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ReferenceEditor;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceEditor;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
 
 import java.time.Instant;
 import java.util.HashSet;

@@ -289,17 +289,22 @@ class PushSemanticTaskOutputDecoderTest {
                     )
                 )
                 : new ContentTaskInput(taskType, List.of(item));
+        var instruction = storedInstruction(taskType);
         return requestGuard.validate(
             promptEnvelopes.create(
                 ATTEMPT_REF,
-                taskInput
+                taskInput,
+                instruction
             ),
             new LlmRequestOptions(
                 LlmProvider.OLLAMA,
                 "gpt-oss:20b",
                 true,
                 false,
-                PushSemanticTaskRuntimePolicy.outputTokens(taskType, null),
+                PushSemanticTaskRuntimePolicy.outputTokens(
+                    taskType,
+                    instruction.modelConfiguration()
+                ),
                 taskContracts.require(taskType)
                     .outputSchema()
                     .responseFormat(),
@@ -308,8 +313,22 @@ class PushSemanticTaskOutputDecoderTest {
                 List.of(),
                 null,
                 false,
-                PushSemanticTaskRuntimePolicy.runtimeOptions(taskType, null)
+                PushSemanticTaskRuntimePolicy.runtimeOptions(
+                    taskType,
+                    instruction.modelConfiguration()
+                )
             )
+        );
+    }
+
+    private static PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction
+    storedInstruction(SemanticTaskType taskType) {
+        String prompt = "Exact stored prompt for " + taskType.name();
+        return new PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction(
+            taskType,
+            "stored-prompt:" + taskType.name() + ":1",
+            prompt,
+            PushSemanticPromptEnvelopeFactory.rawSha256(prompt)
         );
     }
 

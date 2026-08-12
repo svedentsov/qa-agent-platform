@@ -1,10 +1,8 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts
-        .IssueSeverity;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts.IssueSeverity;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 
 import java.time.Instant;
 import java.util.List;
@@ -23,13 +21,6 @@ public final class PushProfilePromptContracts {
     public static final int PROMPT_KEY_VERSION = 1;
     public static final String MODEL_BINDING_VERSION =
             "push-semantic-model-binding-v1";
-    public static final String BUILT_IN_PROMPT_VERSION =
-            "push-semantic-built-in-prompt-v1";
-    public static final String BUILT_IN_PROMPT_VERSION_V2 =
-            "push-semantic-built-in-prompt-v2";
-    public static final String BUILT_IN_PROMPT_VERSION_V3 =
-            "push-semantic-built-in-prompt-v3";
-
     private PushProfilePromptContracts() {
     }
 

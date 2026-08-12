@@ -2,10 +2,8 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .PushSemanticTaskOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 
 import java.math.BigDecimal;
 import java.nio.ByteBuffer;
@@ -17,8 +15,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 
-import static com.svedentsov.qa.pushquality.domain.PushSemanticCacheContracts
-        .OUTPUT_FINGERPRINT_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushSemanticCacheContracts.OUTPUT_FINGERPRINT_VERSION;
 
 /**
  * Dedicated canonical serializer for private typed semantic outputs.

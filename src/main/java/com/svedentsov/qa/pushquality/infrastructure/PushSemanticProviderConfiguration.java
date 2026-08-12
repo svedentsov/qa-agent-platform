@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticTaskRuntimePolicy;
+import com.svedentsov.qa.pushquality.application.PushSemanticTaskRuntimePolicy;
 import io.netty.channel.ChannelOption;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;

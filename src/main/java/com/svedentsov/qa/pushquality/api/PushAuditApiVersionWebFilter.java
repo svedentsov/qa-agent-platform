@@ -2,8 +2,7 @@ package com.svedentsov.qa.pushquality.api;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.pushquality.application
-        .PushAuditTransportVersionService;
+import com.svedentsov.qa.pushquality.application.PushAuditTransportVersionService;
 import com.svedentsov.qa.pushquality.application.PushQualityFailure;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.core.annotation.Order;
@@ -25,75 +24,76 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.pushquality.application
-        .PushAuditTransportVersionService.ApiVersion.V1;
+import static com.svedentsov.qa.pushquality.application.PushAuditTransportVersionService.ApiVersion.V1;
 
-/** Prevents an unsupported audit payload from reaching a V1 controller. */
+/**
+ * Prevents an unsupported audit payload from reaching a V1 controller.
+ */
 @Component
 @ConditionalOnBean(PushAuditTransportVersionService.class)
 @Order(3)
 public final class PushAuditApiVersionWebFilter implements WebFilter {
 
     public static final String PROBLEM_TYPE =
-            "urn:qa-agent-platform:push-quality:upgrade-required";
+        "urn:qa-agent-platform:push-quality:upgrade-required";
     private static final Pattern V1_RUN = Pattern.compile(
-            "^/api/v1/push-evaluations/"
-                    + "([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-"
-                    + "[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
-                    + "[0-9a-fA-F]{12})(?:/.*)?$"
+        "^/api/v1/push-evaluations/"
+            + "([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-"
+            + "[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+            + "[0-9a-fA-F]{12})(?:/.*)?$"
     );
     private static final Pattern V1_COMPARE = Pattern.compile(
-            "^/api/v1/projects/"
-                    + "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-"
-                    + "[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
-                    + "[0-9a-fA-F]{12}/push-evaluations/compare$"
+        "^/api/v1/projects/"
+            + "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-"
+            + "[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+            + "[0-9a-fA-F]{12}/push-evaluations/compare$"
     );
 
     private final PushAuditTransportVersionService versions;
     private final ObjectMapper objectMapper;
 
     public PushAuditApiVersionWebFilter(
-            PushAuditTransportVersionService versions,
-            ObjectMapper objectMapper
+        PushAuditTransportVersionService versions,
+        ObjectMapper objectMapper
     ) {
         this.versions = Objects.requireNonNull(versions, "versions");
         this.objectMapper = Objects.requireNonNull(
-                objectMapper,
-                "objectMapper"
+            objectMapper,
+            "objectMapper"
         );
     }
 
     @Override
     public Mono<Void> filter(
-            ServerWebExchange exchange,
-            WebFilterChain chain
+        ServerWebExchange exchange,
+        WebFilterChain chain
     ) {
         Matcher matcher = V1_RUN.matcher(
-                exchange.getRequest().getPath().value()
+            exchange.getRequest().getPath().value()
         );
         if (matcher.matches()) {
             return guarded(
-                    exchange,
-                    chain,
-                    versions.requireRun(
-                            UUID.fromString(matcher.group(1)),
-                            V1
-                    )
+                exchange,
+                chain,
+                versions.requireRun(
+                    UUID.fromString(matcher.group(1)),
+                    V1
+                )
             );
         }
         if (V1_COMPARE.matcher(
-                exchange.getRequest().getPath().value()
+            exchange.getRequest().getPath().value()
         ).matches()) {
             UUID baseline = queryUuid(exchange, "baselineRunId");
             UUID candidate = queryUuid(exchange, "candidateRunId");
             if (baseline != null && candidate != null) {
                 return guarded(
-                        exchange,
-                        chain,
-                        versions.requireRun(baseline, V1)
-                                .then(Mono.defer(() ->
-                                        versions.requireRun(candidate, V1)
-                                ))
+                    exchange,
+                    chain,
+                    versions.requireRun(baseline, V1)
+                        .then(Mono.defer(() ->
+                            versions.requireRun(candidate, V1)
+                        ))
                 );
             }
         }
@@ -101,23 +101,23 @@ public final class PushAuditApiVersionWebFilter implements WebFilter {
     }
 
     private Mono<Void> guarded(
-            ServerWebExchange exchange,
-            WebFilterChain chain,
-            Mono<Void> boundary
+        ServerWebExchange exchange,
+        WebFilterChain chain,
+        Mono<Void> boundary
     ) {
         return boundary
-                .then(Mono.defer(() -> chain.filter(exchange)))
-                .onErrorResume(
-                        PushAuditApiVersionWebFilter::upgradeRequired,
-                        ignored -> writeUpgradeRequired(exchange)
-                );
+            .then(Mono.defer(() -> chain.filter(exchange)))
+            .onErrorResume(
+                PushAuditApiVersionWebFilter::upgradeRequired,
+                ignored -> writeUpgradeRequired(exchange)
+            );
     }
 
     private Mono<Void> writeUpgradeRequired(ServerWebExchange exchange) {
         var response = exchange.getResponse();
         response.setStatusCode(HttpStatus.CONFLICT);
         response.getHeaders().setContentType(
-                MediaType.APPLICATION_PROBLEM_JSON
+            MediaType.APPLICATION_PROBLEM_JSON
         );
         response.getHeaders().setCacheControl(CacheControl.noStore());
         Map<String, Object> problem = new LinkedHashMap<>();
@@ -125,8 +125,8 @@ public final class PushAuditApiVersionWebFilter implements WebFilter {
         problem.put("title", "API upgrade required");
         problem.put("status", HttpStatus.CONFLICT.value());
         problem.put(
-                "detail",
-                "This audit cannot be served by the canonical V1 API."
+            "detail",
+            "This audit cannot be served by the canonical V1 API."
         );
         problem.put("instance", exchange.getRequest().getURI().getPath());
         problem.put("code", "UPGRADE_REQUIRED");
@@ -134,7 +134,7 @@ public final class PushAuditApiVersionWebFilter implements WebFilter {
         try {
             byte[] bytes = objectMapper.writeValueAsBytes(problem);
             return response.writeWith(Mono.just(
-                    response.bufferFactory().wrap(bytes)
+                response.bufferFactory().wrap(bytes)
             ));
         } catch (JsonProcessingException error) {
             return Mono.error(error);
@@ -143,13 +143,13 @@ public final class PushAuditApiVersionWebFilter implements WebFilter {
 
     private static boolean upgradeRequired(Throwable error) {
         return error instanceof PushQualityFailure failure
-                && failure.kind() == PushQualityFailure.FailureKind.CONFLICT
-                && "UPGRADE_REQUIRED".equals(failure.getMessage());
+            && failure.kind() == PushQualityFailure.FailureKind.CONFLICT
+            && "UPGRADE_REQUIRED".equals(failure.getMessage());
     }
 
     private static UUID queryUuid(
-            ServerWebExchange exchange,
-            String name
+        ServerWebExchange exchange,
+        String name
     ) {
         String value = exchange.getRequest().getQueryParams().getFirst(name);
         if (value == null) {

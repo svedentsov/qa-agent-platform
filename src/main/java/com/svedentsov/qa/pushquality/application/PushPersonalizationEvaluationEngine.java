@@ -1,39 +1,22 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .ActionMetadata;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .BanditActionModel;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .BanditPolicy;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .DecisionAction;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .Experiment;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .ExperimentArm;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .PersonalizationAction;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .PersonalizationDecision;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .PolicyKind;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .RelevanceAssessment;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .RelevanceObservation;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .RelevanceStatus;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .ReportStatus;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .ShuffleDiagnostic;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .ShuffleTestReport;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .UserContextPayload;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .UserContextSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ActionMetadata;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditActionModel;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditPolicy;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.DecisionAction;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.Experiment;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ExperimentArm;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PersonalizationAction;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PersonalizationDecision;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.PolicyKind;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.RelevanceAssessment;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.RelevanceObservation;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.RelevanceStatus;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ReportStatus;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ShuffleDiagnostic;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ShuffleTestReport;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.UserContextPayload;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.UserContextSnapshot;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -55,14 +38,10 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushPersonalizationContracts.DECISION_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushPersonalizationContracts.NO_SEND_ACTION_REF;
-import static com.svedentsov.qa.pushquality.domain
-        .PushPersonalizationContracts.RELEVANCE_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushPersonalizationContracts.SHUFFLE_TEST_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.DECISION_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.NO_SEND_ACTION_REF;
+import static com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.RELEVANCE_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.SHUFFLE_TEST_VERSION;
 
 /**
  * Deterministic relevance, randomized assignment and guarded bandit selection.

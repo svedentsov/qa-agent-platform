@@ -1,31 +1,18 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .ArmLift;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .ArmOutcomeAggregate;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .BanditReadiness;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .BanditReadinessFacts;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .BanditReadinessStatus;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .Experiment;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .IncrementalLiftReport;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .OfflinePolicyEvaluationReport;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .OfflinePolicyEvaluationRequest;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .OutcomeSample;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .OutcomeType;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .ReportStatus;
-import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts
-        .TargetPolicyWeight;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ArmLift;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ArmOutcomeAggregate;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditReadiness;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditReadinessFacts;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.BanditReadinessStatus;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.Experiment;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.IncrementalLiftReport;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OfflinePolicyEvaluationReport;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OfflinePolicyEvaluationRequest;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OutcomeSample;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OutcomeType;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.ReportStatus;
+import com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.TargetPolicyWeight;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -38,10 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushPersonalizationContracts.LIFT_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushPersonalizationContracts.OFFLINE_POLICY_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.LIFT_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushPersonalizationContracts.OFFLINE_POLICY_VERSION;
 
 /**
  * Conservative causal and off-policy estimators over immutable logged facts.

@@ -1,13 +1,9 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .CreateCommand;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ReplayQuery;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .Resource;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .RetryCommand;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.CreateCommand;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ReplayQuery;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Resource;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.RetryCommand;
 import reactor.core.publisher.Mono;
 
 /**

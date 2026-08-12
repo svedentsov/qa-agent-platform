@@ -667,6 +667,7 @@ export type PushEvaluatorPromptVersionSummaryV1 = {
   evaluatorVersionId: string;
   version: number;
   baseVersionId: string | null;
+  sourceTemplateVersionId: string | null;
   promptDigest: string;
   qualityState: "NEEDS_CHECK" | "DEVELOPMENT_PASSED" | "CALIBRATED";
   modelBinding: PushEvaluatorPromptModelBindingV1;
@@ -695,6 +696,7 @@ export type PushEvaluatorPromptVersionV1 = {
   evaluatorVersionId: string;
   version: number;
   baseVersionId: string | null;
+  sourceTemplateVersionId: string | null;
   source: "PACKAGED_BUILT_IN" | "STORED_VERSION";
   builtInVersion: string | null;
   promptTemplate: string;
@@ -1111,6 +1113,152 @@ export type PushEvaluatorLlmExchangeV1 = {
   latencyMillis: number;
   startedAt: string;
   completedAt: string | null;
+};
+
+export type PushEvaluatorTemplateLifecycleV1 = "DRAFT" | "ACTIVE" | "ARCHIVED";
+
+export type PushEvaluatorTemplateEvidenceV1 = {
+  field: "title" | "description";
+  exactExcerpt: string;
+};
+
+export type PushEvaluatorTemplateExampleV1 = {
+  kind: "COMPLIANT" | "VIOLATION" | "NEAR_MISS" | "EXCEPTION" | "MISSING_CONTEXT";
+  title: string;
+  description: string;
+  context: {
+  [key: string]: string;
+};
+  expectedOutcome: "COMPLIANT" | "MINOR_DEVIATION" | "MAJOR_DEVIATION" | "VIOLATION" | "REVIEW" | "ABSTAIN";
+  expectedReasonCodes: Array<"RULE_COMPLIANT" | "MINOR_DEVIATION_OBSERVED" | "MAJOR_DEVIATION_OBSERVED" | "RULE_VIOLATION_OBSERVED" | "MANUAL_REVIEW_REQUIRED">;
+  expectedEvidence: Array<PushEvaluatorTemplateEvidenceV1>;
+};
+
+export type PushEvaluatorTemplateContentV1 = {
+  contentVersion: "push-evaluator-template-content-v1" | "push-evaluator-template-content-v2";
+  objective: string;
+  applicability: Array<string>;
+  violationCriteria: Array<string>;
+  compliantCriteria: Array<string>;
+  exclusions: Array<string>;
+  exceptions: Array<string>;
+  requiredContext: Array<string>;
+  missingContextOutcome: "NO_CONTEXT_REQUIRED" | "NOT_APPLICABLE" | "REVIEW" | "REVIEW_FACT_CHECK" | "DEFERRED";
+  examples: Array<PushEvaluatorTemplateExampleV1>;
+  rendererConfiguration?: PushEvaluatorTemplateRendererConfigurationV1 | null;
+};
+
+export type PushEvaluatorTemplateDefinitionSummaryV1 = {
+  evaluatorCode: string;
+  familyCode: string;
+  label: string;
+  description: string;
+  lifecycleState: PushEvaluatorTemplateLifecycleV1;
+  definitionRevision: number;
+  currentVersionId: string | null;
+  productionVersionId: string | null;
+  updatedAt: string;
+};
+
+export type PushEvaluatorTemplateVersionSummaryV1 = {
+  versionId: string;
+  version: number;
+  baseVersionId: string | null;
+  contentDigest: string;
+  promptDigest: string;
+  current: boolean;
+  production: boolean;
+  createdBy: string;
+  createdAt: string;
+};
+
+export type PushEvaluatorTemplateVersionV1 = {
+  contractVersion: "push-evaluator-template-contract-v1";
+  evaluatorCode: string;
+  familyCode: string;
+  label: string;
+  description: string;
+  lifecycleState: PushEvaluatorTemplateLifecycleV1;
+  definitionRevision: number;
+  versionId: string;
+  version: number;
+  baseVersionId: string | null;
+  content: PushEvaluatorTemplateContentV1;
+  compiledPrompt: string;
+  contentDigest: string;
+  promptDigest: string;
+  modelConfiguration: PushEvaluatorPromptModelConfigurationV1;
+  runtimeConfiguration: PushEvaluatorRuntimeConfigurationV1;
+  lintIssues: Array<PushProfilePromptLintIssue>;
+  current: boolean;
+  production: boolean;
+  createdBy: string;
+  createdAt: string;
+};
+
+export type PushEvaluatorTemplateDetailV1 = {
+  contractVersion: "push-evaluator-template-contract-v1";
+  definition: PushEvaluatorTemplateDefinitionSummaryV1;
+  versions: Array<PushEvaluatorTemplateVersionSummaryV1>;
+};
+
+export type PushEvaluatorTemplateCatalogV1 = {
+  contractVersion: "push-evaluator-template-contract-v1";
+  templates: Array<PushEvaluatorTemplateDefinitionSummaryV1>;
+};
+
+export type PushEvaluatorTemplatePreviewV1 = {
+  contractVersion: "push-evaluator-template-contract-v1";
+  content: PushEvaluatorTemplateContentV1;
+  compiledPrompt: string;
+  contentDigest: string;
+  promptDigest: string;
+  lintIssues: Array<PushProfilePromptLintIssue>;
+};
+
+export type CreatePushEvaluatorTemplateRequestV1 = {
+  evaluatorCode: string;
+  familyCode: string;
+  label: string;
+  description: string;
+};
+
+export type PreviewPushEvaluatorTemplateRequestV1 = {
+  content: PushEvaluatorTemplateContentV1;
+};
+
+export type CreatePushEvaluatorTemplateVersionRequestV1 = {
+  baseVersionId: string | null;
+  content: PushEvaluatorTemplateContentV1;
+  modelConfiguration: PushEvaluatorPromptModelConfigurationV1;
+  runtimeConfiguration: PushEvaluatorRuntimeConfigurationV1;
+};
+
+export type MovePushEvaluatorTemplateLabelRequestV1 = {
+  versionId: string;
+};
+
+export type ActivatePushEvaluatorTemplateRequestV1 = {
+  versionId: string;
+};
+
+export type PushEvaluatorTemplateMissingContextDecisionsV1 = {
+  noContextRequired: string;
+  notApplicable: string;
+  review: string;
+  reviewFactCheck: string;
+  deferred: string;
+};
+
+export type PushEvaluatorTemplateRendererConfigurationV1 = {
+  configurationVersion: "push-evaluator-template-renderer-configuration-v1";
+  promptTemplate: string;
+  listItemTemplate: string;
+  emptyListText: string;
+  exampleTemplate: string;
+  contextEntryTemplate: string;
+  evidenceTemplate: string;
+  missingContextDecisions: PushEvaluatorTemplateMissingContextDecisionsV1;
 };
 
 export const PUSH_QUALITY_AUDIT_OPERATIONS = {

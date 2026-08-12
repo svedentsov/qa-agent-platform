@@ -1,10 +1,8 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort
-        .PersistedSemanticBatch;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort
-        .SemanticBatchStatus;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.PersistedSemanticBatch;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.SemanticBatchStatus;
 
 import java.time.Instant;
 

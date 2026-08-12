@@ -1,14 +1,14 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts
-        .IssueSeverity;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .RawPromptSlot;
+import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts.IssueSeverity;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.RawPromptSlot;
 
 import java.util.Objects;
 
-/** Generic lint contract for an evaluator-owned prompt slot. */
+/**
+ * Generic lint contract for an evaluator-owned prompt slot.
+ */
 public final class PushEvaluatorPromptLintContracts {
 
     private PushEvaluatorPromptLintContracts() {
@@ -19,17 +19,17 @@ public final class PushEvaluatorPromptLintContracts {
      * slot, severity, code, line, column, message, correction.
      */
     @JsonPropertyOrder({
-            "slot", "severity", "code", "line", "column",
-            "message", "correction"
+        "slot", "severity", "code", "line", "column",
+        "message", "correction"
     })
     public record EvaluatorPromptSlotLintIssue(
-            RawPromptSlot slot,
-            IssueSeverity severity,
-            String code,
-            int line,
-            int column,
-            String message,
-            String correction
+        RawPromptSlot slot,
+        IssueSeverity severity,
+        String code,
+        int line,
+        int column,
+        String message,
+        String correction
     ) {
 
         public EvaluatorPromptSlotLintIssue {
@@ -38,7 +38,7 @@ public final class PushEvaluatorPromptLintContracts {
             code = machineCode(code, "code");
             if (line < 1 || column < 1) {
                 throw new IllegalArgumentException(
-                        "Prompt lint location must be positive"
+                    "Prompt lint location must be positive"
                 );
             }
             message = bounded(message, "message", 500);
@@ -55,9 +55,9 @@ public final class PushEvaluatorPromptLintContracts {
     }
 
     private static String bounded(
-            String value,
-            String field,
-            int maximum
+        String value,
+        String field,
+        int maximum
     ) {
         if (value == null || value.isBlank() || value.length() > maximum) {
             throw new IllegalArgumentException(field + " is invalid");

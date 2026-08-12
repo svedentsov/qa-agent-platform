@@ -1,9 +1,7 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ConfigurableEvaluatorOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 
 import java.util.Objects;
 
@@ -21,8 +19,8 @@ final class PushConfigurableEvaluatorResultNormalizer {
     }
 
     static ConfigurableEvaluatorOutput normalize(
-            ConfigurableEvaluatorTaskInput input,
-            ConfigurableEvaluatorOutput output
+        ConfigurableEvaluatorTaskInput input,
+        ConfigurableEvaluatorOutput output
     ) {
         Objects.requireNonNull(input, "input");
         return Objects.requireNonNull(output, "output");

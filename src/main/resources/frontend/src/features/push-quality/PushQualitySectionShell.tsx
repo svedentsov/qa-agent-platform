@@ -20,6 +20,11 @@ import {
   type ToggleOption,
 } from '../../components/toggle-group';
 import { useRouter } from '../../hooks/useRouter';
+import { useUserStore } from '../../state/useUserStore';
+import {
+  canUseAdminControlPlane,
+  PERMISSIONS,
+} from '../iam/permissions/permissionSelectors';
 import { listPushEvaluationProjects } from './api';
 import { pushIdentityQuery, pushQualityKeys } from './pushQualityQueryKeys';
 import styles from './PushQualitySectionShell.module.css';
@@ -28,6 +33,7 @@ export type PushQualitySection =
   | 'audits'
   | 'profiles'
   | 'evaluators'
+  | 'templates'
   | 'references'
   | 'dictionaries'
   | 'personalization'
@@ -63,6 +69,7 @@ const SECTION_OPTIONS: Array<{
   { id: 'audits', label: 'Аудиты' },
   { id: 'profiles', label: 'Профили проверки' },
   { id: 'evaluators', label: 'Проверки' },
+  { id: 'templates', label: 'Шаблоны проверок' },
   { id: 'references', label: 'Источники истины' },
   { id: 'dictionaries', label: 'Справочники' },
   { id: 'personalization', label: 'Персонализация' },
@@ -73,6 +80,7 @@ const SECTION_ROUTES: Record<PushQualitySection, string> = {
   audits: '/ai-agent-testing/push-quality',
   profiles: '/ai-agent-testing/push-quality/profiles',
   evaluators: '/ai-agent-testing/push-quality/evaluators',
+  templates: '/ai-agent-testing/push-quality/templates',
   references: '/ai-agent-testing/push-quality/references',
   dictionaries: '/ai-agent-testing/push-quality/dictionaries',
   personalization: '/ai-agent-testing/push-quality/personalization',
@@ -108,6 +116,11 @@ export const PushQualitySectionShell = ({
   breadcrumbFileHref,
 }: PushQualitySectionShellProps) => {
   const { navigate, pathname } = useRouter();
+  const user = useUserStore(state => state.user);
+  const canManageEvaluatorTemplates = canUseAdminControlPlane(
+    user,
+    PERMISSIONS.PUSH_QUALITY_PROMPT_EDIT,
+  );
   const [projectSearch, setProjectSearch] = useState('');
   const projectsQuery = useQuery({
     queryKey: pushQualityKeys.projects(),
@@ -192,7 +205,9 @@ export const PushQualitySectionShell = ({
       elementId: `push-quality-context-tab-${item.id}`,
       ariaControls: item.panelId,
     }))
-    : SECTION_OPTIONS;
+    : SECTION_OPTIONS.filter(option => (
+      option.id !== 'templates' || canManageEvaluatorTemplates
+    ));
   const selectedNavigationOption = contextNavigation?.selectedValue
     ?? activeSection;
   const handleNavigationChange = contextNavigation?.onSelect
@@ -203,6 +218,20 @@ export const PushQualitySectionShell = ({
       className={styles.sectionNavigationRow}
       data-push-quality-navigation-row="true"
     >
+      <label className={styles.mobileSectionPicker}>
+        <span>Раздел</span>
+        <select
+          aria-label={navigationLabel}
+          value={selectedNavigationOption}
+          onChange={(event) => handleNavigationChange(event.target.value)}
+        >
+          {navigationOptions.map(option => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <nav
         className={styles.toggleGroupNav}
         aria-label={navigationLabel}

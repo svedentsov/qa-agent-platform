@@ -2,13 +2,10 @@ package com.svedentsov.qa.pushquality.agent;
 
 import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
-import com.svedentsov.qa.pushquality.agent
-        .PushSemanticExecutionApprovalGuard.ApprovedInvocation;
+import com.svedentsov.qa.pushquality.agent.PushSemanticExecutionApprovalGuard.ApprovedInvocation;
 import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker;
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
-        .Command;
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
-        .Result;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.Command;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.Result;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 

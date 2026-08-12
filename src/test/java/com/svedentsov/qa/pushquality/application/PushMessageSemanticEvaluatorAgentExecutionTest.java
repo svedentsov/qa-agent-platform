@@ -1004,7 +1004,11 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                 stageResults,
                 cache,
                 fingerprints,
-                budgetLedger()
+                budgetLedger(),
+                exactStoredPromptResolver(
+                        SemanticTaskType.CLAIM_EXTRACT
+                ),
+                PushSemanticLlmExchangePort.noOp()
         );
     }
 
@@ -1031,16 +1035,27 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
 
     private static PushProfileRunPromptMaterialResolver
     exactStoredPromptResolver() {
+        return exactStoredPromptResolver(
+                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+        );
+    }
+
+    private static PushProfileRunPromptMaterialResolver
+    exactStoredPromptResolver(SemanticTaskType taskType) {
         PushProfileRunPromptMaterialResolver resolver = mock(
                 PushProfileRunPromptMaterialResolver.class
         );
         String prompt = "Check only the configured language-clarity rule.";
+        String versionBinding = taskType
+                == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
+                ? "evaluator-version:" + EVALUATOR_VERSION
+                : "stored-prompt:" + taskType.name() + ":1";
         when(resolver.resolve(
                 any(PushSemanticBatchAccess.class),
                 any(PrivateSemanticBatch.class)
         )).thenReturn(Mono.just(new ProfileTaskInstruction(
-                SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE,
-                "evaluator-version:" + EVALUATOR_VERSION,
+                taskType,
+                versionBinding,
                 prompt,
                 sha256(prompt)
         )));

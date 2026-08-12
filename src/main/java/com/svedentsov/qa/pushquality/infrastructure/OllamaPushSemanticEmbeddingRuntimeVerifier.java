@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts
-        .RuntimeProfile;
+import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.RuntimeProfile;
 import com.svedentsov.qa.shared.llm.LocalModelManifestReader;
 import com.svedentsov.qa.shared.llm.LocalModelManifestReader.ModelManifest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,29 +24,29 @@ public final class OllamaPushSemanticEmbeddingRuntimeVerifier {
 
     @Autowired
     public OllamaPushSemanticEmbeddingRuntimeVerifier(
-            LocalModelManifestReader manifests,
-            PushSemanticClusteringProperties properties
+        LocalModelManifestReader manifests,
+        PushSemanticClusteringProperties properties
     ) {
         this(manifests, properties, PROBE_TIMEOUT);
     }
 
     OllamaPushSemanticEmbeddingRuntimeVerifier(
-            LocalModelManifestReader manifests,
-            PushSemanticClusteringProperties properties,
-            Duration probeTimeout
+        LocalModelManifestReader manifests,
+        PushSemanticClusteringProperties properties,
+        Duration probeTimeout
     ) {
         this.manifests = Objects.requireNonNull(manifests, "manifests");
         this.properties = Objects.requireNonNull(
-                properties,
-                "properties"
+            properties,
+            "properties"
         );
         this.probeTimeout = Objects.requireNonNull(
-                probeTimeout,
-                "probeTimeout"
+            probeTimeout,
+            "probeTimeout"
         );
         if (probeTimeout.isZero() || probeTimeout.isNegative()) {
             throw new IllegalArgumentException(
-                    "probeTimeout must be positive"
+                "probeTimeout must be positive"
             );
         }
     }
@@ -55,45 +54,45 @@ public final class OllamaPushSemanticEmbeddingRuntimeVerifier {
     public Mono<Void> verify(RuntimeProfile profile) {
         Objects.requireNonNull(profile, "profile");
         return Mono.defer(manifests::readLocalModels)
-                .timeout(probeTimeout)
-                .onErrorMap(unavailable -> new IllegalStateException(
-                        "SEMANTIC_EMBEDDING_RUNTIME_UNAVAILABLE",
-                        unavailable
-                ))
-                .flatMap(models -> {
-                    String configuredName =
-                            properties.getEmbeddingModelName();
-                    ModelManifest model = models == null
-                            ? null
-                            : models.stream()
-                            .filter(candidate -> matches(
-                                    configuredName,
-                                    candidate
-                            ))
-                            .findFirst()
-                            .orElse(null);
-                    if (model == null
-                            || !profile.embeddingModelDigest().equals(
-                            canonicalDigest(model.digest())
-                    )) {
-                        return Mono.error(new IllegalStateException(
-                                "SEMANTIC_EMBEDDING_RUNTIME_MISMATCH"
-                        ));
-                    }
-                    return Mono.empty();
-                });
+            .timeout(probeTimeout)
+            .onErrorMap(unavailable -> new IllegalStateException(
+                "SEMANTIC_EMBEDDING_RUNTIME_UNAVAILABLE",
+                unavailable
+            ))
+            .flatMap(models -> {
+                String configuredName =
+                    properties.getEmbeddingModelName();
+                ModelManifest model = models == null
+                    ? null
+                    : models.stream()
+                    .filter(candidate -> matches(
+                        configuredName,
+                        candidate
+                    ))
+                    .findFirst()
+                    .orElse(null);
+                if (model == null
+                    || !profile.embeddingModelDigest().equals(
+                    canonicalDigest(model.digest())
+                )) {
+                    return Mono.error(new IllegalStateException(
+                        "SEMANTIC_EMBEDDING_RUNTIME_MISMATCH"
+                    ));
+                }
+                return Mono.empty();
+            });
     }
 
     private static boolean matches(
-            String expected,
-            ModelManifest model
+        String expected,
+        ModelManifest model
     ) {
         if (expected == null || expected.isBlank() || model == null) {
             return false;
         }
         String requested = expected.trim();
         return sameModel(requested, model.name())
-                || sameModel(requested, model.alias());
+            || sameModel(requested, model.alias());
     }
 
     private static boolean sameModel(String expected, String actual) {
@@ -102,14 +101,14 @@ public final class OllamaPushSemanticEmbeddingRuntimeVerifier {
         }
         String normalizedActual = actual.trim();
         return expected.equals(normalizedActual)
-                || expected.equals(withoutLatest(normalizedActual))
-                || withoutLatest(expected).equals(normalizedActual);
+            || expected.equals(withoutLatest(normalizedActual))
+            || withoutLatest(expected).equals(normalizedActual);
     }
 
     private static String withoutLatest(String value) {
         return value.endsWith(":latest")
-                ? value.substring(0, value.length() - ":latest".length())
-                : value;
+            ? value.substring(0, value.length() - ":latest".length())
+            : value;
     }
 
     private static String canonicalDigest(String value) {
@@ -117,8 +116,8 @@ public final class OllamaPushSemanticEmbeddingRuntimeVerifier {
             return "";
         }
         String digest = value.startsWith("sha256:")
-                ? value.substring("sha256:".length())
-                : value;
+            ? value.substring("sha256:".length())
+            : value;
         return digest.matches("[0-9a-f]{64}") ? digest : "";
     }
 }

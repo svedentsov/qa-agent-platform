@@ -1,0 +1,388 @@
+package com.svedentsov.qa.pushquality.infrastructure;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
+        .ActivateTemplateDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
+        .AppendTemplateVersionCommand;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
+        .CreateTemplateDefinitionCommand;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorTemplatePort
+        .MoveTemplateLabelCommand;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
+        .LifecycleState;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
+        .MissingContextOutcome;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ModelConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .PromptVersionLabel;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+        .MissingContextDecisions;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+        .RendererConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
+        .TemplateContent;
+import io.r2dbc.spi.ConnectionFactories;
+import io.r2dbc.spi.ConnectionFactory;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.r2dbc.connection.R2dbcTransactionManager;
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.testcontainers.containers.PostgreSQLContainer;
+
+import java.io.InputStream;
+import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static com.svedentsov.qa.pushquality.domain
+        .PushEvaluatorTemplateContracts.CONTENT_VERSION;
+import static com.svedentsov.qa.pushquality.domain
+        .PushEvaluatorTemplateContracts.RENDERER_CONFIGURATION_VERSION;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@Tag("push-quality-postgres")
+class PostgresPushEvaluatorTemplateRepositoryTest {
+
+    private static final String CODE = "QUALITY_ADMIN_TEMPLATE";
+    private static final Instant NOW =
+            Instant.parse("2026-08-10T12:00:00Z");
+    private static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:16-alpine")
+                    .withDatabaseName("push_evaluator_templates")
+                    .withUsername("qa")
+                    .withPassword("qa");
+
+    private static PostgresPushEvaluatorTemplateRepository repository;
+
+    @BeforeAll
+    static void prepareDatabase() throws Exception {
+        POSTGRES.start();
+        try (Connection connection = jdbc();
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE ROLE qa_runtime NOLOGIN");
+            statement.execute("""
+                    CREATE OR REPLACE FUNCTION
+                        reject_pushquality_append_only_mutation()
+                    RETURNS trigger
+                    LANGUAGE plpgsql
+                    AS $$
+                    BEGIN
+                        RAISE EXCEPTION 'push quality record is append-only'
+                            USING ERRCODE = '23514';
+                    END
+                    $$
+                    """);
+            statement.execute("""
+                    CREATE TABLE push_evaluator_prompt_versions (
+                        id UUID PRIMARY KEY
+                    )
+                    """);
+            apply(
+                    connection,
+                    "V587__Create_database_managed_evaluator_templates.sql"
+            );
+            apply(
+                    connection,
+                    "V588__Version_evaluator_template_renderer_"
+                            + "configuration.sql"
+            );
+        }
+        ConnectionFactory connectionFactory = ConnectionFactories.get(
+                "r2dbc:postgresql://" + POSTGRES.getUsername() + ":"
+                        + POSTGRES.getPassword() + "@"
+                        + POSTGRES.getHost() + ":"
+                        + POSTGRES.getMappedPort(5432) + "/"
+                        + POSTGRES.getDatabaseName()
+        );
+        repository = new PostgresPushEvaluatorTemplateRepository(
+                DatabaseClient.create(connectionFactory),
+                new ObjectMapper().findAndRegisterModules(),
+                new R2dbcTransactionManager(connectionFactory)
+        );
+    }
+
+    @AfterAll
+    static void stopDatabase() {
+        POSTGRES.stop();
+    }
+
+    @Test
+    void remainsProxyCompatibleForTransactionalSpringRepository() {
+        assertThat(Modifier.isFinal(
+                PostgresPushEvaluatorTemplateRepository.class.getModifiers()
+        )).isFalse();
+    }
+
+    @Test
+    void storesImmutableVersionsLabelsAndAtomicActivation() throws Exception {
+        var seededTemplates = repository.listDefinitions().collectList()
+                .block();
+        assertThat(seededTemplates).hasSize(51);
+        assertThat(seededTemplates.stream()
+                .filter(value -> value.lifecycleState()
+                        == LifecycleState.ACTIVE))
+                .hasSize(45);
+        assertThat(seededTemplates.stream()
+                .filter(value -> value.lifecycleState()
+                        == LifecycleState.DRAFT))
+                .hasSize(6);
+        assertThat(seededTemplates).allSatisfy(value -> {
+            assertThat(value.currentVersionId()).isNotNull();
+            assertThat(value.productionVersionId())
+                    .isEqualTo(value.currentVersionId());
+        });
+        assertThat(queryInt("""
+                SELECT count(DISTINCT prompt_digest)
+                  FROM push_evaluator_template_versions
+                """)).isEqualTo(51);
+        assertThat(repository.findProduction("TOV_ALCOHOL_REFERENCE").block())
+                .isNotNull()
+                .satisfies(value -> {
+                    assertThat(value.production()).isTrue();
+                    assertThat(value.content().contentVersion())
+                            .isEqualTo(CONTENT_VERSION);
+                    assertThat(value.content().rendererConfiguration())
+                            .satisfies(configuration -> {
+                                assertThat(configuration
+                                        .configurationVersion())
+                                        .isEqualTo(
+                                                RENDERER_CONFIGURATION_VERSION
+                                        );
+                                assertThat(configuration.promptTemplate())
+                                        .contains(
+                                                "{{evaluatorCode}}",
+                                                "{{objective}}",
+                                                "{{examples}}"
+                                        );
+                            });
+                });
+        assertThat(queryInt("""
+                SELECT count(*)
+                  FROM push_evaluator_template_versions
+                 WHERE content_version =
+                       'push-evaluator-template-content-v1'
+                """)).isEqualTo(51);
+
+        var definition = repository.createDefinition(
+                new CreateTemplateDefinitionCommand(
+                        CODE,
+                        "CONTENT_QUALITY",
+                        "Административная проверка",
+                        "Шаблон, созданный без пересборки приложения.",
+                        LifecycleState.DRAFT,
+                        "admin",
+                        NOW,
+                        "1".repeat(64),
+                        "2".repeat(64)
+                )
+        ).block();
+
+        assertThat(definition).isNotNull();
+        assertThat(definition.lifecycleState()).isEqualTo(LifecycleState.DRAFT);
+        assertThat(definition.definitionRevision()).isEqualTo(1);
+        assertThat(definition.currentVersionId()).isNull();
+
+        UUID versionOneId = id("template-v1");
+        var versionOne = repository.appendVersion(new AppendTemplateVersionCommand(
+                CODE,
+                1,
+                null,
+                versionOneId,
+                content("Первая цель"),
+                "Выполни только видимую проверку. Первая цель.",
+                "3".repeat(64),
+                "4".repeat(64),
+                ModelConfiguration.DEFAULT,
+                RuntimeConfiguration.DEFAULT_LLM,
+                List.of(),
+                "admin",
+                NOW.plusSeconds(1),
+                "5".repeat(64),
+                "6".repeat(64)
+        )).block();
+
+        assertThat(versionOne).isNotNull();
+        assertThat(versionOne.version()).isEqualTo(1);
+        assertThat(versionOne.current()).isTrue();
+        assertThat(versionOne.production()).isFalse();
+        assertThat(versionOne.definition().definitionRevision()).isEqualTo(2);
+
+        var production = repository.moveLabel(new MoveTemplateLabelCommand(
+                CODE,
+                2,
+                PromptVersionLabel.PRODUCTION,
+                versionOneId,
+                "admin",
+                NOW.plusSeconds(2)
+        )).block();
+        assertThat(production.productionVersionId()).isEqualTo(versionOneId);
+        assertThat(production.definitionRevision()).isEqualTo(3);
+
+        var active = repository.activate(new ActivateTemplateDefinitionCommand(
+                CODE,
+                3,
+                versionOneId,
+                "admin",
+                NOW.plusSeconds(3)
+        )).block();
+        assertThat(active.lifecycleState()).isEqualTo(LifecycleState.ACTIVE);
+        assertThat(active.definitionRevision()).isEqualTo(4);
+
+        UUID versionTwoId = id("template-v2");
+        var versionTwo = repository.appendVersion(new AppendTemplateVersionCommand(
+                CODE,
+                4,
+                versionOneId,
+                versionTwoId,
+                content("Уточнённая цель"),
+                "Выполни только видимую проверку. Уточнённая цель.",
+                "7".repeat(64),
+                "8".repeat(64),
+                ModelConfiguration.DEFAULT,
+                RuntimeConfiguration.DEFAULT_LLM,
+                List.of(),
+                "admin",
+                NOW.plusSeconds(4),
+                "9".repeat(64),
+                "a".repeat(64)
+        )).block();
+
+        assertThat(versionTwo.version()).isEqualTo(2);
+        assertThat(versionTwo.baseVersionId()).isEqualTo(versionOneId);
+        assertThat(versionTwo.current()).isTrue();
+        assertThat(versionTwo.production()).isFalse();
+        assertThat(repository.findHistory(CODE).collectList().block())
+                .extracting("version")
+                .containsExactly(2, 1);
+
+        var versionReplay = repository.appendVersion(
+                new AppendTemplateVersionCommand(
+                        CODE,
+                        4,
+                        versionOneId,
+                        versionTwoId,
+                        content("Уточнённая цель"),
+                        "Выполни только видимую проверку. Уточнённая цель.",
+                        "7".repeat(64),
+                        "8".repeat(64),
+                        ModelConfiguration.DEFAULT,
+                        RuntimeConfiguration.DEFAULT_LLM,
+                        List.of(),
+                        "admin",
+                        NOW.plusSeconds(4),
+                        "9".repeat(64),
+                        "a".repeat(64)
+                )
+        ).block();
+        assertThat(versionReplay).isEqualTo(versionTwo);
+
+        assertThatThrownBy(() -> execute("""
+                UPDATE push_evaluator_template_versions
+                   SET compiled_prompt = 'перезаписан'
+                 WHERE id = '%s'
+                """.formatted(versionOneId)))
+                .isInstanceOf(SQLException.class)
+                .satisfies(error -> assertThat(
+                        ((SQLException) error).getSQLState()
+                ).isEqualTo("23514"));
+    }
+
+    private static TemplateContent content(String objective) {
+        return new TemplateContent(
+                CONTENT_VERSION,
+                objective,
+                List.of("Всегда"),
+                List.of("Верни VIOLATION при точном нарушении."),
+                List.of("Иначе верни COMPLIANT."),
+                List.of(),
+                List.of(),
+                List.of(),
+                MissingContextOutcome.NO_CONTEXT_REQUIRED,
+                List.of(),
+                rendererConfiguration()
+        );
+    }
+
+    private static RendererConfiguration rendererConfiguration() {
+        return new RendererConfiguration(
+                RENDERER_CONFIGURATION_VERSION,
+                "{{evaluatorCode}}\n{{objective}}\n{{applicability}}\n"
+                        + "{{violationCriteria}}\n{{compliantCriteria}}\n"
+                        + "{{exclusions}}\n{{exceptions}}\n"
+                        + "{{requiredContext}}\n{{missingContextDecision}}\n"
+                        + "{{examples}}",
+                "[{{item}}]",
+                "<empty>",
+                "{{kind}}|{{title}}|{{description}}|{{context}}|"
+                        + "{{expectedOutcome}}|{{reasonCodes}}|{{evidence}}",
+                "{{key}}={{value}}",
+                "{{field}}={{exactExcerpt}}",
+                new MissingContextDecisions(
+                        "NO_CONTEXT_REQUIRED",
+                        "NOT_APPLICABLE",
+                        "REVIEW",
+                        "REVIEW_FACT_CHECK",
+                        "DEFERRED"
+                )
+        );
+    }
+
+    private static UUID id(String value) {
+        return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static Connection jdbc() throws SQLException {
+        return DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(),
+                POSTGRES.getUsername(),
+                POSTGRES.getPassword()
+        );
+    }
+
+    private static void apply(Connection connection, String resource)
+            throws Exception {
+        try (InputStream input = Thread.currentThread()
+                .getContextClassLoader()
+                .getResourceAsStream("db/migration/" + resource)) {
+            if (input == null) {
+                throw new IllegalStateException("Missing migration " + resource);
+            }
+            String sql = new String(
+                    input.readAllBytes(),
+                    StandardCharsets.UTF_8
+            );
+            try (Statement statement = connection.createStatement()) {
+                statement.execute(sql);
+            }
+        }
+    }
+
+    private static void execute(String sql) throws SQLException {
+        try (Connection connection = jdbc();
+             Statement statement = connection.createStatement()) {
+            statement.execute(sql);
+        }
+    }
+
+    private static int queryInt(String sql) throws SQLException {
+        try (Connection connection = jdbc();
+             Statement statement = connection.createStatement();
+             var result = statement.executeQuery(sql)) {
+            result.next();
+            return result.getInt(1);
+        }
+    }
+}

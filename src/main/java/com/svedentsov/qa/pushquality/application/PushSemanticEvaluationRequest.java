@@ -1,13 +1,9 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess
-        .EvaluationSubjectType;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ClaimedJob;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ProfileRuntimeSnapshot;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.EvaluationSubjectType;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ClaimedJob;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRuntimeSnapshot;
 
 import java.time.Instant;
 import java.util.Objects;

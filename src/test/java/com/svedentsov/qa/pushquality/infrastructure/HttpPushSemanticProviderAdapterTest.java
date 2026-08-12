@@ -104,7 +104,7 @@ class HttpPushSemanticProviderAdapterTest {
             assertThat(options.path("seed").asInt()).isEqualTo(424242);
             assertThat(options.path("num_ctx").asInt()).isEqualTo(8192);
             assertThat(options.path("num_predict").asInt())
-                    .isEqualTo(768);
+                    .isEqualTo(4_096);
             assertThat(request.fieldNames()).toIterable()
                     .doesNotContain("tools", "tool_choice", "store");
         } finally {
@@ -202,6 +202,7 @@ class HttpPushSemanticProviderAdapterTest {
                 );
         PushSemanticPromptEnvelopeFactory prompts =
                 new PushSemanticPromptEnvelopeFactory(contracts);
+        String storedPrompt = "Exact stored claim evaluator prompt.";
         return new PushSemanticProviderRequestFactory(
                 prompts,
                 new PushSemanticLlmRequestSecurityGuard(
@@ -224,8 +225,26 @@ class HttpPushSemanticProviderAdapterTest {
                                 "private-description-sentinel",
                                 List.of()
                         ))
+                ),
+                new PushSemanticPromptEnvelopeFactory
+                        .ProfileTaskInstruction(
+                        SemanticTaskType.CLAIM_EXTRACT,
+                        "evaluator-version:10000000-0000-4000-8000-000000000001:1",
+                        storedPrompt,
+                        sha256(storedPrompt)
                 )
         );
+    }
+
+    private static String sha256(String value) {
+        try {
+            return java.util.HexFormat.of().formatHex(
+                    java.security.MessageDigest.getInstance("SHA-256")
+                            .digest(value.getBytes(StandardCharsets.UTF_8))
+            );
+        } catch (java.security.NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
+        }
     }
 
     private static HttpServer server(Handler handler)

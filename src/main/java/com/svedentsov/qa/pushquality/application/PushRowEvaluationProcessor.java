@@ -5,50 +5,29 @@ import com.svedentsov.qa.pushquality.application.port.evaluation.PushCsvParserPo
 import com.svedentsov.qa.pushquality.application.port.evaluation.PushEvaluationContextReader;
 import com.svedentsov.qa.pushquality.application.port.identity.PushRecipientHasher;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .ContentField;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .RecipientLeakProbe;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .RuleContext;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .RuleEvidence;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .RuleFinding;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .Severity;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
-        .RowInput;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
-        .ContentMeasurements;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
-        .EvaluationContext;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
-        .PersistedRowEvaluation;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ProfileRuntimeSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts
-        .StageFailure;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.ContentField;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RecipientLeakProbe;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleContext;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleEvidence;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.RowInput;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.ContentMeasurements;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.EvaluationContext;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRuntimeSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageFailure;
 import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer;
-import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer
-        .CorpusRow;
-import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer
-        .RowDuplicateSignal;
-import com.svedentsov.qa.pushquality.domain.PushIngestionContracts
-        .NormalizedContent;
+import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer.CorpusRow;
+import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer.RowDuplicateSignal;
+import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ClaimedJob;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .Completion;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .SemanticCompletion;
-import com.svedentsov.qa.pushquality.domain.PushReferenceContracts
-        .BoundReferenceSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ReferenceEvidence;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ClaimedJob;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Completion;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticCompletion;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.BoundReferenceSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ReferenceEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
@@ -63,14 +42,10 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluationAggregationContracts.SCORE_DEFINITION_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluationAggregationContracts.THRESHOLD_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushRemediationContracts.REMEDIATION_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.HARD_GATE_POLICY_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.SCORE_DEFINITION_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.THRESHOLD_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushRemediationContracts.REMEDIATION_VERSION;
 
 /**
  * Fresh deterministic evaluation for one immutable content revision.

@@ -3,27 +3,18 @@ package com.svedentsov.qa.pushquality.infrastructure;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.pushquality.application.PushImprovementPlanAssembler;
 import com.svedentsov.qa.pushquality.application.PushQualityAuditPort;
-import com.svedentsov.qa.pushquality.application
-        .PushQualityAuditReceiptBoundary;
-import com.svedentsov.qa.pushquality.application
-        .PushRemediationDefinitionRegistry;
+import com.svedentsov.qa.pushquality.application.PushQualityAuditReceiptBoundary;
+import com.svedentsov.qa.pushquality.application.PushRemediationDefinitionRegistry;
 import com.svedentsov.qa.pushquality.application.PushRowEvaluationCommandPort;
 import com.svedentsov.qa.pushquality.application.PushRowEvaluationWorkPort;
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ClaimedJob;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .Completion;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .CreateCommand;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ReplayQuery;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .Resource;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .RetryCommand;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .RetrySchedule;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ClaimedJob;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Completion;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.CreateCommand;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ReplayQuery;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Resource;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.RetryCommand;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.RetrySchedule;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
@@ -35,16 +26,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 
-import static com.svedentsov.qa.pushquality.infrastructure
-        .PushRowEvaluationPersistenceStores.CommandLedgerStore;
-import static com.svedentsov.qa.pushquality.infrastructure
-        .PushRowEvaluationPersistenceStores.CompletionFactWriter;
-import static com.svedentsov.qa.pushquality.infrastructure
-        .PushRowEvaluationPersistenceStores.LeaseStore;
-import static com.svedentsov.qa.pushquality.infrastructure
-        .PushRowEvaluationPersistenceStores.ProjectionWriter;
-import static com.svedentsov.qa.pushquality.infrastructure
-        .PushRowEvaluationPersistenceStores.ReadStore;
+import static com.svedentsov.qa.pushquality.infrastructure.PushRowEvaluationPersistenceStores.CommandLedgerStore;
+import static com.svedentsov.qa.pushquality.infrastructure.PushRowEvaluationPersistenceStores.CompletionFactWriter;
+import static com.svedentsov.qa.pushquality.infrastructure.PushRowEvaluationPersistenceStores.LeaseStore;
+import static com.svedentsov.qa.pushquality.infrastructure.PushRowEvaluationPersistenceStores.ProjectionWriter;
+import static com.svedentsov.qa.pushquality.infrastructure.PushRowEvaluationPersistenceStores.ReadStore;
 
 /**
  * Canonical facade and the single outer transaction boundary for row
@@ -52,7 +38,7 @@ import static com.svedentsov.qa.pushquality.infrastructure
  */
 @Repository
 public class PostgresPushRowEvaluationRepository
-        implements PushRowEvaluationCommandPort, PushRowEvaluationWorkPort {
+    implements PushRowEvaluationCommandPort, PushRowEvaluationWorkPort {
 
     private final TransactionalOperator transactions;
     private final CommandLedgerStore commands;
@@ -62,82 +48,82 @@ public class PostgresPushRowEvaluationRepository
     private final ReadStore reads;
 
     public PostgresPushRowEvaluationRepository(
-            DatabaseClient database,
-            ReactiveTransactionManager transactionManager,
-            ObjectMapper objectMapper,
-            PushQualityAuditPort audit,
-            PushQualityAuditReceiptBoundary auditReceipts
+        DatabaseClient database,
+        ReactiveTransactionManager transactionManager,
+        ObjectMapper objectMapper,
+        PushQualityAuditPort audit,
+        PushQualityAuditReceiptBoundary auditReceipts
     ) {
         this(
-                database,
-                transactionManager,
-                objectMapper,
-                new PushImprovementPlanAssembler(
-                        new PushRemediationDefinitionRegistry()
-                ),
-                audit,
-                auditReceipts
+            database,
+            transactionManager,
+            objectMapper,
+            new PushImprovementPlanAssembler(
+                new PushRemediationDefinitionRegistry()
+            ),
+            audit,
+            auditReceipts
         );
     }
 
     @Autowired
     public PostgresPushRowEvaluationRepository(
-            DatabaseClient database,
-            ReactiveTransactionManager transactionManager,
-            ObjectMapper objectMapper,
-            PushImprovementPlanAssembler improvementPlans,
-            PushQualityAuditPort audit,
-            PushQualityAuditReceiptBoundary auditReceipts
+        DatabaseClient database,
+        ReactiveTransactionManager transactionManager,
+        ObjectMapper objectMapper,
+        PushImprovementPlanAssembler improvementPlans,
+        PushQualityAuditPort audit,
+        PushQualityAuditReceiptBoundary auditReceipts
     ) {
         this(
-                transactionManager,
-                persistence(
-                        database,
-                        objectMapper,
-                        improvementPlans,
-                        audit,
-                        auditReceipts
-                )
+            transactionManager,
+            persistence(
+                database,
+                objectMapper,
+                improvementPlans,
+                audit,
+                auditReceipts
+            )
         );
     }
 
     private PostgresPushRowEvaluationRepository(
-            ReactiveTransactionManager transactionManager,
-            PostgresPushRowEvaluationPersistence persistence
+        ReactiveTransactionManager transactionManager,
+        PostgresPushRowEvaluationPersistence persistence
     ) {
         this(
-                transactionManager,
-                persistence,
-                persistence,
-                persistence,
-                persistence,
-                persistence
+            transactionManager,
+            persistence,
+            persistence,
+            persistence,
+            persistence,
+            persistence
         );
     }
 
     PostgresPushRowEvaluationRepository(
-            ReactiveTransactionManager transactionManager,
-            CommandLedgerStore commands,
-            LeaseStore leases,
-            CompletionFactWriter completionFacts,
-            ProjectionWriter projections,
-            ReadStore reads
+        ReactiveTransactionManager transactionManager,
+        CommandLedgerStore commands,
+        LeaseStore leases,
+        CompletionFactWriter completionFacts,
+        ProjectionWriter projections,
+        ReadStore reads
     ) {
         this.transactions = TransactionalOperator.create(
-                Objects.requireNonNull(
-                        transactionManager,
-                        "transactionManager"
-                )
+            Objects.requireNonNull(
+                transactionManager,
+                "transactionManager"
+            )
         );
         this.commands = Objects.requireNonNull(commands, "commands");
         this.leases = Objects.requireNonNull(leases, "leases");
         this.completionFacts = Objects.requireNonNull(
-                completionFacts,
-                "completionFacts"
+            completionFacts,
+            "completionFacts"
         );
         this.projections = Objects.requireNonNull(
-                projections,
-                "projections"
+            projections,
+            "projections"
         );
         this.reads = Objects.requireNonNull(reads, "reads");
     }
@@ -159,72 +145,72 @@ public class PostgresPushRowEvaluationRepository
 
     @Override
     public Mono<ClaimedJob> claimNext(
-            String leaseOwner,
-            Instant claimedAt,
-            Duration leaseDuration
+        String leaseOwner,
+        Instant claimedAt,
+        Duration leaseDuration
     ) {
         return transactions.transactional(leases.claimNext(
-                leaseOwner,
-                claimedAt,
-                leaseDuration
+            leaseOwner,
+            claimedAt,
+            leaseDuration
         ));
     }
 
     @Override
     public Mono<Boolean> renewLease(
-            ClaimedJob job,
-            Instant renewedAt,
-            Duration leaseDuration
+        ClaimedJob job,
+        Instant renewedAt,
+        Duration leaseDuration
     ) {
         return leases.renewLease(job, renewedAt, leaseDuration);
     }
 
     @Override
     public Mono<Boolean> complete(
-            ClaimedJob job,
-            Completion completion
+        ClaimedJob job,
+        Completion completion
     ) {
         return transactions.transactional(
-                        completionFacts.complete(job, completion)
-                )
-                .onErrorResume(
-                        PostgresPushRowEvaluationPersistence
-                                .FenceLostException.class,
-                        ignored -> Mono.just(false)
-                );
+                completionFacts.complete(job, completion)
+            )
+            .onErrorResume(
+                PostgresPushRowEvaluationPersistence
+                    .FenceLostException.class,
+                ignored -> Mono.just(false)
+            );
     }
 
     @Override
     public Mono<Boolean> scheduleRetry(
-            ClaimedJob job,
-            RetrySchedule schedule
+        ClaimedJob job,
+        RetrySchedule schedule
     ) {
         return transactions.transactional(
-                        projections.scheduleRetry(job, schedule)
-                )
-                .onErrorResume(
-                        PostgresPushRowEvaluationPersistence
-                                .FenceLostException.class,
-                        ignored -> Mono.just(false)
-                );
+                projections.scheduleRetry(job, schedule)
+            )
+            .onErrorResume(
+                PostgresPushRowEvaluationPersistence
+                    .FenceLostException.class,
+                ignored -> Mono.just(false)
+            );
     }
 
     @Override
     public Mono<Boolean> fail(
-            ClaimedJob job,
-            String failureCode,
-            Instant failedAt
+        ClaimedJob job,
+        String failureCode,
+        Instant failedAt
     ) {
         return transactions.transactional(projections.fail(
-                        job,
-                        failureCode,
-                        failedAt
-                ))
-                .onErrorResume(
-                        PostgresPushRowEvaluationPersistence
-                                .FenceLostException.class,
-                        ignored -> Mono.just(false)
-                );
+                job,
+                failureCode,
+                failedAt
+            ))
+            .onErrorResume(
+                PostgresPushRowEvaluationPersistence
+                    .FenceLostException.class,
+                ignored -> Mono.just(false)
+            );
     }
 
     @Override
@@ -233,20 +219,20 @@ public class PostgresPushRowEvaluationRepository
     }
 
     private static PostgresPushRowEvaluationPersistence persistence(
-            DatabaseClient database,
-            ObjectMapper objectMapper,
-            PushImprovementPlanAssembler improvementPlans,
-            PushQualityAuditPort audit,
-            PushQualityAuditReceiptBoundary auditReceipts
+        DatabaseClient database,
+        ObjectMapper objectMapper,
+        PushImprovementPlanAssembler improvementPlans,
+        PushQualityAuditPort audit,
+        PushQualityAuditReceiptBoundary auditReceipts
     ) {
         return new PostgresPushRowEvaluationPersistence(
-                database,
-                objectMapper,
-                improvementPlans,
-                new PostgresPushRowEvaluationAuditOutboxWriter(
-                        audit,
-                        auditReceipts
-                )
+            database,
+            objectMapper,
+            improvementPlans,
+            new PostgresPushRowEvaluationAuditOutboxWriter(
+                audit,
+                auditReceipts
+            )
         );
     }
 }

@@ -2,20 +2,14 @@ package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort
-        .PersistedSemanticStageResult;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.PersistedSemanticStageResult;
 import com.svedentsov.qa.pushquality.application.PushSemanticOutputFingerprint;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .SemanticArtifactCoordinate;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .SemanticArtifactKind;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticPrivatePayloadCodec;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticStageResultReadPort;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .PushSemanticTaskOutput;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactCoordinate;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactKind;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivatePayloadCodec;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageResultReadPort;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -33,7 +27,7 @@ import java.util.UUID;
  */
 @Component
 public final class AuthorizedPushSemanticStageResultReadAdapter
-        implements PushSemanticStageResultReadPort {
+    implements PushSemanticStageResultReadPort {
 
     private static final String HASH_PATTERN = "[0-9a-f]{64}";
 
@@ -44,18 +38,18 @@ public final class AuthorizedPushSemanticStageResultReadAdapter
 
     @Autowired
     public AuthorizedPushSemanticStageResultReadAdapter(
-            PushSemanticBatchMetadataPort metadata,
-            PushSemanticPrivateArtifactPort artifacts,
-            PushSemanticPrivatePayloadCodec codec
+        PushSemanticBatchMetadataPort metadata,
+        PushSemanticPrivateArtifactPort artifacts,
+        PushSemanticPrivatePayloadCodec codec
     ) {
         this(metadata, artifacts, codec, Clock.systemUTC());
     }
 
     AuthorizedPushSemanticStageResultReadAdapter(
-            PushSemanticBatchMetadataPort metadata,
-            PushSemanticPrivateArtifactPort artifacts,
-            PushSemanticPrivatePayloadCodec codec,
-            Clock clock
+        PushSemanticBatchMetadataPort metadata,
+        PushSemanticPrivateArtifactPort artifacts,
+        PushSemanticPrivatePayloadCodec codec,
+        Clock clock
     ) {
         this.metadata = Objects.requireNonNull(metadata, "metadata");
         this.artifacts = Objects.requireNonNull(artifacts, "artifacts");
@@ -65,114 +59,114 @@ public final class AuthorizedPushSemanticStageResultReadAdapter
 
     @Override
     public Mono<PushSemanticTaskOutput> read(
-            PushSemanticBatchAccess access,
-            UUID stageResultId,
-            UUID semanticExecutionId,
-            UUID stageAttemptId,
-            String outputFingerprint
+        PushSemanticBatchAccess access,
+        UUID stageResultId,
+        UUID semanticExecutionId,
+        UUID stageAttemptId,
+        String outputFingerprint
     ) {
         PushSemanticBatchAccess requiredAccess =
-                Objects.requireNonNull(access, "access");
+            Objects.requireNonNull(access, "access");
         UUID requiredResultId = Objects.requireNonNull(
-                stageResultId,
-                "stageResultId"
+            stageResultId,
+            "stageResultId"
         );
         UUID requiredExecutionId = Objects.requireNonNull(
-                semanticExecutionId,
-                "semanticExecutionId"
+            semanticExecutionId,
+            "semanticExecutionId"
         );
         UUID requiredAttemptId = Objects.requireNonNull(
-                stageAttemptId,
-                "stageAttemptId"
+            stageAttemptId,
+            "stageAttemptId"
         );
         String requiredFingerprint = requireHash(outputFingerprint);
         return metadata.findBatch(
-                        requiredAccess.projectId(),
-                        requiredAccess.semanticBatchId()
-                )
-                .switchIfEmpty(unavailable())
-                .flatMap(batch -> {
-                    PushSemanticAccessBinding.requireExact(
-                            requiredAccess,
-                            batch,
-                            clock.instant()
-                    );
-                    return metadata.findStageResult(
-                            requiredAccess.projectId(),
-                            requiredResultId
-                    );
-                })
-                .switchIfEmpty(unavailable())
-                .flatMap(result -> readExact(
-                        requiredAccess,
-                        requiredResultId,
-                        requiredExecutionId,
-                        requiredAttemptId,
-                        requiredFingerprint,
-                        result
-                ));
+                requiredAccess.projectId(),
+                requiredAccess.semanticBatchId()
+            )
+            .switchIfEmpty(unavailable())
+            .flatMap(batch -> {
+                PushSemanticAccessBinding.requireExact(
+                    requiredAccess,
+                    batch,
+                    clock.instant()
+                );
+                return metadata.findStageResult(
+                    requiredAccess.projectId(),
+                    requiredResultId
+                );
+            })
+            .switchIfEmpty(unavailable())
+            .flatMap(result -> readExact(
+                requiredAccess,
+                requiredResultId,
+                requiredExecutionId,
+                requiredAttemptId,
+                requiredFingerprint,
+                result
+            ));
     }
 
     private Mono<PushSemanticTaskOutput> readExact(
-            PushSemanticBatchAccess access,
-            UUID stageResultId,
-            UUID semanticExecutionId,
-            UUID stageAttemptId,
-            String outputFingerprint,
-            PersistedSemanticStageResult result
+        PushSemanticBatchAccess access,
+        UUID stageResultId,
+        UUID semanticExecutionId,
+        UUID stageAttemptId,
+        String outputFingerprint,
+        PersistedSemanticStageResult result
     ) {
         requireExactResult(
-                access,
-                stageResultId,
-                semanticExecutionId,
-                stageAttemptId,
-                outputFingerprint,
-                result
+            access,
+            stageResultId,
+            semanticExecutionId,
+            stageAttemptId,
+            outputFingerprint,
+            result
         );
         SemanticArtifactCoordinate coordinate =
-                new SemanticArtifactCoordinate(
-                        access.projectId(),
-                        access.runId(),
-                        access.semanticBatchId(),
-                        access.taskType(),
-                        SemanticArtifactKind.STAGE_RESULT,
-                        result.artifactId(),
-                        result.stageAttemptId(),
-                        access.retentionDeadline()
-                );
+            new SemanticArtifactCoordinate(
+                access.projectId(),
+                access.runId(),
+                access.semanticBatchId(),
+                access.taskType(),
+                SemanticArtifactKind.STAGE_RESULT,
+                result.artifactId(),
+                result.stageAttemptId(),
+                access.retentionDeadline()
+            );
         return artifacts.read(coordinate, result.artifact())
-                .switchIfEmpty(unavailable())
-                .map(payload -> decodeExact(
-                        access,
-                        outputFingerprint,
-                        result,
-                        payload
-                ));
+            .switchIfEmpty(unavailable())
+            .map(payload -> decodeExact(
+                access,
+                outputFingerprint,
+                result,
+                payload
+            ));
     }
 
     private PushSemanticTaskOutput decodeExact(
-            PushSemanticBatchAccess access,
-            String outputFingerprint,
-            PersistedSemanticStageResult result,
-            byte[] payload
+        PushSemanticBatchAccess access,
+        String outputFingerprint,
+        PersistedSemanticStageResult result,
+        byte[] payload
     ) {
         try {
             if (payload.length != result.artifact().plaintextBytes()
-                    || !sha256(payload).equals(
-                    result.artifact().plaintextSha256()
+                || !sha256(payload).equals(
+                result.artifact().plaintextSha256()
             )) {
                 throw mismatch();
             }
             PushSemanticTaskOutput output = codec.decodeOutput(
-                    access.taskType(),
-                    payload
+                access.taskType(),
+                payload
             );
             if (output.taskType() != access.taskType()
-                    || !output.schemaVersion().equals(
-                    access.versions().outputSchemaVersion()
+                || !output.schemaVersion().equals(
+                access.versions().outputSchemaVersion()
             )
-                    || !PushSemanticOutputFingerprint.digest(output)
-                    .equals(outputFingerprint)) {
+                || !PushSemanticOutputFingerprint.digest(output)
+                .equals(outputFingerprint)) {
                 throw mismatch();
             }
             return output;
@@ -182,32 +176,32 @@ public final class AuthorizedPushSemanticStageResultReadAdapter
     }
 
     private static void requireExactResult(
-            PushSemanticBatchAccess access,
-            UUID stageResultId,
-            UUID semanticExecutionId,
-            UUID stageAttemptId,
-            String outputFingerprint,
-            PersistedSemanticStageResult result
+        PushSemanticBatchAccess access,
+        UUID stageResultId,
+        UUID semanticExecutionId,
+        UUID stageAttemptId,
+        String outputFingerprint,
+        PersistedSemanticStageResult result
     ) {
         if (!result.projectId().equals(access.projectId())
-                || !result.runId().equals(access.runId())
-                || !result.semanticBatchId().equals(
-                access.semanticBatchId()
+            || !result.runId().equals(access.runId())
+            || !result.semanticBatchId().equals(
+            access.semanticBatchId()
         )
-                || !result.stageResultId().equals(stageResultId)
-                || !result.semanticExecutionId().equals(
-                semanticExecutionId
+            || !result.stageResultId().equals(stageResultId)
+            || !result.semanticExecutionId().equals(
+            semanticExecutionId
         )
-                || !result.stageAttemptId().equals(stageAttemptId)
-                || result.taskType() != access.taskType()
-                || !result.configFingerprint().equals(
-                access.configFingerprint()
+            || !result.stageAttemptId().equals(stageAttemptId)
+            || result.taskType() != access.taskType()
+            || !result.configFingerprint().equals(
+            access.configFingerprint()
         )
-                || !result.outputSchemaVersion().equals(
-                access.versions().outputSchemaVersion()
+            || !result.outputSchemaVersion().equals(
+            access.versions().outputSchemaVersion()
         )
-                || !result.outputFingerprint().equals(
-                outputFingerprint
+            || !result.outputFingerprint().equals(
+            outputFingerprint
         )) {
             throw mismatch();
         }
@@ -216,7 +210,7 @@ public final class AuthorizedPushSemanticStageResultReadAdapter
     private static String requireHash(String value) {
         if (value == null || !value.matches(HASH_PATTERN)) {
             throw new IllegalArgumentException(
-                    "semantic output fingerprint is invalid"
+                "semantic output fingerprint is invalid"
             );
         }
         return value;
@@ -225,25 +219,25 @@ public final class AuthorizedPushSemanticStageResultReadAdapter
     private static String sha256(byte[] value) {
         try {
             return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(value)
+                MessageDigest.getInstance("SHA-256").digest(value)
             );
         } catch (Exception exception) {
             throw new IllegalStateException(
-                    "SHA-256 is unavailable",
-                    exception
+                "SHA-256 is unavailable",
+                exception
             );
         }
     }
 
     private static IllegalArgumentException mismatch() {
         return new IllegalArgumentException(
-                "semantic stage result binding mismatch"
+            "semantic stage result binding mismatch"
         );
     }
 
     private static <T> Mono<T> unavailable() {
         return Mono.error(new IllegalArgumentException(
-                "semantic stage result is unavailable"
+            "semantic stage result is unavailable"
         ));
     }
 }

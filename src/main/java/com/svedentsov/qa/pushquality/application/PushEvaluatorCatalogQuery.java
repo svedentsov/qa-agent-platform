@@ -1,24 +1,23 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
-        .Applicability;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
-        .RuleAuthorityStatus;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
-        .RuleMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.Applicability;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleAuthorityStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
 
-/** Strict allowlisted filters for the evaluator catalog read model. */
+/**
+ * Strict allowlisted filters for the evaluator catalog read model.
+ */
 public record PushEvaluatorCatalogQuery(
-        String q,
-        String familyCode,
-        RuleMechanism mechanism,
-        RuleAuthorityStatus authority,
-        Applicability applicability,
-        Boolean referenceRequired,
-        LifecycleScope lifecycle,
-        Sort sort,
-        int limit,
-        int offset
+    String q,
+    String familyCode,
+    RuleMechanism mechanism,
+    RuleAuthorityStatus authority,
+    Applicability applicability,
+    Boolean referenceRequired,
+    LifecycleScope lifecycle,
+    Sort sort,
+    int limit,
+    int offset
 ) {
 
     public static final int DEFAULT_LIMIT = 100;
@@ -31,23 +30,23 @@ public record PushEvaluatorCatalogQuery(
         sort = sort == null ? Sort.POLICY_ORDER : sort;
         if (limit < 1 || limit > MAX_LIMIT || offset < 0) {
             throw new IllegalArgumentException(
-                    "Evaluator catalog pagination is invalid"
+                "Evaluator catalog pagination is invalid"
             );
         }
     }
 
     public static PushEvaluatorCatalogQuery defaults() {
         return new PushEvaluatorCatalogQuery(
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                LifecycleScope.CURRENT,
-                Sort.POLICY_ORDER,
-                DEFAULT_LIMIT,
-                0
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            LifecycleScope.CURRENT,
+            Sort.POLICY_ORDER,
+            DEFAULT_LIMIT,
+            0
         );
     }
 
@@ -77,7 +76,7 @@ public record PushEvaluatorCatalogQuery(
         }
         if (normalized.length() > 160) {
             throw new IllegalArgumentException(
-                    "Evaluator catalog query is too long"
+                "Evaluator catalog query is too long"
             );
         }
         return normalized;

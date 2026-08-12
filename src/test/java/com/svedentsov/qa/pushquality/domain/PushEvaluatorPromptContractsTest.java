@@ -3,6 +3,12 @@ package com.svedentsov.qa.pushquality.domain;
 import com.svedentsov.qa.pushquality.application
         .PushEvaluatorPromptCompiler;
 import com.svedentsov.qa.pushquality.application
+        .PushEvaluatorPromptLintValidator;
+import com.svedentsov.qa.pushquality.application
+        .PushSemanticOutputSchemaRegistry;
+import com.svedentsov.qa.pushquality.application
+        .PushSemanticRubricRegistry;
+import com.svedentsov.qa.pushquality.application
         .PushSemanticTaskContractRegistry;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .EvaluatorPromptSource;
@@ -37,10 +43,13 @@ class PushEvaluatorPromptContractsTest {
 
     private static final String FAMILY_CODE = "BRAND_LANGUAGE";
     private final PushSemanticTaskContractRegistry contracts =
-            new PushProfilePromptCompilerFixture().contracts();
+            new PushSemanticTaskContractRegistry(
+                    new PushSemanticRubricRegistry(),
+                    new PushSemanticOutputSchemaRegistry()
+            );
     private final PushEvaluatorPromptCompiler compiler =
             new PushEvaluatorPromptCompiler(
-                    new PushProfilePromptCompilerFixture().compiler(contracts),
+                    new PushEvaluatorPromptLintValidator(),
                     contracts
             );
 

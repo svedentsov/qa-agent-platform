@@ -1,11 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .NeighbourCandidatePage;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .NeighbourSearchReceipt;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .SemanticDuplicateRequest;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.NeighbourCandidatePage;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.NeighbourSearchReceipt;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticDuplicateRequest;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 

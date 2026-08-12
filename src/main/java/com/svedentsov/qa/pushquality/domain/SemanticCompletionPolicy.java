@@ -1,21 +1,16 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
-        .SemanticState;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SemanticState;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .EvaluatorResultEnvelope;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultEnvelope;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain.row
-        .PushRowEvaluationContractPolicy.bounded;
-import static com.svedentsov.qa.pushquality.domain.row
-        .PushRowEvaluationContractPolicy.machineCode;
-import static com.svedentsov.qa.pushquality.domain.row
-        .PushRowEvaluationContractPolicy.requireHash;
+import static com.svedentsov.qa.pushquality.domain.row.PushRowEvaluationContractPolicy.bounded;
+import static com.svedentsov.qa.pushquality.domain.row.PushRowEvaluationContractPolicy.machineCode;
+import static com.svedentsov.qa.pushquality.domain.row.PushRowEvaluationContractPolicy.requireHash;
 
 /** Safe row-level semantic projection without hidden test-corpus state. */
 record SemanticCompletionPolicy(

@@ -1,11 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ClaimedJob;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .Completion;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .RetrySchedule;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ClaimedJob;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Completion;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.RetrySchedule;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;

@@ -1,12 +1,9 @@
 package com.svedentsov.qa.pushquality.api;
 
 import com.svedentsov.qa.pushquality.application.PushProfileDraftService;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ConfigurablePresetCode;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ConfigurableProfileForm;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ProfileDraft;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurablePresetCode;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurableProfileForm;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDraft;
 import com.svedentsov.qa.pushquality.domain.StrictJsonInput;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

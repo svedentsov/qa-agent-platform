@@ -1,13 +1,9 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess
-        .EvaluationSubjectType;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticContentItem;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess.EvaluationSubjectType;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 
 import java.time.Instant;
 import java.util.Map;

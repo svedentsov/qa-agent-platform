@@ -14,8 +14,7 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageOut
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestedRow;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.IngestionContext;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts
-        .SelectedCorrection;
+import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
 import com.svedentsov.qa.pushquality.domain.PushContentFingerprints;
 import com.svedentsov.qa.pushquality.domain.PushCsvContractException;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
@@ -48,17 +47,17 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
     private static final int PERSIST_BATCH_SIZE = 500;
     private static final Duration CHECKPOINT_INTERVAL = Duration.ofSeconds(30);
     private static final long CHECKPOINT_INTERVAL_NANOS =
-            CHECKPOINT_INTERVAL.toNanos();
+        CHECKPOINT_INTERVAL.toNanos();
     private final PushArtifactStorePort artifacts;
     private final PushCsvParserPort parser;
     private final PushIngestionRepositoryPort repository;
     private final PushRecipientHasher recipientHasher;
 
     public PushCsvIngestionService(
-            PushArtifactStorePort artifacts,
-            PushCsvParserPort parser,
-            PushIngestionRepositoryPort repository,
-            PushRecipientHasher recipientHasher
+        PushArtifactStorePort artifacts,
+        PushCsvParserPort parser,
+        PushIngestionRepositoryPort repository,
+        PushRecipientHasher recipientHasher
     ) {
         this.artifacts = artifacts;
         this.parser = parser;
@@ -77,28 +76,28 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
             return Mono.error(new StageFailure("INGESTION_STAGE_MISMATCH", false));
         }
         return repository.loadContext(job.projectId(), job.runId())
-                .switchIfEmpty(Mono.error(new StageFailure(
-                        "INGESTION_CONTEXT_NOT_FOUND",
-                        false
+            .switchIfEmpty(Mono.error(new StageFailure(
+                "INGESTION_CONTEXT_NOT_FOUND",
+                false
+            )))
+            .flatMap(context -> loadSelectedContent(job, context)
+                .flatMap(selected -> ingest(
+                    job,
+                    context,
+                    selected
                 )))
-                .flatMap(context -> loadSelectedContent(job, context)
-                        .flatMap(selected -> ingest(
-                                job,
-                                context,
-                                selected
-                        )))
-                .onErrorMap(PushCsvContractException.class, error ->
-                        new StageFailure(error.code(), false))
-                .onErrorMap(
-                        error -> !(error instanceof StageFailure),
-                        error -> new StageFailure("INGESTION_STORAGE_FAILURE", true)
-                );
+            .onErrorMap(PushCsvContractException.class, error ->
+                new StageFailure(error.code(), false))
+            .onErrorMap(
+                error -> !(error instanceof StageFailure),
+                error -> new StageFailure("INGESTION_STORAGE_FAILURE", true)
+            );
     }
 
     private Mono<StageOutcome> ingest(
-            ClaimedJob job,
-            IngestionContext context,
-            Optional<NormalizedContent> selectedContent
+        ClaimedJob job,
+        IngestionContext context,
+        Optional<NormalizedContent> selectedContent
     ) {
         try {
             requireCheckpointWithinRun(job, context.expectedRows());
@@ -106,93 +105,93 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
             return Mono.error(error);
         }
         AtomicBoolean correctionApplied = new AtomicBoolean(
-                correctionCoveredByCheckpoint(job, context)
+            correctionCoveredByCheckpoint(job, context)
         );
         AtomicLong parsed = new AtomicLong();
         var input = artifacts.streamSource(
-                context.projectId(),
-                context.runId(),
-                DefaultDataBufferFactory.sharedInstance
+            context.projectId(),
+            context.runId(),
+            DefaultDataBufferFactory.sharedInstance
         );
         Flux<CsvRow> source = parser.rows(input, context.columnMapping());
         return source
-                .doOnNext(ignored -> parsed.incrementAndGet())
-                .filter(row -> row.rowNumber()
-                        > job.checkpointRowNumber())
-                .bufferTimeout(PERSIST_BATCH_SIZE, CHECKPOINT_INTERVAL)
-                .concatMap(batch -> persistBatch(
-                        job,
-                        context,
-                        selectedContent,
-                        correctionApplied,
-                        batch
-                ), 1)
-                .then(Mono.defer(() -> repository.countRows(
-                        context.projectId(),
-                        context.runId()
-                )))
-                .flatMap(persisted -> outcome(
-                        context,
-                        correctionApplied.get(),
-                        parsed.get(),
-                        persisted
-                ));
+            .doOnNext(ignored -> parsed.incrementAndGet())
+            .filter(row -> row.rowNumber()
+                > job.checkpointRowNumber())
+            .bufferTimeout(PERSIST_BATCH_SIZE, CHECKPOINT_INTERVAL)
+            .concatMap(batch -> persistBatch(
+                job,
+                context,
+                selectedContent,
+                correctionApplied,
+                batch
+            ), 1)
+            .then(Mono.defer(() -> repository.countRows(
+                context.projectId(),
+                context.runId()
+            )))
+            .flatMap(persisted -> outcome(
+                context,
+                correctionApplied.get(),
+                parsed.get(),
+                persisted
+            ));
     }
 
     private Mono<IngestedRow> materialize(
-            ClaimedJob job,
-            IngestionContext context,
-            Optional<NormalizedContent> selectedContent,
-            AtomicBoolean correctionApplied,
-            CsvRow row
+        ClaimedJob job,
+        IngestionContext context,
+        Optional<NormalizedContent> selectedContent,
+        AtomicBoolean correctionApplied,
+        CsvRow row
     ) {
         return Mono.defer(() -> {
             String normalizedTitle = Normalizer.normalize(
-                    row.title(),
-                    Normalizer.Form.NFC
+                row.title(),
+                Normalizer.Form.NFC
             );
             String normalizedDescription = Normalizer.normalize(
-                    row.description(),
-                    Normalizer.Form.NFC
+                row.description(),
+                Normalizer.Form.NFC
             );
             NormalizedContent content = new NormalizedContent(
-                    normalizedTitle,
-                    normalizedDescription
+                normalizedTitle,
+                normalizedDescription
             );
             UUID originRowId = forRunRow(
-                    context.rootRunId(),
-                    row.rowNumber(),
-                    "origin"
+                context.rootRunId(),
+                row.rowNumber(),
+                "origin"
             );
             UUID rowId = forRunRow(
-                    context.runId(),
-                    row.rowNumber(),
-                    "row"
+                context.runId(),
+                row.rowNumber(),
+                "row"
             );
             UUID revisionId = forRunRow(
-                    context.rootRunId(),
-                    row.rowNumber(),
-                    "content-revision"
+                context.rootRunId(),
+                row.rowNumber(),
+                "content-revision"
             );
             SelectedCorrection correction = context.selectedCorrection();
             if (correction != null
-                    && correction.rowNumber() == row.rowNumber()) {
+                && correction.rowNumber() == row.rowNumber()) {
                 String sourceUserHmac = recipientHasher.hash(
-                        context.projectId(),
-                        row.userId()
+                    context.projectId(),
+                    row.userId()
                 );
                 UUID sourceRowId = forRunRow(
-                        correction.parentRunId(),
-                        row.rowNumber(),
-                        "row"
+                    correction.parentRunId(),
+                    row.rowNumber(),
+                    "row"
                 );
                 if (!originRowId.equals(correction.originRowId())
-                        || !sourceRowId.equals(correction.sourceRowId())
-                        || !sourceUserHmac.equals(correction.userIdHmac())
-                        || selectedContent.isEmpty()) {
+                    || !sourceRowId.equals(correction.sourceRowId())
+                    || !sourceUserHmac.equals(correction.userIdHmac())
+                    || selectedContent.isEmpty()) {
                     throw new StageFailure(
-                            "CORRECTED_RUN_SOURCE_BINDING_MISMATCH",
-                            false
+                        "CORRECTED_RUN_SOURCE_BINDING_MISMATCH",
+                        false
                     );
                 }
                 content = selectedContent.orElseThrow();
@@ -200,45 +199,45 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
                 correctionApplied.set(true);
             }
             String contentHash =
-                    PushContentFingerprints.normalizedContentHash(content);
+                PushContentFingerprints.normalizedContentHash(content);
             if (correction != null
-                    && correction.rowNumber() == row.rowNumber()
-                    && !contentHash.equals(correction.contentHash())) {
+                && correction.rowNumber() == row.rowNumber()
+                && !contentHash.equals(correction.contentHash())) {
                 throw new StageFailure(
-                        "CORRECTED_RUN_CONTENT_SNAPSHOT_MISMATCH",
-                        false
+                    "CORRECTED_RUN_CONTENT_SNAPSHOT_MISMATCH",
+                    false
                 );
             }
             NormalizedContent storedContent = content;
             UUID storedRevisionId = revisionId;
             return artifacts.stageNormalizedRow(
-                            context.projectId(),
-                            context.runId(),
-                            job.leaseToken(),
-                            originRowId,
-                            storedContent
-                    )
-                    .map(stored -> new IngestedRow(
-                                rowId,
-                                originRowId,
-                                storedRevisionId,
-                                Math.toIntExact(row.rowNumber()),
-                                recipientHasher.hash(
-                                        context.projectId(),
-                                        row.userId()
-                                ),
-                                contentHash,
-                                stored.locator(),
-                                context.ownerId(),
-                                context.startedAt(),
-                                null
-                        ));
+                    context.projectId(),
+                    context.runId(),
+                    job.leaseToken(),
+                    originRowId,
+                    storedContent
+                )
+                .map(stored -> new IngestedRow(
+                    rowId,
+                    originRowId,
+                    storedRevisionId,
+                    Math.toIntExact(row.rowNumber()),
+                    recipientHasher.hash(
+                        context.projectId(),
+                        row.userId()
+                    ),
+                    contentHash,
+                    stored.locator(),
+                    context.ownerId(),
+                    context.startedAt(),
+                    null
+                ));
         });
     }
 
     private Mono<Optional<NormalizedContent>> loadSelectedContent(
-            ClaimedJob job,
-            IngestionContext context
+        ClaimedJob job,
+        IngestionContext context
     ) {
         SelectedCorrection correction = context.selectedCorrection();
         if (correction == null) {
@@ -248,99 +247,99 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
             return verifyPersistedCorrection(context);
         }
         return artifacts.readContentRevision(
-                        context.projectId(),
-                        context.runId(),
-                        correction.encryptedArtifactLocator()
-                )
-                .map(Optional::of);
+                context.projectId(),
+                context.runId(),
+                correction.encryptedArtifactLocator()
+            )
+            .map(Optional::of);
     }
 
     private Mono<Optional<NormalizedContent>> verifyPersistedCorrection(
-            IngestionContext context
+        IngestionContext context
     ) {
         return Mono.defer(() -> {
-                    Mono<Boolean> verification =
-                            repository.verifyPersistedCorrection(context);
-                    return verification == null
-                            ? Mono.just(false)
-                            : verification;
-                })
-                .flatMap(matches -> matches
-                        ? Mono.just(Optional.empty())
-                        : Mono.error(new StageFailure(
-                                "CORRECTED_RUN_CHECKPOINT_BINDING_MISMATCH",
-                                false
-                        )));
+                Mono<Boolean> verification =
+                    repository.verifyPersistedCorrection(context);
+                return verification == null
+                    ? Mono.just(false)
+                    : verification;
+            })
+            .flatMap(matches -> matches
+                ? Mono.just(Optional.empty())
+                : Mono.error(new StageFailure(
+                "CORRECTED_RUN_CHECKPOINT_BINDING_MISMATCH",
+                false
+            )));
     }
 
     private Mono<Void> persistBatch(
-            ClaimedJob job,
-            IngestionContext context,
-            Optional<NormalizedContent> selectedContent,
-            AtomicBoolean correctionApplied,
-            List<CsvRow> batch
+        ClaimedJob job,
+        IngestionContext context,
+        Optional<NormalizedContent> selectedContent,
+        AtomicBoolean correctionApplied,
+        List<CsvRow> batch
     ) {
         if (batch.isEmpty()) {
             return Mono.empty();
         }
         return Mono.usingWhen(
-                Mono.fromSupplier(() -> new StagedBatch(job, context)),
-                staging -> Flux.fromIterable(batch)
-                        .concatMap(row -> materialize(
-                                        job,
-                                        context,
-                                        selectedContent,
-                                        correctionApplied,
-                                        row
-                                )
-                                .doOnNext(staging::track), 1)
-                        .collectList()
-                        .flatMap(rows -> repository.persistRows(
-                                job,
-                                context,
-                                rows,
-                                new LeaseArtifactBatch(
-                                        job,
-                                        context,
-                                        rows
-                                )
-                        )),
-                ignored -> Mono.empty(),
-                (staging, ignored) -> staging.discard(),
-                StagedBatch::discard
+            Mono.fromSupplier(() -> new StagedBatch(job, context)),
+            staging -> Flux.fromIterable(batch)
+                .concatMap(row -> materialize(
+                    job,
+                    context,
+                    selectedContent,
+                    correctionApplied,
+                    row
+                )
+                    .doOnNext(staging::track), 1)
+                .collectList()
+                .flatMap(rows -> repository.persistRows(
+                    job,
+                    context,
+                    rows,
+                    new LeaseArtifactBatch(
+                        job,
+                        context,
+                        rows
+                    )
+                )),
+            ignored -> Mono.empty(),
+            (staging, ignored) -> staging.discard(),
+            StagedBatch::discard
         );
     }
 
     private Mono<StageOutcome> outcome(
-            IngestionContext context,
-            boolean correctionApplied,
-            long parsed,
-            long persisted
+        IngestionContext context,
+        boolean correctionApplied,
+        long parsed,
+        long persisted
     ) {
         if (parsed != context.expectedRows() || persisted != parsed) {
             return Mono.error(new StageFailure(
-                    "CSV_ROW_COUNT_CHANGED",
-                    false
+                "CSV_ROW_COUNT_CHANGED",
+                false
             ));
         }
         if (context.selectedCorrection() != null && !correctionApplied) {
             return Mono.error(new StageFailure(
-                    "CORRECTED_RUN_TARGET_ROW_NOT_FOUND",
-                    false
+                "CORRECTED_RUN_TARGET_ROW_NOT_FOUND",
+                false
             ));
         }
         return Mono.just(new StageOutcome(
-                Math.toIntExact(parsed),
-                Math.toIntExact(parsed),
-                0,
-                0,
-                null,
-                null,
-                "CSV_INGESTED",
-                Map.of(
-                        "normalizationVersion", NORMALIZATION_VERSION,
-                        "ruleSetVersion", RULE_SET_VERSION
-                )
+            Math.toIntExact(parsed),
+            Math.toIntExact(parsed),
+            0,
+            0,
+            null,
+            null,
+            "CSV_INGESTED",
+            Map.of(
+                "normalizationVersion", NORMALIZATION_VERSION,
+                "ruleSetVersion", RULE_SET_VERSION
+            )
         ));
     }
 
@@ -355,8 +354,8 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
         private final List<UUID> rowIds = new ArrayList<>(PERSIST_BATCH_SIZE);
 
         private StagedBatch(
-                ClaimedJob job,
-                IngestionContext context
+            ClaimedJob job,
+            IngestionContext context
         ) {
             this.job = job;
             this.context = context;
@@ -371,10 +370,10 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
                 return Mono.empty();
             }
             return artifacts.deleteStagedNormalizedRows(
-                    context.projectId(),
-                    context.runId(),
-                    job.leaseToken(),
-                    List.copyOf(rowIds)
+                context.projectId(),
+                context.runId(),
+                job.leaseToken(),
+                List.copyOf(rowIds)
             );
         }
     }
@@ -387,9 +386,9 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
         private final Set<UUID> promoted = new LinkedHashSet<>();
 
         private LeaseArtifactBatch(
-                ClaimedJob job,
-                IngestionContext context,
-                List<IngestedRow> rows
+            ClaimedJob job,
+            IngestionContext context,
+            List<IngestedRow> rows
         ) {
             this.job = job;
             this.context = context;
@@ -399,65 +398,65 @@ public final class PushCsvIngestionService implements PushEvaluationStageHandler
         @Override
         public Mono<Void> promote() {
             return artifacts.promoteStagedNormalizedRows(
-                            context.projectId(),
-                            context.runId(),
-                            job.leaseToken(),
-                            rowIds
-                    )
-                    .doOnNext(promoted::addAll)
-                    .then();
+                    context.projectId(),
+                    context.runId(),
+                    job.leaseToken(),
+                    rowIds
+                )
+                .doOnNext(promoted::addAll)
+                .then();
         }
 
         @Override
         public Mono<Void> deletePublished(List<UUID> artifactIds) {
             return artifacts.deleteNormalizedRows(
-                    context.projectId(),
-                    context.runId(),
-                    artifactIds
+                context.projectId(),
+                context.runId(),
+                artifactIds
             );
         }
 
         @Override
         public Mono<Void> rollback(boolean advancingCheckpoint) {
             List<UUID> cleanup = advancingCheckpoint
-                    ? rowIds
-                    : List.copyOf(promoted);
+                ? rowIds
+                : List.copyOf(promoted);
             return artifacts.deleteNormalizedRows(
-                            context.projectId(),
-                            context.runId(),
-                            cleanup
-                    )
-                    .then(discardStaging());
+                    context.projectId(),
+                    context.runId(),
+                    cleanup
+                )
+                .then(discardStaging());
         }
 
         @Override
         public Mono<Void> discardStaging() {
             return artifacts.deleteStagedNormalizedRows(
-                    context.projectId(),
-                    context.runId(),
-                    job.leaseToken(),
-                    rowIds
+                context.projectId(),
+                context.runId(),
+                job.leaseToken(),
+                rowIds
             );
         }
     }
 
     static boolean checkpointDue(int batchSize, long elapsedNanos) {
         return batchSize >= PERSIST_BATCH_SIZE
-                || elapsedNanos >= CHECKPOINT_INTERVAL_NANOS;
+            || elapsedNanos >= CHECKPOINT_INTERVAL_NANOS;
     }
 
     private static boolean correctionCoveredByCheckpoint(
-            ClaimedJob job,
-            IngestionContext context
+        ClaimedJob job,
+        IngestionContext context
     ) {
         SelectedCorrection correction = context.selectedCorrection();
         return correction != null
-                && job.checkpointRowNumber() >= correction.rowNumber();
+            && job.checkpointRowNumber() >= correction.rowNumber();
     }
 
     private static void requireCheckpointWithinRun(
-            ClaimedJob job,
-            int expectedRows
+        ClaimedJob job,
+        int expectedRows
     ) {
         if (job.checkpointRowNumber() > expectedRows) {
             throw new StageFailure("INGESTION_CHECKPOINT_INVALID", false);

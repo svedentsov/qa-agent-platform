@@ -5,17 +5,13 @@ import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleF
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.BatchRow;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.RowDecision;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ProfileRuntimeSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRuntimeSnapshot;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts
-        .SelectedCorrection;
+import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
 import com.svedentsov.qa.pushquality.domain.PushExactDuplicateAnalyzer.RowDuplicateSignal;
 import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .SemanticVersionSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticVersionSnapshot;
 
 import java.time.Instant;
 import java.util.List;
@@ -28,21 +24,21 @@ public final class PushEvaluationPersistenceContracts {
     }
 
     public record EvaluationContext(
-            UUID runId,
-            UUID projectId,
-            UUID rootRunId,
-            UUID parentRunId,
-            RunType runType,
-            String ownerId,
-            ColumnMapping columnMapping,
-            int expectedRows,
-            int profileVersion,
-            String configFingerprint,
-            ProviderLimitProfile providerLimits,
-            boolean duplicateRecipientHardGate,
-            Instant startedAt,
-            SelectedCorrection selectedCorrection,
-            BatchSemanticContext batchSemantic
+        UUID runId,
+        UUID projectId,
+        UUID rootRunId,
+        UUID parentRunId,
+        RunType runType,
+        String ownerId,
+        ColumnMapping columnMapping,
+        int expectedRows,
+        int profileVersion,
+        String configFingerprint,
+        ProviderLimitProfile providerLimits,
+        boolean duplicateRecipientHardGate,
+        Instant startedAt,
+        SelectedCorrection selectedCorrection,
+        BatchSemanticContext batchSemantic
     ) {
 
         public EvaluationContext {
@@ -61,190 +57,190 @@ public final class PushEvaluationPersistenceContracts {
                 throw new IllegalArgumentException("invalid config fingerprint");
             }
             providerLimits = providerLimits == null
-                    ? ProviderLimitProfile.unbounded()
-                    : providerLimits;
+                ? ProviderLimitProfile.unbounded()
+                : providerLimits;
             Objects.requireNonNull(startedAt, "startedAt");
             if ((runType == RunType.ROW_CORRECTION)
-                    != (selectedCorrection != null)) {
+                != (selectedCorrection != null)) {
                 throw new IllegalArgumentException(
-                        "corrected run evaluation requires one selected correction"
+                    "corrected run evaluation requires one selected correction"
                 );
             }
         }
 
         public EvaluationContext(
-                UUID runId,
-                UUID projectId,
-                UUID rootRunId,
-                UUID parentRunId,
-                RunType runType,
-                String ownerId,
-                ColumnMapping columnMapping,
-                int expectedRows,
-                int profileVersion,
-                String configFingerprint,
-                ProviderLimitProfile providerLimits,
-                boolean duplicateRecipientHardGate,
-                Instant startedAt,
-                SelectedCorrection selectedCorrection
+            UUID runId,
+            UUID projectId,
+            UUID rootRunId,
+            UUID parentRunId,
+            RunType runType,
+            String ownerId,
+            ColumnMapping columnMapping,
+            int expectedRows,
+            int profileVersion,
+            String configFingerprint,
+            ProviderLimitProfile providerLimits,
+            boolean duplicateRecipientHardGate,
+            Instant startedAt,
+            SelectedCorrection selectedCorrection
         ) {
             this(
-                    runId,
-                    projectId,
-                    rootRunId,
-                    parentRunId,
-                    runType,
-                    ownerId,
-                    columnMapping,
-                    expectedRows,
-                    profileVersion,
-                    configFingerprint,
-                    providerLimits,
-                    duplicateRecipientHardGate,
-                    startedAt,
-                    selectedCorrection,
-                    null
+                runId,
+                projectId,
+                rootRunId,
+                parentRunId,
+                runType,
+                ownerId,
+                columnMapping,
+                expectedRows,
+                profileVersion,
+                configFingerprint,
+                providerLimits,
+                duplicateRecipientHardGate,
+                startedAt,
+                selectedCorrection,
+                null
             );
         }
 
         public EvaluationContext(
-                UUID runId,
-                UUID projectId,
-                UUID rootRunId,
-                UUID parentRunId,
-                RunType runType,
-                String ownerId,
-                ColumnMapping columnMapping,
-                int expectedRows,
-                int profileVersion,
-                String configFingerprint,
-                ProviderLimitProfile providerLimits,
-                boolean duplicateRecipientHardGate,
-                Instant startedAt
+            UUID runId,
+            UUID projectId,
+            UUID rootRunId,
+            UUID parentRunId,
+            RunType runType,
+            String ownerId,
+            ColumnMapping columnMapping,
+            int expectedRows,
+            int profileVersion,
+            String configFingerprint,
+            ProviderLimitProfile providerLimits,
+            boolean duplicateRecipientHardGate,
+            Instant startedAt
         ) {
             this(
-                    runId,
-                    projectId,
-                    rootRunId,
-                    parentRunId,
-                    runType,
-                    ownerId,
-                    columnMapping,
-                    expectedRows,
-                    profileVersion,
-                    configFingerprint,
-                    providerLimits,
-                    duplicateRecipientHardGate,
-                    startedAt,
-                    null,
-                    null
+                runId,
+                projectId,
+                rootRunId,
+                parentRunId,
+                runType,
+                ownerId,
+                columnMapping,
+                expectedRows,
+                profileVersion,
+                configFingerprint,
+                providerLimits,
+                duplicateRecipientHardGate,
+                startedAt,
+                null,
+                null
             );
         }
 
         public EvaluationContext(
-                UUID runId,
-                UUID projectId,
-                UUID rootRunId,
-                String ownerId,
-                ColumnMapping columnMapping,
-                int expectedRows,
-                int profileVersion,
-                String configFingerprint,
-                ProviderLimitProfile providerLimits,
-                boolean duplicateRecipientHardGate,
-                Instant startedAt
+            UUID runId,
+            UUID projectId,
+            UUID rootRunId,
+            String ownerId,
+            ColumnMapping columnMapping,
+            int expectedRows,
+            int profileVersion,
+            String configFingerprint,
+            ProviderLimitProfile providerLimits,
+            boolean duplicateRecipientHardGate,
+            Instant startedAt
         ) {
             this(
-                    runId,
-                    projectId,
-                    rootRunId,
-                    null,
-                    RunType.INITIAL,
-                    ownerId,
-                    columnMapping,
-                    expectedRows,
-                    profileVersion,
-                    configFingerprint,
-                    providerLimits,
-                    duplicateRecipientHardGate,
-                    startedAt,
-                    null,
-                    null
+                runId,
+                projectId,
+                rootRunId,
+                null,
+                RunType.INITIAL,
+                ownerId,
+                columnMapping,
+                expectedRows,
+                profileVersion,
+                configFingerprint,
+                providerLimits,
+                duplicateRecipientHardGate,
+                startedAt,
+                null,
+                null
             );
         }
     }
 
     public record BatchSemanticContext(
-            UUID approvalId,
-            String campaignType,
-            String locale,
-            String platformProfileVersion,
-            Instant retentionDeadline,
-            SemanticCachePolicy cachePolicy,
-            SemanticVersionSnapshot versions,
-            ProfileRuntimeSnapshot profileRuntime
+        UUID approvalId,
+        String campaignType,
+        String locale,
+        String platformProfileVersion,
+        Instant retentionDeadline,
+        SemanticCachePolicy cachePolicy,
+        SemanticVersionSnapshot versions,
+        ProfileRuntimeSnapshot profileRuntime
     ) {
 
         public BatchSemanticContext {
             Objects.requireNonNull(approvalId, "approvalId");
             if (campaignType == null || campaignType.isBlank()) {
                 throw new IllegalArgumentException(
-                        "campaignType is required"
+                    "campaignType is required"
                 );
             }
             if (locale == null || locale.isBlank()) {
                 throw new IllegalArgumentException("locale is required");
             }
             if (platformProfileVersion == null
-                    || platformProfileVersion.isBlank()) {
+                || platformProfileVersion.isBlank()) {
                 throw new IllegalArgumentException(
-                        "platformProfileVersion is required"
+                    "platformProfileVersion is required"
                 );
             }
             Objects.requireNonNull(
-                    retentionDeadline,
-                    "retentionDeadline"
+                retentionDeadline,
+                "retentionDeadline"
             );
             Objects.requireNonNull(cachePolicy, "cachePolicy");
             Objects.requireNonNull(versions, "versions");
         }
 
         public BatchSemanticContext(
-                UUID approvalId,
-                String campaignType,
-                String locale,
-                String platformProfileVersion,
-                Instant retentionDeadline,
-                SemanticCachePolicy cachePolicy,
-                SemanticVersionSnapshot versions
+            UUID approvalId,
+            String campaignType,
+            String locale,
+            String platformProfileVersion,
+            Instant retentionDeadline,
+            SemanticCachePolicy cachePolicy,
+            SemanticVersionSnapshot versions
         ) {
             this(
-                    approvalId,
-                    campaignType,
-                    locale,
-                    platformProfileVersion,
-                    retentionDeadline,
-                    cachePolicy,
-                    versions,
-                    null
+                approvalId,
+                campaignType,
+                locale,
+                platformProfileVersion,
+                retentionDeadline,
+                cachePolicy,
+                versions,
+                null
             );
         }
     }
 
     public record PersistedRowEvaluation(
-            UUID rowId,
-            UUID originRowId,
-            UUID contentRevisionId,
-            UUID rowEvaluationId,
-            int rowNumber,
-            String userIdHmac,
-            String contentHash,
-            String evaluationFingerprint,
-            List<RuleFinding> findings,
-            RowDecision decision,
-            RowDuplicateSignal duplicateSignal,
-            ContentMeasurements contentMeasurements,
-            Instant evaluatedAt
+        UUID rowId,
+        UUID originRowId,
+        UUID contentRevisionId,
+        UUID rowEvaluationId,
+        int rowNumber,
+        String userIdHmac,
+        String contentHash,
+        String evaluationFingerprint,
+        List<RuleFinding> findings,
+        RowDecision decision,
+        RowDuplicateSignal duplicateSignal,
+        ContentMeasurements contentMeasurements,
+        Instant evaluatedAt
     ) {
 
         public PersistedRowEvaluation {
@@ -262,8 +258,8 @@ public final class PushEvaluationPersistenceContracts {
             Objects.requireNonNull(decision, "decision");
             Objects.requireNonNull(duplicateSignal, "duplicateSignal");
             contentMeasurements = contentMeasurements == null
-                    ? ContentMeasurements.unavailable()
-                    : contentMeasurements;
+                ? ContentMeasurements.unavailable()
+                : contentMeasurements;
             Objects.requireNonNull(evaluatedAt, "evaluatedAt");
             if (!rowId.equals(decision.rowId()) || !rowId.equals(duplicateSignal.rowId())) {
                 throw new IllegalArgumentException("row evaluation identity mismatch");
@@ -271,46 +267,46 @@ public final class PushEvaluationPersistenceContracts {
         }
 
         public PersistedRowEvaluation(
-                UUID rowId,
-                UUID originRowId,
-                UUID contentRevisionId,
-                UUID rowEvaluationId,
-                int rowNumber,
-                String userIdHmac,
-                String contentHash,
-                String evaluationFingerprint,
-                List<RuleFinding> findings,
-                RowDecision decision,
-                RowDuplicateSignal duplicateSignal,
-                Instant evaluatedAt
+            UUID rowId,
+            UUID originRowId,
+            UUID contentRevisionId,
+            UUID rowEvaluationId,
+            int rowNumber,
+            String userIdHmac,
+            String contentHash,
+            String evaluationFingerprint,
+            List<RuleFinding> findings,
+            RowDecision decision,
+            RowDuplicateSignal duplicateSignal,
+            Instant evaluatedAt
         ) {
             this(
-                    rowId,
-                    originRowId,
-                    contentRevisionId,
-                    rowEvaluationId,
-                    rowNumber,
-                    userIdHmac,
-                    contentHash,
-                    evaluationFingerprint,
-                    findings,
-                    decision,
-                    duplicateSignal,
-                    ContentMeasurements.unavailable(),
-                    evaluatedAt
+                rowId,
+                originRowId,
+                contentRevisionId,
+                rowEvaluationId,
+                rowNumber,
+                userIdHmac,
+                contentHash,
+                evaluationFingerprint,
+                findings,
+                decision,
+                duplicateSignal,
+                ContentMeasurements.unavailable(),
+                evaluatedAt
             );
         }
     }
 
     public record ContentMeasurements(
-            Integer titleCodePoints,
-            Integer titleGraphemes,
-            Integer titleUtf8Bytes,
-            Integer descriptionCodePoints,
-            Integer descriptionGraphemes,
-            Integer descriptionUtf8Bytes,
-            Integer payloadUtf8Bytes,
-            boolean providerHardLimitExceeded
+        Integer titleCodePoints,
+        Integer titleGraphemes,
+        Integer titleUtf8Bytes,
+        Integer descriptionCodePoints,
+        Integer descriptionGraphemes,
+        Integer descriptionUtf8Bytes,
+        Integer payloadUtf8Bytes,
+        boolean providerHardLimitExceeded
     ) {
 
         public ContentMeasurements {
@@ -322,85 +318,85 @@ public final class PushEvaluationPersistenceContracts {
             nonNegative(descriptionUtf8Bytes, "descriptionUtf8Bytes");
             nonNegative(payloadUtf8Bytes, "payloadUtf8Bytes");
             boolean complete = titleCodePoints != null
-                    && titleGraphemes != null
-                    && titleUtf8Bytes != null
-                    && descriptionCodePoints != null
-                    && descriptionGraphemes != null
-                    && descriptionUtf8Bytes != null
-                    && payloadUtf8Bytes != null;
+                && titleGraphemes != null
+                && titleUtf8Bytes != null
+                && descriptionCodePoints != null
+                && descriptionGraphemes != null
+                && descriptionUtf8Bytes != null
+                && payloadUtf8Bytes != null;
             boolean empty = titleCodePoints == null
-                    && titleGraphemes == null
-                    && titleUtf8Bytes == null
-                    && descriptionCodePoints == null
-                    && descriptionGraphemes == null
-                    && descriptionUtf8Bytes == null
-                    && payloadUtf8Bytes == null;
+                && titleGraphemes == null
+                && titleUtf8Bytes == null
+                && descriptionCodePoints == null
+                && descriptionGraphemes == null
+                && descriptionUtf8Bytes == null
+                && payloadUtf8Bytes == null;
             if (!complete && !empty) {
                 throw new IllegalArgumentException(
-                        "content measurements must be complete or unavailable"
+                    "content measurements must be complete or unavailable"
                 );
             }
             if (empty && providerHardLimitExceeded) {
                 throw new IllegalArgumentException(
-                        "unavailable measurements cannot exceed a limit"
+                    "unavailable measurements cannot exceed a limit"
                 );
             }
         }
 
         public static ContentMeasurements measure(
-                NormalizedContent content,
-                ProviderLimitProfile limits
+            NormalizedContent content,
+            ProviderLimitProfile limits
         ) {
             Objects.requireNonNull(content, "content");
             limits = limits == null
-                    ? ProviderLimitProfile.unbounded()
-                    : limits;
+                ? ProviderLimitProfile.unbounded()
+                : limits;
             var title = PushUnicodeTextMetrics.measure(content.title());
             var description = PushUnicodeTextMetrics.measure(
-                    content.description()
+                content.description()
             );
             int payload = Math.addExact(
-                    limits.payloadFixedUtf8Bytes(),
-                    Math.addExact(
-                            title.utf8Bytes(),
-                            description.utf8Bytes()
-                    )
+                limits.payloadFixedUtf8Bytes(),
+                Math.addExact(
+                    title.utf8Bytes(),
+                    description.utf8Bytes()
+                )
             );
             boolean exceeded = exceeds(
-                    title.graphemes(),
-                    limits.titleGraphemeHardMax()
+                title.graphemes(),
+                limits.titleGraphemeHardMax()
             ) || exceeds(
-                    description.graphemes(),
-                    limits.descriptionGraphemeHardMax()
+                description.graphemes(),
+                limits.descriptionGraphemeHardMax()
             ) || exceeds(
-                    title.utf8Bytes(),
-                    limits.titleUtf8ByteHardMax()
+                title.utf8Bytes(),
+                limits.titleUtf8ByteHardMax()
             ) || exceeds(
-                    description.utf8Bytes(),
-                    limits.descriptionUtf8ByteHardMax()
+                description.utf8Bytes(),
+                limits.descriptionUtf8ByteHardMax()
             ) || exceeds(payload, limits.payloadUtf8ByteHardMax());
             return new ContentMeasurements(
-                    title.codePoints(),
-                    title.graphemes(),
-                    title.utf8Bytes(),
-                    description.codePoints(),
-                    description.graphemes(),
-                    description.utf8Bytes(),
-                    payload,
-                    exceeded
+                title.codePoints(),
+                title.graphemes(),
+                title.utf8Bytes(),
+                description.codePoints(),
+                description.graphemes(),
+                description.utf8Bytes(),
+                payload,
+                exceeded
             );
         }
 
         public static ContentMeasurements unavailable() {
             return new ContentMeasurements(
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    false
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false
             );
         }
 
@@ -415,32 +411,32 @@ public final class PushEvaluationPersistenceContracts {
         private static void nonNegative(Integer value, String name) {
             if (value != null && value < 0) {
                 throw new IllegalArgumentException(
-                        name + " cannot be negative"
+                    name + " cannot be negative"
                 );
             }
         }
     }
 
     public record BatchFacts(
-            List<BatchRow> rows,
-            int partialFailureCount,
-            int batchThreshold
+        List<BatchRow> rows,
+        int partialFailureCount,
+        int batchThreshold
     ) {
 
         public BatchFacts {
             rows = List.copyOf(rows == null ? List.of() : rows);
             if (rows.isEmpty()
-                    || partialFailureCount < 0
-                    || partialFailureCount > rows.size()
-                    || batchThreshold < 0
-                    || batchThreshold > 100) {
+                || partialFailureCount < 0
+                || partialFailureCount > rows.size()
+                || batchThreshold < 0
+                || batchThreshold > 100) {
                 throw new IllegalArgumentException("invalid batch facts");
             }
         }
 
         public BatchFacts(
-                List<BatchRow> rows,
-                int partialFailureCount
+            List<BatchRow> rows,
+            int partialFailureCount
         ) {
             this(rows, partialFailureCount, 0);
         }

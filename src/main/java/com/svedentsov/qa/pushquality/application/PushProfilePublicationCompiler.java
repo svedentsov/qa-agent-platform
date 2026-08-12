@@ -3,28 +3,17 @@ package com.svedentsov.qa.pushquality.application;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .DraftStatus;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ProfileDraft;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ValidationState;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .EvaluatorSelection;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .EvaluatorVersionBinding;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .PolicyBinding;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .PublicationSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .ResolvedEvaluator;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .ScoreBinding;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
-        .RuleMechanism;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
-        .ReferenceVersions;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.DraftStatus;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDraft;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidationState;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.EvaluatorSelection;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.EvaluatorVersionBinding;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PolicyBinding;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublicationSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ResolvedEvaluator;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ScoreBinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.RuleMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts.ReferenceVersions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -37,24 +26,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushProfileCatalogContracts.FORM_SCHEMA_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushProfilePublicationContracts.SNAPSHOT_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorScoringContracts.FORMULA_CODE;
-import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorScoringContracts.REDUCER_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorScoringContracts.SCORE_POLICY_DIGEST;
-import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorScoringContracts.SCORE_POLICY_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorScoringContracts.SCORE_DEFINITION_DIGEST;
-import static com.svedentsov.qa.pushquality.domain
-        .PushEvaluatorScoringContracts.SCORE_DEFINITION_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.FORM_SCHEMA_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.SNAPSHOT_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.FORMULA_CODE;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.REDUCER_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SCORE_POLICY_DIGEST;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SCORE_POLICY_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SCORE_DEFINITION_DIGEST;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SCORE_DEFINITION_VERSION;
 
 /** Produces one canonical raw-text-free profile publication snapshot. */
 @Component

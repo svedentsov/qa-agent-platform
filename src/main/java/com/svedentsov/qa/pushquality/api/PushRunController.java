@@ -1,22 +1,15 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi
-        .EvaluationHistoryResponse;
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi
-        .EvaluationProfileOptionResponse;
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi
-        .EvaluationProjectOptionResponse;
+import com.svedentsov.qa.pushquality.api.PushEvaluationApi.EvaluationHistoryResponse;
+import com.svedentsov.qa.pushquality.api.PushEvaluationApi.EvaluationProfileOptionResponse;
+import com.svedentsov.qa.pushquality.api.PushEvaluationApi.EvaluationProjectOptionResponse;
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi.EvaluationResponse;
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi.PreflightResponse;
 import com.svedentsov.qa.pushquality.api.PushEvaluationApi.RunCommandResponse;
-import com.svedentsov.qa.pushquality.api.PushEvaluationApi
-        .StartEvaluationRequest;
-import com.svedentsov.qa.pushquality.application
-        .PushAuditTransportVersionService;
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluationApplicationService;
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluationLifecycleService;
+import com.svedentsov.qa.pushquality.api.PushEvaluationApi.StartEvaluationRequest;
+import com.svedentsov.qa.pushquality.application.PushAuditTransportVersionService;
+import com.svedentsov.qa.pushquality.application.PushEvaluationApplicationService;
+import com.svedentsov.qa.pushquality.application.PushEvaluationLifecycleService;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationPageLimits;
 import com.svedentsov.qa.pushquality.application.PushUploadSource;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,12 +40,9 @@ import java.net.URI;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.api.PushEvaluationHttpSupport
-        .attachment;
-import static com.svedentsov.qa.pushquality.api.PushEvaluationHttpSupport
-        .csvMediaType;
-import static com.svedentsov.qa.pushquality.application
-        .PushAuditTransportVersionService.ApiVersion.V1;
+import static com.svedentsov.qa.pushquality.api.PushEvaluationHttpSupport.attachment;
+import static com.svedentsov.qa.pushquality.api.PushEvaluationHttpSupport.csvMediaType;
+import static com.svedentsov.qa.pushquality.application.PushAuditTransportVersionService.ApiVersion.V1;
 
 /** Run lifecycle, project/profile discovery and source-file HTTP resources. */
 @RestController

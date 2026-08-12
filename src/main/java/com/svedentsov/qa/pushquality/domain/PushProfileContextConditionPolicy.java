@@ -1,9 +1,7 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ConfigurableCampaignType;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ContextFieldCode;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ConfigurableCampaignType;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ContextFieldCode;
 
 import java.util.Locale;
 import java.util.Objects;

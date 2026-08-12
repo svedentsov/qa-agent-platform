@@ -7,16 +7,12 @@ import com.svedentsov.qa.pushquality.application.FencedLeaseRunner;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceOutcome;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceStatus;
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort;
-import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort
-        .WorkerKind;
+import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.WorkerKind;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ClaimedExport;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualitySafeTelemetry;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort
-        .DiagnosticContext;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort
-        .Operation;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort
-        .Stage;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.DiagnosticContext;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Operation;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Stage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -32,9 +28,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 @Component
 @ConditionalOnProperty(
-        prefix = "app.pushquality.export-worker",
-        name = "enabled",
-        havingValue = "true"
+    prefix = "app.pushquality.export-worker",
+    name = "enabled",
+    havingValue = "true"
 )
 @EnableConfigurationProperties(PushExportWorkerProperties.class)
 public final class PushExportWorker {
@@ -50,84 +46,84 @@ public final class PushExportWorker {
 
     @Autowired
     public PushExportWorker(
-            ExportRepository repository,
-            PushExportProcessor processor,
-            PushExportWorkerProperties properties,
-            PushQualitySafeTelemetry telemetry,
-            PushWorkerLeaseMetricsPort leaseMetrics
+        ExportRepository repository,
+        PushExportProcessor processor,
+        PushExportWorkerProperties properties,
+        PushQualitySafeTelemetry telemetry,
+        PushWorkerLeaseMetricsPort leaseMetrics
     ) {
         this(
-                repository,
-                processor,
-                properties,
-                Clock.systemUTC(),
-                "push-quality-export-" + UUID.randomUUID(),
-                telemetry,
-                leaseMetrics
+            repository,
+            processor,
+            properties,
+            Clock.systemUTC(),
+            "push-quality-export-" + UUID.randomUUID(),
+            telemetry,
+            leaseMetrics
         );
     }
 
     public PushExportWorker(
-            ExportRepository repository,
-            PushExportProcessor processor,
-            PushExportWorkerProperties properties
+        ExportRepository repository,
+        PushExportProcessor processor,
+        PushExportWorkerProperties properties
     ) {
         this(
-                repository,
-                processor,
-                properties,
-                Clock.systemUTC(),
-                "push-quality-export-" + UUID.randomUUID(),
-                PushQualitySafeTelemetry.noop(),
-                PushWorkerLeaseMetricsPort.noop()
+            repository,
+            processor,
+            properties,
+            Clock.systemUTC(),
+            "push-quality-export-" + UUID.randomUUID(),
+            PushQualitySafeTelemetry.noop(),
+            PushWorkerLeaseMetricsPort.noop()
         );
     }
 
     PushExportWorker(
-            ExportRepository repository,
-            PushExportProcessor processor,
-            PushExportWorkerProperties properties,
-            Clock clock,
-            String leaseOwner
+        ExportRepository repository,
+        PushExportProcessor processor,
+        PushExportWorkerProperties properties,
+        Clock clock,
+        String leaseOwner
     ) {
         this(
-                repository,
-                processor,
-                properties,
-                clock,
-                leaseOwner,
-                PushQualitySafeTelemetry.noop(),
-                PushWorkerLeaseMetricsPort.noop()
+            repository,
+            processor,
+            properties,
+            clock,
+            leaseOwner,
+            PushQualitySafeTelemetry.noop(),
+            PushWorkerLeaseMetricsPort.noop()
         );
     }
 
     PushExportWorker(
-            ExportRepository repository,
-            PushExportProcessor processor,
-            PushExportWorkerProperties properties,
-            Clock clock,
-            String leaseOwner,
-            PushQualitySafeTelemetry telemetry
+        ExportRepository repository,
+        PushExportProcessor processor,
+        PushExportWorkerProperties properties,
+        Clock clock,
+        String leaseOwner,
+        PushQualitySafeTelemetry telemetry
     ) {
         this(
-                repository,
-                processor,
-                properties,
-                clock,
-                leaseOwner,
-                telemetry,
-                PushWorkerLeaseMetricsPort.noop()
+            repository,
+            processor,
+            properties,
+            clock,
+            leaseOwner,
+            telemetry,
+            PushWorkerLeaseMetricsPort.noop()
         );
     }
 
     PushExportWorker(
-            ExportRepository repository,
-            PushExportProcessor processor,
-            PushExportWorkerProperties properties,
-            Clock clock,
-            String leaseOwner,
-            PushQualitySafeTelemetry telemetry,
-            PushWorkerLeaseMetricsPort leaseMetrics
+        ExportRepository repository,
+        PushExportProcessor processor,
+        PushExportWorkerProperties properties,
+        Clock clock,
+        String leaseOwner,
+        PushQualitySafeTelemetry telemetry,
+        PushWorkerLeaseMetricsPort leaseMetrics
     ) {
         this.repository = repository;
         this.processor = processor;
@@ -139,8 +135,8 @@ public final class PushExportWorker {
     }
 
     @Scheduled(
-            fixedDelayString = "${app.pushquality.export-worker.poll-delay:PT1S}",
-            initialDelayString = "${app.pushquality.export-worker.initial-delay:PT5S}"
+        fixedDelayString = "${app.pushquality.export-worker.poll-delay:PT1S}",
+        initialDelayString = "${app.pushquality.export-worker.initial-delay:PT5S}"
     )
     Mono<Void> poll() {
         return Mono.defer(() -> {
@@ -148,61 +144,61 @@ public final class PushExportWorker {
                 return Mono.empty();
             }
             return processNext()
-                    .onErrorResume(ignored -> Mono.empty())
-                    .doFinally(ignored -> polling.set(false))
-                    .then();
+                .onErrorResume(ignored -> Mono.empty())
+                .doFinally(ignored -> polling.set(false))
+                .then();
         });
     }
 
     @Scheduled(
-            fixedDelayString = "${app.pushquality.export-worker.expiry-delay:PT15M}",
-            initialDelayString = "${app.pushquality.export-worker.expiry-initial-delay:PT1M}"
+        fixedDelayString = "${app.pushquality.export-worker.expiry-delay:PT15M}",
+        initialDelayString = "${app.pushquality.export-worker.expiry-initial-delay:PT1M}"
     )
     Mono<Void> expire() {
         return processor.expireDue(100)
-                .onErrorResume(ignored -> Mono.empty())
-                .then();
+            .onErrorResume(ignored -> Mono.empty())
+            .then();
     }
 
     Mono<Boolean> processNext() {
         Instant now = clock.instant();
         return observeQueue().then(repository.claimNext(
-                        leaseOwner,
-                        now,
-                        properties.leaseDuration()
-                ))
-                .flatMap(claimed -> telemetry.observe(
-                                Operation.EXPORT,
-                                DiagnosticContext.run(
-                                        claimed.leaseToken(),
-                                        claimed.job().runId(),
-                                        claimed.job().projectId(),
-                                        0,
-                                        Stage.EXPORT
-                                ),
-                                processWithHeartbeat(claimed)
-                        )
-                        .onErrorResume(error -> handleFailure(
-                                claimed,
-                                error
-                        )))
-                .defaultIfEmpty(false)
-                .flatMap(processed -> observeQueue()
-                        .thenReturn(processed));
+                leaseOwner,
+                now,
+                properties.leaseDuration()
+            ))
+            .flatMap(claimed -> telemetry.observe(
+                    Operation.EXPORT,
+                    DiagnosticContext.run(
+                        claimed.leaseToken(),
+                        claimed.job().runId(),
+                        claimed.job().projectId(),
+                        0,
+                        Stage.EXPORT
+                    ),
+                    processWithHeartbeat(claimed)
+                )
+                .onErrorResume(error -> handleFailure(
+                    claimed,
+                    error
+                )))
+            .defaultIfEmpty(false)
+            .flatMap(processed -> observeQueue()
+                .thenReturn(processed));
     }
 
     private Mono<Boolean> processWithHeartbeat(ClaimedExport claimed) {
         return leaseRunner.run(
-                        WorkerKind.EXPORT,
-                        properties.leaseDuration(),
-                        () -> repository.renewLease(
-                                claimed,
-                                clock.instant(),
-                                properties.leaseDuration()
-                        ),
-                        () -> processor.process(claimed)
-                )
-                .flatMap(outcome -> complete(outcome));
+                WorkerKind.EXPORT,
+                properties.leaseDuration(),
+                () -> repository.renewLease(
+                    claimed,
+                    clock.instant(),
+                    properties.leaseDuration()
+                ),
+                () -> processor.process(claimed)
+            )
+            .flatMap(outcome -> complete(outcome));
     }
 
     private Mono<Boolean> complete(FenceOutcome<Boolean> outcome) {
@@ -220,14 +216,14 @@ public final class PushExportWorker {
 
     private Mono<Void> observeQueue() {
         return leaseRunner.observeQueue(
-                WorkerKind.EXPORT,
-                repository::queueSnapshot
+            WorkerKind.EXPORT,
+            repository::queueSnapshot
         );
     }
 
     private Mono<Boolean> handleFailure(
-            ClaimedExport claimed,
-            Throwable error
+        ClaimedExport claimed,
+        Throwable error
     ) {
         Instant occurredAt = clock.instant();
         String code = "EXPORT_GENERATION_FAILED";
@@ -237,23 +233,23 @@ public final class PushExportWorker {
             retryable = failure.retryable();
         }
         if (!retryable
-                || claimed.job().attemptCount() >= properties.maxAttempts()) {
+            || claimed.job().attemptCount() >= properties.maxAttempts()) {
             return repository.fail(claimed, code, occurredAt);
         }
         return repository.retry(
-                claimed,
-                code,
-                occurredAt.plus(retryDelay(
-                        claimed.job().attemptCount()
-                )),
-                occurredAt
+            claimed,
+            code,
+            occurredAt.plus(retryDelay(
+                claimed.job().attemptCount()
+            )),
+            occurredAt
         );
     }
 
     private Duration retryDelay(int attemptCount) {
         long multiplier = 1L << Math.min(
-                20,
-                Math.max(0, attemptCount - 1)
+            20,
+            Math.max(0, attemptCount - 1)
         );
         Duration delay;
         try {
@@ -262,7 +258,7 @@ public final class PushExportWorker {
             delay = properties.retryMaxDelay();
         }
         return delay.compareTo(properties.retryMaxDelay()) > 0
-                ? properties.retryMaxDelay()
-                : delay;
+            ? properties.retryMaxDelay()
+            : delay;
     }
 }

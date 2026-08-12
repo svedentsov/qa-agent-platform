@@ -1,4 +1,4 @@
-import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+import {lazy, type ComponentType, type LazyExoticComponent} from 'react';
 
 type PageComponent = ComponentType<any>;
 
@@ -18,7 +18,7 @@ const lazyNamedPage = <Module extends object, ExportName extends keyof Module>(
         if (!page) {
             throw new Error(`Route module does not export ${String(exportName)}`);
         }
-        return { default: page };
+        return {default: page};
     });
 };
 
@@ -50,6 +50,7 @@ export const PushQualityRowPage = lazyNamedPage(() => import('../features/push-q
 export const PushOperationalDashboardPage = lazyNamedPage(() => import('../features/push-quality/PushOperationalDashboardPage'), 'PushOperationalDashboardPage');
 export const PushReferenceSnapshotsPage = lazyNamedPage(() => import('../features/push-quality/PushReferenceSnapshotsPage'), 'PushReferenceSnapshotsPage');
 export const PushDictionariesPage = lazyNamedPage(() => import('../features/push-quality/PushDictionariesPage'), 'PushDictionariesPage');
+export const PushEvaluatorTemplatesPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorTemplatesPage'), 'PushEvaluatorTemplatesPage');
 export const PushPersonalizationLabPage = lazyNamedPage(() => import('../features/push-quality/PushPersonalizationLabPage'), 'PushPersonalizationLabPage');
 
 export const ScenarioBuilderPage = lazyNamedPage(() => import('../features/agentops/scenario-builder'), 'ScenarioBuilderPage');

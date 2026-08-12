@@ -1,15 +1,10 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticLlmRequestSecurityGuard.SecuredRequest;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticPromptEnvelopeFactory.PromptEnvelope;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.application.PushSemanticLlmRequestSecurityGuard.SecuredRequest;
+import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.PromptEnvelope;
+import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import com.svedentsov.qa.shared.llm.LlmProvider;
 import com.svedentsov.qa.shared.llm.LlmRequestOptions;
 import org.springframework.stereotype.Component;
@@ -38,13 +33,6 @@ public final class PushSemanticProviderRequestFactory {
 
     public SecuredRequest create(
             UUID stageAttemptId,
-            SemanticTaskInput taskInput
-    ) {
-        return create(stageAttemptId, taskInput, null);
-    }
-
-    public SecuredRequest create(
-            UUID stageAttemptId,
             SemanticTaskInput taskInput,
             ProfileTaskInstruction profileInstruction
     ) {
@@ -54,9 +42,10 @@ public final class PushSemanticProviderRequestFactory {
                 profileInstruction
         );
         SemanticTaskType taskType = taskInput.taskType();
-        var modelConfiguration = profileInstruction == null
-                ? null
-                : profileInstruction.modelConfiguration();
+        var modelConfiguration = Objects.requireNonNull(
+                profileInstruction,
+                "profileInstruction"
+        ).modelConfiguration();
         LlmRequestOptions proposed = new LlmRequestOptions(
                 LlmProvider.OLLAMA,
                 PushSemanticTaskRuntimePolicy.PINNED_MODEL,

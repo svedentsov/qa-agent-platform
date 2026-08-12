@@ -10,8 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain.personalization
-        .PushPersonalizationContractPolicy.*;
+import static com.svedentsov.qa.pushquality.domain.personalization.PushPersonalizationContractPolicy.*;
 
 /**
  * Privacy-minimal contracts for online personalization experiments.

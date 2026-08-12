@@ -154,6 +154,10 @@
   user-select: none;
 }
 
+.mobileSectionPicker {
+  display: none;
+}
+
 .sectionToggleGroup {
   height: 48px;
   min-height: 48px;
@@ -235,6 +239,10 @@
 }
 
 @media (max-width: 760px) {
+  .shell {
+    --push-quality-page-gutter: 16px;
+  }
+
   .header {
     gap: var(--density-gap);
   }
@@ -249,48 +257,51 @@
     display: none;
   }
 
-  .sectionNavigationRow,
-  .toggleGroupNav {
-    height: 40px;
-    min-height: 40px;
-  }
-
   .sectionNavigationRow {
-    flex-basis: 40px;
-  }
-
-  .toggleGroupNav,
-  .sectionToggleGroup {
+    height: auto;
+    min-height: 60px;
+    flex-basis: auto;
     align-items: center;
+    padding-block: 8px;
   }
 
-  .sectionToggleGroup {
-    height: 40px;
-    min-height: 40px;
-    gap: 8px;
-  }
-
-  .sectionToggleGroup.sectionToggleGroup button {
-    height: 32px;
-    min-height: 32px;
-    padding: 4px 6px;
-    border-radius: 4px !important;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 16px;
-    letter-spacing: 0;
-  }
-
-  .sectionToggleGroup button[data-state='active'],
-  .sectionToggleGroup button[data-state='active']:hover {
-    background: hsl(var(--foreground) / 0.05) !important;
-  }
-
-  .sectionToggleGroup button::after {
+  .toggleGroupNav {
     display: none;
   }
 
+  .mobileSectionPicker {
+    min-width: 0;
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    color: hsl(var(--muted-foreground));
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .mobileSectionPicker select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 8px 34px 8px 10px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    color: hsl(var(--foreground));
+    background: hsl(var(--background));
+    font: inherit;
+    font-weight: 500;
+  }
+
+  .mobileSectionPicker select:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
   .sectionNavigationActions {
-    height: 40px;
+    min-height: 44px;
+    height: auto;
   }
 }

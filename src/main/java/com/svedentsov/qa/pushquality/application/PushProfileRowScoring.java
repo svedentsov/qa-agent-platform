@@ -1,17 +1,11 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
-        .RowDecision;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts
-        .RowInput;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ProfileRuntimeSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
-        .PersistedRowEvaluation;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .EvaluatorResultStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .SemanticCompletion;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.RowDecision;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationAggregationContracts.RowInput;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRuntimeSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultStatus;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticCompletion;
 
 import java.util.Map;
 import java.util.Objects;

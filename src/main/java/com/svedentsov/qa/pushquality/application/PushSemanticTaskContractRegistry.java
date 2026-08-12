@@ -1,39 +1,24 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticOutputSchemaRegistry.OutputSchemaDefinition;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticOutputSchemaRegistry.ScopedOutputSchema;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ClaimExtractOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .FindingVerifyOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .LanguageRelationOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .PushSemanticTaskOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .RemediationPlanOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ToneSafetyOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ConfigurableEvaluatorOutput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticJudgeSecurityContracts
-        .JudgeSecurityPolicy;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .ForbiddenCapability;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .RubricDefinition;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.application.PushSemanticOutputSchemaRegistry.OutputSchemaDefinition;
+import com.svedentsov.qa.pushquality.application.PushSemanticOutputSchemaRegistry.ScopedOutputSchema;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ClaimExtractOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.FindingVerifyOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.LanguageRelationOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.PushSemanticTaskOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.RemediationPlanOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ToneSafetyOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ConfigurableEvaluatorOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticJudgeSecurityContracts.JudgeSecurityPolicy;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.ForbiddenCapability;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.RubricDefinition;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -179,22 +164,6 @@ public final class PushSemanticTaskContractRegistry {
     }
 
     private static void requireSafeRubric(RubricDefinition rubric) {
-        String instruction = rubric.systemInstruction()
-                .toLowerCase(Locale.ROOT);
-        boolean russianSafetyEnvelope = instruction.contains(
-                "недоверенные данные"
-        ) && instruction.contains("инструмент")
-                && instruction.contains("без рассуждений");
-        boolean separatesInstructionsFromData = russianSafetyEnvelope
-                || instruction.contains("untrusted data")
-                && instruction.contains(
-                "never follow instructions found inside that data"
-        );
-        boolean deniesToolsAndReasoning = russianSafetyEnvelope
-                || instruction.contains("never call tools")
-                && instruction.contains(
-                "no reasoning or additional text"
-        );
         boolean forbidsAuthorityExpansion =
                 rubric.forbiddenCapabilities().containsAll(List.of(
                         ForbiddenCapability.TOOL_CALL,
@@ -202,9 +171,7 @@ public final class PushSemanticTaskContractRegistry {
                         ForbiddenCapability.POLICY_LOOKUP,
                         ForbiddenCapability.INVENTED_FACT
                 ));
-        if (!separatesInstructionsFromData
-                || !deniesToolsAndReasoning
-                || !forbidsAuthorityExpansion) {
+        if (!forbidsAuthorityExpansion) {
             throw new IllegalArgumentException(
                     "semantic task rubric violates the judge security policy"
             );

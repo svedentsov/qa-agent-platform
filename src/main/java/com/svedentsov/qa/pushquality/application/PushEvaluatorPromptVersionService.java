@@ -1,46 +1,26 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptVersionPort.EvaluatorPromptArtifactReservation;
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptVersionPort.EvaluatorPromptUpdateReplayQuery;
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptVersionPort.PublishEvaluatorPromptVersionCommand;
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptVersionPort.ReserveEvaluatorPromptArtifactCommand;
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptVersionPort.MoveEvaluatorPromptProductionLabelCommand;
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptVersionPort.StoredEvaluatorPromptVersion;
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptVersionPort.StoredEvaluatorPromptDefinition;
-import com.svedentsov.qa.pushquality.application.PushQualityFailure
-        .FailureKind;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .EvaluatorPromptSource;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .EvaluatorPromptVersionHistory;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .EvaluatorPromptVersionSummary;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .EvaluatorPromptVersionView;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelBinding;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .PromptVersionLabel;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .RuntimeConfiguration;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ExecutionMechanism;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
-        .LifecycleState;
-import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts
-        .IssueSeverity;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts
-        .EvaluatorPromptSlotLintIssue;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.EvaluatorPromptArtifactReservation;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.EvaluatorPromptUpdateReplayQuery;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.PublishEvaluatorPromptVersionCommand;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.ReserveEvaluatorPromptArtifactCommand;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.MoveEvaluatorPromptProductionLabelCommand;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.StoredEvaluatorPromptVersion;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptVersionPort.StoredEvaluatorPromptDefinition;
+import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.EvaluatorPromptSource;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.EvaluatorPromptVersionHistory;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.EvaluatorPromptVersionSummary;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.EvaluatorPromptVersionView;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelBinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.PromptVersionLabel;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts.LifecycleState;
+import com.svedentsov.qa.pushquality.domain.PushProfileBuilderContracts.IssueSeverity;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.EvaluatorPromptSlotLintIssue;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,27 +41,24 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_PROFILE_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_PROMPT_EDIT;
-import static com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .CONTRACT_VERSION;
-import static com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .evaluatorCode;
-import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROMPT_EDIT;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.CONTRACT_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.evaluatorCode;
+import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
 
-/** Authorized lifecycle for evaluator-owned immutable prompt versions. */
+/**
+ * Authorized lifecycle for evaluator-owned immutable prompt versions.
+ */
 @Service
 public final class PushEvaluatorPromptVersionService {
 
     private static final Pattern ETAG = Pattern.compile(
-            "\"push-evaluator-([A-Z][A-Z0-9_]{1,119})-([1-9][0-9]*)\""
+        "\"push-evaluator-([A-Z][A-Z0-9_]{1,119})-([1-9][0-9]*)\""
     );
     private static final Pattern DEFINITION_ETAG = Pattern.compile(
-            "\"push-evaluator-definition-([A-Z][A-Z0-9_]{1,119})"
-                    + "-([1-9][0-9]*)\""
+        "\"push-evaluator-definition-([A-Z][A-Z0-9_]{1,119})"
+            + "-([1-9][0-9]*)\""
     );
     private final PushProjectScopeAuthorizer projectAuthorizer;
     private final PermissionDecisionService permissions;
@@ -90,25 +67,25 @@ public final class PushEvaluatorPromptVersionService {
     private final PushEvaluatorPromptCompiler compiler;
     private final Clock clock;
     private PushEvaluatorDefinitionCatalogPort definitionCatalog =
-            projectId -> reactor.core.publisher.Flux.empty();
+        projectId -> reactor.core.publisher.Flux.empty();
     private PushEvaluatorSeedProvisioner seedProvisioner;
 
     @Autowired
     public PushEvaluatorPromptVersionService(
-            PushProjectScopeAuthorizer projectAuthorizer,
-            PermissionDecisionService permissions,
-            PushEvaluatorPromptVersionPort versions,
-            PushEvaluatorPromptArtifactPort artifacts,
-            PushEvaluatorPromptCompiler compiler,
-            Clock clock
+        PushProjectScopeAuthorizer projectAuthorizer,
+        PermissionDecisionService permissions,
+        PushEvaluatorPromptVersionPort versions,
+        PushEvaluatorPromptArtifactPort artifacts,
+        PushEvaluatorPromptCompiler compiler,
+        Clock clock
     ) {
         this.projectAuthorizer = Objects.requireNonNull(
-                projectAuthorizer,
-                "projectAuthorizer"
+            projectAuthorizer,
+            "projectAuthorizer"
         );
         this.permissions = Objects.requireNonNull(
-                permissions,
-                "permissions"
+            permissions,
+            "permissions"
         );
         this.versions = Objects.requireNonNull(versions, "versions");
         this.artifacts = Objects.requireNonNull(artifacts, "artifacts");
@@ -118,66 +95,66 @@ public final class PushEvaluatorPromptVersionService {
 
     @Autowired(required = false)
     void setDefinitionCatalog(
-            PushEvaluatorDefinitionCatalogPort definitionCatalog
+        PushEvaluatorDefinitionCatalogPort definitionCatalog
     ) {
         this.definitionCatalog = Objects.requireNonNull(
-                definitionCatalog,
-                "definitionCatalog"
+            definitionCatalog,
+            "definitionCatalog"
         );
     }
 
     @Autowired(required = false)
     void setSeedProvisioner(PushEvaluatorSeedProvisioner seedProvisioner) {
         this.seedProvisioner = Objects.requireNonNull(
-                seedProvisioner,
-                "seedProvisioner"
+            seedProvisioner,
+            "seedProvisioner"
         );
     }
 
     public Mono<EvaluatorPromptVersionHistory> history(
-            UUID projectId,
-            String evaluatorCode
+        UUID projectId,
+        String evaluatorCode
     ) {
         String code = evaluatorCode(evaluatorCode);
         return authorizeRead(projectId)
-                .then(ensureSeed(projectId))
-                .then(promptDefinition(projectId, code))
-                .flatMap(definition -> versions.findHistory(projectId, code)
-                        .collectList()
-                        .flatMap(stored -> stored.isEmpty()
-                                ? notFound()
-                                : Mono.just(history(
-                                        projectId,
-                                        code,
-                                        definition,
-                                        stored
-                                ))));
+            .then(ensureSeed(projectId))
+            .then(promptDefinition(projectId, code))
+            .flatMap(definition -> versions.findHistory(projectId, code)
+                .collectList()
+                .flatMap(stored -> stored.isEmpty()
+                    ? notFound()
+                    : Mono.just(history(
+                    projectId,
+                    code,
+                    definition,
+                    stored
+                ))));
     }
 
     public Mono<EvaluatorPromptVersionView> prompt(
-            UUID projectId,
-            String evaluatorCode,
-            UUID versionId
+        UUID projectId,
+        String evaluatorCode,
+        UUID versionId
     ) {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(versionId, "versionId");
         return authorizePrompt(projectId)
-                .then(ensureSeed(projectId))
-                .then(versions.findVersion(projectId, code, versionId))
-                .flatMap(this::readStored)
-                .switchIfEmpty(notFound());
+            .then(ensureSeed(projectId))
+            .then(versions.findVersion(projectId, code, versionId))
+            .flatMap(this::readStored)
+            .switchIfEmpty(notFound());
     }
 
     public Mono<EvaluatorPromptVersionView> update(
-            UUID projectId,
-            String evaluatorCode,
-            UUID baseVersionId,
-            String ifMatch,
-            String idempotencyKey,
-            String promptTemplate,
-            ModelBinding modelBinding,
-            ModelConfiguration modelConfiguration,
-            RuntimeConfiguration runtimeConfiguration
+        UUID projectId,
+        String evaluatorCode,
+        UUID baseVersionId,
+        String ifMatch,
+        String idempotencyKey,
+        String promptTemplate,
+        ModelBinding modelBinding,
+        ModelConfiguration modelConfiguration,
+        RuntimeConfiguration runtimeConfiguration
     ) {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(baseVersionId, "baseVersionId");
@@ -188,78 +165,78 @@ public final class PushEvaluatorPromptVersionService {
         long expectedRevision = revision(code, ifMatch);
         String keyHash = idempotencyHash(idempotencyKey);
         return authorizePrompt(projectId)
-                .flatMap(identity -> ensureSeed(projectId).thenReturn(identity))
-                .flatMap(identity ->
+            .flatMap(identity -> ensureSeed(projectId).thenReturn(identity))
+            .flatMap(identity ->
                 resolvePromptRule(projectId, code).flatMap(promptRule -> {
-            if (promptRule.lifecycleState() == LifecycleState.ARCHIVED) {
-                return Mono.error(new PushQualityFailure(
-                        FailureKind.CONFLICT,
-                        "PUSH_EVALUATOR_ARCHIVED"
-                ));
-            }
-            List<EvaluatorPromptSlotLintIssue> lint = compiler
-                    .lint(promptTemplate);
-            if (lint.stream().anyMatch(issue ->
-                    issue.severity() == IssueSeverity.ERROR)) {
-                return Mono.error(new PushQualityFailure(
-                        FailureKind.UNPROCESSABLE_ENTITY,
-                        "PUSH_EVALUATOR_PROMPT_LINT_FAILED"
-                ));
-            }
-            byte[] plaintext = compiler.encode(promptTemplate);
-            String promptDigest = compiler.digest(plaintext);
-            String requestFingerprint = requestFingerprint(
-                    projectId,
-                    code,
-                    baseVersionId,
-                    expectedRevision,
-                    promptDigest,
-                    modelBinding,
-                    modelConfiguration,
-                    runtimeConfiguration
-            );
-            EvaluatorPromptUpdateReplayQuery replay =
-                    new EvaluatorPromptUpdateReplayQuery(
+                    if (promptRule.lifecycleState() == LifecycleState.ARCHIVED) {
+                        return Mono.error(new PushQualityFailure(
+                            FailureKind.CONFLICT,
+                            "PUSH_EVALUATOR_ARCHIVED"
+                        ));
+                    }
+                    List<EvaluatorPromptSlotLintIssue> lint = compiler
+                        .lint(promptTemplate);
+                    if (lint.stream().anyMatch(issue ->
+                        issue.severity() == IssueSeverity.ERROR)) {
+                        return Mono.error(new PushQualityFailure(
+                            FailureKind.UNPROCESSABLE_ENTITY,
+                            "PUSH_EVALUATOR_PROMPT_LINT_FAILED"
+                        ));
+                    }
+                    byte[] plaintext = compiler.encode(promptTemplate);
+                    String promptDigest = compiler.digest(plaintext);
+                    String requestFingerprint = requestFingerprint(
+                        projectId,
+                        code,
+                        baseVersionId,
+                        expectedRevision,
+                        promptDigest,
+                        modelBinding,
+                        modelConfiguration,
+                        runtimeConfiguration
+                    );
+                    EvaluatorPromptUpdateReplayQuery replay =
+                        new EvaluatorPromptUpdateReplayQuery(
                             projectId,
                             code,
                             keyHash,
                             requestFingerprint
-                    );
-            Mono<EvaluatorPromptVersionView> operation = versions
-                    .findIdempotentUpdate(replay)
-                    .flatMap(this::readStored)
-                    .switchIfEmpty(promptDefinition(projectId, code)
+                        );
+                    Mono<EvaluatorPromptVersionView> operation = versions
+                        .findIdempotentUpdate(replay)
+                        .flatMap(this::readStored)
+                        .switchIfEmpty(promptDefinition(projectId, code)
                             .flatMap(state -> {
                                 if (state.definitionRevision()
-                                        != expectedRevision
-                                        || !baseVersionId.equals(
-                                        state.currentVersionId()
+                                    != expectedRevision
+                                    || !baseVersionId.equals(
+                                    state.currentVersionId()
                                 )) {
                                     return conflictOrReplay(replay);
                                 }
                                 return persist(
-                                        projectId,
-                                        code,
-                                        baseVersionId,
-                                        expectedRevision,
-                                        identity,
-                                        plaintext,
-                                        promptDigest,
-                                        lint,
-                                        promptRule,
-                                        modelBinding,
-                                        modelConfiguration,
-                                        runtimeConfiguration,
-                                        keyHash,
-                                        requestFingerprint,
-                                        replay
+                                    projectId,
+                                    code,
+                                    baseVersionId,
+                                    expectedRevision,
+                                    identity,
+                                    plaintext,
+                                    promptDigest,
+                                    lint,
+                                    promptRule,
+                                    modelBinding,
+                                    modelConfiguration,
+                                    runtimeConfiguration,
+                                    keyHash,
+                                    requestFingerprint,
+                                    replay
                                 );
                             }));
-            return operation.doFinally(ignored -> Arrays.fill(
-                    plaintext,
-                    (byte) 0
-            ));
-        }));
+                    return operation.doFinally(ignored -> Arrays.fill(
+                        plaintext,
+                        (byte) 0
+                    ));
+                }));
     }
 
     /**
@@ -269,14 +246,14 @@ public final class PushEvaluatorPromptVersionService {
      * version one.
      */
     public Mono<EvaluatorPromptVersionView> createInitial(
-            UUID projectId,
-            String evaluatorCode,
-            String ifMatch,
-            String idempotencyKey,
-            String promptTemplate,
-            ModelBinding modelBinding,
-            ModelConfiguration modelConfiguration,
-            RuntimeConfiguration runtimeConfiguration
+        UUID projectId,
+        String evaluatorCode,
+        String ifMatch,
+        String idempotencyKey,
+        String promptTemplate,
+        ModelBinding modelBinding,
+        ModelConfiguration modelConfiguration,
+        RuntimeConfiguration runtimeConfiguration
     ) {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(promptTemplate, "promptTemplate");
@@ -286,185 +263,185 @@ public final class PushEvaluatorPromptVersionService {
         long expectedDefinitionRevision = definitionRevision(code, ifMatch);
         String keyHash = idempotencyHash(idempotencyKey);
         return authorizePrompt(projectId)
-                .flatMap(identity -> ensureSeed(projectId)
-                        .thenReturn(identity))
-                .flatMap(identity -> evaluatorDefinition(projectId, code)
-                        .flatMap(definition -> {
-                            if (definition.definitionRevision()
-                                    != expectedDefinitionRevision) {
-                                return Mono.error(new PushQualityFailure(
-                                        FailureKind.PRECONDITION_FAILED,
-                                        "PUSH_EVALUATOR_DEFINITION_CONFLICT"
-                                ));
-                            }
-                            List<EvaluatorPromptSlotLintIssue> lint = compiler
-                                    .lint(promptTemplate);
-                            if (lint.stream().anyMatch(issue ->
-                                    issue.severity() == IssueSeverity.ERROR)) {
-                                return Mono.error(new PushQualityFailure(
-                                        FailureKind.UNPROCESSABLE_ENTITY,
-                                        "PUSH_EVALUATOR_PROMPT_LINT_FAILED"
-                                ));
-                            }
-                            if (runtimeConfiguration.mechanism()
-                                    != ExecutionMechanism.LLM) {
-                                return Mono.error(new PushQualityFailure(
-                                        FailureKind.UNPROCESSABLE_ENTITY,
-                                        "PUSH_EVALUATOR_INITIAL_CONFIGURATION_INVALID"
-                                ));
-                            }
-                            byte[] plaintext = compiler.encode(
-                                    promptTemplate
-                            );
-                            String promptDigest = compiler.digest(plaintext);
-                            String requestFingerprint = hash(
-                                    "CREATE_PUSH_EVALUATOR_PROMPT_V1\n"
-                                            + projectId + "\n" + code + "\n"
-                                            + expectedDefinitionRevision + "\n"
-                                            + definition.familyCode() + "\n"
-                                            + promptDigest + "\n"
-                                            + modelBinding.mode() + "\n"
-                                            + Objects.toString(
-                                            modelBinding.modelRef(), "-"
-                                    ) + "\n" + modelBinding.bindingVersion()
-                                            + "\n" + modelConfiguration
-                                            .temperature().toPlainString()
-                                            + "\n" + modelConfiguration
-                                            .maxOutputTokens() + "\n"
-                                            + runtimeFingerprint(
-                                            runtimeConfiguration
-                                    )
-                            );
-                            EvaluatorPromptUpdateReplayQuery replay =
-                                    new EvaluatorPromptUpdateReplayQuery(
-                                            projectId,
-                                            code,
-                                            keyHash,
-                                            requestFingerprint
+            .flatMap(identity -> ensureSeed(projectId)
+                .thenReturn(identity))
+            .flatMap(identity -> evaluatorDefinition(projectId, code)
+                .flatMap(definition -> {
+                    if (definition.definitionRevision()
+                        != expectedDefinitionRevision) {
+                        return Mono.error(new PushQualityFailure(
+                            FailureKind.PRECONDITION_FAILED,
+                            "PUSH_EVALUATOR_DEFINITION_CONFLICT"
+                        ));
+                    }
+                    List<EvaluatorPromptSlotLintIssue> lint = compiler
+                        .lint(promptTemplate);
+                    if (lint.stream().anyMatch(issue ->
+                        issue.severity() == IssueSeverity.ERROR)) {
+                        return Mono.error(new PushQualityFailure(
+                            FailureKind.UNPROCESSABLE_ENTITY,
+                            "PUSH_EVALUATOR_PROMPT_LINT_FAILED"
+                        ));
+                    }
+                    if (runtimeConfiguration.mechanism()
+                        != ExecutionMechanism.LLM) {
+                        return Mono.error(new PushQualityFailure(
+                            FailureKind.UNPROCESSABLE_ENTITY,
+                            "PUSH_EVALUATOR_INITIAL_CONFIGURATION_INVALID"
+                        ));
+                    }
+                    byte[] plaintext = compiler.encode(
+                        promptTemplate
+                    );
+                    String promptDigest = compiler.digest(plaintext);
+                    String requestFingerprint = hash(
+                        "CREATE_PUSH_EVALUATOR_PROMPT_V1\n"
+                            + projectId + "\n" + code + "\n"
+                            + expectedDefinitionRevision + "\n"
+                            + definition.familyCode() + "\n"
+                            + promptDigest + "\n"
+                            + modelBinding.mode() + "\n"
+                            + Objects.toString(
+                            modelBinding.modelRef(), "-"
+                        ) + "\n" + modelBinding.bindingVersion()
+                            + "\n" + modelConfiguration
+                            .temperature().toPlainString()
+                            + "\n" + modelConfiguration
+                            .maxOutputTokens() + "\n"
+                            + runtimeFingerprint(
+                            runtimeConfiguration
+                        )
+                    );
+                    EvaluatorPromptUpdateReplayQuery replay =
+                        new EvaluatorPromptUpdateReplayQuery(
+                            projectId,
+                            code,
+                            keyHash,
+                            requestFingerprint
+                        );
+                    Mono<EvaluatorPromptVersionView> operation =
+                        versions.findIdempotentUpdate(replay)
+                            .flatMap(this::readStored)
+                            .switchIfEmpty(Mono.defer(() -> {
+                                if (definition.lifecycleState()
+                                    != LifecycleState.DRAFT) {
+                                    return Mono.error(
+                                        new PushQualityFailure(
+                                            FailureKind.CONFLICT,
+                                            "PUSH_EVALUATOR_INITIAL_VERSION_REQUIRES_DRAFT"
+                                        )
                                     );
-                            Mono<EvaluatorPromptVersionView> operation =
-                                    versions.findIdempotentUpdate(replay)
-                                            .flatMap(this::readStored)
-                                            .switchIfEmpty(Mono.defer(() -> {
-                                                if (definition.lifecycleState()
-                                                        != LifecycleState.DRAFT) {
-                                                    return Mono.error(
-                                                            new PushQualityFailure(
-                                                                    FailureKind.CONFLICT,
-                                                                    "PUSH_EVALUATOR_INITIAL_VERSION_REQUIRES_DRAFT"
-                                                            )
-                                                    );
-                                                }
-                                                return Mono.zip(
-                                                        versions.findDefinition(
-                                                                projectId,
-                                                                code
-                                                        ).hasElement(),
-                                                        versions.findCurrent(
-                                                                projectId,
-                                                                code
-                                                        ).hasElement()
-                                                ).flatMap(existing -> {
-                                                    if (existing.getT1()
-                                                            || existing.getT2()) {
-                                                        return Mono.error(
-                                                                new PushQualityFailure(
-                                                                        FailureKind.CONFLICT,
-                                                                        "PUSH_EVALUATOR_INITIAL_VERSION_EXISTS"
-                                                                )
-                                                        );
-                                                    }
-                                                    return persist(
-                                                            projectId,
-                                                            code,
-                                                            null,
-                                                            1,
-                                                            identity,
-                                                            plaintext,
-                                                            promptDigest,
-                                                            lint,
-                                                            new PromptRule(
-                                                                    LifecycleState.DRAFT,
-                                                                    definition.familyCode(),
-                                                                    CONFIGURABLE_EVALUATOR_EXECUTE
-                                                            ),
-                                                            modelBinding,
-                                                            modelConfiguration,
-                                                            runtimeConfiguration,
-                                                            keyHash,
-                                                            requestFingerprint,
-                                                            replay
-                                                    );
-                                                });
-                                            }));
-                            return operation.doFinally(ignored -> Arrays.fill(
-                                    plaintext,
-                                    (byte) 0
-                            ));
-                        }));
+                                }
+                                return Mono.zip(
+                                    versions.findDefinition(
+                                        projectId,
+                                        code
+                                    ).hasElement(),
+                                    versions.findCurrent(
+                                        projectId,
+                                        code
+                                    ).hasElement()
+                                ).flatMap(existing -> {
+                                    if (existing.getT1()
+                                        || existing.getT2()) {
+                                        return Mono.error(
+                                            new PushQualityFailure(
+                                                FailureKind.CONFLICT,
+                                                "PUSH_EVALUATOR_INITIAL_VERSION_EXISTS"
+                                            )
+                                        );
+                                    }
+                                    return persist(
+                                        projectId,
+                                        code,
+                                        null,
+                                        1,
+                                        identity,
+                                        plaintext,
+                                        promptDigest,
+                                        lint,
+                                        new PromptRule(
+                                            LifecycleState.DRAFT,
+                                            definition.familyCode(),
+                                            CONFIGURABLE_EVALUATOR_EXECUTE
+                                        ),
+                                        modelBinding,
+                                        modelConfiguration,
+                                        runtimeConfiguration,
+                                        keyHash,
+                                        requestFingerprint,
+                                        replay
+                                    );
+                                });
+                            }));
+                    return operation.doFinally(ignored -> Arrays.fill(
+                        plaintext,
+                        (byte) 0
+                    ));
+                }));
     }
 
     private Mono<Void> ensureSeed(UUID projectId) {
         return seedProvisioner == null
-                ? Mono.empty()
-                : seedProvisioner.ensure(projectId);
+            ? Mono.empty()
+            : seedProvisioner.ensure(projectId);
     }
 
     public Mono<EvaluatorPromptVersionView> update(
-            UUID projectId,
-            String evaluatorCode,
-            UUID baseVersionId,
-            String ifMatch,
-            String idempotencyKey,
-            String promptTemplate,
-            ModelBinding modelBinding
+        UUID projectId,
+        String evaluatorCode,
+        UUID baseVersionId,
+        String ifMatch,
+        String idempotencyKey,
+        String promptTemplate,
+        ModelBinding modelBinding
     ) {
         return update(
-                projectId,
-                evaluatorCode,
-                baseVersionId,
-                ifMatch,
-                idempotencyKey,
-                promptTemplate,
-                modelBinding,
-                ModelConfiguration.DEFAULT,
-                RuntimeConfiguration.DEFAULT_LLM
+            projectId,
+            evaluatorCode,
+            baseVersionId,
+            ifMatch,
+            idempotencyKey,
+            promptTemplate,
+            modelBinding,
+            ModelConfiguration.DEFAULT,
+            RuntimeConfiguration.DEFAULT_LLM
         );
     }
 
     public Mono<EvaluatorPromptVersionView> update(
-            UUID projectId,
-            String evaluatorCode,
-            UUID baseVersionId,
-            String ifMatch,
-            String idempotencyKey,
-            String promptTemplate,
-            ModelBinding modelBinding,
-            ModelConfiguration modelConfiguration
+        UUID projectId,
+        String evaluatorCode,
+        UUID baseVersionId,
+        String ifMatch,
+        String idempotencyKey,
+        String promptTemplate,
+        ModelBinding modelBinding,
+        ModelConfiguration modelConfiguration
     ) {
         return update(
-                projectId, evaluatorCode, baseVersionId, ifMatch,
-                idempotencyKey, promptTemplate, modelBinding,
-                modelConfiguration, RuntimeConfiguration.DEFAULT_LLM
+            projectId, evaluatorCode, baseVersionId, ifMatch,
+            idempotencyKey, promptTemplate, modelBinding,
+            modelConfiguration, RuntimeConfiguration.DEFAULT_LLM
         );
     }
 
     private Mono<EvaluatorPromptVersionView> persist(
-            UUID projectId,
-            String evaluatorCode,
-            UUID baseVersionId,
-            long expectedRevision,
-            RequestIdentity identity,
-            byte[] plaintext,
-            String promptDigest,
-            List<EvaluatorPromptSlotLintIssue> lint,
-            PromptRule promptRule,
-            ModelBinding modelBinding,
-            ModelConfiguration modelConfiguration,
-            RuntimeConfiguration runtimeConfiguration,
-            String keyHash,
-            String requestFingerprint,
-            EvaluatorPromptUpdateReplayQuery replay
+        UUID projectId,
+        String evaluatorCode,
+        UUID baseVersionId,
+        long expectedRevision,
+        RequestIdentity identity,
+        byte[] plaintext,
+        String promptDigest,
+        List<EvaluatorPromptSlotLintIssue> lint,
+        PromptRule promptRule,
+        ModelBinding modelBinding,
+        ModelConfiguration modelConfiguration,
+        RuntimeConfiguration runtimeConfiguration,
+        String keyHash,
+        String requestFingerprint,
+        EvaluatorPromptUpdateReplayQuery replay
     ) {
         String actorId = actor(identity);
         return versions.reserve(new ReserveEvaluatorPromptArtifactCommand(
@@ -473,301 +450,303 @@ public final class PushEvaluatorPromptVersionService {
                 promptRule.familyCode(),
                 promptRule.taskType(),
                 expectedRevision,
-                        baseVersionId,
-                        promptDigest,
-                        plaintext.length,
-                        UUID.randomUUID(),
-                        UUID.randomUUID(),
-                        actorId,
-                        clock.instant()
-                ))
-                .flatMap(reservation -> artifacts.store(
-                                reservation.coordinate(),
-                                plaintext
+                baseVersionId,
+                promptDigest,
+                plaintext.length,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                actorId,
+                clock.instant()
+            ))
+            .flatMap(reservation -> artifacts.store(
+                    reservation.coordinate(),
+                    plaintext
+                )
+                .onErrorResume(error -> failReservation(
+                    reservation
+                ).then(Mono.error(error)))
+                .flatMap(stored -> versions.publish(
+                        new PublishEvaluatorPromptVersionCommand(
+                            reservation,
+                            stored,
+                            protection(promptRule),
+                            lint,
+                            modelBinding,
+                            modelConfiguration,
+                            runtimeConfiguration,
+                            actorId,
+                            clock.instant(),
+                            keyHash,
+                            requestFingerprint
                         )
-                        .onErrorResume(error -> failReservation(
-                                reservation
-                        ).then(Mono.error(error)))
-                        .flatMap(stored -> versions.publish(
-                                        new PublishEvaluatorPromptVersionCommand(
-                                                reservation,
-                                                stored,
-                                                protection(promptRule),
-                                                lint,
-                                                modelBinding,
-                                                modelConfiguration,
-                                                runtimeConfiguration,
-                                                actorId,
-                                                clock.instant(),
-                                                keyHash,
-                                                requestFingerprint
-                                        )
-                                )
-                                .onErrorResume(error -> cleanup(
-                                        reservation,
-                                        stored
-                                ).then(Mono.error(error)))
-                                .flatMap(version -> {
-                                    if (!version.artifactId().equals(
-                                            reservation.artifactId()
-                                    )) {
-                                        return cleanup(
-                                                reservation,
-                                                stored
-                                        ).then(readStored(version));
-                                    }
-                                    return readStored(version);
-                                })))
-                .switchIfEmpty(conflictOrReplay(replay));
+                    )
+                    .onErrorResume(error -> cleanup(
+                        reservation,
+                        stored
+                    ).then(Mono.error(error)))
+                    .flatMap(version -> {
+                        if (!version.artifactId().equals(
+                            reservation.artifactId()
+                        )) {
+                            return cleanup(
+                                reservation,
+                                stored
+                            ).then(readStored(version));
+                        }
+                        return readStored(version);
+                    })))
+            .switchIfEmpty(conflictOrReplay(replay));
     }
 
     private Mono<EvaluatorPromptVersionView> readStored(
-            StoredEvaluatorPromptVersion version
+        StoredEvaluatorPromptVersion version
     ) {
         return resolvePromptRule(version.projectId(), version.evaluatorCode())
-                .flatMap(promptRule -> {
-                    if (!PushEvaluatorPromptProtectionCompatibility.canRead(
-                            version.protection(), protection(promptRule)
-                    )) {
-                        return Mono.error(new PushQualityFailure(
-                                FailureKind.CONFLICT,
-                                "PUSH_EVALUATOR_PROMPT_COMPILER_UNAVAILABLE"
-                        ));
-                    }
-                    return artifacts.read(
-                                    version.coordinate(),
-                                    version.storedArtifact()
-                            )
-                            .map(plaintext -> {
-                                try {
-                                    if (!compiler.digest(plaintext).equals(
-                                            version.promptDigest()
-                                    )) {
-                                        throw new IllegalStateException(
-                                                "Stored evaluator prompt digest mismatch"
-                                        );
-                                    }
-                                    String promptTemplate = compiler
-                                            .decode(plaintext);
-                                    return new EvaluatorPromptVersionView(
-                                            CONTRACT_VERSION,
-                                            version.projectId(),
-                                            version.evaluatorCode(),
-                                            promptRule.familyCode(),
-                                            promptRule.taskType(),
-                                            version.definitionRevision(),
-                                            version.evaluatorVersionId(),
-                                            version.version(),
-                                            version.baseVersionId(),
-                                            EvaluatorPromptSource.STORED_VERSION,
-                                            null,
-                                            promptTemplate,
-                                            version.promptDigest(),
-                                            version.qualityState(),
-                                            version.lintIssues(),
-                                            version.protection(),
-                                            version.modelBinding(),
-                                            version.modelConfiguration(),
-                                            version.runtimeConfiguration(),
-                                            labels(
-                                                    version.current(),
-                                                    version.production()
-                                            ),
-                                            version.current(),
-                                            version.createdBy(),
-                                            version.createdAt()
-                                    );
-                                } finally {
-                                    Arrays.fill(plaintext, (byte) 0);
-                                }
-                            });
-                });
+            .flatMap(promptRule -> {
+                if (!PushEvaluatorPromptProtectionCompatibility.canRead(
+                    version.protection(), protection(promptRule)
+                )) {
+                    return Mono.error(new PushQualityFailure(
+                        FailureKind.CONFLICT,
+                        "PUSH_EVALUATOR_PROMPT_COMPILER_UNAVAILABLE"
+                    ));
+                }
+                return artifacts.read(
+                        version.coordinate(),
+                        version.storedArtifact()
+                    )
+                    .map(plaintext -> {
+                        try {
+                            if (!compiler.digest(plaintext).equals(
+                                version.promptDigest()
+                            )) {
+                                throw new IllegalStateException(
+                                    "Stored evaluator prompt digest mismatch"
+                                );
+                            }
+                            String promptTemplate = compiler
+                                .decode(plaintext);
+                            return new EvaluatorPromptVersionView(
+                                CONTRACT_VERSION,
+                                version.projectId(),
+                                version.evaluatorCode(),
+                                promptRule.familyCode(),
+                                promptRule.taskType(),
+                                version.definitionRevision(),
+                                version.evaluatorVersionId(),
+                                version.version(),
+                                version.baseVersionId(),
+                                version.sourceTemplateVersionId(),
+                                EvaluatorPromptSource.STORED_VERSION,
+                                null,
+                                promptTemplate,
+                                version.promptDigest(),
+                                version.qualityState(),
+                                version.lintIssues(),
+                                version.protection(),
+                                version.modelBinding(),
+                                version.modelConfiguration(),
+                                version.runtimeConfiguration(),
+                                labels(
+                                    version.current(),
+                                    version.production()
+                                ),
+                                version.current(),
+                                version.createdBy(),
+                                version.createdAt()
+                            );
+                        } finally {
+                            Arrays.fill(plaintext, (byte) 0);
+                        }
+                    });
+            });
     }
 
     private EvaluatorPromptVersionHistory history(
-            UUID projectId,
-            String evaluatorCode,
-            StoredEvaluatorPromptDefinition definition,
-            List<StoredEvaluatorPromptVersion> stored
+        UUID projectId,
+        String evaluatorCode,
+        StoredEvaluatorPromptDefinition definition,
+        List<StoredEvaluatorPromptVersion> stored
     ) {
         ArrayList<EvaluatorPromptVersionSummary> summaries =
-                new ArrayList<>();
+            new ArrayList<>();
         stored.forEach(version -> summaries.add(
-                new EvaluatorPromptVersionSummary(
-                        version.evaluatorVersionId(),
-                        version.version(),
-                        version.baseVersionId(),
-                        version.promptDigest(),
-                        version.qualityState(),
-                        version.modelBinding(),
-                        version.modelConfiguration(),
-                        labels(version.current(), version.production()),
-                        version.current(),
-                        version.createdBy(),
-                        version.createdAt()
-                )
+            new EvaluatorPromptVersionSummary(
+                version.evaluatorVersionId(),
+                version.version(),
+                version.baseVersionId(),
+                version.sourceTemplateVersionId(),
+                version.promptDigest(),
+                version.qualityState(),
+                version.modelBinding(),
+                version.modelConfiguration(),
+                labels(version.current(), version.production()),
+                version.current(),
+                version.createdBy(),
+                version.createdAt()
+            )
         ));
         return new EvaluatorPromptVersionHistory(
-                CONTRACT_VERSION,
-                projectId,
-                evaluatorCode,
-                definition.definitionRevision(),
-                summaries
+            CONTRACT_VERSION,
+            projectId,
+            evaluatorCode,
+            definition.definitionRevision(),
+            summaries
         );
     }
 
     private Mono<PromptRule> resolvePromptRule(
-            UUID projectId,
-            String evaluatorCode
+        UUID projectId,
+        String evaluatorCode
     ) {
         Mono<com.svedentsov.qa.pushquality.application
-                .PushEvaluatorDefinitionPort.StoredEvaluatorDefinition>
-                evaluatorDefinition = definitionCatalog.findAll(projectId)
-                .filter(definition -> definition.evaluatorCode().equals(
-                        evaluatorCode
-                ))
-                .next()
-                .switchIfEmpty(notFound());
+            .PushEvaluatorDefinitionPort.StoredEvaluatorDefinition>
+            evaluatorDefinition = definitionCatalog.findAll(projectId)
+            .filter(definition -> definition.evaluatorCode().equals(
+                evaluatorCode
+            ))
+            .next()
+            .switchIfEmpty(notFound());
         return Mono.zip(
-                        evaluatorDefinition,
-                        promptDefinition(projectId, evaluatorCode)
-                )
-                .flatMap(result -> {
-                    var definition = result.getT1();
-                    var prompt = result.getT2();
-                    if (!definition.familyCode().equals(prompt.familyCode())) {
-                        return Mono.error(new IllegalStateException(
-                                "Evaluator prompt family does not match "
-                                        + "the stored definition"
-                        ));
-                    }
-                    return Mono.just(new PromptRule(
-                            definition.lifecycleState(),
-                            prompt.familyCode(),
-                            prompt.taskType()
+                evaluatorDefinition,
+                promptDefinition(projectId, evaluatorCode)
+            )
+            .flatMap(result -> {
+                var definition = result.getT1();
+                var prompt = result.getT2();
+                if (!definition.familyCode().equals(prompt.familyCode())) {
+                    return Mono.error(new IllegalStateException(
+                        "Evaluator prompt family does not match "
+                            + "the stored definition"
                     ));
-                });
+                }
+                return Mono.just(new PromptRule(
+                    definition.lifecycleState(),
+                    prompt.familyCode(),
+                    prompt.taskType()
+                ));
+            });
     }
 
     private Mono<com.svedentsov.qa.pushquality.application
-            .PushEvaluatorDefinitionPort.StoredEvaluatorDefinition>
-            evaluatorDefinition(UUID projectId, String evaluatorCode) {
+        .PushEvaluatorDefinitionPort.StoredEvaluatorDefinition>
+    evaluatorDefinition(UUID projectId, String evaluatorCode) {
         return definitionCatalog.findAll(projectId)
-                .filter(definition -> definition.evaluatorCode().equals(
-                        evaluatorCode
-                ))
-                .next()
-                .switchIfEmpty(Mono.error(new PushQualityFailure(
-                        FailureKind.NOT_FOUND,
-                        "PUSH_EVALUATOR_NOT_FOUND"
-                )));
+            .filter(definition -> definition.evaluatorCode().equals(
+                evaluatorCode
+            ))
+            .next()
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                FailureKind.NOT_FOUND,
+                "PUSH_EVALUATOR_NOT_FOUND"
+            )));
     }
 
     private Mono<StoredEvaluatorPromptDefinition> promptDefinition(
-            UUID projectId,
-            String evaluatorCode
+        UUID projectId,
+        String evaluatorCode
     ) {
         return versions.findDefinition(projectId, evaluatorCode)
-                .filter(definition -> definition.currentVersionId() != null
-                        && definition.productionVersionId() != null)
-                .switchIfEmpty(notFound());
+            .filter(definition -> definition.currentVersionId() != null
+                && definition.productionVersionId() != null)
+            .switchIfEmpty(notFound());
     }
 
     private Mono<RequestIdentity> authorizeRead(UUID projectId) {
         Objects.requireNonNull(projectId, "projectId");
         return projectAuthorizer.requireProjectAccess(projectId)
-                .flatMap(identity -> permissions.require(
-                                PUSH_QUALITY_PROFILE_READ
-                        )
-                        .thenReturn(identity));
+            .flatMap(identity -> permissions.require(
+                    PUSH_QUALITY_PROFILE_READ
+                )
+                .thenReturn(identity));
     }
 
     private Mono<RequestIdentity> authorizePrompt(UUID projectId) {
         Objects.requireNonNull(projectId, "projectId");
         return projectAuthorizer.requireProjectAccess(projectId)
-                .flatMap(identity -> permissions.require(
-                                PUSH_QUALITY_PROMPT_EDIT
-                        )
-                        .thenReturn(identity));
+            .flatMap(identity -> permissions.require(
+                    PUSH_QUALITY_PROMPT_EDIT
+                )
+                .thenReturn(identity));
     }
 
     private Mono<EvaluatorPromptVersionView> conflictOrReplay(
-            EvaluatorPromptUpdateReplayQuery replay
+        EvaluatorPromptUpdateReplayQuery replay
     ) {
         return versions.findIdempotentUpdate(replay)
-                .flatMap(this::readStored)
-                .switchIfEmpty(Mono.error(new PushQualityFailure(
-                        FailureKind.PRECONDITION_FAILED,
-                        "PUSH_EVALUATOR_VERSION_CONFLICT"
-                )));
+            .flatMap(this::readStored)
+            .switchIfEmpty(Mono.error(new PushQualityFailure(
+                FailureKind.PRECONDITION_FAILED,
+                "PUSH_EVALUATOR_VERSION_CONFLICT"
+            )));
     }
 
     private Mono<Void> cleanup(
-            EvaluatorPromptArtifactReservation reservation,
-            PushEvaluatorPromptArtifactPort.StoredEvaluatorPromptArtifact
-                    stored
+        EvaluatorPromptArtifactReservation reservation,
+        PushEvaluatorPromptArtifactPort.StoredEvaluatorPromptArtifact
+            stored
     ) {
         return artifacts.delete(reservation.coordinate(), stored)
-                .onErrorResume(ignored -> Mono.empty())
-                .then(failReservation(reservation));
+            .onErrorResume(ignored -> Mono.empty())
+            .then(failReservation(reservation));
     }
 
     private Mono<Void> failReservation(
-            EvaluatorPromptArtifactReservation reservation
+        EvaluatorPromptArtifactReservation reservation
     ) {
         return versions.failReservation(
-                        reservation.projectId(),
-                        reservation.reservationToken(),
-                        clock.instant()
-                )
-                .onErrorResume(ignored -> Mono.empty());
+                reservation.projectId(),
+                reservation.reservationToken(),
+                clock.instant()
+            )
+            .onErrorResume(ignored -> Mono.empty());
     }
 
     private com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-            .PromptProtection protection(PromptRule promptRule) {
+        .PromptProtection protection(PromptRule promptRule) {
         return compiler.protection(promptRule.taskType());
     }
 
 
     private static long revision(
-            String evaluatorCode,
-            String ifMatch
+        String evaluatorCode,
+        String ifMatch
     ) {
         return revision(evaluatorCode, ifMatch, ETAG);
     }
 
     private static long definitionRevision(
-            String evaluatorCode,
-            String ifMatch
+        String evaluatorCode,
+        String ifMatch
     ) {
         return revision(evaluatorCode, ifMatch, DEFINITION_ETAG);
     }
 
     private static long revision(
-            String evaluatorCode,
-            String ifMatch,
-            Pattern pattern
+        String evaluatorCode,
+        String ifMatch,
+        Pattern pattern
     ) {
         if (ifMatch == null || ifMatch.isBlank()) {
             throw new PushQualityFailure(
-                    FailureKind.PRECONDITION_REQUIRED,
-                    "PUSH_EVALUATOR_IF_MATCH_REQUIRED"
+                FailureKind.PRECONDITION_REQUIRED,
+                "PUSH_EVALUATOR_IF_MATCH_REQUIRED"
             );
         }
         Matcher matcher = pattern.matcher(ifMatch.trim());
         if (!matcher.matches() || !matcher.group(1).equals(evaluatorCode)) {
             throw new PushQualityFailure(
-                    FailureKind.PRECONDITION_FAILED,
-                    "PUSH_EVALUATOR_IF_MATCH_INVALID"
+                FailureKind.PRECONDITION_FAILED,
+                "PUSH_EVALUATOR_IF_MATCH_INVALID"
             );
         }
         try {
             return Long.parseLong(matcher.group(2));
         } catch (NumberFormatException error) {
             throw new PushQualityFailure(
-                    FailureKind.PRECONDITION_FAILED,
-                    "PUSH_EVALUATOR_IF_MATCH_INVALID",
-                    error
+                FailureKind.PRECONDITION_FAILED,
+                "PUSH_EVALUATOR_IF_MATCH_INVALID",
+                error
             );
         }
     }
@@ -775,72 +754,72 @@ public final class PushEvaluatorPromptVersionService {
     private static String idempotencyHash(String key) {
         if (key == null || key.isBlank()) {
             throw new PushQualityFailure(
-                    FailureKind.PRECONDITION_REQUIRED,
-                    "IDEMPOTENCY_KEY_REQUIRED"
+                FailureKind.PRECONDITION_REQUIRED,
+                "IDEMPOTENCY_KEY_REQUIRED"
             );
         }
         String normalized = key.trim();
         if (normalized.length() < 8 || normalized.length() > 200) {
             throw new PushQualityFailure(
-                    FailureKind.BAD_REQUEST,
-                    "IDEMPOTENCY_KEY_INVALID"
+                FailureKind.BAD_REQUEST,
+                "IDEMPOTENCY_KEY_INVALID"
             );
         }
         return hash(normalized);
     }
 
     private static String requestFingerprint(
-            UUID projectId,
-            String evaluatorCode,
-            UUID baseVersionId,
-            long expectedRevision,
-            String promptDigest,
-            ModelBinding modelBinding,
-            ModelConfiguration modelConfiguration,
-            RuntimeConfiguration runtimeConfiguration
+        UUID projectId,
+        String evaluatorCode,
+        UUID baseVersionId,
+        long expectedRevision,
+        String promptDigest,
+        ModelBinding modelBinding,
+        ModelConfiguration modelConfiguration,
+        RuntimeConfiguration runtimeConfiguration
     ) {
         return hash("UPDATE_PUSH_EVALUATOR_PROMPT_V1\n"
-                + projectId + "\n"
-                + evaluatorCode + "\n"
-                + baseVersionId + "\n"
-                + expectedRevision + "\n"
-                + promptDigest + "\n"
-                + modelBinding.mode() + "\n"
-                + Objects.toString(modelBinding.modelRef(), "-") + "\n"
-                + modelBinding.bindingVersion() + "\n"
-                + modelConfiguration.temperature().toPlainString() + "\n"
-                + modelConfiguration.maxOutputTokens() + "\n"
-                + runtimeFingerprint(runtimeConfiguration));
+            + projectId + "\n"
+            + evaluatorCode + "\n"
+            + baseVersionId + "\n"
+            + expectedRevision + "\n"
+            + promptDigest + "\n"
+            + modelBinding.mode() + "\n"
+            + Objects.toString(modelBinding.modelRef(), "-") + "\n"
+            + modelBinding.bindingVersion() + "\n"
+            + modelConfiguration.temperature().toPlainString() + "\n"
+            + modelConfiguration.maxOutputTokens() + "\n"
+            + runtimeFingerprint(runtimeConfiguration));
     }
 
     private static String runtimeFingerprint(
-            RuntimeConfiguration configuration
+        RuntimeConfiguration configuration
     ) {
         String inputs = configuration.inputs().stream()
-                .map(input -> input.name() + ":" + input.source().name()
-                        + ":" + input.required())
-                .collect(java.util.stream.Collectors.joining(","));
+            .map(input -> input.name() + ":" + input.source().name()
+                + ":" + input.required())
+            .collect(java.util.stream.Collectors.joining(","));
         String outcomes = configuration.output().allowedOutcomes().stream()
-                .sorted()
-                .collect(java.util.stream.Collectors.joining(","));
+            .sorted()
+            .collect(java.util.stream.Collectors.joining(","));
         return configuration.configurationVersion() + "|"
-                + configuration.mechanism().name() + "|" + inputs + "|"
-                + configuration.output().schemaVersion() + "|" + outcomes
-                + "|" + configuration.output().evidenceRequired() + "|"
-                + configuration.failureAction().name();
+            + configuration.mechanism().name() + "|" + inputs + "|"
+            + configuration.output().schemaVersion() + "|" + outcomes
+            + "|" + configuration.output().evidenceRequired() + "|"
+            + configuration.failureAction().name();
     }
 
     private static String hash(String value) {
         try {
             return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(
-                            value.getBytes(StandardCharsets.UTF_8)
-                    )
+                MessageDigest.getInstance("SHA-256").digest(
+                    value.getBytes(StandardCharsets.UTF_8)
+                )
             );
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "Could not hash evaluator prompt command",
-                    error
+                "Could not hash evaluator prompt command",
+                error
             );
         }
     }
@@ -850,7 +829,7 @@ public final class PushEvaluatorPromptVersionService {
             return identity.userId().trim();
         }
         if (identity.username() != null
-                && !identity.username().isBlank()) {
+            && !identity.username().isBlank()) {
             return identity.username().trim();
         }
         return "unknown";
@@ -858,17 +837,17 @@ public final class PushEvaluatorPromptVersionService {
 
     private static <T> Mono<T> notFound() {
         return Mono.error(new PushQualityFailure(
-                FailureKind.NOT_FOUND,
-                "PUSH_EVALUATOR_VERSION_NOT_FOUND"
+            FailureKind.NOT_FOUND,
+            "PUSH_EVALUATOR_VERSION_NOT_FOUND"
         ));
     }
 
     private static Set<PromptVersionLabel> labels(
-            boolean latest,
-            boolean production
+        boolean latest,
+        boolean production
     ) {
         EnumSet<PromptVersionLabel> result = EnumSet.noneOf(
-                PromptVersionLabel.class
+            PromptVersionLabel.class
         );
         if (latest) {
             result.add(PromptVersionLabel.LATEST);
@@ -880,11 +859,11 @@ public final class PushEvaluatorPromptVersionService {
     }
 
     public Mono<EvaluatorPromptVersionHistory> moveLabel(
-            UUID projectId,
-            String evaluatorCode,
-            PromptVersionLabel label,
-            UUID versionId,
-            String ifMatch
+        UUID projectId,
+        String evaluatorCode,
+        PromptVersionLabel label,
+        UUID versionId,
+        String ifMatch
     ) {
         String code = evaluatorCode(evaluatorCode);
         Objects.requireNonNull(label, "label");
@@ -892,62 +871,62 @@ public final class PushEvaluatorPromptVersionService {
         long expectedRevision = revision(code, ifMatch);
         if (label != PromptVersionLabel.PRODUCTION) {
             return Mono.error(new PushQualityFailure(
-                    FailureKind.BAD_REQUEST,
-                    "PUSH_EVALUATOR_LATEST_LABEL_READ_ONLY"
+                FailureKind.BAD_REQUEST,
+                "PUSH_EVALUATOR_LATEST_LABEL_READ_ONLY"
             ));
         }
         return authorizePrompt(projectId)
-                .flatMap(identity -> ensureSeed(projectId)
-                        .thenReturn(identity))
-                .flatMap(identity -> resolvePromptRule(projectId, code)
-                        .then(promptDefinition(projectId, code))
-                        .flatMap(state -> {
-                            if (state.definitionRevision()
-                                    != expectedRevision) {
-                                return Mono.error(new PushQualityFailure(
-                                        FailureKind.PRECONDITION_FAILED,
-                                        "PUSH_EVALUATOR_VERSION_CONFLICT"
-                                ));
-                            }
-                            Mono<Boolean> targetExists = versions.findVersion(
+            .flatMap(identity -> ensureSeed(projectId)
+                .thenReturn(identity))
+            .flatMap(identity -> resolvePromptRule(projectId, code)
+                .then(promptDefinition(projectId, code))
+                .flatMap(state -> {
+                    if (state.definitionRevision()
+                        != expectedRevision) {
+                        return Mono.error(new PushQualityFailure(
+                            FailureKind.PRECONDITION_FAILED,
+                            "PUSH_EVALUATOR_VERSION_CONFLICT"
+                        ));
+                    }
+                    Mono<Boolean> targetExists = versions.findVersion(
+                        projectId,
+                        code,
+                        versionId
+                    ).hasElement();
+                    return targetExists.flatMap(exists -> {
+                        if (!exists) {
+                            return notFound();
+                        }
+                        if (versionId.equals(
+                            state.productionVersionId())) {
+                            return history(projectId, code);
+                        }
+                        return versions.moveProductionLabel(
+                                new MoveEvaluatorPromptProductionLabelCommand(
                                     projectId,
                                     code,
-                                    versionId
-                            ).hasElement();
-                            return targetExists.flatMap(exists -> {
-                                if (!exists) {
-                                    return notFound();
-                                }
-                                if (versionId.equals(
-                                        state.productionVersionId())) {
-                                    return history(projectId, code);
-                                }
-                                return versions.moveProductionLabel(
-                                                new MoveEvaluatorPromptProductionLabelCommand(
-                                                        projectId,
-                                                        code,
-                                                        expectedRevision,
-                                                        versionId,
-                                                        actor(identity),
-                                                        clock.instant()
-                                                )
-                                        )
-                                        .switchIfEmpty(Mono.error(
-                                                new PushQualityFailure(
-                                                        FailureKind.PRECONDITION_FAILED,
-                                                        "PUSH_EVALUATOR_VERSION_CONFLICT"
-                                                )
-                                        ))
-                                        .then(history(projectId, code));
-                            });
-                        }));
+                                    expectedRevision,
+                                    versionId,
+                                    actor(identity),
+                                    clock.instant()
+                                )
+                            )
+                            .switchIfEmpty(Mono.error(
+                                new PushQualityFailure(
+                                    FailureKind.PRECONDITION_FAILED,
+                                    "PUSH_EVALUATOR_VERSION_CONFLICT"
+                                )
+                            ))
+                            .then(history(projectId, code));
+                    });
+                }));
     }
 
     private record PromptRule(
-            LifecycleState lifecycleState,
-            String familyCode,
-            com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-                    .SemanticTaskType taskType
+        LifecycleState lifecycleState,
+        String familyCode,
+        com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
+            .SemanticTaskType taskType
     ) {
     }
 }

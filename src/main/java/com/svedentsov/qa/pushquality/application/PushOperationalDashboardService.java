@@ -1,16 +1,11 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.pushquality.domain.PushOperationalMetricCatalog;
-import com.svedentsov.qa.pushquality.domain
-        .PushOperationalDashboardContracts.GroupKey;
-import com.svedentsov.qa.pushquality.domain
-        .PushOperationalDashboardContracts.MetricStatus;
-import com.svedentsov.qa.pushquality.domain
-        .PushOperationalDashboardContracts.OperationalDashboardResponse;
-import com.svedentsov.qa.pushquality.domain
-        .PushOperationalDashboardContracts.OperationalGroup;
-import com.svedentsov.qa.pushquality.domain
-        .PushOperationalDashboardContracts.OperationalObservation;
+import com.svedentsov.qa.pushquality.domain.PushOperationalDashboardContracts.GroupKey;
+import com.svedentsov.qa.pushquality.domain.PushOperationalDashboardContracts.MetricStatus;
+import com.svedentsov.qa.pushquality.domain.PushOperationalDashboardContracts.OperationalDashboardResponse;
+import com.svedentsov.qa.pushquality.domain.PushOperationalDashboardContracts.OperationalGroup;
+import com.svedentsov.qa.pushquality.domain.PushOperationalDashboardContracts.OperationalObservation;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -26,14 +21,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushOperationalDashboardContracts.MAX_OBSERVATIONS;
-import static com.svedentsov.qa.pushquality.domain
-        .PushOperationalDashboardContracts.READ_MODEL_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushOperationalDashboardContracts.ROLLUP_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushOperationalDashboardContracts.SCHEMA_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushOperationalDashboardContracts.MAX_OBSERVATIONS;
+import static com.svedentsov.qa.pushquality.domain.PushOperationalDashboardContracts.READ_MODEL_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushOperationalDashboardContracts.ROLLUP_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushOperationalDashboardContracts.SCHEMA_VERSION;
 
 /**
  * Authorizes and assembles one bounded project operational rollup.

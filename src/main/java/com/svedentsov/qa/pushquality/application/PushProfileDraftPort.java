@@ -1,17 +1,11 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .AbandonDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .CreateDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .CreateVersionDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ProfileDraft;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .UpdateDraftCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ValidateDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.AbandonDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.CreateDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.CreateVersionDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDraft;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.UpdateDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ValidateDraftCommand;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;

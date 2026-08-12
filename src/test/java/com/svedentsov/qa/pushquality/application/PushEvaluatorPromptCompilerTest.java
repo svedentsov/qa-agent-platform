@@ -22,7 +22,7 @@ class PushEvaluatorPromptCompilerTest {
                 new PushSemanticOutputSchemaRegistry()
         );
         compiler = new PushEvaluatorPromptCompiler(
-                new PushProfilePromptCompiler(contracts),
+                new PushEvaluatorPromptLintValidator(),
                 contracts
         );
     }

@@ -1,18 +1,14 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts
-        .ProfileDocument;
-import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts
-        .RuntimeProfile;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .ClusteringProfile;
+import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.ProfileDocument;
+import com.svedentsov.qa.pushquality.domain.PushSemanticClusteringContracts.RuntimeProfile;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.ClusteringProfile;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushSemanticDuplicateContracts.ANALYSIS_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.ANALYSIS_VERSION;
 
 @Component
 public final class PushSemanticClusteringProfileResolver {

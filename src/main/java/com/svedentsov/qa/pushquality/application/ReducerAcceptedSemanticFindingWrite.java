@@ -1,13 +1,9 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .RuleFinding;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .Severity;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .Remediation;
-import com.svedentsov.qa.pushquality.domain.PushRemediationContracts
-        .RemediationSource;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.Severity;
+import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.Remediation;
+import com.svedentsov.qa.pushquality.domain.PushRemediationContracts.RemediationSource;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;

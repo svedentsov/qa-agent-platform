@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.application
-        .PushAgentOpsScorecardQueryService;
+import com.svedentsov.qa.pushquality.application.PushAgentOpsScorecardQueryService;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,24 +19,24 @@ public final class PushAgentOpsScorecardController {
     private final PushAgentOpsScorecardQueryService scorecards;
 
     public PushAgentOpsScorecardController(
-            PushAgentOpsScorecardQueryService scorecards
+        PushAgentOpsScorecardQueryService scorecards
     ) {
         this.scorecards = scorecards;
     }
 
     @GetMapping(
-            value = "/projects/{projectId}/push-evaluations/{runId}"
-                    + "/agentops-scorecard",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/projects/{projectId}/push-evaluations/{runId}"
+            + "/agentops-scorecard",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<PushAgentOpsScorecardResponse>> get(
-            @PathVariable UUID projectId,
-            @PathVariable UUID runId
+        @PathVariable UUID projectId,
+        @PathVariable UUID runId
     ) {
         return scorecards.get(projectId, runId)
-                .map(PushAgentOpsScorecardResponse::from)
-                .map(response -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(response));
+            .map(PushAgentOpsScorecardResponse::from)
+            .map(response -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(response));
     }
 }

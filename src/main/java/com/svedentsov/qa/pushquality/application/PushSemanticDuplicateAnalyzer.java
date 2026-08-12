@@ -1,25 +1,15 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticNeighbourPort
-        .NeighbourCandidateStream;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .ContentReference;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .NeighbourCandidate;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .NeighbourCandidatePage;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .NeighbourSearchReceipt;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .RowClusterAssignment;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .SemanticCluster;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .SemanticDuplicateAnalysis;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .SemanticDuplicateRequest;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .SemanticRow;
+import com.svedentsov.qa.pushquality.application.PushSemanticNeighbourPort.NeighbourCandidateStream;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.ContentReference;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.NeighbourCandidate;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.NeighbourCandidatePage;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.NeighbourSearchReceipt;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.RowClusterAssignment;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticCluster;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticDuplicateAnalysis;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticDuplicateRequest;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticRow;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import reactor.core.publisher.Mono;
 
@@ -32,12 +22,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushSemanticDuplicateContracts.ANALYSIS_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushSemanticDuplicateContracts.EXACT_COSINE_VERSION;
-import static com.svedentsov.qa.pushquality.domain
-        .PushSemanticDuplicateContracts.membersDigest;
+import static com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.ANALYSIS_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.EXACT_COSINE_VERSION;
+import static com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.membersDigest;
 
 /**
  * Incremental reducer from bounded ANN candidate pages to stable clusters.

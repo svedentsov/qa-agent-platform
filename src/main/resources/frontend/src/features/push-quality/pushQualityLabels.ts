@@ -305,6 +305,26 @@ const UNIT_LABELS: Record<string, string> = {
   queries: 'запросы',
   events: 'события',
   seconds: 'секунды',
+  currency_minimal_units: 'минимальные единицы валюты',
+};
+
+const UNIT_FORMS: Record<string, readonly [string, string, string]> = {
+  runs: ['запуск', 'запуска', 'запусков'],
+  rows: ['строка', 'строки', 'строк'],
+  drafts: ['черновик', 'черновика', 'черновиков'],
+  jobs: ['задание', 'задания', 'заданий'],
+  failures: ['ошибка', 'ошибки', 'ошибок'],
+  calls: ['обращение', 'обращения', 'обращений'],
+  tokens: ['токен', 'токена', 'токенов'],
+  reviews: ['проверка', 'проверки', 'проверок'],
+  evaluations: ['проверка', 'проверки', 'проверок'],
+  conflicts: ['конфликт', 'конфликта', 'конфликтов'],
+  actions: ['действие', 'действия', 'действий'],
+  snapshots: ['снимок', 'снимка', 'снимков'],
+  combinations: ['комбинация', 'комбинации', 'комбинаций'],
+  queries: ['запрос', 'запроса', 'запросов'],
+  events: ['событие', 'события', 'событий'],
+  seconds: ['секунда', 'секунды', 'секунд'],
 };
 
 const CYRILLIC_TEXT = /[А-Яа-яЁё]/;
@@ -355,8 +375,19 @@ export const pushOperationalMetricLabel = (
 
 export const pushUnitLabel = (
   unit: string | null | undefined,
+  value?: number | null,
 ): string => {
   if (!unit) return 'без единицы измерения';
+  const forms = UNIT_FORMS[unit];
+  if (forms && value != null && Number.isInteger(value)) {
+    const absolute = Math.abs(value);
+    const mod100 = absolute % 100;
+    const mod10 = absolute % 10;
+    if (mod100 >= 11 && mod100 <= 14) return forms[2];
+    if (mod10 === 1) return forms[0];
+    if (mod10 >= 2 && mod10 <= 4) return forms[1];
+    return forms[2];
+  }
   return UNIT_LABELS[unit] ?? `единица измерения: ${unit}`;
 };
 

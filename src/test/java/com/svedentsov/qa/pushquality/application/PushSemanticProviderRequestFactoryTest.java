@@ -99,9 +99,10 @@ class PushSemanticProviderRequestFactoryTest {
     void refusesToExecuteWithoutTheExactStoredPrompt() {
         assertThatThrownBy(() -> factory.create(
                 UUID.fromString("10000000-0000-4000-8000-000000000002"),
-                input()
-        )).isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Configurable evaluator requires an exact stored prompt");
+                input(),
+                null
+        )).isInstanceOf(NullPointerException.class)
+                .hasMessage("profileInstruction");
     }
 
     private static ConfigurableEvaluatorTaskInput input() {

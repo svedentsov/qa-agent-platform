@@ -4,27 +4,16 @@ import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application.PushQualityFailure
-        .FailureKind;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ReferenceEditor;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ReferenceType;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.CreateDictionaryDraftCommand;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.ProjectDictionaryDraft;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.PublishDictionaryDraftCommand;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts
-        .PublishedProjectDictionaryVersion;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.DictionaryEntry;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.DictionaryTypeState;
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.UpdateDictionaryDraftCommand;
+import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceEditor;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ReferenceType;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.CreateDictionaryDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.ProjectDictionaryDraft;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishDictionaryDraftCommand;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.PublishedProjectDictionaryVersion;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryEntry;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.DictionaryTypeState;
+import com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.UpdateDictionaryDraftCommand;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -45,14 +34,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_PROFILE_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_DICTIONARY_EDIT;
-import static com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.isDictionaryType;
-import static com.svedentsov.qa.pushquality.domain
-        .PushProjectDictionaryContracts.normalizedEntries;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_DICTIONARY_EDIT;
+import static com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.isDictionaryType;
+import static com.svedentsov.qa.pushquality.domain.PushProjectDictionaryContracts.normalizedEntries;
 
 /** Application boundary for the typed project dictionary editor. */
 @Service

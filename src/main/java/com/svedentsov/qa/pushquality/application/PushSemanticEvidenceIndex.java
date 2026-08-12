@@ -1,11 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .EvidenceSpan;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .SemanticContentField;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticContentItem;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvidenceSpan;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.SemanticContentField;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;

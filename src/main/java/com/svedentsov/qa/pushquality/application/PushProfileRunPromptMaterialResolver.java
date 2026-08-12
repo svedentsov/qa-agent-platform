@@ -1,18 +1,15 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory
-        .ProfileTaskInstruction;
+import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.Objects;
 import java.util.Optional;
 
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ConfigurableEvaluatorTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 
-import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
+import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
 
 /** Resolves one exact run-bound prompt without exposing raw text to metadata. */
 @Component

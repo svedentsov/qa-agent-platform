@@ -1,13 +1,9 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .AbstainReason;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .ItemResultStatus;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .VerificationDecision;
-import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
-        .VerificationReason;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.AbstainReason;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.ItemResultStatus;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.VerificationDecision;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.VerificationReason;
 
 import java.util.Objects;
 

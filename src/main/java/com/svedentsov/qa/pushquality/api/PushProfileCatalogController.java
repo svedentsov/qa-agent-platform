@@ -1,10 +1,8 @@
 package com.svedentsov.qa.pushquality.api;
 
 import com.svedentsov.qa.pushquality.application.PushProfileCatalogService;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ProfileCapabilities;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ProfileCatalog;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ProfileCapabilities;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ProfileCatalog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;

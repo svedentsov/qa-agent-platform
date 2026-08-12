@@ -1,33 +1,33 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.application.PushProfilePromptCompiler;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptLintValidator;
 import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptCompiler;
+    .PushEvaluatorPromptCompiler;
 import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptVersionService;
+    .PushEvaluatorPromptVersionService;
 import com.svedentsov.qa.pushquality.application
-        .PushSemanticOutputSchemaRegistry;
+    .PushSemanticOutputSchemaRegistry;
 import com.svedentsov.qa.pushquality.application.PushSemanticRubricRegistry;
 import com.svedentsov.qa.pushquality.application
-        .PushSemanticTaskContractRegistry;
+    .PushSemanticTaskContractRegistry;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .EvaluatorPromptSource;
+    .EvaluatorPromptSource;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .EvaluatorPromptVersionHistory;
+    .EvaluatorPromptVersionHistory;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .EvaluatorPromptVersionSummary;
+    .EvaluatorPromptVersionSummary;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .EvaluatorPromptVersionView;
+    .EvaluatorPromptVersionView;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelBinding;
+    .ModelBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelConfiguration;
+    .ModelConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelBindingMode;
+    .ModelBindingMode;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .RuntimeConfiguration;
+    .RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptQualityState;
+    .PromptQualityState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -42,9 +42,9 @@ import java.util.Map;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .CONTRACT_VERSION;
+    .CONTRACT_VERSION;
 import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
+    .SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -53,10 +53,10 @@ class PushEvaluatorPromptVersionControllerTest {
 
     private static final String FAMILY_CODE = "BRAND_LANGUAGE";
     private static final UUID PROJECT_ID = UUID.fromString(
-            "10000000-0000-0000-0000-000000000001"
+        "10000000-0000-0000-0000-000000000001"
     );
     private static final UUID VERSION_ID = UUID.fromString(
-            "20000000-0000-0000-0000-000000000001"
+        "20000000-0000-0000-0000-000000000001"
     );
     private static final String EVALUATOR_CODE = "TOV_FRIENDLY_TONE";
 
@@ -68,41 +68,41 @@ class PushEvaluatorPromptVersionControllerTest {
     void setUp() {
         service = mock(PushEvaluatorPromptVersionService.class);
         var contracts = new PushSemanticTaskContractRegistry(
-                new PushSemanticRubricRegistry(),
-                new PushSemanticOutputSchemaRegistry()
+            new PushSemanticRubricRegistry(),
+            new PushSemanticOutputSchemaRegistry()
         );
         compiler = new PushEvaluatorPromptCompiler(
-                new PushProfilePromptCompiler(contracts),
-                contracts
+            new PushEvaluatorPromptLintValidator(),
+            contracts
         );
         client = WebTestClient.bindToController(
-                        new PushEvaluatorPromptVersionController(service)
-                )
-                .webFilter(new PushQualityFailureApiMapper())
-                .build();
+                new PushEvaluatorPromptVersionController(service)
+            )
+            .webFilter(new PushQualityFailureApiMapper())
+            .build();
     }
 
     @Test
     void servesSafeHistorySeparatelyFromRawPrompt() {
         when(service.history(PROJECT_ID, EVALUATOR_CODE))
-                .thenReturn(Mono.just(history()));
+            .thenReturn(Mono.just(history()));
 
         client.get()
-                .uri(base() + "/versions")
-                .exchange()
-                .expectStatus().isOk()
-                .expectHeader().valueEquals(
-                        HttpHeaders.ETAG,
-                        "\"push-evaluator-TOV_FRIENDLY_TONE-2\""
-                )
-                .expectHeader().valueEquals(
-                        HttpHeaders.CACHE_CONTROL,
-                        "no-store"
-                )
-                .expectBody()
-                .jsonPath("$.versions[0].evaluatorVersionId")
-                .isEqualTo(VERSION_ID.toString())
-                .jsonPath("$.versions[0].rawPrompt").doesNotExist();
+            .uri(base() + "/versions")
+            .exchange()
+            .expectStatus().isOk()
+            .expectHeader().valueEquals(
+                HttpHeaders.ETAG,
+                "\"push-evaluator-TOV_FRIENDLY_TONE-2\""
+            )
+            .expectHeader().valueEquals(
+                HttpHeaders.CACHE_CONTROL,
+                "no-store"
+            )
+            .expectBody()
+            .jsonPath("$.versions[0].evaluatorVersionId")
+            .isEqualTo(VERSION_ID.toString())
+            .jsonPath("$.versions[0].rawPrompt").doesNotExist();
     }
 
     @Test
@@ -111,96 +111,96 @@ class PushEvaluatorPromptVersionControllerTest {
         EvaluatorPromptVersionView view = view(promptTemplate);
         ModelBinding modelBinding = view.modelBinding();
         when(service.prompt(PROJECT_ID, EVALUATOR_CODE, VERSION_ID))
-                .thenReturn(Mono.just(view));
+            .thenReturn(Mono.just(view));
         when(service.update(
-                PROJECT_ID,
-                EVALUATOR_CODE,
-                VERSION_ID,
-                "\"push-evaluator-TOV_FRIENDLY_TONE-2\"",
-                "evaluator-update-request-1",
-                promptTemplate,
-                modelBinding,
-                ModelConfiguration.DEFAULT,
-                RuntimeConfiguration.DEFAULT_LLM
+            PROJECT_ID,
+            EVALUATOR_CODE,
+            VERSION_ID,
+            "\"push-evaluator-TOV_FRIENDLY_TONE-2\"",
+            "evaluator-update-request-1",
+            promptTemplate,
+            modelBinding,
+            ModelConfiguration.DEFAULT,
+            RuntimeConfiguration.DEFAULT_LLM
         )).thenReturn(Mono.just(view));
 
         client.get()
-                .uri(base() + "/versions/" + VERSION_ID + "/prompt")
-                .exchange()
-                .expectStatus().isOk()
-                .expectBody()
-                .jsonPath("$.promptTemplate")
-                .isEqualTo(promptTemplate)
-                .jsonPath("$.runtimeConfiguration.mechanism")
-                .isEqualTo("LLM")
-                .jsonPath("$.runtimeConfiguration.output.schemaVersion")
-                .isEqualTo("configurable-evaluator-v1");
+            .uri(base() + "/versions/" + VERSION_ID + "/prompt")
+            .exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.promptTemplate")
+            .isEqualTo(promptTemplate)
+            .jsonPath("$.runtimeConfiguration.mechanism")
+            .isEqualTo("LLM")
+            .jsonPath("$.runtimeConfiguration.output.schemaVersion")
+            .isEqualTo("configurable-evaluator-v1");
 
         client.put()
-                .uri(base() + "/versions/" + VERSION_ID + "/prompt")
-                .header(
-                        HttpHeaders.IF_MATCH,
-                        "\"push-evaluator-TOV_FRIENDLY_TONE-2\""
-                )
-                .header("Idempotency-Key", "evaluator-update-request-1")
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(Map.of(
-                        "promptTemplate",
-                        promptTemplate,
-                        "modelBinding",
-                        Map.of(
-                                "mode",
-                                modelBinding.mode().name(),
-                                "bindingVersion",
-                                modelBinding.bindingVersion()
-                        ),
-                        "modelConfiguration",
-                        Map.of(
-                                "temperature", 0,
-                                "maxOutputTokens", 1000
-                        ),
-                        "runtimeConfiguration",
-                        RuntimeConfiguration.DEFAULT_LLM
-                ))
-                .exchange()
-                .expectStatus().isCreated()
-                .expectHeader().valueEquals(
-                        HttpHeaders.ETAG,
-                        "\"push-evaluator-TOV_FRIENDLY_TONE-2\""
-                );
+            .uri(base() + "/versions/" + VERSION_ID + "/prompt")
+            .header(
+                HttpHeaders.IF_MATCH,
+                "\"push-evaluator-TOV_FRIENDLY_TONE-2\""
+            )
+            .header("Idempotency-Key", "evaluator-update-request-1")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(Map.of(
+                "promptTemplate",
+                promptTemplate,
+                "modelBinding",
+                Map.of(
+                    "mode",
+                    modelBinding.mode().name(),
+                    "bindingVersion",
+                    modelBinding.bindingVersion()
+                ),
+                "modelConfiguration",
+                Map.of(
+                    "temperature", 0,
+                    "maxOutputTokens", 4096
+                ),
+                "runtimeConfiguration",
+                RuntimeConfiguration.DEFAULT_LLM
+            ))
+            .exchange()
+            .expectStatus().isCreated()
+            .expectHeader().valueEquals(
+                HttpHeaders.ETAG,
+                "\"push-evaluator-TOV_FRIENDLY_TONE-2\""
+            );
 
         verify(service).update(
-                PROJECT_ID,
-                EVALUATOR_CODE,
-                VERSION_ID,
-                "\"push-evaluator-TOV_FRIENDLY_TONE-2\"",
-                "evaluator-update-request-1",
-                promptTemplate,
-                modelBinding,
-                ModelConfiguration.DEFAULT,
-                RuntimeConfiguration.DEFAULT_LLM
+            PROJECT_ID,
+            EVALUATOR_CODE,
+            VERSION_ID,
+            "\"push-evaluator-TOV_FRIENDLY_TONE-2\"",
+            "evaluator-update-request-1",
+            promptTemplate,
+            modelBinding,
+            ModelConfiguration.DEFAULT,
+            RuntimeConfiguration.DEFAULT_LLM
         );
     }
 
     private EvaluatorPromptVersionHistory history() {
         return new EvaluatorPromptVersionHistory(
-                CONTRACT_VERSION,
-                PROJECT_ID,
-                EVALUATOR_CODE,
+            CONTRACT_VERSION,
+            PROJECT_ID,
+            EVALUATOR_CODE,
+            2,
+            List.of(new EvaluatorPromptVersionSummary(
+                VERSION_ID,
                 2,
-                List.of(new EvaluatorPromptVersionSummary(
-                        VERSION_ID,
-                        2,
-                        UUID.fromString(
-                                "30000000-0000-0000-0000-000000000001"
-                        ),
-                        "a".repeat(64),
-                        PromptQualityState.NEEDS_CHECK,
-                        modelBinding(),
-                        true,
-                        "owner-id",
-                        Instant.parse("2026-08-05T12:00:00Z")
-                ))
+                UUID.fromString(
+                    "30000000-0000-0000-0000-000000000001"
+                ),
+                "a".repeat(64),
+                PromptQualityState.NEEDS_CHECK,
+                modelBinding(),
+                true,
+                "owner-id",
+                Instant.parse("2026-08-05T12:00:00Z")
+            ))
         );
     }
 
@@ -208,28 +208,28 @@ class PushEvaluatorPromptVersionControllerTest {
         byte[] encoded = compiler.encode(promptTemplate);
         try {
             return new EvaluatorPromptVersionView(
-                    CONTRACT_VERSION,
-                    PROJECT_ID,
-                    EVALUATOR_CODE,
-                    FAMILY_CODE,
-                    CONFIGURABLE_EVALUATOR_EXECUTE,
-                    2,
-                    VERSION_ID,
-                    2,
-                    UUID.fromString(
-                            "30000000-0000-0000-0000-000000000001"
-                    ),
-                    EvaluatorPromptSource.STORED_VERSION,
-                    null,
-                    promptTemplate,
-                    compiler.digest(encoded),
-                    PromptQualityState.NEEDS_CHECK,
-                    compiler.lint(promptTemplate),
-                    compiler.protection(),
-                    modelBinding(),
-                    true,
-                    "owner-id",
-                    Instant.parse("2026-08-05T12:00:00Z")
+                CONTRACT_VERSION,
+                PROJECT_ID,
+                EVALUATOR_CODE,
+                FAMILY_CODE,
+                CONFIGURABLE_EVALUATOR_EXECUTE,
+                2,
+                VERSION_ID,
+                2,
+                UUID.fromString(
+                    "30000000-0000-0000-0000-000000000001"
+                ),
+                EvaluatorPromptSource.STORED_VERSION,
+                null,
+                promptTemplate,
+                compiler.digest(encoded),
+                PromptQualityState.NEEDS_CHECK,
+                compiler.lint(promptTemplate),
+                compiler.protection(),
+                modelBinding(),
+                true,
+                "owner-id",
+                Instant.parse("2026-08-05T12:00:00Z")
             );
         } finally {
             Arrays.fill(encoded, (byte) 0);
@@ -238,21 +238,21 @@ class PushEvaluatorPromptVersionControllerTest {
 
     private ModelBinding modelBinding() {
         return new ModelBinding(
-                ModelBindingMode.PROJECT_DEFAULT,
-                null,
-                compiler.protection().modelBindingVersion()
+            ModelBindingMode.PROJECT_DEFAULT,
+            null,
+            compiler.protection().modelBindingVersion()
         );
     }
 
     private static String promptTemplate() {
         return "Проверь сообщение по настроенному условию и верни JSON.\n"
-                + "Заголовок: {{title}}\n"
-                + "Текст: {{description}}\n"
-                + "Локаль: {{locale}}";
+            + "Заголовок: {{title}}\n"
+            + "Текст: {{description}}\n"
+            + "Локаль: {{locale}}";
     }
 
     private static String base() {
         return "/api/v1/projects/" + PROJECT_ID
-                + "/push-evaluators/" + EVALUATOR_CODE;
+            + "/push-evaluators/" + EVALUATOR_CODE;
     }
 }

@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain
-        .PushOperationalDashboardContracts.OperationalObservation;
+import com.svedentsov.qa.pushquality.domain.PushOperationalDashboardContracts.OperationalObservation;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;

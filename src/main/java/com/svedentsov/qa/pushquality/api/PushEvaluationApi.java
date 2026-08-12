@@ -2,16 +2,14 @@ package com.svedentsov.qa.pushquality.api;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.svedentsov.qa.pushquality.application.PushEvaluationApplicationService;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts
-        .CreatedRun;
+import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.CreatedRun;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationCommandContracts.CommandResult;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Preflight;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.PreflightError;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.StartRequest;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .EvaluationProfileOption;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.EvaluationProfileOption;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.JobDiagnostic;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.JobStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowItem;
@@ -21,27 +19,19 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RunHist
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SourceState;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StateTransition;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.StatusProjection;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
-        .EvaluatorPlanLineage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.EvaluatorPlanLineage;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportJob;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportSelection;
 import com.svedentsov.qa.pushquality.domain.PushExportContracts.ExportStatus;
 import com.svedentsov.qa.pushquality.domain.PushMetricContracts.SnapshotRowsPage;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .ContentProjection;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.ContentProjection;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.ReviewAction;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .EvaluationMode;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .Request;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .Resource;
-import com.svedentsov.qa.pushquality.domain.PushSourceRowSummaryContracts
-        .PushSourceRowSummaryPage;
-import com.svedentsov.qa.pushquality.domain.PushSourceRowSummaryContracts
-        .SourceRowSummary;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluationMode;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Request;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Resource;
+import com.svedentsov.qa.pushquality.domain.PushSourceRowSummaryContracts.PushSourceRowSummaryPage;
+import com.svedentsov.qa.pushquality.domain.PushSourceRowSummaryContracts.SourceRowSummary;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -61,141 +51,141 @@ public final class PushEvaluationApi {
     public record EvaluationProjectOptionResponse(UUID id, String name) {
 
         public static EvaluationProjectOptionResponse from(
-                PushEvaluationApplicationService.ProjectOption option
+            PushEvaluationApplicationService.ProjectOption option
         ) {
             return new EvaluationProjectOptionResponse(
-                    option.id(),
-                    option.name()
+                option.id(),
+                option.name()
             );
         }
     }
 
     public record EvaluationHistoryResponse(
-            UUID projectId,
-            int page,
-            int size,
-            long totalItems,
-            long totalPages,
-            List<EvaluationHistoryItemResponse> items
+        UUID projectId,
+        int page,
+        int size,
+        long totalItems,
+        long totalPages,
+        List<EvaluationHistoryItemResponse> items
     ) {
 
         public static EvaluationHistoryResponse from(
-                RunHistoryPage value
+            RunHistoryPage value
         ) {
             return from(value, "/api/v1");
         }
 
         private static EvaluationHistoryResponse from(
-                RunHistoryPage value,
-                String apiPrefix
+            RunHistoryPage value,
+            String apiPrefix
         ) {
             return new EvaluationHistoryResponse(
-                    value.projectId(),
-                    value.page(),
-                    value.size(),
-                    value.totalItems(),
-                    value.totalPages(),
-                    value.items().stream()
-                            .map(item -> EvaluationHistoryItemResponse.from(
-                                    item,
-                                    apiPrefix
-                            ))
-                            .toList()
+                value.projectId(),
+                value.page(),
+                value.size(),
+                value.totalItems(),
+                value.totalPages(),
+                value.items().stream()
+                    .map(item -> EvaluationHistoryItemResponse.from(
+                        item,
+                        apiPrefix
+                    ))
+                    .toList()
             );
         }
     }
 
     public record EvaluationHistoryItemResponse(
-            UUID runId,
-            String sourceSha256,
-            String sourceFilename,
-            String sourceState,
-            String status,
-            double progress,
-            int totalRows,
-            int processedRows,
-             long inputTokens,
-             long outputTokens,
-             long totalTokens,
-             long durationMillis,
-             Double totalScore,
-            String verdict,
-            String runType,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant createdAt,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant startedAt,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant updatedAt,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant completedAt,
-            String statusUrl,
-            String resultUrl
+        UUID runId,
+        String sourceSha256,
+        String sourceFilename,
+        String sourceState,
+        String status,
+        double progress,
+        int totalRows,
+        int processedRows,
+        long inputTokens,
+        long outputTokens,
+        long totalTokens,
+        long durationMillis,
+        Double totalScore,
+        String verdict,
+        String runType,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant createdAt,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant startedAt,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant updatedAt,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant completedAt,
+        String statusUrl,
+        String resultUrl
     ) {
 
         private static EvaluationHistoryItemResponse from(
-                RunHistoryItem value,
-                String apiPrefix
+            RunHistoryItem value,
+            String apiPrefix
         ) {
             String apiBase = apiPrefix + "/push-evaluations/"
-                    + value.runId();
+                + value.runId();
             return new EvaluationHistoryItemResponse(
-                    value.runId(),
-                    value.sourceSha256(),
-                    value.sourceFilename(),
-                    publicSourceState(value.sourceState()),
-                    value.status().name(),
-                    value.progress(),
-                    value.totalRows(),
-                    value.processedRows(),
-                     value.inputTokens(),
-                     value.outputTokens(),
-                     value.totalTokens(),
-                     value.durationMillis(),
-                     value.totalScore(),
-                    value.verdict() == null
-                            ? null
-                            : value.verdict().name(),
-                    value.runType().name(),
-                    value.createdAt(),
-                    value.startedAt(),
-                    value.updatedAt(),
-                    value.completedAt(),
-                    apiBase,
-                    "/ai-agent-testing/push-quality/" + value.runId()
+                value.runId(),
+                value.sourceSha256(),
+                value.sourceFilename(),
+                publicSourceState(value.sourceState()),
+                value.status().name(),
+                value.progress(),
+                value.totalRows(),
+                value.processedRows(),
+                value.inputTokens(),
+                value.outputTokens(),
+                value.totalTokens(),
+                value.durationMillis(),
+                value.totalScore(),
+                value.verdict() == null
+                    ? null
+                    : value.verdict().name(),
+                value.runType().name(),
+                value.createdAt(),
+                value.startedAt(),
+                value.updatedAt(),
+                value.completedAt(),
+                apiBase,
+                "/ai-agent-testing/push-quality/" + value.runId()
             );
         }
     }
 
     public record StartEvaluationRequest(
-            @Valid @NotNull ColumnMappingRequest columnMapping,
-            @NotNull UUID evaluationProfileId,
-            @NotBlank String campaignType,
-            @NotBlank String locale,
-            @NotBlank String platform,
-            @NotNull UUID providerProfileId,
-            String campaignContext,
-            UUID referenceSnapshotId
+        @Valid @NotNull ColumnMappingRequest columnMapping,
+        @NotNull UUID evaluationProfileId,
+        @NotBlank String campaignType,
+        @NotBlank String locale,
+        @NotBlank String platform,
+        @NotNull UUID providerProfileId,
+        String campaignContext,
+        UUID referenceSnapshotId
     ) {
 
         public StartRequest toDomain() {
             return new StartRequest(
-                    columnMapping.toDomain(),
-                    evaluationProfileId,
-                    campaignType,
-                    locale,
-                    platform,
-                    providerProfileId,
-                    campaignContext,
-                    referenceSnapshotId
+                columnMapping.toDomain(),
+                evaluationProfileId,
+                campaignType,
+                locale,
+                platform,
+                providerProfileId,
+                campaignContext,
+                referenceSnapshotId
             );
         }
     }
 
     public record ColumnMappingRequest(
-            @NotBlank String userId,
-            @NotBlank String title,
-            @NotBlank String description
+        @NotBlank String userId,
+        @NotBlank String title,
+        @NotBlank String description
     ) {
 
         public ColumnMapping toDomain() {
@@ -204,76 +194,76 @@ public final class PushEvaluationApi {
     }
 
     public record EvaluationProfileOptionResponse(
-            UUID id,
-            UUID profileFamilyId,
-            String name,
-            int version,
-            boolean defaultProfile,
-            String aiMode
+        UUID id,
+        UUID profileFamilyId,
+        String name,
+        int version,
+        boolean defaultProfile,
+        String aiMode
     ) {
 
         static EvaluationProfileOptionResponse from(
-                EvaluationProfileOption value
+            EvaluationProfileOption value
         ) {
             return new EvaluationProfileOptionResponse(
-                    value.id(),
-                    value.profileFamilyId(),
-                    value.name(),
-                    value.version(),
-                    value.defaultProfile(),
-                    value.aiMode()
+                value.id(),
+                value.profileFamilyId(),
+                value.name(),
+                value.version(),
+                value.defaultProfile(),
+                value.aiMode()
             );
         }
 
     }
 
     public record EvaluationResponse(
-            UUID runId,
-            UUID projectId,
-            String status,
-            boolean evaluationStarted,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant startedAt,
-            String sourceSha256,
-            String sourceFilename,
-            String sourceState,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant retentionDeadline,
-            PreflightResponse preflight,
-            List<PreflightErrorResponse> preflightErrors,
-            boolean mappingReady,
-            boolean startAllowed,
-            List<String> allowedActions,
-            double progress,
-            int totalRows,
-            int processedRows,
-            boolean partialFailure,
-            int partialFailureCount,
-            Double totalScore,
-            String verdict,
-            long decisionVersion,
-            String runType,
-            UUID parentRunId,
-            UUID rootRunId,
-            String failureCode,
-            JobResponse job,
-            EvaluatorPlanResponse evaluatorPlan,
-            List<StateTransitionResponse> timeline,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant createdAt,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant uploadedAt,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant updatedAt,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant completedAt,
-            String etag,
-            String statusUrl,
-            String startUrl,
-            String rowsUrl,
-            String cancelUrl,
-            String retryUrl,
-            String rescoreUrl
+        UUID runId,
+        UUID projectId,
+        String status,
+        boolean evaluationStarted,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant startedAt,
+        String sourceSha256,
+        String sourceFilename,
+        String sourceState,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant retentionDeadline,
+        PreflightResponse preflight,
+        List<PreflightErrorResponse> preflightErrors,
+        boolean mappingReady,
+        boolean startAllowed,
+        List<String> allowedActions,
+        double progress,
+        int totalRows,
+        int processedRows,
+        boolean partialFailure,
+        int partialFailureCount,
+        Double totalScore,
+        String verdict,
+        long decisionVersion,
+        String runType,
+        UUID parentRunId,
+        UUID rootRunId,
+        String failureCode,
+        JobResponse job,
+        EvaluatorPlanResponse evaluatorPlan,
+        List<StateTransitionResponse> timeline,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant createdAt,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant uploadedAt,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant updatedAt,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant completedAt,
+        String etag,
+        String statusUrl,
+        String startUrl,
+        String rowsUrl,
+        String cancelUrl,
+        String retryUrl,
+        String rescoreUrl
     ) {
 
         public static EvaluationResponse from(StatusProjection projection) {
@@ -286,119 +276,119 @@ public final class PushEvaluationApi {
          * no-store endpoint and never add raw rows to lifecycle projections.
          */
         public static EvaluationResponse fromUpload(
-                StatusProjection projection,
-                Preflight uploadPreflight
+            StatusProjection projection,
+            Preflight uploadPreflight
         ) {
             return fromUpload(projection, uploadPreflight, "/api/v1");
         }
 
         private static EvaluationResponse fromUpload(
-                StatusProjection projection,
-                Preflight uploadPreflight,
-                String apiPrefix
+            StatusProjection projection,
+            Preflight uploadPreflight,
+            String apiPrefix
         ) {
             if (projection.status() != RunStatus.UPLOADED
-                    || projection.evaluationStarted()) {
+                || projection.evaluationStarted()) {
                 throw new IllegalArgumentException(
-                        "Upload response requires a never-started UPLOADED projection"
+                    "Upload response requires a never-started UPLOADED projection"
                 );
             }
             return from(projection, uploadPreflight, apiPrefix);
         }
 
         private static EvaluationResponse from(
-                StatusProjection projection,
-                Preflight responsePreflight,
-                String apiPrefix
+            StatusProjection projection,
+            Preflight responsePreflight,
+            String apiPrefix
         ) {
             boolean startAllowed = projection.startAllowed();
             String base = apiPrefix + "/push-evaluations/"
-                    + projection.runId();
+                + projection.runId();
             return new EvaluationResponse(
-                    projection.runId(),
-                    projection.projectId(),
-                    projection.status().name(),
-                    projection.evaluationStarted(),
-                    projection.startedAt(),
-                    projection.sourceSha256(),
-                    projection.sourceFilename(),
-                    publicSourceState(projection.sourceState()),
-                    projection.retentionDeadline(),
-                    PreflightResponse.from(responsePreflight),
-                    responsePreflight.errors().stream()
-                            .map(PreflightErrorResponse::from)
-                            .toList(),
-                    responsePreflight.proposedColumnMapping() != null
-                            && responsePreflight.proposedColumnMapping().complete(),
-                    startAllowed,
-                    allowedActions(projection, startAllowed),
-                    projection.progress(),
-                    projection.totalRows(),
-                    projection.processedRows(),
-                    projection.partialFailureCount() > 0,
-                    projection.partialFailureCount(),
-                    projection.totalScore(),
-                    projection.verdict() == null
-                            ? null
-                            : projection.verdict().name(),
-                    projection.decisionVersion(),
-                    projection.runType().name(),
-                    projection.parentRunId(),
-                    projection.rootRunId(),
-                    projection.failureCode(),
-                    JobResponse.from(projection.job()),
-                    EvaluatorPlanResponse.from(projection.evaluatorPlan()),
-                    projection.timeline().stream()
-                            .map(StateTransitionResponse::from)
-                            .toList(),
-                    projection.createdAt(),
-                    projection.uploadedAt(),
-                    projection.updatedAt(),
-                    projection.completedAt(),
-                    "\"push-draft-" + projection.version() + "\"",
-                    base,
-                    base + "/start",
-                    base + "/rows",
-                    base + "/cancel",
-                    base + "/retry",
-                    base + "/rescore"
+                projection.runId(),
+                projection.projectId(),
+                projection.status().name(),
+                projection.evaluationStarted(),
+                projection.startedAt(),
+                projection.sourceSha256(),
+                projection.sourceFilename(),
+                publicSourceState(projection.sourceState()),
+                projection.retentionDeadline(),
+                PreflightResponse.from(responsePreflight),
+                responsePreflight.errors().stream()
+                    .map(PreflightErrorResponse::from)
+                    .toList(),
+                responsePreflight.proposedColumnMapping() != null
+                    && responsePreflight.proposedColumnMapping().complete(),
+                startAllowed,
+                allowedActions(projection, startAllowed),
+                projection.progress(),
+                projection.totalRows(),
+                projection.processedRows(),
+                projection.partialFailureCount() > 0,
+                projection.partialFailureCount(),
+                projection.totalScore(),
+                projection.verdict() == null
+                    ? null
+                    : projection.verdict().name(),
+                projection.decisionVersion(),
+                projection.runType().name(),
+                projection.parentRunId(),
+                projection.rootRunId(),
+                projection.failureCode(),
+                JobResponse.from(projection.job()),
+                EvaluatorPlanResponse.from(projection.evaluatorPlan()),
+                projection.timeline().stream()
+                    .map(StateTransitionResponse::from)
+                    .toList(),
+                projection.createdAt(),
+                projection.uploadedAt(),
+                projection.updatedAt(),
+                projection.completedAt(),
+                "\"push-draft-" + projection.version() + "\"",
+                base,
+                base + "/start",
+                base + "/rows",
+                base + "/cancel",
+                base + "/retry",
+                base + "/rescore"
             );
         }
 
         private static List<String> allowedActions(
-                StatusProjection projection,
-                boolean startAllowed
+            StatusProjection projection,
+            boolean startAllowed
         ) {
             if (projection.status() == RunStatus.UPLOADED) {
                 return startAllowed ? List.of("START", "CANCEL") : List.of("CANCEL");
             }
             if (List.of(
-                    RunStatus.VALIDATING,
-                    RunStatus.EVALUATING,
-                    RunStatus.AGGREGATING
+                RunStatus.VALIDATING,
+                RunStatus.EVALUATING,
+                RunStatus.AGGREGATING
             ).contains(projection.status())) {
                 if (projection.job() != null
-                        && projection.job().status()
-                        == JobStatus.RETRY_WAIT) {
+                    && projection.job().status()
+                    == JobStatus.RETRY_WAIT) {
                     return List.of("RETRY", "CANCEL");
                 }
                 return List.of("CANCEL");
             }
             if (projection.status() == RunStatus.FAILED) {
                 return sourceAvailable(projection)
-                        ? List.of("RESCORE")
-                        : List.of();
+                    ? List.of("RESCORE")
+                    : List.of();
             }
             if (projection.status() == RunStatus.COMPLETED) {
                 return sourceAvailable(projection)
-                        ? List.of("EXPORT", "RESCORE")
-                        : List.of();
+                    ? List.of("EXPORT", "RESCORE")
+                    : List.of();
             }
             if (projection.status() == RunStatus.CANCELLED) {
                 return sourceAvailable(projection)
-                        && projection.evaluationStarted()
-                        ? List.of("RESCORE")
-                        : List.of();
+                    && projection.evaluationStarted()
+                    ? List.of("RESCORE")
+                    : List.of();
             }
             return List.of();
         }
@@ -414,109 +404,109 @@ public final class PushEvaluationApi {
      * or row payload.
      */
     public record EvaluatorPlanResponse(
-            UUID profileId,
-            UUID profileFamilyId,
-            long profileVersion,
-            String publicationVersion,
-            String executionPlanDigest,
-            List<EvaluatorPlanBindingResponse> bindings
+        UUID profileId,
+        UUID profileFamilyId,
+        long profileVersion,
+        String publicationVersion,
+        String executionPlanDigest,
+        List<EvaluatorPlanBindingResponse> bindings
     ) {
 
         static EvaluatorPlanResponse from(EvaluatorPlanLineage value) {
             return value == null ? null : new EvaluatorPlanResponse(
-                    value.profileId(),
-                    value.profileFamilyId(),
-                    value.profileVersion(),
-                    value.publicationVersion(),
-                    value.executionPlanDigest(),
-                    value.bindings().stream()
-                            .map(EvaluatorPlanBindingResponse::from)
-                            .toList()
+                value.profileId(),
+                value.profileFamilyId(),
+                value.profileVersion(),
+                value.publicationVersion(),
+                value.executionPlanDigest(),
+                value.bindings().stream()
+                    .map(EvaluatorPlanBindingResponse::from)
+                    .toList()
             );
         }
     }
 
     public record EvaluatorPlanBindingResponse(
-            String evaluatorCode,
-            UUID evaluatorVersionId,
-            int evaluatorVersion,
-            String familyCode,
-            String taskType
+        String evaluatorCode,
+        UUID evaluatorVersionId,
+        int evaluatorVersion,
+        String familyCode,
+        String taskType
     ) {
 
         static EvaluatorPlanBindingResponse from(
-                com.svedentsov.qa.pushquality.domain
-                        .PushEvaluationQueryContracts.EvaluatorPlanBinding
-                        value
+            com.svedentsov.qa.pushquality.domain
+                .PushEvaluationQueryContracts.EvaluatorPlanBinding
+                value
         ) {
             return new EvaluatorPlanBindingResponse(
-                    value.evaluatorCode(),
-                    value.evaluatorVersionId(),
-                    value.evaluatorVersion(),
-                    value.familyCode(),
-                    value.taskType()
+                value.evaluatorCode(),
+                value.evaluatorVersionId(),
+                value.evaluatorVersion(),
+                value.familyCode(),
+                value.taskType()
             );
         }
     }
 
     public record JobResponse(
-            String status,
-            int checkpointRowNumber,
-            int attemptCount,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant nextAttemptAt,
-            String failureCode
+        String status,
+        int checkpointRowNumber,
+        int attemptCount,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant nextAttemptAt,
+        String failureCode
     ) {
 
         static JobResponse from(JobDiagnostic value) {
             return value == null ? null : new JobResponse(
-                    value.status().name(),
-                    value.checkpointRowNumber(),
-                    value.attemptCount(),
-                    value.nextAttemptAt(),
-                    value.failureCode()
+                value.status().name(),
+                value.checkpointRowNumber(),
+                value.attemptCount(),
+                value.nextAttemptAt(),
+                value.failureCode()
             );
         }
     }
 
     public record StateTransitionResponse(
-            long sequenceNumber,
-            String previousStatus,
-            String newStatus,
-            String reasonCode,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant occurredAt
+        long sequenceNumber,
+        String previousStatus,
+        String newStatus,
+        String reasonCode,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant occurredAt
     ) {
 
         static StateTransitionResponse from(StateTransition value) {
             return new StateTransitionResponse(
-                    value.sequenceNumber(),
-                    value.previousStatus() == null
-                            ? null
-                            : value.previousStatus().name(),
-                    value.newStatus().name(),
-                    value.reasonCode(),
-                    value.occurredAt()
+                value.sequenceNumber(),
+                value.previousStatus() == null
+                    ? null
+                    : value.previousStatus().name(),
+                value.newStatus().name(),
+                value.reasonCode(),
+                value.occurredAt()
             );
         }
     }
 
     public record RowsResponse(
-            UUID runId,
-            int page,
-            int size,
-            long totalItems,
-            long totalPages,
-            Long runDecisionVersion,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant reviewCutoff,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant dataWatermark,
-            String filtersFingerprint,
-            Map<String, Object> appliedFilters,
-            String snapshotTokenHashReference,
-            Boolean isCurrent,
-            List<RowResponse> items
+        UUID runId,
+        int page,
+        int size,
+        long totalItems,
+        long totalPages,
+        Long runDecisionVersion,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant reviewCutoff,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant dataWatermark,
+        String filtersFingerprint,
+        Map<String, Object> appliedFilters,
+        String snapshotTokenHashReference,
+        Boolean isCurrent,
+        List<RowResponse> items
     ) {
 
         public static RowsResponse from(PushSourceRowSummaryPage value) {
@@ -524,176 +514,176 @@ public final class PushEvaluationApi {
         }
 
         private static RowsResponse from(
-                PushSourceRowSummaryPage value,
-                String apiPrefix
+            PushSourceRowSummaryPage value,
+            String apiPrefix
         ) {
             RowsPage rows = value.rows();
             return new RowsResponse(
-                    rows.runId(),
-                    rows.page(),
-                    rows.size(),
-                    rows.totalItems(),
-                    rows.totalPages(),
-                    null,
-                    null,
-                    null,
-                    null,
-                    Map.of(),
-                    null,
-                    null,
-                    rowResponses(value, apiPrefix)
+                rows.runId(),
+                rows.page(),
+                rows.size(),
+                rows.totalItems(),
+                rows.totalPages(),
+                null,
+                null,
+                null,
+                null,
+                Map.of(),
+                null,
+                null,
+                rowResponses(value, apiPrefix)
             );
         }
 
         public static RowsResponse from(
-                SnapshotRowsPage value,
-                PushSourceRowSummaryPage summaryPage
+            SnapshotRowsPage value,
+            PushSourceRowSummaryPage summaryPage
         ) {
             return from(value, summaryPage, "/api/v1");
         }
 
         private static RowsResponse from(
-                SnapshotRowsPage value,
-                PushSourceRowSummaryPage summaryPage,
-                String apiPrefix
+            SnapshotRowsPage value,
+            PushSourceRowSummaryPage summaryPage,
+            String apiPrefix
         ) {
             RowsPage rows = value.rows();
             if (!summaryPage.rows().equals(rows)) {
                 throw new IllegalArgumentException(
-                        "summary page does not belong to the snapshot"
+                    "summary page does not belong to the snapshot"
                 );
             }
             return new RowsResponse(
-                    rows.runId(),
-                    rows.page(),
-                    rows.size(),
-                    rows.totalItems(),
-                    rows.totalPages(),
-                    value.runDecisionVersion(),
-                    value.reviewCutoff(),
-                    value.dataWatermark(),
-                    value.filtersFingerprint(),
-                    value.appliedFilters(),
-                    value.snapshotTokenHashReference(),
-                    value.current(),
-                    rowResponses(summaryPage, apiPrefix)
+                rows.runId(),
+                rows.page(),
+                rows.size(),
+                rows.totalItems(),
+                rows.totalPages(),
+                value.runDecisionVersion(),
+                value.reviewCutoff(),
+                value.dataWatermark(),
+                value.filtersFingerprint(),
+                value.appliedFilters(),
+                value.snapshotTokenHashReference(),
+                value.current(),
+                rowResponses(summaryPage, apiPrefix)
             );
         }
 
         private static List<RowResponse> rowResponses(
-                PushSourceRowSummaryPage page,
-                String apiPrefix
+            PushSourceRowSummaryPage page,
+            String apiPrefix
         ) {
             RowsPage rows = page.rows();
             return java.util.stream.IntStream.range(
-                            0,
-                            rows.items().size()
-                    )
-                    .mapToObj(index -> RowResponse.from(
-                            rows.runId(),
-                            rows.items().get(index),
-                            page.summaries().get(index),
-                            apiPrefix
-                    ))
-                    .toList();
+                    0,
+                    rows.items().size()
+                )
+                .mapToObj(index -> RowResponse.from(
+                    rows.runId(),
+                    rows.items().get(index),
+                    page.summaries().get(index),
+                    apiPrefix
+                ))
+                .toList();
         }
     }
 
     public record RunCommandResponse(
-            UUID runId,
-            String command,
-            String runStatus,
-            String jobStatus,
-            Integer checkpointRowNumber,
-            String reasonCode,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant occurredAt,
-            String statusUrl
+        UUID runId,
+        String command,
+        String runStatus,
+        String jobStatus,
+        Integer checkpointRowNumber,
+        String reasonCode,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant occurredAt,
+        String statusUrl
     ) {
 
         public static RunCommandResponse from(CommandResult value) {
             return new RunCommandResponse(
-                    value.runId(),
-                    value.commandType().name(),
-                    value.runStatus().name(),
-                    value.jobStatus(),
-                    value.checkpointRowNumber(),
-                    value.reasonCode(),
-                    value.occurredAt(),
-                    "/api/v1/push-evaluations/" + value.runId()
+                value.runId(),
+                value.commandType().name(),
+                value.runStatus().name(),
+                value.jobStatus(),
+                value.checkpointRowNumber(),
+                value.reasonCode(),
+                value.occurredAt(),
+                "/api/v1/push-evaluations/" + value.runId()
             );
         }
     }
 
     public record RowResponse(
-            UUID rowId,
-            int rowNumber,
-            String systemVerdict,
-            String effectiveVerdict,
-            java.math.BigDecimal qualityScore,
-            String maxSeverity,
-            boolean requiresHumanReview,
-            UUID clusterId,
-            int clusterSize,
-            boolean semanticNearDuplicate,
-            String semanticState,
-            String reviewState,
-            String sourceState,
-            String contentVisibility,
-            String maskedUserId,
-            ContentProjection content,
-            long rowVersion,
-            long reviewVersion,
-            UUID initialRowEvaluationId,
-            UUID latestRowEvaluationId,
-            Integer latestRevisionNumber,
-            String latestRevisionStatus,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant updatedAt,
-            String detailUrl
+        UUID rowId,
+        int rowNumber,
+        String systemVerdict,
+        String effectiveVerdict,
+        java.math.BigDecimal qualityScore,
+        String maxSeverity,
+        boolean requiresHumanReview,
+        UUID clusterId,
+        int clusterSize,
+        boolean semanticNearDuplicate,
+        String semanticState,
+        String reviewState,
+        String sourceState,
+        String contentVisibility,
+        String maskedUserId,
+        ContentProjection content,
+        long rowVersion,
+        long reviewVersion,
+        UUID initialRowEvaluationId,
+        UUID latestRowEvaluationId,
+        Integer latestRevisionNumber,
+        String latestRevisionStatus,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant updatedAt,
+        String detailUrl
     ) {
 
         static RowResponse from(
-                UUID runId,
-                RowItem value,
-                SourceRowSummary summary,
-                String apiPrefix
+            UUID runId,
+            RowItem value,
+            SourceRowSummary summary,
+            String apiPrefix
         ) {
             if (!value.rowId().equals(summary.rowId())
-                    || !java.util.Objects.equals(
-                    value.latestRowEvaluationId(),
-                    summary.rowEvaluationId()
+                || !java.util.Objects.equals(
+                value.latestRowEvaluationId(),
+                summary.rowEvaluationId()
             )) {
                 throw new IllegalArgumentException(
-                        "row summary identity does not match"
+                    "row summary identity does not match"
                 );
             }
             return new RowResponse(
-                    value.rowId(),
-                    value.rowNumber(),
-                    enumName(value.systemVerdict()),
-                    enumName(value.effectiveVerdict()),
-                    value.qualityScore(),
-                    enumName(value.maxSeverity()),
-                    value.requiresHumanReview(),
-                    value.clusterId(),
-                    value.clusterSize(),
-                    value.semanticNearDuplicate(),
-                    value.semanticState().name(),
-                    value.reviewState().name(),
-                    publicSourceState(summary.sourceState()),
-                    summary.contentVisibility().name(),
-                    summary.maskedUserId(),
-                    summary.content(),
-                    value.rowVersion(),
-                    value.reviewVersion(),
-                    value.initialRowEvaluationId(),
-                    value.latestRowEvaluationId(),
-                    value.latestRevisionNumber(),
-                    enumName(value.latestRevisionStatus()),
-                    value.updatedAt(),
-                    apiPrefix + "/push-evaluations/" + runId + "/rows/"
-                            + value.rowId()
+                value.rowId(),
+                value.rowNumber(),
+                enumName(value.systemVerdict()),
+                enumName(value.effectiveVerdict()),
+                value.qualityScore(),
+                enumName(value.maxSeverity()),
+                value.requiresHumanReview(),
+                value.clusterId(),
+                value.clusterSize(),
+                value.semanticNearDuplicate(),
+                value.semanticState().name(),
+                value.reviewState().name(),
+                publicSourceState(summary.sourceState()),
+                summary.contentVisibility().name(),
+                summary.maskedUserId(),
+                summary.content(),
+                value.rowVersion(),
+                value.reviewVersion(),
+                value.initialRowEvaluationId(),
+                value.latestRowEvaluationId(),
+                value.latestRevisionNumber(),
+                enumName(value.latestRevisionStatus()),
+                value.updatedAt(),
+                apiPrefix + "/push-evaluations/" + runId + "/rows/"
+                    + value.rowId()
             );
         }
     }
@@ -707,28 +697,28 @@ public final class PushEvaluationApi {
     }
 
     public record PreflightResponse(
-            String status,
-            String encoding,
-            String delimiter,
-            List<String> headers,
-            int totalRows,
-            int previewRowLimit,
-            List<Map<String, String>> previewRows,
-            ColumnMappingResponse proposedColumnMapping,
-            List<PreflightErrorResponse> errors
+        String status,
+        String encoding,
+        String delimiter,
+        List<String> headers,
+        int totalRows,
+        int previewRowLimit,
+        List<Map<String, String>> previewRows,
+        ColumnMappingResponse proposedColumnMapping,
+        List<PreflightErrorResponse> errors
     ) {
 
         public static PreflightResponse from(Preflight value) {
             return new PreflightResponse(
-                    value.status().name(),
-                    value.encoding(),
-                    value.delimiter(),
-                    value.headers(),
-                    value.totalRows(),
-                    value.previewRowLimit(),
-                    value.previewRows(),
-                    ColumnMappingResponse.from(value.proposedColumnMapping()),
-                    value.errors().stream().map(PreflightErrorResponse::from).toList()
+                value.status().name(),
+                value.encoding(),
+                value.delimiter(),
+                value.headers(),
+                value.totalRows(),
+                value.previewRowLimit(),
+                value.previewRows(),
+                ColumnMappingResponse.from(value.proposedColumnMapping()),
+                value.errors().stream().map(PreflightErrorResponse::from).toList()
             );
         }
     }
@@ -737,9 +727,9 @@ public final class PushEvaluationApi {
 
         static ColumnMappingResponse from(ColumnMapping value) {
             return value == null ? null : new ColumnMappingResponse(
-                    value.userId(),
-                    value.title(),
-                    value.description()
+                value.userId(),
+                value.title(),
+                value.description()
             );
         }
     }
@@ -752,101 +742,101 @@ public final class PushEvaluationApi {
     }
 
     public record CorrectedExportRequest(
-            @NotBlank String format,
-            @NotEmpty List<@Valid CorrectedExportSelectionRequest> selections
+        @NotBlank String format,
+        @NotEmpty List<@Valid CorrectedExportSelectionRequest> selections
     ) {
 
         public List<ExportSelection> toDomain() {
             if (!"corrected_csv".equalsIgnoreCase(format.trim())) {
                 throw new IllegalArgumentException(
-                        "Only corrected_csv durable export is supported"
+                    "Only corrected_csv durable export is supported"
                 );
             }
             return selections.stream()
-                    .map(CorrectedExportSelectionRequest::toDomain)
-                    .toList();
+                .map(CorrectedExportSelectionRequest::toDomain)
+                .toList();
         }
     }
 
     public record RowReviewRequest(
-            @NotBlank String action,
-            UUID findingId,
-            @NotBlank String reason,
-            String manualDraftHash
+        @NotBlank String action,
+        UUID findingId,
+        @NotBlank String reason,
+        String manualDraftHash
     ) {
 
         public ReviewAction reviewAction() {
             try {
                 return ReviewAction.valueOf(
-                        action.trim().toUpperCase(java.util.Locale.ROOT)
+                    action.trim().toUpperCase(java.util.Locale.ROOT)
                 );
             } catch (RuntimeException error) {
                 throw new IllegalArgumentException(
-                        "Unsupported Push Quality review action"
+                    "Unsupported Push Quality review action"
                 );
             }
         }
     }
 
     public record RowEvaluationRequest(
-            @NotBlank String mode,
-            @NotBlank String semanticCachePolicy,
-            String title,
-            String description,
-            @NotBlank String reason
+        @NotBlank String mode,
+        @NotBlank String semanticCachePolicy,
+        String title,
+        String description,
+        @NotBlank String reason
     ) {
 
         public Request toDomain() {
             try {
                 return new Request(
-                        EvaluationMode.valueOf(
-                                mode.trim().toUpperCase(
-                                        java.util.Locale.ROOT
-                                )
-                        ),
-                        SemanticCachePolicy.valueOf(
-                                semanticCachePolicy.trim().toUpperCase(
-                                        java.util.Locale.ROOT
-                                )
-                        ),
-                        title,
-                        description,
-                        reason
+                    EvaluationMode.valueOf(
+                        mode.trim().toUpperCase(
+                            java.util.Locale.ROOT
+                        )
+                    ),
+                    SemanticCachePolicy.valueOf(
+                        semanticCachePolicy.trim().toUpperCase(
+                            java.util.Locale.ROOT
+                        )
+                    ),
+                    title,
+                    description,
+                    reason
                 );
             } catch (IllegalArgumentException error) {
                 throw new IllegalArgumentException(
-                        "Unsupported Push Quality row evaluation request",
-                        error
+                    "Unsupported Push Quality row evaluation request",
+                    error
                 );
             }
         }
     }
 
     public record CorrectedRunRequest(
-            @NotNull UUID rowEvaluationId,
-            @NotBlank @Size(max = 1_000) String reason
+        @NotNull UUID rowEvaluationId,
+        @NotBlank @Size(max = 1_000) String reason
     ) {
 
         public com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts
-                .Request toDomain() {
+            .Request toDomain() {
             return new com.svedentsov.qa.pushquality.domain
-                    .PushCorrectedRunContracts.Request(
-                    rowEvaluationId,
-                    reason
+                .PushCorrectedRunContracts.Request(
+                rowEvaluationId,
+                reason
             );
         }
     }
 
     public record CorrectedRunResponse(
-            UUID runId,
-            UUID parentRunId,
-            UUID rootRunId,
-            String runType,
-            String evaluationScope,
-            UUID changedOriginRowId,
-            String status,
-            boolean replayed,
-            String statusUrl
+        UUID runId,
+        UUID parentRunId,
+        UUID rootRunId,
+        String runType,
+        String evaluationScope,
+        UUID changedOriginRowId,
+        String status,
+        boolean replayed,
+        String statusUrl
     ) {
 
         public static CorrectedRunResponse from(CreatedRun value) {
@@ -854,36 +844,36 @@ public final class PushEvaluationApi {
         }
 
         private static CorrectedRunResponse from(
-                CreatedRun value,
-                String apiPrefix
+            CreatedRun value,
+            String apiPrefix
         ) {
             return new CorrectedRunResponse(
-                    value.runId(),
-                    value.parentRunId(),
-                    value.rootRunId(),
-                    value.runType().name(),
-                    "FULL_BATCH_SNAPSHOT",
-                    value.changedOriginRowId(),
-                    value.status().name(),
-                    value.replay(),
-                    apiPrefix + "/push-evaluations/" + value.runId()
+                value.runId(),
+                value.parentRunId(),
+                value.rootRunId(),
+                value.runType().name(),
+                "FULL_BATCH_SNAPSHOT",
+                value.changedOriginRowId(),
+                value.status().name(),
+                value.replay(),
+                apiPrefix + "/push-evaluations/" + value.runId()
             );
         }
     }
 
     public record RowEvaluationResponse(
-            UUID rowEvaluationId,
-            UUID sourceRunId,
-            UUID sourceRowId,
-            UUID originRowId,
-            UUID parentRowEvaluationId,
-            int revisionNumber,
-            String status,
-            boolean contributesToBatchVerdict,
-            String semanticCachePolicy,
-            String cacheStatus,
-            String statusUrl,
-            String etag
+        UUID rowEvaluationId,
+        UUID sourceRunId,
+        UUID sourceRowId,
+        UUID originRowId,
+        UUID parentRowEvaluationId,
+        int revisionNumber,
+        String status,
+        boolean contributesToBatchVerdict,
+        String semanticCachePolicy,
+        String cacheStatus,
+        String statusUrl,
+        String etag
     ) {
 
         public static RowEvaluationResponse from(Resource value) {
@@ -891,33 +881,33 @@ public final class PushEvaluationApi {
         }
 
         private static RowEvaluationResponse from(
-                Resource value,
-                String apiPrefix
+            Resource value,
+            String apiPrefix
         ) {
             String statusUrl = apiPrefix + "/push-evaluations/"
-                    + value.sourceRunId() + "/rows/"
-                    + value.sourceRowId() + "/evaluations/"
-                    + value.rowEvaluationId();
+                + value.sourceRunId() + "/rows/"
+                + value.sourceRowId() + "/evaluations/"
+                + value.rowEvaluationId();
             return new RowEvaluationResponse(
-                    value.rowEvaluationId(),
-                    value.sourceRunId(),
-                    value.sourceRowId(),
-                    value.originRowId(),
-                    value.parentRowEvaluationId(),
-                    value.revisionNumber(),
-                    value.status().name(),
-                    value.contributesToBatchVerdict(),
-                    value.semanticCachePolicy().name(),
-                    value.cacheStatus().name(),
-                    statusUrl,
-                    value.etag()
+                value.rowEvaluationId(),
+                value.sourceRunId(),
+                value.sourceRowId(),
+                value.originRowId(),
+                value.parentRowEvaluationId(),
+                value.revisionNumber(),
+                value.status().name(),
+                value.contributesToBatchVerdict(),
+                value.semanticCachePolicy().name(),
+                value.cacheStatus().name(),
+                statusUrl,
+                value.etag()
             );
         }
     }
 
     public record CorrectedExportSelectionRequest(
-            @NotNull UUID rowId,
-            @NotNull UUID rowEvaluationId
+        @NotNull UUID rowId,
+        @NotNull UUID rowEvaluationId
     ) {
 
         ExportSelection toDomain() {
@@ -926,58 +916,58 @@ public final class PushEvaluationApi {
     }
 
     public record ExportCreatedResponse(
-            UUID exportId,
-            String status,
-            String downloadToken,
-            String statusUrl,
-            String downloadUrl
+        UUID exportId,
+        String status,
+        String downloadToken,
+        String statusUrl,
+        String downloadUrl
     ) {
 
         public static ExportCreatedResponse from(
-                ExportJob job,
-                String downloadToken
+            ExportJob job,
+            String downloadToken
         ) {
             return from(job, downloadToken, "/api/v1");
         }
 
         private static ExportCreatedResponse from(
-                ExportJob job,
-                String downloadToken,
-                String apiPrefix
+            ExportJob job,
+            String downloadToken,
+            String apiPrefix
         ) {
             String base = apiPrefix + "/push-evaluations/" + job.runId()
-                    + "/exports/" + job.id();
+                + "/exports/" + job.id();
             return new ExportCreatedResponse(
-                    job.id(),
-                    job.status().name(),
-                    downloadToken,
-                    base,
-                    job.status() == ExportStatus.EXPIRED
-                            ? null
-                            : base + "/download"
+                job.id(),
+                job.status().name(),
+                downloadToken,
+                base,
+                job.status() == ExportStatus.EXPIRED
+                    ? null
+                    : base + "/download"
             );
         }
     }
 
     public record ExportStatusResponse(
-            UUID exportId,
-            UUID runId,
-            String exportType,
-            String status,
-            String selectionFingerprint,
-            String reportFingerprint,
-            long artifactBytes,
-            int rowCount,
-            String failureCode,
-            Map<String, Object> manifestMetadata,
-            int attemptCount,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant createdAt,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant completedAt,
-            @JsonFormat(shape = JsonFormat.Shape.STRING)
-            Instant expiresAt,
-            String downloadUrl
+        UUID exportId,
+        UUID runId,
+        String exportType,
+        String status,
+        String selectionFingerprint,
+        String reportFingerprint,
+        long artifactBytes,
+        int rowCount,
+        String failureCode,
+        Map<String, Object> manifestMetadata,
+        int attemptCount,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant createdAt,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant completedAt,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        Instant expiresAt,
+        String downloadUrl
     ) {
 
         public static ExportStatusResponse from(ExportJob job) {
@@ -985,28 +975,28 @@ public final class PushEvaluationApi {
         }
 
         private static ExportStatusResponse from(
-                ExportJob job,
-                String apiPrefix
+            ExportJob job,
+            String apiPrefix
         ) {
             return new ExportStatusResponse(
-                    job.id(),
-                    job.runId(),
-                    job.type().name(),
-                    job.status().name(),
-                    job.selectionFingerprint(),
-                    job.reportFingerprint(),
-                    job.artifactBytes(),
-                    job.rowCount(),
-                    job.failureCode(),
-                    job.manifestMetadata(),
-                    job.attemptCount(),
-                    job.createdAt(),
-                    job.completedAt(),
-                    job.expiresAt(),
-                    job.status() == ExportStatus.COMPLETED
-                            ? apiPrefix + "/push-evaluations/" + job.runId()
-                            + "/exports/" + job.id() + "/download"
-                            : null
+                job.id(),
+                job.runId(),
+                job.type().name(),
+                job.status().name(),
+                job.selectionFingerprint(),
+                job.reportFingerprint(),
+                job.artifactBytes(),
+                job.rowCount(),
+                job.failureCode(),
+                job.manifestMetadata(),
+                job.attemptCount(),
+                job.createdAt(),
+                job.completedAt(),
+                job.expiresAt(),
+                job.status() == ExportStatus.COMPLETED
+                    ? apiPrefix + "/push-evaluations/" + job.runId()
+                      + "/exports/" + job.id() + "/download"
+                    : null
             );
         }
     }

@@ -40,7 +40,7 @@ class PushEvaluatorPromptMaterialResolverTest {
     private PushEvaluatorPromptVersionPort versions;
     private PushEvaluatorPromptArtifactPort artifacts;
     private PushEvaluatorPromptCompiler compiler;
-    private PushProfilePromptCompiler semanticCompiler;
+    private PushEvaluatorPromptLintValidator promptLint;
     private PushEvaluatorPromptMaterialResolver resolver;
 
     @BeforeEach
@@ -51,9 +51,9 @@ class PushEvaluatorPromptMaterialResolverTest {
                 new PushSemanticRubricRegistry(),
                 new PushSemanticOutputSchemaRegistry()
         );
-        semanticCompiler = new PushProfilePromptCompiler(contracts);
+        promptLint = new PushEvaluatorPromptLintValidator();
         compiler = new PushEvaluatorPromptCompiler(
-                semanticCompiler,
+                promptLint,
                 contracts
         );
         resolver = new PushEvaluatorPromptMaterialResolver(

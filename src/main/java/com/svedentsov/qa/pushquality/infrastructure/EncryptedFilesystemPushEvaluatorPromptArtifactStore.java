@@ -1,11 +1,8 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptArtifactPort;
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptArtifactPort.EvaluatorPromptArtifactCoordinate;
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorPromptArtifactPort.StoredEvaluatorPromptArtifact;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptArtifactPort;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptArtifactPort.EvaluatorPromptArtifactCoordinate;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptArtifactPort.StoredEvaluatorPromptArtifact;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -25,13 +22,14 @@ import java.util.HexFormat;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .MAX_PROMPT_BYTES;
+import static com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.MAX_PROMPT_BYTES;
 
-/** AES-256-GCM storage for evaluator-owned prompts outside PostgreSQL. */
+/**
+ * AES-256-GCM storage for evaluator-owned prompts outside PostgreSQL.
+ */
 @Component
 public final class EncryptedFilesystemPushEvaluatorPromptArtifactStore
-        implements PushEvaluatorPromptArtifactPort {
+    implements PushEvaluatorPromptArtifactPort {
 
     private static final byte[] MAGIC = {'P', 'Q', 'E', 'A', 1};
     private static final int IV_BYTES = 12;
@@ -40,68 +38,68 @@ public final class EncryptedFilesystemPushEvaluatorPromptArtifactStore
     private final SecureRandom random = new SecureRandom();
 
     public EncryptedFilesystemPushEvaluatorPromptArtifactStore(
-            PushQualityStorageProperties properties
+        PushQualityStorageProperties properties
     ) {
         this.properties = Objects.requireNonNull(properties, "properties");
     }
 
     @Override
     public Mono<StoredEvaluatorPromptArtifact> store(
-            EvaluatorPromptArtifactCoordinate coordinate,
-            byte[] plaintext
+        EvaluatorPromptArtifactCoordinate coordinate,
+        byte[] plaintext
     ) {
         byte[] privateCopy = payload(plaintext);
         return Mono.fromCallable(() -> storeBlocking(
-                        Objects.requireNonNull(coordinate, "coordinate"),
-                        privateCopy
-                ))
-                .subscribeOn(Schedulers.boundedElastic())
-                .doFinally(ignored -> Arrays.fill(privateCopy, (byte) 0));
+                Objects.requireNonNull(coordinate, "coordinate"),
+                privateCopy
+            ))
+            .subscribeOn(Schedulers.boundedElastic())
+            .doFinally(ignored -> Arrays.fill(privateCopy, (byte) 0));
     }
 
     @Override
     public Mono<byte[]> read(
-            EvaluatorPromptArtifactCoordinate coordinate,
-            StoredEvaluatorPromptArtifact stored
+        EvaluatorPromptArtifactCoordinate coordinate,
+        StoredEvaluatorPromptArtifact stored
     ) {
         return Mono.fromCallable(() -> readBlocking(
-                        Objects.requireNonNull(coordinate, "coordinate"),
-                        Objects.requireNonNull(stored, "stored")
-                ))
-                .subscribeOn(Schedulers.boundedElastic());
+                Objects.requireNonNull(coordinate, "coordinate"),
+                Objects.requireNonNull(stored, "stored")
+            ))
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     @Override
     public Mono<Void> delete(
-            EvaluatorPromptArtifactCoordinate coordinate,
-            StoredEvaluatorPromptArtifact stored
+        EvaluatorPromptArtifactCoordinate coordinate,
+        StoredEvaluatorPromptArtifact stored
     ) {
         return Mono.fromRunnable(() -> deleteBlocking(
-                        Objects.requireNonNull(coordinate, "coordinate"),
-                        Objects.requireNonNull(stored, "stored")
-                ))
-                .subscribeOn(Schedulers.boundedElastic())
-                .then();
+                Objects.requireNonNull(coordinate, "coordinate"),
+                Objects.requireNonNull(stored, "stored")
+            ))
+            .subscribeOn(Schedulers.boundedElastic())
+            .then();
     }
 
     private StoredEvaluatorPromptArtifact storeBlocking(
-            EvaluatorPromptArtifactCoordinate coordinate,
-            byte[] plaintext
+        EvaluatorPromptArtifactCoordinate coordinate,
+        byte[] plaintext
     ) throws Exception {
         Path target = path(coordinate);
         String digest = sha256(plaintext);
         StoredEvaluatorPromptArtifact expected =
-                new StoredEvaluatorPromptArtifact(
-                        coordinate.locator(),
-                        digest,
-                        plaintext.length
-                );
+            new StoredEvaluatorPromptArtifact(
+                coordinate.locator(),
+                digest,
+                plaintext.length
+            );
         if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
             byte[] existing = readBlocking(coordinate, expected);
             try {
                 if (!MessageDigest.isEqual(existing, plaintext)) {
                     throw new IllegalStateException(
-                            "Evaluator prompt artifact idempotency mismatch"
+                        "Evaluator prompt artifact idempotency mismatch"
                     );
                 }
             } finally {
@@ -117,20 +115,20 @@ public final class EncryptedFilesystemPushEvaluatorPromptArtifactStore
         random.nextBytes(iv);
         byte[] ciphertext = encrypt(coordinate, plaintext, iv);
         ByteBuffer encoded = ByteBuffer.allocate(
-                MAGIC.length + IV_BYTES + ciphertext.length
+            MAGIC.length + IV_BYTES + ciphertext.length
         );
         encoded.put(MAGIC).put(iv).put(ciphertext);
         Path temporary = directory.resolve(
-                "." + target.getFileName() + "." + UUID.randomUUID()
-                        + ".tmp"
+            "." + target.getFileName() + "." + UUID.randomUUID()
+                + ".tmp"
         );
         try {
             Files.write(temporary, encoded.array());
             try {
                 Files.move(
-                        temporary,
-                        target,
-                        StandardCopyOption.ATOMIC_MOVE
+                    temporary,
+                    target,
+                    StandardCopyOption.ATOMIC_MOVE
                 );
             } catch (AtomicMoveNotSupportedException error) {
                 Files.move(temporary, target);
@@ -148,41 +146,41 @@ public final class EncryptedFilesystemPushEvaluatorPromptArtifactStore
     }
 
     private byte[] readBlocking(
-            EvaluatorPromptArtifactCoordinate coordinate,
-            StoredEvaluatorPromptArtifact stored
+        EvaluatorPromptArtifactCoordinate coordinate,
+        StoredEvaluatorPromptArtifact stored
     ) throws Exception {
         if (!coordinate.locator().equals(stored.locator())) {
             throw new IllegalArgumentException(
-                    "Evaluator prompt artifact locator binding mismatch"
+                "Evaluator prompt artifact locator binding mismatch"
             );
         }
         Path target = path(coordinate);
         rejectSymlink(target.getParent());
         if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
             throw new IllegalStateException(
-                    "Evaluator prompt artifact is unavailable"
+                "Evaluator prompt artifact is unavailable"
             );
         }
         byte[] encoded = Files.readAllBytes(target);
         try {
             if (encoded.length < MAGIC.length + IV_BYTES + 16
-                    || !Arrays.equals(
-                    Arrays.copyOfRange(encoded, 0, MAGIC.length),
-                    MAGIC
+                || !Arrays.equals(
+                Arrays.copyOfRange(encoded, 0, MAGIC.length),
+                MAGIC
             )) {
                 throw new IllegalStateException(
-                        "Evaluator prompt artifact envelope is invalid"
+                    "Evaluator prompt artifact envelope is invalid"
                 );
             }
             byte[] iv = Arrays.copyOfRange(
-                    encoded,
-                    MAGIC.length,
-                    MAGIC.length + IV_BYTES
+                encoded,
+                MAGIC.length,
+                MAGIC.length + IV_BYTES
             );
             byte[] ciphertext = Arrays.copyOfRange(
-                    encoded,
-                    MAGIC.length + IV_BYTES,
-                    encoded.length
+                encoded,
+                MAGIC.length + IV_BYTES,
+                encoded.length
             );
             byte[] plaintext;
             try {
@@ -192,10 +190,10 @@ public final class EncryptedFilesystemPushEvaluatorPromptArtifactStore
                 Arrays.fill(ciphertext, (byte) 0);
             }
             if (plaintext.length != stored.plaintextBytes()
-                    || !stored.plaintextSha256().equals(sha256(plaintext))) {
+                || !stored.plaintextSha256().equals(sha256(plaintext))) {
                 Arrays.fill(plaintext, (byte) 0);
                 throw new IllegalStateException(
-                        "Evaluator prompt artifact integrity mismatch"
+                    "Evaluator prompt artifact integrity mismatch"
                 );
             }
             return plaintext;
@@ -205,12 +203,12 @@ public final class EncryptedFilesystemPushEvaluatorPromptArtifactStore
     }
 
     private void deleteBlocking(
-            EvaluatorPromptArtifactCoordinate coordinate,
-            StoredEvaluatorPromptArtifact stored
+        EvaluatorPromptArtifactCoordinate coordinate,
+        StoredEvaluatorPromptArtifact stored
     ) {
         if (!coordinate.locator().equals(stored.locator())) {
             throw new IllegalArgumentException(
-                    "Evaluator prompt artifact locator binding mismatch"
+                "Evaluator prompt artifact locator binding mismatch"
             );
         }
         try {
@@ -218,30 +216,30 @@ public final class EncryptedFilesystemPushEvaluatorPromptArtifactStore
             rejectSymlink(target.getParent());
             if (Files.isSymbolicLink(target)) {
                 throw new IllegalStateException(
-                        "Evaluator prompt artifact symlink is forbidden"
+                    "Evaluator prompt artifact symlink is forbidden"
                 );
             }
             Files.deleteIfExists(target);
         } catch (Exception error) {
             throw new IllegalStateException(
-                    "Evaluator prompt artifact cleanup failed",
-                    error
+                "Evaluator prompt artifact cleanup failed",
+                error
             );
         }
     }
 
     private byte[] encrypt(
-            EvaluatorPromptArtifactCoordinate coordinate,
-            byte[] plaintext,
-            byte[] iv
+        EvaluatorPromptArtifactCoordinate coordinate,
+        byte[] plaintext,
+        byte[] iv
     ) throws Exception {
         byte[] key = properties.requireEncryptionKey();
         try {
             Cipher cipher = PushQualityAesGcmCipher.create(
-                    Cipher.ENCRYPT_MODE,
-                    key,
-                    iv,
-                    aad(coordinate)
+                Cipher.ENCRYPT_MODE,
+                key,
+                iv,
+                aad(coordinate)
             );
             return cipher.doFinal(plaintext);
         } finally {
@@ -250,17 +248,17 @@ public final class EncryptedFilesystemPushEvaluatorPromptArtifactStore
     }
 
     private byte[] decrypt(
-            EvaluatorPromptArtifactCoordinate coordinate,
-            byte[] ciphertext,
-            byte[] iv
+        EvaluatorPromptArtifactCoordinate coordinate,
+        byte[] ciphertext,
+        byte[] iv
     ) throws Exception {
         byte[] key = properties.requireEncryptionKey();
         try {
             Cipher cipher = PushQualityAesGcmCipher.create(
-                    Cipher.DECRYPT_MODE,
-                    key,
-                    iv,
-                    aad(coordinate)
+                Cipher.DECRYPT_MODE,
+                key,
+                iv,
+                aad(coordinate)
             );
             return cipher.doFinal(ciphertext);
         } finally {
@@ -271,42 +269,42 @@ public final class EncryptedFilesystemPushEvaluatorPromptArtifactStore
     private Path path(EvaluatorPromptArtifactCoordinate coordinate) {
         Path root = properties.root();
         Path target = root.resolve("projects")
-                .resolve(coordinate.projectId().toString())
-                .resolve("evaluator-prompts")
-                .resolve(coordinate.evaluatorCode())
-                .resolve(coordinate.artifactId() + ".bin")
-                .toAbsolutePath()
-                .normalize();
+            .resolve(coordinate.projectId().toString())
+            .resolve("evaluator-prompts")
+            .resolve(coordinate.evaluatorCode())
+            .resolve(coordinate.artifactId() + ".bin")
+            .toAbsolutePath()
+            .normalize();
         return PushQualityFilesystemPath.confined(
-                root,
-                target,
-                "Evaluator prompt artifact path"
+            root,
+            target,
+            "Evaluator prompt artifact path"
         );
     }
 
     private static byte[] aad(
-            EvaluatorPromptArtifactCoordinate coordinate
+        EvaluatorPromptArtifactCoordinate coordinate
     ) {
         String value = "push-evaluator-prompt-artifact-v1"
-                + "|" + coordinate.projectId()
-                + "|" + coordinate.evaluatorCode()
-                + "|" + coordinate.artifactId();
+            + "|" + coordinate.projectId()
+            + "|" + coordinate.evaluatorCode()
+            + "|" + coordinate.artifactId();
         return value.getBytes(StandardCharsets.UTF_8);
     }
 
     private static void rejectSymlink(Path directory) {
         PushQualityFilesystemPath.rejectSymlinkChain(
-                directory,
-                "Evaluator prompt artifact directory"
+            directory,
+            "Evaluator prompt artifact directory"
         );
     }
 
     private static byte[] payload(byte[] plaintext) {
         if (plaintext == null
-                || plaintext.length < 1
-                || plaintext.length > MAX_PROMPT_BYTES) {
+            || plaintext.length < 1
+            || plaintext.length > MAX_PROMPT_BYTES) {
             throw new IllegalArgumentException(
-                    "Evaluator prompt artifact payload size is invalid"
+                "Evaluator prompt artifact payload size is invalid"
             );
         }
         return plaintext.clone();
@@ -314,7 +312,7 @@ public final class EncryptedFilesystemPushEvaluatorPromptArtifactStore
 
     private static String sha256(byte[] value) throws Exception {
         return HexFormat.of().formatHex(
-                MessageDigest.getInstance("SHA-256").digest(value)
+            MessageDigest.getInstance("SHA-256").digest(value)
         );
     }
 }

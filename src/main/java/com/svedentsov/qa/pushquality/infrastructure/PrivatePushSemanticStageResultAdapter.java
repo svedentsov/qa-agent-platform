@@ -1,28 +1,18 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort;
-import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort
-        .PersistedSemanticStageResult;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticArtifactLifecyclePort;
-import com.svedentsov.qa.pushquality.application.PushSemanticArtifactLifecyclePort
-        .ArtifactDeleteClaim;
-import com.svedentsov.qa.pushquality.application.PushSemanticArtifactLifecyclePort
-        .ArtifactReservation;
+import com.svedentsov.qa.pushquality.application.PushSemanticBatchMetadataPort.PersistedSemanticStageResult;
+import com.svedentsov.qa.pushquality.application.PushSemanticArtifactLifecyclePort;
+import com.svedentsov.qa.pushquality.application.PushSemanticArtifactLifecyclePort.ArtifactDeleteClaim;
+import com.svedentsov.qa.pushquality.application.PushSemanticArtifactLifecyclePort.ArtifactReservation;
 import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .SemanticArtifactCleanupConfirmation;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .SemanticArtifactCoordinate;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .SemanticArtifactKind;
-import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort
-        .StoredSemanticArtifact;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticPrivatePayloadCodec;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactCleanupConfirmation;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactCoordinate;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.SemanticArtifactKind;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivateArtifactPort.StoredSemanticArtifact;
+import com.svedentsov.qa.pushquality.application.PushSemanticPrivatePayloadCodec;
 import com.svedentsov.qa.pushquality.application.PushSemanticStageResultPort;
-import com.svedentsov.qa.pushquality.application
-        .ValidatedSemanticStageResultWrite;
+import com.svedentsov.qa.pushquality.application.ValidatedSemanticStageResultWrite;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -42,10 +32,10 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @Component
 public final class PrivatePushSemanticStageResultAdapter
-        implements PushSemanticStageResultPort {
+    implements PushSemanticStageResultPort {
 
     private static final Duration ARTIFACT_WRITE_LEASE =
-            Duration.ofMinutes(2);
+        Duration.ofMinutes(2);
 
     private final PushSemanticBatchMetadataPort metadata;
     private final PushSemanticPrivateArtifactPort artifacts;
@@ -55,20 +45,20 @@ public final class PrivatePushSemanticStageResultAdapter
 
     @Autowired
     public PrivatePushSemanticStageResultAdapter(
-            PushSemanticBatchMetadataPort metadata,
-            PushSemanticPrivateArtifactPort artifacts,
-            PushSemanticArtifactLifecyclePort lifecycle,
-            PushSemanticPrivatePayloadCodec codec
+        PushSemanticBatchMetadataPort metadata,
+        PushSemanticPrivateArtifactPort artifacts,
+        PushSemanticArtifactLifecyclePort lifecycle,
+        PushSemanticPrivatePayloadCodec codec
     ) {
         this(metadata, artifacts, lifecycle, codec, Clock.systemUTC());
     }
 
     PrivatePushSemanticStageResultAdapter(
-            PushSemanticBatchMetadataPort metadata,
-            PushSemanticPrivateArtifactPort artifacts,
-            PushSemanticArtifactLifecyclePort lifecycle,
-            PushSemanticPrivatePayloadCodec codec,
-            Clock clock
+        PushSemanticBatchMetadataPort metadata,
+        PushSemanticPrivateArtifactPort artifacts,
+        PushSemanticArtifactLifecyclePort lifecycle,
+        PushSemanticPrivatePayloadCodec codec,
+        Clock clock
     ) {
         this.metadata = Objects.requireNonNull(metadata, "metadata");
         this.artifacts = Objects.requireNonNull(artifacts, "artifacts");
@@ -79,157 +69,157 @@ public final class PrivatePushSemanticStageResultAdapter
 
     @Override
     public Mono<StageResultWriteResult> putIfAbsent(
-            ValidatedSemanticStageResultWrite write
+        ValidatedSemanticStageResultWrite write
     ) {
         Objects.requireNonNull(write, "write");
         UUID artifactId = PushStableIds.forFact(
-                write.stageResultId(),
-                "push-semantic-stage-result-artifact-v1",
-                write.outputFingerprint()
+            write.stageResultId(),
+            "push-semantic-stage-result-artifact-v1",
+            write.outputFingerprint()
         );
         SemanticArtifactCoordinate coordinate =
-                new SemanticArtifactCoordinate(
-                        write.access().projectId(),
-                        write.access().runId(),
-                        write.access().semanticBatchId(),
-                        write.access().taskType(),
-                        SemanticArtifactKind.STAGE_RESULT,
-                        artifactId,
-                        write.stageAttemptId(),
-                        write.access().retentionDeadline()
-                );
+            new SemanticArtifactCoordinate(
+                write.access().projectId(),
+                write.access().runId(),
+                write.access().semanticBatchId(),
+                write.access().taskType(),
+                SemanticArtifactKind.STAGE_RESULT,
+                artifactId,
+                write.stageAttemptId(),
+                write.access().retentionDeadline()
+            );
         byte[] payload = codec.encodeOutput(write.output());
         return metadata.findBatch(
-                        write.access().projectId(),
-                        write.access().semanticBatchId()
-                )
-                .switchIfEmpty(Mono.error(new IllegalArgumentException(
-                        "semantic batch is unavailable"
-                )))
-                .flatMap(batch -> {
-                    PushSemanticAccessBinding.requireExact(
-                            write.access(),
-                            batch,
-                            clock.instant()
-                    );
-                    if (write.createdAt().isBefore(batch.createdAt())) {
-                        return Mono.error(new IllegalArgumentException(
-                                "semantic stage result predates its batch"
-                        ));
-                    }
-                    return lifecycle.reserve(
-                            coordinate,
-                            write.stageResultId(),
-                            ARTIFACT_WRITE_LEASE
-                    );
-                })
-                .flatMap(reservation -> reservation.replay()
-                        ? replay(write)
-                        : storeAndCommit(
-                                reservation,
-                                write,
-                                artifactId,
-                                payload
-                        ))
-                .doFinally(ignored -> Arrays.fill(payload, (byte) 0));
+                write.access().projectId(),
+                write.access().semanticBatchId()
+            )
+            .switchIfEmpty(Mono.error(new IllegalArgumentException(
+                "semantic batch is unavailable"
+            )))
+            .flatMap(batch -> {
+                PushSemanticAccessBinding.requireExact(
+                    write.access(),
+                    batch,
+                    clock.instant()
+                );
+                if (write.createdAt().isBefore(batch.createdAt())) {
+                    return Mono.error(new IllegalArgumentException(
+                        "semantic stage result predates its batch"
+                    ));
+                }
+                return lifecycle.reserve(
+                    coordinate,
+                    write.stageResultId(),
+                    ARTIFACT_WRITE_LEASE
+                );
+            })
+            .flatMap(reservation -> reservation.replay()
+                ? replay(write)
+                : storeAndCommit(
+                reservation,
+                write,
+                artifactId,
+                payload
+            ))
+            .doFinally(ignored -> Arrays.fill(payload, (byte) 0));
     }
 
     private Mono<StageResultWriteResult> replay(
-            ValidatedSemanticStageResultWrite write
+        ValidatedSemanticStageResultWrite write
     ) {
         return metadata.findStageResult(
-                        write.access().projectId(),
-                        write.stageResultId()
-                )
-                .switchIfEmpty(Mono.error(new IllegalStateException(
-                        "available semantic artifact has no result metadata"
-                )))
-                .flatMap(stored -> stored.semanticBatchId().equals(
-                        write.access().semanticBatchId()
-                )
-                        && stored.outputFingerprint().equals(
-                        write.outputFingerprint()
-                )
-                        ? Mono.just(new StageResultWriteResult(
-                        stored.stageResultId(),
-                        stored.outputFingerprint(),
-                        true
-                ))
-                        : Mono.error(new IllegalStateException(
-                        "semantic stage-result replay binding mismatch"
-                )));
+                write.access().projectId(),
+                write.stageResultId()
+            )
+            .switchIfEmpty(Mono.error(new IllegalStateException(
+                "available semantic artifact has no result metadata"
+            )))
+            .flatMap(stored -> stored.semanticBatchId().equals(
+                write.access().semanticBatchId()
+            )
+                && stored.outputFingerprint().equals(
+                write.outputFingerprint()
+            )
+                ? Mono.just(new StageResultWriteResult(
+                stored.stageResultId(),
+                stored.outputFingerprint(),
+                true
+            ))
+                : Mono.error(new IllegalStateException(
+                "semantic stage-result replay binding mismatch"
+            )));
     }
 
     private Mono<StageResultWriteResult> storeAndCommit(
-            ArtifactReservation reservation,
-            ValidatedSemanticStageResultWrite write,
-            UUID artifactId,
-            byte[] payload
+        ArtifactReservation reservation,
+        ValidatedSemanticStageResultWrite write,
+        UUID artifactId,
+        byte[] payload
     ) {
         AtomicReference<StoredSemanticArtifact> storedReference =
-                new AtomicReference<>();
+            new AtomicReference<>();
         return artifacts.store(reservation.coordinate(), payload)
-                .doOnNext(storedReference::set)
-                .flatMap(stored -> lifecycle.commitStageResult(
-                        reservation,
-                        new PersistedSemanticStageResult(
-                                write.access().projectId(),
-                                write.access().runId(),
-                                write.access().semanticBatchId(),
-                                write.stageResultId(),
-                                write.semanticExecutionId(),
-                                write.stageAttemptId(),
-                                write.access().taskType(),
-                                write.access().configFingerprint(),
-                                write.access().versions()
-                                        .outputSchemaVersion(),
-                                write.outputFingerprint(),
-                                write.resultCount(),
-                                artifactId,
-                                stored,
-                                write.createdAt()
-                        )
-                ))
-                .map(result -> new StageResultWriteResult(
-                        result.stageResultId(),
-                        result.outputFingerprint(),
-                        result.replay()
-                ))
-                .onErrorResume(failure -> compensate(
-                        reservation,
-                        Optional.ofNullable(storedReference.get()),
-                        failure
-                ).then(Mono.error(failure)));
+            .doOnNext(storedReference::set)
+            .flatMap(stored -> lifecycle.commitStageResult(
+                reservation,
+                new PersistedSemanticStageResult(
+                    write.access().projectId(),
+                    write.access().runId(),
+                    write.access().semanticBatchId(),
+                    write.stageResultId(),
+                    write.semanticExecutionId(),
+                    write.stageAttemptId(),
+                    write.access().taskType(),
+                    write.access().configFingerprint(),
+                    write.access().versions()
+                        .outputSchemaVersion(),
+                    write.outputFingerprint(),
+                    write.resultCount(),
+                    artifactId,
+                    stored,
+                    write.createdAt()
+                )
+            ))
+            .map(result -> new StageResultWriteResult(
+                result.stageResultId(),
+                result.outputFingerprint(),
+                result.replay()
+            ))
+            .onErrorResume(failure -> compensate(
+                reservation,
+                Optional.ofNullable(storedReference.get()),
+                failure
+            ).then(Mono.error(failure)));
     }
 
     private Mono<Void> compensate(
-            ArtifactReservation reservation,
-            Optional<StoredSemanticArtifact> stored,
-            Throwable originalFailure
+        ArtifactReservation reservation,
+        Optional<StoredSemanticArtifact> stored,
+        Throwable originalFailure
     ) {
         return lifecycle.claimCompensation(reservation, stored)
-                .flatMap(claim -> deleteCompensation(claim)
-                        .flatMap(completed -> completed
-                                ? Mono.empty()
-                                : Mono.error(new IllegalStateException(
-                                "semantic result compensation fence was lost"
-                        ))))
-                .onErrorResume(compensationFailure -> {
-                    originalFailure.addSuppressed(compensationFailure);
-                    return Mono.empty();
-                })
-                .then();
+            .flatMap(claim -> deleteCompensation(claim)
+                .flatMap(completed -> completed
+                    ? Mono.empty()
+                    : Mono.error(new IllegalStateException(
+                    "semantic result compensation fence was lost"
+                ))))
+            .onErrorResume(compensationFailure -> {
+                originalFailure.addSuppressed(compensationFailure);
+                return Mono.empty();
+            })
+            .then();
     }
 
     private Mono<Boolean> deleteCompensation(ArtifactDeleteClaim claim) {
         return artifacts.deleteRetained(
-                        claim.coordinate(),
-                        new SemanticArtifactCleanupConfirmation(
-                                claim.coordinate().artifactId(),
-                                claim.deleteToken(),
-                                claim.databaseObservedAt()
-                        )
+                claim.coordinate(),
+                new SemanticArtifactCleanupConfirmation(
+                    claim.coordinate().artifactId(),
+                    claim.deleteToken(),
+                    claim.databaseObservedAt()
                 )
-                .then(lifecycle.completeDeleteClaim(claim));
+            )
+            .then(lifecycle.completeDeleteClaim(claim));
     }
 }

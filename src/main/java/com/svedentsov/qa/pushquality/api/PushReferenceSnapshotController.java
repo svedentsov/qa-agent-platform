@@ -1,12 +1,9 @@
 package com.svedentsov.qa.pushquality.api;
 
 import com.svedentsov.qa.pushquality.application.PushReferenceSnapshotService;
-import com.svedentsov.qa.pushquality.domain
-        .PushReferenceContracts.ReferenceSnapshot;
-import com.svedentsov.qa.pushquality.domain
-        .PushReferenceContracts.ReferenceSnapshotPayload;
-import com.svedentsov.qa.pushquality.domain
-        .PushReferenceContracts.ReferenceSnapshotSummary;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ReferenceSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ReferenceSnapshotPayload;
+import com.svedentsov.qa.pushquality.domain.PushReferenceContracts.ReferenceSnapshotSummary;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

@@ -1,20 +1,13 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
-import com.svedentsov.qa.pushquality.application.PushQualityFailure
-        .FailureKind;
-import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts
-        .ProfileDraft;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .ProfileFamilySummary;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .ProfileVersionDetail;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .ProfileVersion;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .PublishProfileCommand;
-import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts
-        .VersionCommand;
+import com.svedentsov.qa.pushquality.application.PushQualityFailure.FailureKind;
+import com.svedentsov.qa.pushquality.domain.PushProfileDraftContracts.ProfileDraft;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileFamilySummary;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileVersionDetail;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.ProfileVersion;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.PublishProfileCommand;
+import com.svedentsov.qa.pushquality.domain.PushProfilePublicationContracts.VersionCommand;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,10 +23,8 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_PROFILE_PUBLISH;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_PROFILE_READ;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_PUBLISH;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
 
 /** Authorization and exact-snapshot coordinator for profile lifecycle. */
 @Service

@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain
-        .PushProjectOperationalObservation;
+import com.svedentsov.qa.pushquality.domain.PushProjectOperationalObservation;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;

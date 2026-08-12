@@ -1,18 +1,12 @@
 package com.svedentsov.qa.pushquality.domain;
 
-import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts
-        .PersistedRowEvaluation;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
-        .RowEvaluationStatus;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
-        .SemanticState;
-import com.svedentsov.qa.pushquality.domain.PushIngestionContracts
-        .NormalizedContent;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationPersistenceContracts.PersistedRowEvaluation;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowEvaluationStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SemanticState;
+import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
 import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

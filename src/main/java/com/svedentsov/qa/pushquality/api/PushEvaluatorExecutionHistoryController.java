@@ -1,11 +1,8 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.application
-        .PushEvaluatorExecutionHistoryService;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts
-        .ExecutionDetail;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts
-        .ExecutionPage;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorExecutionHistoryService;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionDetail;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorExecutionContracts.ExecutionPage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
@@ -26,12 +23,14 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Safe project-scoped run lineage for one evaluator. */
+/**
+ * Safe project-scoped run lineage for one evaluator.
+ */
 @RestController
 @Validated
 @RequestMapping(
-        "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}"
-                + "/executions"
+    "/api/v1/projects/{projectId}/push-evaluators/{evaluatorCode}"
+        + "/executions"
 )
 @Tag(name = "Push Evaluator Library")
 public class PushEvaluatorExecutionHistoryController {
@@ -39,7 +38,7 @@ public class PushEvaluatorExecutionHistoryController {
     private final PushEvaluatorExecutionHistoryService service;
 
     public PushEvaluatorExecutionHistoryController(
-            PushEvaluatorExecutionHistoryService service
+        PushEvaluatorExecutionHistoryService service
     ) {
         this.service = Objects.requireNonNull(service, "service");
     }
@@ -47,50 +46,50 @@ public class PushEvaluatorExecutionHistoryController {
     @Operation(operationId = "listPushEvaluatorExecutions")
     @GetMapping(value = "", produces = MediaType.APPLICATION_JSON_VALUE)
     public Mono<ResponseEntity<ExecutionPage>> list(
-            @PathVariable UUID projectId,
-            @PathVariable String evaluatorCode,
-            @RequestParam(required = false) Integer version,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) UUID profileId,
-            @RequestParam(required = false) UUID runId,
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
-            @RequestParam(required = false) String cursor,
-            @RequestParam(defaultValue = "25")
-            @Min(1) @Max(100) int limit
+        @PathVariable UUID projectId,
+        @PathVariable String evaluatorCode,
+        @RequestParam(required = false) Integer version,
+        @RequestParam(required = false) String status,
+        @RequestParam(required = false) UUID profileId,
+        @RequestParam(required = false) UUID runId,
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+        @RequestParam(required = false) String cursor,
+        @RequestParam(defaultValue = "25")
+        @Min(1) @Max(100) int limit
     ) {
         return service.list(
-                        projectId,
-                        evaluatorCode,
-                        version,
-                        status,
-                        profileId,
-                        runId,
-                        from,
-                        to,
-                        cursor,
-                        limit
-                )
-                .map(value -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(value));
+                projectId,
+                evaluatorCode,
+                version,
+                status,
+                profileId,
+                runId,
+                from,
+                to,
+                cursor,
+                limit
+            )
+            .map(value -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(value));
     }
 
     @Operation(operationId = "getPushEvaluatorExecution")
     @GetMapping(
-            value = "/{runId}",
-            produces = MediaType.APPLICATION_JSON_VALUE
+        value = "/{runId}",
+        produces = MediaType.APPLICATION_JSON_VALUE
     )
     public Mono<ResponseEntity<ExecutionDetail>> detail(
-            @PathVariable UUID projectId,
-            @PathVariable String evaluatorCode,
-            @PathVariable UUID runId
+        @PathVariable UUID projectId,
+        @PathVariable String evaluatorCode,
+        @PathVariable UUID runId
     ) {
         return service.detail(projectId, evaluatorCode, runId)
-                .map(value -> ResponseEntity.ok()
-                        .cacheControl(CacheControl.noStore())
-                        .body(value));
+            .map(value -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(value));
     }
 }

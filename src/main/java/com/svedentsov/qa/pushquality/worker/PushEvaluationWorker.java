@@ -5,8 +5,7 @@ import com.svedentsov.qa.pushquality.application.port.worker.PushEvaluationWorkP
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceOutcome;
 import com.svedentsov.qa.pushquality.application.FencedLeaseRunner.FenceStatus;
-import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort
-        .WorkerKind;
+import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.WorkerKind;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunStatus;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationStateMachine;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationStateMachine.Event;
@@ -14,25 +13,16 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.ClaimedJ
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageFailure;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationWorkContracts.StageOutcome;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualityOperationalMetrics;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .BatchVerdict;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .EvaluationStage;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .FindingSeverity;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .OperationStatus;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .RuleFamily;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .RunMetricStatus;
+import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.BatchVerdict;
+import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.EvaluationStage;
+import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.FindingSeverity;
+import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.OperationStatus;
+import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.RuleFamily;
+import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.RunMetricStatus;
 import com.svedentsov.qa.pushquality.infrastructure.PushQualitySafeTelemetry;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort
-        .DiagnosticContext;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort
-        .Operation;
-import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort
-        .Stage;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.DiagnosticContext;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Operation;
+import com.svedentsov.qa.pushquality.application.PushQualityTelemetryPort.Stage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -53,9 +43,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Component
 @ConditionalOnProperty(
-        prefix = "app.pushquality.worker",
-        name = "enabled",
-        havingValue = "true"
+    prefix = "app.pushquality.worker",
+    name = "enabled",
+    havingValue = "true"
 )
 @EnableConfigurationProperties(PushEvaluationWorkerProperties.class)
 public final class PushEvaluationWorker {
@@ -69,70 +59,70 @@ public final class PushEvaluationWorker {
     private final PushQualitySafeTelemetry telemetry;
     private final FencedLeaseRunner leaseRunner;
     private final PushEvaluationStateMachine stateMachine =
-            new PushEvaluationStateMachine();
+        new PushEvaluationStateMachine();
     private final AtomicInteger activeJobs = new AtomicInteger();
 
     @Autowired
     public PushEvaluationWorker(
-            PushEvaluationWorkPort jobs,
-            PushEvaluationStageProcessor stages,
-            PushEvaluationWorkerProperties properties,
-            PushQualityOperationalMetrics metrics,
-            PushQualitySafeTelemetry telemetry
+        PushEvaluationWorkPort jobs,
+        PushEvaluationStageProcessor stages,
+        PushEvaluationWorkerProperties properties,
+        PushQualityOperationalMetrics metrics,
+        PushQualitySafeTelemetry telemetry
     ) {
         this(
-                jobs,
-                stages,
-                properties,
-                Clock.systemUTC(),
-                "push-quality-" + UUID.randomUUID(),
-                metrics,
-                telemetry
+            jobs,
+            stages,
+            properties,
+            Clock.systemUTC(),
+            "push-quality-" + UUID.randomUUID(),
+            metrics,
+            telemetry
         );
     }
 
     public PushEvaluationWorker(
-            PushEvaluationWorkPort jobs,
-            PushEvaluationStageProcessor stages,
-            PushEvaluationWorkerProperties properties
+        PushEvaluationWorkPort jobs,
+        PushEvaluationStageProcessor stages,
+        PushEvaluationWorkerProperties properties
     ) {
         this(
-                jobs,
-                stages,
-                properties,
-                Clock.systemUTC(),
-                "push-quality-" + UUID.randomUUID(),
-                PushQualityOperationalMetrics.noop(),
-                PushQualitySafeTelemetry.noop()
+            jobs,
+            stages,
+            properties,
+            Clock.systemUTC(),
+            "push-quality-" + UUID.randomUUID(),
+            PushQualityOperationalMetrics.noop(),
+            PushQualitySafeTelemetry.noop()
         );
     }
 
     PushEvaluationWorker(
-            PushEvaluationWorkPort jobs,
-            PushEvaluationStageProcessor stages,
-            PushEvaluationWorkerProperties properties,
-            Clock clock,
-            String leaseOwner
+        PushEvaluationWorkPort jobs,
+        PushEvaluationStageProcessor stages,
+        PushEvaluationWorkerProperties properties,
+        Clock clock,
+        String leaseOwner
     ) {
         this(
-                jobs,
-                stages,
-                properties,
-                clock,
-                leaseOwner,
-                PushQualityOperationalMetrics.noop(),
-                PushQualitySafeTelemetry.noop()
+            jobs,
+            stages,
+            properties,
+            clock,
+            leaseOwner,
+            PushQualityOperationalMetrics.noop(),
+            PushQualitySafeTelemetry.noop()
         );
     }
 
     PushEvaluationWorker(
-            PushEvaluationWorkPort jobs,
-            PushEvaluationStageProcessor stages,
-            PushEvaluationWorkerProperties properties,
-            Clock clock,
-            String leaseOwner,
-            PushQualityOperationalMetrics metrics,
-            PushQualitySafeTelemetry telemetry
+        PushEvaluationWorkPort jobs,
+        PushEvaluationStageProcessor stages,
+        PushEvaluationWorkerProperties properties,
+        Clock clock,
+        String leaseOwner,
+        PushQualityOperationalMetrics metrics,
+        PushQualitySafeTelemetry telemetry
     ) {
         this.jobs = jobs;
         this.stages = stages;
@@ -145,11 +135,11 @@ public final class PushEvaluationWorker {
     }
 
     @Scheduled(
-            fixedDelayString = "${app.pushquality.worker.poll-delay:PT1S}",
-            initialDelayString =
-                    "${app.pushquality.worker.initial-delay:PT5S}",
-            scheduler = PushEvaluationWorkerSchedulingConfiguration
-                    .SCHEDULER_BEAN_NAME
+        fixedDelayString = "${app.pushquality.worker.poll-delay:PT1S}",
+        initialDelayString =
+            "${app.pushquality.worker.initial-delay:PT5S}",
+        scheduler = PushEvaluationWorkerSchedulingConfiguration
+            .SCHEDULER_BEAN_NAME
     )
     Mono<Void> schedulePoll() {
         return poll();
@@ -157,11 +147,11 @@ public final class PushEvaluationWorker {
 
     Mono<Void> poll() {
         return Flux.range(0, properties.concurrency())
-                .flatMap(
-                        ignored -> processIfSlotAvailable(),
-                        properties.concurrency()
-                )
-                .then();
+            .flatMap(
+                ignored -> processIfSlotAvailable(),
+                properties.concurrency()
+            )
+            .then();
     }
 
     private Mono<Boolean> processIfSlotAvailable() {
@@ -170,8 +160,8 @@ public final class PushEvaluationWorker {
                 return Mono.empty();
             }
             return processNext()
-                    .onErrorReturn(false)
-                    .doFinally(ignored -> activeJobs.decrementAndGet());
+                .onErrorReturn(false)
+                .doFinally(ignored -> activeJobs.decrementAndGet());
         });
     }
 
@@ -190,60 +180,60 @@ public final class PushEvaluationWorker {
     Mono<Boolean> processNext() {
         Instant claimedAt = clock.instant();
         return refreshQueueDepth()
-                .then(jobs.claimNext(
-                        leaseOwner,
-                        claimedAt,
-                        properties.leaseDuration()
-                ))
-                .flatMap(job -> {
-                    long startedNanos = System.nanoTime();
-                    Mono<Boolean> observed = telemetry.observe(
-                            Operation.EVALUATION_STAGE,
-                            DiagnosticContext.run(
-                                    job.leaseToken(),
-                                    job.runId(),
-                                    job.projectId(),
-                                    job.profileVersion(),
-                                    telemetryStage(job.runStatus())
-                            ),
-                            processWithHeartbeat(job, startedNanos)
-                    );
-                    return observed.onErrorResume(error -> handleFailure(
-                            job,
-                            error,
-                            startedNanos
-                    ));
-                })
-                .defaultIfEmpty(false)
-                .flatMap(processed -> refreshQueueDepth()
-                        .thenReturn(processed));
+            .then(jobs.claimNext(
+                leaseOwner,
+                claimedAt,
+                properties.leaseDuration()
+            ))
+            .flatMap(job -> {
+                long startedNanos = System.nanoTime();
+                Mono<Boolean> observed = telemetry.observe(
+                    Operation.EVALUATION_STAGE,
+                    DiagnosticContext.run(
+                        job.leaseToken(),
+                        job.runId(),
+                        job.projectId(),
+                        job.profileVersion(),
+                        telemetryStage(job.runStatus())
+                    ),
+                    processWithHeartbeat(job, startedNanos)
+                );
+                return observed.onErrorResume(error -> handleFailure(
+                    job,
+                    error,
+                    startedNanos
+                ));
+            })
+            .defaultIfEmpty(false)
+            .flatMap(processed -> refreshQueueDepth()
+                .thenReturn(processed));
     }
 
     private Mono<Boolean> processWithHeartbeat(
-            ClaimedJob job,
-            long startedNanos
+        ClaimedJob job,
+        long startedNanos
     ) {
         return leaseRunner.run(
-                        WorkerKind.EVALUATION,
-                        properties.leaseDuration(),
-                        () -> jobs.renewLease(
-                                job,
-                                clock.instant(),
-                                properties.leaseDuration()
-                        ),
-                        () -> stages.process(job)
-                )
-                .flatMap(outcome -> completeStage(
-                        job,
-                        outcome,
-                        startedNanos
-                ));
+                WorkerKind.EVALUATION,
+                properties.leaseDuration(),
+                () -> jobs.renewLease(
+                    job,
+                    clock.instant(),
+                    properties.leaseDuration()
+                ),
+                () -> stages.process(job)
+            )
+            .flatMap(outcome -> completeStage(
+                job,
+                outcome,
+                startedNanos
+            ));
     }
 
     private Mono<Boolean> completeStage(
-            ClaimedJob job,
-            FenceOutcome<StageOutcome> outcome,
-            long startedNanos
+        ClaimedJob job,
+        FenceOutcome<StageOutcome> outcome,
+        long startedNanos
     ) {
         if (outcome.status() == FenceStatus.LEASE_LOST) {
             return Mono.error(leaseLost());
@@ -256,28 +246,28 @@ public final class PushEvaluationWorker {
         }
         StageOutcome stageOutcome = outcome.value();
         RunStatus nextStatus = stateMachine.next(
-                job.runStatus(),
-                Event.STAGE_SUCCEEDED
+            job.runStatus(),
+            Event.STAGE_SUCCEEDED
         );
         Instant completedAt = clock.instant();
         return jobs.advance(
-                job,
-                stageOutcome,
-                nextStatus,
-                completedAt
+            job,
+            stageOutcome,
+            nextStatus,
+            completedAt
         ).flatMap(advanced -> {
             if (!advanced) {
                 return Mono.just(false);
             }
             return databaseTimeOr(completedAt)
-                    .doOnNext(databaseCompletedAt -> recordStageSuccess(
-                            job,
-                            stageOutcome,
-                            nextStatus,
-                            databaseCompletedAt,
-                            startedNanos
-                    ))
-                    .thenReturn(true);
+                .doOnNext(databaseCompletedAt -> recordStageSuccess(
+                    job,
+                    stageOutcome,
+                    nextStatus,
+                    databaseCompletedAt,
+                    startedNanos
+                ))
+                .thenReturn(true);
         });
     }
 
@@ -294,9 +284,9 @@ public final class PushEvaluationWorker {
     }
 
     private Mono<Boolean> handleFailure(
-            ClaimedJob job,
-            Throwable error,
-            long startedNanos
+        ClaimedJob job,
+        Throwable error,
+        long startedNanos
     ) {
         String failureCode = "STAGE_EXECUTION_FAILED";
         boolean retryable = true;
@@ -306,48 +296,48 @@ public final class PushEvaluationWorker {
         }
         if ("WORKER_LEASE_LOST".equals(failureCode)) {
             metrics.recordEvaluationDuration(
-                    metricStage(job.runStatus()),
-                    OperationStatus.FAILURE,
-                    PushQualityOperationalMetrics.elapsed(startedNanos)
+                metricStage(job.runStatus()),
+                OperationStatus.FAILURE,
+                PushQualityOperationalMetrics.elapsed(startedNanos)
             );
             return Mono.just(false);
         }
         Instant failedAt = clock.instant();
         if (!retryable || job.attemptCount() >= properties.maxAttempts()) {
             return jobs.fail(job, failureCode, failedAt)
-                    .flatMap(failed -> {
-                        if (!failed) {
-                            return Mono.just(false);
-                        }
-                        return databaseTimeOr(failedAt)
-                                .doOnNext(databaseFailedAt -> {
+                .flatMap(failed -> {
+                    if (!failed) {
+                        return Mono.just(false);
+                    }
+                    return databaseTimeOr(failedAt)
+                        .doOnNext(databaseFailedAt -> {
                             metrics.recordEvaluationDuration(
-                                    metricStage(job.runStatus()),
-                                    OperationStatus.FAILURE,
-                                    PushQualityOperationalMetrics.elapsed(
-                                            startedNanos
-                                    )
+                                metricStage(job.runStatus()),
+                                OperationStatus.FAILURE,
+                                PushQualityOperationalMetrics.elapsed(
+                                    startedNanos
+                                )
                             );
                             metrics.recordRunStatus(RunMetricStatus.FAILED);
                             recordOverallDuration(
-                                    job,
-                                    databaseFailedAt,
-                                    OperationStatus.FAILURE
+                                job,
+                                databaseFailedAt,
+                                OperationStatus.FAILURE
                             );
-                                })
-                                .thenReturn(true);
-                    });
+                        })
+                        .thenReturn(true);
+                });
         }
         return jobs.retry(
-                job,
-                failureCode,
-                retryDelay(job.attemptCount())
+            job,
+            failureCode,
+            retryDelay(job.attemptCount())
         ).doOnNext(retried -> {
             if (retried) {
                 metrics.recordEvaluationDuration(
-                        metricStage(job.runStatus()),
-                        OperationStatus.RETRY,
-                        PushQualityOperationalMetrics.elapsed(startedNanos)
+                    metricStage(job.runStatus()),
+                    OperationStatus.RETRY,
+                    PushQualityOperationalMetrics.elapsed(startedNanos)
                 );
             }
         });
@@ -355,8 +345,8 @@ public final class PushEvaluationWorker {
 
     private Mono<Void> refreshQueueDepth() {
         return leaseRunner.observeQueue(
-                WorkerKind.EVALUATION,
-                jobs::queueSnapshot
+            WorkerKind.EVALUATION,
+            jobs::queueSnapshot
         );
     }
 
@@ -367,37 +357,37 @@ public final class PushEvaluationWorker {
                 return Mono.just(fallback);
             }
             return observation
-                    .onErrorReturn(fallback)
-                    .defaultIfEmpty(fallback);
+                .onErrorReturn(fallback)
+                .defaultIfEmpty(fallback);
         });
     }
 
     private void recordStageSuccess(
-            ClaimedJob job,
-            StageOutcome outcome,
-            RunStatus nextStatus,
-            Instant completedAt,
-            long startedNanos
+        ClaimedJob job,
+        StageOutcome outcome,
+        RunStatus nextStatus,
+        Instant completedAt,
+        long startedNanos
     ) {
         metrics.recordEvaluationDuration(
-                metricStage(job.runStatus()),
-                OperationStatus.SUCCESS,
-                PushQualityOperationalMetrics.elapsed(startedNanos)
+            metricStage(job.runStatus()),
+            OperationStatus.SUCCESS,
+            PushQualityOperationalMetrics.elapsed(startedNanos)
         );
         if (job.runStatus() == RunStatus.EVALUATING) {
             metrics.recordRowsProcessed(outcome.processedRows());
             recordFindings(outcome.metadata());
         }
         if (job.runStatus() == RunStatus.AGGREGATING
-                && outcome.verdict() != null) {
+            && outcome.verdict() != null) {
             metrics.recordBatchVerdict(batchVerdict(outcome.verdict()));
         }
         if (nextStatus == RunStatus.COMPLETED) {
             metrics.recordRunStatus(RunMetricStatus.COMPLETED);
             recordOverallDuration(
-                    job,
-                    completedAt,
-                    OperationStatus.SUCCESS
+                job,
+                completedAt,
+                OperationStatus.SUCCESS
             );
         }
     }
@@ -409,8 +399,8 @@ public final class PushEvaluationWorker {
         }
         counts.forEach((rawKey, rawValue) -> {
             if (!(rawKey instanceof String key)
-                    || !(rawValue instanceof Number count)
-                    || count.longValue() <= 0) {
+                || !(rawValue instanceof Number count)
+                || count.longValue() <= 0) {
                 return;
             }
             String[] components = key.split("\\|", -1);
@@ -418,33 +408,33 @@ public final class PushEvaluationWorker {
                 return;
             }
             metrics.recordFinding(
-                    enumValue(
-                            FindingSeverity.class,
-                            components[0],
-                            FindingSeverity.UNKNOWN
-                    ),
-                    enumValue(
-                            RuleFamily.class,
-                            components[1],
-                            RuleFamily.UNKNOWN
-                    ),
-                    count.longValue()
+                enumValue(
+                    FindingSeverity.class,
+                    components[0],
+                    FindingSeverity.UNKNOWN
+                ),
+                enumValue(
+                    RuleFamily.class,
+                    components[1],
+                    RuleFamily.UNKNOWN
+                ),
+                count.longValue()
             );
         });
     }
 
     private void recordOverallDuration(
-            ClaimedJob job,
-            Instant terminalAt,
-            OperationStatus status
+        ClaimedJob job,
+        Instant terminalAt,
+        OperationStatus status
     ) {
         if (job.startedAt() == null || terminalAt.isBefore(job.startedAt())) {
             return;
         }
         metrics.recordEvaluationDuration(
-                EvaluationStage.OVERALL,
-                status,
-                Duration.between(job.startedAt(), terminalAt)
+            EvaluationStage.OVERALL,
+            status,
+            Duration.between(job.startedAt(), terminalAt)
         );
     }
 
@@ -468,16 +458,16 @@ public final class PushEvaluationWorker {
 
     private static BatchVerdict batchVerdict(String value) {
         return enumValue(
-                BatchVerdict.class,
-                value,
-                BatchVerdict.UNKNOWN
+            BatchVerdict.class,
+            value,
+            BatchVerdict.UNKNOWN
         );
     }
 
     private static <T extends Enum<T>> T enumValue(
-            Class<T> type,
-            String value,
-            T fallback
+        Class<T> type,
+        String value,
+        T fallback
     ) {
         try {
             return Enum.valueOf(type, value);
@@ -488,8 +478,8 @@ public final class PushEvaluationWorker {
 
     private Duration retryDelay(int attemptCount) {
         long multiplier = 1L << Math.min(
-                20,
-                Math.max(0, attemptCount - 1)
+            20,
+            Math.max(0, attemptCount - 1)
         );
         Duration delay;
         try {
@@ -498,7 +488,7 @@ public final class PushEvaluationWorker {
             delay = properties.retryMaxDelay();
         }
         return delay.compareTo(properties.retryMaxDelay()) > 0
-                ? properties.retryMaxDelay()
-                : delay;
+            ? properties.retryMaxDelay()
+            : delay;
     }
 }

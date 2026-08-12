@@ -1,24 +1,15 @@
 package com.svedentsov.qa.pushquality.infrastructure;
 
 import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ClaimedJob;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .Completion;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .CreateCommand;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .EvaluationMode;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ReplayQuery;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .Resource;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .RetryCommand;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .RetrySchedule;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
-        .RowEvaluationStatus;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ClaimedJob;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Completion;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.CreateCommand;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluationMode;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ReplayQuery;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.Resource;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.RetryCommand;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.RetrySchedule;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.RowEvaluationStatus;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;

@@ -1,10 +1,8 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .ClusteringProfile;
-import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts
-        .SemanticRow;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.ClusteringProfile;
+import com.svedentsov.qa.pushquality.domain.PushSemanticDuplicateContracts.SemanticRow;
 
 import java.time.Instant;
 import java.util.List;

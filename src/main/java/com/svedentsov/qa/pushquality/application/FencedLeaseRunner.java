@@ -1,11 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application
-        .PushWorkerLeaseMetricsPort.LeaseEvent;
-import com.svedentsov.qa.pushquality.application
-        .PushWorkerLeaseMetricsPort.QueueSnapshot;
-import com.svedentsov.qa.pushquality.application
-        .PushWorkerLeaseMetricsPort.WorkerKind;
+import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.LeaseEvent;
+import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.QueueSnapshot;
+import com.svedentsov.qa.pushquality.application.PushWorkerLeaseMetricsPort.WorkerKind;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -40,10 +37,10 @@ public final class FencedLeaseRunner {
     }
 
     public <T> Mono<FenceOutcome<T>> run(
-            WorkerKind worker,
-            Duration leaseDuration,
-            Supplier<Mono<Boolean>> renewer,
-            Supplier<Mono<T>> processor
+        WorkerKind worker,
+        Duration leaseDuration,
+        Supplier<Mono<Boolean>> renewer,
+        Supplier<Mono<T>> processor
     ) {
         Objects.requireNonNull(worker, "worker");
         Duration lease = positive(leaseDuration, "leaseDuration");
@@ -54,12 +51,12 @@ public final class FencedLeaseRunner {
 
         return Mono.create(sink -> {
             Execution<T> execution = new Execution<>(
-                    worker,
-                    heartbeatEvery,
-                    grace,
-                    renewer,
-                    processor,
-                    sink
+                worker,
+                heartbeatEvery,
+                grace,
+                renewer,
+                processor,
+                sink
             );
             sink.onCancel(execution::cancel);
             execution.start();
@@ -67,8 +64,8 @@ public final class FencedLeaseRunner {
     }
 
     public Mono<Void> observeQueue(
-            WorkerKind worker,
-            Supplier<Mono<QueueSnapshot>> observation
+        WorkerKind worker,
+        Supplier<Mono<QueueSnapshot>> observation
     ) {
         Objects.requireNonNull(worker, "worker");
         Objects.requireNonNull(observation, "observation");
@@ -78,37 +75,37 @@ public final class FencedLeaseRunner {
                 return Mono.empty();
             }
             return source
-                    .doOnNext(snapshot -> metrics.observeQueue(
-                            worker,
-                            snapshot
-                    ))
-                    .onErrorResume(ignored -> Mono.empty())
-                    .then();
+                .doOnNext(snapshot -> metrics.observeQueue(
+                    worker,
+                    snapshot
+                ))
+                .onErrorResume(ignored -> Mono.empty())
+                .then();
         });
     }
 
     public static Duration heartbeatInterval(Duration leaseDuration) {
         Duration interval = positive(
-                leaseDuration,
-                "leaseDuration"
+            leaseDuration,
+            "leaseDuration"
         ).dividedBy(3);
         if (interval.isZero()) {
             interval = Duration.ofMillis(1);
         }
         return interval.compareTo(MAX_HEARTBEAT) > 0
-                ? MAX_HEARTBEAT
-                : interval;
+            ? MAX_HEARTBEAT
+            : interval;
     }
 
     public static Duration cleanupGrace(Duration leaseDuration) {
         Duration lease = positive(leaseDuration, "leaseDuration");
         return lease.compareTo(MAX_CLEANUP_GRACE) > 0
-                ? MAX_CLEANUP_GRACE
-                : lease;
+            ? MAX_CLEANUP_GRACE
+            : lease;
     }
 
     private static <T> Mono<T> requiredProcessor(
-            Supplier<Mono<T>> processor
+        Supplier<Mono<T>> processor
     ) {
         Mono<T> result;
         try {
@@ -117,14 +114,14 @@ public final class FencedLeaseRunner {
             return Mono.error(error);
         }
         return result == null
-                ? Mono.error(new IllegalStateException(
-                        "lease processor returned null"
-                ))
-                : result;
+            ? Mono.error(new IllegalStateException(
+            "lease processor returned null"
+        ))
+            : result;
     }
 
     private static Mono<Boolean> requiredRenewal(
-            Supplier<Mono<Boolean>> renewer
+        Supplier<Mono<Boolean>> renewer
     ) {
         Mono<Boolean> result;
         try {
@@ -133,10 +130,10 @@ public final class FencedLeaseRunner {
             return Mono.error(error);
         }
         return result == null
-                ? Mono.error(new IllegalStateException(
-                        "lease renewer returned null"
-                ))
-                : result.defaultIfEmpty(false);
+            ? Mono.error(new IllegalStateException(
+            "lease renewer returned null"
+        ))
+            : result.defaultIfEmpty(false);
     }
 
     private static Duration positive(Duration value, String name) {
@@ -158,21 +155,21 @@ public final class FencedLeaseRunner {
         private final AtomicBoolean terminal = new AtomicBoolean();
         private final AtomicBoolean leaseLost = new AtomicBoolean();
         private final AtomicReference<Throwable> leaseFailure =
-                new AtomicReference<>();
+            new AtomicReference<>();
         private final AtomicReference<Disposable> processorSubscription =
-                new AtomicReference<>();
+            new AtomicReference<>();
         private final AtomicReference<Disposable> heartbeatSubscription =
-                new AtomicReference<>();
+            new AtomicReference<>();
         private final AtomicReference<Disposable> graceSubscription =
-                new AtomicReference<>();
+            new AtomicReference<>();
 
         private Execution(
-                WorkerKind worker,
-                Duration heartbeatEvery,
-                Duration grace,
-                Supplier<Mono<Boolean>> renewer,
-                Supplier<Mono<T>> processor,
-                MonoSink<FenceOutcome<T>> sink
+            WorkerKind worker,
+            Duration heartbeatEvery,
+            Duration grace,
+            Supplier<Mono<Boolean>> renewer,
+            Supplier<Mono<T>> processor,
+            MonoSink<FenceOutcome<T>> sink
         ) {
             this.worker = worker;
             this.heartbeatEvery = heartbeatEvery;
@@ -184,31 +181,31 @@ public final class FencedLeaseRunner {
 
         private void start() {
             Disposable heartbeat = Flux.interval(
-                            heartbeatEvery,
-                            heartbeatEvery
-                    )
-                    .concatMap(ignored -> requiredRenewal(renewer)
-                            .timeout(heartbeatEvery), 1)
-                    .contextWrite(context -> context.putAll(
-                            sink.contextView()
-                    ))
-                    .subscribe(
-                            this::renewed,
-                            this::renewalError
-                    );
+                    heartbeatEvery,
+                    heartbeatEvery
+                )
+                .concatMap(ignored -> requiredRenewal(renewer)
+                    .timeout(heartbeatEvery), 1)
+                .contextWrite(context -> context.putAll(
+                    sink.contextView()
+                ))
+                .subscribe(
+                    this::renewed,
+                    this::renewalError
+                );
             install(heartbeatSubscription, heartbeat);
             if (terminal.get()) {
                 return;
             }
             Disposable processing = requiredProcessor(processor)
-                    .contextWrite(context -> context.putAll(
-                            sink.contextView()
-                    ))
-                    .subscribe(
-                            this::processorValue,
-                            this::processorError,
-                            this::processorEmpty
-                    );
+                .contextWrite(context -> context.putAll(
+                    sink.contextView()
+                ))
+                .subscribe(
+                    this::processorValue,
+                    this::processorError,
+                    this::processorEmpty
+                );
             install(processorSubscription, processing);
         }
 
@@ -226,11 +223,11 @@ public final class FencedLeaseRunner {
 
         private void processorFinished(FenceOutcome<T> normal) {
             FenceOutcome<T> outcome = leaseLost.get()
-                    ? FenceOutcome.leaseLost(
-                            requiredLeaseFailure(),
-                            false
-                    )
-                    : normal;
+                ? FenceOutcome.leaseLost(
+                requiredLeaseFailure(),
+                false
+            )
+                : normal;
             finish(outcome);
         }
 
@@ -248,17 +245,17 @@ public final class FencedLeaseRunner {
 
         private void loseLease(Throwable failure, LeaseEvent event) {
             if (terminal.get()
-                    || !leaseLost.compareAndSet(false, true)) {
+                || !leaseLost.compareAndSet(false, true)) {
                 return;
             }
             leaseFailure.set(Objects.requireNonNull(failure, "failure"));
             metrics.recordLeaseEvent(worker, event);
             dispose(heartbeatSubscription);
             Disposable timer = Mono.delay(grace)
-                    .contextWrite(context -> context.putAll(
-                            sink.contextView()
-                    ))
-                    .subscribe(ignored -> cleanupTimedOut());
+                .contextWrite(context -> context.putAll(
+                    sink.contextView()
+                ))
+                .subscribe(ignored -> cleanupTimedOut());
             install(graceSubscription, timer);
         }
 
@@ -270,8 +267,8 @@ public final class FencedLeaseRunner {
             dispose(processorSubscription);
             dispose(heartbeatSubscription);
             sink.success(FenceOutcome.leaseLost(
-                    requiredLeaseFailure(),
-                    true
+                requiredLeaseFailure(),
+                true
             ));
         }
 
@@ -300,8 +297,8 @@ public final class FencedLeaseRunner {
         }
 
         private void install(
-                AtomicReference<Disposable> target,
-                Disposable disposable
+            AtomicReference<Disposable> target,
+            Disposable disposable
         ) {
             Disposable previous = target.getAndSet(disposable);
             if (previous != null) {
@@ -328,75 +325,75 @@ public final class FencedLeaseRunner {
     }
 
     public record FenceOutcome<T>(
-            FenceStatus status,
-            T value,
-            Throwable failure,
-            boolean cleanupTimedOut
+        FenceStatus status,
+        T value,
+        Throwable failure,
+        boolean cleanupTimedOut
     ) {
 
         public FenceOutcome {
             Objects.requireNonNull(status, "status");
             if (status == FenceStatus.COMPLETED && value == null) {
                 throw new IllegalArgumentException(
-                        "completed fence outcome requires a value"
+                    "completed fence outcome requires a value"
                 );
             }
             if ((status == FenceStatus.FAILED
-                    || status == FenceStatus.LEASE_LOST)
-                    != (failure != null)) {
+                || status == FenceStatus.LEASE_LOST)
+                != (failure != null)) {
                 throw new IllegalArgumentException(
-                        "fence failure binding is invalid"
+                    "fence failure binding is invalid"
                 );
             }
             if (cleanupTimedOut && status != FenceStatus.LEASE_LOST) {
                 throw new IllegalArgumentException(
-                        "cleanup timeout requires lost lease"
+                    "cleanup timeout requires lost lease"
                 );
             }
         }
 
         public static <T> FenceOutcome<T> completed(T value) {
             return new FenceOutcome<>(
-                    FenceStatus.COMPLETED,
-                    Objects.requireNonNull(value, "value"),
-                    null,
-                    false
+                FenceStatus.COMPLETED,
+                Objects.requireNonNull(value, "value"),
+                null,
+                false
             );
         }
 
         public static <T> FenceOutcome<T> empty() {
             return new FenceOutcome<>(
-                    FenceStatus.EMPTY,
-                    null,
-                    null,
-                    false
+                FenceStatus.EMPTY,
+                null,
+                null,
+                false
             );
         }
 
         public static <T> FenceOutcome<T> failed(Throwable failure) {
             return new FenceOutcome<>(
-                    FenceStatus.FAILED,
-                    null,
-                    Objects.requireNonNull(failure, "failure"),
-                    false
+                FenceStatus.FAILED,
+                null,
+                Objects.requireNonNull(failure, "failure"),
+                false
             );
         }
 
         public static <T> FenceOutcome<T> leaseLost(
-                Throwable failure,
-                boolean cleanupTimedOut
+            Throwable failure,
+            boolean cleanupTimedOut
         ) {
             return new FenceOutcome<>(
-                    FenceStatus.LEASE_LOST,
-                    null,
-                    Objects.requireNonNull(failure, "failure"),
-                    cleanupTimedOut
+                FenceStatus.LEASE_LOST,
+                null,
+                Objects.requireNonNull(failure, "failure"),
+                cleanupTimedOut
             );
         }
     }
 
     public static final class LeaseLostException
-            extends RuntimeException {
+        extends RuntimeException {
 
         public LeaseLostException() {
             super("worker lease was lost");

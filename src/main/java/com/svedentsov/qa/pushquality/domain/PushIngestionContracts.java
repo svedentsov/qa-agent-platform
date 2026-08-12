@@ -2,8 +2,7 @@ package com.svedentsov.qa.pushquality.domain;
 
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ColumnMapping;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.RunType;
-import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts
-        .SelectedCorrection;
+import com.svedentsov.qa.pushquality.domain.PushCorrectedRunContracts.SelectedCorrection;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -28,19 +27,19 @@ public final class PushIngestionContracts {
     }
 
     public record IngestionContext(
-            UUID runId,
-            UUID projectId,
-            UUID rootRunId,
-            RunType runType,
-            String ownerId,
-            String sourceArtifactUri,
-            ColumnMapping columnMapping,
-            int expectedRows,
-            int profileVersion,
-            String configFingerprint,
-            Instant startedAt,
-            SelectedCorrection selectedCorrection,
-            String profileSchemaVersion
+        UUID runId,
+        UUID projectId,
+        UUID rootRunId,
+        RunType runType,
+        String ownerId,
+        String sourceArtifactUri,
+        ColumnMapping columnMapping,
+        int expectedRows,
+        int profileVersion,
+        String configFingerprint,
+        Instant startedAt,
+        SelectedCorrection selectedCorrection,
+        String profileSchemaVersion
     ) {
 
         public IngestionContext {
@@ -63,118 +62,118 @@ public final class PushIngestionContracts {
             }
             Objects.requireNonNull(startedAt, "startedAt");
             profileSchemaVersion = profileSchemaVersion == null
-                    ? PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
-                    : profileSchemaVersion.trim();
+                ? PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
+                : profileSchemaVersion.trim();
             PushEvaluationProfileSchemaCatalog.require(profileSchemaVersion);
             if ((runType == RunType.ROW_CORRECTION)
-                    != (selectedCorrection != null)) {
+                != (selectedCorrection != null)) {
                 throw new IllegalArgumentException(
-                        "corrected run ingestion requires one selected correction"
+                    "corrected run ingestion requires one selected correction"
                 );
             }
         }
 
         public IngestionContext(
-                UUID runId,
-                UUID projectId,
-                UUID rootRunId,
-                RunType runType,
-                String ownerId,
-                String sourceArtifactUri,
-                ColumnMapping columnMapping,
-                int expectedRows,
-                int profileVersion,
-                String configFingerprint,
-                Instant startedAt,
-                SelectedCorrection selectedCorrection
+            UUID runId,
+            UUID projectId,
+            UUID rootRunId,
+            RunType runType,
+            String ownerId,
+            String sourceArtifactUri,
+            ColumnMapping columnMapping,
+            int expectedRows,
+            int profileVersion,
+            String configFingerprint,
+            Instant startedAt,
+            SelectedCorrection selectedCorrection
         ) {
             this(
-                    runId,
-                    projectId,
-                    rootRunId,
-                    runType,
-                    ownerId,
-                    sourceArtifactUri,
-                    columnMapping,
-                    expectedRows,
-                    profileVersion,
-                    configFingerprint,
-                    startedAt,
-                    selectedCorrection,
-                    PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
+                runId,
+                projectId,
+                rootRunId,
+                runType,
+                ownerId,
+                sourceArtifactUri,
+                columnMapping,
+                expectedRows,
+                profileVersion,
+                configFingerprint,
+                startedAt,
+                selectedCorrection,
+                PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
             );
         }
 
         public IngestionContext(
-                UUID runId,
-                UUID projectId,
-                UUID rootRunId,
-                RunType runType,
-                String ownerId,
-                String sourceArtifactUri,
-                ColumnMapping columnMapping,
-                int expectedRows,
-                int profileVersion,
-                String configFingerprint,
-                Instant startedAt
+            UUID runId,
+            UUID projectId,
+            UUID rootRunId,
+            RunType runType,
+            String ownerId,
+            String sourceArtifactUri,
+            ColumnMapping columnMapping,
+            int expectedRows,
+            int profileVersion,
+            String configFingerprint,
+            Instant startedAt
         ) {
             this(
-                    runId,
-                    projectId,
-                    rootRunId,
-                    runType,
-                    ownerId,
-                    sourceArtifactUri,
-                    columnMapping,
-                    expectedRows,
-                    profileVersion,
-                    configFingerprint,
-                    startedAt,
-                    null,
-                    PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
+                runId,
+                projectId,
+                rootRunId,
+                runType,
+                ownerId,
+                sourceArtifactUri,
+                columnMapping,
+                expectedRows,
+                profileVersion,
+                configFingerprint,
+                startedAt,
+                null,
+                PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
             );
         }
 
         public IngestionContext(
-                UUID runId,
-                UUID projectId,
-                String ownerId,
-                String sourceArtifactUri,
-                ColumnMapping columnMapping,
-                int expectedRows,
-                int profileVersion,
-                String configFingerprint,
-                Instant startedAt
+            UUID runId,
+            UUID projectId,
+            String ownerId,
+            String sourceArtifactUri,
+            ColumnMapping columnMapping,
+            int expectedRows,
+            int profileVersion,
+            String configFingerprint,
+            Instant startedAt
         ) {
             this(
-                    runId,
-                    projectId,
-                    runId,
-                    RunType.INITIAL,
-                    ownerId,
-                    sourceArtifactUri,
-                    columnMapping,
-                    expectedRows,
-                    profileVersion,
-                    configFingerprint,
-                    startedAt,
-                    null,
-                    PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
+                runId,
+                projectId,
+                runId,
+                RunType.INITIAL,
+                ownerId,
+                sourceArtifactUri,
+                columnMapping,
+                expectedRows,
+                profileVersion,
+                configFingerprint,
+                startedAt,
+                null,
+                PushProfileCatalogContracts.PROFILE_SCHEMA_VERSION
             );
         }
     }
 
     public record IngestedRow(
-            UUID rowId,
-            UUID originRowId,
-            UUID contentRevisionId,
-            int rowNumber,
-            String userIdHmac,
-            String contentHash,
-            String encryptedContentLocator,
-            String createdBy,
-            Instant createdAt,
-            Instant retentionDeadline
+        UUID rowId,
+        UUID originRowId,
+        UUID contentRevisionId,
+        int rowNumber,
+        String userIdHmac,
+        String contentHash,
+        String encryptedContentLocator,
+        String createdBy,
+        Instant createdAt,
+        Instant retentionDeadline
     ) {
 
         public IngestedRow {
@@ -194,7 +193,7 @@ public final class PushIngestionContracts {
             }
             Objects.requireNonNull(createdAt, "createdAt");
             if (retentionDeadline != null
-                    && retentionDeadline.isBefore(createdAt)) {
+                && retentionDeadline.isBefore(createdAt)) {
                 throw new IllegalArgumentException("retention deadline precedes creation");
             }
         }

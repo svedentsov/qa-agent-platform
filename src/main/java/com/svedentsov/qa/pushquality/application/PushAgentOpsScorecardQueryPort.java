@@ -1,7 +1,6 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.domain.PushAgentOpsScorecardContracts
-        .Scorecard;
+import com.svedentsov.qa.pushquality.domain.PushAgentOpsScorecardContracts.Scorecard;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;

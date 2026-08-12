@@ -1,54 +1,30 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application
-        .PushConfigurableEvaluatorExecutionService.EvaluationResult;
-import com.svedentsov.qa.pushquality.application
-        .PushConfigurableEvaluatorSelector.Selection;
-import com.svedentsov.qa.pushquality.application
-        .PushConfigurableEvaluatorExecutionContext.EvaluationCommand;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticOllamaCapabilityProbe.CapabilityDecision;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticOllamaCapabilityProbe.ProbeMismatch;
-import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts
-        .RuleFinding;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts
-        .ProfileRuntimeSnapshot;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
-        .EvaluatorPromptLineage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
-        .Publication;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
-        .SemanticAuthority;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
-        .SemanticEvaluation;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
-        .SemanticFamilyObservation;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts
-        .SemanticFamilyStatus;
-import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts
-        .SemanticState;
-import com.svedentsov.qa.pushquality.domain.PushIngestionContracts
-        .NormalizedContent;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .CacheStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .SemanticCachePolicy;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .ClaimedJob;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .EvaluatorResultEnvelope;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .EvaluatorResultStatus;
-import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts
-        .SemanticCompletion;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ReferenceEvidence;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticContentItem;
+import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorExecutionService.EvaluationResult;
+import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorSelector.Selection;
+import com.svedentsov.qa.pushquality.application.PushConfigurableEvaluatorExecutionContext.EvaluationCommand;
+import com.svedentsov.qa.pushquality.application.PushSemanticOllamaCapabilityProbe.CapabilityDecision;
+import com.svedentsov.qa.pushquality.application.PushSemanticOllamaCapabilityProbe.ProbeMismatch;
+import com.svedentsov.qa.pushquality.domain.PushDeterministicRuleContracts.RuleFinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.ProfileRuntimeSnapshot;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorPromptLineage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.Publication;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SemanticAuthority;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SemanticEvaluation;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SemanticFamilyObservation;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.SemanticFamilyStatus;
+import com.svedentsov.qa.pushquality.domain.PushEvaluationQueryContracts.SemanticState;
+import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.SemanticCachePolicy;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.ClaimedJob;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultEnvelope;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.EvaluatorResultStatus;
+import com.svedentsov.qa.pushquality.domain.PushRowEvaluationContracts.SemanticCompletion;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ReferenceEvidence;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -60,9 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain
-        .PushSemanticRubricContracts.SemanticTaskType
-        .CONFIGURABLE_EVALUATOR_EXECUTE;
+import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
 
 /**
  * Executes the exact evaluator versions frozen in a published profile.

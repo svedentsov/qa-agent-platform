@@ -6,6 +6,8 @@ import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort
         .ScoreAggregate;
 import com.svedentsov.qa.pushquality.application.PushScoreExplanationPort
         .SemanticAttemptBinding;
+import com.svedentsov.qa.pushquality.application
+        .PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
 import com.svedentsov.qa.pushquality.application.port.evaluation
         .PushRunRepositoryPort;
 import com.svedentsov.qa.pushquality.domain.PushEvaluationContracts.Run;
@@ -242,10 +244,17 @@ class PushScoreExplanationServiceTest {
                 new PushSemanticOutputSchemaRegistry()
         );
         var prompts = new PushSemanticPromptEnvelopeFactory(contracts);
+        String storedPrompt = "Точный сохранённый промпт проверки.";
+        ProfileTaskInstruction instruction = new ProfileTaskInstruction(
+                SemanticTaskType.CLAIM_EXTRACT,
+                versions.promptVersion(),
+                storedPrompt,
+                versions.promptDigest()
+        );
         var actualRequest = new PushSemanticProviderRequestFactory(
                 prompts,
                 new PushSemanticLlmRequestSecurityGuard(contracts, prompts)
-        ).create(ATTEMPT_ID, input);
+        ).create(ATTEMPT_ID, input, instruction);
         PushSemanticBatchAccess access = mock(
                 PushSemanticBatchAccess.class
         );
@@ -287,13 +296,17 @@ class PushScoreExplanationServiceTest {
                 .thenReturn(Mono.just(access));
         when(fixture.batchReader.read(access)).thenReturn(Mono.just(batch));
         when(fixture.promptMaterials.resolveOptional(access, batch))
-                .thenReturn(Mono.just(Optional.empty()));
+                .thenReturn(Mono.just(Optional.of(instruction)));
         when(fixture.requestFactory.canReconstructExactRequest(
                 versions,
                 SemanticTaskType.CLAIM_EXTRACT,
-                null
+                instruction
         )).thenReturn(false);
-        when(fixture.requestFactory.create(ATTEMPT_ID, input, null))
+        when(fixture.requestFactory.create(
+                ATTEMPT_ID,
+                input,
+                instruction
+        ))
                 .thenReturn(actualRequest);
         when(fixture.llmExchanges.find(
                 PROJECT_ID,

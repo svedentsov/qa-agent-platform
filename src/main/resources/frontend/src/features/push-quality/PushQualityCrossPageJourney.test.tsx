@@ -6,6 +6,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
+import { useUserStore } from '../../state/useUserStore';
 import * as pushApi from './api';
 import { PushPersonalizationLabPage } from './PushPersonalizationLabPage';
 import {
@@ -41,6 +42,19 @@ beforeEach(() => {
     `/ai-agent-testing/push-quality/references?projectId=${projectId}`,
   );
   useTestCasesStore.getState().setSelectedProjectId(projectId);
+  useUserStore.setState({
+    user: {
+      id: 'admin',
+      name: 'Admin',
+      email: 'admin@example.test',
+      initials: 'AD',
+      roles: ['ADMIN'],
+      permissions: ['PUSH_QUALITY_PROMPT_EDIT'],
+    },
+    status: 'authenticated',
+    authIssue: null,
+    isAuthenticated: true,
+  });
   vi.mocked(pushApi.listPushEvaluationProjects).mockResolvedValue([{
     id: projectId,
     name: 'Push project',
@@ -88,6 +102,18 @@ afterEach(() => {
 });
 
 describe('Push Quality cross-page async journey', () => {
+  it('открывает шаблоны проверок как вкладку Push Quality и сохраняет проект', async () => {
+    renderPushQualityTest(<PushReferenceSnapshotsPage />);
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Шаблоны проверок' }));
+
+    await waitFor(() => expect(window.location.pathname).toBe(
+      '/ai-agent-testing/push-quality/templates',
+    ));
+    expect(new URLSearchParams(window.location.search).get('projectId'))
+      .toBe(projectId);
+  });
+
   it('preserves project routing and never turns rejected resources into empty results', async () => {
     const client = createPushQualityTestClient();
     const view = renderPushQualityTest(

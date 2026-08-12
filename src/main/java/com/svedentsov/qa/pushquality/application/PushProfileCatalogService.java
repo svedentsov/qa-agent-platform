@@ -2,24 +2,18 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ProfileCapabilities;
-import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts
-        .ProfileCatalog;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ProfileCapabilities;
+import com.svedentsov.qa.pushquality.domain.PushProfileCatalogContracts.ProfileCatalog;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_PROFILE_EDIT;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_PROFILE_PUBLISH;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_PROFILE_READ;
-import static com.svedentsov.qa.iam.domain.IamPermissionCatalog
-        .PUSH_QUALITY_DICTIONARY_EDIT;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_EDIT;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_PUBLISH;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_PROFILE_READ;
+import static com.svedentsov.qa.iam.domain.IamPermissionCatalog.PUSH_QUALITY_DICTIONARY_EDIT;
 
 /** Authorized, side-effect-free query service for the V1 profile catalog. */
 @Service

@@ -1,13 +1,9 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
-        .FailureDetails;
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
-        .Result;
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
-        .SuccessDetails;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .CacheStatus;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.FailureDetails;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.Result;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.SuccessDetails;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
 import org.springframework.stereotype.Component;
 
 /** Maps the typed agent boundary into one durable stage receipt contract. */

@@ -1,13 +1,9 @@
 package com.svedentsov.qa.pushquality.api;
 
-import com.svedentsov.qa.pushquality.application
-        .PushAuditTransportVersionService;
-import com.svedentsov.qa.pushquality.application
-        .PushScoreExplanationService;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
-        .ScoreExplanation;
-import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts
-        .SemanticExchange;
+import com.svedentsov.qa.pushquality.application.PushAuditTransportVersionService;
+import com.svedentsov.qa.pushquality.application.PushScoreExplanationService;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.ScoreExplanation;
+import com.svedentsov.qa.pushquality.domain.PushScoreExplanationContracts.SemanticExchange;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;
@@ -22,8 +18,7 @@ import reactor.core.publisher.Mono;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.application
-        .PushAuditTransportVersionService.ApiVersion.V1;
+import static com.svedentsov.qa.pushquality.application.PushAuditTransportVersionService.ApiVersion.V1;
 
 /** V1 score arithmetic and explicitly authorized private LLM trace reads. */
 @RestController

@@ -1,13 +1,9 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt
-        .AttemptStatus;
-import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt
-        .FailureReason;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .ContentTaskInput;
-import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
-        .SemanticTaskInput;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt.AttemptStatus;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt.FailureReason;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ContentTaskInput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticTaskInput;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;

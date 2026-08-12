@@ -1,25 +1,15 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticCircuitBreaker
-        .CircuitKey;
-import com.svedentsov.qa.pushquality.application.PushSemanticCircuitBreaker
-        .CircuitPermit;
-import com.svedentsov.qa.pushquality.application.PushSemanticCircuitBreaker
-        .PermitOutcome;
-import com.svedentsov.qa.pushquality.application.PushSemanticRetryPolicy
-        .RetryDecision;
-import com.svedentsov.qa.pushquality.application.SemanticBudgetLedgerPort
-        .BudgetRejection;
-import com.svedentsov.qa.pushquality.application.SemanticBudgetLedgerPort
-        .ReservationCommand;
-import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt
-        .AttemptStatus;
-import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt
-        .FailureReason;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .BudgetType;
-import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort
-        .OperationStatus;
+import com.svedentsov.qa.pushquality.application.PushSemanticCircuitBreaker.CircuitKey;
+import com.svedentsov.qa.pushquality.application.PushSemanticCircuitBreaker.CircuitPermit;
+import com.svedentsov.qa.pushquality.application.PushSemanticCircuitBreaker.PermitOutcome;
+import com.svedentsov.qa.pushquality.application.PushSemanticRetryPolicy.RetryDecision;
+import com.svedentsov.qa.pushquality.application.SemanticBudgetLedgerPort.BudgetRejection;
+import com.svedentsov.qa.pushquality.application.SemanticBudgetLedgerPort.ReservationCommand;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt.AttemptStatus;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt.FailureReason;
+import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.BudgetType;
+import com.svedentsov.qa.pushquality.application.PushQualityMetricsPort.OperationStatus;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 

@@ -77,6 +77,26 @@ class PushProfilePublicationCompilerTest {
     }
 
     @Test
+    void publicationSnapshotRemainsValidAfterDatabaseJsonRoundTrip()
+            throws Exception {
+        var publication = compiler.compile(
+                validDraft(),
+                Map.of(CODE, exactBinding())
+        );
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+
+        var restored = mapper.readValue(
+                mapper.writeValueAsBytes(publication),
+                com.svedentsov.qa.pushquality.domain
+                        .PushProfilePublicationContracts
+                        .PublicationSnapshot.class
+        );
+
+        assertThat(restored).isEqualTo(publication);
+        assertThat(compiler.valid(restored)).isTrue();
+    }
+
+    @Test
     void rejectsVersionThatDoesNotCarryItsStoredDefinitionIdentity() {
         EvaluatorVersionBinding incomplete = new EvaluatorVersionBinding(
                 VERSION_ID,

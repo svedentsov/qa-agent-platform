@@ -1,21 +1,13 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker
-        .Command;
-import com.svedentsov.qa.pushquality.application.PushSemanticCircuitBreaker
-        .CircuitKey;
-import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt
-        .AttemptStatus;
-import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt
-        .FailureReason;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticStageRuntimeCoordinator.StartDecision;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticStageRuntimeCoordinator.StartDisposition;
-import com.svedentsov.qa.pushquality.application
-        .PushSemanticStageRuntimeCoordinator.StartedAttempt;
-import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner
-        .PlannedCall;
+import com.svedentsov.qa.pushquality.application.PushSemanticAgentInvoker.Command;
+import com.svedentsov.qa.pushquality.application.PushSemanticCircuitBreaker.CircuitKey;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt.AttemptStatus;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageAttempt.FailureReason;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageRuntimeCoordinator.StartDecision;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageRuntimeCoordinator.StartDisposition;
+import com.svedentsov.qa.pushquality.application.PushSemanticStageRuntimeCoordinator.StartedAttempt;
+import com.svedentsov.qa.pushquality.application.PushSemanticStagePlanner.PlannedCall;
 import com.svedentsov.qa.pushquality.domain.PushStableIds;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -361,14 +353,6 @@ public final class PushSemanticStageAttemptExecutor {
                 .EvaluationCommand configurable) {
             return PushConfigurableEvaluatorExecutionContext.validAccess(
                     configurable,
-                    call,
-                    access
-            );
-        }
-        if (evaluation instanceof PushRowSemanticInitialEvaluationService
-                .EvaluationCommand legacy) {
-            return PushRowSemanticInitialEvaluationService.validAccess(
-                    legacy,
                     call,
                     access
             );

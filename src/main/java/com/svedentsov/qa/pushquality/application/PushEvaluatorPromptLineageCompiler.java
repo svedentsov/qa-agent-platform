@@ -1,19 +1,12 @@
 package com.svedentsov.qa.pushquality.application;
 
-import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptMaterialResolver
-        .ResolvedEvaluatorPrompt;
-import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory
-        .ProfileTaskInstruction;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
-        .EvaluatorBinding;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
-        .Publication;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
-        .EvaluatorPromptLineage;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ExecutionMechanism;
-import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
-        .ModelConfiguration;
+import com.svedentsov.qa.pushquality.application.PushEvaluatorPromptMaterialResolver.ResolvedEvaluatorPrompt;
+import com.svedentsov.qa.pushquality.application.PushSemanticPromptEnvelopeFactory.ProfileTaskInstruction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.Publication;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorPromptLineage;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ModelConfiguration;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -23,8 +16,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
+import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE;
 
 /**
  * Materializes the raw prompt only from evaluator-owned versions and freezes a
@@ -38,18 +30,20 @@ public final class PushEvaluatorPromptLineageCompiler {
 
     @org.springframework.beans.factory.annotation.Autowired
     public PushEvaluatorPromptLineageCompiler(
-            PushEvaluatorPromptMaterialResolver prompts
+        PushEvaluatorPromptMaterialResolver prompts
     ) {
         this.prompts = Objects.requireNonNull(prompts, "prompts");
     }
 
-    /** Captures the exact prompt material identity for a publication. */
+    /**
+     * Captures the exact prompt material identity for a publication.
+     */
     public Mono<EvaluatorPromptLineage> capture(
-            UUID projectId,
-            List<EvaluatorBinding> bindings
+        UUID projectId,
+        List<EvaluatorBinding> bindings
     ) {
         return compile(projectId, bindings)
-                .map(Compiled::lineage);
+            .map(Compiled::lineage);
     }
 
     /**
@@ -58,53 +52,53 @@ public final class PushEvaluatorPromptLineageCompiler {
      * inherits the prompt or model settings of another evaluator.
      */
     public Mono<ProfileTaskInstruction> resolveEvaluator(
-            UUID projectId,
-            Publication publication,
-            String evaluatorCode
+        UUID projectId,
+        Publication publication,
+        String evaluatorCode
     ) {
         Publication required = Objects.requireNonNull(
-                publication,
-                "publication"
+            publication,
+            "publication"
         );
         String code = Objects.requireNonNull(
-                evaluatorCode,
-                "evaluatorCode"
+            evaluatorCode,
+            "evaluatorCode"
         ).trim().toUpperCase(java.util.Locale.ROOT);
         EvaluatorPromptLineage expected = required
-                .runtimeConfiguration() == null
-                ? null
-                : required.runtimeConfiguration()
-                .evaluatorPromptLineage();
+            .runtimeConfiguration() == null
+            ? null
+            : required.runtimeConfiguration()
+            .evaluatorPromptLineage();
         if (expected == null) {
             return Mono.error(new IllegalStateException(
-                    "Evaluator prompt lineage is unavailable"
+                "Evaluator prompt lineage is unavailable"
             ));
         }
         return compile(projectId, required.bindings())
-                .flatMap(compiled -> {
-                    if (!expected.equals(compiled.lineage())) {
-                        return Mono.error(new IllegalStateException(
-                                "Evaluator prompt lineage changed"
-                        ));
-                    }
-                    return compiled.resolved().stream()
-                            .filter(value -> value.binding().evaluatorCode()
-                                    .equals(code))
-                            .findFirst()
-                            .map(PushEvaluatorPromptLineageCompiler
-                                    ::mappedInstruction)
-                            .map(Mono::just)
-                            .orElseGet(() -> Mono.error(
-                                    new IllegalStateException(
-                                            "Exact evaluator prompt is unavailable"
-                                    )
-                            ));
-                });
+            .flatMap(compiled -> {
+                if (!expected.equals(compiled.lineage())) {
+                    return Mono.error(new IllegalStateException(
+                        "Evaluator prompt lineage changed"
+                    ));
+                }
+                return compiled.resolved().stream()
+                    .filter(value -> value.binding().evaluatorCode()
+                        .equals(code))
+                    .findFirst()
+                    .map(PushEvaluatorPromptLineageCompiler
+                        ::mappedInstruction)
+                    .map(Mono::just)
+                    .orElseGet(() -> Mono.error(
+                        new IllegalStateException(
+                            "Exact evaluator prompt is unavailable"
+                        )
+                    ));
+            });
     }
 
     private Mono<Compiled> compile(
-            UUID projectId,
-            List<EvaluatorBinding> bindings
+        UUID projectId,
+        List<EvaluatorBinding> bindings
     ) {
         UUID project = Objects.requireNonNull(projectId, "projectId");
         List<EvaluatorBinding> configurable = configurableBindings(bindings);
@@ -112,57 +106,57 @@ public final class PushEvaluatorPromptLineageCompiler {
             return Mono.empty();
         }
         return Flux.fromIterable(configurable)
-                .concatMap(binding -> prompts.resolve(
-                                project,
-                                binding.evaluatorCode(),
-                                binding.evaluatorVersionId()
-                        )
-                        .map(resolved -> new ResolvedBinding(
-                                binding,
-                                exact(binding, resolved)
-                        )))
-                .collectList()
-                .map(resolved -> {
-                    List<ResolvedBinding> modelBacked = resolved.stream()
-                            .filter(value -> value.prompt()
-                                    .runtimeConfiguration().mechanism()
-                                    == ExecutionMechanism.LLM)
-                            .toList();
-                    if (modelBacked.isEmpty()) {
-                        return new Compiled(
-                                EvaluatorPromptLineage.noSemanticMaterial(
-                                        configurable
-                                ),
-                                List.of()
-                        );
-                    }
-                    return compiled(configurable, modelBacked);
-                });
+            .concatMap(binding -> prompts.resolve(
+                    project,
+                    binding.evaluatorCode(),
+                    binding.evaluatorVersionId()
+                )
+                .map(resolved -> new ResolvedBinding(
+                    binding,
+                    exact(binding, resolved)
+                )))
+            .collectList()
+            .map(resolved -> {
+                List<ResolvedBinding> modelBacked = resolved.stream()
+                    .filter(value -> value.prompt()
+                        .runtimeConfiguration().mechanism()
+                        == ExecutionMechanism.LLM)
+                    .toList();
+                if (modelBacked.isEmpty()) {
+                    return new Compiled(
+                        EvaluatorPromptLineage.noSemanticMaterial(
+                            configurable
+                        ),
+                        List.of()
+                    );
+                }
+                return compiled(configurable, modelBacked);
+            });
     }
 
     private static List<EvaluatorBinding> configurableBindings(
-            List<EvaluatorBinding> bindings
+        List<EvaluatorBinding> bindings
     ) {
         return List.copyOf(Objects.requireNonNull(bindings, "bindings"))
-                .stream()
-                .filter(binding -> binding.taskType()
-                        == CONFIGURABLE_EVALUATOR_EXECUTE)
-                .sorted(Comparator.comparing(EvaluatorBinding::evaluatorCode))
-                .toList();
+            .stream()
+            .filter(binding -> binding.taskType()
+                == CONFIGURABLE_EVALUATOR_EXECUTE)
+            .sorted(Comparator.comparing(EvaluatorBinding::evaluatorCode))
+            .toList();
     }
 
     private static ResolvedEvaluatorPrompt exact(
-            EvaluatorBinding binding,
-            ResolvedEvaluatorPrompt resolved
+        EvaluatorBinding binding,
+        ResolvedEvaluatorPrompt resolved
     ) {
         ResolvedEvaluatorPrompt value = Objects.requireNonNull(
-                resolved,
-                "resolved"
+            resolved,
+            "resolved"
         );
         if (!binding.evaluatorCode().equals(value.evaluatorCode())
-                || !binding.evaluatorVersionId().equals(
-                value.evaluatorVersionId())
-                || binding.evaluatorVersion() != value.evaluatorVersion()) {
+            || !binding.evaluatorVersionId().equals(
+            value.evaluatorVersionId())
+            || binding.evaluatorVersion() != value.evaluatorVersion()) {
             throw new IllegalStateException(
                 "Evaluator prompt version changed"
             );
@@ -171,18 +165,18 @@ public final class PushEvaluatorPromptLineageCompiler {
     }
 
     private static Compiled compiled(
-            List<EvaluatorBinding> bindings,
-            List<ResolvedBinding> resolved
+        List<EvaluatorBinding> bindings,
+        List<ResolvedBinding> resolved
     ) {
         String lineageDigest = lineageDigest(resolved);
         EvaluatorPromptLineage lineage =
-                EvaluatorPromptLineage.materialized(
-                        bindings,
-                        lineageDigest
-                );
+            EvaluatorPromptLineage.materialized(
+                bindings,
+                lineageDigest
+            );
         return new Compiled(
-                lineage,
-                resolved
+            lineage,
+            resolved
         );
     }
 
@@ -191,33 +185,33 @@ public final class PushEvaluatorPromptLineageCompiler {
             return prompts.getFirst().prompt().promptDigest();
         }
         String canonical = prompts.stream()
-                .map(value -> {
-                    ProfileTaskInstruction instruction = mappedInstruction(
-                            value
-                    );
-                    ModelConfiguration model = instruction
-                            .modelConfiguration();
-                    return value.binding().evaluatorCode() + '\n'
-                            + value.binding().evaluatorVersionId() + '\n'
-                            + value.binding().evaluatorVersion() + '\n'
-                            + value.prompt().promptDigest() + '\n'
-                            + instruction.promptDigest() + '\n'
-                            + model.temperature().toPlainString() + '\n'
-                            + model.maxOutputTokens();
-                })
-                .collect(java.util.stream.Collectors.joining("\n---\n"));
+            .map(value -> {
+                ProfileTaskInstruction instruction = mappedInstruction(
+                    value
+                );
+                ModelConfiguration model = instruction
+                    .modelConfiguration();
+                return value.binding().evaluatorCode() + '\n'
+                    + value.binding().evaluatorVersionId() + '\n'
+                    + value.binding().evaluatorVersion() + '\n'
+                    + value.prompt().promptDigest() + '\n'
+                    + instruction.promptDigest() + '\n'
+                    + model.temperature().toPlainString() + '\n'
+                    + model.maxOutputTokens();
+            })
+            .collect(java.util.stream.Collectors.joining("\n---\n"));
         return PushSemanticPromptEnvelopeFactory.rawSha256(canonical);
     }
 
     private static ProfileTaskInstruction mappedInstruction(
-            ResolvedBinding resolved
+        ResolvedBinding resolved
     ) {
         return resolved.prompt().instruction();
     }
 
     private record Compiled(
-            EvaluatorPromptLineage lineage,
-            List<ResolvedBinding> resolved
+        EvaluatorPromptLineage lineage,
+        List<ResolvedBinding> resolved
     ) {
         private Compiled {
             resolved = List.copyOf(resolved);
@@ -225,8 +219,8 @@ public final class PushEvaluatorPromptLineageCompiler {
     }
 
     private record ResolvedBinding(
-            EvaluatorBinding binding,
-            ResolvedEvaluatorPrompt prompt
+        EvaluatorBinding binding,
+        ResolvedEvaluatorPrompt prompt
     ) {
     }
 }

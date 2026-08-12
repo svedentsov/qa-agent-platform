@@ -2,16 +2,11 @@ package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.svedentsov.qa.pushquality.domain.PushIngestionContracts
-        .NormalizedContent;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .ContentProjection;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .DetailContentVisibility;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .FindingDetail;
-import com.svedentsov.qa.pushquality.domain.PushSourceRowSummaryContracts
-        .ContentField;
+import com.svedentsov.qa.pushquality.domain.PushIngestionContracts.NormalizedContent;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.ContentProjection;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.DetailContentVisibility;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.FindingDetail;
+import com.svedentsov.qa.pushquality.domain.PushSourceRowSummaryContracts.ContentField;
 
 import java.util.EnumSet;
 import java.util.List;

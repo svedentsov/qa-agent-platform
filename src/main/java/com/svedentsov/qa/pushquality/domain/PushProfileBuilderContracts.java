@@ -1,12 +1,9 @@
 package com.svedentsov.qa.pushquality.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptProtection;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptQualityState;
-import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts
-        .PromptSource;
+import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PromptProtection;
+import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PromptQualityState;
+import com.svedentsov.qa.pushquality.domain.PushProfilePromptContracts.PromptSource;
 
 import java.time.Instant;
 import java.util.ArrayList;

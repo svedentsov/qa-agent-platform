@@ -1,10 +1,8 @@
 package com.svedentsov.qa.pushquality.application;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts
-        .CacheStatus;
-import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
-        .SemanticTaskType;
+import com.svedentsov.qa.pushquality.domain.PushRowDetailContracts.CacheStatus;
+import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.SemanticTaskType;
 
 import java.util.Objects;
 import java.util.UUID;
