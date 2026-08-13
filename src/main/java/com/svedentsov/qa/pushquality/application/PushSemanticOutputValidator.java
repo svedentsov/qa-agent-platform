@@ -30,7 +30,7 @@ import java.util.Objects;
 @Component
 public final class PushSemanticOutputValidator {
 
-    public static final String VERSION = "push-semantic-output-validator-v6";
+    public static final String VERSION = "push-semantic-output-validator-v7";
 
     public static String fingerprintVersion(
         SemanticTaskType taskType

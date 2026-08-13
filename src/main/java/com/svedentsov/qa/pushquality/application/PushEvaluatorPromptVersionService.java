@@ -29,6 +29,8 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptLintContracts.Eva
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Flux;
 
@@ -59,6 +61,10 @@ import static com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts.S
  */
 @Service
 public final class PushEvaluatorPromptVersionService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(
+        PushEvaluatorPromptVersionService.class
+    );
 
     private static final Pattern ETAG = Pattern.compile(
         "\"push-evaluator-([A-Z][A-Z0-9_]{1,119})-([1-9][0-9]*)\""
@@ -149,7 +155,13 @@ public final class PushEvaluatorPromptVersionService {
                     code,
                     definition,
                     stored
-                ))));
+                ))))
+            .doOnError(error -> LOGGER.warn(
+                "Could not read evaluator prompt history for project {} and evaluator {}",
+                projectId,
+                code,
+                error
+            ));
     }
 
     public Mono<EvaluatorPromptVersionView> prompt(
@@ -571,7 +583,8 @@ public final class PushEvaluatorPromptVersionService {
                     target.mechanism(),
                     inputs,
                     target.output(),
-                    target.failureAction()
+                    target.failureAction(),
+                    target.applicabilityPolicy()
                 );
             });
     }

@@ -3,12 +3,18 @@ package com.svedentsov.qa.pushquality.application;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.EvaluatorBinding;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts.Publication;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ApplicabilityCondition;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.ApplicabilityOperator;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputSource;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.InputVariable;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts.RuntimeConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvidenceSpan;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleCode;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts.EvaluatorRuleGroup;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorItem;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.ConfigurableEvaluatorTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.EvaluatorReferenceMaterial;
+import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.EvaluatorReferenceContentState;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts.SemanticContentItem;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorScoringContracts.EvaluationApplicability;
 import org.springframework.stereotype.Component;
@@ -80,11 +86,24 @@ public final class PushConfigurableEvaluatorSelector {
         Set<String> enabledCodes = bindings.stream()
             .map(EvaluatorBinding::evaluatorCode)
             .collect(Collectors.toUnmodifiableSet());
+        Map<String, EvaluationApplicability> ruleApplicability =
+            new TreeMap<>();
+        bindings.forEach(binding -> ruleApplicability.put(
+            binding.evaluatorCode(),
+            isApplicable(
+                binding.executionConfiguration(),
+                item,
+                references
+            ) ? EvaluationApplicability.APPLICABLE
+                : EvaluationApplicability.NOT_APPLICABLE
+        ));
         List<EvidenceSpan> windows = PushSemanticEvidenceIndex
             .configurableEvaluatorWindows(item);
         Map<EvaluatorRuleGroup, List<SelectedEvaluator>> grouped =
             new TreeMap<>();
-        bindings.forEach(binding -> {
+        bindings.stream().filter(binding -> ruleApplicability.get(
+            binding.evaluatorCode()
+        ) == EvaluationApplicability.APPLICABLE).forEach(binding -> {
             EvaluatorRuleGroup group = EvaluatorRuleGroup.valueOf(
                 binding.familyCode()
             );
@@ -129,13 +148,76 @@ public final class PushConfigurableEvaluatorSelector {
             });
         });
         return new Selection(
-            bindings.isEmpty()
+            ruleApplicability.values().stream().noneMatch(value -> value
+                == EvaluationApplicability.APPLICABLE)
                 ? EvaluationApplicability.NOT_APPLICABLE
                 : EvaluationApplicability.APPLICABLE,
             enabledCodes,
             expectations,
-            calls
+            calls,
+            ruleApplicability
         );
+    }
+
+    private static boolean isApplicable(
+        RuntimeConfiguration configuration,
+        SemanticContentItem content,
+        PushEvaluatorProjectReferenceResolver.ResolvedReferences references
+    ) {
+        if (configuration.applicabilityPolicy() == null) {
+            return true;
+        }
+        Map<String, InputVariable> inputs = configuration.inputs().stream()
+            .collect(Collectors.toUnmodifiableMap(
+                InputVariable::name,
+                input -> input
+            ));
+        return configuration.applicabilityPolicy().conditions().stream()
+            .allMatch(condition -> matches(
+                inputs.get(condition.inputName()),
+                condition,
+                content,
+                references
+            ));
+    }
+
+    private static boolean matches(
+        InputVariable input,
+        ApplicabilityCondition condition,
+        SemanticContentItem content,
+        PushEvaluatorProjectReferenceResolver.ResolvedReferences references
+    ) {
+        if (input.source() == InputSource.PROJECT_REFERENCE) {
+            EvaluatorReferenceMaterial material = references.materials().get(
+                new PushEvaluatorProjectReferenceResolver.ReferenceKey(
+                    input.referenceType(),
+                    input.referenceVersionId()
+                )
+            );
+            return condition.operator() == ApplicabilityOperator.PRESENT
+                && material != null
+                && material.contentState()
+                == EvaluatorReferenceContentState.AVAILABLE;
+        }
+        String value = switch (input.source()) {
+            case TITLE -> content.title();
+            case DESCRIPTION -> content.description();
+            case LOCALE -> content.locale();
+            case CAMPAIGN_TYPE -> content.campaignType();
+            case CAMPAIGN_CONTEXT -> content.campaignContext();
+            case PROJECT_REFERENCE -> throw new IllegalStateException(
+                "Project reference applicability handled separately"
+            );
+        };
+        return switch (condition.operator()) {
+            case PRESENT -> value != null && !value.isBlank();
+            case EQUALS -> Objects.equals(
+                value,
+                condition.values().getFirst()
+            );
+            case ONE_OF -> value != null
+                && condition.values().contains(value);
+        };
     }
 
     private static ConfigurableEvaluatorItem item(
@@ -181,8 +263,27 @@ public final class PushConfigurableEvaluatorSelector {
         EvaluationApplicability applicability,
         Set<String> enabledRuleCodes,
         List<FamilyExpectation> expectations,
-        List<ConfigurableEvaluatorTaskInput> calls
+        List<ConfigurableEvaluatorTaskInput> calls,
+        Map<String, EvaluationApplicability> ruleApplicability
     ) {
+
+        public Selection(
+            EvaluationApplicability applicability,
+            Set<String> enabledRuleCodes,
+            List<FamilyExpectation> expectations,
+            List<ConfigurableEvaluatorTaskInput> calls
+        ) {
+            this(
+                applicability,
+                enabledRuleCodes,
+                expectations,
+                calls,
+                enabledRuleCodes.stream().collect(Collectors.toMap(
+                    code -> code,
+                    ignored -> applicability
+                ))
+            );
+        }
 
         public Selection {
             applicability = Objects.requireNonNull(
@@ -192,6 +293,31 @@ public final class PushConfigurableEvaluatorSelector {
             enabledRuleCodes = Set.copyOf(enabledRuleCodes);
             expectations = List.copyOf(expectations);
             calls = List.copyOf(calls);
+            ruleApplicability = Map.copyOf(Objects.requireNonNull(
+                ruleApplicability,
+                "ruleApplicability"
+            ));
+            if (!ruleApplicability.keySet().equals(enabledRuleCodes)
+                || ruleApplicability.values().stream()
+                .anyMatch(Objects::isNull)) {
+                throw new IllegalArgumentException(
+                    "Evaluator applicability must cover every selected check"
+                );
+            }
+            Set<String> applicableCodes = ruleApplicability.entrySet()
+                .stream()
+                .filter(entry -> entry.getValue()
+                    == EvaluationApplicability.APPLICABLE)
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
+            EvaluationApplicability expectedOverall = applicableCodes.isEmpty()
+                ? EvaluationApplicability.NOT_APPLICABLE
+                : EvaluationApplicability.APPLICABLE;
+            if (applicability != expectedOverall) {
+                throw new IllegalArgumentException(
+                    "Overall evaluator applicability is inconsistent"
+                );
+            }
             if (expectations.stream().map(FamilyExpectation::family)
                 .distinct().count() != expectations.size()) {
                 throw new IllegalArgumentException(
@@ -207,6 +333,15 @@ public final class PushConfigurableEvaluatorSelector {
                 .filter(FamilyExpectation::callable)
                 .flatMap(expectation -> expectation.ruleCodes().stream())
                 .collect(Collectors.toSet());
+            Set<String> expectedCodes = expectations.stream()
+                .flatMap(expectation -> expectation.ruleCodes().stream())
+                .map(EvaluatorRuleCode::name)
+                .collect(Collectors.toSet());
+            if (!expectedCodes.equals(applicableCodes)) {
+                throw new IllegalArgumentException(
+                    "Evaluator expectations do not match applicability"
+                );
+            }
             Set<EvaluatorRuleCode> called = calls.stream()
                 .map(call -> call.items().getFirst().ruleCode())
                 .collect(Collectors.toSet());
@@ -222,6 +357,18 @@ public final class PushConfigurableEvaluatorSelector {
                     "Evaluator calls must be unique per check"
                 );
             }
+        }
+
+        public EvaluationApplicability applicabilityFor(String evaluatorCode) {
+            EvaluationApplicability result = ruleApplicability.get(
+                Objects.requireNonNull(evaluatorCode, "evaluatorCode")
+            );
+            if (result == null) {
+                throw new IllegalArgumentException(
+                    "Evaluator was not selected"
+                );
+            }
+            return result;
         }
     }
 

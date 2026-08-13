@@ -25,6 +25,12 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
     .MissingContextOutcome;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+    .ApplicabilityCondition;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+    .ApplicabilityOperator;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+    .ApplicabilityPolicy;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
     .ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
     .FailureAction;
@@ -509,6 +515,10 @@ class PushEvaluatorSeedProvisionerTest {
             .matches("[0-9a-f]{64}");
         assertThat(publication.getValue().runtimeConfiguration().inputs())
             .containsExactlyElementsOf(currentRuntime.inputs());
+        assertThat(publication.getValue().runtimeConfiguration()
+            .applicabilityPolicy()).isEqualTo(
+                nextTemplate.runtimeConfiguration().applicabilityPolicy()
+            );
 
         ArgumentCaptor<MoveEvaluatorPromptProductionLabelCommand> label =
             ArgumentCaptor.forClass(
@@ -812,7 +822,8 @@ class PushEvaluatorSeedProvisionerTest {
             ExecutionMechanism.LLM,
             inputs,
             source.output(),
-            source.failureAction()
+            source.failureAction(),
+            source.applicabilityPolicy()
         );
     }
 
@@ -849,7 +860,15 @@ class PushEvaluatorSeedProvisionerTest {
                     )
                 )
             ),
-            FailureAction.MARK_FAILED
+            FailureAction.MARK_FAILED,
+            new ApplicabilityPolicy(
+                ApplicabilityPolicy.VERSION,
+                List.of(new ApplicabilityCondition(
+                    "campaign_type",
+                    ApplicabilityOperator.EQUALS,
+                    List.of("PROMO")
+                ))
+            )
         );
     }
 

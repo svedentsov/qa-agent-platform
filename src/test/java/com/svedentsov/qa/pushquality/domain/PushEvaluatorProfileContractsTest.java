@@ -7,6 +7,12 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
         .EvaluatorPromptLineage;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ApplicabilityCondition;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ApplicabilityOperator;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ApplicabilityPolicy;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .FailureAction;
@@ -112,6 +118,23 @@ class PushEvaluatorProfileContractsTest {
         )))).isFalse();
     }
 
+    @Test
+    void promptLineageIncludesExecutableApplicabilityPolicy() {
+        EvaluatorBinding promo = numericBinding(
+                "Критерий выполнен полностью.",
+                "PROMO"
+        );
+        EvaluatorPromptLineage lineage = EvaluatorPromptLineage.materialized(
+                List.of(promo),
+                "c".repeat(64)
+        );
+
+        assertThat(lineage.matchesBindings(List.of(numericBinding(
+                "Критерий выполнен полностью.",
+                "SERVICE"
+        )))).isFalse();
+    }
+
     private static EvaluatorBinding binding(
             ReferenceType referenceType,
             UUID referenceVersionId
@@ -154,6 +177,13 @@ class PushEvaluatorProfileContractsTest {
     }
 
     private static EvaluatorBinding numericBinding(String topDescription) {
+        return numericBinding(topDescription, null);
+    }
+
+    private static EvaluatorBinding numericBinding(
+            String topDescription,
+            String expectedTitle
+    ) {
         ScoreScale scale = new ScoreScale(
                 ScoreScale.VERSION,
                 ScoreDirection.HIGHER_IS_BETTER,
@@ -185,7 +215,15 @@ class PushEvaluatorProfileContractsTest {
                         true,
                         scale
                 ),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                expectedTitle == null ? null : new ApplicabilityPolicy(
+                        ApplicabilityPolicy.VERSION,
+                        List.of(new ApplicabilityCondition(
+                                "title",
+                                ApplicabilityOperator.EQUALS,
+                                List.of(expectedTitle)
+                        ))
+                )
         );
         return new EvaluatorBinding(
                 "CUSTOM_NUMERIC_QUALITY",

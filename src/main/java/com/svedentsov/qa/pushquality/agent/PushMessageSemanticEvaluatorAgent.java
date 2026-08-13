@@ -15,6 +15,7 @@ import com.svedentsov.qa.pushquality.application.SemanticBudgetLedgerPort.UsageT
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchAccess;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchReadPort;
 import com.svedentsov.qa.pushquality.application.PushSemanticBatchService;
+import com.svedentsov.qa.pushquality.application.PushEvidenceGroundingValidator;
 import com.svedentsov.qa.pushquality.application.PushSemanticCacheEntry;
 import com.svedentsov.qa.pushquality.application.PushSemanticCacheService;
 import com.svedentsov.qa.pushquality.application.PushSemanticEvaluationFingerprintFactory;
@@ -149,6 +150,7 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
     private final PushSemanticProviderResponseGuard responses;
     private final PushSemanticTaskOutputDecoder decoder;
     private final PushSemanticOutputValidator outputValidator;
+    private final PushEvidenceGroundingValidator groundingValidator;
     private final PushSemanticStageResultPort stageResults;
     private final PushSemanticCacheService semanticCache;
     private final PushSemanticEvaluationFingerprintFactory fingerprints;
@@ -179,7 +181,6 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         );
     }
 
-    @Autowired
     public PushMessageSemanticEvaluatorAgent(
         PushSemanticBatchService batches,
         PushSemanticExecutionApprovalGuard approvals,
@@ -196,6 +197,43 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         PushProfileRunPromptMaterialResolver profilePrompts,
         PushSemanticLlmExchangePort llmExchanges
     ) {
+        this(
+            batches,
+            approvals,
+            batchReader,
+            requests,
+            provider,
+            responses,
+            decoder,
+            outputValidator,
+            stageResults,
+            semanticCache,
+            fingerprints,
+            budgets,
+            profilePrompts,
+            llmExchanges,
+            new PushEvidenceGroundingValidator()
+        );
+    }
+
+    @Autowired
+    public PushMessageSemanticEvaluatorAgent(
+        PushSemanticBatchService batches,
+        PushSemanticExecutionApprovalGuard approvals,
+        PushSemanticBatchReadPort batchReader,
+        PushSemanticProviderRequestFactory requests,
+        PushSemanticProviderPort provider,
+        PushSemanticProviderResponseGuard responses,
+        PushSemanticTaskOutputDecoder decoder,
+        PushSemanticOutputValidator outputValidator,
+        PushSemanticStageResultPort stageResults,
+        PushSemanticCacheService semanticCache,
+        PushSemanticEvaluationFingerprintFactory fingerprints,
+        SemanticBudgetLedgerPort budgets,
+        PushProfileRunPromptMaterialResolver profilePrompts,
+        PushSemanticLlmExchangePort llmExchanges,
+        PushEvidenceGroundingValidator groundingValidator
+    ) {
         this.batches = batches;
         this.approvals = approvals;
         this.batchReader = batchReader;
@@ -204,6 +242,10 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         this.responses = responses;
         this.decoder = decoder;
         this.outputValidator = outputValidator;
+        this.groundingValidator = Objects.requireNonNull(
+            groundingValidator,
+            "groundingValidator"
+        );
         this.stageResults = stageResults;
         this.semanticCache = semanticCache;
         this.fingerprints = fingerprints;
@@ -546,11 +588,13 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
                     "semantic cache entry binding is invalid"
                 );
             }
-            PushSemanticTaskOutput output = outputValidator.validate(
-                authority.batchAccess(),
-                batch.taskInput(),
-                entry.output()
-            ).output();
+            PushSemanticTaskOutput output = groundingValidator.validate(
+                outputValidator.validate(
+                    authority.batchAccess(),
+                    batch.taskInput(),
+                    entry.output()
+                )
+            ).validated().output();
             ValidatedSemanticStageResultWrite write =
                 batches.validateStageResult(
                     authority.batchAccess(),
@@ -663,11 +707,13 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
         CacheStatus cacheStatus
     ) {
         try {
-            PushSemanticTaskOutput output = outputValidator.validate(
-                authority.batchAccess(),
-                batch.taskInput(),
-                decoded.output()
-            ).output();
+            PushSemanticTaskOutput output = groundingValidator.validate(
+                outputValidator.validate(
+                    authority.batchAccess(),
+                    batch.taskInput(),
+                    decoded.output()
+                )
+            ).validated().output();
             ValidatedSemanticStageResultWrite write =
                 batches.validateStageResult(
                     authority.batchAccess(),
@@ -913,6 +959,7 @@ public class PushMessageSemanticEvaluatorAgent implements QaAgent {
             && responses != null
             && decoder != null
             && outputValidator != null
+            && groundingValidator != null
             && stageResults != null
             && semanticCache != null
             && fingerprints != null

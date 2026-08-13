@@ -72,6 +72,84 @@ public final class PushEvaluatorPromptContracts {
         PROJECT_REFERENCE
     }
 
+    /**
+     * Declarative operators evaluated by the trusted backend before a model
+     * call. Values are compared exactly with the named runtime input; prompt
+     * text and evaluator codes are never interpreted as applicability rules.
+     */
+    public enum ApplicabilityOperator {
+        PRESENT,
+        EQUALS,
+        ONE_OF
+    }
+
+    /**
+     * One condition over an explicitly declared evaluator input variable.
+     */
+    public record ApplicabilityCondition(
+        String inputName,
+        ApplicabilityOperator operator,
+        List<String> values
+    ) {
+        public ApplicabilityCondition {
+            inputName = bounded(inputName, "inputName", 64);
+            if (!inputName.matches("[a-z][a-z0-9_]{0,63}")) {
+                throw new IllegalArgumentException(
+                    "Evaluator applicability input name is invalid"
+                );
+            }
+            operator = Objects.requireNonNull(operator, "operator");
+            values = List.copyOf(values == null ? List.of() : values)
+                .stream()
+                .map(value -> bounded(value, "applicability value", 2_000))
+                .toList();
+            if (values.size() != Set.copyOf(values).size()
+                || operator == ApplicabilityOperator.PRESENT
+                && !values.isEmpty()
+                || operator == ApplicabilityOperator.EQUALS
+                && values.size() != 1
+                || operator == ApplicabilityOperator.ONE_OF
+                && (values.isEmpty() || values.size() > 20)) {
+                throw new IllegalArgumentException(
+                    "Evaluator applicability condition is inconsistent"
+                );
+            }
+        }
+    }
+
+    /**
+     * Immutable evaluator-owned applicability policy. All conditions must
+     * match; otherwise the evaluator is persisted as NOT_APPLICABLE and the
+     * provider is not called.
+     */
+    public record ApplicabilityPolicy(
+        String policyVersion,
+        List<ApplicabilityCondition> conditions
+    ) {
+        public static final String VERSION =
+            "push-evaluator-applicability-v1";
+
+        public ApplicabilityPolicy {
+            if (!VERSION.equals(policyVersion)) {
+                throw new IllegalArgumentException(
+                    "Evaluator applicability policy version is unsupported"
+                );
+            }
+            conditions = List.copyOf(Objects.requireNonNull(
+                conditions,
+                "conditions"
+            ));
+            if (conditions.isEmpty() || conditions.size() > 12
+                || conditions.stream()
+                .map(ApplicabilityCondition::inputName)
+                .distinct().count() != conditions.size()) {
+                throw new IllegalArgumentException(
+                    "Evaluator applicability conditions must be non-empty and unique"
+                );
+            }
+        }
+    }
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record InputVariable(
         String name,
@@ -377,7 +455,9 @@ public final class PushEvaluatorPromptContracts {
         ExecutionMechanism mechanism,
         List<InputVariable> inputs,
         OutputConfiguration output,
-        FailureAction failureAction
+        FailureAction failureAction,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        ApplicabilityPolicy applicabilityPolicy
     ) {
         public static final String VERSION = "push-configurable-evaluator-runtime-v1";
         public static final String NUMERIC_VERSION =
@@ -416,7 +496,8 @@ public final class PushEvaluatorPromptContracts {
                     ),
                     true
                 ),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null
             );
         public static final RuntimeConfiguration DEFAULT_DETERMINISTIC =
             new RuntimeConfiguration(
@@ -424,8 +505,30 @@ public final class PushEvaluatorPromptContracts {
                 ExecutionMechanism.DETERMINISTIC,
                 DEFAULT_LLM.inputs(),
                 DEFAULT_LLM.output(),
-                FailureAction.MARK_FAILED
+                FailureAction.MARK_FAILED,
+                null
             );
+
+        /**
+         * Compatibility constructor for versions created before executable
+         * applicability policies were introduced. Absence means ALWAYS.
+         */
+        public RuntimeConfiguration(
+            String configurationVersion,
+            ExecutionMechanism mechanism,
+            List<InputVariable> inputs,
+            OutputConfiguration output,
+            FailureAction failureAction
+        ) {
+            this(
+                configurationVersion,
+                mechanism,
+                inputs,
+                output,
+                failureAction,
+                null
+            );
+        }
 
         public RuntimeConfiguration {
             if (!VERSION.equals(configurationVersion)
@@ -469,6 +572,29 @@ public final class PushEvaluatorPromptContracts {
                     "Evaluator failure action must be an allowed outcome"
                 );
             }
+            if (applicabilityPolicy != null) {
+                Map<String, InputVariable> byName = inputs.stream().collect(
+                    java.util.stream.Collectors.toUnmodifiableMap(
+                        InputVariable::name,
+                        input -> input
+                    )
+                );
+                applicabilityPolicy.conditions().forEach(condition -> {
+                    InputVariable input = byName.get(condition.inputName());
+                    if (input == null) {
+                        throw new IllegalArgumentException(
+                            "Evaluator applicability condition references an unknown input"
+                        );
+                    }
+                    if (input.source() == InputSource.PROJECT_REFERENCE
+                        && condition.operator()
+                        != ApplicabilityOperator.PRESENT) {
+                        throw new IllegalArgumentException(
+                            "Project reference applicability supports PRESENT only"
+                        );
+                    }
+                });
+            }
         }
 
         public Map<String, InputSource> inputSources() {
@@ -502,31 +628,49 @@ public final class PushEvaluatorPromptContracts {
                 + "|" + outcomes + "|" + output.evidenceRequired() + "|"
                 + failureAction.name();
             ScoreScale scale = output.scoreScale();
-            if (scale == null) {
-                return base;
+            StringBuilder canonical = new StringBuilder(base);
+            if (scale != null) {
+                canonical.append("|scale=")
+                    .append(scale.scaleVersion()).append('|')
+                    .append(scale.direction().name()).append('|');
+                if (scale.mode() != null) {
+                    canonical.append(scale.mode().name()).append('|');
+                }
+                canonical.append(scale.allowedValues().size()).append('|');
+                scale.allowedValues().forEach(value -> appendFingerprintPart(
+                    canonical,
+                    value.toPlainString()
+                ));
+                canonical.append(scale.anchors().size()).append('|');
+                scale.anchors().forEach(anchor -> {
+                    appendFingerprintPart(
+                        canonical,
+                        anchor.value().toPlainString()
+                    );
+                    appendFingerprintPart(canonical, anchor.label());
+                    appendFingerprintPart(canonical, anchor.description());
+                });
             }
-            StringBuilder canonicalScale = new StringBuilder(base)
-                .append("|scale=")
-                .append(scale.scaleVersion()).append('|')
-                .append(scale.direction().name()).append('|');
-            if (scale.mode() != null) {
-                canonicalScale.append(scale.mode().name()).append('|');
-            }
-            canonicalScale.append(scale.allowedValues().size()).append('|');
-            scale.allowedValues().forEach(value -> appendFingerprintPart(
-                canonicalScale,
-                value.toPlainString()
-            ));
-            canonicalScale.append(scale.anchors().size()).append('|');
-            scale.anchors().forEach(anchor -> {
+            if (applicabilityPolicy != null) {
+                canonical.append("|applicability=");
                 appendFingerprintPart(
-                    canonicalScale,
-                    anchor.value().toPlainString()
+                    canonical,
+                    applicabilityPolicy.policyVersion()
                 );
-                appendFingerprintPart(canonicalScale, anchor.label());
-                appendFingerprintPart(canonicalScale, anchor.description());
-            });
-            return canonicalScale.toString();
+                canonical.append(applicabilityPolicy.conditions().size())
+                    .append('|');
+                applicabilityPolicy.conditions().forEach(condition -> {
+                    appendFingerprintPart(canonical, condition.inputName());
+                    appendFingerprintPart(
+                        canonical,
+                        condition.operator().name()
+                    );
+                    canonical.append(condition.values().size()).append('|');
+                    condition.values().forEach(value ->
+                        appendFingerprintPart(canonical, value));
+                });
+            }
+            return canonical.toString();
         }
 
         private static void appendFingerprintPart(

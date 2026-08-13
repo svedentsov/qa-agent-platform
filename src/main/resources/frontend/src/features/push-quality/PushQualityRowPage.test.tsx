@@ -19,7 +19,10 @@ import type { PushRowDetail } from './types';
 const navigateMock = vi.hoisted(() => vi.fn());
 
 vi.mock('../../hooks/useRouter', () => ({
-  useRouter: () => ({ navigate: navigateMock }),
+  useRouter: () => ({
+    navigate: navigateMock,
+    search: '?projectId=project-1&windowDays=7&compare=prevPeriod&granularity=day',
+  }),
 }));
 
 vi.mock('./api', () => ({
@@ -384,6 +387,26 @@ afterEach(() => {
 });
 
 describe('PushQualityRowPage', () => {
+  it('preserves project context when the file breadcrumb opens the audit', async () => {
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue({
+      runId: detail.runId,
+      projectId,
+      decisionVersion: 7,
+      sourceFilename: 'push_ver_2.csv',
+      status: 'COMPLETED',
+    } as never);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', {
+      name: 'push_ver_2.csv',
+    }));
+
+    expect(navigateMock).toHaveBeenCalledWith(
+      `/ai-agent-testing/push-quality/${detail.runId}`
+      + `?view=overview&projectId=${projectId}`,
+    );
+  });
+
   it('shows current page sections in the navigation row', async () => {
     const { container } = renderPage();
 
@@ -507,6 +530,12 @@ describe('PushQualityRowPage', () => {
       `/ai-agent-testing/push-quality/${detail.runId}?projectId=${
         projectId
       }#push-quality-section-score`,
+    );
+    expect(screen.getByRole('link', { name: 'Новая версия' })
+      .getAttribute('href')).toBe(
+      `/ai-agent-testing/push-quality/${detail.runId}/rows/${detail.rowId}`
+      + '/next'
+      + '?projectId=project-1&windowDays=7&compare=prevPeriod&granularity=day',
     );
     expect(screen.queryByText('REMOVE_OR_MASK_PII')).toBeNull();
     expect(screen.getAllByText(

@@ -77,7 +77,7 @@ const historySize = queryParameter(
   'Server page size. UI choices are generated from this contract.',
 );
 historySize['x-ui-default'] = 50;
-historySize['x-ui-page-size-options'] = [50, 100, 200];
+historySize['x-ui-page-size-options'] = [10, 50, 100, 200];
 
 const rowPage = queryParameter(
   'page',
@@ -89,8 +89,8 @@ const rowSize = queryParameter(
   false,
   'Snapshot row page size.',
 );
-rowSize['x-ui-default'] = 20;
-rowSize['x-ui-page-size-options'] = [20, 50, 100, 200];
+rowSize['x-ui-default'] = 10;
+rowSize['x-ui-page-size-options'] = [10, 20, 50, 100, 200];
 
 const filterParameters = [
   'systemVerdict',
@@ -1123,6 +1123,8 @@ const schemas = {
     progress: number(),
     totalRows: integer(),
     processedRows: integer(),
+    completedChecks: long(),
+    totalChecks: long(),
     inputTokens: long(),
     outputTokens: long(),
     totalTokens: long(),
@@ -1140,7 +1142,8 @@ const schemas = {
     resultUrl: string(),
   }, [
     'runId', 'sourceSha256', 'sourceState', 'status', 'progress',
-    'totalRows', 'processedRows', 'inputTokens', 'outputTokens',
+    'totalRows', 'processedRows', 'completedChecks', 'totalChecks',
+    'inputTokens', 'outputTokens',
     'totalTokens', 'llmCallCount', 'llmAverageLatencyMillis',
     'durationMillis', 'totalScore', 'verdict', 'runType',
     'createdAt', 'startedAt', 'updatedAt', 'completedAt', 'statusUrl',

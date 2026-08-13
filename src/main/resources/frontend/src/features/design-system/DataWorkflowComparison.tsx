@@ -319,7 +319,6 @@ export const DataWorkflowComparison = () => {
               data={legacyItems}
               columns={legacyColumns}
               getItemId={(item) => item.id}
-              pagination={false}
               compact
               sortState={legacySort}
               onSort={(field) => setLegacySort((current) => ({

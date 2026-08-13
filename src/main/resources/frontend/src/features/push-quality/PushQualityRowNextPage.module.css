@@ -1,0 +1,738 @@
+.page {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  scrollbar-color: hsl(var(--muted-foreground) / 0.48) transparent;
+  scrollbar-width: thin;
+}
+
+.page ::selection {
+  background: hsl(var(--foreground) / 0.16);
+  color: hsl(var(--foreground));
+}
+
+.body {
+  width: min(100%, 1680px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 16px var(--page-side-padding) 40px;
+  box-sizing: border-box;
+}
+
+.loading {
+  min-height: 420px;
+  display: grid;
+  place-items: center;
+}
+
+.errorState,
+.shellActions,
+.paneHeading,
+.matrixHeading,
+.filterList button,
+.evidenceTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.errorState {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.shellActions {
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.headerLink {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.headerLink:hover {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+.headerLink:focus-visible,
+.resultTrigger:focus-visible,
+.technicalPanel summary:focus-visible,
+.revisions a:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.matrixLayout {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(220px, 0.72fr) minmax(520px, 2.15fr) minmax(260px, 0.9fr);
+  grid-template-areas: 'source matrix rail';
+  align-items: start;
+  gap: 12px;
+  scroll-margin-top: 64px;
+}
+
+.sourcePane,
+.matrixPane,
+.decisionRail,
+.technicalPanel {
+  min-width: 0;
+}
+
+.sourcePane,
+.matrixPane,
+.verdictPanel,
+.filterPanel,
+.evidencePanel {
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
+  background: var(--colorNeutralBackground1);
+}
+
+.sourcePane {
+  grid-area: source;
+  position: sticky;
+  top: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 14px;
+}
+
+.matrixPane {
+  grid-area: matrix;
+  overflow: hidden;
+}
+
+.decisionRail {
+  grid-area: rail;
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+.paneHeading h2,
+.matrixHeading h2,
+.verdictPanel h2,
+.technicalPanel h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.paneHeading > span,
+.matrixHeading p,
+.matrixHeading > strong,
+.sourceFacts dt,
+.sourceSummary span,
+.sourceSummary small,
+.evidenceTitle span,
+.evidenceFacts dt,
+.technicalPanel dt {
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.messageContent {
+  padding-block: 12px;
+  border-block: 1px solid var(--colorNeutralStroke2);
+  display: grid;
+  gap: 8px;
+}
+
+.messageContent strong {
+  font-size: 17px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.messageContent p,
+.matrixHeading p,
+.verdictPanel p,
+.evidenceContent p,
+.emptyCopy,
+.matrixEmpty p {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.sourceFacts,
+.evidenceFacts,
+.technicalPanel dl {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.sourceFacts > div,
+.evidenceFacts > div,
+.technicalPanel dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: baseline;
+  gap: 10px;
+}
+
+.sourceFacts dd,
+.evidenceFacts dd,
+.technicalPanel dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.sourceSummary {
+  padding-top: 12px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  display: grid;
+  gap: 2px;
+}
+
+.sourceSummary strong {
+  font-size: 24px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.matrixHeading {
+  align-items: flex-start;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.matrixHeading > div {
+  display: grid;
+  gap: 4px;
+}
+
+.matrixHeading p {
+  max-width: 72ch;
+  font-size: 12px;
+  color: var(--colorNeutralForeground3);
+}
+
+.matrixHeading > strong {
+  flex: 0 0 auto;
+  font-weight: 600;
+}
+
+.tableScroller {
+  max-height: calc(100vh - 196px);
+  overflow: auto;
+  scrollbar-color: hsl(var(--muted-foreground) / 0.48) transparent;
+  scrollbar-width: thin;
+}
+
+.matrixTable {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.matrixTable thead {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  background: var(--colorNeutralBackground2);
+}
+
+.matrixTable th,
+.matrixTable td {
+  padding: 0 12px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.matrixTable thead th {
+  height: 36px;
+  color: var(--colorNeutralForeground3);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.matrixTable thead th:first-child {
+  width: 56%;
+}
+
+.matrixTable thead th:nth-child(2) {
+  width: 25%;
+}
+
+.familyRow th {
+  height: 32px;
+  background: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.familyRow th,
+.statusCell,
+.resultTrigger {
+  display: flex;
+  align-items: center;
+}
+
+.familyRow th {
+  justify-content: space-between;
+}
+
+.familyRow strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.resultRow {
+  height: 52px;
+  background: var(--colorNeutralBackground1);
+}
+
+.resultRow:hover,
+.resultRow[data-selected='true'] {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.resultRow[data-selected='true'] .resultTrigger strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.resultTrigger {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  text-align: left;
+}
+
+.resultTrigger strong,
+.resultTrigger span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resultTrigger strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.resultTrigger span {
+  color: var(--colorNeutralForeground3);
+  font-size: 11px;
+}
+
+.statusCell {
+  gap: 7px;
+  font-size: 12px;
+}
+
+.statusCell i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--colorNeutralForeground3);
+}
+
+.resultRow[data-category='compliant'] .statusCell i,
+.resultRow[data-category='scored'] .statusCell i {
+  background: var(--colorPaletteGreenForeground1);
+}
+
+.resultRow[data-category='violation'] .statusCell i {
+  background: var(--colorPaletteRedForeground1);
+}
+
+.resultRow[data-category='review'] .statusCell i,
+.resultRow[data-category='abstain'] .statusCell i {
+  background: var(--colorPaletteDarkOrangeForeground2);
+}
+
+.resultRow[data-attention='true'] .statusCell i {
+  background: var(--colorPaletteDarkOrangeForeground2);
+}
+
+.scoreCell {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.matrixEmpty {
+  min-height: 280px;
+  padding: 32px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.matrixEmpty p,
+.emptyCopy {
+  color: var(--colorNeutralForeground3);
+}
+
+.verdictPanel,
+.filterPanel,
+.evidencePanel {
+  padding: 14px;
+}
+
+.verdictPanel {
+  --verdict-color: var(--colorNeutralForeground1);
+  display: grid;
+  gap: 9px;
+}
+
+.verdictPanel[data-tone='review'] {
+  --verdict-color: var(--colorPaletteDarkOrangeForeground2);
+  border-color: var(--colorPaletteDarkOrangeBorder1);
+  background: var(--colorPaletteDarkOrangeBackground1);
+}
+
+.verdictPanel[data-tone='violation'] {
+  --verdict-color: var(--colorPaletteRedForeground2);
+  border-color: var(--colorPaletteRedBorder1);
+  background: var(--colorPaletteRedBackground1);
+}
+
+.verdictPanel[data-tone='compliant'] {
+  --verdict-color: var(--colorPaletteGreenForeground2);
+  border-color: var(--colorPaletteGreenBorder1);
+  background: var(--colorPaletteGreenBackground1);
+}
+
+.verdictPanel h2,
+.verdictScore strong {
+  color: var(--verdict-color);
+}
+
+.verdictScore {
+  display: grid;
+  gap: 2px;
+}
+
+.verdictScore > span {
+  font-size: 11px;
+}
+
+.verdictScore strong {
+  font-size: 30px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.verdictScore small {
+  margin-left: 3px;
+  color: color-mix(in srgb, currentColor 58%, transparent);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.verdictPanel p,
+.nextStep {
+  font-size: 12px;
+}
+
+.nextStep {
+  line-height: 1.45;
+}
+
+.filterPanel,
+.evidencePanel {
+  display: grid;
+  gap: 12px;
+}
+
+.filterList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.filterList button {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+
+.filterList button:first-child,
+.filterList button:last-child {
+  grid-column: 1 / -1;
+}
+
+.filterList button[aria-pressed='true'] {
+  color: var(--colorNeutralForeground1);
+  font-weight: 600;
+}
+
+.filterList button strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.evidencePanel {
+  scroll-margin-top: 64px;
+}
+
+.evidenceContent {
+  display: grid;
+  gap: 12px;
+}
+
+.evidenceTitle {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.evidenceTitle strong {
+  overflow-wrap: anywhere;
+}
+
+.evidenceContent > p {
+  font-size: 12px;
+}
+
+.quotes {
+  display: grid;
+  gap: 8px;
+}
+
+.quotes blockquote {
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 6px;
+  background: var(--colorNeutralBackground2);
+  display: grid;
+  gap: 4px;
+}
+
+.quotes span {
+  color: var(--colorNeutralForeground3);
+  font-size: 11px;
+}
+
+.quotes p {
+  font-size: 12px;
+}
+
+.technicalPanel {
+  margin-top: 12px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  scroll-margin-top: 64px;
+}
+
+.technicalPanel summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.technicalPanel details[open] {
+  padding-bottom: 16px;
+}
+
+.technicalPanel dl {
+  max-width: 880px;
+}
+
+.technicalPanel code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.revisions {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.revisions h3 {
+  width: 100%;
+}
+
+.revisions a {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.revisions a[aria-current='page'] {
+  background: var(--colorNeutralBackground3);
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .matrixLayout {
+    grid-template-columns: minmax(210px, 0.75fr) minmax(500px, 1.8fr);
+    grid-template-areas:
+      'source rail'
+      'matrix matrix';
+  }
+
+  .decisionRail {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .evidencePanel {
+    grid-column: 1 / -1;
+  }
+
+  .tableScroller {
+    max-height: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .body {
+    padding: 12px var(--page-side-padding) 28px;
+  }
+
+  .shellActions {
+    display: none;
+  }
+
+  .matrixLayout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'verdict'
+      'source'
+      'filters'
+      'matrix'
+      'evidence';
+  }
+
+  .sourcePane {
+    position: static;
+  }
+
+  .decisionRail {
+    display: contents;
+  }
+
+  .verdictPanel {
+    grid-area: verdict;
+  }
+
+  .filterPanel {
+    grid-area: filters;
+  }
+
+  .evidencePanel {
+    grid-area: evidence;
+  }
+
+  .tableScroller {
+    overflow: visible;
+  }
+
+  .matrixTable {
+    min-width: 0;
+    display: block;
+  }
+
+  .matrixTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .matrixTable tbody {
+    display: block;
+  }
+
+  .familyRow,
+  .resultRow {
+    display: grid;
+  }
+
+  .familyRow th {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .resultRow {
+    height: auto;
+    min-height: 76px;
+    padding: 8px 12px 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'check check'
+      'status score';
+    gap: 4px 12px;
+    border-bottom: 1px solid var(--colorNeutralStroke2);
+  }
+
+  .resultRow td {
+    padding: 0;
+    border: 0;
+  }
+
+  .resultRow td:first-child {
+    grid-area: check;
+  }
+
+  .resultRow td:nth-child(2) {
+    grid-area: status;
+  }
+
+  .resultRow td:nth-child(3) {
+    grid-area: score;
+    justify-self: end;
+  }
+
+  .resultTrigger {
+    min-height: 40px;
+  }
+
+  .statusCell,
+  .scoreCell {
+    color: var(--colorNeutralForeground2);
+  }
+}

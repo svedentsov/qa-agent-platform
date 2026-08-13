@@ -44,12 +44,11 @@ export const AgentTaskWorkspacesPage = lazyNamedPage(() => import('../features/a
 export const AgentRuntimeTrajectoriesPage = lazyNamedPage(() => import('../features/ai-agent-testing/AgentRuntimeTrajectoriesPage'), 'AgentRuntimeTrajectoriesPage');
 export const AgentPostRunReviewsPage = lazyNamedPage(() => import('../features/ai-agent-testing/AgentPostRunReviewsPage'), 'AgentPostRunReviewsPage');
 export const PushQualityPage = lazyNamedPage(() => import('../features/push-quality/PushQualityPage'), 'PushQualityPage');
-export const PushQualityRunV2Page = lazyNamedPage(() => import('../features/push-quality/PushQualityRunV2Page'), 'PushQualityRunV2Page');
 export const PushProfileBuilderPage = lazyNamedPage(() => import('../features/push-quality/PushProfileBuilderPage'), 'PushProfileBuilderPage');
 export const PushEvaluatorLibraryPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorLibraryPage'), 'PushEvaluatorLibraryPage');
 export const PushEvaluatorDetailPage = lazyNamedPage(() => import('../features/push-quality/PushEvaluatorDetailPage'), 'PushEvaluatorDetailPage');
 export const PushQualityRowPage = lazyNamedPage(() => import('../features/push-quality/PushQualityRowPage'), 'PushQualityRowPage');
-export const PushQualityRowV2Page = lazyNamedPage(() => import('../features/push-quality/PushQualityRowV2Page'), 'PushQualityRowV2Page');
+export const PushQualityRowNextPage = lazyNamedPage(() => import('../features/push-quality/PushQualityRowNextPage'), 'PushQualityRowNextPage');
 export const PushOperationalDashboardPage = lazyNamedPage(() => import('../features/push-quality/PushOperationalDashboardPage'), 'PushOperationalDashboardPage');
 export const PushOperationsOverviewPage = lazyNamedPage(() => import('../features/push-quality/PushOperationsOverviewPage'), 'PushOperationsOverviewPage');
 export const PushReferenceSnapshotsPage = lazyNamedPage(() => import('../features/push-quality/PushReferenceSnapshotsPage'), 'PushReferenceSnapshotsPage');

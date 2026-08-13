@@ -5988,6 +5988,14 @@
             "type": "integer",
             "format": "int32"
           },
+          "completedChecks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalChecks": {
+            "type": "integer",
+            "format": "int64"
+          },
           "inputTokens": {
             "type": "integer",
             "format": "int64"
@@ -6057,6 +6065,8 @@
           "progress",
           "totalRows",
           "processedRows",
+          "completedChecks",
+          "totalChecks",
           "inputTokens",
           "outputTokens",
           "totalTokens",
@@ -8728,6 +8738,9 @@
               "REVIEW",
               "ABSTAIN"
             ]
+          },
+          "applicabilityPolicy": {
+            "$ref": "#/components/schemas/PushEvaluatorApplicabilityPolicyV1"
           }
         },
         "required": [
@@ -11739,6 +11752,62 @@
           "lowScoreCriteria",
           "reasonPolicy",
           "evidencePolicy"
+        ]
+      },
+      "PushEvaluatorApplicabilityConditionV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "inputName": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "PRESENT",
+              "EQUALS",
+              "ONE_OF"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          }
+        },
+        "required": [
+          "inputName",
+          "operator",
+          "values"
+        ]
+      },
+      "PushEvaluatorApplicabilityPolicyV1": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "policyVersion": {
+            "type": "string",
+            "enum": [
+              "push-evaluator-applicability-v1"
+            ]
+          },
+          "conditions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/components/schemas/PushEvaluatorApplicabilityConditionV1"
+            }
+          }
+        },
+        "required": [
+          "policyVersion",
+          "conditions"
         ]
       }
     }

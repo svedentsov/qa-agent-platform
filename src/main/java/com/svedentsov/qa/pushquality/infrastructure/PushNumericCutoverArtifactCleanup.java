@@ -165,11 +165,21 @@ public final class PushNumericCutoverArtifactCleanup
             );
         }
         Path normalizedRoot = root.toAbsolutePath().normalize();
-        Path target = normalizedRoot.resolve(projectId.toString())
+        Path sourceTarget = normalizedRoot.resolve(projectId.toString())
             .resolve(runId.toString())
             .normalize();
+        Path semanticTarget = normalizedRoot.resolve("projects")
+            .resolve(projectId.toString())
+            .resolve("runs")
+            .resolve(runId.toString())
+            .normalize();
+        deleteExactDirectory(normalizedRoot, sourceTarget);
+        deleteExactDirectory(normalizedRoot, semanticTarget);
+    }
+
+    private static void deleteExactDirectory(Path root, Path target) {
         PushQualityFilesystemPath.confined(
-            normalizedRoot,
+            root,
             target,
             "Numeric cutover run directory"
         );

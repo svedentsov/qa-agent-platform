@@ -100,6 +100,8 @@ export type PushEvaluationHistoryItemV1 = {
   progress: number;
   totalRows: number;
   processedRows: number;
+  completedChecks: number;
+  totalChecks: number;
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
@@ -723,6 +725,7 @@ export type PushEvaluatorRuntimeConfigurationV1 = {
   inputs: Array<PushEvaluatorInputVariableV1>;
   output: PushEvaluatorOutputConfigurationV1;
   failureAction: "MARK_FAILED" | "REVIEW" | "ABSTAIN";
+  applicabilityPolicy?: PushEvaluatorApplicabilityPolicyV1;
 };
 
 export type PushEvaluatorInputVariableV1 = {
@@ -1333,6 +1336,17 @@ export type PushEvaluatorNumericRubricV1 = {
   lowScoreCriteria: Array<string>;
   reasonPolicy: string;
   evidencePolicy: string;
+};
+
+export type PushEvaluatorApplicabilityConditionV1 = {
+  inputName: string;
+  operator: "PRESENT" | "EQUALS" | "ONE_OF";
+  values: Array<string>;
+};
+
+export type PushEvaluatorApplicabilityPolicyV1 = {
+  policyVersion: "push-evaluator-applicability-v1";
+  conditions: Array<PushEvaluatorApplicabilityConditionV1>;
 };
 
 export const PUSH_QUALITY_AUDIT_OPERATIONS = {

@@ -73,6 +73,7 @@ import {
   resolvePushQualityProjectId,
 } from './pushQualityQueryKeys';
 import { PushQualitySectionShell } from './PushQualitySectionShell';
+import { getPreparedPushQualityWindowTo } from './pushQualityRoutePreparation';
 import type {
   PushOperationalDashboardResponse,
   PushOperationalGroup,
@@ -2004,7 +2005,9 @@ export const PushOperationsOverviewWorkspace: React.FC = () => {
   );
   const [comparisonMode, setComparisonMode] = useState<ComparisonMode>(requestedComparisonMode);
   const [modelName, setModelName] = useState(requestedModelName);
-  const [windowTo, setWindowTo] = useState(() => new Date().toISOString());
+  const [windowTo, setWindowTo] = useState(() => (
+    getPreparedPushQualityWindowTo('overview', pathname, search)
+  ));
   const projectEconomicsGranularity = projectEconomicsGranularityFor(canonicalGranularity);
 
   const dateWindow = useMemo(() => {

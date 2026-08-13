@@ -366,6 +366,8 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
     const characters = promptTemplate.length;
     const selectedIsCurrent = Boolean(selectedVersion?.current);
     const scoreScale = runtimeConfiguration.output.scoreScale;
+    const applicabilityConditions = runtimeConfiguration
+        .applicabilityPolicy?.conditions ?? [];
     const effectiveScaleMode = scoreScale?.mode
         ?? (scoreScale?.allowedValues?.length === 2 ? 'BINARY' : 'CONTINUOUS');
     const editable = editing && canEditPrompt
@@ -386,6 +388,27 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
             input.source === 'PROJECT_REFERENCE'
                 ? !input.referenceType || !input.referenceVersionId
                 : Boolean(input.referenceType || input.referenceVersionId)
+        ))
+        || (runtimeConfiguration.applicabilityPolicy != null && (
+            runtimeConfiguration.applicabilityPolicy.policyVersion
+            !== 'push-evaluator-applicability-v1'
+            || applicabilityConditions.length === 0
+            || applicabilityConditions.length > 12
+            || new Set(applicabilityConditions.map(condition =>
+                condition.inputName)).size !== applicabilityConditions.length
+            || applicabilityConditions.some(condition => {
+                const input = runtimeConfiguration.inputs.find(candidate =>
+                    candidate.name === condition.inputName);
+                return !input
+                    || (condition.operator === 'PRESENT'
+                        ? condition.values.length !== 0
+                        : condition.operator === 'EQUALS'
+                            ? condition.values.length !== 1
+                            : condition.values.length === 0
+                                || condition.values.length > 20)
+                    || (input.source === 'PROJECT_REFERENCE'
+                        && condition.operator !== 'PRESENT');
+            })
         ))
         || (runtimeConfiguration.output.schemaVersion === 'configurable-evaluator-v1'
             ? (runtimeConfiguration.output.allowedOutcomes?.length ?? 0) === 0
@@ -504,7 +527,10 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
 
     if (!semantic) {
         return (
-            <section className={styles.peekCard} aria-labelledby="evaluator-prompt-title">
+            <section
+                className={`${styles.peekCard} ${styles.promptEditorCard}`}
+                aria-labelledby="evaluator-prompt-title"
+            >
                 <Text as="h3" id="evaluator-prompt-title" size={500} weight="semibold">
                     Prompt и модель
                 </Text>
@@ -516,7 +542,10 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
     }
 
     return (
-        <section className={styles.peekCard} aria-labelledby="evaluator-prompt-title">
+        <section
+            className={`${styles.peekCard} ${styles.promptEditorCard}`}
+            aria-labelledby="evaluator-prompt-title"
+        >
             <div className={styles.peekCardHeading}>
                 <div>
                     <Text as="h3" id="evaluator-prompt-title" size={500} weight="semibold">
@@ -787,8 +816,16 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
                                         }}
                                     >
                                         <option value="MARK_FAILED">Отметить ошибку выполнения</option>
-                                        <option value="REVIEW">Отправить на проверку человеком</option>
-                                        <option value="ABSTAIN">Не выносить оценку</option>
+                                        {runtimeConfiguration.output.schemaVersion
+                                        === 'configurable-evaluator-v1' && (
+                                            <option value="REVIEW">
+                                                Отправить на проверку человеком
+                                            </option>
+                                        )}
+                                        {runtimeConfiguration.output.schemaVersion
+                                        === 'configurable-evaluator-v1' && (
+                                            <option value="ABSTAIN">Не выносить оценку</option>
+                                        )}
                                     </Select>
                                 </Field>
                             </div>
@@ -862,7 +899,7 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
                                 />
                             </Field>
                             ) : (
-                                <div className={styles.peekLint}>
+                                <div className={styles.scoreScalePanel}>
                                     <Text weight="semibold">Шкала числовой оценки</Text>
                                     <Text size={200} className={styles.peekMuted}>
                                         Чем выше значение, тем лучше выполнен критерий. В непрерывном
@@ -1098,36 +1135,350 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
                                 </Select>
                             </Field>
 
+                            <section className={styles.applicabilityPolicyPanel}>
+                                <div>
+                                    <Text as="h4" size={400} weight="semibold">
+                                        Применимость проверки
+                                    </Text>
+                                    <Text as="p" size={200} className={styles.peekMuted}>
+                                        Платформа вычисляет применимость до вызова модели. Если условия
+                                        не совпали, результат будет NOT_APPLICABLE, а LLM не вызывается.
+                                    </Text>
+                                </div>
+                                <Field label="Когда выполнять">
+                                    <Select
+                                        aria-label="Применимость проверки"
+                                        value={runtimeConfiguration.applicabilityPolicy
+                                            ? 'CONDITIONAL'
+                                            : 'ALWAYS'}
+                                        disabled={!editable || saving}
+                                        onChange={event => {
+                                            const conditional = event.target.value
+                                                === 'CONDITIONAL';
+                                            setRuntimeConfiguration(current => ({
+                                                ...current,
+                                                applicabilityPolicy: conditional ? {
+                                                    policyVersion:
+                                                        'push-evaluator-applicability-v1',
+                                                    conditions: [{
+                                                        inputName: current.inputs[0].name,
+                                                        operator: 'PRESENT',
+                                                        values: [],
+                                                    }],
+                                                } : undefined,
+                                            }));
+                                            setDirty(true);
+                                            setNotice(null);
+                                        }}
+                                    >
+                                        <option value="ALWAYS">Всегда</option>
+                                        <option value="CONDITIONAL">
+                                            Только при совпадении всех условий
+                                        </option>
+                                    </Select>
+                                </Field>
+                                {runtimeConfiguration.applicabilityPolicy && (
+                                    <div className={styles.applicabilityConditionList}>
+                                        {applicabilityConditions.map((condition, index) => {
+                                            const selectedInput = runtimeConfiguration.inputs
+                                                .find(input => input.name === condition.inputName);
+                                            return (
+                                                <div
+                                                    className={styles.applicabilityConditionRow}
+                                                    key={`${condition.inputName}-${index}`}
+                                                >
+                                                    <Field label="Входное значение">
+                                                        <Select
+                                                            aria-label={`Вход условия применимости ${index + 1}`}
+                                                            value={condition.inputName}
+                                                            disabled={!editable || saving}
+                                                            onChange={event => {
+                                                                const inputName = event.target.value;
+                                                                const input = runtimeConfiguration.inputs
+                                                                    .find(candidate => candidate.name === inputName);
+                                                                setRuntimeConfiguration(current => ({
+                                                                    ...current,
+                                                                    applicabilityPolicy: {
+                                                                        ...current.applicabilityPolicy!,
+                                                                        conditions: current
+                                                                            .applicabilityPolicy!.conditions
+                                                                            .map((value, valueIndex) =>
+                                                                                valueIndex === index ? {
+                                                                                    ...value,
+                                                                                    inputName,
+                                                                                    operator: input?.source
+                                                                                        === 'PROJECT_REFERENCE'
+                                                                                        ? 'PRESENT'
+                                                                                        : value.operator,
+                                                                                    values: input?.source
+                                                                                        === 'PROJECT_REFERENCE'
+                                                                                        ? []
+                                                                                        : value.values,
+                                                                                } : value),
+                                                                    },
+                                                                }));
+                                                                setDirty(true);
+                                                                setNotice(null);
+                                                            }}
+                                                        >
+                                                            {runtimeConfiguration.inputs.map(input => (
+                                                                <option key={input.name} value={input.name}>
+                                                                    {input.name}
+                                                                </option>
+                                                            ))}
+                                                        </Select>
+                                                    </Field>
+                                                    <Field label="Условие">
+                                                        <Select
+                                                            aria-label={`Оператор условия применимости ${index + 1}`}
+                                                            value={condition.operator}
+                                                            disabled={!editable || saving}
+                                                            onChange={event => {
+                                                                const operator = event.target.value as
+                                                                    typeof condition.operator;
+                                                                setRuntimeConfiguration(current => ({
+                                                                    ...current,
+                                                                    applicabilityPolicy: {
+                                                                        ...current.applicabilityPolicy!,
+                                                                        conditions: current
+                                                                            .applicabilityPolicy!.conditions
+                                                                            .map((value, valueIndex) =>
+                                                                                valueIndex === index ? {
+                                                                                    ...value,
+                                                                                    operator,
+                                                                                    values: operator === 'PRESENT'
+                                                                                        ? []
+                                                                                        : value.values.length
+                                                                                            ? value.values
+                                                                                            : [''],
+                                                                                } : value),
+                                                                    },
+                                                                }));
+                                                                setDirty(true);
+                                                                setNotice(null);
+                                                            }}
+                                                        >
+                                                            <option value="PRESENT">Заполнено</option>
+                                                            {selectedInput?.source !== 'PROJECT_REFERENCE' && (
+                                                                <option value="EQUALS">Равно</option>
+                                                            )}
+                                                            {selectedInput?.source !== 'PROJECT_REFERENCE' && (
+                                                                <option value="ONE_OF">Одно из значений</option>
+                                                            )}
+                                                        </Select>
+                                                    </Field>
+                                                    {condition.operator !== 'PRESENT' && (
+                                                        <Field
+                                                            label={condition.operator === 'EQUALS'
+                                                                ? 'Значение'
+                                                                : 'Значения через запятую'}
+                                                        >
+                                                            <Input
+                                                                aria-label={`Значения условия применимости ${index + 1}`}
+                                                                value={condition.values.join(', ')}
+                                                                readOnly={!editable}
+                                                                onChange={(_, data) => {
+                                                                    const values = condition.operator === 'EQUALS'
+                                                                        ? [data.value]
+                                                                        : [...new Set(data.value.split(',')
+                                                                            .map(value => value.trim())
+                                                                            .filter(Boolean))];
+                                                                    setRuntimeConfiguration(current => ({
+                                                                        ...current,
+                                                                        applicabilityPolicy: {
+                                                                            ...current.applicabilityPolicy!,
+                                                                            conditions: current
+                                                                                .applicabilityPolicy!.conditions
+                                                                                .map((value, valueIndex) =>
+                                                                                    valueIndex === index
+                                                                                        ? {...value, values}
+                                                                                        : value),
+                                                                        },
+                                                                    }));
+                                                                    setDirty(true);
+                                                                    setNotice(null);
+                                                                }}
+                                                            />
+                                                        </Field>
+                                                    )}
+                                                    <Button
+                                                        appearance="subtle"
+                                                        size="small"
+                                                        disabled={!editable || saving
+                                                            || applicabilityConditions.length === 1}
+                                                        onClick={() => {
+                                                            setRuntimeConfiguration(current => ({
+                                                                ...current,
+                                                                applicabilityPolicy: {
+                                                                    ...current.applicabilityPolicy!,
+                                                                    conditions: current
+                                                                        .applicabilityPolicy!.conditions
+                                                                        .filter((_, valueIndex) =>
+                                                                            valueIndex !== index),
+                                                                },
+                                                            }));
+                                                            setDirty(true);
+                                                            setNotice(null);
+                                                        }}
+                                                    >
+                                                        Удалить условие
+                                                    </Button>
+                                                </div>
+                                            );
+                                        })}
+                                        <Button
+                                            disabled={!editable || saving
+                                                || applicabilityConditions.length >= 12
+                                                || runtimeConfiguration.inputs.every(input =>
+                                                    applicabilityConditions.some(condition =>
+                                                        condition.inputName === input.name))}
+                                            onClick={() => {
+                                                const input = runtimeConfiguration.inputs.find(candidate =>
+                                                    !applicabilityConditions.some(condition =>
+                                                        condition.inputName === candidate.name));
+                                                if (!input) return;
+                                                setRuntimeConfiguration(current => ({
+                                                    ...current,
+                                                    applicabilityPolicy: {
+                                                        ...current.applicabilityPolicy!,
+                                                        conditions: [
+                                                            ...current.applicabilityPolicy!.conditions,
+                                                            {
+                                                                inputName: input.name,
+                                                                operator: 'PRESENT',
+                                                                values: [],
+                                                            },
+                                                        ],
+                                                    },
+                                                }));
+                                                setDirty(true);
+                                                setNotice(null);
+                                            }}
+                                        >
+                                            Добавить условие
+                                        </Button>
+                                    </div>
+                                )}
+                            </section>
+
                             <details className={styles.peekCompiled}>
                                 <summary>Точный контракт запроса и ответа</summary>
                                 <Text size={200} className={styles.peekMuted}>
                                     Этот текст будет системным сообщением. Значения входных переменных
                                     передаются отдельно как пользовательские данные; скрытого промпта нет.
                                 </Text>
-                                <pre>{`[system]\n${promptTemplate}\n\n[response contract]\n${JSON.stringify(
+                                <pre>{`[system]\n${promptTemplate}\n\n[applicability]\n${
+                                    runtimeConfiguration.applicabilityPolicy
+                                        ? JSON.stringify(
+                                            runtimeConfiguration.applicabilityPolicy,
+                                            null,
+                                            2,
+                                        )
+                                        : 'ALWAYS'
+                                }\n\n[response contract]\n${JSON.stringify(
                                     runtimeConfiguration.output,
                                     null,
                                     2,
                                 )}`}</pre>
                             </details>
 
-                            <Text as="h4" size={400} weight="semibold">
-                                Входные значения
-                            </Text>
-                            {runtimeConfiguration.inputs.map((input, index) => (
-                                <div className={styles.peekPromptActions} key={`${input.name}-${index}`}>
+                            <section
+                                className={styles.inputValuesSection}
+                                aria-labelledby="push-evaluator-input-values-title"
+                            >
+                                <div className={styles.inputValuesHeading}>
+                                    <div>
+                                        <Text
+                                            as="h4"
+                                            id="push-evaluator-input-values-title"
+                                            size={400}
+                                            weight="semibold"
+                                        >
+                                            Входные значения
+                                        </Text>
+                                        <Text as="p" size={200} className={styles.peekMuted}>
+                                            Данные, которые платформа передаёт проверке при каждом запуске.
+                                        </Text>
+                                    </div>
+                                    <span className={styles.inputValuesCount}>
+                                        {runtimeConfiguration.inputs.length}
+                                    </span>
+                                </div>
+                                <div className={styles.inputValuesList}>
+                                {runtimeConfiguration.inputs.map((input, index) => (
+                                    <article
+                                        className={styles.inputValueCard}
+                                        key={`${input.name}-${index}`}
+                                        aria-label={`Входное значение ${index + 1}`}
+                                    >
+                                        <div className={styles.inputValueCardHeader}>
+                                            <span className={styles.inputValueIndex}>{index + 1}</span>
+                                            <div>
+                                                <Text weight="semibold">
+                                                    {input.name || `Вход ${index + 1}`}
+                                                </Text>
+                                                <Text size={200} className={styles.peekMuted}>
+                                                    {input.required ? 'Обязательное значение' : 'Необязательное значение'}
+                                                </Text>
+                                            </div>
+                                            <Button
+                                                appearance="subtle"
+                                                size="small"
+                                                disabled={!editable || saving
+                                                    || runtimeConfiguration.inputs.length === 1}
+                                                onClick={() => {
+                                                    setRuntimeConfiguration(current => {
+                                                        const removedName = current.inputs[index].name;
+                                                        const conditions = current.applicabilityPolicy
+                                                            ?.conditions.filter(condition =>
+                                                                condition.inputName !== removedName) ?? [];
+                                                        return {
+                                                            ...current,
+                                                            inputs: current.inputs.filter(
+                                                                (_, valueIndex) => valueIndex !== index,
+                                                            ),
+                                                            applicabilityPolicy: conditions.length ? {
+                                                                ...current.applicabilityPolicy!,
+                                                                conditions,
+                                                            } : undefined,
+                                                        };
+                                                    });
+                                                    setDirty(true);
+                                                    setNotice(null);
+                                                }}
+                                            >
+                                                Удалить
+                                            </Button>
+                                        </div>
+                                        <div className={styles.inputValueFields}>
                                     <Field label="Переменная">
                                         <Input
                                             aria-label={`Имя входной переменной ${index + 1}`}
                                             value={input.name}
                                             readOnly={!editable}
                                             onChange={(_, data) => {
-                                                setRuntimeConfiguration(current => ({
-                                                    ...current,
-                                                    inputs: current.inputs.map((value, valueIndex) => (
-                                                        valueIndex === index ? {...value, name: data.value} : value
-                                                    )),
-                                                }));
+                                                setRuntimeConfiguration(current => {
+                                                    const previousName = current.inputs[index].name;
+                                                    return {
+                                                        ...current,
+                                                        inputs: current.inputs.map((value, valueIndex) => (
+                                                            valueIndex === index
+                                                                ? {...value, name: data.value}
+                                                                : value
+                                                        )),
+                                                        applicabilityPolicy:
+                                                            current.applicabilityPolicy ? {
+                                                                ...current.applicabilityPolicy,
+                                                                conditions: current
+                                                                    .applicabilityPolicy.conditions
+                                                                    .map(condition => condition.inputName
+                                                                        === previousName ? {
+                                                                            ...condition,
+                                                                            inputName: data.value,
+                                                                        } : condition),
+                                                            } : undefined,
+                                                    };
+                                                });
                                                 setDirty(true);
                                                 setNotice(null);
                                             }}
@@ -1149,6 +1500,19 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
                                                             required: value.required,
                                                         } : value
                                                     )),
+                                                    applicabilityPolicy:
+                                                        current.applicabilityPolicy ? {
+                                                            ...current.applicabilityPolicy,
+                                                            conditions: current
+                                                                .applicabilityPolicy.conditions
+                                                                .map(condition => condition.inputName
+                                                                    === input.name
+                                                                    && source === 'PROJECT_REFERENCE' ? {
+                                                                        ...condition,
+                                                                        operator: 'PRESENT',
+                                                                        values: [],
+                                                                    } : condition),
+                                                        } : undefined,
                                                 }));
                                                 setDirty(true);
                                                 setNotice(null);
@@ -1204,38 +1568,29 @@ export const PushEvaluatorPromptEditor: React.FC<PushEvaluatorPromptEditorProps>
                                             <option value="OPTIONAL">Необязательно</option>
                                         </Select>
                                     </Field>
-                                    <Button
-                                        disabled={!editable || saving || runtimeConfiguration.inputs.length === 1}
-                                        onClick={() => {
-                                            setRuntimeConfiguration(current => ({
-                                                ...current,
-                                                inputs: current.inputs.filter((_, valueIndex) => valueIndex !== index),
-                                            }));
-                                            setDirty(true);
-                                            setNotice(null);
-                                        }}
-                                    >
-                                        Удалить
-                                    </Button>
+                                        </div>
+                                    </article>
+                                ))}
                                 </div>
-                            ))}
-                            <Button
-                                disabled={!editable || saving}
-                                onClick={() => {
-                                    setRuntimeConfiguration(current => ({
-                                        ...current,
-                                        inputs: [...current.inputs, {
-                                            name: `input_${current.inputs.length + 1}`,
-                                            source: 'DESCRIPTION',
-                                            required: false,
-                                        }],
-                                    }));
-                                    setDirty(true);
-                                    setNotice(null);
-                                }}
-                            >
-                                Добавить входное значение
-                            </Button>
+                                <Button
+                                    className={styles.inputValueAddButton}
+                                    disabled={!editable || saving}
+                                    onClick={() => {
+                                        setRuntimeConfiguration(current => ({
+                                            ...current,
+                                            inputs: [...current.inputs, {
+                                                name: `input_${current.inputs.length + 1}`,
+                                                source: 'DESCRIPTION',
+                                                required: false,
+                                            }],
+                                        }));
+                                        setDirty(true);
+                                        setNotice(null);
+                                    }}
+                                >
+                                    Добавить входное значение
+                                </Button>
+                            </section>
 
                             {(selectedPrompt?.lintIssues.length ?? 0) > 0 && (
                                 <div className={styles.peekLint} aria-live="polite">

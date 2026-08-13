@@ -175,6 +175,7 @@
 
 .referenceBody {
   gap: 10px;
+  padding-inline: 16px;
 }
 
 .referenceEditor .formGrid {
@@ -489,6 +490,16 @@
   height: 14px;
 }
 
+.historyCompactFlowHeader {
+  gap: 2px;
+}
+
+.historyCompactFlowHeader .historyFlowIcon {
+  width: 14px;
+  height: 14px;
+  flex-basis: 14px;
+}
+
 .historyScoreLink {
   border: 0;
   padding: 0;
@@ -674,6 +685,34 @@
 .timeline code {
   width: fit-content;
   font-size: 12px;
+}
+
+.runHistoryDisclosure {
+  min-width: 0;
+  padding-inline: var(--push-quality-page-gutter);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
+  background: var(--colorNeutralBackground1);
+  scroll-margin-top: 104px;
+}
+
+.runHistoryDisclosure > summary {
+  padding-block: 11px;
+}
+
+.runHistoryDisclosure[open] > summary {
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.runHistoryDisclosure > summary:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.runHistoryDisclosure > .timeline {
+  padding: 12px 0 14px;
 }
 
 .findingsToolbar.findingsToolbar {
@@ -1840,6 +1879,7 @@ button.metricDistributionBucket:focus-visible {
 }
 
 .compareForm label {
+  min-width: 0;
   display: grid;
   gap: 6px;
 }
@@ -1850,7 +1890,9 @@ button.metricDistributionBucket:focus-visible {
 }
 
 .compareForm input {
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   min-height: 36px;
   padding: 7px 10px;
   border: 1px solid var(--colorNeutralStroke1);
@@ -1914,6 +1956,10 @@ button.metricDistributionBucket:focus-visible {
   margin: 0;
 }
 
+.sourceRowsCard.sourceRowsCard {
+  gap: var(--density-gap);
+}
+
 .sourceRowsToolbar > :first-child {
   min-width: 0;
   flex: 1 1 auto;
@@ -1974,6 +2020,11 @@ button.metricDistributionBucket:focus-visible {
   margin: 0;
 }
 
+.sourceRowsDataTable :global([data-column-key='rowNumber'] > [role='columnheader']),
+.sourceRowsDataTable :global([role='cell'][data-column-key='rowNumber']) {
+  padding-inline-start: 8px !important;
+}
+
 .sourceRowsPagination.sourceRowsPagination {
   margin: 0;
 }
@@ -1997,6 +2048,15 @@ button.metricDistributionBucket:focus-visible {
 
 .body[data-run-summary='true'] .card {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.body[data-run-summary='true'] .compareForm {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.body[data-run-summary='true'] .compareForm > button {
+  grid-column: 1 / -1;
+  justify-self: end;
 }
 
 .pushDataTableInteractive :global([data-table-row='true']) > div {
@@ -2100,7 +2160,7 @@ button.metricDistributionBucket:focus-visible {
 .runSummaryRail {
   min-width: 0;
   order: 0;
-  padding: 16px 0 16px 12px;
+  padding: 8px 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -2109,21 +2169,6 @@ button.metricDistributionBucket:focus-visible {
   gap: 16px;
 }
 
-.runSummaryIdentity {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.runSummaryIdentity h2 {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.runSummaryIdentity > :last-child,
 .runSummaryScore > :last-child {
   justify-self: start;
   width: fit-content;
@@ -2131,13 +2176,52 @@ button.metricDistributionBucket:focus-visible {
 }
 
 .runSummaryScore {
+  position: relative;
   display: grid;
   gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
+  background: var(--colorNeutralBackground2);
 }
 
-.runSummaryScore > div {
+.runSummaryScoreInteractive {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.runSummaryScoreInteractive:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+  background: var(--colorNeutralBackground2Hover);
+}
+
+.runSummaryScoreInteractive:active {
+  background: var(--colorNeutralBackground2Pressed);
+}
+
+.runSummaryScoreTrigger {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.runSummaryScoreTrigger:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 2px;
+}
+
+.runSummaryScoreValue {
   display: flex;
+  min-width: 0;
   align-items: baseline;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -2150,6 +2234,125 @@ button.metricDistributionBucket:focus-visible {
 .runSummaryScore small {
   color: var(--colorNeutralForeground3);
   font-size: 12px;
+}
+
+.runSummaryScoreProgress {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: var(--colorNeutralForeground2);
+}
+
+.runSummaryScoreEmpty {
+  color: var(--colorNeutralForeground2);
+  line-height: 1.35;
+}
+
+.runSummaryScoreDetails {
+  padding-top: 14px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  scroll-margin-top: 8px;
+}
+
+.scoreRailHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scoreRailHeading h3,
+.scoreRailSubsection h4 {
+  margin: 0;
+}
+
+.scoreRailSubsection {
+  display: grid;
+  gap: 8px;
+}
+
+.scoreRailSubsection h4 {
+  color: var(--colorNeutralForeground2);
+  font-size: 13px;
+}
+
+.scoreRailGroups {
+  display: grid;
+  gap: 8px;
+}
+
+.scoreRailGroups article {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground2);
+}
+
+.scoreRailGroups article > div,
+.scoreRailValues > div {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scoreRailGroups article > div > strong,
+.scoreRailGroups article > div > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scoreRailGroups article > span {
+  color: var(--colorNeutralForeground3);
+  font-size: 11px;
+}
+
+.scoreRailGroups progress {
+  width: 100%;
+  height: 4px;
+  accent-color: var(--colorBrandBackground);
+}
+
+.scoreRailValues {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.scoreRailValues > div {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.scoreRailValues dt {
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+}
+
+.scoreRailValues dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreRailTechnical {
+  min-width: 0;
+}
+
+.scoreRailTechnical > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.scoreRailTechnical .scoreVersions {
+  margin-top: 10px;
 }
 
 .runSummarySection {
@@ -2220,21 +2423,49 @@ button.metricDistributionBucket:focus-visible {
 }
 
 .runEvaluatorPlanBindings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 4px;
+  display: grid;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .runEvaluatorPlanBindings button {
+  width: 100%;
   max-width: 100%;
-  min-height: 24px;
-  padding-inline: 4px;
+  min-height: 40px;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 1px;
+  padding: 4px;
+  overflow: hidden;
+  font-family: inherit;
+  text-align: left;
+}
+
+.runEvaluatorPlanBindingLabel {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runEvaluatorPlanBindingMeta {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--colorNeutralForeground3);
   font-family: var(--font-family-mono);
   font-size: 11px;
   font-variant-ligatures: none;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .runSummaryMobileToggle {
@@ -2256,19 +2487,21 @@ button.metricDistributionBucket:focus-visible {
 @container push-quality-page (min-width: 850px) {
   .body[data-run-summary='true'] {
     grid-template-columns: minmax(0, 1fr) minmax(280px, 304px);
-    column-gap: 24px;
+    column-gap: 0;
   }
 
   .body[data-run-summary='true'] > .runReportContent {
     grid-column: 1;
     grid-row: 1;
     position: relative;
+    box-sizing: border-box;
+    padding-inline-end: var(--push-quality-page-gutter);
   }
 
   .body[data-run-summary='true'] > .runReportContent::after {
     position: absolute;
     top: calc(-1 * var(--density-gap));
-    right: -12px;
+    right: 0;
     bottom: calc(-1 * var(--density-gap));
     width: 1px;
     background: hsl(var(--border-subtle));
@@ -2285,6 +2518,7 @@ button.metricDistributionBucket:focus-visible {
       100dvh - var(--app-page-header-height) - 48px - 32px
     );
     order: 0;
+    padding-inline-start: 8px;
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -2325,252 +2559,12 @@ button.metricDistributionBucket:focus-visible {
   gap: 16px;
 }
 
-.runStatusCard,
-.body[data-run-detail='true'] .runStatusCard {
-  align-self: start;
-  box-sizing: border-box;
-  scroll-margin-top: 104px;
-  padding: 14px 16px;
-  border: 1px solid var(--colorNeutralStroke2);
-  border-radius: 12px;
-  background: color-mix(
-    in srgb,
-    var(--colorNeutralBackground2) 64%,
-    var(--colorNeutralBackground1)
-  );
-  gap: 12px;
+.body[data-run-detail='true'] .card.metricDashboardCard {
+  padding-inline: 0;
 }
 
-.runStatusHeader {
-  min-width: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.runStatusIdentity {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.runStatusIdentity > div {
-  min-width: 0;
-}
-
-.runStatusIcon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--colorBrandBackground2);
-  color: var(--colorBrandForeground1);
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-}
-
-.runStatusIcon > svg {
-  width: 20px;
-  height: 20px;
-}
-
-.runStatusIcon > span {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: currentColor;
-}
-
-.runStatusCard[data-status='COMPLETED'] .runStatusIcon {
-  background: var(--colorPaletteGreenBackground1);
-  color: var(--colorPaletteGreenForeground1);
-}
-
-.runStatusCard[data-status='FAILED'] .runStatusIcon {
-  background: var(--colorPaletteRedBackground1);
-  color: var(--colorPaletteRedForeground1);
-}
-
-.runStatusTitleRow {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.runStatusTitleRow h2 {
-  margin: 0;
-  font-size: var(--push-type-status-title);
-  line-height: var(--push-leading-title);
-  letter-spacing: -0.01em;
-}
-
-.runStatusIdentity p {
-  min-width: 0;
-  margin: 2px 0 0;
-  color: var(--colorNeutralForeground3);
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  font-size: var(--push-type-meta);
-  line-height: var(--push-leading-compact);
-}
-
-.runStatusCard .progressMeta {
-  min-height: 40px;
-  padding: 0 10px;
-  border-radius: 8px;
-  background: var(--colorNeutralBackground3);
-}
-
-.runStatusCard .progressMeta > strong {
-  font-size: 15px;
-}
-
-.runStatusIdentity p code {
-  flex: 1 1 96px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.runStatusFilename {
-  flex: 0 1 36ch;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--colorNeutralForeground2);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.runStatusIdentity p.runStatusScope {
-  font-size: var(--push-type-data);
-}
-
-.runStatusProject {
-  min-width: 0;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.runStatusProject strong,
-.runStatusSnapshot time {
-  min-width: 0;
-  max-width: 32ch;
-  overflow: hidden;
-  color: var(--colorNeutralForeground2);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.runStatusSnapshot {
-  width: 100%;
-  font-variant-numeric: tabular-nums;
-}
-
-.runStatusVerdict {
-  width: fit-content;
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: var(--colorNeutralBackground3);
-  color: var(--colorNeutralForeground2);
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.runStatusVerdict[data-verdict='READY'] {
-  background: var(--colorPaletteGreenBackground1);
-  color: var(--colorPaletteGreenForeground1);
-}
-
-.runStatusVerdict[data-verdict='REVIEW'] {
-  background: var(--colorPaletteYellowBackground2);
-  color: var(--colorNeutralForeground1);
-}
-
-.runStatusVerdict[data-verdict='BLOCK'] {
-  background: var(--colorPaletteRedBackground1);
-  color: var(--colorPaletteRedForeground1);
-}
-
-.runStatusDetails {
-  min-width: 0;
-  padding-top: 0;
-  border-top: 0;
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-}
-
-.runStatusDetails > .runTechnical {
-  flex: 0 0 auto;
-  margin: 0;
-  border: 0;
-}
-
-.runStatusDetails > .runTechnical + .runTechnical {
-  margin-top: 0;
-  border-top: 0;
-}
-
-.runStatusDetails > .runTechnical[open],
-.runStatusDetails > :not(.runTechnical) {
-  flex: 1 0 100%;
-}
-
-.runStatusDetails > .runTechnical > summary {
-  width: fit-content;
-  padding: 4px 7px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 600;
-  list-style: none;
-}
-
-.runStatusDetails > .runTechnical > summary::-webkit-details-marker {
-  display: none;
-}
-
-.runStatusDetails > .runTechnical > summary::before {
-  content: '›';
-  color: var(--colorNeutralForeground3);
-  font-size: 16px;
-  line-height: 10px;
-  transform: rotate(0deg);
-  transition: transform 120ms ease;
-}
-
-.runStatusDetails > .runTechnical[open] > summary::before {
-  transform: rotate(90deg);
-}
-
-.runStatusDetails > .runTechnical > summary:hover {
-  background: var(--colorNeutralBackground2Hover);
-}
-
-.runStatusDetails > .runTechnical[open] > summary {
-  margin-bottom: 6px;
-}
-
-.runStatusDetails > .runTechnical > .diagnosticGrid,
-.runStatusDetails > .runTechnical > .timeline {
-  padding: 2px 0 4px;
+.body[data-run-detail='true'] .sourceRowsCard.sourceRowsCard {
+  gap: var(--density-gap);
 }
 
 .body[data-source-rows-view='true'] .sourceRowsCard {
@@ -2683,6 +2677,15 @@ button.metricDistributionBucket:focus-visible {
   .metricKpiGrid,
   .metricAuditGrid {
     grid-template-columns: 1fr;
+  }
+
+  .body[data-run-summary='true'] .compareForm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .body[data-run-summary='true'] .compareForm > button {
+    grid-column: auto;
+    justify-self: stretch;
   }
 
   .fullWidth {
@@ -2863,11 +2866,6 @@ button.metricDistributionBucket:focus-visible {
 
   .body[data-run-detail='true'] .card {
     padding: 0 0 20px;
-  }
-
-  .runStatusCard,
-  .body[data-run-detail='true'] .runStatusCard {
-    padding: 10px 12px;
   }
 
   .progressMeta {

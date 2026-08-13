@@ -408,6 +408,8 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
               totalPages={Math.max(1, Math.ceil(totalElements / (searchFilters.size || 50)))}
               pageSize={searchFilters.size || 50}
               selectedRowCount={selectedIds.size}
+              selectedCurrentPageRowCount={selectedIds.size}
+              currentPageRowCount={issueIds.length}
               totalRowCount={totalElements}
               onPageChange={(page) => setSearchFilters({
                 projectId,
@@ -418,6 +420,11 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
                 page: 0,
                 size,
               })}
+              onSelectCurrentPage={() => setSelectedIds(new Set(issueIds))}
+              onSelectAllRows={totalElements <= issueIds.length
+                ? () => setSelectedIds(new Set(issueIds))
+                : undefined}
+              onClearSelection={clearSelection}
             />
           )}
         </div>

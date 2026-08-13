@@ -5,6 +5,12 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorProfileContracts
         .Publication;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ApplicabilityCondition;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ApplicabilityOperator;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ApplicabilityPolicy;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ExecutionMechanism;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .FailureAction;
@@ -188,7 +194,65 @@ class PushConfigurableEvaluatorSelectorTest {
                             .isEqualTo(ReferenceType.EXCEPTIONS);
                     assertThat(value.versionRef())
                             .isEqualTo(exceptionsVersionId.toString());
-                });
+        });
+    }
+
+    @Test
+    void excludesOneNonApplicableEvaluatorBeforeCreatingModelCalls() {
+        EvaluatorBinding promo = binding(
+                "CHECK_PROMO",
+                "GENERAL",
+                1,
+                runtimeForCampaignType("PROMO")
+        );
+        EvaluatorBinding service = binding(
+                "CHECK_SERVICE",
+                "GENERAL",
+                2,
+                runtimeForCampaignType("SERVICE")
+        );
+
+        var selection = selector.select(
+                publication(List.of(promo, service)),
+                content("ru-RU")
+        );
+
+        assertThat(selection.applicability())
+                .isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(selection.enabledRuleCodes())
+                .containsExactlyInAnyOrder("CHECK_PROMO", "CHECK_SERVICE");
+        assertThat(selection.applicabilityFor("CHECK_PROMO"))
+                .isEqualTo(EvaluationApplicability.APPLICABLE);
+        assertThat(selection.applicabilityFor("CHECK_SERVICE"))
+                .isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(selection.expectations()).singleElement()
+                .satisfies(expectation -> assertThat(
+                        expectation.ruleCodes()
+                ).extracting(EvaluatorRuleCode::name)
+                        .containsExactly("CHECK_PROMO"));
+        assertThat(selection.calls()).singleElement().satisfies(call ->
+                assertThat(call.items().getFirst().ruleCode().name())
+                        .isEqualTo("CHECK_PROMO"));
+    }
+
+    @Test
+    void doesNotCreateAnyExpectationOrCallWhenAllChecksAreNotApplicable() {
+        var selection = selector.select(
+                publication(List.of(binding(
+                        "CHECK_SERVICE",
+                        "GENERAL",
+                        1,
+                        runtimeForCampaignType("SERVICE")
+                ))),
+                content("ru-RU")
+        );
+
+        assertThat(selection.applicability())
+                .isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(selection.applicabilityFor("CHECK_SERVICE"))
+                .isEqualTo(EvaluationApplicability.NOT_APPLICABLE);
+        assertThat(selection.expectations()).isEmpty();
+        assertThat(selection.calls()).isEmpty();
     }
 
     private static Publication publication(List<EvaluatorBinding> bindings) {
@@ -274,6 +338,25 @@ class PushConfigurableEvaluatorSelectorTest {
                         true
                 ),
                 FailureAction.MARK_FAILED
+        );
+    }
+
+    private static RuntimeConfiguration runtimeForCampaignType(String value) {
+        RuntimeConfiguration defaults = RuntimeConfiguration.DEFAULT_LLM;
+        return new RuntimeConfiguration(
+                defaults.configurationVersion(),
+                defaults.mechanism(),
+                defaults.inputs(),
+                defaults.output(),
+                defaults.failureAction(),
+                new ApplicabilityPolicy(
+                        ApplicabilityPolicy.VERSION,
+                        List.of(new ApplicabilityCondition(
+                                "campaign_type",
+                                ApplicabilityOperator.EQUALS,
+                                List.of(value)
+                        ))
+                )
         );
     }
 

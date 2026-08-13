@@ -97,9 +97,10 @@ const page = (
   runId: string,
   size: number,
   totalItems = size,
+  pageIndex = 0,
 ): PushEvaluationRowsResponse => ({
   runId,
-  page: 0,
+  page: pageIndex,
   size,
   totalItems,
   totalPages: Math.ceil(totalItems / size),
@@ -112,7 +113,7 @@ const page = (
   isCurrent: true,
   items: Array.from(
     { length: Math.min(size, totalItems) },
-    (_, index) => row(index),
+    (_, index) => row((pageIndex * size) + index),
   ),
 });
 
@@ -163,7 +164,7 @@ describe('PushSourceRowsTable request budget', () => {
     setVisibility('visible');
   });
 
-  it('loads a 20-row page with one rows request and no detail requests', async () => {
+  it('loads a 10-row page by default with one rows request and no detail requests', async () => {
     vi.mocked(pushApi.getPushEvaluationRows).mockImplementation(
       async (runId, _filters, _page, size) => page(runId, size, 200),
     );
@@ -175,7 +176,7 @@ describe('PushSourceRowsTable request budget', () => {
     })).toBeTruthy();
 
     const pageSizeButton = await screen.findByRole('button', {
-      name: 'Изменить количество отображаемых строк: 1–20 из 200 строк показано',
+      name: 'Изменить количество отображаемых строк: 1–10 из 200 строк показано',
     });
     fireEvent.click(pageSizeButton);
     expect(screen.getByRole('menuitem', { name: 'Все строки' })).toBeTruthy();
@@ -184,13 +185,63 @@ describe('PushSourceRowsTable request budget', () => {
       RUN_A,
       {},
       0,
-      20,
+      10,
       `snapshot-${RUN_A}`,
       false,
     );
-    expect(await screen.findByText('20')).toBeTruthy();
-    expect(screen.queryByText('21')).toBeNull();
+    expect(await screen.findByText('10')).toBeTruthy();
+    expect(screen.queryByText('11')).toBeNull();
     expect(pushApi.getPushRowDetail).not.toHaveBeenCalled();
+  });
+
+  it('keeps the table mounted while the next page is loading', async () => {
+    let finishNextPage: ((value: PushEvaluationRowsResponse) => void) | null = null;
+    vi.mocked(pushApi.getPushEvaluationRows).mockImplementation(
+      async (_runId, _filters, requestedPage, size) => {
+        if (requestedPage === 0) return page(RUN_A, size, 30);
+        return new Promise((resolve) => {
+          finishNextPage = resolve;
+        });
+      },
+    );
+
+    render(table(queryClient(), RUN_A, false));
+
+    expect(await screen.findByText('Title 1')).toBeTruthy();
+    const tableElement = screen.getByRole('table', {
+      name: 'Строки загруженного файла',
+    });
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Перейти на следующую страницу',
+    }));
+
+    await waitFor(() => expect(pushApi.getPushEvaluationRows)
+      .toHaveBeenLastCalledWith(
+        RUN_A,
+        {},
+        1,
+        10,
+        `snapshot-${RUN_A}`,
+        false,
+      ));
+    expect(screen.getByText('Title 1')).toBeTruthy();
+    expect(screen.getByRole('table', {
+      name: 'Строки загруженного файла',
+    })).toBe(tableElement);
+    expect(screen.getByText('Страница 1 из 3')).toBeTruthy();
+
+    await act(async () => {
+      finishNextPage?.(page(RUN_A, 10, 30, 1));
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByText('Title 11')).toBeTruthy();
+    expect(screen.queryByText('Title 1')).toBeNull();
+    expect(screen.getByText('Страница 2 из 3')).toBeTruthy();
+    expect(screen.getByRole('table', {
+      name: 'Строки загруженного файла',
+    })).toBe(tableElement);
   });
 
   it('uses the shared table search and sends selected filters to the rows API', async () => {
@@ -220,7 +271,7 @@ describe('PushSourceRowsTable request budget', () => {
       RUN_A,
       { effectiveVerdict: 'REVIEW' },
       0,
-      20,
+      10,
       `snapshot-${RUN_A}`,
       false,
     );
@@ -262,6 +313,16 @@ describe('PushSourceRowsTable request budget', () => {
     expect(screen.getAllByText('Ещё не обработано')).toHaveLength(1);
     expect(screen.getByText('0/51')).toBeTruthy();
     expect(screen.getByText('0 с')).toBeTruthy();
+
+    expect(screen.getByText('Исходный заголовок').closest('a')).toBeNull();
+    expect(screen.getAllByText('Нет данных').every((element) => (
+      element.closest('a') == null
+    ))).toBe(true);
+    fireEvent.click(screen.getByText('Исходное содержимое пуша'));
+    expect(navigate).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(screen.getByText('Исходное содержимое пуша'));
+    expect(screen.queryByRole('menuitem', { name: 'Открыть строку' })).toBeNull();
   });
 
   it('degrades safely while the frontend is newer than the row API', async () => {
@@ -339,7 +400,7 @@ describe('PushSourceRowsTable request budget', () => {
     expect(rowNumberHeader.querySelector('svg')).toBeNull();
     const sourceRowsHeader = rowNumberHeader.closest('[role="row"]') as HTMLElement;
     const sourceRowsGrid = getComputedStyle(sourceRowsHeader).gridTemplateColumns;
-    expect(sourceRowsGrid.startsWith('40px ')).toBe(true);
+    expect(sourceRowsGrid.startsWith('32px ')).toBe(true);
     expect(sourceRowsGrid).toContain(
       '136px 88px 144px 112px 112px 96px 88px 96px 72px 132px',
     );
@@ -428,7 +489,7 @@ describe('PushSourceRowsTable request budget', () => {
       RUN_B,
       {},
       0,
-      20,
+      10,
       undefined,
       true,
     );
@@ -451,7 +512,7 @@ describe('PushSourceRowsTable request budget', () => {
       RUN_B,
       {},
       0,
-      20,
+      10,
       `snapshot-${RUN_B}`,
       false,
     );

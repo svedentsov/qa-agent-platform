@@ -972,7 +972,10 @@ export const PushMetricDashboard: React.FC<Props> = ({
         <>
             {(view === 'all' || view === 'metrics' || view === 'unified') && (
                 <>
-                    <section className={styles.card} aria-labelledby="push-metrics-title">
+                    <section
+                        className={`${styles.card} ${styles.metricDashboardCard}`}
+                        aria-labelledby="push-metrics-title"
+                    >
                         <div className={styles.sectionHeading}>
                             <div>
                                 <h2 id="push-metrics-title">Качество push-контента</h2>
@@ -1083,7 +1086,10 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                         data={interfaceMetrics}
                                         defaultColumns={METRIC_REGISTRY_COLUMNS}
                                         getItemId={metric => metric.metricKey}
-                                        pagination={{initialPageSize: 50, pageSizeOptions: [50, 100, 200]}}
+                                        pagination={{
+                                            initialPageSize: 10,
+                                            pageSizeOptions: [10, 50, 100, 200],
+                                        }}
                                     />
                                 </details>
                                 {coverage && coverage.unknown.length > 0 && (
@@ -1240,7 +1246,10 @@ export const PushMetricDashboard: React.FC<Props> = ({
                                 data={trends.data.points}
                                 defaultColumns={TREND_COLUMNS}
                                 getItemId={point => `${point.runId}-${point.occurredAt}`}
-                                pagination={{initialPageSize: 50, pageSizeOptions: [50, 100, 200]}}
+                                pagination={{
+                                    initialPageSize: 10,
+                                    pageSizeOptions: [10, 50, 100, 200],
+                                }}
                                 emptyMessage="Нет совместимых завершённых запусков за последние 30 дней"
                             />
                         )}

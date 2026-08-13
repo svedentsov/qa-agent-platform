@@ -294,11 +294,12 @@ export const PushDictionariesWorkspace: React.FC = () => {
           </div>
         </header>
         {!projectId ? (
-          <AppPageState kind="empty" title="Выберите проект" />
+          <AppPageState className={styles.pageState} kind="empty" title="Выберите проект" />
         ) : foundation.catalog.isLoading || resources.state.isLoading ? (
-          <AppPageState kind="loading" title="Загружаем справочники…" />
+          <AppPageState className={styles.pageState} kind="loading" title="Загружаем справочники…" />
         ) : foundation.catalog.isError || resources.state.isError ? (
           <AppPageState
+            className={styles.pageState}
             kind="error"
             title="Не удалось загрузить справочники"
             description={pushErrorText(
@@ -310,10 +311,12 @@ export const PushDictionariesWorkspace: React.FC = () => {
           <PushDataTable<DictionaryDefinition>
             ariaLabel="Справочники проекта"
             tableId="push-project-dictionaries-v1"
+            className={styles.dictionaryTable}
             data={rows}
             defaultColumns={columns}
             configurable={false}
-            pagination={{ initialPageSize: 20, pageSizeOptions: [20, 50] }}
+            paginationClassName={styles.dictionaryPagination}
+            pagination={{ initialPageSize: 10 }}
             getItemId={row => row.type}
             onRowClick={row => navigate(
               `/ai-agent-testing/push-quality/dictionaries?projectId=${encodeURIComponent(

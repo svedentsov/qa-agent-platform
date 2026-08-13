@@ -521,7 +521,7 @@ export const DataTable = <T,>({
       && contentColumnCount <= STRETCHED_TABLE_COLUMN_THRESHOLD;
 
     return visibleColumns.map(col => (
-      stretchToTableWidth && !isStructuralColumn(col.key)
+      stretchToTableWidth && !isStructuralColumn(col.key) && col.stretch !== false
         ? stretchTrackWidth(col.width)
         : col.width
     )).join(' ');
@@ -667,6 +667,16 @@ export const DataTable = <T,>({
     setSelectedIds,
   ]);
 
+  const supportsDirectSelectionUpdates = !externalSelectedIds || Boolean(onSelectIds);
+
+  const handleSelectAllRows = useCallback(() => {
+    setSelectedIds(new Set(sortedData.map(item => getItemId(item))));
+  }, [getItemId, setSelectedIds, sortedData]);
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+  }, [setSelectedIds]);
+
   if (isLoading) {
     return (
       <div className={`${styles.tableContainer} ${styles.loadingContainer} ${className}`}>
@@ -686,7 +696,7 @@ export const DataTable = <T,>({
   }
 
   return (
-    <>
+    <div className={styles.dataTableLayout}>
       {columnSettings && (
         <div className={styles.tableUtilityBar}>
           {renderColumnSettingsControl()}
@@ -778,15 +788,24 @@ export const DataTable = <T,>({
           pageSize={pageSize}
           pageSizeOptions={pageSizeOptions}
           selectedRowCount={selectedItems.length}
+          selectedCurrentPageRowCount={selectedDisplayedCount}
+          currentPageRowCount={displayedItemIds.length}
           totalRowCount={sortedData.length}
           onPageChange={setCurrentPage}
           onPageSizeChange={(nextPageSize) => {
             setPageSize(nextPageSize);
             setCurrentPage(1);
           }}
+          onSelectCurrentPage={handleSelectDisplayed}
+          onSelectAllRows={supportsDirectSelectionUpdates
+            ? handleSelectAllRows
+            : undefined}
+          onClearSelection={supportsDirectSelectionUpdates
+            ? handleClearSelection
+            : undefined}
         />
       )}
-    </>
+    </div>
   );
 };
 

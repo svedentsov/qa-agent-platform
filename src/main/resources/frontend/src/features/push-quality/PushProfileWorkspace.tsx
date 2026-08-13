@@ -32,6 +32,10 @@ import {
 } from '../../components/fluent';
 import {
   CHECKBOX_COLUMN_WIDTH,
+  DATE_TIME_COLUMN_WIDTH,
+  DEFAULT_TABLE_PAGE_SIZE,
+  DateCell,
+  TABLE_PAGE_SIZE_OPTIONS,
   type ColumnDef,
   type SortState,
 } from '../../components/table';
@@ -218,7 +222,7 @@ const PushProfileCatalogView = ({
     {
       key: 'name',
       label: 'Профиль',
-      width: 'minmax(260px, 3.2fr)',
+      width: 'minmax(240px, 1fr)',
       sortable: true,
       visible: true,
       order: 1,
@@ -239,10 +243,11 @@ const PushProfileCatalogView = ({
     {
       key: 'status',
       label: 'Статус',
-      width: 'minmax(200px, 1.8fr)',
+      width: '224px',
       sortable: true,
       visible: true,
       order: 2,
+      stretch: false,
       render: (family) => (
         <div className={styles.badgeGroup}>
           <AppStatusBadge tone={statusTone(family.status)}>
@@ -258,20 +263,18 @@ const PushProfileCatalogView = ({
     {
       key: 'updatedAt',
       label: 'Обновлено',
-      width: 'minmax(190px, 1.4fr)',
+      width: DATE_TIME_COLUMN_WIDTH,
       sortable: true,
       visible: true,
       order: 3,
-      render: (family) => (
-        <Text className={styles.singleLineCell} size={200} title={formatDate(family.updatedAt)}>
-          {formatDate(family.updatedAt)}
-        </Text>
-      ),
+      cellTooltip: false,
+      stretch: false,
+      render: (family) => <DateCell date={family.updatedAt} includeTime />,
     },
     {
       key: 'actions',
       label: 'Действия',
-      width: '84px',
+      width: '48px',
       sortable: false,
       visible: true,
       order: 4,
@@ -303,6 +306,10 @@ const PushProfileCatalogView = ({
         defaultColumns={columns}
         configurable
         paginationClassName={styles.catalogPagination}
+        pagination={{
+          initialPageSize: DEFAULT_TABLE_PAGE_SIZE,
+          pageSizeOptions: TABLE_PAGE_SIZE_OPTIONS,
+        }}
         getItemId={(family) => family.profileFamilyId}
         sortState={catalogSort}
         onSort={(field) => setCatalogSort((current) => ({
@@ -1281,9 +1288,15 @@ const PushProfileDraftView = ({
   const { navigate } = useRouter();
   const queryClient = useQueryClient();
   const resources = usePushProfileDraftResources(projectId, draftId);
-  const [draft, setDraft] = useState<PushProfileDraft | null>(null);
-  const [etag, setEtag] = useState<string | null>(null);
-  const [form, setForm] = useState<PushProfileForm | null>(null);
+  const [draft, setDraft] = useState<PushProfileDraft | null>(
+    () => resources.draft.data?.resource ?? null,
+  );
+  const [etag, setEtag] = useState<string | null>(
+    () => resources.draft.data?.etag ?? null,
+  );
+  const [form, setForm] = useState<PushProfileForm | null>(
+    () => resources.draft.data?.resource.form ?? null,
+  );
   const [formDirty, setFormDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1752,13 +1765,6 @@ const PushProfileVersionView = ({
     <div className={styles.versionView} data-push-profile-v1-version={published.version}>
       <header className={styles.editorHeader}>
         <div>
-          <Button
-            appearance="subtle"
-            icon={<ArrowLeft20Regular />}
-            onClick={() => navigate(pushProfileWithProject(PUSH_PROFILE_ROOT, projectId))}
-          >
-            К профилям
-          </Button>
           <span className={styles.eyebrow}>Сохранённая конфигурация · только чтение</span>
           <h2>{published.name}</h2>
           <p>Версия {published.version} · опубликована {formatDate(published.publishedAt)} пользователем {published.publishedBy}</p>
@@ -2044,7 +2050,7 @@ export const PushProfileWorkspace: React.FC = () => {
               projectId,
             ))}
           >
-            Создать профиль проверки
+            Создать профиль
           </Button>
         ) : draftMatch && canEditProfile ? (
           <div
@@ -2053,6 +2059,14 @@ export const PushProfileWorkspace: React.FC = () => {
             role="group"
             aria-label="Действия с черновиком"
           />
+        ) : versionMatch ? (
+          <Button
+            appearance="subtle"
+            icon={<ArrowLeft20Regular />}
+            onClick={() => navigate(pushProfileWithProject(PUSH_PROFILE_ROOT, projectId))}
+          >
+            К профилям
+          </Button>
         ) : undefined}
       contentClassName={styles.shellContent}
     >

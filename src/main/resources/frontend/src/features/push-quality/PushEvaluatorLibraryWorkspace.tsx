@@ -329,6 +329,8 @@ const evaluatorSortValue = (
   switch (field) {
     case 'label':
       return item.label;
+    case 'description':
+      return item.description;
     case 'evaluatorCode':
       return item.evaluatorCode;
     case 'familyCode':
@@ -1159,12 +1161,25 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
       ),
     },
     {
+      key: 'description',
+      label: 'Описание',
+      width: 'minmax(260px, 1.6fr)',
+      sortable: true,
+      visible: true,
+      order: 2,
+      render: item => item.description ? (
+        <span className={styles.evaluatorDescription} title={item.description}>
+          {item.description}
+        </span>
+      ) : <Text size={200}>—</Text>,
+    },
+    {
       key: 'evaluatorCode',
       label: 'Код',
       width: 'minmax(176px, 1.25fr)',
       sortable: true,
       visible: true,
-      order: 2,
+      order: 3,
       render: item => <code title={item.evaluatorCode}>{item.evaluatorCode}</code>,
     },
     {
@@ -1173,7 +1188,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
       width: 'minmax(128px, 0.9fr)',
       sortable: true,
       visible: true,
-      order: 3,
+      order: 4,
       render: item => <code>{item.familyCode}</code>,
     },
     ...(showTemplateMode ? [{
@@ -1182,7 +1197,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
       width: 'minmax(136px, 0.85fr)',
       sortable: true,
       visible: true,
-      order: 4,
+      order: 5,
       render: item => {
         const template = item.template;
         if (!template?.productionVersionId) return 'Нет production-шаблона';
@@ -1201,7 +1216,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
       width: '104px',
       sortable: true,
       visible: true,
-      order: 5,
+      order: 6,
       render: item => (
         <div className={styles.badges}>
           {(item.project?.mechanisms ?? []).map(value => (
@@ -1221,7 +1236,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
       width: '148px',
       sortable: true,
       visible: true,
-      order: 6,
+      order: 7,
       render: item => item.project ? (
         <AppStatusBadge tone={authorityTone(item.project.authority)}>
           {machineLabel(item.project.authority)}
@@ -1234,7 +1249,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
       width: '124px',
       sortable: true,
       visible: true,
-      order: 7,
+      order: 8,
       render: item => item.project ? (
         <AppStatusBadge tone={lifecycleTone(item.project.lifecycleState)}>
           {machineLabel(item.project.lifecycleState)}
@@ -1247,7 +1262,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
       width: '128px',
       sortable: true,
       visible: true,
-      order: 8,
+      order: 9,
       render: item => item.template ? (
         <AppStatusBadge tone={lifecycleTone(item.template.lifecycleState)}>
           {machineLabel(item.template.lifecycleState)}
@@ -1366,7 +1381,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
             data={catalogItems}
             defaultColumns={columns}
             configurable
-            pagination={{ initialPageSize: 'all', pageSizeOptions: [20, 50, 100] }}
+            pagination={{ initialPageSize: 'all' }}
             getItemId={item => item.evaluatorCode}
             sortState={sortState}
             onSort={sortCatalog}
@@ -1835,7 +1850,7 @@ export const PushEvaluatorLibraryWorkspace: React.FC<{
               aria-labelledby="push-evaluator-section-tab-executions"
             >
                 <div className={styles.executionPanelHeader}>
-                  <div>
+                  <div className={styles.executionPanelCopy}>
                     <Text as="h3" size={500} weight="semibold">Запуски</Text>
                     <Text size={200}>
                       История построена по неизменяемым profile и run snapshot.

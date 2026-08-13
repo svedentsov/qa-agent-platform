@@ -188,6 +188,62 @@ class PushNumericScoreFormulaEngineTest {
     }
 
     @Test
+    void partialWeightsAreCanonicalizedBeforeCreatingTheSnapshot() {
+        ScoreFormulaSnapshot formula = formula(
+            MissingResultPolicy.EXCLUDE_WITH_COVERAGE,
+            "0.5",
+            List.of(new ScoreGroup("QUALITY", "Quality", 100, 0)),
+            List.of(
+                new EvaluatorWeight("CHECK_A", A, "QUALITY", 34),
+                new EvaluatorWeight("CHECK_B", B, "QUALITY", 33),
+                new EvaluatorWeight("CHECK_C", C, "QUALITY", 33)
+            )
+        );
+
+        List<EvaluatorResultEnvelope> evaluatorResults = List.of(
+            completed("CHECK_A", A, "0.3333"),
+            completed("CHECK_B", B, "0.7777"),
+            timedOut("CHECK_C", C)
+        );
+        var result = PushNumericScoreFormulaEngine.calculate(
+            formula,
+            evaluatorResults
+        );
+
+        assertThat(result.state()).isEqualTo(ScoreState.COMPLETE);
+        assertThat(result.coverage()).isEqualByComparingTo("0.67");
+        assertThat(result.evaluatorContributions())
+            .filteredOn(contribution ->
+                contribution.weightedContribution() != null
+            )
+            .allSatisfy(contribution -> {
+                assertThat(contribution.effectiveWeight().scale())
+                    .isLessThanOrEqualTo(12);
+                assertThat(contribution.weightedContribution().scale())
+                    .isLessThanOrEqualTo(12);
+            });
+        BigDecimal contributionTotal = result.evaluatorContributions()
+            .stream()
+            .map(contribution -> contribution.weightedContribution())
+            .filter(java.util.Objects::nonNull)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertThat(contributionTotal.subtract(result.score()).abs())
+            .isLessThanOrEqualTo(new BigDecimal("0.000000000002"));
+        var persisted = PushNumericScoreFormulaEngine.attachContributions(
+            evaluatorResults,
+            result
+        );
+        assertThat(persisted)
+            .filteredOn(envelope -> envelope.effectiveFormulaWeight() != null)
+            .allSatisfy(envelope -> {
+                assertThat(envelope.effectiveFormulaWeight().scale())
+                    .isLessThanOrEqualTo(12);
+                assertThat(envelope.weightedFormulaContribution().scale())
+                    .isLessThanOrEqualTo(12);
+            });
+    }
+
+    @Test
     void minimumCoverageMarksProvisionalScoreIncompleteWithoutAssigningBand() {
         ScoreFormulaSnapshot formula = formula(
             MissingResultPolicy.EXCLUDE_WITH_COVERAGE,

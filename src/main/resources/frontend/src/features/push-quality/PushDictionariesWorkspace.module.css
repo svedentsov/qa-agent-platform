@@ -1,14 +1,23 @@
 .workspace {
   display: grid;
   min-width: 0;
-  gap: 16px;
-  padding: 8px var(--page-side-padding) 32px;
+  gap: 0;
+  padding: 0 0 32px;
 }
 
-.workspace :global(.data-table-frame) {
-  width: 100%;
-  max-width: none;
-  margin: 0;
+.intro,
+.pageState {
+  margin: 8px var(--page-side-padding) 0;
+}
+
+.dictionaryTable.dictionaryTable {
+  width: calc(100% - (var(--page-side-padding) * 2));
+  max-width: calc(100% - (var(--page-side-padding) * 2));
+  margin-inline: var(--page-side-padding);
+}
+
+.dictionaryPagination.dictionaryPagination {
+  margin-inline: var(--page-side-padding);
 }
 
 .intro,

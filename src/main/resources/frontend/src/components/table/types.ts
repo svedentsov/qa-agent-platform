@@ -3,7 +3,7 @@ import React from 'react';
 import type { ContextMenuItem } from '../menu/molecules';
 
 export const DEFAULT_TABLE_PAGE_SIZE = 50;
-export const TABLE_PAGE_SIZE_OPTIONS = [50, 100, 200];
+export const TABLE_PAGE_SIZE_OPTIONS = [10, 20, 50, 100, 200];
 export const DATE_COLUMN_WIDTH = '104px';
 export const DATE_TIME_COLUMN_WIDTH = '152px';
 export const TIME_COLUMN_WIDTH = '80px';
@@ -32,6 +32,8 @@ export interface ColumnDef<T = unknown> {
   hideSortIcon?: boolean;
   /** Disable the shared full-cell tooltip for this column. */
   cellTooltip?: boolean;
+  /** Keep the declared width when a table with few columns fills the viewport. */
+  stretch?: boolean;
   /** Resolve a sortable primitive when the displayed value is computed. */
   sortValue?: (item: T) => string | number | null | undefined;
   render?: (item: T, column: ColumnDef<T>) => React.ReactNode;

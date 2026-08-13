@@ -100,7 +100,7 @@ type SourceRowTableItem = {
   requiresHumanReview: string;
   latestRevisionStatus: string;
   updatedAt: string;
-  detailHref: string;
+  detailHref?: string;
   scoreAriaLabel: string;
 };
 
@@ -135,7 +135,7 @@ const SOURCE_ROW_COLUMNS: ColumnDef<SourceRowTableItem>[] = [
   {
     key: 'rowNumber',
     label: '№',
-    width: '40px',
+    width: '32px',
     sortable: false,
     visible: true,
     order: 0,
@@ -468,6 +468,7 @@ export const PushSourceRowsTable: React.FC<Props> = ({
     refetchInterval: pushSourceRowsPollInterval(live, visibility),
     refetchIntervalInBackground: true,
     ...pushIdentityQuery,
+    placeholderData: previousData => previousData,
   });
   useEffect(() => {
     if (!rowsQuery.data) return;
@@ -498,6 +499,9 @@ export const PushSourceRowsTable: React.FC<Props> = ({
         row.processingDurationMillis,
       );
       const tokensAvailable = inputTokens != null && outputTokens != null;
+      const detailAvailable = Boolean(
+        row.latestRowEvaluationId ?? row.initialRowEvaluationId,
+      );
 
       return {
         id: row.rowId,
@@ -541,9 +545,11 @@ export const PushSourceRowsTable: React.FC<Props> = ({
         requiresHumanReview: row.requiresHumanReview ? 'Требуется' : 'Не требуется',
         latestRevisionStatus: pushMachineValueLabel(row.latestRevisionStatus ?? 'UNKNOWN'),
         updatedAt: new Date(row.updatedAt).toLocaleString('ru-RU'),
-        detailHref: `/ai-agent-testing/push-quality/${
-          encodeURIComponent(runId)
-        }/rows/${encodeURIComponent(row.rowId)}`,
+        detailHref: detailAvailable
+          ? `/ai-agent-testing/push-quality/${
+            encodeURIComponent(runId)
+          }/rows/${encodeURIComponent(row.rowId)}`
+          : undefined,
         scoreAriaLabel: `Открыть оценку строки ${row.rowNumber}: ${
           row.qualityScore == null
             ? 'нет данных'
@@ -593,19 +599,25 @@ export const PushSourceRowsTable: React.FC<Props> = ({
     [configurableColumns],
   );
   const openRow = useCallback((item: SourceRowTableItem) => {
+    if (!item.detailHref) return;
     navigate(item.detailHref);
   }, [navigate]);
   const openRowInNewTab = useCallback((item: SourceRowTableItem) => {
+    if (!item.detailHref) return;
     window.open(item.detailHref, '_blank', 'noopener,noreferrer');
   }, []);
   const getRowActionItems = useCallback((
     item: SourceRowTableItem,
-  ): ContextMenuItem[] => [{
-    key: 'open',
-    label: 'Открыть строку',
-    icon: <Open20Regular />,
-    onClick: () => openRow(item),
-  }], [openRow]);
+  ): ContextMenuItem[] => (
+    item.detailHref
+      ? [{
+          key: 'open',
+          label: 'Открыть строку',
+          icon: <Open20Regular />,
+          onClick: () => openRow(item),
+        }]
+      : []
+  ), [openRow]);
 
   return (
     <section
@@ -779,6 +791,15 @@ export const PushSourceRowsTable: React.FC<Props> = ({
                     </MenuList>
                   </MenuPopover>
                 </Menu>
+                <TableToolbarButton
+                  type="button"
+                  icon={<ArrowClockwise20Regular />}
+                  tooltip="Обновить"
+                  aria-label="Обновить строки файла"
+                  aria-busy={rowsQuery.isFetching}
+                  disabled={rowsQuery.isFetching}
+                  onClick={() => rowsQuery.refetch()}
+                />
                 {areColumnSettingsLoaded && (
                   <TableColumnSettings
                     columns={columns}
@@ -799,15 +820,6 @@ export const PushSourceRowsTable: React.FC<Props> = ({
                     )}
                   />
                 )}
-                <TableToolbarButton
-                  type="button"
-                  icon={<ArrowClockwise20Regular />}
-                  tooltip="Обновить"
-                  aria-label="Обновить строки файла"
-                  aria-busy={rowsQuery.isFetching}
-                  disabled={rowsQuery.isFetching}
-                  onClick={() => rowsQuery.refetch()}
-                />
               </>
             )}
           />
@@ -842,7 +854,7 @@ export const PushSourceRowsTable: React.FC<Props> = ({
 
             <TablePagination
               className={styles.sourceRowsPagination}
-              currentPage={page + 1}
+              currentPage={rows.page + 1}
               totalPages={Math.max(rows.totalPages, 1)}
               pageSize={pageSize}
               pageSizeOptions={PAGE_SIZE_OPTIONS}

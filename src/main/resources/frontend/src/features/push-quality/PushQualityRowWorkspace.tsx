@@ -1,4 +1,5 @@
 import {
+  Button as FluentButton,
   MessageBar,
   MessageBarBody,
   Popover,
@@ -7,6 +8,7 @@ import {
   Spinner,
 } from '@fluentui/react-components';
 import {
+  ArrowLeft20Regular,
   ChevronRight16Regular,
 } from '@fluentui/react-icons';
 import {
@@ -87,6 +89,7 @@ import {
   v2EvaluatorScore,
   v2EvaluatorSummary,
 } from './pushQualityRowV2Presentation';
+import { buildPushQualityRowNextRoute } from './pushQualityRowNextRoute';
 import { PushQualitySectionShell } from './PushQualitySectionShell';
 import { useIdempotentOperation } from './useIdempotentOperation';
 import styles from './PushQualityRowPage.module.css';
@@ -1261,7 +1264,7 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
   rowId,
   rowEvaluationId,
 }) => {
-  const { navigate } = useRouter();
+  const { navigate, search = '' } = useRouter();
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
   const [sameDialogOpen, setSameDialogOpen] = useState(false);
@@ -1829,7 +1832,12 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
           ? `CSV · ${runStatusQuery.data.sourceSha256.slice(0, 12)}`
           : null)
       }
-      breadcrumbFileHref={`/ai-agent-testing/push-quality/${encodeURIComponent(runId)}?view=overview`}
+      breadcrumbFileHref={
+        `/ai-agent-testing/push-quality/${encodeURIComponent(runId)}?view=overview`
+        + (runStatusQuery.data?.projectId
+          ? `&projectId=${encodeURIComponent(runStatusQuery.data.projectId)}`
+          : '')
+      }
       onProjectChange={(nextProjectId) => navigate(
         `/ai-agent-testing/push-quality/audits${
           nextProjectId
@@ -1838,18 +1846,35 @@ export const PushQualityRowWorkspace: React.FC<Props> = ({
         }`,
       )}
       actions={(
-        <a
-          className={styles.backLink}
-          href={`/ai-agent-testing/push-quality/${encodeURIComponent(runId)}${
-            runStatusQuery.data?.projectId
-              ? `?projectId=${encodeURIComponent(
-                runStatusQuery.data.projectId,
-              )}`
-              : ''
-          }#push-quality-section-score`}
-        >
-          Вернуться к оценке файла
-        </a>
+        <div className={styles.shellActions}>
+          <FluentButton
+            as="a"
+            appearance="primary"
+            icon={<ChevronRight16Regular />}
+            iconPosition="after"
+            href={`${buildPushQualityRowNextRoute({
+              runId,
+              rowId,
+              rowEvaluationId,
+            })}${search}`}
+          >
+            Новая версия
+          </FluentButton>
+          <FluentButton
+            as="a"
+            appearance="secondary"
+            icon={<ArrowLeft20Regular />}
+            href={`/ai-agent-testing/push-quality/${encodeURIComponent(runId)}${
+              runStatusQuery.data?.projectId
+                ? `?projectId=${encodeURIComponent(
+                  runStatusQuery.data.projectId,
+                )}`
+                : ''
+            }#push-quality-section-score`}
+          >
+            Вернуться к оценке файла
+          </FluentButton>
+        </div>
       )}
       contextNavigation={{
         ariaLabel: 'Разделы строки аудита',

@@ -77,6 +77,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -183,6 +184,74 @@ class PushEvaluatorResultEnvelopeProjectorTest {
                 .isEqualTo(EvaluatorExecutionStatus.NOT_CALLED);
         assertThat(result.get(1).score()).isNull();
         assertThat(result.get(1).scoreContribution()).isNull();
+    }
+
+    @Test
+    void persistsPerEvaluatorNotApplicableWithoutMaterializedModelResult() {
+        EvaluatorBinding applicable = binding(
+                "CHECK_PROMO",
+                "GENERAL"
+        );
+        EvaluatorBinding notApplicable = binding(
+                "CHECK_SERVICE",
+                "GENERAL"
+        );
+        Publication publication = publication(List.of(
+                applicable,
+                notApplicable
+        ));
+        EvaluatorRuleCode applicableRule = rule(applicable);
+        ConfigurableEvaluatorTaskInput call = new
+                ConfigurableEvaluatorTaskInput(
+                applicableRule.family(),
+                "evaluator-version-1",
+                List.of(item(applicableRule))
+        );
+        Selection mixed = new Selection(
+                EvaluationApplicability.APPLICABLE,
+                Set.of(
+                        applicable.evaluatorCode(),
+                        notApplicable.evaluatorCode()
+                ),
+                List.of(new FamilyExpectation(
+                        applicableRule.family(),
+                        List.of(applicableRule),
+                        true
+                )),
+                List.of(call),
+                Map.of(
+                        applicable.evaluatorCode(),
+                        EvaluationApplicability.APPLICABLE,
+                        notApplicable.evaluatorCode(),
+                        EvaluationApplicability.NOT_APPLICABLE
+                )
+        );
+
+        List<EvaluatorResultEnvelope> result =
+                PushEvaluatorResultEnvelopeProjector.project(
+                        profile(publication),
+                        mixed,
+                        execution(
+                                List.of(applicableRule),
+                                List.of(completed(
+                                        applicableRule,
+                                        EvaluatorOutcome.COMPLIANT
+                                ))
+                        )
+                );
+
+        assertThat(result).hasSize(2);
+        assertThat(result.getFirst().status())
+                .isEqualTo(EvaluatorResultStatus.COMPLETED);
+        assertThat(result.get(1).status())
+                .isEqualTo(EvaluatorResultStatus.SKIPPED);
+        assertThat(result.get(1).applicability())
+                .isEqualTo(EvaluatorApplicability.NOT_APPLICABLE);
+        assertThat(result.get(1).executionStatus())
+                .isEqualTo(EvaluatorExecutionStatus.NOT_CALLED);
+        assertThat(result.get(1).safeSummaryCode())
+                .isEqualTo("EVALUATOR_NOT_APPLICABLE");
+        assertThat(result.get(1).rawScore()).isNull();
     }
 
     @Test

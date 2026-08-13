@@ -641,9 +641,9 @@ public final class PushEvaluatorTemplateContracts {
         public TemplateVersionSummary {
             versionId = Objects.requireNonNull(versionId, "versionId");
             positive(version, "version");
-            if ((version == 1) != (baseVersionId == null)) {
+            if (version == 1 && baseVersionId != null) {
                 throw new IllegalArgumentException(
-                    "Only template version 1 may omit its base"
+                    "Template version 1 cannot have a base"
                 );
             }
             contentDigest = hash(contentDigest, "contentDigest");
@@ -731,9 +731,15 @@ public final class PushEvaluatorTemplateContracts {
             positive(definitionRevision, "definitionRevision");
             versionId = Objects.requireNonNull(versionId, "versionId");
             positive(version, "version");
-            if ((version == 1) != (baseVersionId == null)) {
+            runtimeConfiguration = Objects.requireNonNull(
+                runtimeConfiguration,
+                "runtimeConfiguration"
+            );
+            if (version == 1 && baseVersionId != null
+                || version > 1 && baseVersionId == null
+                    && !runtimeConfiguration.output().numeric()) {
                 throw new IllegalArgumentException(
-                    "Only template version 1 may omit its base"
+                    "Only a numeric retained lineage root may omit its base"
                 );
             }
             content = Objects.requireNonNull(content, "content");
@@ -747,10 +753,6 @@ public final class PushEvaluatorTemplateContracts {
             modelConfiguration = Objects.requireNonNull(
                 modelConfiguration,
                 "modelConfiguration"
-            );
-            runtimeConfiguration = Objects.requireNonNull(
-                runtimeConfiguration,
-                "runtimeConfiguration"
             );
             lintIssues = immutable(
                 lintIssues,

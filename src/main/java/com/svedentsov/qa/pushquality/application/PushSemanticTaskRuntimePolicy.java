@@ -11,7 +11,7 @@ import java.util.Objects;
  */
 public final class PushSemanticTaskRuntimePolicy {
 
-    public static final String VERSION = "push-semantic-task-runtime-v5";
+    public static final String VERSION = "push-semantic-task-runtime-v6";
     public static final String PINNED_MODEL = "gpt-oss:20b";
     public static final int DEFAULT_CONTEXT_TOKENS = 8_192;
     public static final int CONFIGURABLE_EVALUATOR_CONTEXT_TOKENS = 24_576;
@@ -53,10 +53,7 @@ public final class PushSemanticTaskRuntimePolicy {
             1,
             0.0d,
             1.0d,
-            requiredTaskType
-                == SemanticTaskType.CONFIGURABLE_EVALUATOR_EXECUTE
-                ? OllamaRuntimeOptions.ReasoningLevel.MEDIUM
-                : OllamaRuntimeOptions.ReasoningLevel.LOW
+            OllamaRuntimeOptions.ReasoningLevel.LOW
         );
     }
 

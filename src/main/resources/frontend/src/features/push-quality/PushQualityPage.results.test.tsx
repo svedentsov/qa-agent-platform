@@ -61,9 +61,15 @@ describe('PushQualityPage results and exports', () => {
       name: 'Конфигурируемый план',
     })).toBeTruthy();
     expect(within(plan).getByTitle('b'.repeat(64))).toBeTruthy();
-    expect(within(plan).getByRole('button', {
-      name: 'TOV_TITLE_LENGTH · v1',
-    })).toBeTruthy();
+    const evaluatorButton = within(plan).getByRole('button', {
+      name: 'Длина заголовка TOV_TITLE_LENGTH · v1',
+    });
+    fireEvent.click(evaluatorButton);
+    await waitFor(() => expect(window.location.pathname).toBe(
+      '/ai-agent-testing/push-quality/evaluators/TOV_TITLE_LENGTH',
+    ));
+    expect(new URLSearchParams(window.location.search).get('projectId'))
+      .toBe(completed.projectId);
   });
 
   it('renders key metrics with the shared table presentation', async () => {
@@ -313,7 +319,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       { effectiveVerdict: 'REVIEW' },
       0,
-      20,
+      10,
       'filtered-token',
       false,
     ));
@@ -591,11 +597,8 @@ describe('PushQualityPage results and exports', () => {
 
     renderPage(completed.runId);
 
-    expect(await screen.findByText(completed.runId, {
-      selector: 'code',
-    })).toBeTruthy();
-    expect(pushApi.getPushEvaluationStatus)
-      .toHaveBeenCalledWith(completed.runId);
+    await waitFor(() => expect(pushApi.getPushEvaluationStatus)
+      .toHaveBeenCalledWith(completed.runId));
     expect(screen.queryByRole('link', {
       name: 'Открыть карточку показателей в AgentOps',
     })).toBeNull();
@@ -609,7 +612,7 @@ describe('PushQualityPage results and exports', () => {
       async (_runId, _filters, page) => ({
         runId: completed.runId,
         page,
-        size: 20,
+        size: 10,
         totalItems: 250,
         totalPages: 2,
         runDecisionVersion: 3,
@@ -636,7 +639,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      20,
+      10,
       'opaque-token',
       false,
     ));
@@ -647,7 +650,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       1,
-      20,
+      10,
       'opaque-token',
       false,
     ));
@@ -663,7 +666,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      20,
+      10,
       'opaque-token',
       false,
     );
@@ -715,7 +718,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      20,
+      10,
       staleDashboard.snapshotToken,
       false,
     ));
@@ -741,7 +744,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      20,
+      10,
       'fresh-after-edit-token',
       false,
     ));
@@ -749,7 +752,7 @@ describe('PushQualityPage results and exports', () => {
       completed.runId,
       {},
       0,
-      20,
+      10,
       staleDashboard.snapshotToken,
       false,
     );

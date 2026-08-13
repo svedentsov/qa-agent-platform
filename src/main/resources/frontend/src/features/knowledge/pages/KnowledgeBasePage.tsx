@@ -183,6 +183,22 @@ export const KnowledgeBasePage: FC = () => {
         () => filteredAndSortedItems.filter(item => selectedIds.has(item.id)).length,
         [filteredAndSortedItems, selectedIds],
     );
+    const selectedCurrentPageRowCount = useMemo(
+        () => paginatedItems.filter(item => selectedIds.has(item.id)).length,
+        [paginatedItems, selectedIds],
+    );
+    const selectCurrentKnowledgePage = useCallback(() => {
+        handleSelectIds(new Set([
+            ...selectedIds,
+            ...paginatedItems.map(item => item.id),
+        ]));
+    }, [handleSelectIds, paginatedItems, selectedIds]);
+    const selectAllKnowledgeRows = useCallback(() => {
+        handleSelectIds(new Set(filteredAndSortedItems.map(item => item.id)));
+    }, [filteredAndSortedItems, handleSelectIds]);
+    const clearKnowledgeSelection = useCallback(() => {
+        handleSelectIds(new Set());
+    }, [handleSelectIds]);
     const {
         columns: tableColumns,
         isLoaded: areColumnSettingsLoaded,
@@ -383,9 +399,14 @@ export const KnowledgeBasePage: FC = () => {
                                     pageSize={filePagination.size}
                                     totalPages={Math.max(1, totalPages)}
                                     selectedRowCount={filteredSelectedRowCount}
+                                    selectedCurrentPageRowCount={selectedCurrentPageRowCount}
+                                    currentPageRowCount={paginatedItems.length}
                                     totalRowCount={totalItems}
                                     onPageChange={(p) => setFilePagination(prev => ({...prev, page: p - 1}))}
                                     onPageSizeChange={(size) => setFilePagination(prev => ({...prev, page: 0, size}))}
+                                    onSelectCurrentPage={selectCurrentKnowledgePage}
+                                    onSelectAllRows={selectAllKnowledgeRows}
+                                    onClearSelection={clearKnowledgeSelection}
                                 />
                             )}
                         </div>

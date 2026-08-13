@@ -5,7 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import { Menu, MenuItem } from '../../menu';
+import { Menu, MenuDivider, MenuItem } from '../../menu';
 import { TABLE_PAGE_SIZE_OPTIONS } from '../types';
 import styles from './TablePagination.module.css';
 
@@ -16,10 +16,15 @@ export interface TablePaginationProps {
   pageSizeOptions?: number[];
   showAllRowsOption?: boolean;
   selectedRowCount: number;
+  selectedCurrentPageRowCount?: number;
+  currentPageRowCount?: number;
   totalRowCount: number;
   className?: string;
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
+  onSelectCurrentPage?: () => void;
+  onSelectAllRows?: () => void;
+  onClearSelection?: () => void;
 }
 
 export const TablePagination: React.FC<TablePaginationProps> = ({
@@ -29,16 +34,21 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
   pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS,
   showAllRowsOption = true,
   selectedRowCount,
+  selectedCurrentPageRowCount,
+  currentPageRowCount,
   totalRowCount,
   className = '',
   onPageChange,
   onPageSizeChange,
+  onSelectCurrentPage,
+  onSelectAllRows,
+  onClearSelection,
 }) => {
   const id = useId();
-  const rangeMenuId = `${id}-range-menu`;
-  const rangeButtonRef = useRef<HTMLButtonElement>(null);
-  const [isRangeMenuOpen, setIsRangeMenuOpen] = useState(false);
-  const [rangeMenuPosition, setRangeMenuPosition] = useState({ top: 0, left: 0 });
+  const summaryMenuId = `${id}-summary-menu`;
+  const summaryButtonRef = useRef<HTMLButtonElement>(null);
+  const [isSummaryMenuOpen, setIsSummaryMenuOpen] = useState(false);
+  const [summaryMenuPosition, setSummaryMenuPosition] = useState({ top: 0, left: 0 });
   const safeTotalPages = Math.max(1, totalPages);
   const safeCurrentPage = Math.min(Math.max(1, currentPage), safeTotalPages);
   const safeTotalRowCount = Math.max(0, totalRowCount);
@@ -50,9 +60,29 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
     ? 0
     : Math.min(((safeCurrentPage - 1) * pageSize) + 1, safeTotalRowCount);
   const lastShownRow = Math.min(safeCurrentPage * pageSize, safeTotalRowCount);
+  const defaultCurrentPageRowCount = Math.max(0, lastShownRow - firstShownRow + 1);
+  const safeCurrentPageRowCount = Math.min(
+    Math.max(0, currentPageRowCount ?? defaultCurrentPageRowCount),
+    safeTotalRowCount,
+  );
+  const safeSelectedCurrentPageRowCount = Math.min(
+    Math.max(0, selectedCurrentPageRowCount ?? safeSelectedRowCount),
+    safeCurrentPageRowCount,
+  );
   const shownRowsRange = safeTotalRowCount === 0
     ? '0'
     : `${firstShownRow}–${lastShownRow}`;
+  const hasSelection = safeSelectedRowCount > 0;
+  const selectionSummary = `${safeSelectedRowCount} из ${safeTotalRowCount} строк выбрано`;
+  const shownRowsSummary = `${shownRowsRange} из ${safeTotalRowCount} строк показано`;
+  const summaryText = hasSelection ? selectionSummary : shownRowsSummary;
+  const selectionActionCount = Number(Boolean(onSelectCurrentPage))
+    + Number(Boolean(onSelectAllRows))
+    + Number(Boolean(onClearSelection));
+  const hasSelectionDivider = Boolean(
+    onClearSelection && (onSelectCurrentPage || onSelectAllRows),
+  );
+  const hasSummaryMenu = !hasSelection || selectionActionCount > 0;
   const isAllRowsShown = !pageSizeOptions.includes(pageSize)
     && pageSize >= Math.max(1, safeTotalRowCount);
 
@@ -62,80 +92,134 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
 
   const handleRangePageSize = useCallback((nextPageSize: number) => {
     onPageSizeChange(nextPageSize);
-    setIsRangeMenuOpen(false);
+    setIsSummaryMenuOpen(false);
   }, [onPageSizeChange]);
 
-  const toggleRangeMenu = useCallback(() => {
-    if (isRangeMenuOpen) {
-      setIsRangeMenuOpen(false);
+  const handleSelectionAction = useCallback((action: () => void) => {
+    action();
+    setIsSummaryMenuOpen(false);
+  }, []);
+
+  const toggleSummaryMenu = useCallback(() => {
+    if (!hasSummaryMenu) return;
+    if (isSummaryMenuOpen) {
+      setIsSummaryMenuOpen(false);
       return;
     }
 
-    const rect = rangeButtonRef.current?.getBoundingClientRect();
+    const rect = summaryButtonRef.current?.getBoundingClientRect();
     if (rect) {
-      const menuHeight = (
-        pageSizeOptions.length + Number(showAllRowsOption)
-      ) * 32;
-      setRangeMenuPosition({
+      const menuHeight = hasSelection
+        ? (selectionActionCount * 32) + (hasSelectionDivider ? 9 : 0)
+        : (pageSizeOptions.length + Number(showAllRowsOption)) * 32;
+      setSummaryMenuPosition({
         top: rect.top - menuHeight - 6,
         left: rect.left,
       });
     }
-    setIsRangeMenuOpen(true);
-  }, [isRangeMenuOpen, pageSizeOptions.length, showAllRowsOption]);
+    setIsSummaryMenuOpen(true);
+  }, [
+    hasSelection,
+    hasSelectionDivider,
+    hasSummaryMenu,
+    isSummaryMenuOpen,
+    pageSizeOptions.length,
+    selectionActionCount,
+    showAllRowsOption,
+  ]);
 
   useEffect(() => {
-    if (safeSelectedRowCount > 0) {
-      setIsRangeMenuOpen(false);
-    }
-  }, [safeSelectedRowCount]);
+    setIsSummaryMenuOpen(false);
+  }, [hasSelection]);
 
   const isFirstPage = safeCurrentPage === 1;
   const isLastPage = safeCurrentPage === safeTotalPages;
 
   return (
     <nav className={`${styles.pagination} ${className}`} aria-label="Навигация по страницам таблицы">
-      <div className={styles.selectionSummary}>
-        <button
-          ref={rangeButtonRef}
-          type="button"
-          className={styles.shownRangeButton}
-          aria-label={`Изменить количество отображаемых строк: ${shownRowsRange} из ${safeTotalRowCount} строк показано`}
-          aria-haspopup="menu"
-          aria-expanded={isRangeMenuOpen}
-          aria-controls={rangeMenuId}
-          onClick={toggleRangeMenu}
-        >
-          {shownRowsRange} из {safeTotalRowCount} строк показано
-        </button>
-        {safeSelectedRowCount > 0 && (
-          <span className={styles.selectedSummary} aria-live="polite">
-            {safeSelectedRowCount} из {safeTotalRowCount} строк выбрано
+      <div
+        className={styles.selectionSummary}
+        data-table-pagination-summary="true"
+      >
+        {hasSummaryMenu ? (
+          <button
+            ref={summaryButtonRef}
+            type="button"
+            className={styles.summaryButton}
+            aria-label={hasSelection
+              ? `Управление выбором: ${selectionSummary}`
+              : `Изменить количество отображаемых строк: ${shownRowsSummary}`}
+            aria-haspopup="menu"
+            aria-expanded={isSummaryMenuOpen}
+            aria-controls={summaryMenuId}
+            data-selection-active={hasSelection ? 'true' : undefined}
+            onClick={toggleSummaryMenu}
+          >
+            <span aria-live="polite">{summaryText}</span>
+          </button>
+        ) : (
+          <span className={styles.summaryText} aria-live="polite">
+            {summaryText}
           </span>
         )}
         <Menu
-          isOpen={isRangeMenuOpen}
-          position={rangeMenuPosition}
-          onClose={() => setIsRangeMenuOpen(false)}
-          minWidth={140}
+          isOpen={isSummaryMenuOpen}
+          position={summaryMenuPosition}
+          onClose={() => setIsSummaryMenuOpen(false)}
+          minWidth={hasSelection ? 280 : 140}
         >
-          <div id={rangeMenuId} aria-label="Выберите количество строк на странице">
-            {pageSizeOptions.map(option => (
-              <MenuItem
-                key={option}
-                label={`${option} строк`}
-                className={!isAllRowsShown && option === pageSize
-                  ? styles.rangeMenuItemSelected
-                  : undefined}
-                onClick={() => handleRangePageSize(option)}
-              />
-            ))}
-            {showAllRowsOption && (
-              <MenuItem
-                label="Все строки"
-                className={isAllRowsShown ? styles.rangeMenuItemSelected : undefined}
-                onClick={() => handleRangePageSize(Math.max(1, safeTotalRowCount))}
-              />
+          <div
+            id={summaryMenuId}
+            aria-label={hasSelection
+              ? 'Действия с выбранными строками'
+              : 'Выберите количество строк на странице'}
+          >
+            {hasSelection ? (
+              <>
+                {onSelectCurrentPage && (
+                  <MenuItem
+                    label={`Выбрать все на текущей странице (${safeCurrentPageRowCount})`}
+                    disabled={safeCurrentPageRowCount === 0
+                      || safeSelectedCurrentPageRowCount === safeCurrentPageRowCount}
+                    onClick={() => handleSelectionAction(onSelectCurrentPage)}
+                  />
+                )}
+                {onSelectAllRows && (
+                  <MenuItem
+                    label={`Выбрать все строки (${safeTotalRowCount})`}
+                    disabled={safeTotalRowCount === 0
+                      || safeSelectedRowCount === safeTotalRowCount}
+                    onClick={() => handleSelectionAction(onSelectAllRows)}
+                  />
+                )}
+                {hasSelectionDivider && <MenuDivider />}
+                {onClearSelection && (
+                  <MenuItem
+                    label="Снять выбор"
+                    onClick={() => handleSelectionAction(onClearSelection)}
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                {pageSizeOptions.map(option => (
+                  <MenuItem
+                    key={option}
+                    label={`${option} строк`}
+                    className={!isAllRowsShown && option === pageSize
+                      ? styles.rangeMenuItemSelected
+                      : undefined}
+                    onClick={() => handleRangePageSize(option)}
+                  />
+                ))}
+                {showAllRowsOption && (
+                  <MenuItem
+                    label="Все строки"
+                    className={isAllRowsShown ? styles.rangeMenuItemSelected : undefined}
+                    onClick={() => handleRangePageSize(Math.max(1, safeTotalRowCount))}
+                  />
+                )}
+              </>
             )}
           </div>
         </Menu>

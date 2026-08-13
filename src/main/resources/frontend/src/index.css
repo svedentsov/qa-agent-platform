@@ -23,6 +23,7 @@
     --button-square-size: var(--button-height);
     --density-gap: 8px;
     --page-side-padding: 8px;
+    --data-table-block-gap: var(--density-gap);
     --search-height: var(--button-height);
     --table-row-height: 32px;
     --control-height-md: 40px;
@@ -404,7 +405,7 @@ body button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]):not(.
     min-height: 200px;
     width: calc(100% - (var(--page-side-padding) * 2));
     max-width: calc(100% - (var(--page-side-padding) * 2));
-    margin: var(--density-gap) var(--page-side-padding);
+    margin: var(--data-table-block-gap) var(--page-side-padding);
     overflow: auto;
     overscroll-behavior: contain;
     border: 1px solid hsl(var(--border-subtle));
@@ -416,6 +417,13 @@ body button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]):not(.
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     background: hsl(var(--card));
+}
+
+/* A framed table nested in content that already provides the page gutter. */
+.data-table-frame.data-table-frame-contained {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
 }
 
 .data-table-frame::-webkit-scrollbar {

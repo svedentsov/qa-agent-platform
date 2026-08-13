@@ -175,6 +175,8 @@ public class PostgresPushScoreExplanationRepository
                run.verdict,
                run.total_rows,
                run.partial_failure_count,
+               run.score_formula_json,
+               run.score_formula_result_json,
                row_stats.*,
                dimension_stats.*,
                semantic_stats.*

@@ -424,6 +424,8 @@ public final class PushEvaluationQueryContracts {
         double progress,
         int totalRows,
         int processedRows,
+        long completedChecks,
+        long totalChecks,
         long inputTokens,
         long outputTokens,
         long llmCallCount,
@@ -453,6 +455,13 @@ public final class PushEvaluationQueryContracts {
                 || processedRows > totalRows) {
                 throw new IllegalArgumentException(
                     "invalid history row counters"
+                );
+            }
+            if (completedChecks < 0
+                || totalChecks < 0
+                || completedChecks > totalChecks) {
+                throw new IllegalArgumentException(
+                    "invalid history check counters"
                 );
             }
             if (inputTokens < 0 || outputTokens < 0) {

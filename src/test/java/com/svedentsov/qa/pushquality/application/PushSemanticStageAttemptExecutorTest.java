@@ -216,6 +216,34 @@ class PushSemanticStageAttemptExecutorTest {
         );
     }
 
+    @Test
+    void groundingValidationRejectionUsesTheBoundedSchemaRetry() {
+        var reason = PushSemanticStageAttemptExecutor.failureReason(
+                "SEMANTIC_PROVIDER_OUTPUT_REJECTED_VALIDATION"
+        );
+        PushSemanticStageAttempt running = storedAttempt(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                AttemptStatus.RUNNING,
+                1
+        );
+
+        var decision = new PushSemanticRetryPolicy().decide(
+                running,
+                reason,
+                false
+        );
+
+        assertThat(reason).isEqualTo(
+                PushSemanticStageAttempt.FailureReason
+                        .SCHEMA_OUTPUT_INVALID
+        );
+        assertThat(decision.retry()).isTrue();
+        assertThat(decision.nextAttemptNumber()).isEqualTo(2);
+        assertThat(decision.failedAttemptStatus())
+                .isEqualTo(AttemptStatus.RETRYABLE_FAILURE);
+    }
+
     private static PushSemanticStageAttemptExecutor executor(
             PushSemanticAgentInvoker invoker,
             PushSemanticStageResultReplayPort replays

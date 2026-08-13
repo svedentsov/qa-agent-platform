@@ -28,6 +28,18 @@ export type PushEvaluatorRuntimeConfigurationV1 = {
   inputs: Array<PushEvaluatorRuntimeInputV1>;
   output: PushEvaluatorRuntimeOutputV1;
   failureAction: "MARK_FAILED" | "REVIEW" | "ABSTAIN";
+  applicabilityPolicy?: PushEvaluatorApplicabilityPolicyV1;
+};
+
+export type PushEvaluatorApplicabilityConditionV1 = {
+  inputName: string;
+  operator: "PRESENT" | "EQUALS" | "ONE_OF";
+  values: Array<string>;
+};
+
+export type PushEvaluatorApplicabilityPolicyV1 = {
+  policyVersion: "push-evaluator-applicability-v1";
+  conditions: Array<PushEvaluatorApplicabilityConditionV1>;
 };
 
 export type PushEvaluatorRuntimeInputV1 = {

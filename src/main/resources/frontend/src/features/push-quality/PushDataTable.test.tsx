@@ -60,6 +60,7 @@ describe('PushDataTable presentation policy', () => {
         ariaLabel="Малая таблица"
         data={[row(compactColumns.length)]}
         defaultColumns={compactColumns}
+        contained
         getItemId={item => item.id}
         pagination={false}
       />,
@@ -67,6 +68,7 @@ describe('PushDataTable presentation policy', () => {
 
     const table = await screen.findByRole('table', { name: 'Малая таблица' });
     expect(table.parentElement?.classList.contains('data-table-frame')).toBe(true);
+    expect(table.parentElement?.classList.contains('data-table-frame-contained')).toBe(true);
     expect(screen.getAllByRole('columnheader')).toHaveLength(3);
     expect(screen.queryByRole('columnheader', { name: 'Колонка 4' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Колонки:/ })).toBeNull();

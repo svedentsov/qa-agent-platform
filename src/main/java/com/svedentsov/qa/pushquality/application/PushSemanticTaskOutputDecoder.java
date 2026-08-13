@@ -176,12 +176,16 @@ public final class PushSemanticTaskOutputDecoder {
             throw decodingFailure(DecodeViolation.RESULT_BOUNDS_REJECTED);
         }
         var scale = evaluator.runtimeConfiguration().output().scoreScale();
-        if (compact.results().stream()
-            .map(CompactConfigurableEvaluatorScoreResult::score)
-            .anyMatch(score -> !scale.permits(score))) {
-            throw decodingFailure(
-                DecodeViolation.EVALUATOR_SCORE_NOT_ALLOWED
-            );
+        try {
+            if (compact.results().stream()
+                .map(CompactConfigurableEvaluatorScoreResult::score)
+                .anyMatch(score -> !scale.permits(score))) {
+                throw decodingFailure(
+                    DecodeViolation.EVALUATOR_SCORE_NOT_ALLOWED
+                );
+            }
+        } catch (IllegalArgumentException failure) {
+            throw decodingFailure(DecodeViolation.EVALUATOR_SCORE_NOT_ALLOWED);
         }
         try {
             List<ConfigurableEvaluatorScoreResult> results =

@@ -580,6 +580,7 @@ describe('PushEvaluatorLibraryPage', () => {
         const gridBeforeDrawer = getComputedStyle(catalogHeaderBeforeDrawer)
             .gridTemplateColumns;
         expect(gridBeforeDrawer).toContain('minmax(220px, 1.8fr)');
+        expect(gridBeforeDrawer).toContain('minmax(260px, 1.6fr)');
         expect(gridBeforeDrawer).toContain('minmax(176px, 1.25fr)');
         expect(gridBeforeDrawer).toContain('minmax(128px, 0.9fr)');
         expect(gridBeforeDrawer).toContain('minmax(136px, 0.85fr)');
@@ -646,8 +647,12 @@ describe('PushEvaluatorLibraryPage', () => {
         expect((evaluatorCheckboxes[1] as HTMLInputElement).checked).toBe(true);
         expect(within(evaluatorTable).getByTitle('Детерминированная')).toBeTruthy();
         expect(screen.getByRole('button', {
-            name: 'Настройка колонок: 6 из 6',
+            name: 'Настройка колонок: 7 из 7',
         })).toBeTruthy();
+        expect(within(evaluatorTable).getByRole('columnheader', {
+            name: 'Описание',
+        })).toBeTruthy();
+        expect(within(evaluatorTable).getByTitle(summary.description)).toBeTruthy();
         expect(within(evaluatorTable).getByText('CUSTOM_FAMILY', {exact: true}))
             .toBeTruthy();
         const evaluatorLink = screen.getByRole('link', {name: 'Длина заголовка'});
@@ -1650,10 +1655,29 @@ describe('PushEvaluatorLibraryPage', () => {
             .closest('details');
         expect(exactContract?.textContent).toContain('configurable-evaluator-score-v2');
         expect(exactContract?.textContent).toContain('скрытого промпта нет');
+        const applicability = screen.getByRole('combobox', {
+            name: 'Применимость проверки',
+        });
+        expect(within(applicability).getByRole('option', {
+            name: 'Всегда',
+        })).toBeTruthy();
+        fireEvent.change(applicability, {target: {value: 'CONDITIONAL'}});
+        expect((screen.getByRole('combobox', {
+            name: 'Вход условия применимости 1',
+        }) as HTMLSelectElement).value).toBe('title');
+        expect((screen.getByRole('combobox', {
+            name: 'Оператор условия применимости 1',
+        }) as HTMLSelectElement).value).toBe('PRESENT');
+        expect(exactContract?.textContent)
+            .toContain('push-evaluator-applicability-v1');
 
-        fireEvent.change(screen.getByRole('combobox', {
+        const failureAction = screen.getByRole('combobox', {
             name: 'Действие при ошибке проверки',
-        }), {target: {value: 'REVIEW'}});
+        });
+        expect((failureAction as HTMLSelectElement).value).toBe('MARK_FAILED');
+        expect(within(failureAction).queryByRole('option', {
+            name: 'Отправить на проверку человеком',
+        })).toBeNull();
         const mechanism = screen.getByRole('combobox', {
             name: 'Механизм выполнения проверки',
         });
@@ -1695,7 +1719,15 @@ describe('PushEvaluatorLibraryPage', () => {
                 runtimeConfiguration: {
                     configurationVersion: 'push-configurable-evaluator-runtime-v2',
                     mechanism: 'LLM',
-                    failureAction: 'REVIEW',
+                    failureAction: 'MARK_FAILED',
+                    applicabilityPolicy: {
+                        policyVersion: 'push-evaluator-applicability-v1',
+                        conditions: [{
+                            inputName: 'title',
+                            operator: 'PRESENT',
+                            values: [],
+                        }],
+                    },
                     inputs: [
                         ...runtimeConfiguration.inputs.slice(0, 3),
                         {

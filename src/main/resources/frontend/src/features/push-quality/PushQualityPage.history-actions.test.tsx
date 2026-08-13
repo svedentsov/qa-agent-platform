@@ -19,6 +19,84 @@ import {
 const pushApi = getPushApi();
 
 describe('PushQualityPage history actions and settings', () => {
+  it('shows file-wide check progress and concise status labels', async () => {
+    const notStartedItem: PushEvaluationHistoryItem = {
+      ...historyItem,
+      runId: '20000000-0000-0000-0000-000000000091',
+      sourceFilename: 'not-started.csv',
+      status: 'UPLOADED',
+      progress: 0,
+      totalRows: 1234,
+      processedRows: 0,
+      completedChecks: 0,
+      totalChecks: 62_934,
+      startedAt: null,
+      completedAt: null,
+    };
+    const runningItem: PushEvaluationHistoryItem = {
+      ...historyItem,
+      runId: '20000000-0000-0000-0000-000000000092',
+      sourceFilename: 'running.csv',
+      status: 'EVALUATING',
+      progress: 10 / 80,
+      totalRows: 80,
+      processedRows: 10,
+      completedChecks: 1081,
+      totalChecks: 4080,
+      completedAt: null,
+    };
+    const completedItem: PushEvaluationHistoryItem = {
+      ...historyItem,
+      runId: '20000000-0000-0000-0000-000000000093',
+      sourceFilename: 'completed.csv',
+      status: 'COMPLETED',
+      progress: 1,
+      totalRows: 1234,
+      processedRows: 1234,
+      completedChecks: 62_934,
+      totalChecks: 62_934,
+    };
+    vi.mocked(pushApi.listPushEvaluationHistory).mockResolvedValue({
+      projectId: project.id,
+      page: 0,
+      size: 50,
+      totalItems: 3,
+      totalPages: 1,
+      items: [notStartedItem, runningItem, completedItem],
+    });
+
+    renderPage();
+
+    await screen.findByText('not-started.csv');
+    const row = (runId: string) => document.querySelector<HTMLElement>(
+      `[data-table-row="true"][data-row-id="${runId}"]`,
+    );
+    const checks = (runId: string) => row(runId)
+      ?.querySelector<HTMLElement>('[data-column-key="completedChecks"]')
+      ?.textContent?.replace(/\s/g, '');
+    const rows = (runId: string) => row(runId)
+      ?.querySelector<HTMLElement>('[data-column-key="totalRows"]')
+      ?.textContent?.replace(/\s/g, '');
+    const status = (runId: string) => row(runId)
+      ?.querySelector<HTMLElement>('[data-column-key="status"]')
+      ?.textContent?.trim();
+
+    expect(checks(notStartedItem.runId)).toBe('0/62934');
+    expect(checks(runningItem.runId)).toBe('1081/4080');
+    expect(checks(completedItem.runId)).toBe('62934');
+    expect(rows(notStartedItem.runId)).toBe('0/1234');
+    expect(rows(runningItem.runId)).toBe('10/80');
+    expect(rows(completedItem.runId)).toBe('1234/1234');
+    expect(status(notStartedItem.runId)).toBe('Ожидает');
+    expect(status(runningItem.runId)).toBe('Проверка');
+    expect(screen.getByRole('columnheader', { name: 'Проверок' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Время' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Токены' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Цена' })).toBeTruthy();
+    expect(row(runningItem.runId)
+      ?.querySelector('[data-column-key="llmCallCount"]')).toBeNull();
+  });
+
   it('keeps created and updated columns free of tooltips', async () => {
     const tooltipRoot = document.createElement('div');
     tooltipRoot.id = 'tooltip-root';
@@ -315,20 +393,37 @@ describe('PushQualityPage history actions and settings', () => {
     expect(firstRowCheckbox.checked).toBe(true);
     expect(secondRowCheckbox.checked).toBe(false);
     expect(selectAllCheckbox.indeterminate).toBe(true);
-    expect(screen.getByText('1 из 2 строк выбрано')).toBeTruthy();
+    const selectionButton = screen.getByRole('button', {
+      name: 'Управление выбором: 1 из 2 строк выбрано',
+    });
+    expect(selectionButton).toBeTruthy();
+    expect(screen.queryByText('1–2 из 2 строк показано')).toBeNull();
 
-    fireEvent.click(selectAllCheckbox);
+    fireEvent.click(selectionButton);
+    expect(screen.getByRole('menuitem', {
+      name: 'Выбрать все на текущей странице (2)',
+    })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', {
+      name: 'Выбрать все строки (2)',
+    }));
 
     expect(selectAllCheckbox.checked).toBe(true);
     expect(firstRowCheckbox.checked).toBe(true);
     expect(secondRowCheckbox.checked).toBe(true);
-    expect(screen.getByText('2 из 2 строк выбрано')).toBeTruthy();
+    const allSelectedButton = screen.getByRole('button', {
+      name: 'Управление выбором: 2 из 2 строк выбрано',
+    });
+    expect(allSelectedButton).toBeTruthy();
 
-    fireEvent.click(selectAllCheckbox);
+    fireEvent.click(allSelectedButton);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Снять выбор' }));
 
     expect(selectAllCheckbox.checked).toBe(false);
     expect(firstRowCheckbox.checked).toBe(false);
     expect(secondRowCheckbox.checked).toBe(false);
+    expect(screen.getByRole('button', {
+      name: 'Изменить количество отображаемых строк: 1–2 из 2 строк показано',
+    })).toBeTruthy();
   });
 
   it('requests the contract maximum number of history rows', async () => {
@@ -348,7 +443,7 @@ describe('PushQualityPage history actions and settings', () => {
   it('keeps retry and smaller page-size controls after a history error', async () => {
     vi.mocked(pushApi.listPushEvaluationHistory).mockImplementation(
       async (_projectId, page, size) => {
-        if (size === 200) {
+        if (size === 50) {
           throw new Error('page size rejected');
         }
         return {
@@ -383,7 +478,7 @@ describe('PushQualityPage history actions and settings', () => {
     })).toBeTruthy();
   });
 
-  it('requests the selected number of finding rows', async () => {
+  it('requests the selected number of source rows', async () => {
     vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(completed);
     renderPage(completed.runId);
     await openRunTab('Строки файла');
@@ -392,7 +487,7 @@ describe('PushQualityPage history actions and settings', () => {
       name: /0 из 0/,
     });
     fireEvent.click(rangeButton);
-    expect(screen.getByRole('menuitem', { name: '20 строк' }).className)
+    expect(screen.getByRole('menuitem', { name: '10 строк' }).className)
       .toContain('rangeMenuItemSelected');
     fireEvent.click(screen.getByRole('menuitem', { name: '100 строк' }));
 
@@ -476,6 +571,11 @@ describe('PushQualityPage history actions and settings', () => {
   });
 
   it('offers the current project column while keeping it hidden by default', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/audits?projectId=${project.id}`,
+    );
     renderPage();
 
     const columnSettingsButton = await screen.findByRole('button', {
@@ -620,9 +720,10 @@ describe('PushQualityPage history actions and settings', () => {
           order: 7,
         }),
         expect.objectContaining({
-          key: 'llmCallCount',
+          key: 'completedChecks',
           visible: true,
           order: 9,
+          width: '80px',
         }),
         expect.objectContaining({
           key: 'durationMillis',
@@ -630,28 +731,40 @@ describe('PushQualityPage history actions and settings', () => {
           order: 8,
         }),
         expect.objectContaining({
+          key: 'totalTokens',
+          visible: true,
+          order: 11,
+          width: '72px',
+        }),
+        expect.objectContaining({
           key: 'inputTokens',
           visible: true,
           order: 12,
-          width: '104px',
+          width: '72px',
         }),
         expect.objectContaining({
           key: 'outputTokens',
           visible: true,
           order: 13,
-          width: '104px',
+          width: '72px',
+        }),
+        expect.objectContaining({
+          key: 'totalCostUsd',
+          visible: true,
+          order: 14,
+          width: '64px',
         }),
         expect.objectContaining({
           key: 'inputCostUsd',
           visible: true,
           order: 15,
-          width: '96px',
+          width: '64px',
         }),
         expect.objectContaining({
           key: 'outputCostUsd',
           visible: true,
           order: 16,
-          width: '96px',
+          width: '64px',
         }),
         expect.objectContaining({
           key: 'totalScore',

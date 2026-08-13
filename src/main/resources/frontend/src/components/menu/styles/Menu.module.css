@@ -118,9 +118,22 @@
    ATOM: MENU DIVIDER
    ============================================ */
 .menuDivider {
+  position: relative;
+  height: 0;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+}
+
+.menuDivider::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0.75rem;
+  top: 0;
   height: 1px;
   background: hsl(var(--border));
-  margin: 0.25rem 0;
+  transform: translateY(-0.5px);
+  pointer-events: none;
 }
 
 /* ============================================

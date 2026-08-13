@@ -68,9 +68,8 @@ import {
     PushOperationsOverviewPage,
     PushPersonalizationLabPage,
     PushQualityPage,
-    PushQualityRunV2Page,
     PushQualityRowPage,
-    PushQualityRowV2Page,
+    PushQualityRowNextPage,
     PushReferenceSnapshotsPage,
     RagEvaluationDashboardPage,
     RawSignalRegistryPage,
@@ -99,9 +98,11 @@ import {
     TrendsDriftPage,
     WelcomePage,
 } from './routing/lazyPages';
+import {getPageBoundaryKey} from './routing/pageBoundaryKey';
 import {getScenarioBuilderPath} from './features/ai-agent-testing/testingNavigation';
 import {matchPushQualityRunRoute} from './features/push-quality/pushQualityRunRoute';
 import {matchPushQualityRowRoute} from './features/push-quality/pushQualityRowRoute';
+import {matchPushQualityRowNextRoute} from './features/push-quality/pushQualityRowNextRoute';
 
 import {RootSidebar} from './components/RootSidebar';
 import {ThemeApplier} from './components/ThemeApplier';
@@ -113,7 +114,11 @@ import {isFluentMigrationPath} from './components/fluent/fluentMigrationRoutes';
 
 import {SettingsProvider} from './features/settings/SettingsContext';
 
-import {RouterProvider, useRouter} from './hooks/useRouter';
+import {
+    RouterProvider,
+    useRouter,
+    type NavigationPreparation,
+} from './hooks/useRouter';
 import {usePrefetchPages} from './hooks/usePrefetchPages';
 import {LoginPage, AuthLoadingScreen} from './features/auth/LoginPage';
 import {PasswordChangeGate} from './features/auth/PasswordChangeGate';
@@ -136,8 +141,13 @@ import {clearAuthenticatedClientState} from './features/auth/clearAuthenticatedS
 import {useAuthStore} from './state/useUserStore';
 import {useSettingsDialogStore} from './state/useSettingsDialogStore';
 import {queryClient} from './queryClient';
+import {preparePushQualityNavigation} from './features/push-quality/pushQualityRoutePreparation';
 
 installCsrfFetchInterceptor();
+
+const prepareApplicationNavigation: NavigationPreparation = (request) => (
+    preparePushQualityNavigation(queryClient, request)
+);
 
 type AppRoute = {
     path: string;
@@ -344,13 +354,21 @@ const PageRouter = () => {
         return <WelcomePage/>;
     }
 
+    const pushRowNextRoute = matchPushQualityRowNextRoute(pathname);
+    if (pushRowNextRoute) {
+        return (
+            <PushQualityRowNextPage
+                runId={pushRowNextRoute.runId}
+                rowId={pushRowNextRoute.rowId}
+                rowEvaluationId={pushRowNextRoute.rowEvaluationId}
+            />
+        );
+    }
+
     const pushRowRoute = matchPushQualityRowRoute(pathname);
     if (pushRowRoute) {
-        const PushRowPage = pushRowRoute.version === 'v2'
-            ? PushQualityRowV2Page
-            : PushQualityRowPage;
         return (
-            <PushRowPage
+            <PushQualityRowPage
                 runId={pushRowRoute.runId}
                 rowId={pushRowRoute.rowId}
                 rowEvaluationId={pushRowRoute.rowEvaluationId}
@@ -383,9 +401,7 @@ const PageRouter = () => {
 
     const pushRunRoute = matchPushQualityRunRoute(pathname);
     if (pushRunRoute) {
-        return pushRunRoute.version === 'v2'
-            ? <PushQualityRunV2Page runId={pushRunRoute.runId}/>
-            : <PushQualityPage initialRunId={pushRunRoute.runId}/>;
+        return <PushQualityPage initialRunId={pushRunRoute.runId}/>;
     }
 
     if (pathname === '/agent-runtime/task-workspaces') {
@@ -555,9 +571,11 @@ const PageContentBoundary = () => {
             : isCompactHeaderSection
                 ? <CompactHeaderSectionShell>{pageContent}</CompactHeaderSectionShell>
                 : pageContent;
-    const boundaryKey = isAgentTestingSection || isAgentsSection || isCompactHeaderSection
-        ? pathname
-        : `${pathname}${search}`;
+    const boundaryKey = getPageBoundaryKey(
+        pathname,
+        search,
+        isAgentTestingSection || isAgentsSection || isCompactHeaderSection,
+    );
 
     return (
         <AppErrorBoundary key={boundaryKey} onRecover={() => navigate('/knowledge')}>
@@ -653,7 +671,7 @@ const AppRoot = () => {
                 <ThemeApplier/>
                 <CspHotToaster/>
                 <ConfirmationDialogHost/>
-                <RouterProvider>
+                <RouterProvider prepareNavigation={prepareApplicationNavigation}>
                     <AppShell/>
                     <SettingsDialogHost/>
                 </RouterProvider>

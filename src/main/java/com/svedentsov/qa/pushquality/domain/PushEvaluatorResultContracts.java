@@ -267,15 +267,15 @@ public final class PushEvaluatorResultContracts {
                 }
                 if (scoreGroupId != null) {
                     scoreGroupId = machineCode(scoreGroupId, "scoreGroupId");
-                    configuredFormulaWeight = numericFraction(
+                    configuredFormulaWeight = formulaFraction(
                         configuredFormulaWeight,
                         "configuredFormulaWeight"
                     );
-                    effectiveFormulaWeight = optionalNumericFraction(
+                    effectiveFormulaWeight = optionalFormulaFraction(
                         effectiveFormulaWeight,
                         "effectiveFormulaWeight"
                     );
-                    weightedFormulaContribution = optionalNumericFraction(
+                    weightedFormulaContribution = optionalFormulaFraction(
                         weightedFormulaContribution,
                         "weightedFormulaContribution"
                     );
@@ -409,11 +409,25 @@ public final class PushEvaluatorResultContracts {
             return value.stripTrailingZeros();
         }
 
-        private static BigDecimal optionalNumericFraction(
+        private static BigDecimal formulaFraction(
             BigDecimal value,
             String field
         ) {
-            return value == null ? null : numericFraction(value, field);
+            if (value.compareTo(BigDecimal.ZERO) < 0
+                || value.compareTo(BigDecimal.ONE) > 0
+                || value.stripTrailingZeros().scale() > 12) {
+                throw new IllegalArgumentException(
+                    field + " must be a bounded formula value within [0, 1]"
+                );
+            }
+            return value.stripTrailingZeros();
+        }
+
+        private static BigDecimal optionalFormulaFraction(
+            BigDecimal value,
+            String field
+        ) {
+            return value == null ? null : formulaFraction(value, field);
         }
     }
 }

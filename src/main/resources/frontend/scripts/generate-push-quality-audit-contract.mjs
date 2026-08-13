@@ -368,6 +368,25 @@ const installEvaluatorSchemas = v1 => {
             evidenceRequired: {type: 'boolean'},
             scoreScale: ref('PushEvaluatorScoreScaleV1'),
         }, ['schemaVersion', 'evidenceRequired']),
+        PushEvaluatorApplicabilityConditionV1: objectSchema({
+            inputName: {
+                type: 'string', pattern: '^[a-z][a-z0-9_]{0,63}$',
+            },
+            operator: enumSchema(['PRESENT', 'EQUALS', 'ONE_OF']),
+            values: {
+                type: 'array', maxItems: 20, uniqueItems: true,
+                items: {type: 'string', maxLength: 2_000},
+            },
+        }),
+        PushEvaluatorApplicabilityPolicyV1: objectSchema({
+            policyVersion: enumSchema([
+                'push-evaluator-applicability-v1',
+            ]),
+            conditions: {
+                type: 'array', minItems: 1, maxItems: 12,
+                items: ref('PushEvaluatorApplicabilityConditionV1'),
+            },
+        }),
         PushEvaluatorRuntimeConfigurationV1: objectSchema({
             configurationVersion: enumSchema([
                 'push-configurable-evaluator-runtime-v1',
@@ -380,7 +399,14 @@ const installEvaluatorSchemas = v1 => {
             },
             output: ref('PushEvaluatorOutputConfigurationV1'),
             failureAction: enumSchema(['MARK_FAILED', 'REVIEW', 'ABSTAIN']),
-        }),
+            applicabilityPolicy: ref('PushEvaluatorApplicabilityPolicyV1'),
+        }, [
+            'configurationVersion',
+            'mechanism',
+            'inputs',
+            'output',
+            'failureAction',
+        ]),
         PushEvaluatorPromptVersionLabelV1: enumSchema(['LATEST', 'PRODUCTION']),
         PushEvaluatorPromptVersionSummaryV1: objectSchema({
             evaluatorVersionId: {type: 'string', format: 'uuid'},

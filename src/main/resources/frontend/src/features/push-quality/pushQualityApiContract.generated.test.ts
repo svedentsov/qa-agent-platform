@@ -46,13 +46,13 @@ describe('generated Push Quality API contract', () => {
         serverDefault: 20,
         uiDefault: 50,
         max: 200,
-        options: [50, 100, 200],
+        options: [10, 50, 100, 200],
       },
       rows: {
         serverDefault: 20,
-        uiDefault: 20,
+        uiDefault: 10,
         max: 200,
-        options: [20, 50, 100, 200],
+        options: [10, 20, 50, 100, 200],
       },
       profileFamilies: {
         serverDefault: 200,

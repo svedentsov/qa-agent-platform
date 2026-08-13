@@ -25,6 +25,7 @@ type Props<T> = Omit<DataTableProps<T>, 'ariaLabel' | 'columns'> & {
   defaultColumns: ColumnDef<T>[];
   tableId: string;
   configurable?: boolean;
+  contained?: boolean;
   framed?: boolean;
   toolbar?: PushDataTableToolbar;
 };
@@ -38,6 +39,7 @@ export const PushDataTable = <T,>({
   defaultColumns,
   configurable = defaultColumns.length
     >= PUSH_DATA_TABLE_CONFIGURABLE_COLUMN_THRESHOLD,
+  contained = false,
   framed = true,
   onRowClick,
   pagination,
@@ -114,6 +116,8 @@ export const PushDataTable = <T,>({
         {...dataTableProps}
         ariaLabel={ariaLabel}
         className={`${framed ? 'data-table-frame' : ''} ${
+          framed && contained ? 'data-table-frame-contained' : ''
+        } ${
           styles.pushDataTable
         } ${onRowClick ? styles.pushDataTableInteractive : ''} ${className}`}
         compact={compact}

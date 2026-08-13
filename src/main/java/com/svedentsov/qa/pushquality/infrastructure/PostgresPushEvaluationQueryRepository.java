@@ -283,7 +283,18 @@ public class PostgresPushEvaluationQueryRepository
                    r.status,
                    r.progress,
                    r.total_rows,
-                   r.processed_rows,
+                   LEAST(
+                       r.total_rows,
+                       GREATEST(
+                           r.processed_rows,
+                           COALESCE(job.checkpoint_row_number, 0)
+                       )
+                   ) AS processed_rows,
+                   check_usage.completed_checks,
+                   (
+                       r.total_rows::bigint
+                       * evaluation_plan.total_checks_per_row::bigint
+                   ) AS total_checks,
                    token_usage.input_tokens,
                    token_usage.output_tokens,
                    token_usage.llm_call_count,
@@ -318,6 +329,21 @@ public class PostgresPushEvaluationQueryRepository
                    r.updated_at,
                    r.completed_at
                FROM push_quality_product_runs_v1_api r
+               LEFT JOIN push_evaluation_jobs job
+                 ON job.project_id = r.project_id
+                AND job.run_id = r.id
+               CROSS JOIN LATERAL (
+                  SELECT COALESCE(
+                             jsonb_array_length(
+                                 r.input_snapshot_json #> ARRAY[
+                                     'profileRuntime',
+                                     'evaluatorPublication',
+                                     'bindings'
+                                 ]
+                             ),
+                             0
+                         )::integer AS total_checks_per_row
+               ) evaluation_plan
                LEFT JOIN LATERAL (
                   SELECT COALESCE(sum(attempt.input_tokens), 0)::bigint
                              AS input_tokens,
@@ -341,6 +367,62 @@ public class PostgresPushEvaluationQueryRepository
                    WHERE evaluation.project_id = r.project_id
                      AND evaluation.source_run_id = r.id
               ) token_usage ON TRUE
+               LEFT JOIN LATERAL (
+                  SELECT COALESCE(
+                             sum(
+                                 LEAST(
+                                     evaluation_plan.total_checks_per_row,
+                                     GREATEST(
+                                         COALESCE(
+                                             jsonb_array_length(
+                                                 source_row.display_metrics_json
+                                                     -> 'evaluatorResults'
+                                             ),
+                                             0
+                                         ),
+                                         COALESCE(
+                                             progress.completed_checks,
+                                             0
+                                         )
+                                     )
+                                 )
+                             ),
+                             0
+                         )::bigint AS completed_checks
+                    FROM push_evaluation_rows source_row
+                    LEFT JOIN LATERAL (
+                        SELECT candidate.id
+                          FROM push_row_evaluations candidate
+                         WHERE candidate.project_id = r.project_id
+                           AND candidate.source_run_id = r.id
+                           AND candidate.source_row_id = source_row.id
+                         ORDER BY candidate.revision_number DESC,
+                                  candidate.created_at DESC,
+                                  candidate.id DESC
+                         LIMIT 1
+                    ) latest ON TRUE
+                    LEFT JOIN LATERAL (
+                        SELECT count(DISTINCT attempt.semantic_batch_id)
+                                   FILTER (
+                                       WHERE attempt.semantic_task_type =
+                                             'CONFIGURABLE_EVALUATOR_EXECUTE'
+                                         AND attempt.status IN (
+                                             'COMPLETED',
+                                             'ABSTAINED',
+                                             'INVALID_OUTPUT',
+                                             'REJECTED_BY_VALIDATOR',
+                                             'RETRYABLE_FAILURE',
+                                             'FAILED'
+                                         )
+                                   )::integer AS completed_checks
+                          FROM push_semantic_stage_attempts attempt
+                         WHERE attempt.project_id = r.project_id
+                           AND attempt.run_id = r.id
+                           AND attempt.row_evaluation_id = latest.id
+                    ) progress ON TRUE
+                   WHERE source_row.project_id = r.project_id
+                     AND source_row.run_id = r.id
+               ) check_usage ON TRUE
               WHERE r.project_id = :projectId
                 AND (
                     :apiVersion IS NULL
@@ -360,6 +442,8 @@ public class PostgresPushEvaluationQueryRepository
                history_page.progress,
                history_page.total_rows,
                history_page.processed_rows,
+               history_page.completed_checks,
+               history_page.total_checks,
                history_page.input_tokens,
                history_page.output_tokens,
                history_page.llm_call_count,
@@ -626,6 +710,8 @@ public class PostgresPushEvaluationQueryRepository
             requiredNumber(row, "progress").doubleValue(),
             requiredInt(row, "total_rows"),
             requiredInt(row, "processed_rows"),
+            requiredLong(row, "completed_checks"),
+            requiredLong(row, "total_checks"),
             requiredLong(row, "input_tokens"),
             requiredLong(row, "output_tokens"),
             requiredLong(row, "llm_call_count"),

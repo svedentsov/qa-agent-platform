@@ -325,6 +325,15 @@ describe('PushProfileWorkspace', () => {
     const profileTable = screen.getByRole('table', {
       name: 'Профили проверок',
     });
+    expect(within(profileTable).getByText(
+      /^04\.08\.2026 \d{2}:\d{2}:\d{2}$/,
+    ).tagName).toBe('TIME');
+    expect(within(profileTable).getByRole('columnheader', { name: 'Профиль' })
+      .querySelector('button')).toBeTruthy();
+    expect(within(profileTable).getByRole('columnheader', { name: 'Статус' })
+      .querySelector('button')).toBeTruthy();
+    expect(within(profileTable).getByRole('columnheader', { name: 'Обновлено' })
+      .querySelector('button')).toBeTruthy();
     const profileCheckboxes = within(profileTable).getAllByRole('checkbox');
     expect(profileCheckboxes).toHaveLength(2);
     fireEvent.click(profileCheckboxes[1]);
@@ -333,7 +342,7 @@ describe('PushProfileWorkspace', () => {
       name: 'Навигация по страницам таблицы',
     })).toBeTruthy();
     expect(screen.queryByText(/Произвольный JSON отключён/)).toBeNull();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Создать профиль проверки' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Создать профиль' }));
     await waitFor(() => expect(window.location.pathname).toBe(
       '/ai-agent-testing/push-quality/profiles/new',
     ));
@@ -387,6 +396,36 @@ describe('PushProfileWorkspace', () => {
     expect(screen.getByRole('table', {
       name: 'Профили проверок',
     })).toBeTruthy();
+  });
+
+  it('shows 50 profiles on the first page by default', async () => {
+    mocks.listFamilies.mockResolvedValue(Array.from({ length: 51 }, (_, index) => ({
+      profileFamilyId: `30000000-0000-0000-0000-${String(index + 1).padStart(12, '0')}`,
+      name: `Профиль ${index + 1}`,
+      description: `Описание профиля ${index + 1}`,
+      status: 'PUBLISHED',
+      draftId: null,
+      draftRevision: null,
+      latestProfileId: `50000000-0000-0000-0000-${String(index + 1).padStart(12, '0')}`,
+      latestVersion: 1,
+      defaultProfile: index === 0,
+      updatedAt: '2026-08-04T00:00:00Z',
+      updatedBy: 'owner',
+    })));
+    window.history.replaceState(
+      {},
+      '',
+      `/ai-agent-testing/push-quality/profiles?projectId=${projectId}`,
+    );
+
+    renderPushQualityTest(<PushProfileBuilderPage />);
+
+    expect(await screen.findByRole('button', {
+      name: 'Изменить количество отображаемых строк: 1–50 из 51 строк показано',
+    })).toBeTruthy();
+    expect(within(screen.getByRole('table', {
+      name: 'Профили проверок',
+    })).getAllByRole('row')).toHaveLength(51);
   });
 
   it('opens an existing draft when the profile name is clicked', async () => {
@@ -602,6 +641,13 @@ describe('PushProfileWorkspace', () => {
     renderPushQualityTest(<PushProfileBuilderPage />);
 
     const table = await screen.findByRole('table', { name: 'Проверки и версии' });
+    const backButton = screen.getByRole('button', { name: 'К профилям' });
+    const sectionNavigation = screen.getByRole('navigation', {
+      name: 'Разделы аудита push-контента',
+    });
+    expect(sectionNavigation.parentElement?.contains(backButton)).toBe(true);
+    expect(screen.getByText('Сохранённая конфигурация · только чтение')
+      .closest('header')?.contains(backButton)).toBe(false);
     expect(within(table).getByText('Длина заголовка')).toBeTruthy();
     expect(within(table).getByText('Длина заголовка: описание')).toBeTruthy();
     expect(within(table).getByText('TOV_TITLE_LENGTH')).toBeTruthy();

@@ -25,6 +25,8 @@ class WebUIControllerTest {
                 "/users/**",
                 "/access",
                 "/access/**",
+                "/design-system",
+                "/design-system/**",
                 "/agent-skill-curator",
                 "/agent-skill-curator/**",
                 "/agent-doctor-health",

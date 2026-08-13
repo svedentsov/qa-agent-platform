@@ -150,7 +150,25 @@
           "mechanism": { "type": "string", "enum": ["LLM", "DETERMINISTIC"] },
           "inputs": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/PushEvaluatorRuntimeInputV1" } },
           "output": { "$ref": "#/components/schemas/PushEvaluatorRuntimeOutputV1" },
-          "failureAction": { "type": "string", "enum": ["MARK_FAILED", "REVIEW", "ABSTAIN"] }
+          "failureAction": { "type": "string", "enum": ["MARK_FAILED", "REVIEW", "ABSTAIN"] },
+          "applicabilityPolicy": { "$ref": "#/components/schemas/PushEvaluatorApplicabilityPolicyV1" }
+        }
+      },
+      "PushEvaluatorApplicabilityConditionV1": {
+        "type": "object", "additionalProperties": false,
+        "required": ["inputName", "operator", "values"],
+        "properties": {
+          "inputName": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+          "operator": { "type": "string", "enum": ["PRESENT", "EQUALS", "ONE_OF"] },
+          "values": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "type": "string", "maxLength": 2000 } }
+        }
+      },
+      "PushEvaluatorApplicabilityPolicyV1": {
+        "type": "object", "additionalProperties": false,
+        "required": ["policyVersion", "conditions"],
+        "properties": {
+          "policyVersion": { "type": "string", "enum": ["push-evaluator-applicability-v1"] },
+          "conditions": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "$ref": "#/components/schemas/PushEvaluatorApplicabilityConditionV1" } }
         }
       },
       "PushEvaluatorRuntimeInputV1": {

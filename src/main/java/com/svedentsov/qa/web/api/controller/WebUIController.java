@@ -60,6 +60,8 @@ public class WebUIController {
             "/models/**",
             "/prompts/**",
             "/docs/**",
+            "/design-system",
+            "/design-system/**",
             "/users",
             "/users/**",
             "/access",

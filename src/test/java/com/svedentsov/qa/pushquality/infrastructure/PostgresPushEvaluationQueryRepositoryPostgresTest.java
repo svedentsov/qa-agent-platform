@@ -139,7 +139,7 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                 .isEqualTo("push-evaluator-profile-v1-publication-v1");
         assertThat(status.evaluatorPlan().bindings())
                 .extracting(value -> value.evaluatorCode())
-                .containsExactly("TOV_TITLE_LENGTH");
+                .containsExactly("TOV_TITLE_LENGTH", "TOV_DESCRIPTION");
 
         assertThat(repository.findStatus(OTHER_PROJECT_ID, RUN_ID).blockOptional())
                 .isEmpty();
@@ -179,11 +179,11 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
         assertThat(first.items().getFirst().processingDurationMillis())
                 .isEqualTo(900);
         assertThat(first.items().getFirst().completedChecks()).isEqualTo(1);
-        assertThat(first.items().getFirst().totalChecks()).isEqualTo(1);
+        assertThat(first.items().getFirst().totalChecks()).isEqualTo(2);
         assertThat(first.items().get(1).latestRowEvaluationId()).isNull();
         assertThat(first.items().get(1).latestRevisionStatus()).isNull();
         assertThat(first.items().get(1).completedChecks()).isZero();
-        assertThat(first.items().get(1).totalChecks()).isEqualTo(1);
+        assertThat(first.items().get(1).totalChecks()).isEqualTo(2);
 
         assertThat(second).isNotNull();
         assertThat(second.items()).extracting(RowItem::rowId)
@@ -245,10 +245,15 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
         assertThat(evaluated.inputTokens()).isEqualTo(1200);
         assertThat(evaluated.outputTokens()).isEqualTo(642);
         assertThat(evaluated.totalTokens()).isEqualTo(1842);
+        assertThat(evaluated.processedRows()).isEqualTo(2);
+        assertThat(evaluated.completedChecks()).isEqualTo(1);
+        assertThat(evaluated.totalChecks()).isEqualTo(6);
         assertThat(evaluated.llmCallCount()).isEqualTo(2);
         assertThat(evaluated.llmAverageLatencyMillis()).isEqualTo(850);
         assertThat(evaluated.durationMillis()).isGreaterThan(60_000);
         assertThat(withoutSemanticCalls.totalTokens()).isZero();
+        assertThat(withoutSemanticCalls.completedChecks()).isZero();
+        assertThat(withoutSemanticCalls.totalChecks()).isZero();
         assertThat(withoutSemanticCalls.llmCallCount()).isZero();
         assertThat(withoutSemanticCalls.llmAverageLatencyMillis()).isZero();
         assertThat(withoutSemanticCalls.durationMillis()).isBetween(999L, 1_001L);
@@ -485,6 +490,12 @@ class PostgresPushEvaluationQueryRepositoryPostgresTest {
                           "bindings":[{
                             "evaluatorCode":"TOV_TITLE_LENGTH",
                             "evaluatorVersionId":"30000000-0000-0000-0000-000000000001",
+                            "evaluatorVersion":1,
+                            "familyCode":"TONE_OF_VOICE",
+                            "taskType":"CONFIGURABLE_EVALUATOR_EXECUTE"
+                          },{
+                            "evaluatorCode":"TOV_DESCRIPTION",
+                            "evaluatorVersionId":"30000000-0000-0000-0000-000000000002",
                             "evaluatorVersion":1,
                             "familyCode":"TONE_OF_VOICE",
                             "taskType":"CONFIGURABLE_EVALUATOR_EXECUTE"

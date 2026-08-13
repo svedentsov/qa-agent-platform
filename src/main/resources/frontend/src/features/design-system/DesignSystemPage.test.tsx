@@ -34,6 +34,14 @@ describe('DesignSystemPage', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Фильтры и таблицы: один сценарий, два контракта' })).toBeTruthy();
     expect(screen.getByRole('grid', { name: 'Fluent: таблица сравнения' })).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Legacy: таблица сравнения' })).toBeTruthy();
+    const legacyTablePanel = screen.getByRole('heading', {
+      level: 4,
+      name: 'DataTableToolbar + DataTable',
+    }).closest('section');
+    expect(legacyTablePanel).toBeTruthy();
+    expect(within(legacyTablePanel!).getByRole('button', {
+      name: /строк показано/,
+    })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: 'Карта соответствий всех глобальных компонентов' })).toBeTruthy();
   });
 

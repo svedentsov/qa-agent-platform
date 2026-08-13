@@ -68,12 +68,12 @@ final class PushEvaluatorResultEnvelopeProjector {
         if (selection == null || execution == null) {
             return unavailable(binding, "EVALUATOR_RESULT_NOT_MATERIALIZED");
         }
-        if (selection.applicability()
-            == EvaluationApplicability.NOT_APPLICABLE) {
-            return skipped(binding, "EVALUATOR_NOT_APPLICABLE");
-        }
         if (!selection.enabledRuleCodes().contains(binding.evaluatorCode())) {
             return unavailable(binding, "EVALUATOR_SELECTION_MISMATCH");
+        }
+        if (selection.applicabilityFor(binding.evaluatorCode())
+            == EvaluationApplicability.NOT_APPLICABLE) {
+            return skipped(binding, "EVALUATOR_NOT_APPLICABLE");
         }
         if (materialized == null) {
             return unavailable(binding, "EVALUATOR_MECHANISM_NOT_CONFIGURED");

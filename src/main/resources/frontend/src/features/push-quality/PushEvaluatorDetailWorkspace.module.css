@@ -14,13 +14,6 @@
   scrollbar-width: thin;
 }
 
-.workspace :global(.data-table-frame) {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: none;
-  margin: 0;
-}
-
 .overview {
   display: grid;
   min-width: 0;

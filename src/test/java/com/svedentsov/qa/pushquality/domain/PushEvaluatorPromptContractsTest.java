@@ -198,6 +198,55 @@ class PushEvaluatorPromptContractsTest {
     }
 
     @Test
+    void runtimeOwnsValidatedApplicabilityAndIncludesItInIdentity() {
+        RuntimeConfiguration baseline = numericRuntime(numericScale());
+        RuntimeConfiguration conditional = new RuntimeConfiguration(
+                baseline.configurationVersion(),
+                baseline.mechanism(),
+                baseline.inputs(),
+                baseline.output(),
+                baseline.failureAction(),
+                new PushEvaluatorPromptContracts.ApplicabilityPolicy(
+                        PushEvaluatorPromptContracts.ApplicabilityPolicy
+                                .VERSION,
+                        List.of(new PushEvaluatorPromptContracts
+                                .ApplicabilityCondition(
+                                "campaign_type",
+                                PushEvaluatorPromptContracts
+                                        .ApplicabilityOperator.ONE_OF,
+                                List.of("PROMO", "SERVICE")
+                        ))
+                )
+        );
+
+        assertThat(conditional.requestFingerprintMaterial())
+                .contains("push-evaluator-applicability-v1")
+                .contains("campaign_type")
+                .contains("ONE_OF")
+                .isNotEqualTo(baseline.requestFingerprintMaterial());
+
+        assertThatThrownBy(() -> new RuntimeConfiguration(
+                baseline.configurationVersion(),
+                baseline.mechanism(),
+                baseline.inputs(),
+                baseline.output(),
+                baseline.failureAction(),
+                new PushEvaluatorPromptContracts.ApplicabilityPolicy(
+                        PushEvaluatorPromptContracts.ApplicabilityPolicy
+                                .VERSION,
+                        List.of(new PushEvaluatorPromptContracts
+                                .ApplicabilityCondition(
+                                "missing_input",
+                                PushEvaluatorPromptContracts
+                                        .ApplicabilityOperator.PRESENT,
+                                List.of()
+                        ))
+                )
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("unknown input");
+    }
+
+    @Test
     void numericRuntimeRejectsCategoricalFallbackAndUnanchoredPrecision() {
         assertThatThrownBy(() -> new RuntimeConfiguration(
                 RuntimeConfiguration.NUMERIC_VERSION,

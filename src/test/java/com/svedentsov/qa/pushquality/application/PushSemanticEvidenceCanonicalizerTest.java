@@ -30,6 +30,12 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .EvaluatorRuleGroup;
 import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
         .ConfigurableEvaluatorResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreOutput;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .ConfigurableEvaluatorScoreResult;
+import com.svedentsov.qa.pushquality.domain.PushSemanticOutputContracts
+        .EvaluatorScoreEvidence;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
         .ContentTaskInput;
 import com.svedentsov.qa.pushquality.domain.PushSemanticPromptContracts
@@ -42,6 +48,7 @@ import com.svedentsov.qa.pushquality.domain.PushSemanticRubricContracts
         .SemanticTaskType;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,6 +70,207 @@ class PushSemanticEvidenceCanonicalizerTest {
 
     private final PushSemanticEvidenceCanonicalizer canonicalizer =
             new PushSemanticEvidenceCanonicalizer();
+
+    @Test
+    void restoresExactNumericQuotesAfterCaseAndOuterWhitespaceDrift() {
+        SemanticContentItem content = item(
+                "content-score",
+                "Молоко кончилось? 🍮",
+                "Привезём свежее молоко"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        ConfigurableEvaluatorScoreOutput output = scoreOutput(
+                item,
+                List.of(
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.TITLE,
+                                "молоко",
+                                1
+                        ),
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.DESCRIPTION,
+                                " привезём свежее ",
+                                1
+                        )
+                )
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        output
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.TITLE,
+                                "Молоко",
+                                1
+                        ),
+                        new EvaluatorScoreEvidence(
+                                SemanticContentField.DESCRIPTION,
+                                "Привезём свежее",
+                                1
+                        )
+                );
+    }
+
+    @Test
+    void leavesReorderedNumericQuoteForFailClosedGrounding() {
+        SemanticContentItem content = item(
+                "content-score",
+                "Ужин без плиты",
+                "Блюда из раздела привезём"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence reordered = new EvaluatorScoreEvidence(
+                SemanticContentField.DESCRIPTION,
+                "привезём блюда из раздела",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(reordered))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(reordered);
+    }
+
+    @Test
+    void restoresExactNumericQuoteAfterTypographicDashDrift() {
+        SemanticContentItem content = item(
+                "content-dash",
+                "Miau-signal accepted",
+                "Cat food is ready"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.TITLE,
+                                        "Miau\u2011signal accepted",
+                                        1
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.TITLE,
+                        "Miau-signal accepted",
+                        1
+                ));
+    }
+
+    @Test
+    void restoresExactNumericQuoteAfterWhitespaceAdjacentToCommaDrift() {
+        SemanticContentItem content = item(
+                "content-punctuation-space",
+                "Protein selection",
+                "fat-free,protein drinks"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(
+                                new EvaluatorScoreEvidence(
+                                        SemanticContentField.DESCRIPTION,
+                                        "fat-free, protein drinks",
+                                        1
+                                )
+                        ))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(new EvaluatorScoreEvidence(
+                        SemanticContentField.DESCRIPTION,
+                        "fat-free,protein drinks",
+                        1
+                ));
+    }
+
+    @Test
+    void leavesInflectedNumericQuoteForFailClosedGrounding() {
+        SemanticContentItem content = item(
+                "content-inflection",
+                "\u041f\u0440\u043e\u0442\u0435\u0438\u043d \u043d\u0430 \u043d\u0443\u043b\u0435",
+                "Description"
+        );
+        ConfigurableEvaluatorItem item = new ConfigurableEvaluatorItem(
+                "score-item",
+                HASH,
+                SIMPLE_LANGUAGE_RULE,
+                content,
+                List.of(fullTitleWindow(content))
+        );
+        EvaluatorScoreEvidence inflected = new EvaluatorScoreEvidence(
+                SemanticContentField.TITLE,
+                "\u043d\u043e\u043b\u044c",
+                1
+        );
+
+        ConfigurableEvaluatorScoreOutput canonical =
+                (ConfigurableEvaluatorScoreOutput) canonicalizer.canonicalize(
+                        new ConfigurableEvaluatorTaskInput(
+                                STYLE_GROUP,
+                                "evaluator-version:test:score-v2",
+                                List.of(item)
+                        ),
+                        scoreOutput(item, List.of(inflected))
+                );
+
+        assertThat(canonical.results().getFirst().evidence())
+                .containsExactly(inflected);
+    }
 
     @Test
     void derivesUnicodeCodePointCoordinatesFromUniqueNfcExcerpt() {
@@ -321,6 +529,34 @@ class PushSemanticEvidenceCanonicalizerTest {
                         List.of(item)
                 ),
                 output
+        );
+    }
+
+    private static ConfigurableEvaluatorScoreOutput scoreOutput(
+            ConfigurableEvaluatorItem item,
+            List<EvaluatorScoreEvidence> evidence
+    ) {
+        return new ConfigurableEvaluatorScoreOutput(
+                "configurable-evaluator-score-v2",
+                STYLE_GROUP,
+                "evaluator-version:test:score-v2",
+                List.of(new ConfigurableEvaluatorScoreResult(
+                        item.itemRef(),
+                        item.contentHash(),
+                        item.ruleCode(),
+                        new BigDecimal("0.5"),
+                        "Краткое объяснение оценки.",
+                        evidence
+                ))
+        );
+    }
+
+    private static EvidenceSpan fullTitleWindow(SemanticContentItem item) {
+        return new EvidenceSpan(
+                SemanticContentField.TITLE,
+                0,
+                item.title().codePointCount(0, item.title().length()),
+                item.title()
         );
     }
 

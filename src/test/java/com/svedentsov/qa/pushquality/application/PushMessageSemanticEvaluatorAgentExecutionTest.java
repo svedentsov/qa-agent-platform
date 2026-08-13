@@ -661,6 +661,65 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
     }
 
     @Test
+    void rejectsUngroundedOutputBeforePersistingStageResult() {
+        ConfigurableEvaluatorTaskInput input = configurableInput();
+        PushSemanticBatchAccess access = access(input);
+        PushSemanticExecutionApprovalPort approvalPort =
+                mock(PushSemanticExecutionApprovalPort.class);
+        PushSemanticBatchService batches = mock(PushSemanticBatchService.class);
+        PushSemanticBatchReadPort reader =
+                mock(PushSemanticBatchReadPort.class);
+        PushSemanticProviderPort provider =
+                mock(PushSemanticProviderPort.class);
+        PushSemanticStageResultPort stageResults =
+                mock(PushSemanticStageResultPort.class);
+        PushEvidenceGroundingValidator grounding =
+                mock(PushEvidenceGroundingValidator.class);
+        when(approvalPort.requireActive(APPROVAL_ID, access))
+                .thenReturn(Mono.empty());
+        when(batches.loadBatchAccess(PROJECT_ID, BATCH_ID))
+                .thenReturn(Mono.just(access));
+        when(reader.read(access)).thenReturn(Mono.just(
+                PrivateSemanticBatch.materialize(access, input)
+        ));
+        when(provider.execute(any(SecuredRequest.class)))
+                .thenReturn(Mono.just(rawConfigurableProviderEnvelope()));
+        when(grounding.validate(any()))
+                .thenThrow(new IllegalArgumentException(
+                        "model evidence is not grounded"
+                ));
+        PushSemanticExecutionApprovalGuard approvalGuard =
+                new PushSemanticExecutionApprovalGuard(approvalPort);
+        PushMessageSemanticEvaluatorAgent agent = agent(
+                batches,
+                approvalGuard,
+                reader,
+                provider,
+                stageResults,
+                budgetLedger(),
+                exactStoredPromptResolver(),
+                PushSemanticLlmExchangePort.noOp(),
+                grounding
+        );
+        var approved = approvalGuard.authorize(new Command(
+                APPROVAL_ID,
+                EXECUTION_ID,
+                access
+        )).block();
+
+        AgentResult result = agent.execute(approved.context()).block();
+
+        assertThat(result).isNotNull();
+        assertThat(result.status()).isEqualTo(AgentResult.Status.FAILURE);
+        assertThat(result.details()).containsEntry(
+                "failureCode",
+                "SEMANTIC_PROVIDER_OUTPUT_REJECTED_VALIDATION"
+        );
+        verify(grounding).validate(any());
+        verify(stageResults, never()).putIfAbsent(any());
+    }
+
+    @Test
     void exactValidatedCacheHitSkipsProviderAndCreatesNewStageResult() {
         ContentTaskInput input = cacheableInput();
         PushSemanticBatchAccess access = access(input);
@@ -949,6 +1008,30 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
             PushProfileRunPromptMaterialResolver profilePrompts,
             PushSemanticLlmExchangePort exchanges
     ) {
+        return agent(
+                batches,
+                approvals,
+                reader,
+                provider,
+                stageResults,
+                budgets,
+                profilePrompts,
+                exchanges,
+                new PushEvidenceGroundingValidator()
+        );
+    }
+
+    private static PushMessageSemanticEvaluatorAgent agent(
+            PushSemanticBatchService batches,
+            PushSemanticExecutionApprovalGuard approvals,
+            PushSemanticBatchReadPort reader,
+            PushSemanticProviderPort provider,
+            PushSemanticStageResultPort stageResults,
+            SemanticBudgetLedgerPort budgets,
+            PushProfileRunPromptMaterialResolver profilePrompts,
+            PushSemanticLlmExchangePort exchanges,
+            PushEvidenceGroundingValidator grounding
+    ) {
         PushSemanticTaskContractRegistry contracts =
                 new PushSemanticTaskContractRegistry(
                         new PushSemanticRubricRegistry(),
@@ -984,7 +1067,8 @@ class PushMessageSemanticEvaluatorAgentExecutionTest {
                 new PushSemanticEvaluationFingerprintFactory(contracts),
                 budgets,
                 profilePrompts,
-                exchanges
+                exchanges,
+                grounding
         );
     }
 

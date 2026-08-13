@@ -430,6 +430,52 @@ public final class PushEvaluatorProfileContracts {
                 "failureAction",
                 required.failureAction().name()
             );
+            PushEvaluatorPromptContracts.ApplicabilityPolicy policy =
+                required.applicabilityPolicy();
+            if (policy != null) {
+                appendCanonical(
+                    canonical,
+                    "applicability.policyVersion",
+                    policy.policyVersion()
+                );
+                appendCanonical(
+                    canonical,
+                    "applicability.conditionCount",
+                    Integer.toString(policy.conditions().size())
+                );
+                for (int index = 0;
+                     index < policy.conditions().size();
+                     index++) {
+                    PushEvaluatorPromptContracts.ApplicabilityCondition
+                        condition = policy.conditions().get(index);
+                    String prefix = "applicability.condition[" + index
+                        + "].";
+                    appendCanonical(
+                        canonical,
+                        prefix + "inputName",
+                        condition.inputName()
+                    );
+                    appendCanonical(
+                        canonical,
+                        prefix + "operator",
+                        condition.operator().name()
+                    );
+                    appendCanonical(
+                        canonical,
+                        prefix + "valueCount",
+                        Integer.toString(condition.values().size())
+                    );
+                    for (int valueIndex = 0;
+                         valueIndex < condition.values().size();
+                         valueIndex++) {
+                        appendCanonical(
+                            canonical,
+                            prefix + "value[" + valueIndex + "]",
+                            condition.values().get(valueIndex)
+                        );
+                    }
+                }
+            }
             return canonical.toString();
         }
 

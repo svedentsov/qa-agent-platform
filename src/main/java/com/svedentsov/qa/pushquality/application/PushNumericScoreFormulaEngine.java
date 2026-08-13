@@ -708,7 +708,17 @@ public final class PushNumericScoreFormulaEngine {
     }
 
     private static BigDecimal canonical(BigDecimal value) {
-        return value == null ? null : value.stripTrailingZeros();
+        if (value == null) {
+            return null;
+        }
+        BigDecimal normalized = value.stripTrailingZeros();
+        if (normalized.scale() > INTERNAL_SCALE) {
+            normalized = normalized.setScale(
+                INTERNAL_SCALE,
+                RoundingMode.HALF_UP
+            ).stripTrailingZeros();
+        }
+        return normalized;
     }
 
     private record GroupCalculation(

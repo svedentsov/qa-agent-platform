@@ -37,26 +37,54 @@ describe('TablePagination', () => {
     expect(onPageChange).toHaveBeenNthCalledWith(2, 4);
   });
 
-  it('shows the selection and page summaries without a separate page-size control', () => {
+  it('replaces the row range with selection actions', () => {
+    const onSelectCurrentPage = vi.fn();
+    const onSelectAllRows = vi.fn();
+    const onClearSelection = vi.fn();
+
     render(
       <TablePagination
         currentPage={2}
         totalPages={4}
         pageSize={20}
         selectedRowCount={3}
+        selectedCurrentPageRowCount={3}
+        currentPageRowCount={20}
         totalRowCount={68}
         onPageChange={vi.fn()}
         onPageSizeChange={vi.fn()}
+        onSelectCurrentPage={onSelectCurrentPage}
+        onSelectAllRows={onSelectAllRows}
+        onClearSelection={onClearSelection}
       />,
     );
 
-    expect(screen.getByText('3 из 68 строк выбрано')).toBeTruthy();
-    expect(screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 21–40 из 68 строк показано',
-    })).toBeTruthy();
+    const selectionButton = screen.getByRole('button', {
+      name: 'Управление выбором: 3 из 68 строк выбрано',
+    });
+    expect(selectionButton).toBeTruthy();
+    expect(selectionButton.querySelector('svg')).toBeNull();
+    expect(screen.queryByText('21–40 из 68 строк показано')).toBeNull();
     expect(screen.getByText('Страница 2 из 4')).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('spinbutton')).toBeNull();
+
+    fireEvent.click(selectionButton);
+    fireEvent.click(screen.getByRole('menuitem', {
+      name: 'Выбрать все на текущей странице (20)',
+    }));
+    expect(onSelectCurrentPage).toHaveBeenCalledOnce();
+
+    fireEvent.click(selectionButton);
+    fireEvent.click(screen.getByRole('menuitem', {
+      name: 'Выбрать все строки (68)',
+    }));
+    expect(onSelectAllRows).toHaveBeenCalledOnce();
+
+    fireEvent.click(selectionButton);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Снять выбор' }));
+    expect(onClearSelection).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('shows the current row range when nothing is selected', () => {
@@ -74,15 +102,15 @@ describe('TablePagination', () => {
       />,
     );
 
-    expect(screen.getByRole('button', {
+    const rangeButton = screen.getByRole('button', {
       name: 'Изменить количество отображаемых строк: 61–68 из 68 строк показано',
-    })).toBeTruthy();
+    });
+    expect(rangeButton).toBeTruthy();
+    expect(rangeButton.querySelector('svg')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', {
-      name: 'Изменить количество отображаемых строк: 61–68 из 68 строк показано',
-    }));
+    fireEvent.click(rangeButton);
     expect(screen.getByRole('menu')).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: '20 строк' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: '20 строк' })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: '50 строк' })).toBeTruthy();
     expect(screen.getByText('Все строки')).toBeTruthy();
 
@@ -109,6 +137,7 @@ describe('TablePagination', () => {
     fireEvent.click(screen.getByRole('button', {
       name: 'Изменить количество отображаемых строк: 1–20 из 68 строк показано',
     }));
+    expect(screen.getByRole('menuitem', { name: '10 строк' })).toBeTruthy();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Все строки' }));
     expect(onPageSizeChange).toHaveBeenLastCalledWith(68);
     expect(screen.queryByRole('combobox')).toBeNull();
@@ -178,5 +207,6 @@ describe('TablePagination', () => {
     expect(
       screen.getByRole('navigation', { name: 'Навигация по страницам таблицы' }).classList.contains('knowledge-footer'),
     ).toBe(true);
+    expect(document.querySelector('[data-table-pagination-summary="true"]')).toBeTruthy();
   });
 });

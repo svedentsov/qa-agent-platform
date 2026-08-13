@@ -93,9 +93,10 @@ describe('PushQualityPage workflow lifecycle', () => {
       }),
       expect.any(String),
     );
-    expect(await screen.findByRole('heading', {
-      name: 'Проверяем структуру и данные',
-    })).toBeTruthy();
+    await waitFor(() => expect(view.queryClient.getQueryData(
+      ['push-quality-run', draft.runId],
+    )).toEqual(started));
+    expect(screen.queryByText('Проверяем структуру и данные')).toBeNull();
   });
 
   it('preselects the default profile even when it is not first in the catalog', async () => {
@@ -372,15 +373,15 @@ describe('PushQualityPage workflow lifecycle', () => {
       queryKey: ['push-quality-run', draft.runId],
     });
 
-    expect(await screen.findByText('Ожидает повтора')).toBeTruthy();
-    expect(screen.getByText('1 из 3 строк')).toBeTruthy();
-    expect(screen.getAllByText('DETERMINISTIC_TIMEOUT').length)
-      .toBeGreaterThan(0);
-    expect(screen.getByText('VALIDATION_COMPLETED')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', {
+    const retryButton = await screen.findByRole('button', {
       name: 'Повторить этап',
-    }));
+    });
+    expect(retryButton.closest('[data-push-quality-navigation-row="true"]'))
+      .toBeTruthy();
+    expect(screen.queryByText('Ожидает повтора')).toBeNull();
+    expect(screen.queryByText('DETERMINISTIC_TIMEOUT')).toBeNull();
+
+    fireEvent.click(retryButton);
     await waitFor(() => expect(
       pushApi.retryPushEvaluation,
     ).toHaveBeenCalledWith(draft.runId, expect.any(String)));
@@ -476,41 +477,71 @@ describe('PushQualityPage workflow lifecycle', () => {
     };
     vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(liveRun);
 
-    renderPage(liveRun.runId);
+    const { container } = renderPage(liveRun.runId);
 
-    expect(await screen.findByText('33%')).toBeTruthy();
-    expect(screen.getByText((_, element) => (
-      element?.textContent?.replace(/\s+/g, ' ')
-        === '32 768 из 100 000 строк'
-    ))).toBeTruthy();
-    expect(Number(screen.getByRole('progressbar', {
-      name: 'Прогресс аудита',
+    const rail = await screen.findByRole('complementary', {
+      name: 'Сводка аудита',
+    });
+    expect(within(rail).getByText('33%')).toBeTruthy();
+    expect(within(rail).getByText(
+      '32 768 из 100 000 строк обработано',
+    )).toBeTruthy();
+    expect(Number(within(rail).getByRole('progressbar', {
+      name: 'Прогресс промежуточного результата',
     }).getAttribute('aria-valuenow'))).toBeCloseTo(0.32768);
+    expect(container.querySelector('[data-status="VALIDATING"]')).toBeNull();
     expect(screen.queryByText('Шаг 3')).toBeNull();
   });
 
-  it('renders a completed audit as a compact status summary', async () => {
+  it('omits the duplicated run status card while preserving the overview anchor', async () => {
     vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(completed);
 
-    renderPage(completed.runId);
-
-    const heading = await screen.findByRole('heading', {
-      name: 'Аудит завершён',
+    const { container } = renderPage(completed.runId);
+    const rail = await screen.findByRole('complementary', {
+      name: 'Сводка аудита',
     });
-    const statusCard = heading.closest('section');
-    expect(statusCard?.getAttribute('data-status')).toBe('COMPLETED');
-    expect(within(statusCard!).getByText('Требует проверки')).toBeTruthy();
-    expect(within(statusCard!).getByText('CSV · aaaaaaaaaaaa')).toBeTruthy();
-    expect(within(statusCard!).getByText('Mobile campaigns')).toBeTruthy();
-    expect(within(statusCard!).getByText('Снимок метрик:')).toBeTruthy();
-    expect(within(statusCard!).getByText('Запуск:')).toBeTruthy();
-    await waitFor(() => expect(statusCard?.querySelector(
-      'time[datetime="2026-07-28T00:05:00Z"]',
-    )).toBeTruthy());
-    expect(within(statusCard!).getByRole('progressbar', {
-      name: 'Прогресс аудита',
-    })).toBeTruthy();
-    expect(within(statusCard!).queryByText(/Итоговый вердикт:/)).toBeNull();
+    expect(container.querySelector('#push-quality-section-overview'))
+      .toBeTruthy();
+    expect(container.querySelector('[data-status="COMPLETED"]')).toBeNull();
+    expect(screen.queryByText('Текущий файл')).toBeNull();
+    expect(screen.queryByText('Снимок метрик:')).toBeNull();
+    expect(within(rail).getByText('72')).toBeTruthy();
+  });
+
+  it('opens the status history from the audit summary', async () => {
+    const completedWithHistory: PushEvaluationResponse = {
+      ...completed,
+      timeline: [{
+        sequenceNumber: 1,
+        previousStatus: 'AGGREGATING',
+        newStatus: 'COMPLETED',
+        reasonCode: 'EVALUATION_COMPLETED',
+        occurredAt: '2026-07-28T00:05:00Z',
+      }],
+    };
+    vi.mocked(pushApi.getPushEvaluationStatus)
+      .mockResolvedValue(completedWithHistory);
+
+    renderPage(completedWithHistory.runId);
+
+    const rail = await screen.findByRole('complementary', {
+      name: 'Сводка аудита',
+    });
+    const trigger = within(rail).getByRole('button', {
+      name: 'Развернуть историю состояний',
+    });
+    const summary = screen.getByText('История состояний · 1');
+    const history = summary.closest('details') as HTMLDetailsElement;
+
+    expect(history.open).toBe(false);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(trigger);
+
+    await waitFor(() => expect(history.open).toBe(true));
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    await waitFor(() => expect(document.activeElement).toBe(summary));
+    expect(screen.getByText('Аудит завершён')).toBeTruthy();
   });
 
   it('keeps the audit context in a dedicated summary rail', async () => {
@@ -519,14 +550,15 @@ describe('PushQualityPage workflow lifecycle', () => {
     const { container } = renderPage(completed.runId);
 
     const rail = await screen.findByRole('complementary', {
-      name: 'CSV · aaaaaaaaaaaa',
+      name: 'Сводка аудита',
     });
     expect(container.querySelector(
       '[data-run-summary="true"]',
     )).toBeTruthy();
     expect(within(rail).getByText('72')).toBeTruthy();
     expect(within(rail).getByText('из 100')).toBeTruthy();
-    expect(within(rail).getByText('Требует проверки')).toBeTruthy();
+    expect(within(rail).getAllByText('Требует проверки').length)
+      .toBeGreaterThan(0);
     expect(within(rail).getByText('Проверено строк')).toBeTruthy();
     expect(within(rail).getByText('Версия решения')).toBeTruthy();
     expect(within(rail).queryAllByRole('separator')).toHaveLength(0);
@@ -544,6 +576,36 @@ describe('PushQualityPage workflow lifecycle', () => {
     expect(within(rail).queryByRole('button', {
       name: 'Открыть расчёт оценки',
     })).toBeNull();
+  });
+
+  it('shows saved intermediate progress while the final score is unavailable', async () => {
+    const inProgressRun: PushEvaluationResponse = {
+      ...retryable,
+      totalRows: 80,
+      processedRows: 23,
+      progress: 23 / 80,
+      totalScore: null,
+      verdict: null,
+      job: {
+        ...retryable.job!,
+        checkpointRowNumber: 23,
+      },
+    };
+    vi.mocked(pushApi.getPushEvaluationStatus).mockResolvedValue(inProgressRun);
+
+    renderPage(inProgressRun.runId);
+
+    const rail = await screen.findByRole('complementary', {
+      name: 'Сводка аудита',
+    });
+    expect(within(rail).getByText('Промежуточный результат')).toBeTruthy();
+    expect(within(rail).getByText('29%')).toBeTruthy();
+    expect(within(rail).getByText('23 из 80 строк обработано')).toBeTruthy();
+    expect(within(rail).getByText('Результат формируется')).toBeTruthy();
+    expect(within(rail).queryByText('Нет данных')).toBeNull();
+    expect(within(rail).getByRole('progressbar', {
+      name: 'Прогресс промежуточного результата',
+    }).getAttribute('aria-valuenow')).toBe('0.2875');
   });
 
   it('uses the reset checkpoint instead of a previous live-stage snapshot', async () => {
@@ -565,14 +627,14 @@ describe('PushQualityPage workflow lifecycle', () => {
 
     renderPage(resetStageRun.runId);
 
-    expect(await screen.findByText('0%')).toBeTruthy();
-    expect(screen.getByText((_, element) => (
-      element?.textContent?.replace(/\s+/g, ' ')
-        === '0 из 100 000 строк'
-    ))).toBeTruthy();
-    expect(screen.getByRole('progressbar', {
-      name: 'Прогресс аудита',
-    }).getAttribute('aria-valuenow')).toBe('0');
+    const rail = await screen.findByRole('complementary', {
+      name: 'Сводка аудита',
+    });
+    expect(within(rail).getByText(
+      'Оценка появится после обработки первых строк',
+    )).toBeTruthy();
+    expect(within(rail).queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByText('Выполняем проверки содержимого')).toBeNull();
   });
 
   it('preserves persisted progress for a terminal run', async () => {
@@ -590,13 +652,15 @@ describe('PushQualityPage workflow lifecycle', () => {
 
     renderPage(terminalRun.runId);
 
-    expect(await screen.findByText('42%')).toBeTruthy();
-    expect(screen.getByText((_, element) => (
-      element?.textContent?.replace(/\s+/g, ' ')
-        === '42 000 из 100 000 строк'
-    ))).toBeTruthy();
-    expect(Number(screen.getByRole('progressbar', {
-      name: 'Прогресс аудита',
+    const rail = await screen.findByRole('complementary', {
+      name: 'Сводка аудита',
+    });
+    expect(within(rail).getByText('42%')).toBeTruthy();
+    expect(within(rail).getByText(
+      '42 000 из 100 000 строк обработано',
+    )).toBeTruthy();
+    expect(Number(within(rail).getByRole('progressbar', {
+      name: 'Прогресс промежуточного результата',
     }).getAttribute('aria-valuenow'))).toBeCloseTo(0.42);
   });
 
@@ -618,7 +682,7 @@ describe('PushQualityPage workflow lifecycle', () => {
       retryable.runId,
       {},
       0,
-        20,
+        10,
         undefined,
         true,
       ));
@@ -656,11 +720,11 @@ describe('PushQualityPage workflow lifecycle', () => {
     await waitFor(() => expect(
       pushApi.cancelPushEvaluation,
     ).toHaveBeenCalledWith(draft.runId));
-    expect(await screen.findByRole('heading', {
-      name: 'Аудит отменён',
-    })).toBeTruthy();
-    expect(screen.getAllByText('DETERMINISTIC_TIMEOUT').length)
-      .toBeGreaterThan(0);
+    await waitFor(() => expect(screen.queryByRole('button', {
+      name: 'Отменить аудит',
+    })).toBeNull());
+    expect(screen.queryByText('Аудит отменён')).toBeNull();
+    expect(screen.queryByText('DETERMINISTIC_TIMEOUT')).toBeNull();
   });
 
   it('pauses after the current row and resumes the same run checkpoint', async () => {
@@ -692,15 +756,17 @@ describe('PushQualityPage workflow lifecycle', () => {
     });
     expect(pauseButton.closest('[data-push-quality-navigation-row="true"]'))
       .toBeTruthy();
-    expect(screen.getByRole('button', {
+    const cancelButton = screen.getByRole('button', {
       name: 'Отменить аудит',
-    }).closest('[data-push-quality-navigation-row="true"]')).toBeTruthy();
+    });
+    expect(cancelButton.closest('[data-push-quality-navigation-row="true"]'))
+      .toBeTruthy();
+    expect(cancelButton.compareDocumentPosition(pauseButton)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(pauseButton);
     await waitFor(() => expect(pushApi.pausePushEvaluation)
       .toHaveBeenCalledWith(active.runId));
-    expect(await screen.findByText('Аудит приостановлен')).toBeTruthy();
-    expect(screen.getByText('На паузе')).toBeTruthy();
-    const resumeButton = screen.getByRole('button', {
+    const resumeButton = await screen.findByRole('button', {
       name: 'Возобновить аудит',
     });
     expect(resumeButton.closest('[data-push-quality-navigation-row="true"]'))
@@ -711,7 +777,7 @@ describe('PushQualityPage workflow lifecycle', () => {
     expect(await screen.findByRole('button', {
       name: 'Поставить на паузу',
     })).toBeTruthy();
-    expect(view.container.textContent).toContain('1 из 3 строк');
+    expect(view.container.textContent).not.toContain('Текущий файл');
   });
 
   it('creates a new immutable full-batch run from a cancelled run', async () => {
@@ -744,12 +810,11 @@ describe('PushQualityPage workflow lifecycle', () => {
     vi.mocked(pushApi.getPushEvaluationStatus)
       .mockResolvedValue(created);
     view.rerenderRun(created.runId);
-    expect(await screen.findByLabelText(
-      'Связи повторного запуска',
-    )).toBeTruthy();
-    expect(screen.getByText('Полный повторный расчёт')).toBeTruthy();
-    expect(screen.getAllByText(cancelled.runId).length)
-      .toBeGreaterThan(0);
+    expect(await screen.findByRole('complementary', {
+      name: 'Сводка аудита',
+    })).toBeTruthy();
+    expect(screen.queryByLabelText('Связи повторного запуска')).toBeNull();
+    expect(screen.queryByText('Полный повторный расчёт')).toBeNull();
   });
 
   it('treats the route run as authoritative across back navigation', async () => {
@@ -773,13 +838,16 @@ describe('PushQualityPage workflow lifecycle', () => {
       ));
     const view = renderPage(childRun.runId);
 
-    expect(await screen.findByText('Полный повторный расчёт')).toBeTruthy();
-    expect(screen.getByText(childRun.runId)).toBeTruthy();
+    await waitFor(() => expect(pushApi.getPushEvaluationStatus)
+      .toHaveBeenCalledWith(childRun.runId));
+    expect(screen.queryByText('Полный повторный расчёт')).toBeNull();
 
     view.rerenderRun(parentRun.runId);
 
     expect(screen.queryByText(childRun.runId)).toBeNull();
-    expect(await screen.findByText(parentRun.runId)).toBeTruthy();
+    await waitFor(() => expect(pushApi.getPushEvaluationStatus)
+      .toHaveBeenCalledWith(parentRun.runId));
+    expect(screen.queryByText(parentRun.runId)).toBeNull();
     expect(screen.queryByText('Полный повторный расчёт')).toBeNull();
     expect(pushApi.getPushEvaluationStatus)
       .toHaveBeenCalledWith(parentRun.runId);

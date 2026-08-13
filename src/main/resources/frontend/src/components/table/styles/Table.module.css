@@ -1,6 +1,14 @@
 /* ============================================
    TABLE CONTAINER (Organism)
    ============================================ */
+.dataTableLayout {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
 .tableScrollRoot.tableScrollRoot {
   position: relative;
   display: flex;
@@ -185,7 +193,7 @@
   background-color: hsl(var(--background));
   color: hsl(var(--muted-foreground));
   font-size: 0.8rem;
-  padding: 0 0.5rem;
+  padding: 0 0.25rem;
   border-bottom: 1px solid hsl(var(--border-subtle));
   display: flex;
   align-items: center;
@@ -268,11 +276,12 @@
    ATOM: TABLE SORT ICON
    ============================================ */
 .sortableHeader {
+  position: relative;
   display: flex;
+  gap: 0.25rem;
   width: 100%;
   height: 100%;
   align-items: center;
-  gap: 0.25rem;
   padding: 0;
   border: 0;
   background: transparent;
@@ -307,6 +316,7 @@
   width: 14px;
   height: 14px;
   flex-shrink: 0;
+  pointer-events: none;
 }
 
 /* Table headers are intentionally monochrome regardless of feature styles. */
@@ -326,7 +336,7 @@
   position: relative;
   height: var(--table-row-height);
   min-height: var(--table-row-height);
-  padding: 0 0.5rem;
+  padding: 0 0.25rem;
   border-bottom: 1px solid hsl(var(--border-subtle));
   display: flex;
   align-items: center;
@@ -374,7 +384,7 @@
 .tableRow > div {
   height: var(--table-row-height);
   min-height: var(--table-row-height);
-  padding: 0 0.5rem;
+  padding: 0 0.25rem;
   border-bottom: 1px solid hsl(var(--border-subtle));
   display: flex;
   align-items: center;
@@ -1030,7 +1040,7 @@
   align-items: center;
   justify-content: flex-start;
   width: 100%;
-  padding: 0.5rem 0.75rem;
+  padding: 0 0.25rem;
   box-sizing: border-box;
   text-align: left;
 }

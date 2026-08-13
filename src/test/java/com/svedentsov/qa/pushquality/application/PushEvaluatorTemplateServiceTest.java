@@ -17,11 +17,25 @@ import com.svedentsov.qa.pushquality.domain.PushEvaluatorDefinitionContracts
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPolicyContracts
         .MissingContextOutcome;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ExecutionMechanism;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .FailureAction;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .ModelConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .OutputConfiguration;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .PromptVersionLabel;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
         .RuntimeConfiguration;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreAnchor;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreDirection;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreScale;
+import com.svedentsov.qa.pushquality.domain.PushEvaluatorPromptContracts
+        .ScoreScaleMode;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
         .MissingContextDecisions;
 import com.svedentsov.qa.pushquality.domain.PushEvaluatorTemplateContracts
@@ -37,10 +51,12 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.svedentsov.qa.pushquality.domain
@@ -240,6 +256,48 @@ class PushEvaluatorTemplateServiceTest {
     }
 
     @Test
+    void readsNumericLineageRootRetainedAfterLegacyPurge() {
+        UUID versionId = UUID.randomUUID();
+        StoredTemplateDefinition definition = definition(
+                LifecycleState.ACTIVE,
+                7,
+                versionId,
+                versionId
+        );
+        StoredTemplateVersion retainedRoot = new StoredTemplateVersion(
+                definition,
+                versionId,
+                7,
+                null,
+                content(),
+                "Выполни только видимую проверку.",
+                "b".repeat(64),
+                PROMPT_DIGEST,
+                ModelConfiguration.DEFAULT,
+                numericRuntime(),
+                List.of(),
+                true,
+                true,
+                "pcqg-e11-purge",
+                NOW
+        );
+        when(templates.findDefinition(CODE))
+                .thenReturn(Mono.just(definition));
+        when(templates.findHistory(CODE))
+                .thenReturn(Flux.just(retainedRoot));
+
+        var detail = service.detail(CODE).block();
+
+        assertThat(detail).isNotNull();
+        assertThat(detail.versions()).singleElement().satisfies(version -> {
+            assertThat(version.version()).isEqualTo(7);
+            assertThat(version.baseVersionId()).isNull();
+            assertThat(version.current()).isTrue();
+            assertThat(version.production()).isTrue();
+        });
+    }
+
+    @Test
     void rejectsHiddenMechanismsAndUnfencedWrites() {
         assertThatThrownBy(() -> service.createVersion(
                 CODE,
@@ -306,6 +364,43 @@ class PushEvaluatorTemplateServiceTest {
                 true,
                 "admin-id",
                 NOW
+        );
+    }
+
+    private static RuntimeConfiguration numericRuntime() {
+        return new RuntimeConfiguration(
+                RuntimeConfiguration.NUMERIC_VERSION,
+                ExecutionMechanism.LLM,
+                RuntimeConfiguration.DEFAULT_LLM.inputs(),
+                new OutputConfiguration(
+                        OutputConfiguration.NUMERIC_SCHEMA_VERSION,
+                        Set.of(),
+                        true,
+                        new ScoreScale(
+                                ScoreScale.CURRENT_VERSION,
+                                ScoreDirection.HIGHER_IS_BETTER,
+                                ScoreScaleMode.CONTINUOUS,
+                                List.of(),
+                                List.of(
+                                        new ScoreAnchor(
+                                                BigDecimal.ZERO,
+                                                "Не соответствует",
+                                                "Критерий не выполнен"
+                                        ),
+                                        new ScoreAnchor(
+                                                new BigDecimal("0.5"),
+                                                "Частично соответствует",
+                                                "Критерий выполнен частично"
+                                        ),
+                                        new ScoreAnchor(
+                                                BigDecimal.ONE,
+                                                "Соответствует",
+                                                "Критерий выполнен"
+                                        )
+                                )
+                        )
+                ),
+                FailureAction.MARK_FAILED
         );
     }
 

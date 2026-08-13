@@ -120,4 +120,29 @@ describe('TableRow context actions', () => {
     expect(screen.queryByRole('menuitem', { name: 'Удалить' })).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Пользовательское действие' })).toBeTruthy();
   });
+
+  it('keeps the global context-menu rhythm when actions are separated', () => {
+    render(
+      <TableRow
+        item={items[0]}
+        columns={columns}
+        gridTemplateColumns="1fr"
+        getItemId={item => item.id}
+        getAdditionalContextMenuItems={() => [
+          { key: 'before', label: 'Before divider', onClick: vi.fn() },
+          { key: 'divider', label: '', type: 'divider' },
+          { key: 'after', label: 'After divider', onClick: vi.fn() },
+        ]}
+      />
+    );
+
+    fireEvent.contextMenu(screen.getByText('One'), { clientX: 120, clientY: 120 });
+
+    const menuItems = screen.getAllByRole('menuitem');
+    const separator = screen.getByRole('separator');
+
+    expect(menuItems).toHaveLength(2);
+    expect(separator.previousElementSibling).toBe(menuItems[0]);
+    expect(separator.nextElementSibling).toBe(menuItems[1]);
+  });
 });

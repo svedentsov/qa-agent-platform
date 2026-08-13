@@ -310,6 +310,55 @@ describe('DataTable shared controls', () => {
     expect(screen.getByText('Строка 51')).toBeTruthy();
   });
 
+  it('manages current-page, all-row and clear selection from the shared summary', () => {
+    const rows = Array.from({ length: 75 }, (_, index) => ({
+      id: String(index + 1),
+      name: `Строка ${index + 1}`,
+    }));
+    const selectableColumns: ColumnDef<Row>[] = [
+      {
+        key: 'checkbox', label: '', width: '32px', sortable: false,
+        visible: true, order: 0,
+      },
+      { ...columns[0], order: 1 },
+    ];
+
+    render(
+      <DataTable
+        ariaLabel="Таблица с глобальным выбором"
+        data={rows}
+        columns={selectableColumns}
+        getItemId={row => row.id}
+      />,
+    );
+
+    const [, firstRowCheckbox] = screen.getAllByRole<HTMLInputElement>('checkbox');
+    fireEvent.click(firstRowCheckbox);
+
+    const selectionButton = screen.getByRole('button', {
+      name: 'Управление выбором: 1 из 75 строк выбрано',
+    });
+    expect(screen.queryByText('1–50 из 75 строк показано')).toBeNull();
+
+    fireEvent.click(selectionButton);
+    fireEvent.click(screen.getByRole('menuitem', {
+      name: 'Выбрать все строки (75)',
+    }));
+    expect(screen.getByRole('button', {
+      name: 'Управление выбором: 75 из 75 строк выбрано',
+    })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'Управление выбором: 75 из 75 строк выбрано',
+    }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Снять выбор' }));
+
+    expect(firstRowCheckbox.checked).toBe(false);
+    expect(screen.getByRole('button', {
+      name: 'Изменить количество отображаемых строк: 1–50 из 75 строк показано',
+    })).toBeTruthy();
+  });
+
   it('stretches a small set of fixed-width columns across the table', () => {
     const sparseColumns: ColumnDef<Row>[] = [
       { ...columns[0], width: '180px' },

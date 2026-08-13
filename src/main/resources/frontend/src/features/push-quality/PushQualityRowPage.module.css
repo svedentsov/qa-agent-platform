@@ -55,42 +55,30 @@
   gap: 12px;
 }
 
-.backLink {
-  display: inline-flex;
-  box-sizing: border-box;
-  min-height: 44px;
+.shellActions {
+  display: flex;
+  min-width: max-content;
+  flex: 0 0 auto;
   align-items: center;
-  justify-content: center;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  color: hsl(var(--muted-foreground));
-  font-family: inherit;
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.25;
-  text-decoration: none;
-  white-space: nowrap;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 8px;
 }
 
-.backLink:hover {
-  background: hsl(var(--muted) / 0.55);
-  color: hsl(var(--foreground));
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@container push-quality-shell (max-width: 480px) {
+  .shellActions {
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
 }
 
-.backLink:focus-visible,
 .revisions a:focus-visible,
 .panelHeading > a:focus-visible {
   outline: 2px solid var(--colorStrokeFocus2);
   outline-offset: 2px;
   border-radius: 3px;
-}
-
-.backLink:active {
-  background: hsl(var(--muted) / 0.8);
 }
 
 .loading {
@@ -1430,10 +1418,6 @@ strong[data-stage-status='REJECTED_BY_VALIDATOR'] {
   .body {
     width: 100%;
     padding: 16px var(--page-side-padding) 32px;
-  }
-
-  .backLink {
-    min-height: 44px;
   }
 
   .panel :global(button),

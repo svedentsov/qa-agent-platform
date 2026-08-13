@@ -395,6 +395,8 @@ class PushEvaluationControllerTest {
                                 1,
                                 3,
                                 3,
+                                153,
+                                153,
                                  1200,
                                  642,
                                  3,
@@ -439,6 +441,10 @@ class PushEvaluationControllerTest {
                 .isEqualTo(642)
                 .jsonPath("$.items[0].totalTokens")
                 .isEqualTo(1842)
+                .jsonPath("$.items[0].completedChecks")
+                .isEqualTo(153)
+                .jsonPath("$.items[0].totalChecks")
+                .isEqualTo(153)
                 .jsonPath("$.items[0].llmCallCount")
                 .isEqualTo(3)
                 .jsonPath("$.items[0].llmAverageLatencyMillis")

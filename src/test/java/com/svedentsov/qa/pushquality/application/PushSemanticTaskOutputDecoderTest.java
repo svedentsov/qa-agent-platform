@@ -421,6 +421,47 @@ class PushSemanticTaskOutputDecoderTest {
         );
     }
 
+    @Test
+    void rejectsOutOfRangeScoreForAContinuousEvaluator() {
+        ConfigurableEvaluatorTaskInput input = numericEvaluatorInput(
+            ScoreScaleMode.CONTINUOUS
+        );
+        var instruction = storedInstruction(input.taskType());
+        var envelope = promptEnvelopes.create(ATTEMPT_REF, input, instruction);
+        SecuredRequest request = requestGuard.validate(
+            envelope,
+            new LlmRequestOptions(
+                LlmProvider.OLLAMA,
+                "gpt-oss:20b",
+                true,
+                false,
+                PushSemanticTaskRuntimePolicy.outputTokens(
+                    input.taskType(), instruction.modelConfiguration()
+                ),
+                envelope.responseFormat(),
+                List.of(), null, List.of(), null, false,
+                PushSemanticTaskRuntimePolicy.runtimeOptions(
+                    input.taskType(), instruction.modelConfiguration()
+                )
+            )
+        );
+        String invalid = """
+            {"results":[{"score":1.0001,"reason":"Out of range","evidence":[]}]}
+            """;
+
+        assertThatThrownBy(() -> decoder.decodeGuarded(
+            responseGuard.inspectPinnedOllama(
+                request,
+                rawEnvelope(invalid)
+            ),
+            input
+        )).isInstanceOfSatisfying(
+            DecodeRejectedException.class,
+            failure -> assertThat(failure.violation())
+                .isEqualTo(DecodeViolation.EVALUATOR_SCORE_NOT_ALLOWED)
+        );
+    }
+
     private void assertRejected(
         SemanticTaskType taskType,
         String rawOutput

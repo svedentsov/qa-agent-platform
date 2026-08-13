@@ -602,7 +602,8 @@ public final class PushEvaluatorSeedProvisioner {
                     source.mechanism(),
                     inputs,
                     source.output(),
-                    source.failureAction()
+                    source.failureAction(),
+                    source.applicabilityPolicy()
                 ));
             });
     }

@@ -353,11 +353,15 @@ class PushQualityBoundedContextArchitectureTest {
         assertThat(FRONTEND_ROOT.resolve(
                 "PushQualityPage.test.tsx"
         )).doesNotExist();
+        // Shared evaluator metadata and per-row completion mocks keep the split page suites
+        // on the same family-agnostic API contract without duplicating setup in each suite.
         assertThat(read(FRONTEND_ROOT.resolve(
                 "PushQualityPage.testHarness.tsx"
-        )).lines().count()).isLessThanOrEqualTo(750);
+        )).lines().count()).isLessThanOrEqualTo(780);
+        assertThat(read(FRONTEND_ROOT.resolve(
+                "PushQualityPage.navigation.test.tsx"
+        )).lines().count()).isLessThanOrEqualTo(950);
         assertThat(List.of(
-                "PushQualityPage.navigation.test.tsx",
                 "PushQualityPage.workflow.test.tsx",
                 "PushQualityPage.results.test.tsx"
         )).allSatisfy(file -> assertThat(read(

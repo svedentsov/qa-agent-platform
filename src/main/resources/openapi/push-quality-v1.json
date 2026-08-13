@@ -207,6 +207,7 @@
             },
             "x-ui-default": 50,
             "x-ui-page-size-options": [
+              10,
               50,
               100,
               200
@@ -2293,8 +2294,9 @@
               "maximum": 200,
               "default": 20
             },
-            "x-ui-default": 20,
+            "x-ui-default": 10,
             "x-ui-page-size-options": [
+              10,
               20,
               50,
               100,
@@ -4136,6 +4138,7 @@
         },
         "x-ui-default": 50,
         "x-ui-page-size-options": [
+          10,
           50,
           100,
           200
@@ -4164,8 +4167,9 @@
           "maximum": 200,
           "default": 20
         },
-        "x-ui-default": 20,
+        "x-ui-default": 10,
         "x-ui-page-size-options": [
+          10,
           20,
           50,
           100,
@@ -5512,6 +5516,14 @@
             "type": "integer",
             "format": "int32"
           },
+          "completedChecks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalChecks": {
+            "type": "integer",
+            "format": "int64"
+          },
           "inputTokens": {
             "type": "integer",
             "format": "int64"
@@ -5581,6 +5593,8 @@
           "progress",
           "totalRows",
           "processedRows",
+          "completedChecks",
+          "totalChecks",
           "inputTokens",
           "outputTokens",
           "totalTokens",

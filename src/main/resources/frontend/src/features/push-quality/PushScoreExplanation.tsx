@@ -25,6 +25,8 @@ import styles from './PushQualityPage.module.css';
 
 type Props = {
   runId: string;
+  sectionId?: string;
+  variant?: 'full' | 'rail';
 };
 
 const dimensionLabels: Record<string, string> = {
@@ -50,6 +52,12 @@ const percentageText = (value: number | null): string => value == null
   ? 'Нет данных'
   : `${numberText(value * 100, 1)}%`;
 
+const scoreStateLabel = (value: string): string => ({
+  COMPLETE: 'Завершён',
+  INCOMPLETE: 'Неполный',
+  UNAVAILABLE: 'Недоступен',
+}[value] ?? pushMachineValueLabel(value));
+
 const contributionText = (
   dimension: PushScoreDimensionBreakdown,
 ): string => dimension.averageContribution == null
@@ -67,6 +75,8 @@ const verdictTone = (verdict: string): AppStatusTone => {
 
 export const PushScoreExplanation: React.FC<Props> = ({
   runId,
+  sectionId,
+  variant = 'full',
 }) => {
   const explanationQuery = useQuery({
     queryKey: pushQualityKeys.scoreExplanation(runId),
@@ -75,6 +85,210 @@ export const PushScoreExplanation: React.FC<Props> = ({
     ...pushIdentityQuery,
   });
   const explanation = explanationQuery.data;
+
+  if (variant === 'rail') {
+    return (
+      <section
+        id={sectionId}
+        className={`${styles.runSummarySection} ${styles.runSummaryScoreDetails}`}
+        aria-labelledby="push-score-rail-title"
+      >
+        <div className={styles.scoreRailHeading}>
+          <h3 id="push-score-rail-title">Расчёт оценки</h3>
+          {explanationQuery.isFetching && (
+            <Spinner size="tiny" aria-label="Обновляем расчёт оценки" />
+          )}
+        </div>
+
+        {explanationQuery.isLoading && (
+          <Spinner size="small" label="Загружаем расчёт…" />
+        )}
+        {explanationQuery.isError && (
+          <MessageBar intent="error">
+            <MessageBarBody>
+              {pushErrorText(
+                explanationQuery.error,
+                'Не удалось загрузить расчёт оценки',
+              )}
+            </MessageBarBody>
+          </MessageBar>
+        )}
+
+        {explanation && (
+          <>
+            {!explanation.totalsMatch && (
+              <MessageBar intent="error">
+                <MessageBarBody>
+                  Сохранённый итог не совпал с контрольным пересчётом.
+                </MessageBarBody>
+              </MessageBar>
+            )}
+            {!explanation.versionsConsistent && (
+              <MessageBar intent="warning">
+                <MessageBarBody>
+                  Версии правил у строк различаются или заполнены не полностью.
+                </MessageBarBody>
+              </MessageBar>
+            )}
+
+            <dl className={styles.runSummaryFacts}>
+              <div>
+                <dt>Покрытие</dt>
+                <dd>{explanation.numericScore
+                  ? percentageText(explanation.numericScore.coverage)
+                  : `${explanation.includedRowCount.toLocaleString('ru-RU')} строк`}</dd>
+              </div>
+              <div>
+                <dt>Строк с оценкой</dt>
+                <dd>{(
+                  explanation.numericScore?.scoredRowCount
+                    ?? explanation.includedRowCount
+                ).toLocaleString('ru-RU')}</dd>
+              </div>
+              <div>
+                <dt>Состояние расчёта</dt>
+                <dd>{scoreStateLabel(
+                  explanation.numericScore?.scoreState ?? explanation.runStatus,
+                )}</dd>
+              </div>
+            </dl>
+
+            {explanation.numericScore
+              && explanation.numericScore.scoreState !== 'COMPLETE' && (
+              <MessageBar intent="warning">
+                <MessageBarBody>
+                  Итог неполный: незавершённые проверки уменьшают покрытие,
+                  но не подменяются оценкой 0.
+                </MessageBarBody>
+              </MessageBar>
+            )}
+
+            <div className={styles.scoreRailSubsection}>
+              <h4>{explanation.numericScore
+                ? 'Вклад групп'
+                : 'Вклад измерений'}</h4>
+              <div className={styles.scoreRailGroups}>
+                {explanation.numericScore
+                  ? explanation.numericScore.groups.map((group) => (
+                    <article key={group.groupId}>
+                      <div>
+                        <strong>{group.label}</strong>
+                        <span>{group.displayScore == null
+                          ? 'Нет данных'
+                          : `${numberText(group.displayScore, 1)} / 100`}</span>
+                      </div>
+                      <span>
+                        Вес {group.configuredWeightPercent}% · вклад{' '}
+                        {numberText(
+                          group.weightedContribution == null
+                            ? null
+                            : group.weightedContribution * 100,
+                          2,
+                        )}
+                      </span>
+                      <progress
+                        max={100}
+                        value={group.displayScore ?? 0}
+                        aria-label={`${group.label}: ${numberText(group.displayScore, 1)} из 100`}
+                      />
+                    </article>
+                  ))
+                  : explanation.dimensions.map((dimension) => (
+                    <article key={dimension.code}>
+                      <div>
+                        <strong>
+                          {dimensionLabels[dimension.code] ?? dimension.code}
+                        </strong>
+                        <span>{numberText(dimension.averageScore, 1)} / 100</span>
+                      </div>
+                      <span>{contributionText(dimension)}</span>
+                      <progress
+                        max={100}
+                        value={dimension.averageScore ?? 0}
+                        aria-label={`${
+                          dimensionLabels[dimension.code] ?? dimension.code
+                        }: ${numberText(dimension.averageScore, 1)} из 100`}
+                      />
+                    </article>
+                  ))}
+              </div>
+            </div>
+
+            <div className={styles.scoreRailSubsection}>
+              <h4>Строки по вердиктам</h4>
+              <dl className={styles.scoreRailValues}>
+                {explanation.verdicts.map((item) => (
+                  <div key={item.verdict}>
+                    <dt>{pushMachineValueLabel(item.verdict)}</dt>
+                    <dd>{item.rowCount.toLocaleString('ru-RU')}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <div className={styles.scoreRailSubsection}>
+              <h4>Использование LLM</h4>
+              <dl className={styles.scoreRailValues}>
+                <div>
+                  <dt>Попыток</dt>
+                  <dd>{explanation.semanticUsage.attemptCount
+                    .toLocaleString('ru-RU')}</dd>
+                </div>
+                <div>
+                  <dt>Входные токены</dt>
+                  <dd>{explanation.semanticUsage.inputTokens
+                    .toLocaleString('ru-RU')}</dd>
+                </div>
+                <div>
+                  <dt>Выходные токены</dt>
+                  <dd>{explanation.semanticUsage.outputTokens
+                    .toLocaleString('ru-RU')}</dd>
+                </div>
+              </dl>
+            </div>
+
+            {explanation.semanticUsage.attemptCount === 0 && (
+              <MessageBar intent="info">
+                <MessageBarBody>Оценка рассчитана без вызовов LLM.</MessageBarBody>
+              </MessageBar>
+            )}
+
+            <details className={styles.scoreRailTechnical}>
+              <summary>Версии и округление</summary>
+              <dl className={styles.scoreVersions}>
+                <div>
+                  <dt>Определение</dt>
+                  <dd><code>{explanation.scoreDefinitionVersion}</code></dd>
+                </div>
+                <div>
+                  <dt>Пороги</dt>
+                  <dd><code>{explanation.thresholdVersion}</code></dd>
+                </div>
+                <div>
+                  <dt>Округление</dt>
+                  <dd>{explanation.roundingScale} знака ·{' '}
+                    <code>{explanation.roundingMode}</code></dd>
+                </div>
+                {explanation.numericScore && (
+                  <>
+                    <div>
+                      <dt>Движок</dt>
+                      <dd><code>{explanation.numericScore.engineVersion}</code></dd>
+                    </div>
+                    <div>
+                      <dt>Неполные данные</dt>
+                      <dd><code>{explanation.numericScore.missingResultPolicy}</code></dd>
+                    </div>
+                  </>
+                )}
+              </dl>
+            </details>
+          </>
+        )}
+      </section>
+    );
+  }
+
   return (
     <div className={styles.scoreExplanation} data-score-explanation>
       <section

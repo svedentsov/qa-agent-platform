@@ -628,7 +628,8 @@ PushEvaluatorDetailWorkspaceProps
                   data={usage.data.rows}
                   defaultColumns={usageColumns}
                   configurable={false}
-                  pagination={{ initialPageSize: 20, pageSizeOptions: [20, 50] }}
+                  contained
+                  pagination={{ initialPageSize: 10 }}
                   getItemId={row => `${row.kind}-${row.draftId ?? row.profileId}`}
                   emptyMessage="Проверка пока не используется в профилях."
                 />
@@ -670,7 +671,8 @@ PushEvaluatorDetailWorkspaceProps
                   data={executions.data?.items ?? []}
                   defaultColumns={executionColumns}
                   configurable={false}
-                  pagination={{ initialPageSize: 20, pageSizeOptions: [20, 50, 100] }}
+                  contained
+                  pagination={{ initialPageSize: 10 }}
                   getItemId={run => run.runId}
                   onRowClick={run => setSelectedRunId(current => (
                     current === run.runId ? '' : run.runId

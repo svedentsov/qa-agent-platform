@@ -8,6 +8,8 @@ import { createQueryClient } from '../../queryClient';
 import { useTestCasesStore } from '../tms/useTestCasesStore';
 import * as testCaseApi from '../tms/api/testCaseApi';
 import * as pushApi from './api';
+import * as pushEvaluatorApi from './pushEvaluatorApi';
+import * as pushEvaluatorTemplateApi from './pushEvaluatorTemplateApi';
 import { PushQualityPage } from './PushQualityPage';
 import type {
   PushEvaluationHistoryItem,
@@ -17,11 +19,9 @@ import type {
 } from './types';
 
 const confirmActionMock = vi.hoisted(() => vi.fn());
-
 vi.mock('@/components/confirmation/confirmAction', () => ({
   confirmAction: confirmActionMock,
 }));
-
 vi.mock('../tms/api/testCaseApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../tms/api/testCaseApi')>()),
   getProjects: vi.fn(),
@@ -77,6 +77,14 @@ vi.mock('./api', () => ({
   retryPushEvaluation: vi.fn(),
   startPushEvaluation: vi.fn(),
   uploadPushEvaluationCsv: vi.fn(),
+}));
+vi.mock('./pushEvaluatorApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./pushEvaluatorApi')>()),
+  listPushEvaluators: vi.fn(),
+}));
+vi.mock('./pushEvaluatorTemplateApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./pushEvaluatorTemplateApi')>()),
+  listPushEvaluatorTemplates: vi.fn(),
 }));
 
 const project = {
@@ -376,6 +384,8 @@ const historyItem: PushEvaluationHistoryItem = {
   progress: 1,
   totalRows: 12,
   processedRows: 12,
+  completedChecks: 612,
+  totalChecks: 612,
   inputTokens: 1200,
   outputTokens: 642,
   totalTokens: 1842,
@@ -462,6 +472,20 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/ai-agent-testing/push-quality/audits');
   useTestCasesStore.getState().setSelectedProjectId(null);
   vi.mocked(pushApi.listPushEvaluationProjects).mockResolvedValue([project]);
+  vi.mocked(pushEvaluatorApi.listPushEvaluators).mockResolvedValue({
+    items: [{
+      evaluatorCode: 'TOV_TITLE_LENGTH',
+      label: 'TOV_TITLE_LENGTH',
+    }],
+  } as Awaited<ReturnType<typeof pushEvaluatorApi.listPushEvaluators>>);
+  vi.mocked(pushEvaluatorTemplateApi.listPushEvaluatorTemplates).mockResolvedValue({
+    templates: [{
+      evaluatorCode: 'TOV_TITLE_LENGTH',
+      label: 'Длина заголовка',
+    }],
+  } as Awaited<ReturnType<
+    typeof pushEvaluatorTemplateApi.listPushEvaluatorTemplates
+  >>);
   vi.mocked(testCaseApi.getProjects).mockImplementation(async () => (
     await pushApi.listPushEvaluationProjects()
   ) as Awaited<ReturnType<typeof testCaseApi.getProjects>>);

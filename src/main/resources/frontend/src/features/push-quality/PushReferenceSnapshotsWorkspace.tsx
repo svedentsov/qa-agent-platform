@@ -291,7 +291,10 @@ export const PushReferenceSnapshotsWorkspace: React.FC = () => {
     >
       <div className={styles.page} data-push-reference-snapshots>
         <div className={styles.content}>
-        <div className={`${styles.body} ${styles.referenceBody}`}>
+        <div
+          className={`${styles.body} ${styles.referenceBody}`}
+          data-push-reference-content
+        >
           <section className={`${styles.card} ${styles.referenceEditor}`}>
             <div className={styles.formGrid}>
               <label className={styles.field}>

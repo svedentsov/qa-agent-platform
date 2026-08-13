@@ -517,6 +517,10 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         });
     }, [paginatedTestCaseIds, setSelectedIds]);
 
+    const selectAllFilteredTestCases = useCallback(() => {
+        setSelectedIds(new Set(filteredAndSortedTestCases.map(testCase => testCase.id)));
+    }, [filteredAndSortedTestCases, setSelectedIds]);
+
     useEffect(() => {
         setCurrentPage(1);
     }, [projectId, searchQuery, filters, sortField, sortDesc]);
@@ -872,9 +876,16 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                         pageSize={pageSize}
                         pageSizeOptions={PAGE_SIZE_OPTIONS}
                         selectedRowCount={selectedIds.size}
+                        selectedCurrentPageRowCount={paginatedTestCaseIds.filter(
+                            id => selectedIds.has(id),
+                        ).length}
+                        currentPageRowCount={paginatedTestCaseIds.length}
                         totalRowCount={filteredAndSortedTestCases.length}
                         onPageChange={setCurrentPage}
                         onPageSizeChange={handlePageSizeChange}
+                        onSelectCurrentPage={selectCurrentPage}
+                        onSelectAllRows={selectAllFilteredTestCases}
+                        onClearSelection={clearSelection}
                     />
                 )}
             </Content>

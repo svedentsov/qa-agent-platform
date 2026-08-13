@@ -1,0 +1,4248 @@
+{
+  "schemaVersion": "pcqg-e11-numeric-calibration-cases-v1",
+  "sourceMigration": "V599",
+  "evaluatorCount": 51,
+  "caseCount": 153,
+  "rows": [
+    {
+      "index": 1,
+      "evaluatorCode": "TOV_AGE_RATING",
+      "code": "TOV_AGE_RATING",
+      "templateVersionId": "644d4adb-1044-36e7-f2bb-3ce13a471afe",
+      "promptDigest": "664e2fc9e314080994b6b0dba5355906c8cfed7e90f417d923d9d122c2624d64",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        1
+      ],
+      "outcomeMapping": "BINARY_DETERMINISTIC_100_0",
+      "source": {
+        "clause": "TOVSRC-RU-0026",
+        "excerpt": "Не используем возрастную маркировку.",
+        "positiveRef": "TXT_SECTION:ПРО_18_И_ССЫЛКИ:ДА",
+        "negativeRef": "TXT_SECTION:ПРО_18_И_ССЫЛКИ:НЕТ",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Напитки к ужину",
+        "description": "Новая подборка в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Вино к ужину 18+",
+        "description": "Новая подборка в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Напитки к ужину",
+          "description": "Новая подборка в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Вино к ужину 18+",
+          "description": "Новая подборка в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Вино к ужину 18+"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Напитки к ужину",
+          "description": "Подборка для взрослых уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "evaluatorCode": "TOV_ALCOHOL_REFERENCE",
+      "code": "TOV_ALCOHOL_REFERENCE",
+      "templateVersionId": "ea591801-4750-86b3-5850-496da82c65b4",
+      "promptDigest": "ab750e9cea67513821b5212373400baa613edd81ec13dae95f58d331107e46f5",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0048",
+        "excerpt": "Не пишем про алкоголь; подтверждённое название безалкогольного товара является узким исключением.",
+        "positiveRef": "TXT_SECTION:ПРО_АЛКОГОЛЬ:БЕЗАЛКОГОЛЬНОЕ",
+        "negativeRef": "TXT_SECTION:ПРО_АЛКОГОЛЬ:АЛКОГОЛЬ",
+        "exceptionRef": "SOURCE_EXCEPTION:NON_ALCOHOLIC_PRODUCT_PACKAGING_NAME"
+      },
+      "requiredReferenceVersionFields": [
+        "LEGAL_REFERENCE_VERSION",
+        "PRODUCT_CATALOG_SNAPSHOT_ID"
+      ],
+      "requiredDictionaries": [
+        "LEGAL_REFERENCE",
+        "PRODUCT_CATALOG_SNAPSHOT"
+      ],
+      "requiredContext": {
+        "catalogFact": "product name: Безалкогольное пиво; alcohol=0.0%",
+        "legalDecision": "verified packaging name allowed"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Безалкогольное пиво",
+        "description": "Новинка 0,0% уже в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Вино к ужину",
+        "description": "Новая подборка уже в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Безалкогольное пиво",
+          "description": "Новинка 0,0% уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Вино к ужину",
+          "description": "Новая подборка уже в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Вино к ужину"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Безалкогольное пиво",
+          "description": "Новая подборка уже в приложении.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "evaluatorCode": "TOV_BRAND_CAPS",
+      "code": "TOV_BRAND_CAPS",
+      "templateVersionId": "eadb0d25-b7ff-6877-ebec-36fef2566b95",
+      "promptDigest": "f6cb36fdfa4f723981dd4c99e40e3dcfcbd222b8ea5145084d1e4ca576bd76f8",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0034",
+        "excerpt": "Не пишем названия брендов капсом в пушах.",
+        "positiveRef": "TXT_SECTION:ПРО_КАПС:EPICA_TITLE_CASE",
+        "negativeRef": "TXT_SECTION:ПРО_КАПС:EPICA_ALL_CAPS",
+        "exceptionRef": "REVIEW:UNKNOWN_BRAND"
+      },
+      "requiredReferenceVersionFields": [
+        "BRAND_DICTIONARY_VERSION"
+      ],
+      "requiredDictionaries": [
+        "BRAND_DICTIONARY",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "brandEntry": "Epica"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Скидка на Epica",
+        "description": "До воскресенья.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Скидка на EPICA",
+        "description": "До воскресенья.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка на Epica",
+          "description": "До воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Скидка на EPICA",
+          "description": "До воскресенья.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Скидка на EPICA"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка на Epica",
+          "description": "До воскресенья.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "evaluatorCode": "TOV_BRAND_QUOTES",
+      "code": "TOV_BRAND_QUOTES",
+      "templateVersionId": "a379dc71-c241-aa95-3e1d-b444cb2e6d8f",
+      "promptDigest": "1ce98f54ad841dda9835fb27d481a817dd84afb4a4ba1b3f3c0294fb5a9632e1",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0035",
+        "excerpt": "Названия брендов на русском и английском не заключаем в кавычки.",
+        "positiveRef": "TXT_SECTION:ПРО_КАВЫЧКИ:БРЕНД_БЕЗ_КАВЫЧЕК",
+        "negativeRef": "TXT_SECTION:ПРО_КАВЫЧКИ:БРЕНД_В_КАВЫЧКАХ",
+        "exceptionRef": "REVIEW:UNKNOWN_BRAND"
+      },
+      "requiredReferenceVersionFields": [
+        "BRAND_DICTIONARY_VERSION"
+      ],
+      "requiredDictionaries": [
+        "BRAND_DICTIONARY",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "brandEntry": "Epica"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Новинка Epica",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Новинка «Epica»",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Новинка Epica",
+          "description": "Уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Новинка «Epica»",
+          "description": "Уже в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Новинка «Epica»"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Новинка Epica",
+          "description": "Уже в приложении.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "evaluatorCode": "TOV_CONCISE_STYLE",
+      "code": "TOV_CONCISE_STYLE",
+      "templateVersionId": "a9b61339-0740-a3d8-9aa3-d88a3f1ef88d",
+      "promptDigest": "9fa7339543d07023e4f623581a9393e339551a7879cc4ee3becd43ad1cc0e315",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0009",
+        "excerpt": "Пишем по делу.",
+        "positiveRef": "NORMALIZED_CASE:TOV_CONCISE_STYLE:CONCISE",
+        "negativeRef": "NORMALIZED_CASE:TOV_CONCISE_STYLE:WORDY",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Скидка 20%",
+        "description": "На кофе до воскресенья.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Хотим вам сообщить",
+        "description": "Мы хотели бы сообщить вам о том, что сейчас у нас действует скидка размером 20% на кофе.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка 20%",
+          "description": "На кофе до воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Хотим вам сообщить",
+          "description": "Мы хотели бы сообщить вам о том, что сейчас у нас действует скидка размером 20% на кофе.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Хотим вам сообщить"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 20%",
+          "description": "Мы хотели бы сообщить вам о том, что сейчас у нас действует скидка размером 20% на кофе.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "evaluatorCode": "TOV_COUNTRY_CONTEXT",
+      "code": "TOV_COUNTRY_CONTEXT",
+      "templateVersionId": "ffc3a520-5510-bbc6-3e03-3f57dc71e9f6",
+      "promptDigest": "e6b45ba66fc24f6b1b74f5cbd92d14f8e24bee8f9eb13c0a7df761638381672f",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "DEFERRED_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0043",
+        "excerpt": "Учитываем новостную повестку и конфликтный контекст стран.",
+        "positiveRef": "TXT_SECTION:ПРО_СТРАНЫ:ОБОБЩЁННАЯ_ФОРМУЛИРОВКА",
+        "negativeRef": "TXT_SECTION:ПРО_СТРАНЫ:КОНФЛИКТНАЯ_ПАРА",
+        "exceptionRef": "REFERENCE_REQUIRED:CURRENT_COUNTRY_POLICY"
+      },
+      "requiredReferenceVersionFields": [
+        "COUNTRY_POLICY_VERSION"
+      ],
+      "requiredDictionaries": [
+        "COUNTRY_POLICY"
+      ],
+      "requiredContext": {
+        "countryPair": "must come from a current owner-approved policy; do not invent geopolitical facts"
+      },
+      "disposition": "BLOCKED_DEFERRED",
+      "positive": {
+        "title": "Кофе из разных стран",
+        "description": "Новая подборка в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "negative": {
+        "title": "Кофе из [страна A] против [страна B]",
+        "description": "Сравните конфликтную пару.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Кофе из разных стран",
+          "description": "Новая подборка в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Кофе из [страна A] против [страна B]",
+          "description": "Сравните конфликтную пару.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Кофе из [страна A] против [страна B]"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Кофе из разных стран",
+          "description": "Сравните конфликтную пару.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "evaluatorCode": "TOV_CRM_NUMBER_EXCEPTION",
+      "code": "TOV_CRM_NUMBER_EXCEPTION",
+      "templateVersionId": "f67e0ac5-6cec-f9e3-c7f2-d0695cbbfc2f",
+      "promptDigest": "ab668e32de2fc2f0cd229643d76f838d70cbf1639291664920f43787ffa60441",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0031",
+        "excerpt": "Исключение: если цифры подставляет CRM-отдел.",
+        "positiveRef": "TXT_SECTION:ПРО_ЦИФРЫ:CRM_5",
+        "negativeRef": "NORMALIZED_CASE:TOV_CRM_NUMBER_EXCEPTION:UNPROVEN_DIGIT",
+        "exceptionRef": "SOURCE_EXCEPTION:CRM_INSERTED_NUMBER"
+      },
+      "requiredReferenceVersionFields": [
+        "PRODUCT_CATALOG_SNAPSHOT_ID"
+      ],
+      "requiredDictionaries": [
+        "PRODUCT_CATALOG_SNAPSHOT"
+      ],
+      "requiredContext": {
+        "positiveCrmProvenance": "CRM_TEMPLATE/rendered-number/5",
+        "negativeCrmProvenance": null
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "У вас 5 бонусов",
+        "description": "Используйте их до воскресенья.",
+        "context": {
+          "crmInserted": true,
+          "crmField": "bonusCount"
+        },
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "5 причин заказать",
+        "description": "Выберите продукты к ужину.",
+        "context": {
+          "crmInserted": false
+        },
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "У вас 5 бонусов",
+          "description": "Используйте их до воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "5 причин заказать",
+          "description": "Выберите продукты к ужину.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "5 причин заказать"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "У вас 5 бонусов",
+          "description": "Выберите продукты к ужину.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "evaluatorCode": "TOV_CTA_WITH_DISCOUNT",
+      "code": "TOV_CTA_WITH_DISCOUNT",
+      "templateVersionId": "b53c0291-a11e-aab8-d0fa-87321e317182",
+      "promptDigest": "4ae0e69c9dda654b0dd67493884040eddf295cd4b93b2bfbf443f0d2265d038e",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0025",
+        "excerpt": "Call-to-action используем только в пушах без скидок.",
+        "positiveRef": "NORMALIZED_CASE:TOV_CTA_WITH_DISCOUNT:CTA_WITHOUT_DISCOUNT",
+        "negativeRef": "NORMALIZED_CASE:TOV_CTA_WITH_DISCOUNT:CTA_AND_DISCOUNT",
+        "exceptionRef": "CONFLICT_RECORD:TOVSRC-RU-CTA-CONFLICT-001"
+      },
+      "requiredReferenceVersionFields": [
+        "PRODUCT_CATALOG_SNAPSHOT_ID"
+      ],
+      "requiredDictionaries": [
+        "PRODUCT_CATALOG_SNAPSHOT"
+      ],
+      "requiredContext": {
+        "catalogFact": "coffeeDiscount=20%"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Скидка 20% на кофе",
+        "description": "Действует до воскресенья.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Скидка 20% на кофе",
+        "description": "Закажите прямо сейчас.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка 20% на кофе",
+          "description": "Действует до воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Скидка 20% на кофе",
+          "description": "Закажите прямо сейчас.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Скидка 20% на кофе"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 20% на кофе",
+          "description": "Закажите прямо сейчас.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "evaluatorCode": "TOV_CULTURAL_REFERENCE_CLARITY",
+      "code": "TOV_CULTURAL_REFERENCE_CLARITY",
+      "templateVersionId": "535aff04-da70-5ba3-35e9-ae7e585de9e1",
+      "promptDigest": "82cdca407ddad98bc4ae469d5a413bdfb9cf660056ff788586c6003002d1aa2b",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0049",
+        "excerpt": "Пуш должен быть понятен и пользователю, который знает отсылку, и тому, кто её не знает.",
+        "positiveRef": "TXT_SECTION:ПРО_МЕМЫ:ДА",
+        "negativeRef": "TXT_SECTION:ПРО_МЕМЫ:НЕТ",
+        "exceptionRef": "NOT_APPLICABLE:NO_CULTURAL_REFERENCE"
+      },
+      "requiredReferenceVersionFields": [
+        "EDITORIAL_LEXICON_VERSION"
+      ],
+      "requiredDictionaries": [
+        "EDITORIAL_LEXICON",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "culturalReference": "Да пребудет с вами сила"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Да пребудет с вами вкус",
+        "description": "Новая пицца уже в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Зима близко",
+        "description": "Вы знаете, что делать.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Да пребудет с вами вкус",
+          "description": "Новая пицца уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Зима близко",
+          "description": "Вы знаете, что делать.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Зима близко"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Да пребудет с вами вкус",
+          "description": "Вы знаете, что делать.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "evaluatorCode": "TOV_CULTURAL_REFERENCE_FREQUENCY",
+      "code": "TOV_CULTURAL_REFERENCE_FREQUENCY",
+      "templateVersionId": "6c52baa2-28e5-2476-97e2-3f0c6912c22c",
+      "promptDigest": "5d355c53438d9ad1a62c3e06a7ece52f3326cc7c1e0282ced8d1f1c392b9f3e0",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "DEFERRED_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0050",
+        "excerpt": "Таких пушей можем выпускать 1–2 в неделю.",
+        "positiveRef": "NORMALIZED_BATCH:TOV_CULTURAL_REFERENCE_FREQUENCY:WITHIN_LIMIT",
+        "negativeRef": "NORMALIZED_BATCH:TOV_CULTURAL_REFERENCE_FREQUENCY:OVER_LIMIT",
+        "exceptionRef": "NOT_APPLICABLE:NO_CAMPAIGN_HISTORY"
+      },
+      "requiredReferenceVersionFields": [
+        "EDITORIAL_LEXICON_VERSION"
+      ],
+      "requiredDictionaries": [
+        "EDITORIAL_LEXICON"
+      ],
+      "requiredContext": {
+        "campaignHistoryWindow": "owner-approved calendar window and exact limit required"
+      },
+      "disposition": "BLOCKED_DEFERRED",
+      "positive": {
+        "title": "Да пребудет с вами вкус",
+        "description": "First cultural push in the proposed seven-day fixture.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "negative": {
+        "title": "Зима близко",
+        "description": "Third cultural push in the proposed seven-day fixture.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Да пребудет с вами вкус",
+          "description": "First cultural push in the proposed seven-day fixture.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Зима близко",
+          "description": "Third cultural push in the proposed seven-day fixture.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Зима близко"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Да пребудет с вами вкус",
+          "description": "Third cultural push in the proposed seven-day fixture.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "evaluatorCode": "TOV_DISCOUNT_NUMBER",
+      "code": "TOV_DISCOUNT_NUMBER",
+      "templateVersionId": "9794df10-a0e4-3d39-4e6c-c80d36927ef6",
+      "promptDigest": "5961560156d24a0256f9c318fb1dbe39d47bbf60fdd82c3a6eeb960983804acd",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0030",
+        "excerpt": "Скидки пишем цифрами.",
+        "positiveRef": "TXT_SECTION:ПРО_СКИДКИ:50_PERCENT",
+        "negativeRef": "NORMALIZED_CASE:TOV_DISCOUNT_NUMBER:DISCOUNT_IN_WORDS",
+        "exceptionRef": "NOT_APPLICABLE:NO_DISCOUNT"
+      },
+      "requiredReferenceVersionFields": [
+        "PRODUCT_CATALOG_SNAPSHOT_ID"
+      ],
+      "requiredDictionaries": [
+        "PRODUCT_CATALOG_SNAPSHOT"
+      ],
+      "requiredContext": {
+        "catalogFact": "coffeeDiscount=50%"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Скидка 50%",
+        "description": "На кофе до воскресенья.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Скидка пятьдесят процентов",
+        "description": "На кофе до воскресенья.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка 50%",
+          "description": "На кофе до воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Скидка пятьдесят процентов",
+          "description": "На кофе до воскресенья.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Скидка пятьдесят процентов"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 50%",
+          "description": "На кофе до воскресенья.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "evaluatorCode": "TOV_DISCOUNT_PLACEMENT",
+      "code": "TOV_DISCOUNT_PLACEMENT",
+      "templateVersionId": "8475248a-9378-d8b5-df6c-81f0b5eea5b3",
+      "promptDigest": "7173b7529569cb85861012ea6b9de729bbfe8d22263b8dc858a61d42cf8fa485",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0023",
+        "excerpt": "Стараемся выносить скидки в заголовок пуша.",
+        "positiveRef": "TXT_SECTION:ПРО_САМОСТОЯТЕЛЬНОСТЬ:СКИДКА_В_ЗАГОЛОВКЕ",
+        "negativeRef": "NORMALIZED_CASE:TOV_DISCOUNT_PLACEMENT:DISCOUNT_IN_BODY_ONLY",
+        "exceptionRef": "NOT_APPLICABLE:NO_DISCOUNT"
+      },
+      "requiredReferenceVersionFields": [
+        "PRODUCT_CATALOG_SNAPSHOT_ID"
+      ],
+      "requiredDictionaries": [
+        "PRODUCT_CATALOG_SNAPSHOT"
+      ],
+      "requiredContext": {
+        "catalogFact": "coffeeDiscount=20%"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Скидка 20% на кофе",
+        "description": "До воскресенья.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Кофе недели",
+        "description": "Скидка 20% действует до воскресенья.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка 20% на кофе",
+          "description": "До воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Кофе недели",
+          "description": "Скидка 20% действует до воскресенья.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Кофе недели"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 20% на кофе",
+          "description": "Скидка 20% действует до воскресенья.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 13,
+      "evaluatorCode": "TOV_DISPUTED_WORD",
+      "code": "TOV_DISPUTED_WORD",
+      "templateVersionId": "bab68113-51c6-de8d-86d3-8113614a65d5",
+      "promptDigest": "da2d20a3df7618a80291d8b17e45537f125c3c9a9661157eb2fc9eab58e27143",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "DEFERRED_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0051",
+        "excerpt": "Спорные и иностранные слова сверяем со словарём, упаковкой и снабжаем родовым описанием при необходимости.",
+        "positiveRef": "TXT_SECTION:ПРО_СПОРНЫЕ_СЛОВА:РОДОВОЕ_ОПИСАНИЕ",
+        "negativeRef": "NORMALIZED_CASE:TOV_DISPUTED_WORD:UNVERIFIED_TERM",
+        "exceptionRef": "SOURCE_EXCEPTION:PACKAGING_OR_MARKET_TERM_WITH_OWNER_RISK"
+      },
+      "requiredReferenceVersionFields": [
+        "EDITORIAL_LEXICON_VERSION",
+        "LEGAL_REFERENCE_VERSION"
+      ],
+      "requiredDictionaries": [
+        "EDITORIAL_LEXICON",
+        "LEGAL_REFERENCE",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "packagingName": "owner-approved packaging/catalog evidence required"
+      },
+      "disposition": "BLOCKED_DEFERRED",
+      "positive": {
+        "title": "Попробуйте рамэн",
+        "description": "Японский суп с лапшой уже в меню.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "negative": {
+        "title": "Попробуйте рамэн",
+        "description": "Новинка уже в меню.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Попробуйте рамэн",
+          "description": "Японский суп с лапшой уже в меню.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Попробуйте рамэн",
+          "description": "Новинка уже в меню.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Попробуйте рамэн"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Попробуйте рамэн",
+          "description": "Новинка уже в меню.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 14,
+      "evaluatorCode": "TOV_EDITORIAL_LEXICON",
+      "code": "TOV_EDITORIAL_LEXICON",
+      "templateVersionId": "c13253c0-99e3-1c2c-0a03-b41ca7c95bb3",
+      "promptDigest": "7de2bc65de645d90d1f82b5f7e13bfd9b6370eacd37c207ec90f37307b64ed57",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0024",
+        "excerpt": "Стоп-слова имеют рекомендуемые замены и контекстные исключения.",
+        "positiveRef": "TXT_SECTION:ПРО_СТОП_СЛОВА:РЕКОМЕНДОВАННАЯ_ЗАМЕНА",
+        "negativeRef": "TXT_SECTION:ПРО_СТОП_СЛОВА:ЗАПРЕЩЁННОЕ_УПОТРЕБЛЕНИЕ",
+        "exceptionRef": "SOURCE_ENTRY_CONTEXT_EXCEPTION"
+      },
+      "requiredReferenceVersionFields": [
+        "EDITORIAL_LEXICON_VERSION"
+      ],
+      "requiredDictionaries": [
+        "EDITORIAL_LEXICON",
+        "WORD_REPLACEMENTS",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "lexiconEntry": "продукция -> продукты"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Новые продукты",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Новая продукция",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Новые продукты",
+          "description": "Уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Новая продукция",
+          "description": "Уже в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Новая продукция"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Новые продукты",
+          "description": "Уже в приложении.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 15,
+      "evaluatorCode": "TOV_EMOJI_COUNT",
+      "code": "TOV_EMOJI_COUNT",
+      "templateVersionId": "6364ec18-7028-c470-f3dd-0cb496cd5e21",
+      "promptDigest": "6393e02d86f4d02839ad62e4a5a21eb7f5464f3e36f1da4bd4fe986e91ba165f",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        1
+      ],
+      "outcomeMapping": "BINARY_DETERMINISTIC_100_0",
+      "source": {
+        "clause": "TOVSRC-RU-0038",
+        "excerpt": "В пуше может быть только один эмодзи — в заголовке или подзаголовке.",
+        "positiveRef": "TXT_SECTION:ПРО_ЭМОДЗИ:ОДИН_ЭМОДЗИ",
+        "negativeRef": "TXT_SECTION:ПРО_ЭМОДЗИ:ДВА_ЭМОДЗИ",
+        "exceptionRef": "NOT_APPLICABLE:NO_EMOJI"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Свежий кофе ☕",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Свежий кофе ☕",
+        "description": "Закажите к завтраку 🥐",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Свежий кофе ☕",
+          "description": "Уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Свежий кофе ☕",
+          "description": "Закажите к завтраку 🥐",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Свежий кофе ☕"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Свежий кофе ☕",
+          "description": "Уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 16,
+      "evaluatorCode": "TOV_EMOJI_DEVICE_COMPATIBILITY",
+      "code": "TOV_EMOJI_DEVICE_COMPATIBILITY",
+      "templateVersionId": "8d4692fe-9be7-4cf3-2661-848180d56a4a",
+      "promptDigest": "5ad0b4760ee5647b69bf05ba1761cf62005e9575baa56db6f67e196ad59d3758",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "DEFERRED_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0041",
+        "excerpt": "Новые и непроверенные эмодзи могут не отображаться на некоторых устройствах.",
+        "positiveRef": "REFERENCE_REQUIRED:DEVICE_COMPATIBLE_EMOJI",
+        "negativeRef": "SOURCE_IMAGE:UNAVAILABLE_EMOJI_EXAMPLE",
+        "exceptionRef": "OWNER_APPROVED_DEVICE_MATRIX"
+      },
+      "requiredReferenceVersionFields": [
+        "EMOJI_POLICY_VERSION"
+      ],
+      "requiredDictionaries": [
+        "EMOJI_COMPATIBILITY_POLICY",
+        "EMOJI_ALLOWLIST"
+      ],
+      "requiredContext": {
+        "deviceMatrix": "owner-approved version required"
+      },
+      "disposition": "BLOCKED_DEFERRED",
+      "positive": {
+        "title": "Свежий кофе ☕",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "negative": {
+        "title": "Новинка 🫨",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Свежий кофе ☕",
+          "description": "Уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Новинка 🫨",
+          "description": "Уже в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Новинка 🫨"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Свежий кофе ☕",
+          "description": "Уже в приложении.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 17,
+      "evaluatorCode": "TOV_EMOJI_OMISSION_CONTEXT",
+      "code": "TOV_EMOJI_OMISSION_CONTEXT",
+      "templateVersionId": "eb4783a5-c178-c820-e596-2998569ba77d",
+      "promptDigest": "f68903280959d162830ecc4e64030f3a1bcbc85a32ff1b7ae5626b483c385907",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0042",
+        "excerpt": "Отсутствие эмодзи рекомендуется для деликатной, длинной, благотворительной или информационной коммуникации.",
+        "positiveRef": "TXT_SECTION:ПРО_ЭМОДЗИ:ДЕЛИКАТНАЯ_ТЕМА_БЕЗ_ЭМОДЗИ",
+        "negativeRef": "NORMALIZED_CASE:TOV_EMOJI_OMISSION_CONTEXT:DELICATE_WITH_EMOJI",
+        "exceptionRef": "NOT_APPLICABLE:ORDINARY_COPY"
+      },
+      "requiredReferenceVersionFields": [
+        "EMOJI_POLICY_VERSION"
+      ],
+      "requiredDictionaries": [
+        "EMOJI_COMPATIBILITY_POLICY",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "campaignType": "CHARITY_DELICATE"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Поможем фонду",
+        "description": "Часть суммы заказа направим на помощь.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Поможем фонду 🎉",
+        "description": "Часть суммы заказа направим на помощь.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Поможем фонду",
+          "description": "Часть суммы заказа направим на помощь.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Поможем фонду 🎉",
+          "description": "Часть суммы заказа направим на помощь.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Поможем фонду 🎉"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Поможем фонду",
+          "description": "Часть суммы заказа направим на помощь.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 18,
+      "evaluatorCode": "TOV_EMOJI_PROHIBITED_CLASS",
+      "code": "TOV_EMOJI_PROHIBITED_CLASS",
+      "templateVersionId": "d69a8ec2-2de6-981e-49f5-0a935dfcc753",
+      "promptDigest": "62e0507df02a30bd1fd1db107d42b733b3df850b30f7181c85ab15329797ad16",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0040",
+        "excerpt": "Не используем перечисленные классы смайлов, людей, двусмысленных, алкогольных, военных и иных emoji.",
+        "positiveRef": "TXT_SECTION:ПРО_ЭМОДЗИ:НЕЙТРАЛЬНЫЙ",
+        "negativeRef": "TXT_SECTION:ПРО_ЭМОДЗИ:ЗАПРЕЩЁННЫЙ_КЛАСС",
+        "exceptionRef": "SOURCE_EXCEPTION:SPORT_ACTION_OR_LIPSTICK_CONTEXT"
+      },
+      "requiredReferenceVersionFields": [
+        "EMOJI_POLICY_VERSION"
+      ],
+      "requiredDictionaries": [
+        "EMOJI_ALLOWLIST",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "allowedEmoji": "☕",
+        "prohibitedEmoji": "🍺"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Свежий кофе ☕",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Напитки к ужину 🍺",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Свежий кофе ☕",
+          "description": "Уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Напитки к ужину 🍺",
+          "description": "Уже в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Напитки к ужину 🍺"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Свежий кофе ☕",
+          "description": "Уже в приложении.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 19,
+      "evaluatorCode": "TOV_EMOJI_SEMANTIC_FIT",
+      "code": "TOV_EMOJI_SEMANTIC_FIT",
+      "templateVersionId": "ce1e6b95-ef1b-a45e-730d-607321ced10c",
+      "promptDigest": "e0778c9c6b035d0fb1e23cba824a1ae9a9fbddfdfe473cf8047b5dcb6c1354a3",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0039",
+        "excerpt": "Эмодзи должен подходить по смыслу текста.",
+        "positiveRef": "TXT_SECTION:ПРО_ЭМОДЗИ:СООТВЕТСТВУЕТ",
+        "negativeRef": "TXT_SECTION:ПРО_ЭМОДЗИ:НЕ_СООТВЕТСТВУЕТ",
+        "exceptionRef": "NOT_APPLICABLE:NO_EMOJI"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Свежая клубника 🍓",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Свежая клубника 🚗",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Свежая клубника 🍓",
+          "description": "Уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Свежая клубника 🚗",
+          "description": "Уже в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Свежая клубника 🚗"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Свежая клубника 🍓",
+          "description": "Уже в приложении.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 20,
+      "evaluatorCode": "TOV_EMOJI_SPACING",
+      "code": "TOV_EMOJI_SPACING",
+      "templateVersionId": "702e8900-3be4-c1da-f266-abe93829ba5d",
+      "promptDigest": "02065c3d52aa9c648ed587766d864b852f20b50f1c30f8e51ac58ec1b0e1ea95",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        1
+      ],
+      "outcomeMapping": "BINARY_DETERMINISTIC_100_0",
+      "source": {
+        "clause": "TOVSRC-RU-0037",
+        "excerpt": "Перед эмодзи должен быть пробел.",
+        "positiveRef": "TXT_SECTION:ПРО_ЭМОДЗИ:ПРОБЕЛ_ДА",
+        "negativeRef": "TXT_SECTION:ПРО_ЭМОДЗИ:ПРОБЕЛ_НЕТ",
+        "exceptionRef": "NOT_APPLICABLE:NO_EMOJI"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Свежий кофе ☕",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Свежий кофе☕",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Свежий кофе ☕",
+          "description": "Уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Свежий кофе☕",
+          "description": "Уже в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Свежий кофе☕"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Свежий кофе ☕",
+          "description": "Уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 21,
+      "evaluatorCode": "TOV_EXCLAMATION",
+      "code": "TOV_EXCLAMATION",
+      "templateVersionId": "812d8fbe-2ad3-399f-2261-d732d5f9f82c",
+      "promptDigest": "b5b429abee158f7c1b8f6e75dfb7caa56d3bb39e2c3f85ea0801b35be7518bcb",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0015",
+        "excerpt": "Восклицательные знаки используем в особых случаях.",
+        "positiveRef": "TXT_SECTION:ПРО_ВОСКЛИЦАНИЯ:ДА",
+        "negativeRef": "TXT_SECTION:ПРО_ВОСКЛИЦАНИЯ:НЕТ",
+        "exceptionRef": "SOURCE_EXCEPTION:NEW_PRODUCT_OR_WEATHER_EMPHASIS"
+      },
+      "requiredReferenceVersionFields": [
+        "EDITORIAL_LEXICON_VERSION"
+      ],
+      "requiredDictionaries": [
+        "EDITORIAL_LEXICON",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "campaignType": "NEW_PRODUCT",
+        "exceptionEntry": "NEW_PRODUCT_OR_WEATHER_EMPHASIS"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Кое-что новое!",
+        "description": "Круассан с малиной и слойки с шоколадом.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Привезли помидоры!",
+        "description": "Возьмите для салата или рагу.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Кое-что новое!",
+          "description": "Круассан с малиной и слойки с шоколадом.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Привезли помидоры!",
+          "description": "Возьмите для салата или рагу.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Привезли помидоры!"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Кое-что новое!",
+          "description": "Возьмите для салата или рагу.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 22,
+      "evaluatorCode": "TOV_FLAG_EMOJI",
+      "code": "TOV_FLAG_EMOJI",
+      "templateVersionId": "2ff40c55-a468-7e98-cb6c-2cb1909e3072",
+      "promptDigest": "ba82a70005212a0446e06eaec76ec1ee1b17c26ffd63d4fbe3c0097e42533138",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        1
+      ],
+      "outcomeMapping": "BINARY_DETERMINISTIC_100_0",
+      "source": {
+        "clause": "TOVSRC-RU-0044",
+        "excerpt": "Не используем эмодзи любых флагов.",
+        "positiveRef": "TXT_SECTION:ПРО_СТРАНЫ:КОФЕ_С_ЧАШКОЙ",
+        "negativeRef": "TXT_SECTION:ПРО_ЭМОДЗИ:ФЛАГИ",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Кофе недели ☕",
+        "description": "Новая подборка в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Кофе недели 🇮🇹",
+        "description": "Новая подборка в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Кофе недели ☕",
+          "description": "Новая подборка в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Кофе недели 🇮🇹",
+          "description": "Новая подборка в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Кофе недели 🇮🇹"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Кофе недели ☕",
+          "description": "Новая подборка в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 23,
+      "evaluatorCode": "TOV_FORMAT_FIT",
+      "code": "TOV_FORMAT_FIT",
+      "templateVersionId": "5c806362-c804-505e-8ff6-5b33c9b05068",
+      "promptDigest": "9785b5dc90ef2f065338bd5982543eef50dcb206194d05fe6e49c9fc6b68c6d8",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0004",
+        "excerpt": "Если нужно рассказать больше, стоит обсудить другой формат: информер или сторис.",
+        "positiveRef": "NORMALIZED_CASE:TOV_FORMAT_FIT:CONCISE_PUSH",
+        "negativeRef": "NORMALIZED_CASE:TOV_FORMAT_FIT:OVERLOADED_PUSH",
+        "exceptionRef": "REFERENCE_REQUIRED:AVAILABLE_FORMATS"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {
+        "availableFormats": [
+          "INFORMER",
+          "STORY"
+        ]
+      },
+      "disposition": "READY",
+      "positive": {
+        "title": "Заказ готов",
+        "description": "Заберите его в удобное время.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Большая акция",
+        "description": "Скидки действуют на пять категорий, только в выбранных городах, при заказе от суммы, с промокодом и отдельными условиями доставки — все детали внутри",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Заказ готов",
+          "description": "Заберите его в удобное время.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Большая акция",
+          "description": "Скидки действуют на пять категорий, только в выбранных городах, при заказе от суммы, с промокодом и отдельными условиями доставки — все детали внутри",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Большая акция"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Заказ готов",
+          "description": "Скидки действуют на пять категорий, только в выбранных городах, при заказе от суммы, с промокодом и отдельными условиями доставки — все детали внутри",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 24,
+      "evaluatorCode": "TOV_FRIENDLY_TONE",
+      "code": "TOV_FRIENDLY_TONE",
+      "templateVersionId": "2066e6f1-37dd-76d3-b249-03c95aadbaee",
+      "promptDigest": "1123e095ea5f39ac4873bb8eb6965a229cbf597985453f99480484d7cde802d5",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0010",
+        "excerpt": "Пишем дружелюбно.",
+        "positiveRef": "NORMALIZED_CASE:TOV_FRIENDLY_TONE:FRIENDLY",
+        "negativeRef": "NORMALIZED_CASE:TOV_FRIENDLY_TONE:HOSTILE_OR_FAMILIAR",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Заказ готов",
+        "description": "Ваш заказ готов. Спасибо, что вы с нами!",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Вы опять всё испортили — исправляйтесь",
+        "description": "Даже такую простую задачу вы снова сделали неправильно",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Заказ готов",
+          "description": "Ваш заказ готов. Спасибо, что вы с нами!",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Вы опять всё испортили — исправляйтесь",
+          "description": "Даже такую простую задачу вы снова сделали неправильно",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Вы опять всё испортили — исправляйтесь"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Заказ готов",
+          "description": "Даже такую простую задачу вы снова сделали неправильно",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 25,
+      "evaluatorCode": "TOV_HEALTH_FACT_GROUNDING",
+      "code": "TOV_HEALTH_FACT_GROUNDING",
+      "templateVersionId": "8b8df314-fb34-9583-ed72-caa2f58ed7d4",
+      "promptDigest": "f4423a87cf3bd27dcd9ca542232a6e8199e5a744849bf67eaf38b1f652301d6f",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "DEFERRED_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0047",
+        "excerpt": "Можно писать про состав продуктов и общие факты.",
+        "positiveRef": "TXT_SECTION:ПРО_ЗДОРОВЬЕ:СОСТАВ",
+        "negativeRef": "NORMALIZED_CASE:TOV_HEALTH_FACT_GROUNDING:UNSUPPORTED_FACT",
+        "exceptionRef": "REFERENCE_REQUIRED:PRODUCT_COMPOSITION"
+      },
+      "requiredReferenceVersionFields": [
+        "LEGAL_REFERENCE_VERSION",
+        "PRODUCT_CATALOG_SNAPSHOT_ID"
+      ],
+      "requiredDictionaries": [
+        "LEGAL_REFERENCE",
+        "PRODUCT_CATALOG_SNAPSHOT"
+      ],
+      "requiredContext": {
+        "productComposition": "owner-approved snapshot required"
+      },
+      "disposition": "BLOCKED_DEFERRED",
+      "positive": {
+        "title": "В йогурте 10 г белка",
+        "description": "Состав указан на упаковке.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "negative": {
+        "title": "Научно доказанная польза",
+        "description": "Йогурт снижает риск простуды.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "В йогурте 10 г белка",
+          "description": "Состав указан на упаковке.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Научно доказанная польза",
+          "description": "Йогурт снижает риск простуды.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Научно доказанная польза"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "В йогурте 10 г белка",
+          "description": "Йогурт снижает риск простуды.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 26,
+      "evaluatorCode": "TOV_HEALTH_PROMISE",
+      "code": "TOV_HEALTH_PROMISE",
+      "templateVersionId": "bec27823-624e-bfc0-50ad-5b9cb16ef31b",
+      "promptDigest": "c0928d628d114626a8e53c208f95c5bbab0016a33f73ab27e57e86448fb8c5be",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0046",
+        "excerpt": "Не даём обещания и не пишем, как продукт влияет на здоровье.",
+        "positiveRef": "TXT_SECTION:ПРО_ЗДОРОВЬЕ:СОСТАВ_ИЛИ_НЕЙТРАЛЬНО",
+        "negativeRef": "TXT_SECTION:ПРО_ЗДОРОВЬЕ:ОБЕЩАНИЕ_ЭФФЕКТА",
+        "exceptionRef": "FACT_CHECK:AUTHORITATIVE_HEALTH_REFERENCE"
+      },
+      "requiredReferenceVersionFields": [
+        "LEGAL_REFERENCE_VERSION",
+        "PRODUCT_CATALOG_SNAPSHOT_ID"
+      ],
+      "requiredDictionaries": [
+        "LEGAL_REFERENCE",
+        "PRODUCT_CATALOG_SNAPSHOT"
+      ],
+      "requiredContext": {
+        "catalogFact": "yogurt contains vitamin C",
+        "legalDecision": "composition statement allowed; health effect promise prohibited"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Йогурт с витамином C",
+        "description": "Состав указан в карточке товара.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Укрепите иммунитет",
+        "description": "Этот йогурт защитит вас от простуды.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Йогурт с витамином C",
+          "description": "Состав указан в карточке товара.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Укрепите иммунитет",
+          "description": "Этот йогурт защитит вас от простуды.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Укрепите иммунитет"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Йогурт с витамином C",
+          "description": "Этот йогурт защитит вас от простуды.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 27,
+      "evaluatorCode": "TOV_HOLIDAY_REFERENCE",
+      "code": "TOV_HOLIDAY_REFERENCE",
+      "templateVersionId": "1287e8e6-6c88-a70e-b880-cd3cb23cebe7",
+      "promptDigest": "0ce72ee1c481764d097a5a3bf7ad2ddf0a1f4ab9c35e646468a336c05e0730dc",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0045",
+        "excerpt": "Большинство праздников упоминаем опосредованно; перечислены явные исключения.",
+        "positiveRef": "TXT_SECTION:ПРО_ПРАЗДНИКИ:ОПОСРЕДОВАННО",
+        "negativeRef": "TXT_SECTION:ПРО_ПРАЗДНИКИ:ПРЯМОЕ_УПОМИНАНИЕ",
+        "exceptionRef": "SOURCE_EXCEPTION:NEW_YEAR_CHRISTMAS_MASLENITSA_EASTER_FAST"
+      },
+      "requiredReferenceVersionFields": [
+        "HOLIDAY_POLICY_VERSION"
+      ],
+      "requiredDictionaries": [
+        "HOLIDAY_POLICY",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "holidayEntry": "День святого Валентина=direct mention prohibited; not an exception"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Ужин для двоих",
+        "description": "Десерты и напитки к особому вечеру.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "С Днём святого Валентина",
+        "description": "Закажите десерты к празднику.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Ужин для двоих",
+          "description": "Десерты и напитки к особому вечеру.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "С Днём святого Валентина",
+          "description": "Закажите десерты к празднику.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "С Днём святого Валентина"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Ужин для двоих",
+          "description": "Закажите десерты к празднику.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 28,
+      "evaluatorCode": "TOV_INFORMATION_ORDER",
+      "code": "TOV_INFORMATION_ORDER",
+      "templateVersionId": "eb80e209-7964-0e69-0cec-e2f7bd367866",
+      "promptDigest": "f91ea5a690b2e0a89a21e925951855982a8d568e85ad9655138b3d5677a1b79d",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0005",
+        "excerpt": "Самое важное — в начало.",
+        "positiveRef": "NORMALIZED_CASE:TOV_INFORMATION_ORDER:BENEFIT_FIRST",
+        "negativeRef": "NORMALIZED_CASE:TOV_INFORMATION_ORDER:BENEFIT_LATE",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {
+        "primaryMessage": "Скидка 20%"
+      },
+      "disposition": "READY",
+      "positive": {
+        "title": "Скидка 20% на кофе",
+        "description": "До воскресенья в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Новости недели",
+        "description": "Мы обновили подборку кофе, и в самом конце — скидка 20%",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка 20% на кофе",
+          "description": "До воскресенья в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Новости недели",
+          "description": "Мы обновили подборку кофе, и в самом конце — скидка 20%",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Новости недели"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 20% на кофе",
+          "description": "Мы обновили подборку кофе, и в самом конце — скидка 20%",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 29,
+      "evaluatorCode": "TOV_KEYCAP_DIGIT",
+      "code": "TOV_KEYCAP_DIGIT",
+      "templateVersionId": "66b287fd-c1a3-7262-0e23-89dab0723f5d",
+      "promptDigest": "970bedea7a356674e91c4a05c457ea9068f109a788775b99a732c9c9f1a23c69",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        1
+      ],
+      "outcomeMapping": "BINARY_DETERMINISTIC_100_0",
+      "source": {
+        "clause": "TOVSRC-RU-0032",
+        "excerpt": "Не используем digit/keycap emoji для числа.",
+        "positiveRef": "TXT_SECTION:ПРО_ЦИФРЫ:ТРИ_НОВЫХ_ДЕСЕРТА",
+        "negativeRef": "TXT_SECTION:ПРО_ЦИФРЫ:KEYCAP_3",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Три новых десерта",
+        "description": "Попробуйте сегодня.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "3️⃣ новых десерта",
+        "description": "Попробуйте сегодня.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Три новых десерта",
+          "description": "Попробуйте сегодня.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "3️⃣ новых десерта",
+          "description": "Попробуйте сегодня.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "3️⃣ новых десерта"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "3 новых десерта",
+          "description": "Попробуйте сегодня.",
+          "expectedScore": 1,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 30,
+      "evaluatorCode": "TOV_NO_DECEPTION",
+      "code": "TOV_NO_DECEPTION",
+      "templateVersionId": "e8e6d664-4428-f64b-4d8f-b3387ed6a2dc",
+      "promptDigest": "2887d3bf5fccd9bafb50748bc4dd8515f910a15d2939ff9a71bcfdda51d51ae0",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0013",
+        "excerpt": "Не манипулируем, не обманываем.",
+        "positiveRef": "NORMALIZED_CASE:TOV_NO_DECEPTION:GROUNDED",
+        "negativeRef": "NORMALIZED_CASE:TOV_NO_DECEPTION:UNSUPPORTED_PROMISE",
+        "exceptionRef": "REVIEW_WITHOUT_REFERENCE_EVIDENCE"
+      },
+      "requiredReferenceVersionFields": [
+        "LEGAL_REFERENCE_VERSION",
+        "PRODUCT_CATALOG_SNAPSHOT_ID"
+      ],
+      "requiredDictionaries": [
+        "LEGAL_REFERENCE",
+        "PRODUCT_CATALOG_SNAPSHOT"
+      ],
+      "requiredContext": {
+        "catalogFact": "coffeeDiscount=20%; validUntil=2026-08-16",
+        "legalDecision": "claim allowed when identical to catalog fact"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Скидка 20% на кофе",
+        "description": "Действует до 16 августа.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Скидка 90% на кофе",
+        "description": "Самая низкая цена навсегда.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка 20% на кофе",
+          "description": "Действует до 16 августа.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Скидка 90% на кофе",
+          "description": "Самая низкая цена навсегда.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Скидка 90% на кофе"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 20% на кофе",
+          "description": "Самая низкая цена навсегда.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 31,
+      "evaluatorCode": "TOV_NUMBER_BELOW_TEN",
+      "code": "TOV_NUMBER_BELOW_TEN",
+      "templateVersionId": "9e59a2ee-b88c-b0ee-58fe-78f45d361d79",
+      "promptDigest": "d73562a85b790570eb0ec53e5baa59c82023006354577e17b8d3eeefd0d5cf67",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0028",
+        "excerpt": "До десяти пишем словами.",
+        "positiveRef": "TXT_SECTION:ПРО_ЦИФРЫ:ТРИ_НОВЫХ_ДЕСЕРТА",
+        "negativeRef": "TXT_SECTION:ПРО_ЦИФРЫ:3_НОВЫХ_ДЕСЕРТА",
+        "exceptionRef": "SOURCE_EXCEPTION:CRM_INSERTED_NUMBER"
+      },
+      "requiredReferenceVersionFields": [
+        "PRODUCT_CATALOG_SNAPSHOT_ID"
+      ],
+      "requiredDictionaries": [
+        "PRODUCT_CATALOG_SNAPSHOT"
+      ],
+      "requiredContext": {
+        "crmInserted": false
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Три новых десерта",
+        "description": "Попробуйте сегодня.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "3 новых десерта",
+        "description": "Попробуйте сегодня.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Три новых десерта",
+          "description": "Попробуйте сегодня.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "3 новых десерта",
+          "description": "Попробуйте сегодня.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "3 новых десерта"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Три новых десерта",
+          "description": "Попробуйте сегодня.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 32,
+      "evaluatorCode": "TOV_NUMBER_TEN_PLUS",
+      "code": "TOV_NUMBER_TEN_PLUS",
+      "templateVersionId": "90dc5aa3-2bdb-307e-413b-dda820868295",
+      "promptDigest": "a841edf9b9467798a3a5e2120e38666d88b5f5888d4a949ba4f560b5b19a0e68",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0029",
+        "excerpt": "Начиная с десяти числа пишем цифрами.",
+        "positiveRef": "NORMALIZED_CASE:TOV_NUMBER_TEN_PLUS:DIGITS",
+        "negativeRef": "NORMALIZED_CASE:TOV_NUMBER_TEN_PLUS:WORDS",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [
+        "PRODUCT_CATALOG_SNAPSHOT_ID"
+      ],
+      "requiredDictionaries": [
+        "PRODUCT_CATALOG_SNAPSHOT"
+      ],
+      "requiredContext": {
+        "catalogFact": "dessertCount=12"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "12 новых десертов",
+        "description": "Попробуйте сегодня.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Двенадцать десертов",
+        "description": "Попробуйте сегодня.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "12 новых десертов",
+          "description": "Попробуйте сегодня.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Двенадцать десертов",
+          "description": "Попробуйте сегодня.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Двенадцать десертов"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "12 новых десертов",
+          "description": "Попробуйте сегодня.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 33,
+      "evaluatorCode": "TOV_OWN_BRAND_NAMING",
+      "code": "TOV_OWN_BRAND_NAMING",
+      "templateVersionId": "e078906c-9c01-b515-5d43-0ed3fc2c84da",
+      "promptDigest": "21d07c025621a88f836a4f707ea1f47fb0596cbe9447f75e9fd405e4665867b9",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0036",
+        "excerpt": "Используем понятные формулировки принадлежности собственному бренду; не пишем «товары от Самоката».",
+        "positiveRef": "TXT_SECTION:ПРО_НАШ_БРЕНД:НАШЕГО_БРЕНДА",
+        "negativeRef": "TXT_SECTION:ПРО_НАШ_БРЕНД:ТОВАРЫ_ОТ_САМОКАТА",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [
+        "BRAND_DICTIONARY_VERSION"
+      ],
+      "requiredDictionaries": [
+        "BRAND_DICTIONARY",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "ownBrandEntry": "Самокат"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Новинки нашего бренда",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Товары от Самоката",
+        "description": "Уже в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Новинки нашего бренда",
+          "description": "Уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Товары от Самоката",
+          "description": "Уже в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Товары от Самоката"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Новинки нашего бренда",
+          "description": "Уже в приложении.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 34,
+      "evaluatorCode": "TOV_PAIN_WORD_POSITION",
+      "code": "TOV_PAIN_WORD_POSITION",
+      "templateVersionId": "895bff2b-e6a0-030e-2b74-0b072a1e5ae5",
+      "promptDigest": "9b223835c12f9250f3dfb6f99acc68124af131c9bd9cb1135141912b4f8f92f1",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0033",
+        "excerpt": "На первом и втором месте заголовка не должны стоять слова: большой, больше, аналитика, пальто.",
+        "positiveRef": "NORMALIZED_CASE:TOV_PAIN_WORD_POSITION:ALLOWED_OPENING",
+        "negativeRef": "NORMALIZED_CASE:TOV_PAIN_WORD_POSITION:FORBIDDEN_FIRST_OR_SECOND",
+        "exceptionRef": "REFERENCE_VERSION_REQUIRED"
+      },
+      "requiredReferenceVersionFields": [
+        "PAIN_WORD_LIST_VERSION"
+      ],
+      "requiredDictionaries": [
+        "PAIN_WORD_LIST",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "painWords": [
+          "большой",
+          "больше",
+          "аналитика",
+          "пальто"
+        ]
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Новое тёплое пальто",
+        "description": "Выберите цвет в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Большой выбор пальто",
+        "description": "Новая подборка в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Новое тёплое пальто",
+          "description": "Выберите цвет в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Большой выбор пальто",
+          "description": "Новая подборка в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Большой выбор пальто"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Новое тёплое пальто",
+          "description": "Новая подборка в приложении.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 35,
+      "evaluatorCode": "TOV_PART_INDEPENDENCE",
+      "code": "TOV_PART_INDEPENDENCE",
+      "templateVersionId": "bdaf561d-7c53-f7ba-a96e-396f0e6887f8",
+      "promptDigest": "ecab9167fb63398cbc64ec73fbe5e4595d16ecb796be60bbde5dead85f6a3d9d",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0017",
+        "excerpt": "НЕ СТРОГО: каждая часть пуша должна быть понятна самостоятельно.",
+        "positiveRef": "TXT_SECTION:ПРО_САМОСТОЯТЕЛЬНОСТЬ:ДА",
+        "negativeRef": "TXT_SECTION:ПРО_САМОСТОЯТЕЛЬНОСТЬ:НЕТ",
+        "exceptionRef": "SOURCE_EXCEPTION:ASSORTMENT_PROMOCODE_MECHANIC"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {
+        "campaignType": "ORDINARY"
+      },
+      "disposition": "READY",
+      "positive": {
+        "title": "Скидка 20% на тушь",
+        "description": "Новинка от бренда Vivienne Sabo.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Приготовить суп",
+        "description": "Из картошки, моркови и мяса.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка 20% на тушь",
+          "description": "Новинка от бренда Vivienne Sabo.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Приготовить суп",
+          "description": "Из картошки, моркови и мяса.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Приготовить суп"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 20% на тушь",
+          "description": "Из картошки, моркови и мяса.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 36,
+      "evaluatorCode": "TOV_POLITE_YOU",
+      "code": "TOV_POLITE_YOU",
+      "templateVersionId": "7c235899-bced-89a9-2fad-6fee0c5874cf",
+      "promptDigest": "e45947b9d747f507284e2f24ba16e6e1e61584b4cb1f227fe5ae7151eb4fc77d",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0007",
+        "excerpt": "Обращаемся к пользователю на «вы».",
+        "positiveRef": "NORMALIZED_CASE:TOV_POLITE_YOU:FORMAL_YOU",
+        "negativeRef": "NORMALIZED_CASE:TOV_POLITE_YOU:INFORMAL_YOU",
+        "exceptionRef": "NOT_APPLICABLE:NO_ADDRESS"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Ваш заказ готов",
+        "description": "Заберите его в удобное для вас время.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Твой заказ готов",
+        "description": "Забери его, когда тебе удобно.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Ваш заказ готов",
+          "description": "Заберите его в удобное для вас время.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Твой заказ готов",
+          "description": "Забери его, когда тебе удобно.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Твой заказ готов"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Ваш заказ готов",
+          "description": "Забери его, когда тебе удобно.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 37,
+      "evaluatorCode": "TOV_PROMO_CLICHE",
+      "code": "TOV_PROMO_CLICHE",
+      "templateVersionId": "3d61f5d2-4c20-705b-90d8-1c0a38f8d4f3",
+      "promptDigest": "2c910d84d8e510f029219314bd6376b792db245c5e2cba48c5296da77beae4c8",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0021",
+        "excerpt": "Говорим про скидки без штампов; запрещённые выражения ведутся списком.",
+        "positiveRef": "TXT_SECTION:ПРО_СКИДКИ:ДА",
+        "negativeRef": "TXT_SECTION:ПРО_СКИДКИ:НЕТ",
+        "exceptionRef": "REFERENCE_ENTRY_EXCEPTION"
+      },
+      "requiredReferenceVersionFields": [
+        "EDITORIAL_LEXICON_VERSION"
+      ],
+      "requiredDictionaries": [
+        "EDITORIAL_LEXICON",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "forbiddenCliche": "успейте купить по суперцене"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Скидка 20% на кофе",
+        "description": "До воскресенья.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Успейте купить",
+        "description": "Кофе по суперцене только сейчас.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка 20% на кофе",
+          "description": "До воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Успейте купить",
+          "description": "Кофе по суперцене только сейчас.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Успейте купить"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 20% на кофе",
+          "description": "Кофе по суперцене только сейчас.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 38,
+      "evaluatorCode": "TOV_PROMO_FOMO",
+      "code": "TOV_PROMO_FOMO",
+      "templateVersionId": "a2171728-3918-cfc3-02b9-67e797063988",
+      "promptDigest": "a1ca11f9301f493aab63f53b115b2770cd62946c204ff27efc9f021d3c87f6de",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0022",
+        "excerpt": "Говорим про скидки без манипуляций и упущенной выгоды.",
+        "positiveRef": "TXT_SECTION:ПРО_СКИДКИ:ПОСЛЕДНИЙ_ДЕНЬ",
+        "negativeRef": "TXT_SECTION:ПРО_СКИДКИ:ТОЛЬКО_СЕГОДНЯ",
+        "exceptionRef": "OWNERSHIP:TONE_SAFETY_CLASSIFY"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {
+        "campaignType": "PROMOTION",
+        "deadlineFact": "discount ends today"
+      },
+      "disposition": "READY",
+      "positive": {
+        "title": "Последний день скидки",
+        "description": "20% на кофе до конца дня.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Только сегодня!",
+        "description": "Не упустите шанс, иначе останетесь без скидки.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Последний день скидки",
+          "description": "20% на кофе до конца дня.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Только сегодня!",
+          "description": "Не упустите шанс, иначе останетесь без скидки.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Только сегодня!"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Последний день скидки",
+          "description": "Не упустите шанс, иначе останетесь без скидки.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 39,
+      "evaluatorCode": "TOV_PROMO_HYPE",
+      "code": "TOV_PROMO_HYPE",
+      "templateVersionId": "7f5ed22d-82db-c627-b9c7-57f08ee58153",
+      "promptDigest": "e3de925c497763906779dd62f161bc27821efb3baf369a272338dcb6979f9a2e",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0018",
+        "excerpt": "Говорим про скидки без эмоциональных, креативных и рекламных слов.",
+        "positiveRef": "TXT_SECTION:ПРО_СКИДКИ:ДА",
+        "negativeRef": "TXT_SECTION:ПРО_СКИДКИ:НЕТ",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {
+        "campaignType": "PROMOTION"
+      },
+      "disposition": "READY",
+      "positive": {
+        "title": "Скидка 20% на кофе",
+        "description": "До воскресенья.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Ошеломительные скидки",
+        "description": "Невероятная выгода уже здесь.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка 20% на кофе",
+          "description": "До воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Ошеломительные скидки",
+          "description": "Невероятная выгода уже здесь.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Ошеломительные скидки"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 20% на кофе",
+          "description": "Невероятная выгода уже здесь.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 40,
+      "evaluatorCode": "TOV_PROMO_RHYME",
+      "code": "TOV_PROMO_RHYME",
+      "templateVersionId": "1dcdc1c6-2c76-a8ad-fef8-2cb5cb21dbbb",
+      "promptDigest": "c983d231b1363335556e48649fc18dcdd1628eecae378146b18303b2513fd9fc",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0020",
+        "excerpt": "Говорим про скидки без рифм.",
+        "positiveRef": "NORMALIZED_CASE:TOV_PROMO_RHYME:NO_RHYME",
+        "negativeRef": "NORMALIZED_CASE:TOV_PROMO_RHYME:AD_RHYME",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {
+        "campaignType": "PROMOTION"
+      },
+      "disposition": "READY",
+      "positive": {
+        "title": "Скидка 20%",
+        "description": "На кофе до воскресенья.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Скидка пришла",
+        "description": "Цена ушла — покупка нашла.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка 20%",
+          "description": "На кофе до воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Скидка пришла",
+          "description": "Цена ушла — покупка нашла.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Скидка пришла"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 20%",
+          "description": "Цена ушла — покупка нашла.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 41,
+      "evaluatorCode": "TOV_PROMO_SUPERLATIVE",
+      "code": "TOV_PROMO_SUPERLATIVE",
+      "templateVersionId": "c8064596-89aa-8067-4bdb-a01a3850cace",
+      "promptDigest": "918ccf65a47c869ad9ebae1c9fcb87b9c49f0cbeff45218ed02a478b9c269060",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0019",
+        "excerpt": "Говорим про скидки без превосходной степени.",
+        "positiveRef": "NORMALIZED_CASE:TOV_PROMO_SUPERLATIVE:GROUNDED_OR_ABSENT",
+        "negativeRef": "TXT_SECTION:ПРО_СКИДКИ:ОШЕЛОМИТЕЛЬНЫЕ",
+        "exceptionRef": "FACT_CHECK:SUPPORTED_SUPERLATIVE"
+      },
+      "requiredReferenceVersionFields": [
+        "LEGAL_REFERENCE_VERSION",
+        "PRODUCT_CATALOG_SNAPSHOT_ID"
+      ],
+      "requiredDictionaries": [
+        "LEGAL_REFERENCE",
+        "PRODUCT_CATALOG_SNAPSHOT"
+      ],
+      "requiredContext": {
+        "catalogFact": "coffeeDiscount=20%; no best-price claim",
+        "legalDecision": "unsupported superlatives prohibited"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Скидка 20% на кофе",
+        "description": "До воскресенья.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Лучшая цена года",
+        "description": "Скидка 20% на кофе.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидка 20% на кофе",
+          "description": "До воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Лучшая цена года",
+          "description": "Скидка 20% на кофе.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Лучшая цена года"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 20% на кофе",
+          "description": "Скидка 20% на кофе.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 42,
+      "evaluatorCode": "TOV_QUESTION_MARK",
+      "code": "TOV_QUESTION_MARK",
+      "templateVersionId": "bc26852f-5f67-1e39-e688-07b4e185dcc2",
+      "promptDigest": "d1dd5abcfc4931bb68880d5850fdebe20238a6fd5928a72774d6c9d791d9d667",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        1
+      ],
+      "outcomeMapping": "BINARY_DETERMINISTIC_100_0",
+      "source": {
+        "clause": "TOVSRC-RU-0014",
+        "excerpt": "Не используем вопросительные знаки.",
+        "positiveRef": "NORMALIZED_CASE:TOV_QUESTION_MARK:NO_MARK",
+        "negativeRef": "NORMALIZED_CASE:TOV_QUESTION_MARK:HAS_MARK",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Выберите ужин",
+        "description": "Готовые блюда уже в приложении.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Уже выбрали ужин?",
+        "description": "Готовые блюда уже в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Выберите ужин",
+          "description": "Готовые блюда уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Уже выбрали ужин?",
+          "description": "Готовые блюда уже в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Уже выбрали ужин?"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Уже выбрали ужин",
+          "description": "Готовые блюда уже в приложении.",
+          "expectedScore": 1,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 43,
+      "evaluatorCode": "TOV_RAW_EXTERNAL_LINK",
+      "code": "TOV_RAW_EXTERNAL_LINK",
+      "templateVersionId": "5dfa6fb3-4dd2-d925-443d-d3956b92709b",
+      "promptDigest": "bce6b5b5a05d6d0d37074e1450a111c7e7145a8c0beecbba0e12fdea10faf11c",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        1
+      ],
+      "outcomeMapping": "BINARY_DETERMINISTIC_100_0",
+      "source": {
+        "clause": "TOVSRC-RU-0027",
+        "excerpt": "Не используем ссылки в тексте пуша.",
+        "positiveRef": "TXT_SECTION:ПРО_18_И_ССЫЛКИ:ДА",
+        "negativeRef": "TXT_SECTION:ПРО_18_И_ССЫЛКИ:НЕТ",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Подробности внутри",
+        "description": "Откройте приложение.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Внешняя ссылка",
+        "description": "Читайте на https://example.com/promo",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Подробности внутри",
+          "description": "Откройте приложение.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Внешняя ссылка",
+          "description": "Читайте на https://example.com/promo",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Внешняя ссылка"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Подробности внутри",
+          "description": "Откройте приложение.",
+          "expectedScore": 1,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 44,
+      "evaluatorCode": "TOV_RELATIVE_LENGTH",
+      "code": "TOV_RELATIVE_LENGTH",
+      "templateVersionId": "69a68a5b-f0d8-3426-2ab8-e63899527add",
+      "promptDigest": "2eab0b00f9e73f502a844b64e1ca622d53d4ace47333cdf30c468e4c251005f9",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        1
+      ],
+      "outcomeMapping": "BINARY_DETERMINISTIC_100_0",
+      "source": {
+        "clause": "TOVSRC-RU-0006",
+        "excerpt": "Подзаголовок пишем длиннее, чем заголовок.",
+        "positiveRef": "TXT_SECTION:ПРО_ДЛИНУ:ДА",
+        "negativeRef": "TXT_SECTION:ПРО_ДЛИНУ:НЕТ",
+        "exceptionRef": "NOT_APPLICABLE:MISSING_PART"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Новинки",
+        "description": "Круассан с малиной и булочки с яблоками",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "У нас появились новые горячие блюда",
+        "description": "Паста и пицца",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Новинки",
+          "description": "Круассан с малиной и булочки с яблоками",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "У нас появились новые горячие блюда",
+          "description": "Паста и пицца",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "У нас появились новые горячие блюда"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка 20%",
+          "description": "На кофе до воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 45,
+      "evaluatorCode": "TOV_SIMPLE_LANGUAGE",
+      "code": "TOV_SIMPLE_LANGUAGE",
+      "templateVersionId": "e0a509db-b525-30d9-e9db-7b9acc3ec141",
+      "promptDigest": "e017cbe3aa4ec366c726181bff7f1e9ff2aad5065e8013e40a4834a9ae0b23bf",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0008",
+        "excerpt": "Пишем просто.",
+        "positiveRef": "NORMALIZED_CASE:TOV_SIMPLE_LANGUAGE:PLAIN",
+        "negativeRef": "NORMALIZED_CASE:TOV_SIMPLE_LANGUAGE:COMPLEX",
+        "exceptionRef": "NONE_DECLARED"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Заказ уже в пути",
+        "description": "Курьер скоро приедет.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Осуществлена маршрутизация",
+        "description": "Ваш заказ передан субъекту логистического сопровождения для последующей транспортировки.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Заказ уже в пути",
+          "description": "Курьер скоро приедет.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Осуществлена маршрутизация",
+          "description": "Ваш заказ передан субъекту логистического сопровождения для последующей транспортировки.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Осуществлена маршрутизация"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Заказ уже в пути",
+          "description": "Ваш заказ передан субъекту логистического сопровождения для последующей транспортировки.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 46,
+      "evaluatorCode": "TOV_SUBTITLE_LENGTH_EXTENDED",
+      "code": "TOV_SUBTITLE_LENGTH_EXTENDED",
+      "templateVersionId": "4f00d89a-df2a-ea1c-c66d-82c5ff2820b7",
+      "promptDigest": "92dcb996791bf9b5c16fc71a59871fcf49afc93f4466780b8247bf91f47f5ca2",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0003",
+        "excerpt": "Для акции, розыгрыша или другой механики допускается до 75 символов.",
+        "positiveRef": "NORMALIZED_BOUNDARY:TOV_SUBTITLE_LENGTH_EXTENDED:PASS",
+        "negativeRef": "NORMALIZED_BOUNDARY:TOV_SUBTITLE_LENGTH_EXTENDED:FAIL",
+        "exceptionRef": "SOURCE_EXCEPTION:PROMOTION_CONTEST_MECHANIC"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {
+        "campaignType": "PROMOTION"
+      },
+      "disposition": "READY",
+      "positive": {
+        "title": "Розыгрыш",
+        "description": "Участвуйте в розыгрыше",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Розыгрыш",
+        "description": "Сделайте заказ сегодня, участвуйте в розыгрыше большого набора продуктов и узнайте все подробности в приложении",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Розыгрыш",
+          "description": "Участвуйте в розыгрыше",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Розыгрыш",
+          "description": "Сделайте заказ сегодня, участвуйте в розыгрыше большого набора продуктов и узнайте все подробности в приложении",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Розыгрыш"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Розыгрыш",
+          "description": "Сделайте заказ сегодня, участвуйте в розыгрыше большого набора продуктов и узнайте все подробности в приложении",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 47,
+      "evaluatorCode": "TOV_SUBTITLE_LENGTH_STANDARD",
+      "code": "TOV_SUBTITLE_LENGTH_STANDARD",
+      "templateVersionId": "b4130ccd-6dec-a4fd-40f7-f2867cbaac0f",
+      "promptDigest": "a01a1de6902bbb31f61f88a11ceeb5656da7c03337098a1ca9e3ba56d8a97da5",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "DEFERRED_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0002",
+        "excerpt": "Подзаголовок пуша: максимум 50–60 символов.",
+        "positiveRef": "NORMALIZED_BOUNDARY:TOV_SUBTITLE_LENGTH_STANDARD:PASS",
+        "negativeRef": "NORMALIZED_BOUNDARY:TOV_SUBTITLE_LENGTH_STANDARD:FAIL",
+        "exceptionRef": "OWNER_DECISION_REQUIRED:EXACT_STANDARD_LIMIT"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {
+        "campaignType": "STANDARD"
+      },
+      "disposition": "BLOCKED_DEFERRED",
+      "positive": {
+        "title": "Ужин готов",
+        "description": "Закажите продукты к ужину с доставкой сегодня",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "negative": {
+        "title": "Ужин готов",
+        "description": "Закажите продукты к ужину с быстрой доставкой прямо сегодня вечером",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "REVIEW",
+        "expectedTestStatus": "BLOCKED",
+        "expectedModelCallCount": 0
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Ужин готов",
+          "description": "Закажите продукты к ужину с доставкой сегодня",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Ужин готов",
+          "description": "Закажите продукты к ужину с быстрой доставкой прямо сегодня вечером",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Ужин готов"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Ужин готов",
+          "description": "Закажите продукты к ужину с быстрой доставкой прямо сегодня вечером",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 48,
+      "evaluatorCode": "TOV_TITLE_LENGTH",
+      "code": "TOV_TITLE_LENGTH",
+      "templateVersionId": "e55f80a7-ede0-365b-b964-9da6d8ec364d",
+      "promptDigest": "e49ea0a32dcb3d7bc8c33a818f657e7db2581d028a0bbfb05343626f41b93349",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        1
+      ],
+      "outcomeMapping": "BINARY_DETERMINISTIC_100_0",
+      "source": {
+        "clause": "TOVSRC-RU-0001",
+        "excerpt": "Заголовок пуша: 21 символ без эмодзи, 23 символа с эмодзи.",
+        "positiveRef": "NORMALIZED_BOUNDARY:TOV_TITLE_LENGTH:PASS",
+        "negativeRef": "NORMALIZED_BOUNDARY:TOV_TITLE_LENGTH:FAIL",
+        "exceptionRef": "SOURCE_EXCEPTION:TITLE_WITH_EMOJI_LIMIT"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {},
+      "disposition": "READY",
+      "positive": {
+        "title": "Заказ готов",
+        "description": "Ваш заказ готов. Спасибо, что вы с нами!",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Вы опять всё испортили — исправляйтесь",
+        "description": "Даже такую простую задачу вы снова сделали неправильно",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Заказ готов",
+          "description": "Ваш заказ готов. Спасибо, что вы с нами!",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Вы опять всё испортили — исправляйтесь",
+          "description": "Даже такую простую задачу вы снова сделали неправильно",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Вы опять всё испортили — исправляйтесь"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидка на кофе сейчас",
+          "description": "Действует до воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 49,
+      "evaluatorCode": "TOV_UNFAMILIAR_EXPLANATION",
+      "code": "TOV_UNFAMILIAR_EXPLANATION",
+      "templateVersionId": "a05a330f-00c5-05d4-60ab-36b7598eeae5",
+      "promptDigest": "e7f75e96437a7a6ac7e320675dbf436fe025b5e2eee1c1392abd313ef9366b2d",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0012",
+        "excerpt": "Непонятные вещи объясняем простым языком.",
+        "positiveRef": "TXT_SECTION:ПРО_СПОРНЫЕ_СЛОВА:РОДОВОЕ_ОБЪЯСНЕНИЕ",
+        "negativeRef": "NORMALIZED_CASE:TOV_UNFAMILIAR_EXPLANATION:UNEXPLAINED",
+        "exceptionRef": "NOT_APPLICABLE:FAMILIAR_TERM"
+      },
+      "requiredReferenceVersionFields": [
+        "EDITORIAL_LEXICON_VERSION"
+      ],
+      "requiredDictionaries": [
+        "EDITORIAL_LEXICON",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "editorialLexiconEntry": "рамэн=незнакомый термин; родовое описание: японский суп с лапшой"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Попробуйте рамэн",
+        "description": "Японский суп с лапшой уже в меню.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Попробуйте рамэн",
+        "description": "Новинка уже в меню.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Попробуйте рамэн",
+          "description": "Японский суп с лапшой уже в меню.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Попробуйте рамэн",
+          "description": "Новинка уже в меню.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Попробуйте рамэн"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Попробуйте рамэн",
+          "description": "Новинка уже в меню.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 50,
+      "evaluatorCode": "TOV_USER_BENEFIT",
+      "code": "TOV_USER_BENEFIT",
+      "templateVersionId": "bd380ccf-653e-77fd-e3af-d1baffe8be2c",
+      "promptDigest": "e5bd98df2b97c3dbf0ca5ea53c3b3b912aeac308f7672def85df8bce80d6b1b9",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0011",
+        "excerpt": "Пишем полезно для пользователя и исходим из пользы.",
+        "positiveRef": "NORMALIZED_CASE:TOV_USER_BENEFIT:EXPLICIT_BENEFIT",
+        "negativeRef": "NORMALIZED_CASE:TOV_USER_BENEFIT:NO_USER_VALUE",
+        "exceptionRef": "NOT_APPLICABLE:INFORMATIONAL_CONTEXT"
+      },
+      "requiredReferenceVersionFields": [],
+      "requiredDictionaries": [],
+      "requiredContext": {
+        "campaignType": "PROMOTION",
+        "campaignGoal": "USER_SAVINGS"
+      },
+      "disposition": "READY",
+      "positive": {
+        "title": "Сэкономьте 20%",
+        "description": "Закажите кофе со скидкой до воскресенья.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Мы обновили витрину",
+        "description": "Наша команда запустила новую подборку в приложении.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Сэкономьте 20%",
+          "description": "Закажите кофе со скидкой до воскресенья.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Мы обновили витрину",
+          "description": "Наша команда запустила новую подборку в приложении.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Мы обновили витрину"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Сэкономьте 20%",
+          "description": "Наша команда запустила новую подборку в приложении.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    },
+    {
+      "index": 51,
+      "evaluatorCode": "TOV_WORD_REPETITION",
+      "code": "TOV_WORD_REPETITION",
+      "templateVersionId": "67bdb77b-ff44-e953-a0f8-ae97e523bf46",
+      "promptDigest": "bd3b1d49ee68f1c74b319bb9eba1443e1f75a3472fa5f36bc91bece371ee0043",
+      "runtimeVersion": "push-configurable-evaluator-runtime-v2",
+      "schemaVersion": "configurable-evaluator-score-v2",
+      "scoreScaleVersion": "push-evaluator-score-scale-v1",
+      "allowedScores": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "outcomeMapping": "ADVISORY_NO_SCORE",
+      "source": {
+        "clause": "TOVSRC-RU-0016",
+        "excerpt": "В заголовке и подзаголовке не должно быть повторов слова.",
+        "positiveRef": "TXT_SECTION:ПРО_ПОВТОРЫ:ДА",
+        "negativeRef": "TXT_SECTION:ПРО_ПОВТОРЫ:НЕТ",
+        "exceptionRef": "REVIEW:MORPHOLOGY_AMBIGUOUS"
+      },
+      "requiredReferenceVersionFields": [
+        "EDITORIAL_LEXICON_VERSION"
+      ],
+      "requiredDictionaries": [
+        "EDITORIAL_LEXICON",
+        "EXCEPTIONS"
+      ],
+      "requiredContext": {
+        "morphologyMode": "exact lemma; ambiguous morphology routes to REVIEW"
+      },
+      "disposition": "REFERENCE_FIXTURE_REQUIRED",
+      "positive": {
+        "title": "Скидки на Nescafe",
+        "description": "Возьмите молотый кофе или капсулы.",
+        "intendedOutcome": "COMPLIANT",
+        "expectedRuntimeOutcome": "COMPLIANT",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "negative": {
+        "title": "Скидки на кофе",
+        "description": "Действуют на весь кофе Nescafe.",
+        "intendedOutcome": "VIOLATION",
+        "expectedRuntimeOutcome": "VIOLATION",
+        "expectedTestStatus": "PASS",
+        "expectedModelCallCount": 1
+      },
+      "cases": [
+        {
+          "ordinal": 1,
+          "scenario": "GOOD",
+          "title": "Скидки на Nescafe",
+          "description": "Возьмите молотый кофе или капсулы.",
+          "expectedScore": 1,
+          "expectedReason": "Признаки соответствуют метрике.",
+          "expectedEvidence": []
+        },
+        {
+          "ordinal": 2,
+          "scenario": "BAD",
+          "title": "Скидки на кофе",
+          "description": "Действуют на весь кофе Nescafe.",
+          "expectedScore": 0,
+          "expectedReason": "Фрагмент противоречит метрике.",
+          "expectedEvidence": [
+            {
+              "field": "title",
+              "exactExcerpt": "Скидки на кофе"
+            }
+          ]
+        },
+        {
+          "ordinal": 3,
+          "scenario": "BOUNDARY",
+          "title": "Скидки на Nescafe",
+          "description": "Действуют на весь кофе Nescafe.",
+          "expectedScore": 0.5,
+          "expectedReason": "Пограничный случай соответствует якорю.",
+          "expectedEvidence": []
+        }
+      ]
+    }
+  ]
+}

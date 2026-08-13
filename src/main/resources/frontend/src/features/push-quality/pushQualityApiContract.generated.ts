@@ -8,6 +8,7 @@ export const PUSH_QUALITY_PAGE_LIMITS = {
     "uiDefault": 50,
     "max": 200,
     "options": [
+      10,
       50,
       100,
       200
@@ -15,9 +16,10 @@ export const PUSH_QUALITY_PAGE_LIMITS = {
   },
   "rows": {
     "serverDefault": 20,
-    "uiDefault": 20,
+    "uiDefault": 10,
     "max": 200,
     "options": [
+      10,
       20,
       50,
       100,
@@ -335,6 +337,8 @@ export type PushEvaluationHistoryItem = {
   progress: number;
   totalRows: number;
   processedRows: number;
+  completedChecks: number;
+  totalChecks: number;
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;

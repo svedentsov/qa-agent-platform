@@ -105,9 +105,15 @@ public interface PushEvaluatorTemplatePort {
             definition = Objects.requireNonNull(definition, "definition");
             versionId = Objects.requireNonNull(versionId, "versionId");
             positive(version, "version");
-            if ((version == 1) != (baseVersionId == null)) {
+            runtimeConfiguration = Objects.requireNonNull(
+                runtimeConfiguration,
+                "runtimeConfiguration"
+            );
+            if (version == 1 && baseVersionId != null
+                || version > 1 && baseVersionId == null
+                    && !runtimeConfiguration.output().numeric()) {
                 throw new IllegalArgumentException(
-                    "Only template version 1 may omit its base"
+                    "Only a numeric retained lineage root may omit its base"
                 );
             }
             content = Objects.requireNonNull(content, "content");
@@ -117,10 +123,6 @@ public interface PushEvaluatorTemplatePort {
             modelConfiguration = Objects.requireNonNull(
                 modelConfiguration,
                 "modelConfiguration"
-            );
-            runtimeConfiguration = Objects.requireNonNull(
-                runtimeConfiguration,
-                "runtimeConfiguration"
             );
             lintIssues = List.copyOf(Objects.requireNonNull(
                 lintIssues,

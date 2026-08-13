@@ -22,7 +22,15 @@ class PushNumericCutoverArtifactCleanupTest {
         UUID retainedRunId = UUID.randomUUID();
         Path target = root.resolve(projectId.toString())
             .resolve(runId.toString());
+        Path semanticTarget = root.resolve("projects")
+            .resolve(projectId.toString())
+            .resolve("runs")
+            .resolve(runId.toString());
         Path retained = root.resolve(projectId.toString())
+            .resolve(retainedRunId.toString());
+        Path retainedSemantic = root.resolve("projects")
+            .resolve(projectId.toString())
+            .resolve("runs")
             .resolve(retainedRunId.toString());
         Files.createDirectories(target.resolve("semantic/results"));
         Files.writeString(target.resolve("source.pqga"), "encrypted");
@@ -30,8 +38,18 @@ class PushNumericCutoverArtifactCleanupTest {
             target.resolve("semantic/results/result.pqga"),
             "encrypted"
         );
+        Files.createDirectories(semanticTarget.resolve("semantic/results"));
+        Files.writeString(
+            semanticTarget.resolve("semantic/results/result.bin"),
+            "encrypted"
+        );
         Files.createDirectories(retained);
         Files.writeString(retained.resolve("source.pqga"), "retained");
+        Files.createDirectories(retainedSemantic);
+        Files.writeString(
+            retainedSemantic.resolve("result.bin"),
+            "retained-semantic"
+        );
 
         PushNumericCutoverArtifactCleanup.deleteRunDirectory(
             root,
@@ -41,7 +59,10 @@ class PushNumericCutoverArtifactCleanupTest {
         );
 
         assertThat(target).doesNotExist();
+        assertThat(semanticTarget).doesNotExist();
         assertThat(retained.resolve("source.pqga")).hasContent("retained");
+        assertThat(retainedSemantic.resolve("result.bin"))
+            .hasContent("retained-semantic");
     }
 
     @Test

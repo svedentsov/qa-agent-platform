@@ -64,6 +64,7 @@ import {
   resolvePushQualityProjectId,
 } from './pushQualityQueryKeys';
 import { PushQualitySectionShell } from './PushQualitySectionShell';
+import { getPreparedPushQualityWindowTo } from './pushQualityRoutePreparation';
 import styles from './PushQualityPage.module.css';
 
 const WINDOWS = [7, 30, 90] as const;
@@ -636,7 +637,7 @@ export const PushOperationalDashboardWorkspace: React.FC = () => {
   const [windowDays, setWindowDays] =
     useState<WindowDays>(requestedWindowDays);
   const [windowTo, setWindowTo] = useState(
-    () => new Date().toISOString(),
+    () => getPreparedPushQualityWindowTo('operations', pathname, search),
   );
   const [showAllExceptions, setShowAllExceptions] = useState(false);
   const [showAllGroups, setShowAllGroups] = useState(false);

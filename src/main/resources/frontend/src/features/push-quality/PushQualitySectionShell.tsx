@@ -104,6 +104,28 @@ const supportsAllProjects = (section: PushQualitySection): boolean => (
   ALL_PROJECTS_SECTIONS.has(section)
 );
 
+const sectionFromPathname = (
+  pathname: string | null,
+): PushQualitySection | null => {
+  if (!pathname) return null;
+  const root = '/ai-agent-testing/push-quality';
+  if (pathname === root || pathname === `${root}/overview`) return 'overview';
+  if (pathname === `${root}/templates`
+    || pathname.startsWith(`${root}/evaluators`)) return 'evaluators';
+  for (const section of [
+    'audits',
+    'profiles',
+    'references',
+    'dictionaries',
+    'personalization',
+    'operations',
+  ] as const) {
+    if (pathname === `${root}/${section}`
+      || pathname.startsWith(`${root}/${section}/`)) return section;
+  }
+  return pathname.startsWith(`${root}/`) ? 'audits' : null;
+};
+
 const sectionHref = (
   section: PushQualitySection,
   projectId: string,
@@ -143,7 +165,13 @@ export const PushQualitySectionShell = ({
   breadcrumbFileName,
   breadcrumbFileHref,
 }: PushQualitySectionShellProps) => {
-  const { navigate, pathname, search } = useRouter();
+  const {
+    navigate,
+    pathname,
+    search,
+    pendingPathname,
+    isNavigationPending,
+  } = useRouter();
   const queryClient = useQueryClient();
   const [editingProject, setEditingProject] = useState<TestCaseProject | null>(null);
   const allProjectsScope = supportsAllProjects(activeSection)
@@ -251,7 +279,11 @@ export const PushQualitySectionShell = ({
         ...SECTION_OPTIONS.slice(1),
       ]
       : SECTION_OPTIONS;
+  const pendingSection = contextNavigation
+    ? null
+    : sectionFromPathname(pendingPathname);
   const selectedNavigationOption = contextNavigation?.selectedValue
+    ?? pendingSection
     ?? activeSection;
   const contextNavigationKind = contextNavigation?.kind ?? 'tabs';
   const handleNavigationChange = contextNavigation?.onSelect
@@ -261,6 +293,7 @@ export const PushQualitySectionShell = ({
     <div
       className={styles.sectionNavigationRow}
       data-push-quality-navigation-row="true"
+      data-navigation-pending={isNavigationPending || undefined}
     >
       <label className={styles.mobileSectionPicker}>
         <span>Раздел</span>
@@ -346,7 +379,7 @@ export const PushQualitySectionShell = ({
     search,
     allProjectsScope,
   );
-  const currentHref = `${window.location.pathname}${window.location.search}`;
+  const currentHref = `${pathname}${search}`;
   const sectionBreadcrumbLabel = activeSection === 'operations'
     ? LEGACY_OPERATIONS_OPTION.label
     : SECTION_OPTIONS.find(option => option.id === activeSection)?.label
